@@ -39,13 +39,17 @@ The ambition is to go beyond commonly accepted global standards in selected, mea
 
 Responsible for repository inspection, architecture analysis, implementation planning, code review, test design, CI/CD analysis, and maintaining technical decision records. Any write operation must remain within the authorization granted for that task.
 
-### DeepSeek — independent second reviewer
+### DeepSeek — additional AI-assisted review perspective
 
-Used as a separate technical and security review perspective to challenge assumptions, inspect designs, and identify potential defects. DeepSeek is not a security guarantor and its approval alone is not sufficient evidence.
+Used as a separate technical and security review perspective to challenge assumptions, inspect designs, and identify potential defects. This is an AI-assisted review, not independent human assurance; it is not a security guarantor and its output alone is not sufficient evidence.
 
-### Final security assurance
+### Consolidated independent human review
 
-Security assurance must be evidence- and test-based and, where appropriate, independently audited. No AI review, checklist, or successful CI run alone constitutes proof that the system is secure.
+One suitably independent human reviewer performs a single comprehensive review of the completed project at project end. The review covers architecture, security boundaries, identity and access controls, tenant isolation, memory and persistence, lifecycle and shutdown behavior, test/CI evidence, operational readiness, and release readiness. It is not repeated as a separate independent-human gate at every stage or PR.
+
+### Assurance during development and final release gate
+
+Internal technical, architecture, security, and quality reviews; adversarial tests; exact-head CI; evidence recording; and immediate remediation of critical findings continue throughout development. AI-assisted reviews do not count as the final independent human review. Production release/deployment remains blocked until the consolidated human review and all other security and owner-approval gates are complete. No AI review, checklist, or successful CI run alone constitutes proof that the system is secure.
 
 ## 4. Repository-first execution rules
 
@@ -142,4 +146,4 @@ A security control is not accepted solely because a class, interface, middleware
 
 ## 9. Operating principle
 
-**Inspect first. Design against the observed implementation. Obtain authorization for the specific change. Implement narrowly. Test adversarially. Review independently. Verify with evidence. Approve release only after all required gates pass.**
+**Inspect first. Design against the observed implementation. Obtain authorization for the specific change. Implement narrowly. Test adversarially. Perform internal reviews and verify with evidence throughout development. Complete one consolidated independent human review at project end. Approve release only after all required gates pass.**
