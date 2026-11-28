@@ -65,10 +65,17 @@ DECLARE
   v_duplicate BOOLEAN := FALSE;
 BEGIN
   IF p_operation_id IS NULL OR p_event_id IS NULL
-     OR p_tenant_id IS NULL OR p_actor_id IS NULL OR p_module_id IS NULL
+     OR p_tenant_id IS NULL OR p_tenant_id = '' OR length(p_tenant_id) > 512
+     OR p_actor_id IS NULL OR p_actor_id = '' OR length(p_actor_id) > 512
+     OR p_module_id IS NULL OR p_module_id = '' OR length(p_module_id) > 512
      OR p_operation NOT IN ('read', 'write', 'delete')
-     OR p_namespace IS NULL OR p_key IS NULL
-     OR p_decision NOT IN ('allow', 'deny') OR p_reason IS NULL
+     OR p_namespace IS NULL OR p_namespace = '' OR length(p_namespace) > 512
+     OR p_key IS NULL OR p_key = '' OR length(p_key) > 512
+     OR p_decision NOT IN ('allow', 'deny')
+     OR p_reason IS NULL OR p_reason = '' OR length(p_reason) > 512
+     OR p_tenant_id ~ '[[:cntrl:]]' OR p_actor_id ~ '[[:cntrl:]]'
+     OR p_module_id ~ '[[:cntrl:]]' OR p_namespace ~ '[[:cntrl:]]'
+     OR p_key ~ '[[:cntrl:]]' OR p_reason ~ '[[:cntrl:]]'
      OR p_payload_hash IS NULL OR octet_length(p_payload_hash) <> 32 THEN
     RAISE EXCEPTION 'invalid audit decision input' USING ERRCODE = '22023';
   END IF;
