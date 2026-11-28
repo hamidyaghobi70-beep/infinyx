@@ -197,7 +197,7 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
 
     const deadlineRemaining = options?.deadlineAt === undefined
       ? this.timeoutMs
-      : options.deadlineAt - Date.now();
+      : options.deadlineAt - performance.now();
     if (deadlineRemaining <= 0) {
       return makeRecord("TERMINAL", "TIMED_OUT", deny(stopMessage("POLICY_TIMEOUT")),
         "NOT_STARTED", "NOT_REQUIRED", "POLICY_TIMEOUT");
@@ -211,8 +211,8 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
     const executionId = randomUUID();
     const timeoutMs = Math.min(this.timeoutMs, deadlineRemaining);
     const deadlineAt = options?.deadlineAt === undefined
-      ? Date.now() + timeoutMs
-      : Math.min(options.deadlineAt, Date.now() + this.timeoutMs);
+      ? performance.now() + timeoutMs
+      : Math.min(options.deadlineAt, performance.now() + this.timeoutMs);
     const runner = getChildRunnerPath();
     const child = fork(runner.path, [this.moduleUrl], {
       cwd: process.cwd(),
@@ -346,7 +346,11 @@ export class ProcessIsolatedPolicyEngine implements PolicyEngine {
         return;
       }
       try {
-        child.send({ type: "evaluate", request: input, deadlineAt });
+        child.send({
+          type: "evaluate",
+          request: input,
+          deadlineBudgetMs: Math.max(0, deadlineAt - performance.now())
+        });
       } catch {
         freezeCandidate({
           outcome: "FAILED",
