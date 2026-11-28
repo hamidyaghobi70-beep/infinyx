@@ -252,10 +252,36 @@ export class CoreEngine {
     policyShutdown: Promise<void>,
     protectedOperationDrain: Promise<void>
   ): Promise<void> {
+    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
+    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
+    // Both shutdown activities share one absolute monotonic deadline. The
+    // tighter configured bound wins; neither phase can extend total shutdown.
+    const deadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
+    let policySettled = false;
+    let drainSettled = false;
+    const policyWork = policyShutdown.then(
+      () => { policySettled = true; },
+      (error: unknown) => { policySettled = true; throw error; }
+    );
+    const drainWork = protectedOperationDrain.then(
+      () => { drainSettled = true; },
+      (error: unknown) => { drainSettled = true; throw error; }
+    );
+    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.all([
-        this.waitForPolicyShutdown(policyShutdown),
-        this.waitForProtectedOperationDrain(protectedOperationDrain)
+      await Promise.race([
+        Promise.all([policyWork, drainWork]),
+        new Promise<never>((_resolve, reject) => {
+          deadlineTimer = setTimeout(() => {
+            const policyPending = !policySettled;
+            reject(new CoreError(
+              policyPending ? "POLICY_SHUTDOWN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+              policyPending
+                ? "Policy evaluations did not settle before the shared shutdown deadline; module cleanup was not started."
+                : "Protected-operation handlers did not settle before the shared shutdown deadline; module cleanup was not started."
+            ));
+          }, Math.max(0, deadlineAt - performance.now()));
+        })
       ]);
     } catch (error) {
       const drainTimedOut = error instanceof CoreError &&
@@ -272,6 +298,8 @@ export class CoreEngine {
         "Policy runtime shutdown or protected-operation drain failed; module cleanup was not started.",
         { cause: error }
       );
+    } finally {
+      if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
     }
 
     const errors = await this.cleanupInitializedModules();
@@ -283,42 +311,6 @@ export class CoreEngine {
         "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
-    }
-  }
-
-  private async waitForPolicyShutdown(shutdown: Promise<void>): Promise<void> {
-    const timeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        shutdown,
-        new Promise<never>((_resolve, reject) => {
-          timeout = setTimeout(() => reject(new CoreError(
-            "POLICY_SHUTDOWN_TIMEOUT",
-            "Policy evaluations did not settle before the shutdown deadline; module cleanup was not started."
-          )), timeoutMs);
-        })
-      ]);
-    } finally {
-      if (timeout !== undefined) clearTimeout(timeout);
-    }
-  }
-
-  private async waitForProtectedOperationDrain(drain: Promise<void>): Promise<void> {
-    const timeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        drain,
-        new Promise<never>((_resolve, reject) => {
-          timeout = setTimeout(() => reject(new CoreError(
-            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
-            "Protected-operation handlers did not settle before the shutdown deadline; module cleanup was not started."
-          )), timeoutMs);
-        })
-      ]);
-    } finally {
-      if (timeout !== undefined) clearTimeout(timeout);
     }
   }
 
