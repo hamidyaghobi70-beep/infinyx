@@ -55,7 +55,7 @@ try {
   // Same operation ID with a different payload must be rejected.
   await assert.rejects(
     adapter.recordDecision(ids.duplicate, { ...decision, reason: "different-payload" }),
-    /conflicts with a different immutable payload/
+    /audit operation ID conflicts with immutable payload/
   );
 
   // Concurrent submissions with one operation ID create one durable row.
