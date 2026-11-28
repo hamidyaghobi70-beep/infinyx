@@ -86,7 +86,7 @@ BEGIN
   VALUES
     (p_operation_id, p_tenant_id, p_actor_id, p_module_id, p_operation, p_namespace,
      p_key, p_decision, p_reason, p_payload_hash)
-  ON CONFLICT (operation_id) DO NOTHING
+  ON CONFLICT ON CONSTRAINT memory_audit_operations_pkey DO NOTHING
   RETURNING * INTO v_row;
 
   IF NOT FOUND THEN
