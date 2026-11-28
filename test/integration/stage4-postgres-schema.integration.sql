@@ -7,7 +7,26 @@ BEGIN
      OR to_regclass('public.memory_audit_outcomes') IS NULL THEN
     RAISE EXCEPTION 'Stage 4 audit migration did not create the expected tables';
   END IF;
-END $$;
+END $;
+
+-- Verify the dedicated runtime role has only the required table capabilities.
+DO $
+BEGIN
+  IF NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'SELECT')
+     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'INSERT')
+     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'SELECT')
+     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'INSERT') THEN
+    RAISE EXCEPTION 'runtime role is missing required SELECT/INSERT privileges';
+  END IF;
+  IF has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'UPDATE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'DELETE')
+     OR has_table_privilege('infinyx_memory_audit_operations', 'public.memory_audit_operations', 'TRUNCATE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'UPDATE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'DELETE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'runtime role unexpectedly has a mutating privilege';
+  END IF;
+END $;
 
 -- Decision row and its initial outcome are committed atomically by the adapter.
 BEGIN;
