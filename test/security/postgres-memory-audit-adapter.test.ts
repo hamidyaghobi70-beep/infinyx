@@ -62,7 +62,14 @@ describe("PostgresMemoryAuditAdapter input validation", () => {
     ).rejects.toThrow("Unsupported audit outcome");
   });
 
-  it("rejects unbounded or unsafe details codes before opening a connection", async () => {
+  it("rejects non-string details codes before opening a connection", async () => {
+    await expect(adapter.appendOutcome(operationId, eventId, "EFFECT_SUCCEEDED", 123 as unknown as string))
+      .rejects.toThrow("bounded non-sensitive code");
+    await expect(adapter.appendOutcome(operationId, eventId, "EFFECT_SUCCEEDED", {} as unknown as string))
+      .rejects.toThrow("bounded non-sensitive code");
+  });
+
+  it("rejects unbounded or unsafe string details codes before opening a connection", async () => {
     await expect(adapter.appendOutcome(operationId, eventId, "EFFECT_SUCCEEDED", "unsafe code"))
       .rejects.toThrow("bounded non-sensitive code");
   });
