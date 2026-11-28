@@ -151,6 +151,21 @@ merge to `main`, release or deployment is implied. Stage 5 (identity, agent runt
 execution) remains disabled and out of scope.
 
 
+## Isolated PostgreSQL audit prototype boundary
+
+The separate Stage 4 PostgreSQL prototype now routes decision and outcome writes
+through migration-owned `SECURITY DEFINER` functions. Its runtime role has SELECT
+and function EXECUTE only; direct table INSERT/UPDATE/DELETE/TRUNCATE is revoked.
+The functions enforce immutable decision matching, event idempotency, allowed
+outcome transitions, and bounded field validation. CI verifies that direct runtime
+table writes are rejected and validated function writes succeed.
+
+This remains an isolated audit-adapter prototype, not the `MemoryAuditPort` used by
+`GuardedMemoryPort`. It does not resolve trusted actor/tenant provenance, durable
+tamper evidence against database administrators, key custody, retention, backup,
+or production runtime-role membership. It does not authorize persistent memory
+integration or production use.
+
 ## Reconciliation scan completeness
 
 The PostgreSQL adapter's `listUnresolved` method uses bounded UUID-keyset
