@@ -101,18 +101,21 @@ For `read`, `write` and `delete`, in this order:
 
 ## Audit reconciliation implementation gate
 
-Repository inspection at the Stage 4 integration base found only the in-process
-`InMemoryEventBus` and the test adapter built by `createAuditPort()`. No durable audit
-adapter, operation-status store, or reconciliation worker is present. The current event bus
-takes an in-memory handler snapshot and waits for those handlers; it is not a durable
-publication boundary.
+The in-process `MemoryAuditPort` and test adapter built by `createAuditPort()`
+remain the only audit path used by `GuardedMemoryPort`. A separate PostgreSQL audit-adapter
+prototype, schema migration, and disposable-database integration tests now exist on Draft
+PR #84. That prototype is deliberately isolated: it is not wired into the memory runtime,
+does not change `MemoryAuditPort`, and does not provide a reconciliation worker or a
+production durability guarantee.
 
-Therefore reconciliation is **not implementable or verifiable as a runtime guarantee in
-this repository state**. Adding an operation ID to the current interface alone would only
-correlate an in-memory call; it would not prove durable acceptance, recover state after a
-process crash, or prevent duplicate records.
+Therefore reconciliation is **not implementable or verifiable as a runtime guarantee for
+`GuardedMemoryPort` in the current repository state**. The prototype demonstrates
+operation-ID idempotency, status lookup, append-only outcome records, and bounded unresolved
+listing against PostgreSQL in CI. It does not establish process termination/restart recovery
+against an independently restarted deployed service, a production durability configuration,
+or atomicity between an audit record and a memory side effect.
 
-Before runtime implementation, an approved durable adapter must specify and test all of the
+Before runtime integration, the approved contract and adapter must specify and test all of the
 following:
 
 1. A stable operation ID generated before publication and carried through every attempt.
