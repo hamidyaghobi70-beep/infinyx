@@ -10,7 +10,7 @@ BEGIN
 END $schema_check$;
 
 -- Verify the dedicated runtime role has only the required table capabilities.
-DO $
+DO $schema_privileges$
 BEGIN
   IF NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'SELECT')
      OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'INSERT')
@@ -26,7 +26,7 @@ BEGIN
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'TRUNCATE') THEN
     RAISE EXCEPTION 'runtime role unexpectedly has a mutating privilege';
   END IF;
-END $schema_check$;
+END $schema_privileges$;
 
 -- Decision row and its initial outcome are committed atomically by the adapter.
 BEGIN;
