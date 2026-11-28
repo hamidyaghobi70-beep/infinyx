@@ -1,6 +1,6 @@
 # Stage 4 PostgreSQL audit design
 
-Status: **design proposal based on the project owner's selection of PostgreSQL; not an implementation or production approval.**
+Status: **design proposal based on the project's selection of PostgreSQL; not an implementation or production approval.**
 
 ## Decision and scope
 
@@ -112,37 +112,26 @@ Before production use, the owner must approve:
 
 The migration creates the non-login role `infinyx_memory_audit_runtime` and grants it only schema USAGE plus table SELECT/INSERT. It explicitly revokes UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER on both audit tables. It also removes table privileges granted to PUBLIC.
 
-A database administrator must create a dedicated application LOGIN role and grant membership in the runtime role, for example:
-
-```sql
-CREATE ROLE infinyx_app LOGIN PASSWORD 'provision-through-secret-manager';
-GRANT infinyx_memory_audit_runtime TO infinyx_app;
-```
-
-The example password is a placeholder: never commit credentials or paste them into project files. Use the hosting provider's secret manager and approved authentication method. The application connection must use `infinyx_app`, never the migration owner, table owner, superuser, or a role with elevated inherited privileges. The migration role is responsible for schema changes and is separate from application runtime access.
+A database administrator must create a dedicated application LOGIN role and grant membership in the runtime role. The application connection must use that least-privilege login, never the migration owner, table owner, superuser, or a role with elevated inherited privileges. Credentials must be provisioned outside the repository and never committed.
 
 The schema integration test checks the runtime role's effective table privilege matrix. It does not prove that a particular hosted application's login role has no additional inherited privileges; the deployment owner must verify role membership and effective privileges in the target database before any production use.
 
+## Important boundary: append permission is not semantic enforcement
+
+The current runtime role has direct `INSERT` permission on both tables so the adapter can append records. PostgreSQL constraints enforce row shape, foreign keys, and uniqueness, while the adapter enforces immutable-payload comparison, event idempotency, denied-operation restrictions, and the outcome transition graph.
+
+Consequently, a process holding the runtime database credential can issue direct INSERT statements that bypass those adapter-level checks (for example, insert an otherwise well-formed but semantically invalid outcome). The current schema does **not** make the transition graph or adapter validation tamper-proof against a compromised or buggy application process. The role's lack of UPDATE/DELETE/TRUNCATE prevents ordinary mutation of existing rows, but it is not equivalent to a database-enforced append API.
+
+Before any stronger audit-integrity claim or production use, the owner and reviewer must decide whether this trust boundary is acceptable or whether writes must be restricted to narrowly defined database functions/procedures with direct table INSERT revoked. That alternative requires a separately tested design and must not be inferred as approved here.
+
 ## Implementation gate
 
-An isolated, non-production adapter prototype and initial SQL migration are now present on `feat/stage4-postgres-audit-adapter`, following explicit owner approval for experimental implementation. The prototype is intentionally not wired into `GuardedMemoryPort`; the current `MemoryAuditPort` contract has no operation ID and cannot satisfy this design. A follow-up contract change, real PostgreSQL integration tests, driver/configuration selection, least-privilege role verification, and the operational/security decisions above remain required before runtime integration or production use. The branch must remain non-main and its PR Draft until independent review and the project's merge authority requirements are satisfied.
+An isolated, non-production adapter prototype and initial SQL migration are present on Draft PR #84. The prototype is intentionally not wired into `GuardedMemoryPort`; the current `MemoryAuditPort` contract has no operation ID and cannot satisfy this design. A follow-up contract change, real PostgreSQL integration tests, driver/configuration selection, least-privilege role verification, and the operational/security decisions above remain required before runtime integration or production use.
 
 No merge, release, deployment, production use, exactly-once claim, or crash-safe memory-side-effect guarantee is authorized by this design document.
 
-
 ## Unresolved-list cursor semantics
 
-`listUnresolved(cursor, limit)` is a bounded UUID-keyset page, **not** a
-snapshot-consistent enumeration. If an operation is inserted with a UUID lower
-than the current cursor after a page has been read, that operation will not appear
-in the remainder of that cursor walk. A cursor walk reaching an empty page must
-therefore not be interpreted as proof that the unresolved set was exhaustively
-observed under concurrent writes.
+`listUnresolved(cursor, limit)` is a bounded UUID-keyset page, **not** a snapshot-consistent enumeration. If an operation is inserted with a UUID lower than the current cursor after a page has been read, that operation will not appear in the remainder of that cursor walk. A cursor walk reaching an empty page must therefore not be interpreted as proof that the unresolved set was exhaustively observed under concurrent writes.
 
-A reconciliation scheduler must periodically begin a fresh full scan with
-`cursor = null`, walk all pages, and repeat at a bounded interval. A lower-sorting
-late insert missed in one pass is then eligible for discovery in the next pass.
-This behavior is covered by the PostgreSQL integration test. The scheduler must
-not replay memory effects; listing is observational only. A future requirement
-for a single snapshot-consistent scan would need a separate database snapshot or
-explicit scan-session contract rather than treating this UUID cursor as one.
+A reconciliation scheduler must periodically begin a fresh full scan with `cursor = null`, walk all pages, and repeat at a bounded interval. A lower-sorting late insert missed in one pass is then eligible for discovery in the next pass. This behavior is covered by the PostgreSQL integration test. The scheduler must not replay memory effects; listing is observational only. A future requirement for a single snapshot-consistent scan would need a separate database snapshot or explicit scan-session contract rather than treating this UUID cursor as one.
