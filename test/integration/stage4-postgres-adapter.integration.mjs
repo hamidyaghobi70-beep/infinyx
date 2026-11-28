@@ -89,7 +89,7 @@ try {
   await adapter.recordDecision(ids.denied, { ...decision, decision: "deny" });
   await assert.rejects(
     adapter.appendOutcome(ids.denied, randomUUID(), "EFFECT_SUCCEEDED"),
-    /denied memory operation/
+    /denied operation cannot have a memory-effect outcome/
   );
 
   // Unresolved listing is bounded, ordered, cursor-resumable, and excludes terminal/denied records.
