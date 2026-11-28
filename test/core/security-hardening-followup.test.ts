@@ -151,7 +151,7 @@ describe("security hardening follow-up", () => {
       runtime: { defaultTimeoutMs: 5_000 },
       modelPort: {
         complete: ({ prompt }) => new Promise<string>((resolve) => {
-          releases.set(prompt, resolve);
+          releases.set(prompt.includes("provider-a") ? "provider-a" : "provider-b", resolve);
           if (releases.size === 2) bothStarted();
         })
       }
