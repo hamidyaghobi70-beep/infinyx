@@ -3,7 +3,8 @@ import type { PolicyStopReason } from "./contracts.js";
 interface EvaluateMessage {
   readonly type: "evaluate";
   readonly request: unknown;
-  readonly deadlineAt?: number;
+  /** Remaining budget sent by the parent; converted to this process's monotonic clock. */
+  readonly deadlineBudgetMs?: number;
 }
 
 interface CancelMessage {
@@ -65,7 +66,9 @@ async function execute(message: EvaluateMessage): Promise<void> {
     sendProgress({ type: "started" });
     const options = {
       signal: controller.signal,
-      ...(message.deadlineAt === undefined ? {} : { deadlineAt: message.deadlineAt })
+      ...(message.deadlineBudgetMs === undefined
+        ? {}
+        : { deadlineAt: performance.now() + message.deadlineBudgetMs })
     };
     const decision = await (evaluator as unknown as PolicyEvaluator).evaluate(
       message.request,
