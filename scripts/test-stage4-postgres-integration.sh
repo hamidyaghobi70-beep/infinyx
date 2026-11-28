@@ -18,7 +18,7 @@ assert_loopback_destination() {
   ' "$connection_url")"
 
   case "$connection_host" in
-    localhost|127.0.0.1|::1)
+    localhost|127.0.0.1|::1|'[::1]')
       ;;
     postgres)
       if [[ "${GITHUB_ACTIONS:-}" != "true" ]]; then
@@ -52,6 +52,40 @@ assert_loopback_destination "$DATABASE_URL" "DATABASE_URL"
 assert_loopback_destination "$RUNTIME_DATABASE_URL" "RUNTIME_DATABASE_URL"
 assert_stage4_identity "$DATABASE_URL" "infinyx_stage4_test|infinyx_stage4_migrator" "DATABASE_URL"
 assert_stage4_identity "$RUNTIME_DATABASE_URL" "infinyx_stage4_test|infinyx_stage4_runtime" "RUNTIME_DATABASE_URL"
+
+assert_listener_scope() {
+  local connection_url="$1"
+  local connection_host="$2"
+  local listener_addresses
+  local address
+
+  listener_addresses="$(psql "$connection_url" -X -v ON_ERROR_STOP=1 -qAt -c "SHOW listen_addresses")"
+
+  if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+    # GitHub's postgres service is an ephemeral, job-scoped container. Its
+    # wildcard listener is accepted only for this isolated CI service.
+    if [[ "$connection_host" != "postgres" || "$listener_addresses" != "*" ]]; then
+      printf 'Refusing Stage 4 integration: unexpected PostgreSQL listener scope in GitHub Actions.\\n' >&2
+      exit 1
+    fi
+    return
+  fi
+
+  IFS=',' read -r -a listener_list <<< "$listener_addresses"
+  for address in "${listener_list[@]}"; do
+    address="${address//[[:space:]]/}"
+    case "$address" in
+      localhost|127.0.0.1|::1)
+        ;;
+      *)
+        printf 'Refusing Stage 4 integration: local PostgreSQL listen_addresses must contain loopback addresses only.\\n' >&2
+        exit 1
+        ;;
+    esac
+  done
+}
+
+assert_listener_scope "$DATABASE_URL" "$(node --input-type=module -e 'process.stdout.write(new URL(process.argv[1]).hostname.toLowerCase())' "$DATABASE_URL")"
 
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/0001_stage4_memory_audit.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f test/integration/stage4-postgres-schema.integration.sql
