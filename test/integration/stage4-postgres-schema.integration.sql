@@ -1,13 +1,13 @@
 -- PostgreSQL integration checks for the Stage 4 audit schema.
 -- Runs against an isolated CI database; fixed IDs are safe because each job gets a fresh database.
 
-DO $$
+DO $schema_check$
 BEGIN
   IF to_regclass('public.memory_audit_operations') IS NULL
      OR to_regclass('public.memory_audit_outcomes') IS NULL THEN
     RAISE EXCEPTION 'Stage 4 audit migration did not create the expected tables';
   END IF;
-END $;
+END $schema_check$;
 
 -- Verify the dedicated runtime role has only the required table capabilities.
 DO $
@@ -20,13 +20,13 @@ BEGIN
   END IF;
   IF has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'UPDATE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'DELETE')
-     OR has_table_privilege('infinyx_memory_audit_operations', 'public.memory_audit_operations', 'TRUNCATE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'TRUNCATE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'UPDATE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'DELETE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'TRUNCATE') THEN
     RAISE EXCEPTION 'runtime role unexpectedly has a mutating privilege';
   END IF;
-END $;
+END $schema_check$;
 
 -- Decision row and its initial outcome are committed atomically by the adapter.
 BEGIN;
@@ -48,7 +48,7 @@ VALUES
    'write', 'profile', 'display-name', 'allow', 'policy-allowed', decode(repeat('a', 64), 'hex'))
 ON CONFLICT (operation_id) DO NOTHING;
 
-DO $$
+DO $schema_check$
 BEGIN
   IF (SELECT count(*) FROM memory_audit_operations
       WHERE operation_id = '10000000-0000-4000-8000-000000000001') <> 1 THEN
@@ -65,7 +65,7 @@ INSERT INTO memory_audit_outcomes (operation_id, event_id, sequence, outcome)
 VALUES ('10000000-0000-4000-8000-000000000001',
         '20000000-0000-4000-8000-000000000002', 2, 'EFFECT_SUCCEEDED');
 
-DO $$
+DO $schema_check$
 BEGIN
   BEGIN
     INSERT INTO memory_audit_outcomes (operation_id, event_id, sequence, outcome)
@@ -95,7 +95,7 @@ VALUES
    'write', 'profile', 'rollback-check', 'allow', 'policy-allowed', decode(repeat('b', 64), 'hex'));
 ROLLBACK;
 
-DO $$
+DO $schema_check$
 BEGIN
   IF EXISTS (SELECT 1 FROM memory_audit_operations
              WHERE operation_id = '10000000-0000-4000-8000-000000000099') THEN
@@ -104,7 +104,7 @@ BEGIN
 END $$;
 
 -- Foreign-key integrity rejects outcomes without an operation.
-DO $$
+DO $schema_check$
 BEGIN
   BEGIN
     INSERT INTO memory_audit_outcomes (operation_id, event_id, sequence, outcome)
