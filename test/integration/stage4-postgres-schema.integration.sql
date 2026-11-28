@@ -75,7 +75,7 @@ BEGIN
       WHERE operation_id = '10000000-0000-4000-8000-000000000001') <> 1 THEN
     RAISE EXCEPTION 'initial decision outcome was not retained exactly once';
   END IF;
-END $$;
+END $schema_check$;
 
 -- Outcome identity and per-operation sequence are independently unique.
 INSERT INTO memory_audit_outcomes (operation_id, event_id, sequence, outcome)
@@ -101,7 +101,7 @@ BEGIN
   EXCEPTION WHEN unique_violation THEN
     NULL;
   END;
-END $$;
+END $schema_check$;
 
 -- A transaction that loses its connection/rolls back must leave no partial row.
 BEGIN;
@@ -118,7 +118,7 @@ BEGIN
              WHERE operation_id = '10000000-0000-4000-8000-000000000099') THEN
     RAISE EXCEPTION 'rollback left a partial operation row';
   END IF;
-END $$;
+END $schema_check$;
 
 -- Foreign-key integrity rejects outcomes without an operation.
 DO $schema_check$
@@ -131,6 +131,6 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN
     NULL;
   END;
-END $$;
+END $schema_check$;
 
 SELECT 'Stage 4 PostgreSQL schema integration checks passed' AS result;
