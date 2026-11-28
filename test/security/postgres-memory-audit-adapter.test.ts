@@ -103,9 +103,9 @@ describe("PostgreSQL adapter resource and transaction boundaries", () => {
     expect(client.released).toBe(true);
   });
 
-  it("rolls back after a failed decision insert and always releases the client", async () => {
+  it("rolls back after a failed database decision function and always releases the client", async () => {
     const failure = new Error("insert failed");
-    const client = new ScriptedClient("INSERT INTO memory_audit_operations", failure);
+    const client = new ScriptedClient("infinyx_audit_record_decision", failure);
     const pool: PgPool = { connect: async () => client };
     const adapter = new PostgresMemoryAuditAdapter({ pool });
 
