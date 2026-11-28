@@ -185,7 +185,7 @@ export class PostgresMemoryAuditAdapter {
     assertUuid(operationId, "operationId");
     assertUuid(eventId, "eventId");
     if (!OUTCOMES.includes(outcome)) throw new TypeError("Unsupported audit outcome.");
-    if (detailsCode !== undefined && (detailsCode.length > 96 || !/^[A-Z0-9_.-]+$/.test(detailsCode))) {
+    if (detailsCode !== undefined && (typeof detailsCode !== "string" || detailsCode.length > 96 || !/^[A-Z0-9_.-]+$/.test(detailsCode))) {
       throw new TypeError("detailsCode must be a bounded non-sensitive code.");
     }
 
