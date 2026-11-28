@@ -41,6 +41,9 @@ BEGIN
   END IF;
 END $audit_role$;
 
+ALTER ROLE infinyx_memory_audit_runtime
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOLOGIN INHERIT;
+
 REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_operations FROM PUBLIC;
 REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_outcomes FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO infinyx_memory_audit_runtime;
