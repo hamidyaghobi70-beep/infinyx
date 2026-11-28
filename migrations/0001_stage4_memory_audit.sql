@@ -68,10 +68,10 @@ BEGIN
      OR p_tenant_id IS NULL OR p_tenant_id = '' OR length(p_tenant_id) > 512
      OR p_actor_id IS NULL OR p_actor_id = '' OR length(p_actor_id) > 512
      OR p_module_id IS NULL OR p_module_id = '' OR length(p_module_id) > 512
-     OR p_operation NOT IN ('read', 'write', 'delete')
+     OR p_operation IS NULL OR p_operation NOT IN ('read', 'write', 'delete')
      OR p_namespace IS NULL OR p_namespace = '' OR length(p_namespace) > 512
      OR p_key IS NULL OR p_key = '' OR length(p_key) > 512
-     OR p_decision NOT IN ('allow', 'deny')
+     OR p_decision IS NULL OR p_decision NOT IN ('allow', 'deny')
      OR p_reason IS NULL OR p_reason = '' OR length(p_reason) > 512
      OR p_tenant_id ~ '[[:cntrl:]]' OR p_actor_id ~ '[[:cntrl:]]'
      OR p_module_id ~ '[[:cntrl:]]' OR p_namespace ~ '[[:cntrl:]]'
@@ -139,7 +139,7 @@ DECLARE
   v_duplicate BOOLEAN := FALSE;
 BEGIN
   IF p_operation_id IS NULL OR p_event_id IS NULL
-     OR p_outcome NOT IN ('EFFECT_SUCCEEDED', 'EFFECT_FAILED', 'UNRESOLVED')
+     OR p_outcome IS NULL OR p_outcome NOT IN ('EFFECT_SUCCEEDED', 'EFFECT_FAILED', 'UNRESOLVED')
      OR (p_details_code IS NOT NULL AND
          (length(p_details_code) > 96 OR p_details_code !~ '^[A-Z0-9_.-]+$')) THEN
     RAISE EXCEPTION 'invalid audit outcome input' USING ERRCODE = '22023';
