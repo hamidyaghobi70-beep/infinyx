@@ -92,10 +92,9 @@ describe("security hardening follow-up", () => {
   });
 
   it("documents and preserves the null-prototype JSON-like snapshot contract", async () => {
-    const { core, operation, handler } = makeCore({ evaluate: async () => ({
+    const core = new CoreEngine({ policy: { evaluate: async () => ({
       effect: "allow", reason: "test grant"
-    }) });
-    await start(core);
+    }) } });
     let observedPrototype: object | null | undefined;
     let observedOwnProperty = false;
     const compatibleHandler = vi.fn(async (input: unknown) => {
@@ -114,13 +113,13 @@ describe("security hardening follow-up", () => {
       handler: compatibleHandler
     });
 
+    await start(core);
     await expect(core.protectedOperations.execute(
       compatibleOperation, { actorId: "compatibility-caller" }, { value: "ok" }
     )).resolves.toMatchObject({ status: "executed" });
     expect(observedPrototype).toBeNull();
     expect(observedOwnProperty).toBe(true);
     expect(compatibleHandler).toHaveBeenCalledTimes(1);
-    expect(handler).not.toHaveBeenCalled();
   });
 
   it("redacts evaluator-controlled Deny reasons from the public Core policy API", async () => {
