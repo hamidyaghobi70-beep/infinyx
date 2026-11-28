@@ -34,6 +34,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 
 const MAX_SNAPSHOT_DEPTH = 64;
 const MAX_SNAPSHOT_NODES = 10_000;
+const MAX_SNAPSHOT_STRING_LENGTH = 1_000_000;
+const MAX_SNAPSHOT_KEY_LENGTH = 1_024;
 
 interface SnapshotBudget { nodes: number }
 
@@ -48,14 +50,22 @@ function cloneContextValue(
   if (budget.nodes > MAX_SNAPSHOT_NODES || depth > MAX_SNAPSHOT_DEPTH) {
     throw new TypeError("Snapshot exceeds the permitted complexity.");
   }
-  if (value === null || value === undefined ||
-      typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    if (value.length > MAX_SNAPSHOT_STRING_LENGTH) {
+      throw new TypeError("Snapshot string exceeds the permitted length.");
+    }
+    return value;
+  }
+  if (value === null || value === undefined || typeof value === "boolean") return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value !== "object") throw new TypeError("Snapshot contains a non-cloneable value.");
   if (ancestors.has(value)) throw new TypeError("Snapshot cycles are not supported.");
   ancestors.add(value);
   try {
     if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) {
+        throw new TypeError("Snapshot arrays must use the standard array prototype.");
+      }
       if (Object.getOwnPropertySymbols(value).length) {
         throw new TypeError("Snapshot symbol keys are not supported.");
       }
@@ -67,10 +77,9 @@ function cloneContextValue(
         }
         result.push(cloneContextValue(descriptor.value, ancestors, depth + 1, budget));
       }
-      const extraKeys = Reflect.ownKeys(value).filter((key) =>
-        key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key))
-      );
-      if (extraKeys.length) throw new TypeError("Snapshot arrays cannot contain custom properties.");
+      if (Reflect.ownKeys(value).length !== value.length + 1) {
+        throw new TypeError("Snapshot arrays cannot contain custom properties.");
+      }
       return result;
     }
     if (!isPlainRecord(value)) throw new TypeError("Snapshot must contain only plain records and arrays.");
@@ -80,6 +89,9 @@ function cloneContextValue(
     }
     const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(value)) {
+      if (key.length > MAX_SNAPSHOT_KEY_LENGTH) {
+        throw new TypeError("Snapshot key exceeds the permitted length.");
+      }
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
         throw new TypeError("Snapshot accessors and hidden properties are not supported.");
