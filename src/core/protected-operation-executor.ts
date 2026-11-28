@@ -227,7 +227,9 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       this.activeHandlers.set(invocationId, { controller: operationController, settled });
       try {
         const value = await registration.handler(input, Object.freeze({
-          operationId: invocationId, signal: operationController.signal
+          operationId: invocationId,
+          operationDefinitionId: registration.id,
+          signal: operationController.signal
         }));
         return { status: "executed", value };
       } finally {
