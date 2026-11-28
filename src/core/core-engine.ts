@@ -68,9 +68,19 @@ export class CoreEngine {
     assertTimerDelay("policyShutdownTimeoutMs", options.policyShutdownTimeoutMs);
     assertTimerDelay("protectedOperationDrainTimeoutMs", options.protectedOperationDrainTimeoutMs);
     this.events = options.events ?? new InMemoryEventBus();
-    this.policy = options.policy
+    const internalPolicy = options.policy
       ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
+    // Core.policy is a public surface: never return evaluator-controlled denial details.
+    this.policy = Object.freeze({
+      evaluate: async (request: Parameters<PolicyEngine["evaluate"]>[0], evaluationOptions?: PolicyEvaluationOptions) => {
+        const decision = await internalPolicy.evaluate(request, evaluationOptions);
+        return decision.effect === "deny"
+          ? Object.freeze({ effect: "deny" as const, reason: "Access denied by policy." })
+          : decision;
+      },
+      shutdown: async () => { await internalPolicy.shutdown?.(); }
+    });
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
       () => this.lifecycle === "running"
