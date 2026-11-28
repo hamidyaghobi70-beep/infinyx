@@ -170,10 +170,10 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT outcome, sequence INTO v_latest, v_sequence
-    FROM public.memory_audit_outcomes
-   WHERE public.memory_audit_outcomes.operation_id = p_operation_id
-   ORDER BY sequence DESC LIMIT 1;
+  SELECT o.outcome, o.sequence INTO v_latest, v_sequence
+    FROM public.memory_audit_outcomes AS o
+   WHERE o.operation_id = p_operation_id
+   ORDER BY o.sequence DESC LIMIT 1;
 
   IF NOT FOUND OR v_latest NOT IN ('DECISION_RECORDED', 'UNRESOLVED') THEN
     RAISE EXCEPTION 'invalid audit outcome transition' USING ERRCODE = '23514';
