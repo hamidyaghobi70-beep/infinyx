@@ -151,7 +151,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
 
     const remainingDeadlineMs = options?.deadlineAt === undefined
       ? this.timeoutMs
-      : options.deadlineAt - Date.now();
+      : options.deadlineAt - performance.now();
     if (remainingDeadlineMs <= 0) return deny(cancellationMessage("POLICY_TIMEOUT"));
 
     const effectiveTimeoutMs = Math.min(this.timeoutMs, remainingDeadlineMs);
