@@ -400,6 +400,7 @@ describe("ProtectedOperationExecutor", () => {
     expect(observedIds).toHaveLength(2);
     expect(observedIds[0]).not.toBe(observedIds[1]);
     expect(observedIds.every((id) => id !== operation.id)).toBe(true);
+    expect(observedDefinitionIds).toEqual([operation.id, operation.id]);
     await engine.stop();
   });
 
