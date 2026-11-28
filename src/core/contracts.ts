@@ -154,7 +154,10 @@ export interface ProtectedOperationHandle<TInput = unknown, TOutput = unknown> {
 
 export interface ProtectedOperationContext {
   /** Unique correlation identifier for this invocation, not the registered operation definition. */
+  /** Unique identifier for this execution. */
   readonly operationId: string;
+  /** Stable identifier of the registered operation definition. */
+  readonly operationDefinitionId: string;
   readonly signal: AbortSignal;
 }
 
