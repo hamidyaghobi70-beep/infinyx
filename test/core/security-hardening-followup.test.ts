@@ -46,6 +46,25 @@ describe("security hardening follow-up", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it("rejects Proxy policy context without invoking Proxy traps", async () => {
+    const { core, operation, handler } = makeCore({ evaluate: async () => ({
+      effect: "allow", reason: "test grant"
+    }) });
+    await start(core);
+    const trap = vi.fn(() => ({}));
+    const context = new Proxy({}, {
+      ownKeys: trap,
+      getPrototypeOf: trap,
+      getOwnPropertyDescriptor: trap
+    });
+
+    await expect(core.protectedOperations.execute(
+      operation, { actorId: "context-proxy-caller", context: context as never }, { value: "x" }
+    )).resolves.toMatchObject({ status: "denied" });
+    expect(trap).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("rejects a revoked Proxy without invoking Proxy traps", async () => {
     const { core, operation, handler } = makeCore({ evaluate: async () => ({
       effect: "allow", reason: "test grant"
