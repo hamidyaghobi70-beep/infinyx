@@ -530,7 +530,7 @@ describe("ProtectedOperationExecutor", () => {
   it("does not expose evaluator-controlled denial reasons to callers", async () => {
     const secret = "internal-policy-detail-must-not-leak";
     const { engine, operation } = makeEngine(async () => ({
-      effect: "deny", reason: secret
+      effect: "deny" as const, reason: secret
     }));
     await ensureStarted(engine);
     const result = await engine.protectedOperations.execute(
