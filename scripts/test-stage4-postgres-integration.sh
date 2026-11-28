@@ -81,6 +81,7 @@ assert_loopback_destination "$RUNTIME_DATABASE_URL" "RUNTIME_DATABASE_URL"
 assert_stage4_identity "$DATABASE_URL" "infinyx_stage4_test|infinyx_stage4_migrator" "DATABASE_URL"
 assert_stage4_identity "$RUNTIME_DATABASE_URL" "infinyx_stage4_test|infinyx_stage4_runtime" "RUNTIME_DATABASE_URL"
 assert_listener_scope "$DATABASE_URL"
+assert_listener_scope "$RUNTIME_DATABASE_URL"
 
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/0001_stage4_memory_audit.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f test/integration/stage4-postgres-schema.integration.sql
