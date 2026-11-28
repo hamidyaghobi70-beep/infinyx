@@ -390,6 +390,7 @@ describe("ProtectedOperationExecutor", () => {
       validateInput: (value: unknown): value is string => typeof value === "string",
       handler: async (_input, context) => {
         observedIds.push(context.operationId);
+        observedDefinitionIds.push(context.operationDefinitionId);
         return "ok";
       }
     });
