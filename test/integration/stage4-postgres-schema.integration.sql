@@ -75,6 +75,27 @@ SELECT * FROM public.infinyx_audit_append_outcome(
   '10000000-0000-4000-8000-000000000010',
   '20000000-0000-4000-8000-000000000011', 'EFFECT_SUCCEEDED', NULL
 );
+DO $function_transition_guard$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.infinyx_audit_append_outcome(
+      '10000000-0000-4000-8000-000000000010',
+      '20000000-0000-4000-8000-000000000012', 'EFFECT_FAILED', NULL
+    );
+    RAISE EXCEPTION 'database function accepted an outcome after a terminal success';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM * FROM public.infinyx_audit_record_decision(
+      '10000000-0000-4000-8000-000000000020', 'bad' || chr(10) || 'tenant',
+      'actor-ci', 'module-ci', 'write', 'profile', 'key', 'allow',
+      'reason', decode(repeat('d', 64), 'hex'),
+      '20000000-0000-4000-8000-000000000020'
+    );
+    RAISE EXCEPTION 'database function accepted control characters in an audit field';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+END $function_transition_guard$;
 RESET ROLE;
 
 DO $runtime_result$
