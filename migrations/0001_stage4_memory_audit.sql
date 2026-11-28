@@ -30,3 +30,22 @@ CREATE INDEX IF NOT EXISTS memory_audit_operations_recorded_at_idx
 
 CREATE INDEX IF NOT EXISTS memory_audit_unresolved_idx
   ON memory_audit_outcomes (operation_id, sequence DESC);
+
+-- A non-login privilege role for the application. The database administrator
+-- grants this role to the application's LOGIN role after provisioning it.
+-- The migration owner remains separate and must never be used by the app.
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'infinyx_memory_audit_runtime') THEN
+    CREATE ROLE infinyx_memory_audit_runtime NOLOGIN INHERIT;
+  END IF;
+END $;
+
+REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_operations FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_outcomes FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO infinyx_memory_audit_runtime;
+GRANT SELECT, INSERT ON TABLE public.memory_audit_operations TO infinyx_memory_audit_runtime;
+GRANT SELECT, INSERT ON TABLE public.memory_audit_outcomes TO infinyx_memory_audit_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON TABLE public.memory_audit_operations, public.memory_audit_outcomes
+  FROM infinyx_memory_audit_runtime;
