@@ -34,12 +34,12 @@ CREATE INDEX IF NOT EXISTS memory_audit_unresolved_idx
 -- A non-login privilege role for the application. The database administrator
 -- grants this role to the application's LOGIN role after provisioning it.
 -- The migration owner remains separate and must never be used by the app.
-DO $
+DO $audit_role$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'infinyx_memory_audit_runtime') THEN
     CREATE ROLE infinyx_memory_audit_runtime NOLOGIN INHERIT;
   END IF;
-END $;
+END $audit_role$;
 
 REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_operations FROM PUBLIC;
 REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_outcomes FROM PUBLIC;
