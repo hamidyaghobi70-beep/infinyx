@@ -12,6 +12,7 @@ on:
       - fix/stage4-isolated-db-preflight
   pull_request:
     branches:
+      - fix/stage4-runtime-login-boundary
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
