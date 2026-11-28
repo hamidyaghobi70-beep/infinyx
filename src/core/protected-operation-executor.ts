@@ -75,6 +75,9 @@ function cloneContextValue(
     }
     if (!isPlainRecord(value)) throw new TypeError("Snapshot must contain only plain records and arrays.");
     if (Object.getOwnPropertySymbols(value).length) throw new TypeError("Snapshot symbol keys are not supported.");
+    if (Reflect.ownKeys(value).length !== Object.keys(value).length) {
+      throw new TypeError("Snapshot hidden properties are not supported.");
+    }
     const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(value)) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
