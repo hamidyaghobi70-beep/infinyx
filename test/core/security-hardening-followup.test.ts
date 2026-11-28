@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+import { AgentModule } from "../../src/agent/agent-module.js";
 import type { PolicyDecision, PolicyRequest } from "../../src/core/contracts.js";
 
 const request: PolicyRequest = {
@@ -137,4 +138,46 @@ describe("security hardening follow-up", () => {
       reason: "Access denied by policy."
     });
   });
+  
+  it("keeps Core unresolved until every concurrent Agent provider actually settles", async () => {
+    const releases = new Map<string, (value: string) => void>();
+    let bothStarted!: () => void;
+    const started = new Promise<void>((resolve) => { bothStarted = resolve; });
+    const core = new CoreEngine({
+      policyShutdownTimeoutMs: 120,
+      protectedOperationDrainTimeoutMs: 120
+    });
+    const agent = new AgentModule({
+      runtime: { defaultTimeoutMs: 5_000 },
+      modelPort: {
+        complete: ({ prompt }) => new Promise<string>((resolve) => {
+          releases.set(prompt, resolve);
+          if (releases.size === 2) bothStarted();
+        })
+      }
+    });
+    core.register(agent);
+    await core.initialize();
+    await core.start();
+
+    const firstTask = agent.execute({ taskId: "parallel-a", prompt: "provider-a", timeoutMs: 5_000 });
+    const secondTask = agent.execute({ taskId: "parallel-b", prompt: "provider-b", timeoutMs: 5_000 });
+    await started;
+
+    const stopping = core.stop();
+    await Promise.all([firstTask, secondTask]);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    releases.get("provider-a")!("settled-a");
+
+    await expect(stopping).rejects.toMatchObject({ code: "MODULE_STOP_FAILED" });
+    expect(core.state).toBe("unresolved");
+    expect(agent.getTaskStatus("parallel-a")?.executionState).toBe("settled");
+    expect(agent.getTaskStatus("parallel-b")?.executionState).toBe("unresolved");
+
+    releases.get("provider-b")!("settled-b");
+    await core.stop();
+    expect(core.state).toBe("stopped");
+    expect(agent.getTaskStatus("parallel-b")?.executionState).toBe("settled");
+  });
+
 });
