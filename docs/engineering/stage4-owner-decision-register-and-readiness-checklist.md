@@ -136,11 +136,36 @@ Known limitations and prerequisites:
 2. `listUnresolved` cursor scanning is not snapshot-consistent. Full scans from a null cursor must be repeated periodically unless a stronger consistency design is approved and implemented.
 3. The lost-ack test covers server-side COMMIT followed by a fresh adapter instance, but does not establish actual process termination/restart recovery with a newly created pool.
 4. The `pg` package is installed in a temporary CI directory for the integration job; runtime dependency, configuration, credentials, and role-membership design remain open.
-5. The migration creates a NOLOGIN runtime role and CI exercises SET ROLE; a real login path and inherited privileges have not been proven. The application login must not receive CREATEROLE, table ownership, or superuser privileges.
+5. **Superseded for the bounded local test scope by the separate L2 follow-up below:** the original PR #84 migration created a NOLOGIN runtime role and CI exercised SET ROLE, so a real login path and inherited privileges were not proven on the PR #84 head. The follow-up validates a real runtime LOGIN on its own branch; it does not update PR #84 or imply that PR #84 contains this change.
 6. Production controls remain out of scope: hosting, TLS, production secret management, encryption/key lifecycle, retention/deletion operations, backup/restore operations, trusted actor provenance, tenant isolation, and production recovery.
 7. Caller-supplied actor identity is not itself proof of authenticated identity. Child-process tracking is not an OS sandbox; in-memory replay protection is not durable; cancellation is cooperative.
 
 PR #84 remains Draft and unmerged. The passing CI result does not remove the above design and approval gates.
+
+### 4.1 L2 follow-up — real PostgreSQL runtime LOGIN and least-privilege validation
+
+A bounded follow-up was implemented separately from PR #84:
+
+- Branch: `fix/stage4-runtime-login-boundary`
+- Tested head commit: `8c6cac77ae7298dd55e14592ba01afa574f86ba2`
+- Compare base: `3c9e60a13559b746cbe86412434be082cc2979d0`
+- Compare result: 2 commits ahead, 0 behind; 6 files changed.
+- Branch diff: [L2 runtime-login change](https://github.com/hamidyaghobi70-beep/infinyx/compare/3c9e60a13559b746cbe86412434be082cc2979d0...8c6cac77ae7298dd55e14592ba01afa574f86ba2)
+- CI run: [46202219455](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46202219455)
+
+The follow-up makes the migration role and runtime role pre-provisioned prerequisites instead of creating or altering the runtime role in the migration. Migration preflight checks the migrator identity and rejects elevated role attributes. The runtime role is a NOLOGIN group with a separate runtime LOGIN member. CI provisions isolated temporary credentials for the two logins; no persistent production credentials are involved.
+
+A TCP connection using `RUNTIME_DATABASE_URL` verifies the actual `session_user` and `current_user`, role attributes and membership, schema access, table read access, and absence of direct table write privileges. It also verifies that the runtime login cannot directly INSERT/UPDATE/DELETE audit rows, while the approved SECURITY DEFINER functions owned by the migration role can record decisions and outcomes. PUBLIC EXECUTE is denied. The adapter integration tests run through the runtime LOGIN rather than simulating it with SET ROLE.
+
+Recorded CI result for exact commit `8c6cac77ae7298dd55e14592ba01afa574f86ba2`:
+- Workflow run: [46202219455](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46202219455)
+- `verify` on macOS: success
+- `verify` on Ubuntu: success
+- `verify` on Windows: success
+- Stage 4 PostgreSQL integration: success
+- Dependency Security Audit: success
+
+This evidence supports the narrow claim that the defined CI checks validated a real local PostgreSQL runtime login and the tested least-privilege boundaries on that commit. It does not establish production security, production credential handling, process-restart recovery, or approval to merge. The branch is separate; PR #84 remains on its previously recorded head until separately changed and approved.
 
 ## 5. Separate the work into three kinds of gates
 
