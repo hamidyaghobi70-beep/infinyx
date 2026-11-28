@@ -41,9 +41,9 @@ export interface CoreEngineOptions {
   readonly memory?: (moduleId: string) => GuardedMemoryPort;
   /** Maximum time allowed for an injected policy evaluation. Defaults to 5 seconds. */
   readonly policyTimeoutMs?: number;
-  /** Maximum time to wait for policy evaluator settlement during stop. Defaults to 30 seconds. */
+  /** Policy shutdown upper bound; the smaller of this and protectedOperationDrainTimeoutMs is the shared stop deadline. Defaults to 30 seconds. */
   readonly policyShutdownTimeoutMs?: number;
-  /** Maximum time to wait for admitted protected-operation handlers during stop. Defaults to 30 seconds. */
+  /** Handler-drain upper bound; the smaller of this and policyShutdownTimeoutMs is the shared stop deadline. Defaults to 30 seconds. */
   readonly protectedOperationDrainTimeoutMs?: number;
 }
 
@@ -202,6 +202,9 @@ export class CoreEngine {
     }
 
     this.lifecycle = "stopping";
+    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
+    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
+    const shutdownDeadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
     // Signal modules and close protected-handler admission synchronously.
     this.shutdownController.abort("core_shutdown");
     const protectedOperationDrain = this.protectedOperationExecutor.closeAdmissionAndDrain();
@@ -209,7 +212,7 @@ export class CoreEngine {
     // cannot begin until policy shutdown and admitted handlers have settled.
     const stopPromise = this.installStopPromise(() => {
       const policyShutdown = this.beginPolicyShutdown();
-      return this.performStop(policyShutdown, protectedOperationDrain);
+      return this.performStop(policyShutdown, protectedOperationDrain, shutdownDeadlineAt);
     });
     return stopPromise;
   }
@@ -250,13 +253,9 @@ export class CoreEngine {
 
   private async performStop(
     policyShutdown: Promise<void>,
-    protectedOperationDrain: Promise<void>
+    protectedOperationDrain: Promise<void>,
+    deadlineAt: number
   ): Promise<void> {
-    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
-    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
-    // Both shutdown activities share one absolute monotonic deadline. The
-    // tighter configured bound wins; neither phase can extend total shutdown.
-    const deadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
     let policySettled = false;
     let drainSettled = false;
     const policyWork = policyShutdown.then(
