@@ -27,7 +27,7 @@ export class AgentModule implements CoreModule {
   private shutdownSignal: AbortSignal | undefined;
   private readonly onCoreShutdown = (): void => {
     this.shutdownSignal?.removeEventListener("abort", this.onCoreShutdown);
-    void this.runtime.shutdown(this.shutdownDeadlineAt).catch(() => undefined);
+    this.runtime.requestShutdown();
     this.started = false;
   };
 
