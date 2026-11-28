@@ -1,7 +1,8 @@
 -- Stage 4 append-only memory audit schema.
--- Apply with a dedicated migration role; the runtime role must not UPDATE or DELETE.
+-- Apply with a dedicated migration role; runtime writes are exposed only through
+-- narrowly scoped SECURITY DEFINER functions owned by the migration role.
 
-CREATE TABLE IF NOT EXISTS memory_audit_operations (
+CREATE TABLE IF NOT EXISTS public.memory_audit_operations (
   operation_id UUID PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   actor_id TEXT NOT NULL,
@@ -15,8 +16,8 @@ CREATE TABLE IF NOT EXISTS memory_audit_operations (
   recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 
-CREATE TABLE IF NOT EXISTS memory_audit_outcomes (
-  operation_id UUID NOT NULL REFERENCES memory_audit_operations(operation_id),
+CREATE TABLE IF NOT EXISTS public.memory_audit_outcomes (
+  operation_id UUID NOT NULL REFERENCES public.memory_audit_operations(operation_id),
   event_id UUID NOT NULL UNIQUE,
   sequence BIGINT NOT NULL CHECK (sequence > 0),
   outcome TEXT NOT NULL CHECK (outcome IN ('DECISION_RECORDED', 'EFFECT_SUCCEEDED', 'EFFECT_FAILED', 'UNRESOLVED')),
@@ -26,14 +27,10 @@ CREATE TABLE IF NOT EXISTS memory_audit_outcomes (
 );
 
 CREATE INDEX IF NOT EXISTS memory_audit_operations_recorded_at_idx
-  ON memory_audit_operations (recorded_at, operation_id);
-
+  ON public.memory_audit_operations (recorded_at, operation_id);
 CREATE INDEX IF NOT EXISTS memory_audit_unresolved_idx
-  ON memory_audit_outcomes (operation_id, sequence DESC);
+  ON public.memory_audit_outcomes (operation_id, sequence DESC);
 
--- A non-login privilege role for the application. The database administrator
--- grants this role to the application's LOGIN role after provisioning it.
--- The migration owner remains separate and must never be used by the app.
 DO $audit_role$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'infinyx_memory_audit_runtime') THEN
@@ -44,11 +41,165 @@ END $audit_role$;
 ALTER ROLE infinyx_memory_audit_runtime
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOLOGIN INHERIT;
 
+-- Record a decision and its first lifecycle event atomically. Duplicate operation
+-- IDs are accepted only when every immutable request field matches exactly.
+CREATE OR REPLACE FUNCTION public.infinyx_audit_record_decision(
+  p_operation_id UUID,
+  p_tenant_id TEXT,
+  p_actor_id TEXT,
+  p_module_id TEXT,
+  p_operation TEXT,
+  p_namespace TEXT,
+  p_key TEXT,
+  p_decision TEXT,
+  p_reason TEXT,
+  p_payload_hash BYTEA,
+  p_event_id UUID
+) RETURNS TABLE(operation_id UUID, recorded_at TIMESTAMPTZ, duplicate BOOLEAN)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_row public.memory_audit_operations%ROWTYPE;
+  v_duplicate BOOLEAN := FALSE;
+BEGIN
+  IF p_operation_id IS NULL OR p_event_id IS NULL
+     OR p_tenant_id IS NULL OR p_actor_id IS NULL OR p_module_id IS NULL
+     OR p_operation NOT IN ('read', 'write', 'delete')
+     OR p_namespace IS NULL OR p_key IS NULL
+     OR p_decision NOT IN ('allow', 'deny') OR p_reason IS NULL
+     OR p_payload_hash IS NULL OR octet_length(p_payload_hash) <> 32 THEN
+    RAISE EXCEPTION 'invalid audit decision input' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.memory_audit_operations
+    (operation_id, tenant_id, actor_id, module_id, operation, namespace, key,
+     decision, reason, payload_hash)
+  VALUES
+    (p_operation_id, p_tenant_id, p_actor_id, p_module_id, p_operation, p_namespace,
+     p_key, p_decision, p_reason, p_payload_hash)
+  ON CONFLICT (operation_id) DO NOTHING
+  RETURNING * INTO v_row;
+
+  IF NOT FOUND THEN
+    v_duplicate := TRUE;
+    SELECT * INTO v_row
+      FROM public.memory_audit_operations
+     WHERE public.memory_audit_operations.operation_id = p_operation_id
+     FOR UPDATE;
+    IF NOT FOUND
+       OR v_row.tenant_id IS DISTINCT FROM p_tenant_id
+       OR v_row.actor_id IS DISTINCT FROM p_actor_id
+       OR v_row.module_id IS DISTINCT FROM p_module_id
+       OR v_row.operation IS DISTINCT FROM p_operation
+       OR v_row.namespace IS DISTINCT FROM p_namespace
+       OR v_row.key IS DISTINCT FROM p_key
+       OR v_row.decision IS DISTINCT FROM p_decision
+       OR v_row.reason IS DISTINCT FROM p_reason
+       OR v_row.payload_hash IS DISTINCT FROM p_payload_hash THEN
+      RAISE EXCEPTION 'audit operation ID conflicts with immutable payload'
+        USING ERRCODE = '23505';
+    END IF;
+  ELSE
+    INSERT INTO public.memory_audit_outcomes
+      (operation_id, event_id, sequence, outcome)
+    VALUES (p_operation_id, p_event_id, 1, 'DECISION_RECORDED');
+  END IF;
+
+  RETURN QUERY SELECT v_row.operation_id, v_row.recorded_at, v_duplicate;
+END;
+$function$;
+
+-- Serialize each operation's lifecycle and enforce event idempotency and the
+-- allowed transition graph at the database boundary, not just in TypeScript.
+CREATE OR REPLACE FUNCTION public.infinyx_audit_append_outcome(
+  p_operation_id UUID,
+  p_event_id UUID,
+  p_outcome TEXT,
+  p_details_code TEXT DEFAULT NULL
+) RETURNS TABLE(operation_id UUID, event_id UUID, sequence BIGINT,
+                 recorded_at TIMESTAMPTZ, duplicate BOOLEAN)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_parent public.memory_audit_operations%ROWTYPE;
+  v_prior public.memory_audit_outcomes%ROWTYPE;
+  v_latest TEXT;
+  v_sequence BIGINT;
+  v_duplicate BOOLEAN := FALSE;
+BEGIN
+  IF p_operation_id IS NULL OR p_event_id IS NULL
+     OR p_outcome NOT IN ('EFFECT_SUCCEEDED', 'EFFECT_FAILED', 'UNRESOLVED')
+     OR (p_details_code IS NOT NULL AND
+         (length(p_details_code) > 96 OR p_details_code !~ '^[A-Z0-9_.-]+$')) THEN
+    RAISE EXCEPTION 'invalid audit outcome input' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_parent
+    FROM public.memory_audit_operations
+   WHERE public.memory_audit_operations.operation_id = p_operation_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'unknown audit operation' USING ERRCODE = '23503';
+  END IF;
+  IF v_parent.decision <> 'allow' THEN
+    RAISE EXCEPTION 'denied operation cannot have a memory-effect outcome' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT * INTO v_prior
+    FROM public.memory_audit_outcomes
+   WHERE public.memory_audit_outcomes.event_id = p_event_id;
+  IF FOUND THEN
+    IF v_prior.operation_id IS DISTINCT FROM p_operation_id
+       OR v_prior.outcome IS DISTINCT FROM p_outcome
+       OR v_prior.details_code IS DISTINCT FROM p_details_code THEN
+      RAISE EXCEPTION 'audit event ID conflicts with immutable outcome' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY SELECT v_prior.operation_id, v_prior.event_id, v_prior.sequence,
+                        v_prior.recorded_at, TRUE;
+    RETURN;
+  END IF;
+
+  SELECT outcome, sequence INTO v_latest, v_sequence
+    FROM public.memory_audit_outcomes
+   WHERE public.memory_audit_outcomes.operation_id = p_operation_id
+   ORDER BY sequence DESC LIMIT 1;
+
+  IF NOT FOUND OR v_latest NOT IN ('DECISION_RECORDED', 'UNRESOLVED') THEN
+    RAISE EXCEPTION 'invalid audit outcome transition' USING ERRCODE = '23514';
+  END IF;
+
+  v_sequence := v_sequence + 1;
+  INSERT INTO public.memory_audit_outcomes
+    (operation_id, event_id, sequence, outcome, details_code)
+  VALUES (p_operation_id, p_event_id, v_sequence, p_outcome, p_details_code)
+  RETURNING * INTO v_prior;
+
+  RETURN QUERY SELECT v_prior.operation_id, v_prior.event_id, v_prior.sequence,
+                      v_prior.recorded_at, FALSE;
+END;
+$function$;
+
+-- Runtime can read audit facts but cannot write tables directly. Writes must pass
+-- through the validated database functions above.
 REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_operations FROM PUBLIC;
 REVOKE ALL PRIVILEGES ON TABLE public.memory_audit_outcomes FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO infinyx_memory_audit_runtime;
-GRANT SELECT, INSERT ON TABLE public.memory_audit_operations TO infinyx_memory_audit_runtime;
-GRANT SELECT, INSERT ON TABLE public.memory_audit_outcomes TO infinyx_memory_audit_runtime;
-REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+GRANT SELECT ON TABLE public.memory_audit_operations TO infinyx_memory_audit_runtime;
+GRANT SELECT ON TABLE public.memory_audit_outcomes TO infinyx_memory_audit_runtime;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
   ON TABLE public.memory_audit_operations, public.memory_audit_outcomes
   FROM infinyx_memory_audit_runtime;
+
+REVOKE ALL ON FUNCTION public.infinyx_audit_record_decision(
+  UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BYTEA, UUID
+) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.infinyx_audit_append_outcome(UUID, UUID, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.infinyx_audit_record_decision(
+  UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BYTEA, UUID
+) TO infinyx_memory_audit_runtime;
+GRANT EXECUTE ON FUNCTION public.infinyx_audit_append_outcome(UUID, UUID, TEXT, TEXT)
+  TO infinyx_memory_audit_runtime;
