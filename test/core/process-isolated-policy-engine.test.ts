@@ -174,7 +174,7 @@ describe("ProcessIsolatedPolicyEngine", () => {
 
   it("rejects an already-expired parent deadline without starting a process", async () => {
     const engine = new ProcessIsolatedPolicyEngine({ moduleUrl: fixtureUrl });
-    const result = await engine.evaluateDetailed(request(), { deadlineAt: Date.now() - 1 });
+    const result = await engine.evaluateDetailed(request(), { deadlineAt: performance.now() - 1 });
     expect(result.outcome).toBe("TIMED_OUT");
     expect(result.runtimeStatus).toBe("NOT_STARTED");
     expect(engine.activeExecutionCount).toBe(0);
@@ -186,7 +186,7 @@ describe("ProcessIsolatedPolicyEngine", () => {
       timeoutMs: 1_000
     });
     const result = await engine.evaluateDetailed(request("deadline"), {
-      deadlineAt: Date.now() + 800
+      deadlineAt: performance.now() + 800
     });
     expect(result.outcome).toBe("COMPLETED");
     expect(result.decision.effect).toBe("allow");
