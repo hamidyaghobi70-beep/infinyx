@@ -110,19 +110,22 @@ Before production use, the owner must approve:
 
 ## Runtime role provisioning
 
-The migration creates the non-login role `infinyx_memory_audit_runtime` and grants it only schema USAGE plus table SELECT/INSERT. It explicitly revokes UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER on both audit tables. It also removes table privileges granted to PUBLIC.
+The migration creates the non-login role `infinyx_memory_audit_runtime` and grants it schema USAGE, table SELECT, and EXECUTE on two narrowly scoped `SECURITY DEFINER` functions. It revokes direct INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER on both audit tables and removes table privileges granted to PUBLIC.
 
 A database administrator must create a dedicated application LOGIN role and grant membership in the runtime role. The application connection must use that least-privilege login, never the migration owner, table owner, superuser, or a role with elevated inherited privileges. Credentials must be provisioned outside the repository and never committed.
 
 The schema integration test checks the runtime role's effective table privilege matrix. It does not prove that a particular hosted application's login role has no additional inherited privileges; the deployment owner must verify role membership and effective privileges in the target database before any production use.
 
-## Important boundary: append permission is not semantic enforcement
+## Database-enforced append boundary
 
-The current runtime role has direct `INSERT` permission on both tables so the adapter can append records. PostgreSQL constraints enforce row shape, foreign keys, and uniqueness, while the adapter enforces immutable-payload comparison, event idempotency, denied-operation restrictions, and the outcome transition graph.
+Runtime writes are routed through two narrowly scoped `SECURITY DEFINER` functions owned by the migration role:
 
-Consequently, a process holding the runtime database credential can issue direct INSERT statements that bypass those adapter-level checks (for example, insert an otherwise well-formed but semantically invalid outcome). The current schema does **not** make the transition graph or adapter validation tamper-proof against a compromised or buggy application process. The role's lack of UPDATE/DELETE/TRUNCATE prevents ordinary mutation of existing rows, but it is not equivalent to a database-enforced append API.
+- `infinyx_audit_record_decision` atomically creates the immutable operation row and its initial `DECISION_RECORDED` outcome. On duplicate operation IDs it compares every immutable request field and rejects mismatches.
+- `infinyx_audit_append_outcome` locks the parent operation, checks the allow decision, enforces event-ID idempotency and the lifecycle transition graph, and allocates the next sequence while holding that lock.
 
-Before any stronger audit-integrity claim or production use, the owner and reviewer must decide whether this trust boundary is acceptable or whether writes must be restricted to narrowly defined database functions/procedures with direct table INSERT revoked. That alternative requires a separately tested design and must not be inferred as approved here.
+The runtime role has SELECT and function EXECUTE only; direct INSERT/UPDATE/DELETE/TRUNCATE on the tables is revoked. PUBLIC has no execute permission on these functions. Both functions pin `search_path` to `pg_catalog, public`, validate their inputs, and rely on the migration-owned tables. This closes the previously documented path where a runtime credential could bypass adapter-level transition checks with direct INSERT.
+
+This is a meaningful database-enforced boundary, not a claim of tamper-proof audit storage against the database owner, migration role, superuser, host administrator, or compromised application code that is legitimately authorized to submit arbitrary decisions through the function. Deployment must still verify that the application login inherits only the intended runtime role and has no direct table grants or elevated memberships. The migration and CI schema test verify the role capability matrix and exercise both permitted function writes and rejected direct table writes.
 
 ## Implementation gate
 
