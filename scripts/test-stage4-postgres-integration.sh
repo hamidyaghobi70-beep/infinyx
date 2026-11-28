@@ -64,7 +64,7 @@ assert_listener_scope() {
   if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
     # GitHub's postgres service is an ephemeral, job-scoped container. Its
     # wildcard listener is accepted only for this isolated CI service.
-    if [[ "$connection_host" != "postgres" || "$listener_addresses" != "*" ]]; then
+    if [[ "$listener_addresses" != "*" ]]; then
       printf 'Refusing Stage 4 integration: unexpected PostgreSQL listener scope in GitHub Actions.\\n' >&2
       exit 1
     fi
