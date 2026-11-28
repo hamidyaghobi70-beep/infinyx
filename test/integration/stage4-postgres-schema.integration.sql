@@ -13,18 +13,24 @@ END $schema_check$;
 DO $schema_privileges$
 BEGIN
   IF NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'SELECT')
-     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'INSERT')
-     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'SELECT')
-     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'INSERT') THEN
-    RAISE EXCEPTION 'runtime role is missing required SELECT/INSERT privileges';
+     OR NOT has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'SELECT') THEN
+    RAISE EXCEPTION 'runtime role is missing required SELECT privileges';
+  END IF;
+  IF NOT has_function_privilege('infinyx_memory_audit_runtime',
+       'public.infinyx_audit_record_decision(uuid,text,text,text,text,text,text,text,text,bytea,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('infinyx_memory_audit_runtime',
+       'public.infinyx_audit_append_outcome(uuid,uuid,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'runtime role is missing validated audit function EXECUTE privileges';
   END IF;
   IF has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'UPDATE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'DELETE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'TRUNCATE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_operations', 'INSERT')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'UPDATE')
      OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'DELETE')
-     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'TRUNCATE') THEN
-    RAISE EXCEPTION 'runtime role unexpectedly has a mutating privilege';
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'TRUNCATE')
+     OR has_table_privilege('infinyx_memory_audit_runtime', 'public.memory_audit_outcomes', 'INSERT') THEN
+    RAISE EXCEPTION 'runtime role unexpectedly has direct table write privileges';
   END IF;
 END $schema_privileges$;
 
@@ -32,19 +38,55 @@ SET ROLE infinyx_memory_audit_runtime;
 DO $runtime_enforcement$
 BEGIN
   BEGIN
+    INSERT INTO public.memory_audit_operations
+      (operation_id, tenant_id, actor_id, module_id, operation, namespace, key,
+       decision, reason, payload_hash)
+    VALUES ('10000000-0000-4000-8000-000000000010', 'tenant-ci', 'actor-ci', 'module-ci',
+      'write', 'profile', 'direct-insert', 'allow', 'policy-allowed', decode(repeat('c', 64), 'hex'));
+    RAISE EXCEPTION 'runtime role unexpectedly inserted directly into audit operations';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.memory_audit_outcomes (operation_id, event_id, sequence, outcome)
+    VALUES ('10000000-0000-4000-8000-000000000010',
+      '20000000-0000-4000-8000-000000000010', 1, 'EFFECT_SUCCEEDED');
+    RAISE EXCEPTION 'runtime role unexpectedly inserted directly into audit outcomes';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
     UPDATE public.memory_audit_operations SET reason = reason WHERE FALSE;
     RAISE EXCEPTION 'runtime role unexpectedly updated an audit operation';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
     DELETE FROM public.memory_audit_outcomes WHERE FALSE;
     RAISE EXCEPTION 'runtime role unexpectedly deleted an audit outcome';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 END $runtime_enforcement$;
+
+-- Runtime write succeeds through the narrow validated function.
+SELECT * FROM public.infinyx_audit_record_decision(
+  '10000000-0000-4000-8000-000000000010', 'tenant-ci', 'actor-ci', 'module-ci',
+  'write', 'profile', 'function-write', 'allow', 'policy-allowed',
+  decode(repeat('c', 64), 'hex'), '20000000-0000-4000-8000-000000000010'
+);
+SELECT * FROM public.infinyx_audit_append_outcome(
+  '10000000-0000-4000-8000-000000000010',
+  '20000000-0000-4000-8000-000000000011', 'EFFECT_SUCCEEDED', NULL
+);
 RESET ROLE;
+
+DO $runtime_result$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.memory_audit_outcomes
+     WHERE operation_id = '10000000-0000-4000-8000-000000000010'
+       AND outcome = 'EFFECT_SUCCEEDED'
+  ) THEN
+    RAISE EXCEPTION 'validated runtime function did not persist the outcome';
+  END IF;
+END $runtime_result$;
 -- Decision row and its initial outcome are committed atomically by the adapter.
 BEGIN;
 INSERT INTO memory_audit_operations
