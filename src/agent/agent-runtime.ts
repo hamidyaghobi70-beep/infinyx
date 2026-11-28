@@ -269,13 +269,15 @@ export class AgentRuntime {
     }
   }
 
-  async shutdown(deadlineAt?: number): Promise<void> {
+  requestShutdown(): void {
     this.accepting = false;
     for (const task of this.active.values()) {
       if (!task.controller.signal.aborted) task.controller.abort("runtime_shutdown");
-      // The active slot remains occupied until the ModelPort promise actually settles.
     }
+  }
 
+  async shutdown(deadlineAt?: number): Promise<void> {
+    this.requestShutdown();
     const pending = Promise.all([...this.active.values()].map((task) => task.settled));
     if (this.active.size === 0) return;
     if (deadlineAt === undefined) {
