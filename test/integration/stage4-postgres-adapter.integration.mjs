@@ -4,10 +4,13 @@ import pg from "pg";
 import { PostgresMemoryAuditAdapter } from "../../dist/security/postgres-memory-audit-adapter.js";
 
 const { Pool } = pg;
-const connectionString = process.env.DATABASE_URL;
-assert.ok(connectionString, "DATABASE_URL is required");
+const connectionString = process.env.RUNTIME_DATABASE_URL;
+const maintenanceConnectionString = process.env.DATABASE_URL;
+assert.ok(connectionString, "RUNTIME_DATABASE_URL is required");
+assert.ok(maintenanceConnectionString, "DATABASE_URL is required for fixture cleanup");
 
 const pool = new Pool({ connectionString, max: 8 });
+const maintenancePool = new Pool({ connectionString: maintenanceConnectionString, max: 2 });
 const adapter = new PostgresMemoryAuditAdapter({ pool });
 const ids = {
   duplicate: randomUUID(),
@@ -32,11 +35,11 @@ const decision = {
 };
 
 async function cleanup() {
-  await pool.query(
+  await maintenancePool.query(
     "DELETE FROM memory_audit_outcomes WHERE operation_id = ANY($1::uuid[])",
     [Object.values(ids)]
   );
-  await pool.query(
+  await maintenancePool.query(
     "DELETE FROM memory_audit_operations WHERE operation_id = ANY($1::uuid[])",
     [Object.values(ids)]
   );
@@ -169,4 +172,5 @@ try {
 } finally {
   await cleanup();
   await pool.end();
+  await maintenancePool.end();
 }

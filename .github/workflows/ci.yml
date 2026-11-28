@@ -220,7 +220,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
-      - name: Run Stage 4 PostgreSQL schema integration checks
-        env:
-          DATABASE_URL: postgresql://infinyx_test:infinyx_test_only@127.0.0.1:5432/infinyx_stage4_test
+      - name: Provision isolated migration and runtime roles
+        shell: bash
+        run: |
+          set -euo pipefail
+          migrator_password="$(openssl rand -hex 32)"
+          runtime_password="$(openssl rand -hex 32)"
+          admin_database_url="postgresql://infinyx_test:infinyx_test_only@127.0.0.1:5432/infinyx_stage4_test"
+          psql "$admin_database_url" -v ON_ERROR_STOP=1 -v migrator_password="$migrator_password" -v runtime_password="$runtime_password" <<'SQL'
+          CREATE ROLE infinyx_memory_audit_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
+          CREATE ROLE infinyx_stage4_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD :'migrator_password';
+          GRANT USAGE, CREATE ON SCHEMA public TO infinyx_stage4_migrator;
+          CREATE ROLE infinyx_stage4_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD :'runtime_password';
+          GRANT infinyx_memory_audit_runtime TO infinyx_stage4_runtime WITH INHERIT TRUE, SET TRUE;
+          SQL
+          {
+            echo "DATABASE_URL=postgresql://infinyx_stage4_migrator:${migrator_password}@127.0.0.1:5432/infinyx_stage4_test"
+            echo "RUNTIME_DATABASE_URL=postgresql://infinyx_stage4_runtime:${runtime_password}@127.0.0.1:5432/infinyx_stage4_test"
+          } >> "$GITHUB_ENV"
+      - name: Run Stage 4 PostgreSQL schema and real-login integration checks
         run: bash scripts/test-stage4-postgres-integration.sh

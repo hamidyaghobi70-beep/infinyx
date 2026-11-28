@@ -1,6 +1,15 @@
 -- Stage 4 append-only memory audit schema.
--- Apply with a dedicated migration role; runtime writes are exposed only through
--- narrowly scoped SECURITY DEFINER functions owned by the migration role.
+-- Migration must run as a provisioned, restricted, non-superuser owner.
+DO $migration_preflight$
+DECLARE v_role pg_catalog.pg_roles%ROWTYPE;
+BEGIN
+ IF current_user <> 'infinyx_stage4_migrator' THEN RAISE EXCEPTION 'migration must run as infinyx_stage4_migrator, got %',current_user; END IF;
+ SELECT * INTO v_role FROM pg_catalog.pg_roles WHERE rolname=current_user;
+ IF NOT FOUND OR v_role.rolsuper OR v_role.rolcreatedb OR v_role.rolcreaterole OR v_role.rolreplication OR v_role.rolbypassrls THEN RAISE EXCEPTION 'migration role has prohibited elevated attributes'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='infinyx_memory_audit_runtime' AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls) THEN RAISE EXCEPTION 'restricted NOLOGIN runtime group must be provisioned first'; END IF;
+ IF NOT has_schema_privilege(current_user,'public','CREATE') OR NOT has_schema_privilege(current_user,'public','USAGE') THEN RAISE EXCEPTION 'migration role requires CREATE and USAGE on public schema'; END IF;
+END;
+$migration_preflight$;
 
 CREATE TABLE IF NOT EXISTS public.memory_audit_operations (
   operation_id UUID PRIMARY KEY,
@@ -31,15 +40,8 @@ CREATE INDEX IF NOT EXISTS memory_audit_operations_recorded_at_idx
 CREATE INDEX IF NOT EXISTS memory_audit_unresolved_idx
   ON public.memory_audit_outcomes (operation_id, sequence DESC);
 
-DO $audit_role$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'infinyx_memory_audit_runtime') THEN
-    CREATE ROLE infinyx_memory_audit_runtime NOLOGIN INHERIT;
-  END IF;
-END $audit_role$;
-
-ALTER ROLE infinyx_memory_audit_runtime
-  NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOLOGIN INHERIT;
+ALTER TABLE public.memory_audit_operations OWNER TO infinyx_stage4_migrator;
+ALTER TABLE public.memory_audit_outcomes OWNER TO infinyx_stage4_migrator;
 
 -- Record a decision and its first lifecycle event atomically. Duplicate operation
 -- IDs are accepted only when every immutable request field matches exactly.
@@ -189,6 +191,9 @@ BEGIN
                       v_prior.recorded_at, FALSE;
 END;
 $function$;
+
+ALTER FUNCTION public.infinyx_audit_record_decision(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BYTEA, UUID) OWNER TO infinyx_stage4_migrator;
+ALTER FUNCTION public.infinyx_audit_append_outcome(UUID, UUID, TEXT, TEXT) OWNER TO infinyx_stage4_migrator;
 
 -- Runtime can read audit facts but cannot write tables directly. Writes must pass
 -- through the validated database functions above.
