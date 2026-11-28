@@ -218,7 +218,7 @@ export class AgentRuntime {
           record.executionState = "settled";
           record.finishedAt = Date.now();
           this.active.delete(taskId);
-          resolveTaskSettled();
+        resolveTaskSettled();
           return record.status === "cancelled"
             ? { status: "cancelled", taskId, executionState: "settled" }
             : record.status === "timed_out"
