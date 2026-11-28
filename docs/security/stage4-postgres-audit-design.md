@@ -108,6 +108,21 @@ Before production use, the owner must approve:
 11. Audit rows never contain memory values or credentials.
 12. Backup restore and configured durability behavior are verified against the selected hosting environment.
 
+## Runtime role provisioning
+
+The migration creates the non-login role `infinyx_memory_audit_runtime` and grants it only schema USAGE plus table SELECT/INSERT. It explicitly revokes UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER on both audit tables. It also removes table privileges granted to PUBLIC.
+
+A database administrator must create a dedicated application LOGIN role and grant membership in the runtime role, for example:
+
+```sql
+CREATE ROLE infinyx_app LOGIN PASSWORD 'provision-through-secret-manager';
+GRANT infinyx_memory_audit_runtime TO infinyx_app;
+```
+
+The example password is a placeholder: never commit credentials or paste them into project files. Use the hosting provider's secret manager and approved authentication method. The application connection must use `infinyx_app`, never the migration owner, table owner, superuser, or a role with elevated inherited privileges. The migration role is responsible for schema changes and is separate from application runtime access.
+
+The schema integration test checks the runtime role's effective table privilege matrix. It does not prove that a particular hosted application's login role has no additional inherited privileges; the deployment owner must verify role membership and effective privileges in the target database before any production use.
+
 ## Implementation gate
 
 An isolated, non-production adapter prototype and initial SQL migration are now present on `feat/stage4-postgres-audit-adapter`, following explicit owner approval for experimental implementation. The prototype is intentionally not wired into `GuardedMemoryPort`; the current `MemoryAuditPort` contract has no operation ID and cannot satisfy this design. A follow-up contract change, real PostgreSQL integration tests, driver/configuration selection, least-privilege role verification, and the operational/security decisions above remain required before runtime integration or production use. The branch must remain non-main and its PR Draft until independent review and the project's merge authority requirements are satisfied.
