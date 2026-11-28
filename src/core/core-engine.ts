@@ -68,7 +68,7 @@ export class CoreEngine {
     assertTimerDelay("policyShutdownTimeoutMs", options.policyShutdownTimeoutMs);
     assertTimerDelay("protectedOperationDrainTimeoutMs", options.protectedOperationDrainTimeoutMs);
     this.events = options.events ?? new InMemoryEventBus();
-    const internalPolicy = options.policy
+    const internalPolicy: PolicyEngine = options.policy
       ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
     // Core.policy is a public surface: never return evaluator-controlled denial details.
