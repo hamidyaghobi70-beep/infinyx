@@ -28,6 +28,23 @@ BEGIN
   END IF;
 END $schema_privileges$;
 
+SET ROLE infinyx_memory_audit_runtime;
+DO $runtime_enforcement$
+BEGIN
+  BEGIN
+    UPDATE public.memory_audit_operations SET reason = reason WHERE FALSE;
+    RAISE EXCEPTION 'runtime role unexpectedly updated an audit operation';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    DELETE FROM public.memory_audit_outcomes WHERE FALSE;
+    RAISE EXCEPTION 'runtime role unexpectedly deleted an audit outcome';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END $runtime_enforcement$;
+RESET ROLE;
 -- Decision row and its initial outcome are committed atomically by the adapter.
 BEGIN;
 INSERT INTO memory_audit_operations
