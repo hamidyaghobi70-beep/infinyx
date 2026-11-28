@@ -327,7 +327,9 @@ export class CoreEngine {
     const base = {
       moduleId,
       shutdownSignal: this.shutdownController.signal,
-      shutdownDeadlineAt: this.shutdownDeadlineAt,
+      ...(this.shutdownDeadlineAt === undefined
+        ? {}
+        : { shutdownDeadlineAt: this.shutdownDeadlineAt }),
       events: this.events,
       protectedOperations: this.protectedOperations
     };
