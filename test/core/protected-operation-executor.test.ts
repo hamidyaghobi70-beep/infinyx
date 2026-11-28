@@ -381,6 +381,7 @@ describe("ProtectedOperationExecutor", () => {
 
   it("assigns a distinct operationId to every invocation of one registration", async () => {
     const observedIds: string[] = [];
+    const observedDefinitionIds: string[] = [];
     const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
     const operation = engine.registerProtectedOperation({
       id: "records.unique-id",
