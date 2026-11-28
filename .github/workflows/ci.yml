@@ -228,6 +228,8 @@ jobs:
           set -euo pipefail
           migrator_password="$(openssl rand -hex 32)"
           runtime_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$migrator_password"
+          echo "::add-mask::$runtime_password"
           admin_database_url="postgresql://infinyx_test:infinyx_test_only@127.0.0.1:5432/infinyx_stage4_test"
           psql "$admin_database_url" -v ON_ERROR_STOP=1 -v migrator_password="$migrator_password" -v runtime_password="$runtime_password" <<'SQL'
           CREATE ROLE infinyx_memory_audit_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
