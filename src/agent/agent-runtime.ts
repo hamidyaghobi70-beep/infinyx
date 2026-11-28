@@ -28,6 +28,7 @@ interface MutableTaskRecord {
 interface ActiveTask {
   readonly controller: AbortController;
   readonly record: MutableTaskRecord;
+  readonly settled: Promise<void>;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -151,7 +152,9 @@ export class AgentRuntime {
     const record: MutableTaskRecord = {
       taskId, status: "running", executionState: "running", startedAt
     };
-    this.active.set(taskId, { controller, record });
+    let resolveTaskSettled!: () => void;
+    const taskSettled = new Promise<void>((resolve) => { resolveTaskSettled = resolve; });
+    this.active.set(taskId, { controller, record, settled: taskSettled });
     this.remember(record);
 
     let providerStarted = false;
@@ -215,6 +218,7 @@ export class AgentRuntime {
           record.executionState = "settled";
           record.finishedAt = Date.now();
           this.active.delete(taskId);
+          resolveTaskSettled();
           return record.status === "cancelled"
             ? { status: "cancelled", taskId, executionState: "settled" }
             : record.status === "timed_out"
@@ -230,6 +234,7 @@ export class AgentRuntime {
           record.finishedAt = Date.now();
         }
         this.active.delete(taskId);
+          resolveTaskSettled();
         return record.status === "completed"
           ? { status: "completed", taskId, output }
           : record.status === "cancelled"
@@ -241,6 +246,7 @@ export class AgentRuntime {
         record.executionState = "settled";
         record.finishedAt = Date.now();
         this.active.delete(taskId);
+          resolveTaskSettled();
         if (record.status === "running") {
           record.status = "error";
           record.reason = error instanceof Error ? error.message : "Model provider failed.";
@@ -263,12 +269,40 @@ export class AgentRuntime {
     }
   }
 
-  shutdown(): void {
+  async shutdown(deadlineAt?: number): Promise<void> {
     this.accepting = false;
     for (const task of this.active.values()) {
       if (!task.controller.signal.aborted) task.controller.abort("runtime_shutdown");
-      // The abort listener resolves the caller as cancelled/unresolved. The active slot
-      // remains occupied until the ModelPort promise actually settles.
+      // The active slot remains occupied until the ModelPort promise actually settles.
+    }
+
+    const pending = Promise.all([...this.active.values()].map((task) => task.settled));
+    if (this.active.size === 0) return;
+    if (deadlineAt === undefined) {
+      await pending;
+      return;
+    }
+    const remainingMs = deadlineAt - performance.now();
+    if (remainingMs <= 0) {
+      const error = new Error("Agent tasks did not settle before the Core shutdown deadline.");
+      Object.assign(error, { code: "AGENT_SHUTDOWN_TIMEOUT" });
+      throw error;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            const error = new Error("Agent tasks did not settle before the Core shutdown deadline.");
+            Object.assign(error, { code: "AGENT_SHUTDOWN_TIMEOUT" });
+            reject(error);
+          }, remainingMs);
+        })
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 
