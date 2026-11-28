@@ -157,7 +157,7 @@ describe("security hardening follow-up", () => {
       reason: "Access denied by policy."
     });
   });
-  
+
   it("keeps Core unresolved until every concurrent Agent provider actually settles", async () => {
     const releases = new Map<string, (value: string) => void>();
     let bothStarted!: () => void;
