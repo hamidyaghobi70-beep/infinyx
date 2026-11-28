@@ -491,4 +491,56 @@ describe("ProtectedOperationExecutor", () => {
   });
 
 
+  it("uses the same detached frozen input snapshot for validation and handler execution", async () => {
+    let signalPolicyStarted!: () => void;
+    const policyStarted = new Promise<void>((resolve) => { signalPolicyStarted = resolve; });
+    let release!: (decision: PolicyDecision) => void;
+    let handledValue: string | undefined;
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async () => {
+          signalPolicyStarted();
+          return new Promise<PolicyDecision>((resolve) => { release = resolve; });
+        }
+      }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.input-snapshot",
+      action: "record.read",
+      resource: "record:snapshot",
+      validateInput: isRecordInput,
+      handler: async (input) => {
+        handledValue = input.value;
+        return input.value;
+      }
+    });
+    await ensureStarted(engine);
+    const input = { value: "before" };
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "input-snapshot" }, input
+    );
+    await policyStarted;
+    input.value = "after";
+    release(allow);
+    await expect(pending).resolves.toEqual({ status: "executed", value: "before" });
+    expect(handledValue).toBe("before");
+    await engine.stop();
+  });
+
+  it("does not expose evaluator-controlled denial reasons to callers", async () => {
+    const secret = "internal-policy-detail-must-not-leak";
+    const { engine, operation } = makeEngine(async () => ({
+      effect: "deny" as const, reason: secret
+    }));
+    await ensureStarted(engine);
+    const result = await engine.protectedOperations.execute(
+      operation, { actorId: "reason-redaction" }, { value: "no" }
+    );
+    expect(result).toEqual({
+      status: "denied", reason: "Protected operation denied by policy."
+    });
+    expect(JSON.stringify(result)).not.toContain(secret);
+    await engine.stop();
+  });
+
 });
