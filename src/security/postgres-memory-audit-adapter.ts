@@ -95,46 +95,26 @@ export class PostgresMemoryAuditAdapter {
     let committed = false;
     try {
       await client.query("BEGIN");
-      const inserted = await client.query<{ operation_id: string; recorded_at: Date | string; payload_hash: Buffer | Uint8Array }>(
-        `INSERT INTO memory_audit_operations
-          (operation_id, tenant_id, actor_id, module_id, operation, namespace, key,
-           decision, reason, payload_hash)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, decode($10, 'hex'))
-         ON CONFLICT (operation_id) DO NOTHING
-         RETURNING operation_id, recorded_at, payload_hash`,
-        [operationId, event.tenantId, event.actorId, event.moduleId, event.operation,
-          event.namespace, event.key, event.decision, event.reason, payloadHash]
-      );
-      const existing = inserted.rows[0] ?? (await client.query<{
+      const recorded = await client.query<{
         operation_id: string;
         recorded_at: Date | string;
-        payload_hash: Buffer | Uint8Array;
+        duplicate: boolean;
       }>(
-        `SELECT operation_id, recorded_at, payload_hash
-           FROM memory_audit_operations
-          WHERE operation_id = $1::uuid
-          FOR UPDATE`,
-        [operationId]
-      )).rows[0];
-
-      if (!existing) throw new Error("Audit decision insert could not be confirmed.");
-      const duplicate = inserted.rows.length === 0;
-      if (Buffer.from(existing.payload_hash).toString("hex") !== payloadHash) {
-        throw new Error("Audit operation ID conflicts with a different immutable payload.");
-      }
-      if (!duplicate) {
-        await client.query(
-          "INSERT INTO memory_audit_outcomes (operation_id, event_id, sequence, outcome) VALUES ($1::uuid, $2::uuid, 1, 'DECISION_RECORDED')",
-          [operationId, randomUUID()]
-        );
-      }
+        `SELECT * FROM public.infinyx_audit_record_decision(
+          $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, decode($10, 'hex'), $11::uuid
+        )`,
+        [operationId, event.tenantId, event.actorId, event.moduleId, event.operation,
+          event.namespace, event.key, event.decision, event.reason, payloadHash, randomUUID()]
+      );
+      const row = recorded.rows[0];
+      if (!row) throw new Error("Audit decision function returned no acknowledgement.");
 
       await client.query("COMMIT");
       committed = true;
       return {
-        operationId: existing.operation_id,
-        recordedAt: normalizeTimestamp(existing.recorded_at),
-        duplicate
+        operationId: row.operation_id,
+        recordedAt: normalizeTimestamp(row.recorded_at),
+        duplicate: row.duplicate
       };
     } catch (error) {
       if (!committed) {
@@ -193,57 +173,29 @@ export class PostgresMemoryAuditAdapter {
     let committed = false;
     try {
       await client.query("BEGIN");
-      const parent = await client.query<{ operation_id: string; decision: "allow" | "deny" }>(
-        "SELECT operation_id, decision FROM memory_audit_operations WHERE operation_id = $1::uuid FOR UPDATE",
-        [operationId]
-      );
-      if (!parent.rows[0]) throw new Error("Cannot append an outcome for an unknown operation.");
-      if (parent.rows[0].decision !== "allow") {
-        throw new Error("A denied memory operation cannot have a memory-effect outcome.");
-      }
-      if (outcome === "DECISION_RECORDED") {
-        throw new Error("DECISION_RECORDED is created atomically with the decision row.");
-      }
-
-      const prior = await client.query<{
+      const appended = await client.query<{
         operation_id: string;
         event_id: string;
         sequence: string;
-        outcome: AuditOutcome;
-        details_code: string | null;
         recorded_at: Date | string;
+        duplicate: boolean;
       }>(
-        "SELECT operation_id, event_id, sequence, outcome, details_code, recorded_at FROM memory_audit_outcomes WHERE event_id = $1::uuid",
-        [eventId]
-      );
-      if (prior.rows[0]) {
-        const row = prior.rows[0];
-        if (row.operation_id !== operationId || row.outcome !== outcome || row.details_code !== (detailsCode ?? null)) {
-          throw new Error("Audit event ID conflicts with a different immutable outcome.");
-        }
-        await client.query("COMMIT");
-        committed = true;
-        return { operationId, eventId, sequence: row.sequence, recordedAt: normalizeTimestamp(row.recorded_at), duplicate: true };
-      }
-
-      const latest = await client.query<{ outcome: AuditOutcome; sequence: string }>(
-        "SELECT outcome, sequence FROM memory_audit_outcomes WHERE operation_id = $1::uuid ORDER BY sequence DESC LIMIT 1",
-        [operationId]
-      );
-      validateTransition(latest.rows[0]?.outcome ?? null, outcome);
-      const inserted = await client.query<{ sequence: string; recorded_at: Date | string }>(
-        `INSERT INTO memory_audit_outcomes (operation_id, event_id, sequence, outcome, details_code)
-         VALUES ($1::uuid, $2::uuid,
-           COALESCE((SELECT MAX(sequence) + 1 FROM memory_audit_outcomes WHERE operation_id = $1::uuid), 1),
-           $3, $4)
-         RETURNING sequence, recorded_at`,
+        `SELECT * FROM public.infinyx_audit_append_outcome(
+          $1::uuid, $2::uuid, $3, $4
+        )`,
         [operationId, eventId, outcome, detailsCode ?? null]
       );
-      const row = inserted.rows[0];
-      if (!row) throw new Error("Audit outcome insert returned no row.");
+      const row = appended.rows[0];
+      if (!row) throw new Error("Audit outcome function returned no acknowledgement.");
       await client.query("COMMIT");
       committed = true;
-      return { operationId, eventId, sequence: row.sequence, recordedAt: normalizeTimestamp(row.recorded_at), duplicate: false };
+      return {
+        operationId: row.operation_id,
+        eventId: row.event_id,
+        sequence: row.sequence,
+        recordedAt: normalizeTimestamp(row.recorded_at),
+        duplicate: row.duplicate
+      };
     } catch (error) {
       if (!committed) {
         try { await client.query("ROLLBACK"); } catch { /* Preserve the original failure. */ }
