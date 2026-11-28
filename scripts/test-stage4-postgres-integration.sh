@@ -52,7 +52,7 @@ assert_listener_scope() {
 
   listener_addresses="$(psql "$connection_url" -X -v ON_ERROR_STOP=1 -qAt -c "SHOW listen_addresses")"
 
-  if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+  if [[ "${GITHUB_ACTIONS:-}" == "true" && "${GITHUB_JOB:-}" == "stage4-postgres-integration" ]]; then
     # GitHub's PostgreSQL service is an ephemeral, job-scoped container.
     # Its wildcard listener is accepted only inside this isolated CI job.
     if [[ "$listener_addresses" != "*" ]]; then
