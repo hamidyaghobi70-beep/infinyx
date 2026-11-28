@@ -27,7 +27,7 @@ export class AgentModule implements CoreModule {
   private shutdownSignal: AbortSignal | undefined;
   private readonly onCoreShutdown = (): void => {
     this.shutdownSignal?.removeEventListener("abort", this.onCoreShutdown);
-    this.runtime.shutdown();
+    void this.runtime.shutdown(this.shutdownDeadlineAt).catch(() => undefined);
     this.started = false;
   };
 
@@ -55,7 +55,7 @@ export class AgentModule implements CoreModule {
   async stop(context: ModuleContext): Promise<void> {
     if (context.moduleId !== this.id) throw new Error("Agent module received an invalid Core context.");
     this.shutdownSignal?.removeEventListener("abort", this.onCoreShutdown);
-    this.runtime.shutdown();
+    await this.runtime.shutdown(context.shutdownDeadlineAt);
     this.started = false;
   }
 
