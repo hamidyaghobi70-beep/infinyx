@@ -68,7 +68,7 @@ function cloneContextValue(
         result.push(cloneContextValue(descriptor.value, ancestors, depth + 1, budget));
       }
       const extraKeys = Reflect.ownKeys(value).filter((key) =>
-        key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\\d*)$/.test(key))
+        key !== "length" && (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key))
       );
       if (extraKeys.length) throw new TypeError("Snapshot arrays cannot contain custom properties.");
       return result;
