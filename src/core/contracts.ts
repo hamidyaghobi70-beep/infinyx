@@ -131,6 +131,7 @@ export interface PolicyCancellationCause {
 export interface PolicyEvaluationOptions {
   readonly signal?: AbortSignal;
   readonly parentSignal?: AbortSignal;
+  /** Absolute monotonic deadline in milliseconds from performance.now()'s time origin. */
   readonly deadlineAt?: number;
 }
 
