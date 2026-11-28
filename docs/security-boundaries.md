@@ -4,9 +4,13 @@ This document records security guarantees that the current Core runtime does and
 
 ## Protected-operation input boundary
 
-Protected-operation inputs are copied into detached, deeply frozen snapshots before validation. Validation and handler execution use the same snapshot. Snapshot creation rejects cycles, accessors, symbols, exotic object types, sparse arrays, custom array properties, and graphs exceeding the configured depth/node limits.
+Protected-operation inputs are copied into detached, deeply frozen snapshots before validation. Validation and handler execution use the same snapshot. Snapshot creation rejects Proxy values before reflection, cycles, accessors, symbols, exotic object types, sparse arrays, custom array properties, excessive per-object property counts, excessive depth/node counts, oversized strings/keys, and snapshots exceeding the aggregate UTF-8 byte budget.
 
-This protects against ordinary caller mutation between validation and handler execution. It does not claim that arbitrary JavaScript Proxy objects can be identified without invoking proxy traps.
+The snapshot contract is JSON-like data: plain records and dense arrays containing supported primitive values. Record snapshots intentionally have a null prototype; consumers should use `Object.hasOwn(value, key)` rather than calling an instance `hasOwnProperty` method. The per-object and aggregate budgets bound accepted snapshot content, but `Reflect.ownKeys` must still enumerate an already-created ordinary object before its property count can be checked. Enforce request-body and parser limits at the untrusted input boundary as well.
+
+## Policy decision disclosure
+
+The public `CoreEngine.policy.evaluate()` surface preserves Allow decisions but replaces every Deny reason with the stable message `Access denied by policy.` Evaluator-controlled denial details are not part of the public policy result.
 
 ## Agent shutdown
 
