@@ -218,7 +218,7 @@ export class AgentRuntime {
           record.executionState = "settled";
           record.finishedAt = Date.now();
           this.active.delete(taskId);
-        resolveTaskSettled();
+          resolveTaskSettled();
           return record.status === "cancelled"
             ? { status: "cancelled", taskId, executionState: "settled" }
             : record.status === "timed_out"
@@ -234,7 +234,7 @@ export class AgentRuntime {
           record.finishedAt = Date.now();
         }
         this.active.delete(taskId);
-          resolveTaskSettled();
+        resolveTaskSettled();
         return record.status === "completed"
           ? { status: "completed", taskId, output }
           : record.status === "cancelled"
@@ -246,7 +246,7 @@ export class AgentRuntime {
         record.executionState = "settled";
         record.finishedAt = Date.now();
         this.active.delete(taskId);
-          resolveTaskSettled();
+        resolveTaskSettled();
         if (record.status === "running") {
           record.status = "error";
           record.reason = error instanceof Error ? error.message : "Model provider failed.";
