@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { types as utilTypes } from "node:util";
 import type {
   PolicyEngine,
   PolicyEvaluationOptions,
@@ -36,15 +37,24 @@ const MAX_SNAPSHOT_DEPTH = 64;
 const MAX_SNAPSHOT_NODES = 10_000;
 const MAX_SNAPSHOT_STRING_LENGTH = 1_000_000;
 const MAX_SNAPSHOT_KEY_LENGTH = 1_024;
+const MAX_SNAPSHOT_PROPERTIES_PER_OBJECT = 4_096;
+const MAX_SNAPSHOT_TOTAL_BYTES = 4 * 1_024 * 1_024;
 
-interface SnapshotBudget { nodes: number }
+interface SnapshotBudget { nodes: number; totalBytes: number }
+
+function addSnapshotBytes(budget: SnapshotBudget, value: string): void {
+  budget.totalBytes += Buffer.byteLength(value, "utf8");
+  if (budget.totalBytes > MAX_SNAPSHOT_TOTAL_BYTES) {
+    throw new TypeError("Snapshot exceeds the permitted total byte size.");
+  }
+}
 
 /** Clone plain data only, without invoking accessors; reject cycles and oversized graphs. */
 function cloneContextValue(
   value: unknown,
   ancestors: WeakSet<object>,
   depth = 0,
-  budget: SnapshotBudget = { nodes: 0 }
+  budget: SnapshotBudget = { nodes: 0, totalBytes: 0 }
 ): unknown {
   budget.nodes += 1;
   if (budget.nodes > MAX_SNAPSHOT_NODES || depth > MAX_SNAPSHOT_DEPTH) {
@@ -54,19 +64,29 @@ function cloneContextValue(
     if (value.length > MAX_SNAPSHOT_STRING_LENGTH) {
       throw new TypeError("Snapshot string exceeds the permitted length.");
     }
+    addSnapshotBytes(budget, value);
     return value;
   }
   if (value === null || value === undefined || typeof value === "boolean") return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value !== "object") throw new TypeError("Snapshot contains a non-cloneable value.");
+  // util.types.isProxy does not invoke user-defined Proxy traps. Reject before reflection.
+  if (utilTypes.isProxy(value)) throw new TypeError("Snapshot Proxy values are not supported.");
   if (ancestors.has(value)) throw new TypeError("Snapshot cycles are not supported.");
   ancestors.add(value);
   try {
     if (Array.isArray(value)) {
+      if (value.length > MAX_SNAPSHOT_PROPERTIES_PER_OBJECT) {
+        throw new TypeError("Snapshot array exceeds the permitted property count.");
+      }
       if (Object.getPrototypeOf(value) !== Array.prototype) {
         throw new TypeError("Snapshot arrays must use the standard array prototype.");
       }
-      if (Object.getOwnPropertySymbols(value).length) {
+      const ownKeys = Reflect.ownKeys(value);
+      if (ownKeys.length > MAX_SNAPSHOT_PROPERTIES_PER_OBJECT + 1) {
+        throw new TypeError("Snapshot array exceeds the permitted property count.");
+      }
+      if (ownKeys.some((key) => typeof key === "symbol")) {
         throw new TypeError("Snapshot symbol keys are not supported.");
       }
       const result: unknown[] = [];
@@ -77,21 +97,23 @@ function cloneContextValue(
         }
         result.push(cloneContextValue(descriptor.value, ancestors, depth + 1, budget));
       }
-      if (Reflect.ownKeys(value).length !== value.length + 1) {
+      if (ownKeys.length !== value.length + 1) {
         throw new TypeError("Snapshot arrays cannot contain custom properties.");
       }
       return result;
     }
     if (!isPlainRecord(value)) throw new TypeError("Snapshot must contain only plain records and arrays.");
-    if (Object.getOwnPropertySymbols(value).length) throw new TypeError("Snapshot symbol keys are not supported.");
-    if (Reflect.ownKeys(value).length !== Object.keys(value).length) {
-      throw new TypeError("Snapshot hidden properties are not supported.");
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.length > MAX_SNAPSHOT_PROPERTIES_PER_OBJECT) {
+      throw new TypeError("Snapshot object exceeds the permitted property count.");
     }
     const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const key of Object.keys(value)) {
+    for (const key of ownKeys) {
+      if (typeof key === "symbol") throw new TypeError("Snapshot symbol keys are not supported.");
       if (key.length > MAX_SNAPSHOT_KEY_LENGTH) {
         throw new TypeError("Snapshot key exceeds the permitted length.");
       }
+      addSnapshotBytes(budget, key);
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
         throw new TypeError("Snapshot accessors and hidden properties are not supported.");
@@ -120,6 +142,9 @@ function snapshotOperationInput<T>(value: T): T {
 
 function snapshotPolicyContext(value: unknown): PolicyRequest["context"] | undefined {
   if (value === undefined) return undefined;
+  if (typeof value === "object" && value !== null && utilTypes.isProxy(value)) {
+    throw new TypeError("Policy context Proxy values are not supported.");
+  }
   if (!isPlainRecord(value)) throw new TypeError("Policy context must be a plain object.");
   const cloned = cloneContextValue(value, new WeakSet<object>());
   if (!isPlainRecord(cloned)) throw new TypeError("Policy context snapshot is invalid.");
