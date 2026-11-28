@@ -274,11 +274,15 @@ export class CoreEngine {
         new Promise<never>((_resolve, reject) => {
           deadlineTimer = setTimeout(() => {
             const policyPending = !policySettled;
+            const drainPending = !drainSettled;
+            const policyTimedOut = policyPending;
             reject(new CoreError(
-              policyPending ? "POLICY_SHUTDOWN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
-              policyPending
+              policyTimedOut ? "POLICY_SHUTDOWN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+              policyTimedOut
                 ? "Policy evaluations did not settle before the shared shutdown deadline; module cleanup was not started."
-                : "Protected-operation handlers did not settle before the shared shutdown deadline; module cleanup was not started."
+                : drainPending
+                  ? "Protected-operation handlers did not settle before the shared shutdown deadline; module cleanup was not started."
+                  : "Shutdown work did not settle before the shared deadline; module cleanup was not started."
             ));
           }, Math.max(0, deadlineAt - performance.now()));
         })
