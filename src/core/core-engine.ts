@@ -61,6 +61,7 @@ export class CoreEngine {
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
+  private shutdownDeadlineAt: number | undefined;
   private readonly moduleMemory = new Map<string, GuardedMemoryPort>();
 
   constructor(private readonly options: CoreEngineOptions = {}) {
@@ -205,6 +206,7 @@ export class CoreEngine {
     const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
     const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
     const shutdownDeadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
+    this.shutdownDeadlineAt = shutdownDeadlineAt;
     // Signal modules and close protected-handler admission synchronously.
     this.shutdownController.abort("core_shutdown");
     const protectedOperationDrain = this.protectedOperationExecutor.closeAdmissionAndDrain();
@@ -306,7 +308,11 @@ export class CoreEngine {
     }
 
     const errors = await this.cleanupInitializedModules();
-    this.lifecycle = errors.length ? "failed" : "stopped";
+    const moduleDrainUnresolved = errors.some((error) =>
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "AGENT_SHUTDOWN_TIMEOUT"
+    );
+    this.lifecycle = moduleDrainUnresolved ? "unresolved" : errors.length ? "failed" : "stopped";
 
     if (errors.length) {
       throw new CoreError(
@@ -321,6 +327,7 @@ export class CoreEngine {
     const base = {
       moduleId,
       shutdownSignal: this.shutdownController.signal,
+      shutdownDeadlineAt: this.shutdownDeadlineAt,
       events: this.events,
       protectedOperations: this.protectedOperations
     };
