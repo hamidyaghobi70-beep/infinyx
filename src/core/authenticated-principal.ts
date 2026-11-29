@@ -40,7 +40,7 @@ export function createPrincipalMemoryScope(principal: AuthenticatedPrincipal, mo
 export function createBearerAuthMiddleware(verifyToken: (token: string) => AuthenticatedPrincipal): RequestHandler {
  return (request, response, next) => {
   const header = request.header("authorization");
-  if (!header || !/^Bearer [^\s]+$/.test(header)) { response.status(401).json({ error: "unauthorized" }); return; }
+  if (!header || !/^Bearer [^\s]+$(?![\s\S])/.test(header)) { response.status(401).json({ error: "unauthorized" }); return; }
   try { response.locals.authenticatedPrincipal = verifyToken(header.slice(7)); next(); }
   catch { response.status(401).json({ error: "unauthorized" }); }
  };
