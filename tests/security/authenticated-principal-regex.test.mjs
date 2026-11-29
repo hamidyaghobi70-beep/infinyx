@@ -13,7 +13,7 @@ function regexFromSourceLine(line, marker) {
   return new RegExp(line.slice(start + 1, end));
 }
 
-const bearerLine = source.split("\n").find((line) => line.includes("Bearer ") && line.includes("authorization"));
+const bearerLine = source.split("\n").find((line) => line.includes("Bearer ") && line.includes("header"));
 const controlLine = source.split("\n").find((line) => line.startsWith("function validClaim("));
 assert.ok(bearerLine, "Bearer authorization validation must exist");
 assert.ok(controlLine, "Claim validation must exist");
