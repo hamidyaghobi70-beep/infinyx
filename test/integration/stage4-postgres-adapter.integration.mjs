@@ -13,6 +13,8 @@ const ids = {
   duplicate: randomUUID(),
   ambiguous: randomUUID(),
   concurrent: randomUUID(),
+  concurrentOutcomes: randomUUID(),
+  competingTerminal: randomUUID(),
   denied: randomUUID(),
   pageFirst: "30000000-0000-4000-8000-000000000001",
   pageSecond: "30000000-0000-4000-8000-000000000002",
@@ -84,6 +86,33 @@ try {
   const succeeded = await adapter.appendOutcome(ids.concurrent, randomUUID(), "EFFECT_SUCCEEDED");
   assert.equal(succeeded.sequence, "3");
   assert.equal((await adapter.getOperation(ids.concurrent)).latestOutcome, "EFFECT_SUCCEEDED");
+
+  // Concurrent retries of one outcome event must converge on one durable event.
+  await adapter.recordDecision(ids.concurrentOutcomes, decision);
+  const concurrentOutcomeEventId = randomUUID();
+  const concurrentOutcomeResults = await Promise.all([
+    adapter.appendOutcome(ids.concurrentOutcomes, concurrentOutcomeEventId, "UNRESOLVED"),
+    adapter.appendOutcome(ids.concurrentOutcomes, concurrentOutcomeEventId, "UNRESOLVED")
+  ]);
+  assert.equal(concurrentOutcomeResults.filter(result => !result.duplicate).length, 1);
+  assert.equal(concurrentOutcomeResults.filter(result => result.duplicate).length, 1);
+  assert.equal(concurrentOutcomeResults[0].sequence, concurrentOutcomeResults[1].sequence);
+  const concurrentOutcomeCount = await pool.query(
+    "SELECT count(*)::int AS count FROM memory_audit_outcomes WHERE event_id = $1::uuid",
+    [concurrentOutcomeEventId]
+  );
+  assert.equal(concurrentOutcomeCount.rows[0].count, 1);
+
+  // Competing terminal classifications serialize: at most one may commit.
+  await adapter.recordDecision(ids.competingTerminal, decision);
+  const competingResults = await Promise.allSettled([
+    adapter.appendOutcome(ids.competingTerminal, randomUUID(), "EFFECT_SUCCEEDED"),
+    adapter.appendOutcome(ids.competingTerminal, randomUUID(), "EFFECT_FAILED")
+  ]);
+  assert.equal(competingResults.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(competingResults.filter(result => result.status === "rejected").length, 1);
+  const competingLatest = await adapter.getOperation(ids.competingTerminal);
+  assert.ok(["EFFECT_SUCCEEDED", "EFFECT_FAILED"].includes(competingLatest.latestOutcome));
 
   // Denied decisions cannot receive memory-effect outcomes.
   await adapter.recordDecision(ids.denied, { ...decision, decision: "deny" });
