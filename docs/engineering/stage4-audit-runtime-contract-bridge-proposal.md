@@ -296,4 +296,41 @@ A read has no write/delete side effect, but a read whose response was produced a
 
 ### Approval boundary
 
-The recommended default is a dedicated typed error that preserves the current Promise API, with the fields and classifications above. The owner must explicitly approve (a) this thrown-error shape versus a discriminated result union, and (b) the retry/terminal-result behavior before runtime implementation. This section changes documentation only.
+The owner has approved the dedicated typed-error direction (MEMORY_OUTCOME_UNKNOWN) while preserving the current Promise API, with the fields and classifications above. This approval covers the public error contract and no-blind-replay rule only. It does not approve runtime wiring, the trusted ingress/idempotency-key model, authentication or tenant architecture, reconciliation, or production use. Those remain separate gates. This section changes documentation only.
+
+
+## Follow-up source inspection: trusted ingress is not present yet
+
+A source inspection of the current core-runtime base line (integration/infinyx-core-runtime-v1) found that the proposed trusted request boundary does not currently exist in the application:
+
+- src/api/app.ts installs JSON parsing, rate limiting, a GET /health handler, a 404 fallback, and the error handler. It does not register an authenticated application request route or authentication middleware.
+- src/server.ts constructs CoreEngine and starts the HTTP runtime; it does not construct an authenticated principal or tenant context.
+- src/core/contracts.ts documents ProtectedOperationCaller.actorId as caller-supplied authorization attributes; it explicitly says actorId is not authenticated by Core. The caller contract has no trusted tenant/principal identity.
+- ProtectedOperationExecutor.execute() reads caller.actorId and caller context supplied by its caller. Its existing operationId is generated with randomUUID() after authorization, immediately before handler admission. A subsequent execute call gets a new ID.
+
+This means the current stack has neither a verified principal/tenant identity nor a request boundary capable of preserving one logical request ID across retries and process restart. The caller-supplied actorId and arbitrary policy context are not acceptable sources of trusted provenance.
+
+### Consequence: do not implement ID issuance or runtime wiring yet
+
+The owner-approved error class can remain an isolated API contract. Before adding a logicalOperationId to runtime, the project must define and implement a trusted ingress contract that establishes, at minimum:
+
+1. Which authentication mechanism verifies the principal, and which exact middleware/composition component is trusted to create the request identity.
+2. How tenant identity is derived from verified claims or trusted server-side membership data; never from a module-provided field or unverified request body.
+3. How a retry-stable idempotency token survives client retries and process restarts. A fresh server UUID generated for each HTTP attempt is insufficient. If a client-provided idempotency token is selected, it is not an authentication credential and must be scoped to the verified tenant, principal, and operation definition.
+4. How the server binds the token to a canonical request/audit payload and rejects reuse with different content without leaking whether another tenant owns that token.
+5. How the token-to-operation record is retained for the full retry/recovery window and how expiry/reuse is handled.
+
+Until those decisions and a verified ingress implementation exist, do not:
+- generate logicalOperationId inside a module, GuardedMemoryPort, executor attempt, or PostgreSQL adapter;
+- infer tenant or actor identity from ProtectedOperationCaller.actorId;
+- wire the adapter into the current memory path;
+- treat the current API-only error type as idempotency or replay protection.
+
+### Source evidence for this gate
+
+- src/api/app.ts on integration/infinyx-core-runtime-v1 — blob dfa041a41f1da4043582d5b269ce5725bcfc8253
+- src/server.ts on integration/infinyx-core-runtime-v1 — blob cdc11d6554e28a43702c5cca7d9cc663851cfe6a
+- src/core/contracts.ts on integration/infinyx-core-runtime-v1 — blob a7cfa459f175eb8f101c334c3ec56a5d660e12d9
+- src/core/protected-operation-executor.ts on integration/infinyx-core-runtime-v1 — blob 903d8828dec3fc4d417b1aa8ef99aa0d5c8fcd6c
+
+This is a source-level boundary finding, not evidence that authentication or tenant isolation has been implemented elsewhere.
