@@ -109,6 +109,7 @@ function snapshotOutcomeUnknownContext(
   if (
     typeof logicalOperationId !== "string" || !UUID_PATTERN.test(logicalOperationId) ||
     typeof executionId !== "string" || !UUID_PATTERN.test(executionId) ||
+    logicalOperationId.toLowerCase() === executionId.toLowerCase() ||
     (operation !== "read" && operation !== "write" && operation !== "delete") ||
     (phase !== "decision_recording" && phase !== "prior_operation_lookup" &&
       phase !== "backend_execution" && phase !== "audit_finalization") ||
