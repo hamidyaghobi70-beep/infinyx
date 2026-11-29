@@ -6,9 +6,9 @@
 - Review type: Read-only architecture and readiness audit
 - Repository: hamidyaghobi70-beep/infinyx
 - Review branch: docs/commission-platform-architecture-v0.1
-- Exact target commit: 59a8700c8f7dd93e84b20511ddff1047d3d0fff3
+- Exact target commit: 362faa37ce40e7cc88fe6de5eb1798746bbe39d9
 - Primary artifact: docs/architecture/INFINYX-COMMISSION-ARCH-001.md
-- Primary artifact version: 0.1 (PROPOSED)
+- Primary artifact version: 0.2 (DRAFT FOR INDEPENDENT REVIEW)
 
 ## 1. Mission
 
@@ -116,7 +116,7 @@ This brief grants no implementation, repository mutation, main merge, release, d
 ## 7. Reviewer response template
 
 **Verdict:**  
-**Reviewed commit:** 59a8700c8f7dd93e84b20511ddff1047d3d0fff3  
+**Reviewed commit:** 362faa37ce40e7cc88fe6de5eb1798746bbe39d9  
 **Reviewed artifact:** docs/architecture/INFINYX-COMMISSION-ARCH-001.md  
 **Findings:**  
 - HCR-01 — [Severity] — [Location] — [Evidence] — [Impact] — [Required action]
@@ -129,3 +129,10 @@ This brief grants no implementation, repository mutation, main merge, release, d
 **Non-authorizations respected:** Yes / No
 
 End of review brief.
+
+
+## 8. Change log
+
+- Updated the exact review target from architecture version 0.1 to version 0.2.
+- Set the target commit to `362faa37ce40e7cc88fe6de5eb1798746bbe39d9` and updated the reviewer response template to match.
+- No other review criteria, scope, governance rules, or non-authorizations were intentionally changed.
