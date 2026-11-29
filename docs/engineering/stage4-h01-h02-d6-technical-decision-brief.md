@@ -14,7 +14,7 @@ PR #106 correctly defines the required security properties and acceptance tests,
 |---|---|---|
 | H-01 trusted authority | Closure-private runtime capability; narrow operation-scoped capability; TypeScript-only brand | Choose a runtime provenance mechanism and prove untrusted callers/modules cannot mint or alter authority |
 | H-02 serialization | Pessimistic row-lock protocol; optimistic version/CAS; SERIALIZABLE transactions; advisory locks | Select one concrete protocol after schema/source review and prove it with PostgreSQL race tests |
-| D6 pending effect | Admission-commit wins; effect-start-commit wins | Owner explicitly chooses when revocation prevents a not-yet-started effect |
+| D6 pending effect | Admission-commit wins; effect-start-authorization-commit wins | Owner explicitly chooses when revocation prevents a not-yet-started effect |
 
 ## 2. Constraints carried forward
 
@@ -333,13 +333,13 @@ Two coherent policies are presented below. The owner must choose one; implementa
 - The effect-start boundary rejects expired/exhausted admissions.
 - Audit records clearly distinguish admission from actual effect start.
 
-### 5.3 Option B — Effect-start-commit wins
+### 5.3 Option B — Effect-start-authorization-commit wins
 
 **Rule:** Admission alone does not grant permission to start a future effect after revocation. Immediately before the first effect, a short database transaction serializes an explicit `EFFECT_START_AUTHORIZED` transition against revocation. If revocation commits first, the effect must not start. If `EFFECT_START_AUTHORIZED` commits first, the handler may subsequently be invoked; any resulting effect remains subject to the immutable deadline and budget. The commit alone does not establish that invocation or effect execution occurred.
 
 **Ordering:**
 - Admission commit first, then revocation commit, then effect-start authorization attempt → authorization denied; handler must not be invoked.
-- Admission commit first, then effect-start commit, then revocation commit → effect may continue within the original bound.
+- Admission commit first, then `EFFECT_START_AUTHORIZED` commit, then revocation commit → the handler may subsequently be invoked; the commit alone does not establish invocation or effect execution, and any resulting effect remains within the original bound.
 - Revocation commit before admission → admission denied as today.
 - New request/retry after revocation → denied before idempotency lookup.
 
@@ -350,14 +350,14 @@ Two coherent policies are presented below. The owner must choose one; implementa
 
 **Costs / risks**
 - Requires an additional durable state transition and transaction before the effect.
-- Adds another commit/unknown-ack failure point; an ambiguous effect-start commit must be resolved using the same operation record and must not blindly start the effect.
+- Adds another commit/unknown-ack failure point; an ambiguous effect-start-authorization commit must be resolved using the same operation record and must not blindly invoke the handler.
 - Requires an explicit operation state machine, worker/restart handling, and audit events for admitted, started, expired, and revoked-before-start states.
 - More database round trips and contention; the extra transaction must be included in D7 latency/pool budgets.
 - The exact semantics of a process crash immediately after `EFFECT_START_AUTHORIZED` commit but before the handler begins must be defined conservatively. A restart must not blindly replay a write/delete.
 
 **Required safeguards**
 - A transaction-aware `ADMITTED → EFFECT_START_AUTHORIZED` transition that conflicts with the same revocation serialization gate.
-- Effect starts only after confirmed `EFFECT_START_AUTHORIZED` commit.
+- Handler invocation may proceed only after confirmed `EFFECT_START_AUTHORIZED` commit; that commit is authorization evidence, not proof of invocation.
 - Unknown commit acknowledgement is resolved against the same operation ID; no duplicate start.
 - A crash after the start marker but before the effect leaves an unresolved outcome requiring evidence-based recovery, not automatic replay.
 - Deadline/budget is immutable from original admission; effect-start transition cannot renew it.
@@ -365,13 +365,13 @@ Two coherent policies are presented below. The owner must choose one; implementa
 
 ### 5.4 Comparison and decision prompt
 
-| Criterion | Option A: admission wins | Option B: effect-start wins |
+| Criterion | Option A: admission wins | Option B: effect-start-authorization wins |
 |---|---|---|
 | Revocation blocks pending not-yet-authorized work | No, if admission committed first and its bound remains valid | Yes, if revocation commits before `EFFECT_START_AUTHORIZED` |
-| Linearization points | Admission commit | Admission commit plus effect-start commit |
+| Linearization points | Admission commit | Admission commit plus effect-start-authorization commit |
 | State-machine complexity | Lower | Higher |
 | Extra DB transaction before effect | No | Yes |
-| Unknown-ack points | Admission commit | Admission and effect-start commits |
+| Unknown-ack points | Admission commit | Admission and effect-start-authorization commits |
 | Queue delay | Allowed only within original deadline/budget | Pending work can be denied by later revocation |
 | Crash after start marker | Same unresolved effect boundary still needs care | Explicit unresolved state; never blind replay |
 | Security posture | More permissive to already admitted work | More restrictive for effects not yet started |
@@ -379,7 +379,7 @@ Two coherent policies are presented below. The owner must choose one; implementa
 **Owner decision required:**
 
 - **A — Admission-commit wins:** a committed admission may begin its effect after a later revocation, only within the original immutable deadline/budget.
-- **B — Effect-start-commit wins:** a committed admission that has not crossed the durable effect-start gate must not begin its effect after revocation.
+- **B — Effect-start-authorization-commit wins:** a committed admission that has not crossed the durable effect-start gate must not begin its effect after revocation.
 - **Other:** owner-defined rule, with equivalent precision for commit ordering, retries, crashes, and audit.
 
 No default is selected. Silence or “continue” is not approval.
