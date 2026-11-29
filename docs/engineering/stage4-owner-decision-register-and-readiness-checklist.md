@@ -142,6 +142,28 @@ Known limitations and prerequisites:
 
 PR #84 remains Draft and unmerged. The passing CI result does not remove the above design and approval gates.
 
+
+### 4.1 PR #86 — L1 isolated database preflight evidence
+
+PR #86 ([validate L1 database isolation boundary](https://github.com/hamidyaghobi70-beep/infinyx/pull/86)) records a bounded validation change on `fix/stage4-l1-validation`, based on `fix/stage4-runtime-login-boundary`.
+
+Exact candidate evidence:
+- Head commit: `0808344fce6e2320839f9ee81bff729d4684ad21`
+- Base commit: `f23f4a5ba635fdf04bb82a08a29a470150a8c323`
+- GitHub Actions run: [46204500691](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46204500691)
+- Result: completed successfully; all five jobs passed, including the Stage 4 PostgreSQL integration job and its migration/runtime-role provisioning and integration-check steps.
+- PR state at evidence capture: open, unmerged; two files changed (`.github/workflows/ci.yml` and `scripts/test-stage4-postgres-integration.sh`).
+
+The script now checks both PostgreSQL URL destinations against loopback hosts, verifies the expected isolated database and LOGIN identity for migration and runtime connections, and checks the server listener scope. The ephemeral, job-scoped GitHub Actions PostgreSQL service is allowed its wildcard listener only under the designated integration job; local execution accepts loopback listener entries only. CI-generated migration/runtime passwords are masked before use.
+
+Evidence limits:
+1. This proves the checks passed in the exact CI run and commit above; it does not prove a separately configured local PostgreSQL instance is correctly secured.
+2. The GitHub Actions service-container wildcard exception depends on the CI environment/job context and is a test-environment accommodation, not permission for a persistent or externally reachable database.
+3. These checks are a configuration preflight, not a complete network-security boundary or production security assessment.
+4. No production credentials, real user data, hosted database, backup operation, or deployment is covered.
+
+L1 technical validation may be marked **passed for this exact CI candidate**. This does not approve the PR for merge, approve Stage 4 proposals, or complete the Stage 4 readiness checklist. The PR remains open and unmerged pending the owner's separate decision.
+
 ## 5. Separate the work into three kinds of gates
 
 ### Gate A — Owner decisions
