@@ -158,3 +158,65 @@ Before implementation, the owner must approve the operation-context API and the 
 - `docs/security/stage4-postgres-audit-design.md` on `feat/stage4-postgres-audit-reconciliation` (blob `125403f8f17518a48f49d1f647e2040ccf774642`)
 
 This is a source-level contract proposal, not a test result or an independent implementation review.
+
+
+## Follow-up source inspection: an invocation ID already exists
+
+A deeper inspection of the current stack found an important distinction that the initial proposal did not capture:
+
+- `src/core/contracts.ts` already defines `ProtectedOperationContext.operationId` as the unique identifier for one execution, distinct from `operationDefinitionId`.
+- `src/core/protected-operation-executor.ts` creates that ID with `randomUUID()` inside `execute()`, after policy authorization and immediately before handler admission.
+- The generated ID is passed to the protected-operation handler with the abort signal.
+- A second call to `execute()` is a new invocation and receives a new UUID. The executor's `usedRequests` WeakMap only suppresses reuse of the same in-memory request object for one operation handle; it is explicitly not durable replay protection.
+- `MemoryPort.read/write/delete` still accept no operation context, and the current `GuardedMemoryPort` does not receive the protected-operation context automatically.
+
+Therefore the project already has a **per-execution correlation ID**, but it does not yet have a **retry-stable logical request ID**. These must not be conflated.
+
+### Recommended identity split
+
+Preserve the existing `ProtectedOperationContext.operationId` semantics as the ID of one admitted handler execution. Do not silently redefine it as a retry-stable ID; that would change the meaning of an existing public contract.
+
+For durable memory audit, add a separately named logical idempotency identity at the trusted request boundary (proposed name: `logicalOperationId`). It must:
+
+1. Be established before the first attempt and reused by every retry of the same logical request, including after process restart.
+2. Be bound to the verified tenant/principal and protected operation definition/action. A key from one tenant or operation must not collide with or reveal another tenant's operation.
+3. Be immutable for the logical request. Reuse with a different canonical request/audit payload must be rejected as a conflict.
+4. Be passed through a trusted composition/request context, not selected by an untrusted module. The module must not be able to change tenant or actor identity by supplying this ID.
+5. Be persisted or reproducibly resolvable across restart. A fresh server-generated UUID on each retry does not satisfy this requirement. If an external idempotency token is accepted at ingress, it is only a correlation/idempotency input—not an authentication credential—and must be scoped to the verified principal and operation.
+
+The adapter's UUID `operation_id` should represent this logical operation identity. The existing per-execution ID may be retained as separate audit metadata in a later schema/API revision if attempt-level diagnostics are required; do not overload one column with both meanings.
+
+### Retry admission rule
+
+A repeated logical operation ID must be resolved against the authoritative audit record before any memory side effect is attempted:
+
+- no row, confirmed by an available authoritative lookup: eligible for first-attempt admission, subject to policy and conflict-safe insert;
+- matching decision with no terminal effect outcome: unresolved; do not invoke the memory store again automatically;
+- terminal success: return/report the prior logical result only if the result can be safely reconstructed; otherwise report already-completed without repeating the effect;
+- terminal failure: return/report the recorded failure classification without silently executing again;
+- lookup unavailable or commit outcome ambiguous: return outcome-unknown and retain the same logical operation ID.
+
+This rule prevents a retry from converting an uncertain previous attempt into a second write/delete. It does not create exactly-once effects: the memory backend and audit database remain separate transactional systems.
+
+### API implications and compatibility
+
+The smallest compatible direction is to preserve `ProtectedOperationContext.operationId` as the attempt ID and add a separately validated logical-operation identity to the trusted protected-operation request/context path. The memory audit bridge then consumes the logical identity. The precise public field name, ingress source, UUID issuance/validation rule, and whether the existing handler context exposes both IDs require owner approval before implementation.
+
+Do not add an optional ID to `MemoryPort` and assume legacy adapters will honor it. Do not create a new ID inside `GuardedMemoryPort` or the PostgreSQL adapter. Do not accept an arbitrary module-provided ID as trusted provenance.
+
+### Additional acceptance tests
+
+17. The protected-operation execution ID remains unique per admitted attempt and is not reused as the logical idempotency identity.
+18. Two attempts for one logical request carry the same logical operation ID but have distinct execution IDs.
+19. A retry after process restart resolves the same logical operation record.
+20. A logical operation ID scoped to a different verified principal or operation definition cannot read, collide with, or mutate the original operation.
+21. Reuse of a logical operation ID with a different immutable request/audit payload is rejected.
+22. An unresolved prior attempt blocks a second memory side effect even when a new protected-operation execution ID is generated.
+
+### Additional source inspected
+
+- `src/core/contracts.ts` on the PR #92 base line (blob `a7cfa459f175eb8f101c334c3ec56a5d660e12d9`)
+- `src/core/protected-operation-executor.ts` on the PR #92 base line (blob `903d8828dec3fc4d417b1aa8ef99aa0d5c8fcd6c`)
+- `src/core/core-engine.ts` on the PR #92 base line (blob `d8120cc84f7ab2c882371ad031bc2543f8fc23c2`)
+
+This follow-up is a source-level contract clarification only. It does not change runtime behavior or approve a particular ingress/idempotency-key policy.
