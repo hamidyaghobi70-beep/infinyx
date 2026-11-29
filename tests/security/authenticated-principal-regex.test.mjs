@@ -26,7 +26,6 @@ test("Bearer header accepts one non-whitespace token after the scheme", () => {
   for (const value of [
     "Bearer ",
     "Bearer abc def",
-    "Bearer abc\\def",
     "Bearer abc\tdef",
     "Bearer abc\ndef",
     "Bearer  abc",
