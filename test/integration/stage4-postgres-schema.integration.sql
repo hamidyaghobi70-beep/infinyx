@@ -34,6 +34,44 @@ BEGIN
   END IF;
 END $schema_privileges$;
 
+-- Model a dedicated non-superuser migration owner in CI. The workflow bootstrap
+-- connection is an administrator, so transfer object ownership before testing
+-- SECURITY DEFINER behavior under the restricted runtime LOGIN role.
+CREATE ROLE infinyx_memory_audit_migrator NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT USAGE, CREATE ON SCHEMA public TO infinyx_memory_audit_migrator;
+ALTER TABLE public.memory_audit_operations OWNER TO infinyx_memory_audit_migrator;
+ALTER TABLE public.memory_audit_outcomes OWNER TO infinyx_memory_audit_migrator;
+ALTER FUNCTION public.infinyx_audit_record_decision(
+  UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BYTEA, UUID
+) OWNER TO infinyx_memory_audit_migrator;
+ALTER FUNCTION public.infinyx_audit_append_outcome(UUID, UUID, TEXT, TEXT)
+  OWNER TO infinyx_memory_audit_migrator;
+REVOKE CREATE ON SCHEMA public FROM infinyx_memory_audit_migrator;
+
+DO $function_owner_check$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      JOIN pg_roles r ON r.oid = p.proowner
+     WHERE p.oid IN (
+       'public.infinyx_audit_record_decision(uuid,text,text,text,text,text,text,text,text,bytea,uuid)'::regprocedure,
+       'public.infinyx_audit_append_outcome(uuid,uuid,text,text)'::regprocedure
+     )
+       AND (r.rolname <> 'infinyx_memory_audit_migrator' OR r.rolsuper)
+  ) OR (
+    SELECT count(*)
+      FROM pg_proc p
+     WHERE p.oid IN (
+       'public.infinyx_audit_record_decision(uuid,text,text,text,text,text,text,text,text,bytea,uuid)'::regprocedure,
+       'public.infinyx_audit_append_outcome(uuid,uuid,text,text)'::regprocedure
+     )
+  ) <> 2 THEN
+    RAISE EXCEPTION 'SECURITY DEFINER functions must be owned by the non-superuser migration role';
+  END IF;
+END $function_owner_check$;
+
 SET ROLE infinyx_memory_audit_runtime;
 DO $runtime_enforcement$
 BEGIN
