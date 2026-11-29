@@ -102,7 +102,7 @@ async function crashChildAfterCommit(operationId) {
     child.once("exit", (code, signal) => {
       if (!stdout.includes("COMMIT_APPLIED")) {
         clearTimeout(timeout);
-        rejectMarker(new Error(\`Child exited before the post-COMMIT barrier (code=\${code}, signal=\${signal}): \${stderr}\`));
+        rejectMarker(new Error("Child exited before the post-COMMIT barrier (code=" + code + ", signal=" + signal + "): " + stderr));
       }
     });
   });
@@ -117,7 +117,7 @@ async function crashChildAfterCommit(operationId) {
 
   child.kill("SIGKILL");
   const exit = await exitPromise;
-  assert.equal(exit.signal, "SIGKILL", \`Child was not forcibly terminated after COMMIT: \${stderr}\`);
+  assert.equal(exit.signal, "SIGKILL", "Child was not forcibly terminated after COMMIT: " + stderr);
 }
 
 try {
