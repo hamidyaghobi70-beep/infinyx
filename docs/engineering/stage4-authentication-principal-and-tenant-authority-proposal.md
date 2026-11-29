@@ -1,6 +1,6 @@
 # Stage 4 Authentication Principal and Tenant Authority — Design Proposal
 
-Status: **Proposed; documentation only; no authentication provider or tenant authority selected; not runtime authorization.**
+Status: **Partially owner-approved design direction; documentation only; no authentication provider selected; not runtime authorization or implementation approval.**
 
 ## 1. Purpose and boundary
 
@@ -125,9 +125,9 @@ Verified claims may provide identity and optionally a tenant-selection hint, but
 
 This reduces dependence on provider-specific tenant claims while retaining a clear source of truth for application authorization.
 
-**Recommendation: Option C, with the server-side membership registry authoritative.** A tenant claim may help select a candidate tenant, but it must not grant access by itself. The registry decides whether the principal is currently an active member and whether the requested operation is permitted.
+**Owner-approved decision: Option C, with the server-side membership registry authoritative.** A tenant claim may help select a candidate tenant, but it does not grant access by itself. The registry is the authoritative source for whether the principal is currently an active member and whether the requested operation is permitted.
 
-This recommendation is a design proposal, not an owner-approved tenant model or schema decision.
+This approval establishes the architecture direction only. It does not approve a concrete schema, provisioning workflow, authorization policy, provider, runtime implementation, or production deployment.
 
 ## 6. Per-request authorization and revocation semantics
 
@@ -210,7 +210,7 @@ No runtime authentication or tenant integration should begin until the owner exp
 
 1. **Authentication mechanism/provider:** selected standard and concrete provider/deployment model; local/self-hosted constraints must be preserved.
 2. **Principal lifecycle:** account provisioning, deactivation, identity linking, and recovery ownership.
-3. **Tenant authority:** approve or reject the recommendation that a server-side membership registry is authoritative, with verified claims used only for identity and optional tenant selection.
+3. **Tenant authority implementation details:** the owner has approved the server-side membership registry as authoritative. The concrete schema, registry API, provisioning workflow, administrative ownership, and operational controls remain open.
 4. **Tenant lifecycle:** who creates tenants, invites members, grants roles, suspends membership, and performs emergency recovery.
 5. **Authorization model:** role/permission granularity and the authority for operation-definition/resource permissions.
 6. **Revocation freshness:** whether every request performs an online membership check and what bounded caching, if any, is acceptable.
@@ -243,3 +243,23 @@ Baseline source references are recorded in the trusted-ingress proposal:
 Related design: `docs/engineering/stage4-trusted-ingress-and-idempotency-proposal.md` on `docs/stage4-trusted-ingress-idempotency-proposal`, head `684c5dbedeb4cb5ea4594d3e03a5a53ee7d12b60`.
 
 This document is a design proposal based on the cited baseline. It is not an implementation, runtime test result, provider selection, tenant-schema approval, or production-readiness statement.
+
+
+## 14. Owner decision record — authoritative tenant membership registry
+
+Decision status: **Approved by the repository owner — architecture direction only.**
+
+Decision:
+- Use the hybrid identity/tenant model (Option C).
+- The server-side membership registry is the authoritative source for current tenant membership and application permissions.
+- A verified identity token may establish the authenticated principal and may carry a tenant-selection hint, but tenant claims alone do not grant application access.
+- Each request, including every retry of an idempotent operation, must authenticate and check current membership and operation authorization before resolving the scoped idempotency record.
+- Membership revocation must not delete unresolved operation state or cause a memory effect to be replayed.
+
+Approval boundary:
+- This is an owner-approved architectural direction, not approval of a concrete database schema, API, provisioning or administration workflow, role model, cache policy, identity provider, or runtime integration.
+- Authentication provider/deployment model, principal lifecycle, tenant lifecycle/administrative ownership, permission granularity, revocation freshness, operator recovery, and availability policy remain open decisions.
+- Implementation must remain local/self-hosted where applicable and use synthetic test data only until separately approved.
+- This decision does not authorize merge, release, deployment, production credentials, or production use.
+
+Recorded from the owner's explicit approval in the project conversation; recorded here for traceability.
