@@ -56,7 +56,10 @@ describe("MemoryOutcomeUnknownError", () => {
     ["invalid execution ID", { ...validContext, executionId: "not-a-uuid" }],
     ["unsupported operation", { ...validContext, operation: "update" }],
     ["unsupported phase", { ...validContext, phase: "unknown" }],
-    ["unsupported effect", { ...validContext, effect: "failed" }]
+    ["unsupported effect", { ...validContext, effect: "failed" }],
+    ["contradictory decision phase", { ...validContext, phase: "decision_recording", effect: "observed_succeeded" }],
+    ["contradictory backend phase", { ...validContext, phase: "backend_execution", effect: "not_started" }],
+    ["contradictory audit phase", { ...validContext, phase: "audit_finalization", effect: "may_have_occurred" }]
   ])("rejects %s", (_label, context) => {
     expect(() => new MemoryOutcomeUnknownError(context as MemoryOutcomeUnknownContext)).toThrow(TypeError);
   });
