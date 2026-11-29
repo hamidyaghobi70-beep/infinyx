@@ -100,13 +100,20 @@ function snapshotOutcomeUnknownContext(
     throw new TypeError("Outcome-unknown context is invalid.");
   }
 
+  const validEffectForPhase =
+    (phase === "decision_recording" && effect === "not_started") ||
+    ((phase === "prior_operation_lookup" || phase === "backend_execution") &&
+      effect === "may_have_occurred") ||
+    (phase === "audit_finalization" && effect === "observed_succeeded");
+
   if (
     typeof logicalOperationId !== "string" || !UUID_PATTERN.test(logicalOperationId) ||
     typeof executionId !== "string" || !UUID_PATTERN.test(executionId) ||
     (operation !== "read" && operation !== "write" && operation !== "delete") ||
     (phase !== "decision_recording" && phase !== "prior_operation_lookup" &&
       phase !== "backend_execution" && phase !== "audit_finalization") ||
-    (effect !== "not_started" && effect !== "may_have_occurred" && effect !== "observed_succeeded")
+    (effect !== "not_started" && effect !== "may_have_occurred" && effect !== "observed_succeeded") ||
+    !validEffectForPhase
   ) {
     throw new TypeError("Outcome-unknown context is invalid.");
   }
