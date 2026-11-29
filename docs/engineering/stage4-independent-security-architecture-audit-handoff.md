@@ -17,7 +17,7 @@ The author/owner's approvals of policy choices are constraints to evaluate for c
 
 ## 2. Exact PR inventory and pinned snapshots
 
-All nine PRs below were checked on 2026-11-29. Each was Open, Draft, and unmerged at that check. Re-check the current GitHub state and exact head SHA before beginning; if any head has moved, audit the new exact head and record it.
+All listed PRs were checked on 2026-11-29. Their state and exact refs below are a frozen review snapshot, not a claim that later refs remain unchanged. Re-fetch metadata and diffs immediately before audit; if a head or base has moved, stop and refresh the snapshot before drawing conclusions.
 
 | PR | Topic | Base SHA | Head SHA | Audit role |
 |---|---|---|---|---|
@@ -30,10 +30,17 @@ All nine PRs below were checked on 2026-11-29. Each was Open, Draft, and unmerge
 | #102 | Admission, idempotency, and audit atomicity protocol | `b8e1312ac417508d32e952f4fa2d562b48e2e755` | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | Atomic admission/idempotency/audit invariants |
 | #103 | Transaction Unit of Work contract | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | `a104db83c8cdd9931d16f5ec0526d436d9190107` | Shared-transaction boundary and mandatory audit checkpoint |
 | #104 | D7 runtime-limit source map | `a104db83c8cdd9931d16f5ec0526d436d9190107` | `ffe90b98325a979fec5564035ac0bcb245116b73` | Supplemental D7 evidence only |
-| #106 | Trusted principal and admission/revocation contract | `5298010b6faf07fc0dd96cec982846b302248748` | `8c8c4b6df5e64638e77f3b7fa6f321d7f378d62b` | H-01/H-02 contract addendum; includes approved-policy clarification |
-| #107 | H-01/H-02/D6 technical decision brief | `631a03d5822837dd025833311894ffca195e03d5` | `3427660a1c1c5270d587d8296059e4f845ddd829` | Consolidated follow-up bundle; alternatives and unresolved owner decision |
+| #106 | Trusted principal and admission/revocation contract | `ffe90b98325a979fec5564035ac0bcb245116b73` | `85d071611a358eeaff5374a9baf875287ecc7f1e` | H-01/H-02 contract addendum; rebased to the common #104 baseline |
+| #107 | H-01/H-02/D6 technical decision brief | `ffe90b98325a979fec5564035ac0bcb245116b73` | `8740284b775b5c5417c31904ae4e5eb08c45df5b` | Consolidated technical brief + contract; common #104 baseline |
 
 PR #99 and #100 are sibling Slice 0 documents based on #98; #101–#103 form the subsequent persistence/atomicity/UoW chain. Do not assume that reviewing only the tip of one branch automatically reviews the sibling PR #99. Review each PR's own diff and its stated base.
+
+### 2.1 Snapshot pinning and branch topology
+
+- The authoritative handoff is PR #105. Its own Head SHA is deliberately **not** listed as an audit input: the handoff document is the index of the immutable design snapshots, not a design artifact whose own final commit must be self-referenced. This avoids a self-referential SHA update loop.
+- PRs #105, #106, and #107 use the same frozen base `ffe90b98325a979fec5564035ac0bcb245116b73` (PR #104 Head). They are parallel documentation branches, not a parent/child chain. PR #106 and #107 must not use PR #105 as their base; the handoff is metadata/index only.
+- PR #106 contains only its trusted-principal/admission-revocation contract. PR #107 contains the technical decision brief and its matching contract snapshot; it does not duplicate the handoff document. PR #105 alone owns the audit inventory and pinned SHA table.
+- The exact base/head pairs in the table are the audit inputs. Any subsequent commit, rebase, retarget, or changed-file update invalidates that row and requires a new snapshot before audit. Do not silently substitute a branch name for a pinned SHA.
 
 PR links:
 - https://github.com/hamidyaghobi70-beep/infinyx/pull/96
