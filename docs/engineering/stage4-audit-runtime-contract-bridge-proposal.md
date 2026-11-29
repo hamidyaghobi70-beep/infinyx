@@ -220,3 +220,80 @@ Do not add an optional ID to `MemoryPort` and assume legacy adapters will honor 
 - `src/core/core-engine.ts` on the PR #92 base line (blob `d8120cc84f7ab2c882371ad031bc2543f8fc23c2`)
 
 This follow-up is a source-level contract clarification only. It does not change runtime behavior or approve a particular ingress/idempotency-key policy.
+
+
+## Public outcome-unknown contract — proposed default
+
+The existing memory API is promise-based (`read/write/delete`) and callers already distinguish ordinary success from thrown `MemoryAccessError` failures. To avoid a broad return-type migration, the recommended compatibility direction is a dedicated typed error rather than changing every method to a result union. This is a proposal; owner approval is still required.
+
+### Proposed error shape
+
+Conceptual TypeScript shape (not implemented):
+
+```ts
+type MemoryOutcomeUnknownPhase =
+  | "decision_recording"
+  | "prior_operation_lookup"
+  | "backend_execution"
+  | "audit_finalization";
+
+type MemoryEffectKnowledge =
+  | "not_started"
+  | "may_have_occurred"
+  | "observed_succeeded";
+
+interface MemoryOutcomeUnknownDetails {
+  readonly code: "MEMORY_OUTCOME_UNKNOWN";
+  /** Retry-stable logical identity; never the per-execution UUID. */
+  readonly logicalOperationId: string;
+  /** One attempt's correlation ID, for diagnostics only. */
+  readonly executionId: string;
+  readonly operation: "read" | "write" | "delete";
+  readonly phase: MemoryOutcomeUnknownPhase;
+  readonly effect: MemoryEffectKnowledge;
+  /** Explicitly prevents blind automatic replay. */
+  readonly retry: "resolve_same_operation_only";
+}
+```
+
+The public error message must remain generic. The error must not contain memory values, serialized payloads, raw SQL, connection details, credentials, policy internals, or raw backend exception text. If a cause is retained for trusted diagnostics, it must not be copied into public responses or ordinary logs. The logical ID is a correlation handle, not a credential or proof of caller identity.
+
+### Required classification by phase
+
+| Phase | What is known | Public behavior |
+|---|---|---|
+| Decision record/commit acknowledgement ambiguous | Memory store has not been called; durable decision state may be unknown | Typed unknown with `effect = not_started`; preserve the logical ID and resolve that same record before any attempt |
+| Existing-operation lookup unavailable | No new store call has been made; prior effect may exist | Typed unknown with `effect = may_have_occurred`; do not treat lookup failure as not-found |
+| Backend call rejects with a contractually definite no-effect failure | Backend has established that no effect occurred | Existing definite backend-failure path may be used; terminal failure append remains best-effort/required by durable contract |
+| Backend call times out, connection drops, process is interrupted, or backend cannot establish whether it applied the operation | Effect may have happened | Typed unknown with `effect = may_have_occurred`; never blind-retry write/delete |
+| Backend promise resolves successfully, but terminal audit append/ack is missing or ambiguous | This attempt observed the effect succeed; durable terminal audit fact is not confirmed | Typed unknown with `effect = observed_succeeded`; never rerun the effect to repair the audit record |
+| Terminal outcome is found on retry | A prior attempt already has a terminal record | Do not execute the store again; return a previously stored result only if safe reconstruction is explicitly supported, otherwise report already-completed/terminal status |
+
+A plain rejected backend promise is **not automatically** a definite no-effect failure. Only an explicit backend guarantee may classify it as such. Timeouts in the current code are not cancellation: the work may continue after the caller's deadline.
+
+### Retry and caller obligations
+
+1. The error always carries the same retry-stable `logicalOperationId`; callers must not mint a replacement ID for a retry of that logical request.
+2. `executionId` changes for each new admitted attempt and is diagnostic only. It must never be used as the idempotency key.
+3. The caller may retry the *resolution/lookup* using the same logical ID. It must not automatically reissue a write/delete while the prior state is unresolved.
+4. A caller must not interpret `MEMORY_OUTCOME_UNKNOWN` as success or failure. It means exactly what the structured `phase` and `effect` fields say.
+5. No generic HTTP status or retry-after behavior is prescribed here; transport mapping and client retry policy require a separate API/operational decision.
+6. The system must not expose whether an ID exists across tenants. Every lookup is authorized and scoped to the authenticated principal/tenant and operation definition before revealing status.
+
+### Read-specific note
+
+A read has no write/delete side effect, but a read whose response was produced and whose audit finalization is unknown still cannot be reported as a fully audited success. Repeating the read may return a different value if the underlying data changes. Therefore the same logical ID must be resolved first; the system must not claim that a second read is a replay of the original result unless a separately approved, protected result-retrieval mechanism exists. Memory values must not be copied into the audit log or outcome-unknown error.
+
+### Required additional acceptance tests
+
+23. Ambiguous decision commit acknowledgement returns unknown with `effect=not_started`; no store method is invoked.
+24. Prior-operation lookup unavailable is never converted to `not_found` and never triggers a store call.
+25. Backend timeout/connection loss is classified as may-have-occurred unless the backend contract proves no effect.
+26. Store success followed by success-outcome append timeout returns unknown with `effect=observed_succeeded`; a retry does not call the store again.
+27. Outcome-unknown errors expose the logical operation ID and safe classification, but never values, serialized payloads, SQL, credentials, or raw backend messages.
+28. A read whose audit finalization is unknown is not repeated automatically and does not expose/reconstruct the original value from audit storage.
+29. A terminal operation lookup never triggers a second store call; no result payload is returned unless a separately approved safe result-retrieval contract exists.
+
+### Approval boundary
+
+The recommended default is a dedicated typed error that preserves the current Promise API, with the fields and classifications above. The owner must explicitly approve (a) this thrown-error shape versus a discriminated result union, and (b) the retry/terminal-result behavior before runtime implementation. This section changes documentation only.
