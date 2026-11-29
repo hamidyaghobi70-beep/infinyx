@@ -11,6 +11,7 @@ on:
   pull_request:
     branches:
       - integration/infinyx-core-runtime-v1
+      - feat/stage4-postgres-audit-reconciliation
       - foundation/repository-foundation
       - main
       - feat/gap-002-protected-operation-executor
