@@ -149,9 +149,19 @@ Implement storage behind the existing port only after these controls have testab
   default-deny policy, fail-closed audit, input validation, no aliasing) and a non-durable
   `InMemoryMemoryStore` reference store, with regression tests in
   `test/core/guarded-memory-port.test.ts`.
-- **No persistence adapter exists.** Encryption, key management, retention/backup, durable
-  audit, classification and migration remain open and need owner decisions listed in that
-  document.
+- **No persistent `MemoryPort` adapter exists.** A separate, isolated PostgreSQL audit-adapter
+  prototype now exists on Draft PR #84; it records audit decisions/outcomes only and is not
+  connected to `GuardedMemoryPort` or `MemoryPort`. Its CI-backed schema/adapter tests do not
+  establish production durability or process-restart recovery in a deployed environment.
+- The following remain open before any persistent memory integration: encryption at rest/in
+  transit and key lifecycle; retention/deletion and encrypted backup/restore; durable audit
+  architecture beyond the PostgreSQL prototype (including tamper evidence); data classification;
+  versioned value envelope and migration; numeric quotas/rate limits/deadlines; trusted actor/
+  tenant provenance; and operational/runtime role controls. Preliminary owner directions and
+  unresolved details are recorded in `docs/security/stage4-owner-decisions-2026-11-29.md`.
+- The PostgreSQL audit prototype explicitly does not replay memory effects during reconciliation.
+  Its UUID-keyset unresolved scan is not snapshot-consistent and requires periodic full scans
+  from `cursor = null`; this limitation is documented and regression-tested.
 - Agent and Tool Execution remain out of scope and disabled. No merge, release or deployment
   is authorized by this update.
 
