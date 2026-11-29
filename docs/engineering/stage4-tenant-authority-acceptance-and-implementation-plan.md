@@ -61,14 +61,14 @@ Registry failure, timeout, inconsistent snapshot, or version conflict fails clos
 - C8 no public invitation or join routes in v1.
 
 ### D. Consistency, concurrency, revocation
-- D1 authorization facts come from a consistent snapshot/version check.
-- D2 concurrent revocation cannot yield a partially updated authorization state.
-- D3 revocation committed before authorization linearization denies the attempt.
-- D4 authorization linearized before revocation may finish only within enforced deadline/budget.
-- D5 every retry reauthenticates/reauthorizes; revoked membership blocks it.
-- D6 version conflict causes bounded reread or fail-closed denial, never stale-positive fallback.
-- D7 caller timeout does not prove underlying work cancelled/settled.
-- D8 revocation never creates a replacement logical ID or replays unresolved writes/deletes.
+- R1 authorization facts come from a consistent snapshot/version check.
+- R2 concurrent revocation cannot yield a partially updated authorization state.
+- R3 revocation committed before authorization linearization denies the attempt.
+- R4 authorization linearized before revocation may finish only within enforced deadline/budget.
+- R5 every retry reauthenticates/reauthorizes; revoked membership blocks it.
+- R6 version conflict causes bounded reread or fail-closed denial, never stale-positive fallback.
+- R7 caller timeout does not prove underlying work cancelled/settled.
+- R8 revocation never creates a replacement logical ID or replays unresolved writes/deletes.
 
 ### E. Availability and readiness
 - E1 registry unavailable, timeout, malformed response, or inconsistent version fails closed.
