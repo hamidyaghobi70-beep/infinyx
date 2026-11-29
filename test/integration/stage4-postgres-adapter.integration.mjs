@@ -15,6 +15,28 @@ assert.ok(runtimeConnectionString, "RUNTIME_DATABASE_URL is required");
 const adminPool = new Pool({ connectionString, max: 2 });
 const runtimePool = new Pool({ connectionString: runtimeConnectionString, max: 8 });
 const adapter = new PostgresMemoryAuditAdapter({ pool: runtimePool });
+
+const runtimeIdentity = await runtimePool.query(`
+  SELECT current_user AS role_name,
+         role.rolsuper AS is_superuser,
+         has_table_privilege(current_user, 'public.memory_audit_operations', 'SELECT') AS can_read,
+         has_table_privilege(current_user, 'public.memory_audit_operations', 'INSERT') AS can_insert,
+         has_table_privilege(current_user, 'public.memory_audit_operations', 'UPDATE') AS can_update,
+         has_function_privilege(
+           current_user,
+           'public.infinyx_audit_record_decision(uuid,text,text,text,text,text,text,text,text,bytea,uuid)',
+           'EXECUTE'
+         ) AS can_record_decision
+    FROM pg_roles role
+   WHERE role.rolname = current_user
+`);
+assert.equal(runtimeIdentity.rows[0]?.role_name, "infinyx_memory_audit_ci");
+assert.equal(runtimeIdentity.rows[0]?.is_superuser, false);
+assert.equal(runtimeIdentity.rows[0]?.can_read, true);
+assert.equal(runtimeIdentity.rows[0]?.can_insert, false);
+assert.equal(runtimeIdentity.rows[0]?.can_update, false);
+assert.equal(runtimeIdentity.rows[0]?.can_record_decision, true);
+
 const ids = {
   duplicate: randomUUID(),
   ambiguous: randomUUID(),
