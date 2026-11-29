@@ -3,8 +3,8 @@
 **Status:** Audit package prepared; independent audit NOT yet performed.  
 **Repository:** `hamidyaghobi70-beep/infinyx`  
 **Prepared:** 2026-11-29  
-**Formal scope:** Draft PRs #96–#103, reviewed as one connected design set while preserving each PR's exact base/head boundary.  
-**Supplemental evidence:** Draft PR #104 (D7 runtime-limit source map); useful context, but not part of the formal #103 checkpoint range unless the owner explicitly expands it.  
+**Formal scope:** Draft PRs #96–#103 plus follow-up design PRs #106 and #107, reviewed as one connected design set while preserving each PR's exact base/head boundary.  
+**Supplemental evidence:** Draft PR #104 (D7 runtime-limit source map); useful context for D7. PR #105 is this handoff document and is not a design item under review.  
 **Hard gate:** No DDL, migration, schema implementation, runtime implementation, or later implementation slice until the independent audit is complete, findings are recorded, and the repository owner gives separate explicit authorization.
 
 ## 1. Purpose and expected independence
@@ -30,6 +30,8 @@ All nine PRs below were checked on 2026-11-29. Each was Open, Draft, and unmerge
 | #102 | Admission, idempotency, and audit atomicity protocol | `b8e1312ac417508d32e952f4fa2d562b48e2e755` | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | Atomic admission/idempotency/audit invariants |
 | #103 | Transaction Unit of Work contract | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | `a104db83c8cdd9931d16f5ec0526d436d9190107` | Shared-transaction boundary and mandatory audit checkpoint |
 | #104 | D7 runtime-limit source map | `a104db83c8cdd9931d16f5ec0526d436d9190107` | `ffe90b98325a979fec5564035ac0bcb245116b73` | Supplemental D7 evidence only |
+| #106 | Trusted principal and admission/revocation contract | `5298010b6faf07fc0dd96cec982846b302248748` | `8c8c4b6df5e64638e77f3b7fa6f321d7f378d62b` | H-01/H-02 contract addendum; includes approved-policy clarification |
+| #107 | H-01/H-02/D6 technical decision brief | `631a03d5822837dd025833311894ffca195e03d5` | `3427660a1c1c5270d587d8296059e4f845ddd829` | Consolidated follow-up bundle; alternatives and unresolved owner decision |
 
 PR #99 and #100 are sibling Slice 0 documents based on #98; #101–#103 form the subsequent persistence/atomicity/UoW chain. Do not assume that reviewing only the tip of one branch automatically reviews the sibling PR #99. Review each PR's own diff and its stated base.
 
@@ -43,6 +45,8 @@ PR links:
 - https://github.com/hamidyaghobi70-beep/infinyx/pull/102
 - https://github.com/hamidyaghobi70-beep/infinyx/pull/103
 - Supplemental: https://github.com/hamidyaghobi70-beep/infinyx/pull/104
+- Follow-up: https://github.com/hamidyaghobi70-beep/infinyx/pull/106
+- Follow-up: https://github.com/hamidyaghobi70-beep/infinyx/pull/107
 
 ## 3. Owner-approved policy baseline — evaluate enforceability, do not reinterpret
 
@@ -129,18 +133,19 @@ Please trace each invariant across the documents and source evidence. Mark it **
 
 1. Re-fetch the PR metadata and diffs. Record exact repository, PR number, base SHA, head SHA, and changed-file list.
 2. Read each PR's complete diff and final document at the exact head. Do not rely solely on PR descriptions or this handoff.
-3. Trace critical claims to source at the cited baseline commit(s). Distinguish:
+3. Re-review PRs #106 and #107 as formal scope, including their complete diffs and exact pinned heads; verify the D6 wording against the approved D6 decision in #97. Do not treat #106/#107 documentation clarification as implementation evidence.
+4. Trace critical claims to source at the cited baseline commit(s). Distinguish:
    - code that exists and is wired,
    - code that exists but is not wired,
    - proposed future design,
    - test assertions,
    - tests actually executed,
    - behavior not established.
-4. For PostgreSQL claims, inspect the SQL functions, grants, ownership, schema qualification, transaction behavior, isolation assumptions, and the adapter's connection lifecycle. A function's ability to run inside a transaction does not prove the TypeScript composition uses the same transaction.
-5. Build a failure/concurrency matrix. At minimum include: simultaneous first token claims; revoke racing admission; permission change racing retry; DB error before commit; lost commit acknowledgement; process death after commit before effect; process death during/after effect; effect succeeds but terminal audit append fails; audit/registry unavailable; late/non-cooperative handler; pool exhaustion; deadlock; restart/recovery.
-6. Validate that acceptance criteria are testable and map to specific tests. Do not claim tests passed unless you ran them and can provide exact command, environment, commit SHA, and result. Do not use production credentials or real user data.
-7. Avoid modifying the reviewed PRs while auditing. Record findings first. If a correction is needed, describe it as a finding and wait for owner direction.
-8. Do not merge, release, deploy, change `main`, add migrations, or implement schema/runtime code.
+5. For PostgreSQL claims, inspect the SQL functions, grants, ownership, schema qualification, transaction behavior, isolation assumptions, and the adapter's connection lifecycle. A function's ability to run inside a transaction does not prove the TypeScript composition uses the same transaction.
+6. Build a failure/concurrency matrix. At minimum include: simultaneous first token claims; revoke racing admission; permission change racing retry; DB error before commit; lost commit acknowledgement; process death after commit before effect; process death during/after effect; effect succeeds but terminal audit append fails; audit/registry unavailable; late/non-cooperative handler; pool exhaustion; deadlock; restart/recovery.
+7. Validate that acceptance criteria are testable and map to specific tests. Do not claim tests passed unless you ran them and can provide exact command, environment, commit SHA, and result. Do not use production credentials or real user data.
+8. Avoid modifying the reviewed PRs while auditing. Record findings first. If a correction is needed, describe it as a finding and wait for owner direction.
+9. Do not merge, release, deploy, change `main`, add migrations, or implement schema/runtime code.
 
 ## 7. Required audit deliverable
 
