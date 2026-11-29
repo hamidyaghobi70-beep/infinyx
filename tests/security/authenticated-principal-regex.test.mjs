@@ -13,27 +13,49 @@ function regexFromSourceLine(line, marker) {
   return new RegExp(line.slice(start + 1, end));
 }
 
-const bearerLine = source.split("\n").find((line) => line.includes("Bearer ") && line.includes("header"));
+const bearerLine = source.split("\n").find((line) => line.includes("header?.match(") && line.includes("Bearer"));
 const controlLine = source.split("\n").find((line) => line.startsWith("function validClaim("));
 assert.ok(bearerLine, "Bearer authorization validation must exist");
 assert.ok(controlLine, "Claim validation must exist");
 
-const bearerPattern = regexFromSourceLine(bearerLine, "if (!header || !");
+const bearerPattern = regexFromSourceLine(bearerLine, "header?.match(");
 const controlPattern = regexFromSourceLine(controlLine, "&& !");
 
-test("Bearer header accepts one non-whitespace token after the scheme", () => {
-  assert.equal(bearerPattern.test("Bearer abc.def_123-~"), true);
+test("Bearer credentials follow the RFC 6750 b64token grammar", () => {
+  for (const value of [
+    "Bearer abc",
+    "bearer abc",
+    "bEaReR abc",
+    "Bearer  abc",
+    "Bearer   abc.def_123-~+/==",
+    "Bearer abc=",
+  ]) {
+    const match = bearerPattern.exec(value);
+    assert.ok(match, `Expected valid Bearer credentials: ${JSON.stringify(value)}`);
+    assert.equal(match[1], value.slice(value.indexOf(" ") + (value.slice(value.indexOf(" ")).match(/^ +/)?.[0].length ?? 0)));
+  }
+
   for (const value of [
     "Bearer ",
+    "Bearer  ",
+    "Bearer\tabc",
+    "Bearer\nabc",
     "Bearer abc def",
     "Bearer abc\tdef",
     "Bearer abc\ndef",
     "Bearer abc\n",
     "Bearer abc\r\n",
-    "Bearer  abc",
     "Bearer abc ",
-    "bearer abc",
+    "Bearer abc:def",
+    "Bearer abc!def",
+    "Bearer abc=def",
+    "Bearer =abc",
+    "Bearer abc==def",
+    "Bearer abc\\u0000def",
+    "Bearer abc\\u0080def",
     "Basic abc",
+    "Bearer abc\u0000",
+    "Bearer abc\u0080",
   ]) {
     assert.equal(bearerPattern.test(value), false, JSON.stringify(value));
   }
