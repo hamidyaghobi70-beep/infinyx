@@ -134,6 +134,21 @@ test("Bearer middleware passes only the extracted token to the verifier", () => 
     );
     assert.equal(malformedVerifierCalls, 0);
     assert.equal(malformedStatus, 401);
+
+    let missingVerifierCalls = 0;
+    let missingStatus;
+    const missingResponse = {
+      locals: {},
+      status(code) { missingStatus = code; return this; },
+      json() { return this; },
+    };
+    createBearerAuthMiddleware(() => { missingVerifierCalls += 1; return expectedPrincipal; })(
+      { header() { return undefined; } },
+      missingResponse,
+      () => { throw new Error("next must not run"); },
+    );
+    assert.equal(missingVerifierCalls, 0);
+    assert.equal(missingStatus, 401);
   `;
   const result = spawnSync(process.execPath, [
     "--experimental-strip-types",
