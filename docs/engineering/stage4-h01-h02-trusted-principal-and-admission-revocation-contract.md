@@ -244,6 +244,21 @@ The following remain open and must not be silently selected by implementation:
 9. Database pool, lock, statement, and transaction ceilings, and operational handling of saturation.
 10. Audit schema, retention, backup/restore, and key custody as governed by their separate owner decisions.
 
+## 8.1 Owner-approved policy versus still-open implementation choices
+
+For avoidance of doubt, **D1–D8 were already explicitly approved by the Founder in PR #97** and remain the binding v1 policy baseline. This addendum does not reopen or amend those decisions.
+
+The following are implementation/design details or a narrowly unresolved interpretation, not a statement that all owner policy decisions remain open:
+
+- D6 interpretation for an admission committed before revocation whose effect has not yet started (see PR #107; Founder decision required before implementation).
+- Numeric D6 deadline and execution-budget values, coordinated with D7.
+- D7 resource, concurrency, queue, database pool, statement, lock, transaction, and retry bounds.
+- Authentication provider/issuer configuration and principal lifecycle.
+- Concrete registry schema, role/permission mapping, PostgreSQL lock/isolation/CAS protocol, and runtime authority representation.
+- Exact effect-boundary fencing and crash/recovery behavior.
+
+All other approved D1–D8 policy constraints remain binding. No implementation may silently reinterpret them.
+
 ## 9. Gated next sequence
 
 1. Record this addendum as a documentation proposal and obtain source-level review.
