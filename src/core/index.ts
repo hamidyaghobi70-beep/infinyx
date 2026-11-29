@@ -20,8 +20,14 @@ export type {
   MemoryScope
 } from "./guarded-memory-port.js";
 export { InMemoryMemoryStore } from "./in-memory-memory-store.js";
-export { MemoryAccessError } from "./memory-error.js";
-export type { MemoryErrorCode } from "./memory-error.js";
+export { MemoryAccessError, MemoryOutcomeUnknownError } from "./memory-error.js";
+export type {
+  MemoryErrorCode,
+  MemoryEffectKnowledge,
+  MemoryOutcomeUnknownContext,
+  MemoryOutcomeUnknownOperation,
+  MemoryOutcomeUnknownPhase
+} from "./memory-error.js";
 export { ModuleRegistry } from "./module-registry.js";
 export { ProcessIsolatedPolicyEngine } from "./process-isolated-policy-engine.js";
 export type { ProcessIsolatedPolicyEngineOptions, PolicyExecutionEvent } from "./process-isolated-policy-engine.js";
