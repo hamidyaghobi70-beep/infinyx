@@ -73,7 +73,7 @@ This is a target flow, not a claim that these steps currently exist.
 
 ### Option A — client-provided idempotency token (candidate default, pending approval)
 
-The client sends a high-entropy opaque token for one logical request and reuses it on retries. The server scopes it to the authenticated principal, tenant, and operation definition, and binds it to a canonical request fingerprint.
+The client sends a high-entropy opaque token for one logical request and reuses it on retries. The server scopes it to the authenticated principal, tenant, and operation definition, and binds it to a canonical request fingerprint. The external token is not itself the internal `logicalOperationId`: on first admission, the trusted server creates one internal UUID and durably maps the scoped token to that UUID. Every retry resolves the same mapping. This preserves the current UUID-shaped internal audit/error contract without generating a fresh logical ID for each HTTP attempt.
 
 Advantages:
 - A retry after a lost response or process restart can present the same token.
@@ -105,6 +105,17 @@ This option requires evidence about the upstream trust boundary and operational 
 ## 6. Canonical request binding
 
 The durable record must prevent a caller from reusing the same scoped token for a different operation.
+
+### External token versus internal logical ID
+
+Keep these identities distinct:
+- **External idempotency token:** untrusted client/upstream input, scoped by verified principal, tenant, and operation definition. It is not an authentication factor and need not be a UUID.
+- **Internal logicalOperationId:** server-generated UUID created exactly once when the scoped token is first durably admitted. This is the identity passed to the audit adapter and exposed in the typed outcome-unknown contract only to an authorized caller.
+- **executionId:** existing per-attempt UUID created for each admitted protected-operation execution.
+
+The mapping from scoped token digest + canonical fingerprint to internal logicalOperationId must be durable and concurrency-safe. Creation of that mapping and creation of the corresponding audit operation record must be atomic in one database transaction, or use a separately proven recoverable protocol that cannot leave a token mapped to a missing audit operation or an audit operation unreachable from its token. A process crash between two non-atomic inserts must not cause a retry to mint a second logical ID.
+
+Do not persist the raw external token in ordinary audit rows or logs. Prefer storing a keyed digest scoped to the verified identity and operation. The digest algorithm, key custody, rotation, and restore compatibility are owner/security-review decisions; do not silently choose them. The internal UUID is not a secret and is not an authorization credential.
 
 The canonical fingerprint should cover only stable, semantically relevant request fields, such as:
 - verified tenant/principal scope (or an unambiguous scoped-key namespace);
@@ -177,8 +188,8 @@ A restored database must not silently permit an already-applied operation to be 
 2. Principal identity is derived only from a verified authentication result.
 3. Tenant scope is derived from verified claims or trusted membership data and checked for every request.
 4. Caller/module-supplied actor or tenant fields cannot override trusted identity.
-5. The idempotency token is not treated as an authentication credential.
-6. Same principal + tenant + operation + token + canonical fingerprint resolves the same logical operation across retries and process restarts.
+5. The external idempotency token is not treated as an authentication credential, and the raw token is not persisted in ordinary audit rows or logs.
+6. Same principal + tenant + operation + external token + canonical fingerprint resolves the same internal logicalOperationId across retries and process restarts.
 7. Same scoped token with a different canonical fingerprint is rejected without disclosing protected payload details.
 8. A token from another principal/tenant cannot reveal or mutate the original operation.
 9. Concurrent first submissions create exactly one logical-operation record.
@@ -200,7 +211,7 @@ No runtime implementation should begin until the owner decides:
 2. **Tenant authority:** are tenant memberships sourced from verified identity claims or a server-side membership registry? Who owns provisioning and revocation?
 3. **Token source:** client-provided idempotency token (candidate default), or a proven trusted upstream identity?
 4. **Token format and scope:** syntax, entropy/length constraints, namespace, and whether one token can cover one operation definition only.
-5. **Fingerprint design:** canonicalization version, cryptographic construction, and whether a keyed digest is needed.
+5. **Fingerprint and token-digest design:** canonicalization version, cryptographic construction, keyed-digest choice, key rotation, and restore compatibility.
 6. **Key custody:** where any fingerprint/HMAC key lives, who controls rotation, and how restore/recovery handles key versions.
 7. **Retention and expiry:** minimum retry window, unresolved-operation retention, terminal record retention, and safe reuse rules.
 8. **Transport contract:** header name, proxy trust configuration, TLS termination boundary, and response mapping.
