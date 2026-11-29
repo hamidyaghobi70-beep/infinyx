@@ -335,10 +335,10 @@ Two coherent policies are presented below. The owner must choose one; implementa
 
 ### 5.3 Option B — Effect-start-commit wins
 
-**Rule:** Admission alone does not grant permission to start a future effect after revocation. Immediately before the first effect, a short database transaction serializes an explicit `EFFECT_START_AUTHORIZED` transition against revocation. If revocation commits first, the effect must not start. If `EFFECT_START_AUTHORIZED` commits first, the already-started operation may finish only within the immutable deadline and budget.
+**Rule:** Admission alone does not grant permission to start a future effect after revocation. Immediately before the first effect, a short database transaction serializes an explicit `EFFECT_START_AUTHORIZED` transition against revocation. If revocation commits first, the effect must not start. If `EFFECT_START_AUTHORIZED` commits first, the handler may subsequently be invoked; any resulting effect remains subject to the immutable deadline and budget. The commit alone does not establish that invocation or effect execution occurred.
 
 **Ordering:**
-- Admission commit first, then revocation commit, then effect-start attempt → effect start denied.
+- Admission commit first, then revocation commit, then effect-start authorization attempt → authorization denied; handler must not be invoked.
 - Admission commit first, then effect-start commit, then revocation commit → effect may continue within the original bound.
 - Revocation commit before admission → admission denied as today.
 - New request/retry after revocation → denied before idempotency lookup.
@@ -356,7 +356,7 @@ Two coherent policies are presented below. The owner must choose one; implementa
 - The exact semantics of a process crash immediately after `EFFECT_START_AUTHORIZED` commit but before the handler begins must be defined conservatively. A restart must not blindly replay a write/delete.
 
 **Required safeguards**
-- A transaction-aware `ADMITTED → EFFECT_STARTED` transition that conflicts with the same revocation serialization gate.
+- A transaction-aware `ADMITTED → EFFECT_START_AUTHORIZED` transition that conflicts with the same revocation serialization gate.
 - Effect starts only after confirmed `EFFECT_START_AUTHORIZED` commit.
 - Unknown commit acknowledgement is resolved against the same operation ID; no duplicate start.
 - A crash after the start marker but before the effect leaves an unresolved outcome requiring evidence-based recovery, not automatic replay.
@@ -367,7 +367,7 @@ Two coherent policies are presented below. The owner must choose one; implementa
 
 | Criterion | Option A: admission wins | Option B: effect-start wins |
 |---|---|---|
-| Revocation blocks pending not-started work | No, if admission committed first and bound remains valid | Yes, if revocation commits before EFFECT_STARTED |
+| Revocation blocks pending not-yet-authorized work | No, if admission committed first and its bound remains valid | Yes, if revocation commits before `EFFECT_START_AUTHORIZED` |
 | Linearization points | Admission commit | Admission commit plus effect-start commit |
 | State-machine complexity | Lower | Higher |
 | Extra DB transaction before effect | No | Yes |
