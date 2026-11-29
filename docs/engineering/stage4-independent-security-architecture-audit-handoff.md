@@ -30,8 +30,8 @@ All nine PRs below were checked on 2026-11-29. Each was Open, Draft, and unmerge
 | #102 | Admission, idempotency, and audit atomicity protocol | `b8e1312ac417508d32e952f4fa2d562b48e2e755` | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | Atomic admission/idempotency/audit invariants |
 | #103 | Transaction Unit of Work contract | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | `a104db83c8cdd9931d16f5ec0526d436d9190107` | Shared-transaction boundary and mandatory audit checkpoint |
 | #104 | D7 runtime-limit source map | `a104db83c8cdd9931d16f5ec0526d436d9190107` | `ffe90b98325a979fec5564035ac0bcb245116b73` | Supplemental D7 evidence only |
-| #106 | Trusted principal and admission/revocation contract | `5298010b6faf07fc0dd96cec982846b302248748` | `03b5e222a236049ea2a74f7f7ad49936deb80721` | H-01/H-02 contract addendum |
-| #107 | H-01/H-02/D6 technical decision brief | `03b5e222a236049ea2a74f7f7ad49936deb80721` | `4657cb608279c14ab030c27a2ea6acfcfbec3922` | Alternatives and unresolved owner decision |
+| #106 | Trusted principal and admission/revocation contract | `5298010b6faf07fc0dd96cec982846b302248748` | `8c8c4b6df5e64638e77f3b7fa6f321d7f378d62b` | H-01/H-02 contract addendum; includes approved-policy clarification |
+| #107 | H-01/H-02/D6 technical decision brief | `631a03d5822837dd025833311894ffca195e03d5` | `3427660a1c1c5270d587d8296059e4f845ddd829` | Consolidated follow-up bundle; alternatives and unresolved owner decision |
 
 PR #99 and #100 are sibling Slice 0 documents based on #98; #101–#103 form the subsequent persistence/atomicity/UoW chain. Do not assume that reviewing only the tip of one branch automatically reviews the sibling PR #99. Review each PR's own diff and its stated base.
 
