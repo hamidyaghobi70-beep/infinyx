@@ -197,3 +197,11 @@ BEGIN
 END $schema_check$;
 
 SELECT 'Stage 4 PostgreSQL schema integration checks passed' AS result;
+
+
+-- Create a disposable LOGIN role for adapter-level least-privilege integration tests.
+-- This role exists only in the ephemeral CI PostgreSQL service.
+CREATE ROLE infinyx_memory_audit_ci LOGIN INHERIT
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+  PASSWORD 'infinyx_runtime_ci_only';
+GRANT infinyx_memory_audit_runtime TO infinyx_memory_audit_ci;
