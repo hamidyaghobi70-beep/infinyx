@@ -1,6 +1,6 @@
 # Stage 4 Trusted Ingress and Retry-Stable Idempotency — Proposal
 
-Status: **proposed architecture only; not owner-approved; not runtime implementation; not production authorization.**
+Status: **partially owner-approved design direction; documentation only; not runtime implementation; not production authorization.**
 
 ## 1. Purpose and safety boundary
 
@@ -11,7 +11,7 @@ This proposal follows the owner-approved public error direction:
 - use the typed `MEMORY_OUTCOME_UNKNOWN` contract;
 - never blindly replay an operation whose prior effect may have occurred.
 
-That approval does not select an authentication provider, tenant model, idempotency-token source, token retention period, cryptographic key custody, or runtime integration design.
+That approval does not select an authentication provider, tenant model, token format, token retention period, cryptographic construction/key custody, or runtime integration design.
 
 This document changes no application code, route, middleware, database schema, workflow, credential, or runtime behavior.
 
@@ -100,7 +100,9 @@ An authenticated gateway or upstream orchestrator may supply a stable request id
 
 This option requires evidence about the upstream trust boundary and operational behavior before adoption.
 
-**No option is approved by this proposal.** Option A is the candidate default for evaluation, not an implementation instruction.
+**Owner decision (2026-11-29): Option A is approved as the token-source direction.** The client supplies one opaque idempotency token per logical request and must reuse it for retries. The server remains authoritative: it authenticates and authorizes each attempt, scopes the token to verified principal + tenant + operation definition, binds it to a canonical request fingerprint, and creates/resolves the internal UUID `logicalOperationId` durably. The external token is never an authentication credential and is never accepted as a trusted internal operation ID.
+
+This approval selects only the token-source direction. It does not approve a specific header name, syntax/entropy parameters, fingerprint or keyed-digest algorithm, key custody/rotation, expiry/retention, authentication provider, tenant authority, quotas, or schema. Those remain explicit design gates. It does not authorize runtime wiring until those dependencies and the atomic token-to-audit-record creation protocol are designed and tested.
 
 ## 6. Canonical request binding
 
@@ -209,7 +211,7 @@ No runtime implementation should begin until the owner decides:
 
 1. **Authentication mechanism:** what verifies the principal (for example, a selected OIDC/OAuth provider, a first-party session system, or a trusted upstream gateway)? No provider is assumed here.
 2. **Tenant authority:** are tenant memberships sourced from verified identity claims or a server-side membership registry? Who owns provisioning and revocation?
-3. **Token source:** client-provided idempotency token (candidate default), or a proven trusted upstream identity?
+3. **Token source:** RESOLVED — client-provided idempotency token, reused unchanged for retries; trusted server maps it to the internal logical ID. A different token source requires a new owner decision.
 4. **Token format and scope:** syntax, entropy/length constraints, namespace, and whether one token can cover one operation definition only.
 5. **Fingerprint and token-digest design:** canonicalization version, cryptographic construction, keyed-digest choice, key rotation, and restore compatibility.
 6. **Key custody:** where any fingerprint/HMAC key lives, who controls rotation, and how restore/recovery handles key versions.
@@ -241,3 +243,27 @@ Inspected source blobs:
 - `src/core/protected-operation-executor.ts`: `903d8828dec3fc4d417b1aa8ef99aa0d5c8fcd6c`
 
 This is a design proposal and source-level assessment. It is not an implementation, test result, independent approval of an authentication provider, or production-readiness statement.
+
+
+## 14. Owner decision record — client-provided idempotency token
+
+On 2026-11-29, the owner approved the client-provided idempotency-token direction after reviewing the recommendation.
+
+Approved boundary:
+- A client supplies an opaque token for one logical request and reuses exactly that token for retries.
+- The token is untrusted input and never authenticates the caller.
+- The trusted server authenticates and authorizes every attempt, scopes the token to verified principal, tenant, and operation definition, and binds it to the canonical request fingerprint.
+- The server creates the internal UUID `logicalOperationId` once and stores a durable mapping. The external token is not itself the internal ID.
+- Each execution retains its own `executionId`; the existing `ProtectedOperationContext.operationId` remains per-attempt.
+- Unresolved operations are not replayed; a retry resolves the same operation record first.
+
+Not approved by this decision:
+- authentication provider or tenant membership authority;
+- token header name, exact format, entropy/length values, or transport/proxy trust configuration;
+- canonicalization and fingerprint construction, keyed digest/HMAC algorithm, key custody or rotation;
+- database schema or atomic persistence implementation;
+- expiry, reuse, and retention windows;
+- rate limits, quotas, deadlines, and concurrency limits;
+- runtime wiring, release, deployment, or merge.
+
+Implementation remains blocked until these interdependent security and durability decisions are specified, reviewed, and covered by tests. This decision is not a production-readiness approval.
