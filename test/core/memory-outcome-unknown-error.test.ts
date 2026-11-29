@@ -54,6 +54,7 @@ describe("MemoryOutcomeUnknownError", () => {
   it.each([
     ["invalid logical operation ID", { ...validContext, logicalOperationId: "not-a-uuid" }],
     ["invalid execution ID", { ...validContext, executionId: "not-a-uuid" }],
+    ["identical logical and execution IDs", { ...validContext, executionId: validContext.logicalOperationId }],
     ["unsupported operation", { ...validContext, operation: "update" }],
     ["unsupported phase", { ...validContext, phase: "unknown" }],
     ["unsupported effect", { ...validContext, effect: "failed" }],
