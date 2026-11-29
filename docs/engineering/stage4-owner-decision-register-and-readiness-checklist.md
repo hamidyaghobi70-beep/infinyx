@@ -249,3 +249,27 @@ This register is a documentation proposal only. It does not:
 - approve implementation of D3, D4, D6, D7, or Backup & Restore.
 
 Next work should select the smallest decision set needed for one bounded Stage 4 implementation slice, record the owner's explicit choices, and only then prepare a separate implementation plan.
+
+
+## 9. Owner-approved tenant authority baseline — D1 through D8
+
+**Decision date:** 2026-11-29  
+**Source:** Owner approval recorded against PR #97, [Tenant Authority Owner Decisions](https://github.com/hamidyaghobi70-beep/infinyx/pull/97).  
+**Status:** Approved as the first-version architectural policy baseline; implementation remains separately gated.
+
+The owner approved all eight recommended defaults, with the qualifications recorded below:
+
+| ID | Approved first-version policy | Implementation boundary |
+|---|---|---|
+| D1 | One designated platform owner controls tenant lifecycle and administrative recovery. | No tenant self-service creation or delegated platform-admin hierarchy yet. |
+| D2 | Membership provisioning is owner-managed; invitations and tenant-admin self-service are deferred. | No public invitation endpoint or provisioning workflow approved. |
+| D3 | Fixed platform-defined tenant roles; no custom roles. | Exact role-to-operation mapping must be validated against Core operations. |
+| D4 | Memory read, write, and delete are independent permissions; audit and recovery are separate capabilities. | No schema, grant, or API contract approved. |
+| D5 | Single owner may perform initial administrative actions with reason capture and durable audit. | Not equivalent to dual control; future multi-operator separation remains a separate design decision. |
+| D6 | Revocation denies later attempts. A previously authorized attempt may finish only within a strict operation deadline and bounded execution budget. | No unlimited continuation; numeric bounds remain open and must be enforced/tested before runtime implementation. |
+| D7 | Platform-owner-only recovery initially; evidence-based inspection/classification with reason and durable audit. | No blind replay, automatic effect retry, or state-changing recovery protocol approved. |
+| D8 | Online authoritative membership/permission check for every protected request; no positive authorization cache or offline grace; fail closed on registry unavailability. | Concrete timeout/deadline values and runtime integration remain open. |
+
+The approval is architectural policy only. It does not authorize schema/migration/SQL-grant changes, API/routes/headers, provider selection, provisioning implementation, runtime wiring, production credentials/data/use, merge, release, or deployment. Numerical D6 bounds must be chosen through the resource/deadline policy and validated before implementation.
+
+The detailed recommendation and full owner decision record are maintained in [PR #97](https://github.com/hamidyaghobi70-beep/infinyx/pull/97). PR #97 remains a Draft documentation PR; this register update does not merge it or alter `main`.
