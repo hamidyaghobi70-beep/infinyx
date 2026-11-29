@@ -137,10 +137,10 @@ export class PostgresMemoryAuditAdapter {
           latest_outcome: AuditOutcome | null;
         }>(
           `SELECT op.operation_id, op.decision,
-                  (SELECT outcome FROM memory_audit_outcomes
+                  (SELECT outcome FROM public.memory_audit_outcomes
                     WHERE operation_id = op.operation_id
                     ORDER BY sequence DESC LIMIT 1) AS latest_outcome
-             FROM memory_audit_operations op
+             FROM public.memory_audit_operations op
             WHERE op.operation_id = $1::uuid`,
           [operationId]
         );
@@ -226,9 +226,9 @@ export class PostgresMemoryAuditAdapter {
         recorded_at: Date | string;
       }>(
         `SELECT op.operation_id, op.decision, latest.outcome AS latest_outcome, op.recorded_at
-           FROM memory_audit_operations op
+           FROM public.memory_audit_operations op
            LEFT JOIN LATERAL (
-             SELECT outcome FROM memory_audit_outcomes
+             SELECT outcome FROM public.memory_audit_outcomes
               WHERE operation_id = op.operation_id
               ORDER BY sequence DESC LIMIT 1
            ) latest ON TRUE

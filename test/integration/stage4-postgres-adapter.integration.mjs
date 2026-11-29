@@ -134,6 +134,29 @@ try {
   assert.equal(firstPage[0].operationId, ids.pageFirst);
   assert.equal(firstPage[0].latestOutcome, "DECISION_RECORDED");
 
+  // Temporary relations can shadow unqualified public table names in PostgreSQL.
+  // Pin one restricted-role session, create same-named empty temp tables, and prove
+  // adapter reads still resolve the authoritative public audit tables.
+  const shadowClient = await runtimePool.connect();
+  try {
+    await shadowClient.query(
+      "CREATE TEMP TABLE memory_audit_operations (operation_id uuid, decision text, recorded_at timestamptz)"
+    );
+    await shadowClient.query(
+      "CREATE TEMP TABLE memory_audit_outcomes (operation_id uuid, sequence bigint, outcome text)"
+    );
+    const shadowAdapter = new PostgresMemoryAuditAdapter({
+      pool: { async connect() { return { query: shadowClient.query.bind(shadowClient), release() {} }; } }
+    });
+    const shadowLookup = await shadowAdapter.getOperation(ids.pageFirst);
+    assert.equal(shadowLookup.status, "found");
+    assert.equal(shadowLookup.latestOutcome, "DECISION_RECORDED");
+    const shadowPage = await shadowAdapter.listUnresolved(null, 1);
+    assert.equal(shadowPage[0]?.operationId, ids.pageFirst);
+  } finally {
+    shadowClient.release();
+  }
+
   // A lower-sorting UUID inserted after the first page is intentionally not part
   // of this cursor walk. A subsequent full scan from null must discover it.
   await adapter.recordDecision(ids.lateInsert, decision);
