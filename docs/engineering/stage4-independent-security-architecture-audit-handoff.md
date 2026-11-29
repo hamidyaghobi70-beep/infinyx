@@ -30,7 +30,7 @@ All listed PRs were checked on 2026-11-29. Their state and exact refs below are 
 | #102 | Admission, idempotency, and audit atomicity protocol | `b8e1312ac417508d32e952f4fa2d562b48e2e755` | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | Atomic admission/idempotency/audit invariants |
 | #103 | Transaction Unit of Work contract | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | `a104db83c8cdd9931d16f5ec0526d436d9190107` | Shared-transaction boundary and mandatory audit checkpoint |
 | #104 | D7 runtime-limit source map | `a104db83c8cdd9931d16f5ec0526d436d9190107` | `ffe90b98325a979fec5564035ac0bcb245116b73` | Supplemental D7 evidence only |
-| #106 | Trusted principal and admission/revocation contract | `ffe90b98325a979fec5564035ac0bcb245116b73` | `85d071611a358eeaff5374a9baf875287ecc7f1e` | H-01/H-02 contract addendum; rebased to the common #104 baseline |
+| #106 | Trusted principal and admission/revocation contract | `ffe90b98325a979fec5564035ac0bcb245116b73` | `853b9285b24f266e78e26bed403f6fec60fc56fc` | H-01/H-02 contract addendum; rebased to the common #104 baseline |
 | #107 | H-01/H-02/D6 technical decision brief | `ffe90b98325a979fec5564035ac0bcb245116b73` | `fdaf1333397134ca038ddcf56d83f095abc2a7be` | Consolidated technical brief + contract; common #104 baseline |
 
 PR #99 and #100 are sibling Slice 0 documents based on #98; #101–#103 form the subsequent persistence/atomicity/UoW chain. Do not assume that reviewing only the tip of one branch automatically reviews the sibling PR #99. Review each PR's own diff and its stated base.
