@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { PostgresMemoryAuditAdapter } from "../../dist/security/postgres-memory-audit-adapter.js";
 
@@ -12,6 +15,7 @@ const adapter = new PostgresMemoryAuditAdapter({ pool });
 const ids = {
   duplicate: randomUUID(),
   ambiguous: randomUUID(),
+  processRestart: randomUUID(),
   concurrent: randomUUID(),
   denied: randomUUID(),
   pageFirst: "30000000-0000-4000-8000-000000000001",
@@ -40,6 +44,80 @@ async function cleanup() {
     "DELETE FROM memory_audit_operations WHERE operation_id = ANY($1::uuid[])",
     [Object.values(ids)]
   );
+}
+
+async function crashChildAfterCommit(operationId) {
+  const childSource = [
+    "import pg from 'pg';",
+    "import { resolve } from 'node:path';",
+    "import { pathToFileURL } from 'node:url';",
+    "const { Pool } = pg;",
+    "const { PostgresMemoryAuditAdapter } = await import(pathToFileURL(resolve('dist/security/postgres-memory-audit-adapter.js')).href);",
+    "const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });",
+    "const decision = { tenantId: 'tenant-integration', actorId: 'actor-integration', moduleId: 'module-integration', operation: 'write', namespace: 'profile', key: 'display-name', decision: 'allow', reason: 'integration-test' };",
+    "const interruptedPool = {",
+    "  async connect() {",
+    "    const client = await pool.connect();",
+    "    return {",
+    "      async query(sql, values) {",
+    "        const result = await client.query(sql, values);",
+    "        if (sql.trim().toUpperCase() === 'COMMIT') {",
+    "          process.stdout.write('COMMIT_APPLIED');",
+    "          await new Promise(() => {});",
+    "        }",
+    "        return result;",
+    "      },",
+    "      release() { client.release(); }",
+    "    };",
+    "  }",
+    "};",
+    "await new PostgresMemoryAuditAdapter({ pool: interruptedPool }).recordDecision(process.env.STAGE4_OPERATION_ID, decision);"
+  ].join("\n");
+
+  const child = spawn(process.execPath, ["--input-type=module", "-e", childSource], {
+    cwd: process.cwd(),
+    env: { ...process.env, STAGE4_OPERATION_ID: operationId },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", chunk => { stdout += chunk.toString(); });
+  child.stderr.on("data", chunk => { stderr += chunk.toString(); });
+
+  const exitPromise = new Promise(resolveExit => {
+    child.once("exit", (code, signal) => resolveExit({ code, signal }));
+  });
+  const markerPromise = new Promise((resolveMarker, rejectMarker) => {
+    const timeout = setTimeout(() => rejectMarker(new Error("Child did not reach the post-COMMIT barrier.")), 15000);
+    child.stdout.on("data", () => {
+      if (stdout.includes("COMMIT_APPLIED")) {
+        clearTimeout(timeout);
+        resolveMarker();
+      }
+    });
+    child.once("error", error => {
+      clearTimeout(timeout);
+      rejectMarker(error);
+    });
+    child.once("exit", (code, signal) => {
+      if (!stdout.includes("COMMIT_APPLIED")) {
+        clearTimeout(timeout);
+        rejectMarker(new Error("Child exited before the post-COMMIT barrier (code=" + code + ", signal=" + signal + "): " + stderr));
+      }
+    });
+  });
+
+  try {
+    await markerPromise;
+  } catch (error) {
+    child.kill();
+    await exitPromise;
+    throw error;
+  }
+
+  child.kill("SIGKILL");
+  const exit = await exitPromise;
+  assert.equal(exit.signal, "SIGKILL", "Child was not forcibly terminated after COMMIT: " + stderr);
 }
 
 try {
@@ -161,9 +239,18 @@ try {
   const retry = await adapter.recordDecision(ids.ambiguous, decision);
   assert.equal(retry.duplicate, true);
 
-  // A fresh adapter instance can recover the persisted operation after restart.
+  // A fresh adapter instance can read the persisted record; this is not a process restart.
   const restartedAdapter = new PostgresMemoryAuditAdapter({ pool });
   assert.equal((await restartedAdapter.getOperation(ids.ambiguous)).status, "found");
+
+  // Kill a separate Node process after PostgreSQL commits but before the adapter
+  // receives the COMMIT acknowledgement. A new process must recover the same ID.
+  await crashChildAfterCommit(ids.processRestart);
+  const afterProcessRestart = await adapter.getOperation(ids.processRestart);
+  assert.equal(afterProcessRestart.status, "found");
+  assert.equal(afterProcessRestart.latestOutcome, "DECISION_RECORDED");
+  const processRestartRetry = await adapter.recordDecision(ids.processRestart, decision);
+  assert.equal(processRestartRetry.duplicate, true);
 
   console.log("Stage 4 PostgreSQL adapter integration checks passed");
 } finally {
