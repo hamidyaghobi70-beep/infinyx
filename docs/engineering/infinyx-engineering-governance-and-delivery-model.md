@@ -1,6 +1,6 @@
 # INFINYX Engineering Governance & Delivery Model
 
-**Document status:** Proposed governance baseline — pending Founder approval  
+**Document status:** Owner-approved governance baseline  
 **Applies to:** INFINYX Core, infrastructure, security, data, agent platform, integrations, and operational tooling  
 **Decision authority:** Founder / Owner  
 **Change policy:** This document does not itself authorize implementation, migration, merge, release, deployment, or production use.
@@ -9,7 +9,7 @@
 
 INFINYX is intended to become a dependable infrastructure platform capable of hosting multiple products, agents, and enterprise services. The project must demonstrate that capability through implementation evidence, reproducible tests, security review, operational controls, and independent assessment—not through architectural claims or labels.
 
-This document defines role boundaries and decision rights, the engineering delivery lifecycle, evidence and acceptance requirements, security/data/reliability governance, and change-control gates. It is a governance proposal; it does not declare any current subsystem enterprise-ready or production-ready.
+This document defines role boundaries and decision rights, the engineering delivery lifecycle, evidence and acceptance requirements, security/data/reliability governance, and change-control gates. The Founder approved this governance baseline on 2026-11-29. Approval establishes the governance model; it does not declare any current subsystem enterprise-ready or production-ready.
 
 ## 2. Governing principles
 
@@ -430,13 +430,14 @@ Exceptions cannot silently waive legal, contractual, or platform safety requirem
 
 | Field | Value |
 |---|---|
-| Document status | Proposed — pending Founder approval |
+| Document status | Owner-approved governance baseline |
 | Prepared for | INFINYX Founder / Owner |
 | Technical architecture role | Hanieh |
 | Implementation role | Parvaneh |
 | Independent review | Separate reviewer; scope and independence disclosed |
-| Effective date | Only after explicit Founder approval |
+| Effective date | 2026-11-29 — Founder approval recorded |
 | Supersedes | None |
+| Governance approval | Explicitly approved by Founder on 2026-11-29 |
 | Implementation authorization | None |
 | Merge / release / deployment authorization | None |
 
