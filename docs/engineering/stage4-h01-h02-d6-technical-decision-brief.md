@@ -301,6 +301,8 @@ D6 currently says an attempt authorized before revocation may finish within a st
 
 Two coherent policies are presented below. The owner must choose one; implementation must not infer the answer.
 
+**Important policy boundary:** Option B may be stricter than a broad reading of the already approved D6 statement that an attempt authorized before revocation may finish. If the owner selects Option B, the owner must explicitly clarify/amend the D6 policy record so that authorization to reserve/admit work is distinguished from permission to begin the effect. It must not be introduced as an implementation detail or inferred from the current wording.
+
 ### 5.2 Option A — Admission-commit wins
 
 **Rule:** Once the complete admission tuple commits, the operation is considered admitted before revocation. Its effect may start after a later revocation, but only within the original immutable deadline and execution budget. A new request or retry after revocation is still denied before idempotency lookup.
