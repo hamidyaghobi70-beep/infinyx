@@ -226,7 +226,7 @@ export class PostgresMemoryAuditAdapter {
         recorded_at: Date | string;
       }>(
         `SELECT op.operation_id, op.decision, latest.outcome AS latest_outcome, op.recorded_at
-           FROM memory_audit_operations op
+           FROM public.memory_audit_operations op
            LEFT JOIN LATERAL (
              SELECT outcome FROM public.memory_audit_outcomes
               WHERE operation_id = op.operation_id
