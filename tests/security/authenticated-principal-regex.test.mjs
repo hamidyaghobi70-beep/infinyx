@@ -28,6 +28,8 @@ test("Bearer header accepts one non-whitespace token after the scheme", () => {
     "Bearer abc def",
     "Bearer abc\tdef",
     "Bearer abc\ndef",
+    "Bearer abc\n",
+    "Bearer abc\r\n",
     "Bearer  abc",
     "Bearer abc ",
     "bearer abc",
