@@ -1,6 +1,6 @@
 # Stage 4 Tenant Authority — Owner Decision Options and Recommended Defaults
 
-Status: **Proposed for owner decision; no decision in this document is approved by publication. Documentation only.**
+Status: **D1–D8 owner-approved as the first-version policy baseline; documentation only. Implementation remains separately gated.**
 
 ## 1. Purpose
 
@@ -186,3 +186,26 @@ Identity authority direction:
 - `docs/engineering/stage4-authentication-principal-and-tenant-authority-proposal.md`, PR #95, head `8333f302ecbf5d8542c37d0d6c54924b19e1edaa`.
 
 This document is a recommendation package awaiting explicit owner decisions.
+
+
+## 9. Owner decision record — D1 through D8 first-version baseline
+
+**Decision date:** 2026-11-29  
+**Decision authority:** INFINYX Founder/Owner  
+**Decision:** The owner explicitly approved all eight recommended defaults D1–D8 as the first-version policy baseline, including the bounded in-flight-operation qualification under D6.
+
+Approved baseline:
+- **D1:** One designated platform owner controls tenant creation, activation, suspension, closure, and administrative recovery.
+- **D2:** Membership is owner-managed; invitations and tenant-admin self-service are deferred.
+- **D3:** Fixed platform-defined tenant roles only; no custom roles in the first version.
+- **D4:** Memory read, write, and delete remain separately enforceable; audit and recovery permissions remain separate capabilities.
+- **D5:** The single designated owner may perform initial administrative actions with reason capture and durable audit. This is not represented as equivalent to dual control; stronger separation may be considered for a future multi-operator deployment.
+- **D6:** Revocation denies later attempts. An attempt authorized before revocation may finish only within a strict, enforced operation deadline and bounded execution budget. This is not unlimited continuation or guaranteed cancellation. If the bound cannot be enforced, the implementation must not claim conformance.
+- **D7:** Recovery is platform-owner-only initially, with reason/evidence and durable audit; inspection/classification only when supported by evidence. No blind replay or effect retry is approved.
+- **D8:** Every protected request performs an online authoritative membership/permission check; no positive authorization cache or offline grace in the first version; registry failure is fail-closed before a memory effect begins.
+
+**Approval boundary:** This approves the architectural policy baseline only. It does not approve a concrete database schema, migrations, SQL grants, API/routes/headers, authentication provider, provisioning workflow implementation, numeric deadlines/timeouts, cache design beyond the stated no-positive-cache baseline, runtime wiring, production credentials/data/use, or any implementation PR merge, release, or deployment. Those require their own design/evidence and, where applicable, separate owner authorization.
+
+**D6 implementation gate:** The numerical operation deadline and bounded execution budget remain intentionally unspecified here. They must be selected from the approved resource/deadline policy and validated before runtime implementation. Revocation semantics must be tested against concurrent authorization and revocation using a consistent snapshot/version.
+
+This record supersedes the earlier statement in this memo that every recommendation remains unapproved. The approval applies to the eight policy defaults and their stated qualifications only.
