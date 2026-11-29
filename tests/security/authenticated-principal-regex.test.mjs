@@ -16,6 +16,7 @@ function regexFromSourceLine(line, marker) {
 const bearerLine = source.split("\n").find((line) => line.includes("header?.match("));
 const controlLine = source.split("\n").find((line) => line.startsWith("function validClaim("));
 assert.ok(bearerLine, "Bearer authorization validation must exist");
+assert.match(bearerLine, /verifyToken\(match\[1\]!\)/, "Only the captured token must reach verifyToken");
 assert.ok(controlLine, "Claim validation must exist");
 
 const bearerPattern = regexFromSourceLine(bearerLine, "header?.match(");
