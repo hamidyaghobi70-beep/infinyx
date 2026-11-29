@@ -335,7 +335,7 @@ Two coherent policies are presented below. The owner must choose one; implementa
 
 ### 5.3 Option B — Effect-start-commit wins
 
-**Rule:** Admission alone does not grant permission to start a future effect after revocation. Immediately before the first effect, a short database transaction serializes an explicit `EFFECT_STARTED` transition against revocation. If revocation commits first, the effect must not start. If `EFFECT_STARTED` commits first, the already-started operation may finish only within the immutable deadline and budget.
+**Rule:** Admission alone does not grant permission to start a future effect after revocation. Immediately before the first effect, a short database transaction serializes an explicit `EFFECT_START_AUTHORIZED` transition against revocation. If revocation commits first, the effect must not start. If `EFFECT_START_AUTHORIZED` commits first, the already-started operation may finish only within the immutable deadline and budget.
 
 **Ordering:**
 - Admission commit first, then revocation commit, then effect-start attempt → effect start denied.
@@ -353,11 +353,11 @@ Two coherent policies are presented below. The owner must choose one; implementa
 - Adds another commit/unknown-ack failure point; an ambiguous effect-start commit must be resolved using the same operation record and must not blindly start the effect.
 - Requires an explicit operation state machine, worker/restart handling, and audit events for admitted, started, expired, and revoked-before-start states.
 - More database round trips and contention; the extra transaction must be included in D7 latency/pool budgets.
-- The exact semantics of a process crash immediately after `EFFECT_STARTED` commit but before the handler begins must be defined conservatively. A restart must not blindly replay a write/delete.
+- The exact semantics of a process crash immediately after `EFFECT_START_AUTHORIZED` commit but before the handler begins must be defined conservatively. A restart must not blindly replay a write/delete.
 
 **Required safeguards**
 - A transaction-aware `ADMITTED → EFFECT_STARTED` transition that conflicts with the same revocation serialization gate.
-- Effect starts only after confirmed `EFFECT_STARTED` commit.
+- Effect starts only after confirmed `EFFECT_START_AUTHORIZED` commit.
 - Unknown commit acknowledgement is resolved against the same operation ID; no duplicate start.
 - A crash after the start marker but before the effect leaves an unresolved outcome requiring evidence-based recovery, not automatic replay.
 - Deadline/budget is immutable from original admission; effect-start transition cannot renew it.
@@ -383,6 +383,30 @@ Two coherent policies are presented below. The owner must choose one; implementa
 - **Other:** owner-defined rule, with equivalent precision for commit ordering, retries, crashes, and audit.
 
 No default is selected. Silence or “continue” is not approval.
+
+## 5.5 Required precision for the Option B state machine
+
+The durable transition name is **`EFFECT_START_AUTHORIZED`**, not `EFFECT_STARTED`. It records that the database serialization gate authorized this attempt to cross the effect-start boundary. It does **not** prove that the handler was invoked, that execution began, or that a memory effect occurred.
+
+The implementation and audit model must keep these facts distinct:
+
+1. `ADMITTED`: the atomic admission/idempotency/initial-audit tuple committed.
+2. `EFFECT_START_AUTHORIZED`: the short transaction serialized against revocation and committed permission for this execution attempt to proceed.
+3. `HANDLER_INVOKED`: an in-process observation that the handler call was made; this cannot be made atomic with the PostgreSQL commit.
+4. `EFFECT_OUTCOME_KNOWN` or `EFFECT_OUTCOME_UNKNOWN`: evidence-based classification of the actual effect outcome.
+
+A crash after `EFFECT_START_AUTHORIZED` commits but before the handler invocation leaves an **unresolved** operation. Recovery must not infer that the effect happened or did not happen, and must not automatically invoke the handler again. It requires evidence-based, platform-owner-controlled recovery under D7/D4; no blind replay.
+
+Option B therefore guarantees only that the durable authorization gate won the serialization race against revocation. It cannot guarantee that the handler physically began before revocation, because the database commit and in-process invocation are not one atomic event. If the required policy is literally “no handler invocation may begin after revocation commits,” this design needs a separately reviewed execution-fencing mechanism; a pre-call marker alone cannot prove that property.
+
+## 5.6 CAS, SERIALIZABLE, row-lock, and advisory-lock precision
+
+- **CAS:** Define one authoritative authorization aggregate/version for the exact tenant/principal/membership scope. Admission must perform a conditional write against the expected active version (for example, a guarded version update/claim) and persist idempotency, admission, and initial audit in the same UoW transaction. Revocation and every authorization-relevant mutation must contend on or advance that same aggregate version atomically. A read-then-insert sequence without a conditional write is not CAS. If permissions span multiple rows, all such facts must be covered by the aggregate version or an equivalent proven serialization protocol. A writer that bypasses the version gate invalidates the proof.
+- **SERIALIZABLE:** A serialization failure (SQLSTATE `40001`) requires retrying the **entire** transaction from a fresh authentication/authorization snapshot, including idempotency/admission/audit consistency checks. Retry count and total time must be bounded by owner-approved D7 limits. Never retry only the final write, reuse a stale allow decision, or begin an effect before a confirmed commit. Retry exhaustion fails closed.
+- **Row locks:** Exact lock modes, statement order, isolation level, relation order, and all writer paths remain unselected pending concrete schema/source review. Document a canonical lock order covering admission, revoke, suspend, tenant close, role/permission changes, and reactivation. Tests must prove both commit orders and fail-closed deadlock/lock-timeout behavior.
+- **Advisory locks:** A hash collision between distinct logical keys ordinarily causes unnecessary contention, not lost mutual exclusion. The dangerous cases are inconsistent key derivation/namespace for the same aggregate, or any writer that omits the agreed advisory lock. Because PostgreSQL does not force every writer to participate, advisory locks alone are not a sufficient authority boundary unless all mutation paths are proven to use the exact same key protocol.
+
+These clarifications do not select a protocol or close H-02. They define evidence required before any option can be treated as an implementation-ready design.
 
 ## 6. Cross-dependencies and implementation implications
 
