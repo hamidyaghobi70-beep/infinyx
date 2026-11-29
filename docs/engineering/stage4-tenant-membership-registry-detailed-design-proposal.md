@@ -193,7 +193,7 @@ For every protected request:
 7. Only after authorization, resolve the scoped idempotency mapping and operation state.
 8. Do not start a memory effect while any required decision or durable lookup is unavailable or unresolved.
 
-The decision must be server-created and immutable for the duration of that attempt. Feature modules cannot add permissions, change tenant scope, or supply an alternate principal.
+The decision must be server-created and immutable for the duration of that attempt. Membership, tenant state, and role/permission facts must not be assembled from mutually inconsistent snapshots; use a transactionally consistent read or a version/generation check that detects intervening changes. Feature modules cannot add permissions, change tenant scope, or supply an alternate principal.
 
 ### 6.3 Deny by default
 
@@ -269,7 +269,7 @@ The registry should store only identity and authorization facts required for its
 
 Before runtime integration, demonstrate:
 1. Concurrent invitation acceptance creates at most one active membership.
-2. Concurrent role changes do not produce a partially applied permission set.
+2. Concurrent role changes do not produce a partially applied permission set, and each authorization decision observes one consistent snapshot or detects a version change.
 3. Membership revocation racing with a retry follows one documented authorization linearization rule.
 4. Tenant suspension denies all ordinary tenant operations, including retries.
 5. A registry timeout never falls back to cached positive authorization.
@@ -292,6 +292,7 @@ Use transaction boundaries and uniqueness constraints for concurrent state chang
 - [ ] Read, write, and delete permissions are independently expressible.
 - [ ] Cross-tenant access and existence disclosure are prevented.
 - [ ] Revocation and permission changes have a documented freshness/linearization contract.
+- [ ] Tenant, membership, and role facts used for one authorization decision come from a consistent snapshot or a version-checked equivalent.
 - [ ] Registry outage fails closed and causes no memory effect.
 - [ ] No stale positive cache or offline grace period is used by default.
 - [ ] Revocation does not delete unresolved operation records or trigger replay.
