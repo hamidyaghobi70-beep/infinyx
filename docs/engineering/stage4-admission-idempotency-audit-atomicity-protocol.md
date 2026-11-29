@@ -44,7 +44,7 @@ The recommended first-admission protocol is a single short transaction:
 7. In that same transaction, insert the initial durable audit operation/decision fact using the same logical operation ID and immutable security-relevant request fields.
 8. Commit. Only after successful commit acknowledgement may the first memory effect be invoked.
 
-The exact SQL, row-lock mode, isolation level, unique indexes, and security-definer function boundaries are implementation design work. The transaction must handle uniqueness races by resolving the winner's existing row, never by minting a second logical ID.
+The exact SQL, row-lock mode, isolation level, unique indexes, and security-definer function boundaries are implementation design work. The transaction must handle uniqueness races by resolving the winner's existing row, never by minting a second logical ID. On an existing mapping, the resolver must verify that the matching admission and initial audit operation are also present and bound to the same immutable tuple. A missing or mismatched member of the tuple is an integrity failure: fail closed, do not start an effect, and preserve the evidence for owner recovery. Never silently repair a partial tuple by creating a fresh ID or admission.
 
 ## 4. Revocation ordering and in-flight execution
 
@@ -100,7 +100,7 @@ A future implementation should expose one narrowly scoped transaction capability
 
 The unit-of-work boundary must use one PostgreSQL transaction/client and one authoritative database. No distributed transaction or cross-database atomicity is assumed. Runtime roles must receive only the narrowly required function/statement privileges. Migration/admin authority remains separate.
 
-Do not weaken the existing append-only audit model to achieve this. If the current audit SQL functions cannot be composed inside the shared transaction, design a new narrowly scoped function or transaction-aware repository API and test it; do not call independently committing adapter methods and describe the result as atomic.
+Do not weaken the existing append-only audit model to achieve this. Prefer a transaction-aware repository API that accepts only the composition-root-owned transaction capability and invokes the existing narrowly granted SQL function on that same client. If the API cannot safely expose that capability, design a new narrowly scoped transaction function/repository and test it; do not call independently committing adapter methods and describe the result as atomic.
 
 ## 8. D7 dependency and numeric bounds
 
