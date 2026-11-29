@@ -115,22 +115,25 @@ The same bounded source snapshot includes these exact files:
 |---|---|---|
 | `src/server.ts` | `cdc11d6554e28a43702c5cca7d9cc663851cfe6a` | Runtime composition sets `drainTimeoutMs: 10_000` |
 | `src/core/server-runtime.ts` | `ec6b233c1346e03491a158b888a2161681e87ca9` | HTTP drain timeout closes remaining HTTP connections; then calls `core.stop()` and awaits it |
-| `package.json` | `4992841c24921ba24f6a9842eae98254c71cc174` | Declares `express-rate-limit: ^8.0.0`; app config does not explicitly supply a store |
+| `src/core/core-engine.ts` | `d8120cc84f7ab2c882371ad031bc2543f8fc23c2` | Shared policy-shutdown/protected-handler-drain deadline defaults to 30,000 ms; module cleanup starts only after both settle |
+| `src/core/config.ts` | `f7b673442ff6c22b22f710f855bac93f009c4b43` | HOST defaults to `127.0.0.1`, but environment configuration can override it |
+| `package-lock.json` | `c80a6783dc89b94291219e8b628d90abed57b75c` | Resolves `express-rate-limit` to 8.7.2; app config does not explicitly supply a store |
 
 Additional distinctions:
 
 - The 10-second value is an HTTP server drain timeout, not an end-to-end protected-operation deadline and not a maximum for `core.stop()`.
-- After HTTP drain, shutdown awaits `core.stop()`; the inspected orchestration does not apply a separate timeout around that await.
-- The protected-operation executor requests cooperative abort and drains active handlers. Its drain loop waits for handler settlement; an uncooperative handler can therefore extend shutdown beyond the HTTP drain timeout.
-- The rate-limit configuration does not explicitly identify a shared/distributed store. The inspected source alone does not establish cross-process quota consistency or restart behavior. Those semantics must be verified against the resolved dependency/runtime composition before D7 claims them.
-- The dependency declaration is a semver range, not evidence of the exact installed version; the lockfile/resolved package version should be used for any dependency-specific assertion.
+- After HTTP drain, shutdown awaits `core.stop()` without an additional timeout at the server-runtime wrapper. However, the inspected CoreEngine has its own shared policy-shutdown/protected-handler-drain deadline, defaulting to 30 seconds; module cleanup begins only after both settle.
+- If policy shutdown or protected-handler drain misses that shared deadline, Core transitions to `unresolved`, rejects `stop()`, and deliberately does not start module cleanup. The 30-second default is source evidence, not an owner-approved D7 end-to-end operation deadline.
+- The executor requests cooperative abort and drains active handlers. The Core deadline bounds how long it waits before declaring unresolved; it does not forcibly terminate an uncooperative handler or prove its side effects stopped.
+- The rate-limit configuration does not explicitly identify a shared/distributed store. The inspected source alone does not establish cross-process quota consistency or restart behavior. Those semantics must be verified before D7 claims them.
+- `HOST` defaults to loopback in config, but the environment can override it. The source default is not proof of the actual runtime binding; local deployment configuration must be separately validated.
 
 These are lifecycle/source facts, not recommendations to weaken graceful shutdown. D7 must distinguish an HTTP connection-drain bound, a Core handler-settlement policy, and a protected operation's own immutable deadline.
 
 ## 10. Scope and gates (clarification)
 
 - Documentation only; no runtime code, SQL, migration, dependency, workflow, configuration, or credential changes.
-- No new numeric D7 values selected or approved. The existing 10-second HTTP drain setting is recorded as source evidence only.
+- No new numeric D7 values selected or approved. Existing 10-second HTTP drain and 30-second Core shared shutdown defaults are recorded as source evidence only.
 - No claim of D6 conformance, production readiness, hard cancellation, or complete resource isolation.
 - This source map does not replace the independent security/architecture audit checkpoint recorded in PR #103.
 - **No DDL, migration, or runtime implementation may begin before the required independent audit is completed, its findings are recorded, and the owner separately authorizes the next step.**
