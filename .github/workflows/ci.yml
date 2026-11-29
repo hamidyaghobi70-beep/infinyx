@@ -12,6 +12,7 @@ on:
     branches:
       - integration/infinyx-core-runtime-v1
       - feat/stage4-postgres-audit-reconciliation
+      - test/stage4-runtime-role-adapter-integration
       - foundation/repository-foundation
       - main
       - feat/gap-002-protected-operation-executor
@@ -224,4 +225,5 @@ jobs:
       - name: Run Stage 4 PostgreSQL schema integration checks
         env:
           DATABASE_URL: postgresql://infinyx_test:infinyx_test_only@127.0.0.1:5432/infinyx_stage4_test
+          RUNTIME_DATABASE_URL: postgresql://infinyx_memory_audit_ci:infinyx_runtime_ci_only@127.0.0.1:5432/infinyx_stage4_test
         run: bash scripts/test-stage4-postgres-integration.sh

@@ -7,8 +7,36 @@ const { Pool } = pg;
 const connectionString = process.env.DATABASE_URL;
 assert.ok(connectionString, "DATABASE_URL is required");
 
-const pool = new Pool({ connectionString, max: 8 });
-const adapter = new PostgresMemoryAuditAdapter({ pool });
+const runtimeConnectionString = process.env.RUNTIME_DATABASE_URL;
+assert.ok(runtimeConnectionString, "RUNTIME_DATABASE_URL is required");
+
+// Keep fixture cleanup on the disposable admin connection. All adapter calls
+// use the restricted LOGIN role that inherits only the audit runtime grants.
+const adminPool = new Pool({ connectionString, max: 2 });
+const runtimePool = new Pool({ connectionString: runtimeConnectionString, max: 8 });
+const adapter = new PostgresMemoryAuditAdapter({ pool: runtimePool });
+
+const runtimeIdentity = await runtimePool.query(`
+  SELECT current_user AS role_name,
+         role.rolsuper AS is_superuser,
+         has_table_privilege(current_user, 'public.memory_audit_operations', 'SELECT') AS can_read,
+         has_table_privilege(current_user, 'public.memory_audit_operations', 'INSERT') AS can_insert,
+         has_table_privilege(current_user, 'public.memory_audit_operations', 'UPDATE') AS can_update,
+         has_function_privilege(
+           current_user,
+           'public.infinyx_audit_record_decision(uuid,text,text,text,text,text,text,text,text,bytea,uuid)',
+           'EXECUTE'
+         ) AS can_record_decision
+    FROM pg_roles role
+   WHERE role.rolname = current_user
+`);
+assert.equal(runtimeIdentity.rows[0]?.role_name, "infinyx_memory_audit_ci");
+assert.equal(runtimeIdentity.rows[0]?.is_superuser, false);
+assert.equal(runtimeIdentity.rows[0]?.can_read, true);
+assert.equal(runtimeIdentity.rows[0]?.can_insert, false);
+assert.equal(runtimeIdentity.rows[0]?.can_update, false);
+assert.equal(runtimeIdentity.rows[0]?.can_record_decision, true);
+
 const ids = {
   duplicate: randomUUID(),
   ambiguous: randomUUID(),
@@ -32,11 +60,11 @@ const decision = {
 };
 
 async function cleanup() {
-  await pool.query(
+  await adminPool.query(
     "DELETE FROM memory_audit_outcomes WHERE operation_id = ANY($1::uuid[])",
     [Object.values(ids)]
   );
-  await pool.query(
+  await adminPool.query(
     "DELETE FROM memory_audit_operations WHERE operation_id = ANY($1::uuid[])",
     [Object.values(ids)]
   );
@@ -66,7 +94,7 @@ try {
   ]);
   assert.equal(concurrentResults.filter(result => !result.duplicate).length, 1);
   assert.equal(concurrentResults.filter(result => result.duplicate).length, 2);
-  const operationCount = await pool.query(
+  const operationCount = await adminPool.query(
     "SELECT count(*)::int AS count FROM memory_audit_operations WHERE operation_id = $1::uuid",
     [ids.concurrent]
   );
@@ -133,7 +161,7 @@ try {
   let commitAcknowledgementLost = false;
   const ambiguousPool = {
     async connect() {
-      const client = await pool.connect();
+      const client = await runtimePool.connect();
       return {
         async query(sql, values) {
           const result = await client.query(sql, values);
@@ -162,11 +190,11 @@ try {
   assert.equal(retry.duplicate, true);
 
   // A fresh adapter instance can recover the persisted operation after restart.
-  const restartedAdapter = new PostgresMemoryAuditAdapter({ pool });
+  const restartedAdapter = new PostgresMemoryAuditAdapter({ pool: runtimePool });
   assert.equal((await restartedAdapter.getOperation(ids.ambiguous)).status, "found");
 
   console.log("Stage 4 PostgreSQL adapter integration checks passed");
 } finally {
   await cleanup();
-  await pool.end();
+  await Promise.all([runtimePool.end(), adminPool.end()]);
 }
