@@ -1,7 +1,7 @@
 # Stage 4 — H-01, H-02, and D6 Technical Decision Brief
 
 **Status:** Decision-support proposal only. No owner decision is made by this document.  
-**Parent:** PR #106, head `03b5e222a236049ea2a74f7f7ad49936deb80721`.  
+**Relationship:** PR #107 is a parallel companion design document to PR #106. Both are based on the exact PR #104 head `ffe90b98325a979fec5564035ac0bcb245116b73`. PR #105 is the independent-audit handoff/index, not a parent of either document.  
 **Scope:** Compare implementation patterns for (1) non-forgeable trusted authority in H-01, (2) PostgreSQL admission/revocation serialization in H-02, and (3) the owner decision required for D6 admitted-but-not-started work.
 
 ## 1. Executive summary
