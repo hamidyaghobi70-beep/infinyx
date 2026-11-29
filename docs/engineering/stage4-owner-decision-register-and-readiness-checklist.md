@@ -164,6 +164,23 @@ Evidence limits:
 
 L1 technical validation may be marked **passed for this exact CI candidate**. This does not approve the PR for merge, approve Stage 4 proposals, or complete the Stage 4 readiness checklist. The PR remains open and unmerged pending the owner's separate decision.
 
+
+### 4.2 L1 — Synthetic fixture and test-output boundary review
+
+Static review of the PR #86 candidate files records the following bounded evidence:
+
+- Test database identity is explicit: `infinyx_stage4_test`; both migration and runtime connection checks require that database and their respective LOGIN identities.
+- Schema fixtures use fixed CI-only identifiers and synthetic labels such as `tenant-ci`, `actor-ci`, `module-ci`, `profile`, and `display-name`.
+- Adapter fixtures use generated UUIDs and synthetic labels such as `tenant-integration`, `actor-integration`, and `module-integration`; cleanup is scoped to the fixture operation IDs.
+- No real-person, financial, wallet, production, or customer data appears in the reviewed Stage 4 integration fixtures.
+- The adapter test's normal success output is a fixed completion message. The reviewed test files do not print connection strings, credentials, or fixture payloads.
+- The workflow writes the temporary database URLs to the runner's `GITHUB_ENV`; the generated passwords are masked first. The reviewed Stage 4 integration job does not upload database contents or application logs as artifacts. The dependency-audit artifact contains dependency audit output, not database fixtures.
+- The integration script uses generic refusal messages for failed preflight checks and does not enable shell tracing.
+
+Review scope: `test/integration/stage4-postgres-schema.integration.sql`, `test/integration/stage4-runtime-login.integration.sql`, `test/integration/stage4-postgres-adapter.integration.mjs`, `scripts/test-stage4-postgres-integration.sh`, and the Stage 4 job in `.github/workflows/ci.yml`, all at PR #86 head `0808344fce6e2320839f9ee81bff729d4684ad21`.
+
+This is a source-level fixture/output review, not proof that every possible failure path is incapable of exposing secrets. It supports the L1 synthetic-data boundary for the reviewed CI candidate only. Local machine configuration and any future test fixtures require their own checks before use. No production data or credential use is authorized.
+
 ## 5. Separate the work into three kinds of gates
 
 ### Gate A — Owner decisions
