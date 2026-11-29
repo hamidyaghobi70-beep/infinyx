@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 const source = await readFile(new URL("../../src/core/authenticated-principal.ts", import.meta.url), "utf8");
@@ -69,4 +70,78 @@ test("claim control-character pattern rejects C0, DEL and C1 controls", () => {
   for (const value of ["alice", "tenant-123", "name with spaces", "é"]) {
     assert.equal(controlPattern.test(value), false, value);
   }
+});
+
+
+test("Bearer middleware passes only the extracted token to the verifier", () => {
+  const moduleUrl = new URL("../../src/core/authenticated-principal.ts", import.meta.url).href;
+  const script = String.raw`
+    import assert from "node:assert/strict";
+    const { createBearerAuthMiddleware } = await import(process.argv[1]);
+    const expectedPrincipal = Object.freeze({ subject: "user-1", tenantId: "tenant-1" });
+    const seenTokens = [];
+    let nextCalls = 0;
+    let statusCode;
+    let responseBody;
+    const response = {
+      locals: {},
+      status(code) { statusCode = code; return this; },
+      json(body) { responseBody = body; return this; },
+    };
+    const middleware = createBearerAuthMiddleware((token) => {
+      seenTokens.push(token);
+      return expectedPrincipal;
+    });
+    middleware(
+      { header(name) { assert.equal(name, "authorization"); return "bEaReR   abc.def_123-~+/=="; } },
+      response,
+      () => { nextCalls += 1; },
+    );
+    assert.deepEqual(seenTokens, ["abc.def_123-~+/=="]);
+    assert.equal(nextCalls, 1);
+    assert.equal(response.locals.authenticatedPrincipal, expectedPrincipal);
+    assert.equal(statusCode, undefined);
+    assert.equal(responseBody, undefined);
+
+    let rejectedVerifierCalls = 0;
+    let rejectedNextCalls = 0;
+    const rejectedResponse = {
+      locals: {},
+      status(code) { statusCode = code; return this; },
+      json(body) { responseBody = body; return this; },
+    };
+    createBearerAuthMiddleware(() => { rejectedVerifierCalls += 1; throw new Error("invalid token"); })(
+      { header() { return "Bearer invalid-token"; } },
+      rejectedResponse,
+      () => { rejectedNextCalls += 1; },
+    );
+    assert.equal(rejectedVerifierCalls, 1);
+    assert.equal(rejectedNextCalls, 0);
+    assert.equal(statusCode, 401);
+    assert.deepEqual(responseBody, { error: "unauthorized" });
+
+    let malformedVerifierCalls = 0;
+    let malformedStatus;
+    const malformedResponse = {
+      locals: {},
+      status(code) { malformedStatus = code; return this; },
+      json() { return this; },
+    };
+    createBearerAuthMiddleware(() => { malformedVerifierCalls += 1; return expectedPrincipal; })(
+      { header() { return "Bearer abc def"; } },
+      malformedResponse,
+      () => { throw new Error("next must not run"); },
+    );
+    assert.equal(malformedVerifierCalls, 0);
+    assert.equal(malformedStatus, 401);
+  `;
+  const result = spawnSync(process.execPath, [
+    "--experimental-strip-types",
+    "--input-type=module",
+    "-e",
+    script,
+    moduleUrl,
+  ], { encoding: "utf8" });
+  assert.equal(result.error, undefined, result.error?.message);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
 });
