@@ -2,7 +2,7 @@
 
 **Status:** Design addendum only. Not an implementation approval, schema freeze, authentication-provider selection, or D6 conformance claim.  
 **Scope:** H-01 (trusted identity boundary) and H-02 (admission/revocation serialization).  
-**Parent chain:** PR #105 → PR #104 → PR #103 → PR #102 → PR #101; this document is proposed as a follow-up to that design chain.
+**Design baseline:** PRs #96–#104 form the preceding design sequence; this document (#106) and the companion decision brief (#107) are parallel follow-up documents based on the exact PR #104 head. PR #105 is the independent-audit handoff/index, not a parent of either document.
 
 ## 1. Purpose and disposition
 
