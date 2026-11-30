@@ -1159,7 +1159,7 @@ Failure of any check denies execution and creates an audit decision. Cached auth
 
 ### 36.2 Revocation semantics
 
-Revocation increments a capability version/revocation epoch and is checked by API gateway, worker claim, consumer execution and immediately before an external side effect. Queued jobs with revoked capability are cancelled before execution. In-flight local work is stopped at the next safe boundary. If an external action has already been submitted, the system records the actual state and follows provider cancellation/reconciliation; revocation does not claim that an external effect was undone.
+Revocation increments a capability version/revocation epoch and is checked by API gateway, worker claim, consumer execution and atomically at the dispatch-claim linearization point defined in Section 36.2.1. Once a dispatch claim commits first, a later revocation does not retroactively invalidate that bounded, single-use authorization; the worker must still verify the claim's deadline, unused state and payload binding immediately before the provider call. An expired claim cannot be sent; a replacement claim requires fresh authorization against the current revocation epoch. Queued jobs without a dispatch claim are cancelled when revocation commits. In-flight local work is stopped at the next safe boundary. If an external action has already been submitted, the system records the actual state and follows provider cancellation/reconciliation; revocation does not claim that an external effect was undone.
 
 ### 36.2.1 Revocation-versus-delivery race and execution-start linearization
 
@@ -1192,7 +1192,8 @@ A dispatch claim is payload-bound and single-use. Any change to action, resource
 - Two workers race to claim one operation: exactly one dispatch claim succeeds.
 - Dispatch commit response is lost: lookup returns the original claim/outbox state; no second claim is created.
 - Duplicate outbox delivery: only one internal dispatch authorization is consumed. External duplicate prevention relies on provider idempotency; without it, an ambiguous prior attempt MUST NOT be resent unless authoritative lookup proves non-execution.
-- Capability version or payload fingerprint changes: stale claim is rejected.
+- Capability version or payload fingerprint changes before dispatch claim: stale claim is rejected.
+- Dispatch claim expires before provider call: no provider call occurs; any replacement claim requires fresh authorization against the current revocation epoch.
 - Provider outcome is unknown: state remains `UNKNOWN_OUTCOME` until authoritative reconciliation.
 - Provider has neither reliable idempotency nor authoritative status lookup: no automatic resend is permitted after an ambiguous response.
 
