@@ -85,3 +85,38 @@ Append-only engineering continuity record. Do not rewrite prior entries; add a d
 - `main` was not modified; registration was made on the working branch only.
 
 **Status:** Roadmap registered on the working branch. Product planning baseline recorded; implementation and production gates remain unchanged.
+
+
+---
+
+## 2026-11-30 — BFF to Agent Security Integration Contract registration
+
+### Contract recorded
+
+- Document: `INFINYX — BFF to Agent Security Integration Contract`
+- Document ID: `INFINYX-SEC-AGENT-001`
+- Version: 1.0; date: 2026-11-30.
+- Status: `IMPLEMENTATION CONTRACT — NOT OPERATIONAL APPROVAL`.
+- Required security path: HTTP request → BFF session validation → authenticated principal → Tenant authorization → trusted Agent invocation → Core Protected Operation → Agent Runtime.
+- The contract defines security invariants, component contracts, work packages WP-01 through WP-09, and mandatory acceptance tests T-01 through T-20.
+- PR integration references include #61, #79, #70, and #71; these are implementation review inputs, not evidence that the required integration is already complete.
+
+### Registration evidence
+
+- Repository: `hamidyaghobi70-beep/infinyx`
+- Working branch: `docs/stage4-governance-patch-manifest`
+- File: `docs/security/INFINYX-BFF-TO-AGENT-SECURITY-INTEGRATION-CONTRACT.md`
+- Registration commit: `704eca4e376cea2ff2f91352848813ae06708ba4`
+- Verified file blob SHA: `f27492da3096aee54cee5011c71c4af90ea839da`
+- The file was fetched back from the working branch after creation; the returned content was checked.
+
+### Execution boundaries retained
+
+- Security gate remains `OPEN — NOT ACCEPTED`.
+- Operational status remains `NOT AUTHORIZED`.
+- This contract does not authorize production activation, real customer data, live merchant accounts, production credentials, external side effects, merge, release, deployment, or weakening fail-closed controls.
+- No implementation work package or acceptance test is claimed complete by this registration.
+- No PR was merged; no release or deployment was performed.
+- `main` was not modified; registration was made on the working branch only.
+
+**Status:** Security integration contract registered and read-back verified. Implementation evidence, acceptance, and operational authorization remain outstanding.
