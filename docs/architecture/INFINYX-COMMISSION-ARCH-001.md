@@ -1,9 +1,9 @@
 # INFINYX Commission Platform — Domain Architecture
 
 - Document ID: `INFINYX-COMMISSION-ARCH-001`
-- Version: `0.3` (R0.4 companion revision; proposed, not approved)
-- Status: `R0.4 COMPANION — DRAFT FOR REVIEW; DOMAIN AND ACCOUNTING APPROVALS OPEN`
-- Supersedes: Version 0.1 as the current proposal only; does not imply approval.
+- Version: `0.3` (R0.4 companion revision; Founder-approved technical architecture baseline)
+- Status: `R0.4 COMPANION — FOUNDER-APPROVED TECHNICAL ARCHITECTURE; DOMAIN POLICY AND ACCOUNTING APPROVALS OPEN`
+- Supersedes: Version 0.1 as the current architecture baseline; Founder approval applies to the technical architecture only.
 - Repository: `hamidyaghobi70-beep/infinyx`
 - Scope: Architecture and documentation only.
 - Implementation, financial execution, provider connection, merge, release, and deployment: NOT AUTHORIZED.
@@ -313,21 +313,22 @@ A finding may be marked RESOLVED only after the relevant text is incorporated in
 
 Use PARTIALLY RESOLVED only when some required corrections and evidence are complete but a material condition remains open. Otherwise retain OPEN.
 
-## 15. Current authorization status
+## 15. Current authorization status — R0.4
+
+Founder approval recorded: 2026-11-30. The Founder explicitly approved the R0.4 Commission technical architecture baseline in conversation. This approval does not approve unresolved commercial, accounting, tax, legal or jurisdiction-specific policy values and does not authorize implementation or production operations.
 
 | Activity | Status |
 |---|---|
-| Documentation proposal | AUTHORIZED |
-| Proposed architecture revision | DRAFT FOR REVIEW |
-| HCR closure | NOT ESTABLISHED |
-| Independent review of version 0.2 | PENDING |
-| Founder final architecture approval | PENDING |
-| Code implementation | NOT AUTHORIZED |
+| R0.4 technical architecture | FOUNDER-APPROVED |
+| Commercial/domain policy values | OPEN — separate Founder/business decisions |
+| Accounting, tax and legal treatment | OPEN — qualified adviser input required |
+| Implementation and runtime tests | NOT AUTHORIZED / NOT PERFORMED |
 | Runtime configuration | NOT AUTHORIZED |
-| Financial/provider connection | NOT AUTHORIZED |
-| Ledger posting | NOT AUTHORIZED |
-| External payout | NOT AUTHORIZED |
-| Documentation-only Draft PR | AUTHORIZED for Founder review; merge remains separately gated |
+| Provider credentials / connection | NOT AUTHORIZED |
+| Ledger posting / external payout | NOT AUTHORIZED |
+| Agent activation / financial execution | NOT AUTHORIZED |
+| Merge to main | NOT AUTHORIZED — separate explicit approval required |
+| Release / deployment | NOT AUTHORIZED |
 | Merge | NOT AUTHORIZED |
 | Release/deployment | NOT AUTHORIZED |
 
