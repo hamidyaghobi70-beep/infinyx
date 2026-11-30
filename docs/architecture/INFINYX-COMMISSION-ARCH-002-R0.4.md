@@ -5,7 +5,7 @@
 - Revision: R0.4
 - Repository: hamidyaghobi70-beep/infinyx
 - Status: FROZEN TECHNICAL DESIGN BASELINE — FOUNDER-APPROVED; NO FURTHER ROUTINE ARCHITECTURE AUDIT CYCLE
-- Companion: INFINYX-COMMISSION-ARCH-001.md v0.3; current companion blob SHA: 75a824cd5dc25b037a2d160d6b53efd5ccd68477
+- Companion: INFINYX-COMMISSION-ARCH-001.md v0.3; current companion blob SHA: 7f6e388cba499ea75a592813559b697c96fc998b
 - Historical provenance: ARCH-001 v0.2 at the R0.3 base used blob SHA 04d4f5260ebc87915a902a06d235cc486b54a278; this is historical provenance, not the current companion blob.
 - Supersedes: R0.3.2 as the current technical design baseline; R0.3.2 and earlier revisions remain preserved.
 - Implementation: NOT IMPLEMENTED
@@ -1338,7 +1338,7 @@ R0.4 carries forward the R0.3.2 settlement and delivery safety contracts and clo
 - Bounded transaction retry, idempotency conflict handling and UNKNOWN_OUTCOME recovery are specified.
 - Every provider must declare a versioned capability matrix; unsupported or unverified safety capabilities fail closed.
 - Provider-specific contracts remain an onboarding gate, not an unresolved architecture design question.
-- The current ARCH-001 companion is v0.3 with blob SHA 75a824cd5dc25b037a2d160d6b53efd5ccd68477; the historical v0.2 blob SHA is retained only as provenance.
+- The current ARCH-001 companion is v0.3 with blob SHA 7f6e388cba499ea75a592813559b697c96fc998b; the historical v0.2 blob SHA is retained only as provenance.
 
 The stop-the-audit rule prevents routine re-review from delaying unrelated INFINYX development. This is a documentation-level decision baseline; no implementation or runtime test is claimed.
 
