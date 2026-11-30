@@ -848,7 +848,7 @@ Section AP زمانی آماده پذیرش معماری است که:
 - Section: `AP`
 - Title: `Platform Workflow Intelligence, Business Process Optimization, Decision Automation & Continuous Improvement Architecture`
 - Architecture Status: `ARCHITECTURE DRAFT — NOT APPROVED`
-- GitHub Registration: Pending
+- GitHub Registration: Registered
 - Technical Review: Pending Proane
 - Founder Approval: Pending
 - Operational Authorization: NOT GRANTED
@@ -859,4 +859,4 @@ Section AP زمانی آماده پذیرش معماری است که:
 
 **گام بعدی:** Section AQ — Platform Governance Intelligence, Policy Lifecycle, Risk Oversight & Continuous Compliance Architecture.
 
-این سند هنوز در GitHub ثبت نشده و هیچ تغییر اجرایی مجاز یا انجام نشده است.
+این سند در GitHub ثبت شده است و هیچ تغییر اجرایی مجاز یا انجام نشده است.
