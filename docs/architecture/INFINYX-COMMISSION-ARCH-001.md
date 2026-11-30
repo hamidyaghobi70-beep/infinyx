@@ -325,7 +325,7 @@ Use PARTIALLY RESOLVED only when some required corrections and evidence are comp
 | Financial/provider connection | NOT AUTHORIZED |
 | Ledger posting | NOT AUTHORIZED |
 | External payout | NOT AUTHORIZED |
-| Pull request creation | NOT AUTHORIZED |
+| Documentation-only Draft PR | AUTHORIZED for Founder review; merge remains separately gated |
 | Merge | NOT AUTHORIZED |
 | Release/deployment | NOT AUTHORIZED |
 
