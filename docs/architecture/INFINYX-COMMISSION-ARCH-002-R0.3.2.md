@@ -11,7 +11,7 @@
 - Tests: NOT EXECUTED
 - Independent reviewer: NOT ENGAGED IN THIS REVISION; independent review remains outstanding
 - Founder approval: PENDING
-- Implementation, provider connection, financial execution, PR, merge, release and deployment: NOT AUTHORIZED
+- Documentation-only Draft PR: AUTHORIZED for review; implementation, provider connection, financial execution, merge, release and deployment: NOT AUTHORIZED
 
 ## 1. Purpose, scope and authority
 
@@ -143,10 +143,11 @@ Administrative database access is not permission to alter financial history. Eme
 - Reversal leaves original bytes/records unchanged.
 - Unauthorized database roles cannot write Ledger records.
 - Integrity checks detect deliberately introduced corruption in an isolated test environment.
+- Backup/restore is followed by successful integrity and reconciliation checks.
 
 ### 4.5 Authoritative posting and balance-mutation transaction contract
 
-The transition from `VALIDATED` to `POSTED` is the sole recognition boundary for a Journal Entry. The implementation MUST perform the following in one ACID transaction within the selected database:
+The transition from `VALIDATED` to `POSTED` is the sole accounting-posting boundary for a Journal Entry. It does not, by itself, recognize a Payable obligation or establish external settlement finality. The implementation MUST perform the following in one ACID transaction within the selected database:
 
 1. Revalidate the source command, authorization, accounting scope, currency, active Posting Rule and expected source aggregate version.
 2. Enforce the scoped idempotency identity and reject reuse of the same key with a different canonical payload fingerprint.
@@ -161,7 +162,6 @@ If the commit response is lost or times out, the command outcome is `UNKNOWN_OUT
 A balance projection may be updated in the same transaction or asynchronously from the outbox, but it is never the authoritative posting record. It MUST be rebuildable from immutable Journal Lines and expose its applied ledger version/watermark. A stale or unavailable projection MUST block any protected action whose guard requires a current balance; it MUST NOT be silently treated as zero or current.
 
 The database product and isolation level remain OPEN. The implementation design MUST choose and test a locking or optimistic-concurrency strategy that prevents two concurrent commands from both consuming the same available amount or posting the same source allocation.
-- Backup/restore is followed by successful integrity and reconciliation checks.
 
 ## 5. Chart of Accounts and Posting Matrix
 
@@ -789,6 +789,8 @@ Within one database transaction, the owner MUST:
 6. Persist the idempotency result, audit event and outbox event atomically with the aggregate-version transition.
 7. Commit before reporting success.
 
+For any PartnerPayable command whose approved Posting Rule requires a Journal Entry, the corresponding Journal Entry, source aggregate/allocation, idempotency result, audit evidence and outbox record MUST follow the same-database atomicity boundary in Section 4.5 and the Confirm Settlement row in the Section 9.1 transaction matrix. A reservation by itself does not imply a Journal posting. Provider finality remains an external-evidence condition and is not created by the database commit.
+
 A reservation MUST atomically satisfy `requested_amount <= available_to_reserve` using the same concurrency boundary that records the reservation. Two concurrent reservations MUST NOT both consume the same available amount. A confirmed settlement allocation MUST atomically satisfy `allocation_amount <= remaining_amount` and reference unique authenticated finality evidence. An unresolved provider outcome MUST retain its reservation and MUST NOT increase `settled_amount`.
 
 `recognized_amount`, prior approved adjustment records, prior settlement allocations and posted Journals are immutable. A correction is a new linked record. No API, job, operator or projection process may directly set `settled_amount`, `active_reserved_amount`, `remaining_amount` or `available_to_reserve` as authoritative values; they are derived from the underlying records. Any cached/materialized values are projections and MUST be rebuildable.
@@ -1166,7 +1168,7 @@ A capability revocation and an operation's authorization to begin a protected de
 The system MUST distinguish a worker/job claim from authorization to cross an external side-effect boundary:
 
 - **Job claim:** atomically verifies the capability is active and records a unique execution claim bound to capability ID, capability version/revocation epoch, job ID, operation ID and payload fingerprint. This permits bounded local preparation only; it does not authorize external delivery.
-- **Dispatch claim:** immediately before an external side effect, atomically revalidates the capability, scope, approval, budget and payload fingerprint against the current revocation epoch, then records a unique dispatch-intent/claim in the same transaction as the durable outbox command. This is the linearization point for authorization to dispatch.
+- **Dispatch claim:** immediately before the system commits the durable dispatch command, atomically revalidates the capability, scope, approval, budget and payload fingerprint against the current revocation epoch, then records a unique, single-use dispatch authorization in the same transaction as the outbox command. This commit is the linearization point for authorization to dispatch; it is not proof that the provider received or completed the action.
 
 Revocation MUST atomically increment the capability version/revocation epoch and record its audit event. Both revocation and dispatch claim MUST contend on the same authoritative version/lock or use an equivalent compare-and-swap/serializable protocol. The committed order determines the outcome:
 
@@ -1175,7 +1177,9 @@ Revocation MUST atomically increment the capability version/revocation epoch and
 3. If only a job claim exists when revocation commits, the job MUST be stopped before dispatch; a subsequent dispatch claim MUST fail.
 4. If the commit result is unknown, the system MUST query by the stable operation/claim ID and preserve `UNKNOWN_OUTCOME`; it MUST NOT create a second dispatch claim or blindly resend.
 
-The outbox record and dispatch claim are committed atomically with the capability-version check. Outbox delivery is at-least-once; the consumer MUST deduplicate by stable dispatch ID and use the provider idempotency key where supported. The provider call itself is not part of the database transaction and no distributed ACID guarantee is claimed. If the provider does not support a reliable idempotency key, the adapter MUST use an authoritative status lookup before any retry after an ambiguous response. If neither reliable provider idempotency nor authoritative status lookup is available, automatic retry is prohibited; the operation remains `UNKNOWN_OUTCOME` and MUST be escalated for evidence-based reconciliation.
+The outbox record and dispatch authorization are committed atomically with the capability-version check. Outbox delivery is at-least-once; the consumer MUST deduplicate by stable dispatch ID. The provider call itself is not part of the database transaction and no distributed ACID guarantee is claimed. The dispatch authorization MUST include a policy-defined `dispatch_not_after` deadline and a single-use state; immediately before the provider call, the worker MUST verify that the claim is still unexpired, unused and bound to the exact payload. A later capability revocation does not retroactively invalidate a dispatch authorization that committed first, but an expired or already-consumed claim MUST NOT be sent.
+
+At-least-once outbox delivery and internal deduplication do NOT guarantee exactly-once external submission. The adapter MUST use the same stable provider idempotency key for every retry when the provider supports reliable idempotency. If it does not, the adapter MUST perform an authoritative status lookup before any retry after an ambiguous response. If neither reliable provider idempotency nor authoritative status lookup is available, a second provider call after an ambiguous attempt is prohibited; the operation remains `UNKNOWN_OUTCOME` and MUST be escalated for evidence-based reconciliation. No exactly-once provider effect is claimed.
 
 A dispatch claim is payload-bound and single-use. Any change to action, resource, tenant, legal entity, beneficiary, amount, currency, target aggregate version or payload fingerprint requires a new authorization/approval and a new claim. A revoked capability cannot be reinstated for an already-created claim without a separately authorized, newly evaluated operation.
 
@@ -1187,7 +1191,7 @@ A dispatch claim is payload-bound and single-use. Any change to action, resource
 - Revocation occurs after job claim but before dispatch claim: dispatch is denied.
 - Two workers race to claim one operation: exactly one dispatch claim succeeds.
 - Dispatch commit response is lost: lookup returns the original claim/outbox state; no second claim is created.
-- Duplicate outbox delivery: one logical provider submission is produced under the stable dispatch identity.
+- Duplicate outbox delivery: only one internal dispatch authorization is consumed. External duplicate prevention relies on provider idempotency; without it, an ambiguous prior attempt MUST NOT be resent unless authoritative lookup proves non-execution.
 - Capability version or payload fingerprint changes: stale claim is rejected.
 - Provider outcome is unknown: state remains `UNKNOWN_OUTCOME` until authoritative reconciliation.
 - Provider has neither reliable idempotency nor authoritative status lookup: no automatic resend is permitted after an ambiguous response.
@@ -1275,7 +1279,7 @@ A decision may remain OPEN while non-dependent documentation proceeds. Any decis
 
 No H-01 through H-12 finding is declared accepted or closed by this document. The historical Haniyeh review requirement for R0.3.1 remains part of the revision record. Any independent review of this candidate must assess the exact R0.3.2 commit and blob, including the additions in Sections 4.5, 28.6 and 36.2.1–36.2.2, identify residual gaps, and issue a new verdict. Founder approval remains a separate decision.
 
-## 40. R0.3.1 status and explicit non-authorization
+## 40. R0.3.2 status and explicit non-authorization
 
 | Item | Status |
 |---|---|
@@ -1288,30 +1292,35 @@ No H-01 through H-12 finding is declared accepted or closed by this document. Th
 | H-10 Reconciliation | DOCUMENTED CANDIDATE — provider matching policy and tests absent |
 | H-11 Agent governance | DOCUMENTED CANDIDATE — Agent execution remains disabled |
 | H-12 Threat model | DOCUMENTED CANDIDATE — security testing not performed |
-| Haniyeh review | PENDING |
+| Historical Haniyeh review of R0.3.1 | PRESERVED AS HISTORICAL RECORD; NOT A REVIEW OF R0.3.2 |
+| Second-pass review by the document authoring assistant | COMPLETED — SELF-REVIEW, NOT EXTERNAL INDEPENDENT REVIEW |
+| Independent external review of R0.3.2 | PENDING |
 | Founder architecture approval | PENDING |
 | Implementation / tests | NOT AUTHORIZED / NOT PERFORMED |
 | Provider connection / credentials | NOT AUTHORIZED / NOT PERFORMED |
 | Ledger posting / financial execution | NOT AUTHORIZED / NOT PERFORMED |
 | Agent activation | NOT AUTHORIZED / NOT PERFORMED |
-| PR / merge / release / deploy | NOT AUTHORIZED / NOT PERFORMED |
+| Documentation-only Draft PR #116 | AUTHORIZED / OPEN / NOT MERGED |
+| Merge / release / deploy | NOT AUTHORIZED / NOT PERFORMED |
 | main modification | NOT AUTHORIZED / NOT PERFORMED |
 
 ## 41. Final architectural position — R0.3.2
 
-R0.3.1 is a corrective architecture candidate built on R0.3. It preserves the prior revision and adds explicit boundaries for Merchant Receivables & Billing and Partner Payables & Settlement; quantitative payable invariants; a unified sensitive-aggregate transition register; corrected module dependencies; deterministic Posting Rule requirements; owned recovery and provider adapter contracts; versioned idempotency; shared-Partner scope; reconciliation allocation rules; runtime Agent authorization; and a consolidated threat model.
+R0.3.2 is a corrective architecture candidate built on R0.3.1. It preserves the prior revision and adds explicit boundaries for Merchant Receivables & Billing and Partner Payables & Settlement; quantitative payable invariants; a unified sensitive-aggregate transition register; corrected module dependencies; deterministic Posting Rule requirements; owned recovery and provider adapter contracts; versioned idempotency; shared-Partner scope; reconciliation allocation rules; runtime Agent authorization; and a consolidated threat model.
 
 This revision does not claim that the architecture is approved, that accounting treatment has been selected, that implementation exists, or that any test or security control has passed. It does not authorize any operational or financial action.
 
 Final status:
 R0.3.2 — CORRECTIVE ARCHITECTURE CANDIDATE
-INDEPENDENT REVIEW — REQUIRED
+SECOND-PASS AUTHOR SELF-REVIEW — COMPLETED
+EXTERNAL INDEPENDENT REVIEW — REQUIRED
 FOUNDER APPROVAL — PENDING
 IMPLEMENTATION — NOT AUTHORIZED
 FINANCIAL EXECUTION — NOT AUTHORIZED
 PROVIDER CONNECTION — NOT AUTHORIZED
 AGENT ACTIVATION — NOT AUTHORIZED
-PR / MERGE / RELEASE / DEPLOY — NOT AUTHORIZED
+DOCUMENTATION-ONLY DRAFT PR #116 — AUTHORIZED / OPEN / NOT MERGED
+MERGE / RELEASE / DEPLOY — NOT AUTHORIZED
 MAIN — UNTOUCHED
 
 ## 42. R0.3.2 change log and internal verification
@@ -1322,7 +1331,7 @@ R0.3.2 preserves the R0.3.1 architecture and adds three explicit contracts:
 - Section 28.6: the atomic PartnerPayable mutation contract with aggregate-version checks, reservation/settlement bounds, immutable amount facts and payload-bound idempotency.
 - Sections 36.2.1–36.2.2: the two-stage job-claim/dispatch-claim model, a shared revocation-epoch serialization point, deterministic race outcomes and required concurrency/recovery tests.
 
-Internal document review performed against the complete R0.3.1 source text. The additions were checked for consistency with Sections 4.1–4.4, 9.1–9.3, 10, 28.1–28.5 and 36.1–36.4. This is an executor self-review, not an independent review, implementation test, accounting opinion or security certification.
+Second-pass author self-review performed against the complete R0.3.1 source text and the full R0.3.2 candidate. The review checked section placement, cross-references, version/status consistency, transaction boundaries, payable invariants, dispatch/revocation ordering and provider retry guarantees. This is a review pass separate from the initial drafting pass, but it is not an external independent review, implementation test, accounting opinion or security certification.
 
 Remaining limitations: database product/isolation/locking strategy, provider-specific idempotency and cancellation behavior, and production evidence remain OPEN. No code or runtime tests were changed or executed. No ledger posting, provider connection, Agent activation, merge, release or deployment is authorized.
 
