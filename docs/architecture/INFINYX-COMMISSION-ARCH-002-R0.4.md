@@ -4,14 +4,14 @@
 - Document ID: INFINYX-COMMISSION-ARCH-002
 - Revision: R0.4
 - Repository: hamidyaghobi70-beep/infinyx
-- Status: FROZEN TECHNICAL DESIGN BASELINE — FOUNDER APPROVAL PENDING; NO FURTHER ROUTINE ARCHITECTURE AUDIT CYCLE
+- Status: FROZEN TECHNICAL DESIGN BASELINE — FOUNDER-APPROVED; NO FURTHER ROUTINE ARCHITECTURE AUDIT CYCLE
 - Companion: INFINYX-COMMISSION-ARCH-001.md v0.3; current companion blob SHA: 75a824cd5dc25b037a2d160d6b53efd5ccd68477
 - Historical provenance: ARCH-001 v0.2 at the R0.3 base used blob SHA 04d4f5260ebc87915a902a06d235cc486b54a278; this is historical provenance, not the current companion blob.
 - Supersedes: R0.3.2 as the current technical design baseline; R0.3.2 and earlier revisions remain preserved.
 - Implementation: NOT IMPLEMENTED
 - Tests: NOT EXECUTED
 - Technical adversarial review: COMPLETED by the authoring assistant; this is not a third-party audit or certification
-- Founder approval: PENDING
+- Founder approval: APPROVED 2026-11-30 (technical architecture scope only)
 - Implementation, provider connection, financial execution, merge, release and deployment: NOT AUTHORIZED
 
 ## 1. Purpose, scope and authority
@@ -603,7 +603,7 @@ The following invariants remain mandatory in future revisions:
 Final status:
 `R0.3 — ARCHITECTURE BASELINE CANDIDATE`
 `HANIYEH INDEPENDENT REVIEW — REQUIRED`
-`FOUNDER APPROVAL — PENDING`
+`FOUNDER APPROVAL — APPROVED 2026-11-30 (TECHNICAL ARCHITECTURE ONLY)`
 `IMPLEMENTATION — NOT AUTHORIZED`
 `FINANCIAL EXECUTION — NOT AUTHORIZED`
 `MERGE / RELEASE / DEPLOY — NOT AUTHORIZED`
@@ -1258,7 +1258,7 @@ A decision may remain OPEN while non-dependent documentation proceeds. Any decis
 | C — External execution safety | Provider-specific Adapter Contract, finality/retry/callback evidence and per-instruction reconciliation | DOCUMENTED CANDIDATE — no provider selected or connected |
 | D — Security and isolation | Exact shared-Partner scope, runtime capability/revocation contract, threat model and negative tests | DOCUMENTED CANDIDATE — tests not run |
 | E — Recovery readiness | Owned Recovery Matrix, lease/retry/DLQ policy, RPO/RTO decision and restore evidence | BLOCKED — operational values and tests open |
-| F — Independent verification | Independent review of exact R0.3.2 commit/blob, finding closure evidence and separate Founder decision | PENDING |
+| F — Independent verification | Third-party review of exact R0.4 commit/blob | NOT A PREREQUISITE FOR FOUNDER ARCHITECTURE ACCEPTANCE; may be commissioned separately if new evidence warrants it |
 
 ### 39.2 Haniyeh finding traceability
 
@@ -1279,7 +1279,7 @@ A decision may remain OPEN while non-dependent documentation proceeds. Any decis
 
 ### 39.3 Closure rule
 
-The R0.4 technical baseline closes the architecture-level design questions addressed by H-01 through H-12 to the extent stated in the decision register below. This does not claim implementation evidence, external certification, accounting approval or production readiness. The prior Haniyeh review requirement for R0.3.1 remains historical provenance only; it does not create a perpetual review loop. The authoring assistant performed an adversarial technical pass, but cannot represent that pass as a third-party audit. Founder approval remains a separate decision. Reopen this baseline only for a critical invariant defect, a material new requirement, contradictory implementation evidence or an explicit Founder-directed scope change.
+The R0.4 technical baseline closes the architecture-level design questions addressed by H-01 through H-12 to the extent stated in the decision register below. The Founder approved this technical architecture on 2026-11-30. This approval does not claim implementation evidence, external certification, accounting approval or production readiness. The prior Haniyeh review requirement for R0.3.1 remains historical provenance only; it does not create a perpetual review loop. The authoring assistant performed an adversarial technical pass, but cannot represent that pass as a third-party audit. Reopen this baseline only for a critical invariant defect, a material new requirement, contradictory implementation evidence or an explicit Founder-directed scope change.
 
 ## 40. R0.4 decision register and explicit non-authorization
 
@@ -1297,11 +1297,12 @@ The R0.4 technical baseline closes the architecture-level design questions addre
 | Implementation and tests | NOT AUTHORIZED / NOT PERFORMED | Separate Founder authorization |
 | Provider credentials / connection | NOT AUTHORIZED / NOT PERFORMED | Provider-specific approval |
 | Merge / release / deploy | NOT AUTHORIZED / NOT PERFORMED | Separate Founder authorization |
+| R0.4 technical architecture | FOUNDER-APPROVED 2026-11-30 | Approval is limited to architecture; no implementation authority implied |
 | main | UNTOUCHED | No changes authorized |
 
 ### 40.1 Stop-the-audit rule
 
-The R0.4 design baseline is considered closed at the architecture level when the Founder accepts this document and its companion ARCH-001 v0.3. Routine wording preferences, non-blocking implementation details and commercial parameter choices MUST NOT trigger another architecture revision. They are tracked in implementation tasks or the Founder Decision Register.
+The R0.4 design baseline and its companion ARCH-001 v0.3 were accepted by the Founder on 2026-11-30 and are closed at the architecture level. Routine wording preferences, non-blocking implementation details and commercial parameter choices MUST NOT trigger another architecture revision. They are tracked in implementation tasks or the Founder Decision Register.
 
 A new architecture audit is justified only by one of these triggers:
 1. a demonstrated violation of a critical financial, security, tenant-isolation or data-integrity invariant;
