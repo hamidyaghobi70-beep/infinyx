@@ -627,7 +627,8 @@ End of document.
 ## 26. Amendment precedence, terminology and closure discipline
 
 1. Sections 1–25 preserve the R0.3 baseline and its provenance.
-2. Sections 26–39 define the controlling R0.3.1 corrections.
+2. Sections 26–39 preserve the controlling R0.3.1 corrective amendments and their historical review status.
+3. Sections 4.5, 28.6, 36.2.1–36.2.2 and 42 define the additional controlling R0.3.2 requirements. Where these R0.3.2 requirements add to or conflict with earlier text, R0.3.2 controls for the stated scope.
 3. A row marked OPEN, BLOCKED or CONCEPTUAL is not accepted as a completed design merely because a schema, name or table exists.
 4. Every sensitive transition must identify: aggregate owner, command, source state, target state, actor class, authorization guard, concurrency guard, durable event, audit evidence, idempotency scope and recovery owner.
 5. A transition not listed as permitted is prohibited. No implicit transition, fallback transition or status rewrite is allowed.
@@ -1251,7 +1252,7 @@ A decision may remain OPEN while non-dependent documentation proceeds. Any decis
 | C — External execution safety | Provider-specific Adapter Contract, finality/retry/callback evidence and per-instruction reconciliation | DOCUMENTED CANDIDATE — no provider selected or connected |
 | D — Security and isolation | Exact shared-Partner scope, runtime capability/revocation contract, threat model and negative tests | DOCUMENTED CANDIDATE — tests not run |
 | E — Recovery readiness | Owned Recovery Matrix, lease/retry/DLQ policy, RPO/RTO decision and restore evidence | BLOCKED — operational values and tests open |
-| F — Independent verification | Haniyeh review of exact commit/blob, finding closure and separate Founder decision | PENDING |
+| F — Independent verification | Independent review of exact R0.3.2 commit/blob, finding closure evidence and separate Founder decision | PENDING |
 
 ### 39.2 Haniyeh finding traceability
 
@@ -1272,7 +1273,7 @@ A decision may remain OPEN while non-dependent documentation proceeds. Any decis
 
 ### 39.3 Closure rule
 
-No H-01 through H-12 finding is declared accepted or closed by this document. Haniyeh must independently assess the exact R0.3.1 commit and blob, identify any residual gaps, and issue a new verdict. Founder approval remains a separate decision.
+No H-01 through H-12 finding is declared accepted or closed by this document. The historical Haniyeh review requirement for R0.3.1 remains part of the revision record. Any independent review of this candidate must assess the exact R0.3.2 commit and blob, including the additions in Sections 4.5, 28.6 and 36.2.1–36.2.2, identify residual gaps, and issue a new verdict. Founder approval remains a separate decision.
 
 ## 40. R0.3.1 status and explicit non-authorization
 
