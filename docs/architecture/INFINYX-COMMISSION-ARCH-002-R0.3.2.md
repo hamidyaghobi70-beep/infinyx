@@ -1174,7 +1174,7 @@ Revocation MUST atomically increment the capability version/revocation epoch and
 3. If only a job claim exists when revocation commits, the job MUST be stopped before dispatch; a subsequent dispatch claim MUST fail.
 4. If the commit result is unknown, the system MUST query by the stable operation/claim ID and preserve `UNKNOWN_OUTCOME`; it MUST NOT create a second dispatch claim or blindly resend.
 
-The outbox record and dispatch claim are committed atomically with the capability-version check. Outbox delivery is at-least-once; the consumer MUST deduplicate by stable dispatch ID and provider idempotency key where supported. The provider call itself is not part of the database transaction and no distributed ACID guarantee is claimed.
+The outbox record and dispatch claim are committed atomically with the capability-version check. Outbox delivery is at-least-once; the consumer MUST deduplicate by stable dispatch ID and use the provider idempotency key where supported. The provider call itself is not part of the database transaction and no distributed ACID guarantee is claimed. If the provider does not support a reliable idempotency key, the adapter MUST use an authoritative status lookup before any retry after an ambiguous response. If neither reliable provider idempotency nor authoritative status lookup is available, automatic retry is prohibited; the operation remains `UNKNOWN_OUTCOME` and MUST be escalated for evidence-based reconciliation.
 
 A dispatch claim is payload-bound and single-use. Any change to action, resource, tenant, legal entity, beneficiary, amount, currency, target aggregate version or payload fingerprint requires a new authorization/approval and a new claim. A revoked capability cannot be reinstated for an already-created claim without a separately authorized, newly evaluated operation.
 
@@ -1189,6 +1189,7 @@ A dispatch claim is payload-bound and single-use. Any change to action, resource
 - Duplicate outbox delivery: one logical provider submission is produced under the stable dispatch identity.
 - Capability version or payload fingerprint changes: stale claim is rejected.
 - Provider outcome is unknown: state remains `UNKNOWN_OUTCOME` until authoritative reconciliation.
+- Provider has neither reliable idempotency nor authoritative status lookup: no automatic resend is permitted after an ambiguous response.
 
 ### 36.3 Budget reservation
 
