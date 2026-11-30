@@ -1,14 +1,16 @@
 # INFINYX Commission Platform — Domain Architecture
 
 - Document ID: `INFINYX-COMMISSION-ARCH-001`
-- Version: `0.2` (proposed revision)
-- Status: `DRAFT FOR INDEPENDENT REVIEW`
+- Version: `0.3` (R0.4 companion revision; proposed, not approved)
+- Status: `R0.4 COMPANION — DRAFT FOR REVIEW; DOMAIN AND ACCOUNTING APPROVALS OPEN`
 - Supersedes: Version 0.1 as the current proposal only; does not imply approval.
 - Repository: `hamidyaghobi70-beep/infinyx`
 - Scope: Architecture and documentation only.
 - Implementation, financial execution, provider connection, merge, release, and deployment: NOT AUTHORIZED.
 
 ## 1. Purpose, provenance, and governance
+
+This revision is paired with `INFINYX-COMMISSION-ARCH-002-R0.4.md`. The R0.4 technical defaults do not approve commercial, accounting, tax, legal, or jurisdiction-specific policy values. Those remain explicit Founder/adviser decisions and must be versioned before financial production use.
 
 This document proposes a separately bounded commission-commerce capability within the INFINYX ecosystem. It must not access or modify INFINYX Core internals. Any future interaction with Core must use explicitly approved, versioned contracts.
 
