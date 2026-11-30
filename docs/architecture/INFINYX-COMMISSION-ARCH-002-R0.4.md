@@ -579,7 +579,7 @@ Each requires separate explicit Founder authorization and satisfaction of the ap
 | Dependency Matrix | DRAFTED |
 | Founder Decision Register | OPEN |
 | Haniyeh independent review | PENDING |
-| Founder architecture approval | PENDING |
+| Founder architecture approval | APPROVED 2026-11-30 (R0.4 technical architecture only); this row is retained as R0.3 historical status |
 | Implementation / tests | NOT AUTHORIZED / NOT PERFORMED |
 
 ## 25. R0.3 historical architectural position (preserved)
@@ -1321,7 +1321,7 @@ R0.4 does not claim implementation, runtime tests, security certification, provi
 Final status:
 R0.4 — FROZEN TECHNICAL ARCHITECTURE BASELINE
 TECHNICAL ADVERSARIAL REVIEW — COMPLETED BY AUTHORING ASSISTANT; NOT THIRD-PARTY CERTIFICATION
-FOUNDER APPROVAL — PENDING
+FOUNDER APPROVAL — APPROVED 2026-11-30 (TECHNICAL ARCHITECTURE ONLY)
 IMPLEMENTATION / TESTS — NOT AUTHORIZED / NOT PERFORMED
 FINANCIAL EXECUTION — NOT AUTHORIZED
 PROVIDER CONNECTION — NOT AUTHORIZED
