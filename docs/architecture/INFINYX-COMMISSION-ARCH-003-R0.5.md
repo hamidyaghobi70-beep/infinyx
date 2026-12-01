@@ -217,8 +217,9 @@ The commercial model maps to the R0.4 modular-monolith boundaries:
 - Commission Calculation owns deterministic assessments and snapshots.
 - Customer Referral Reward owns eligibility and platform-funded purchase-credit lifecycle.
 - Merchant Referral Incentive owns referred-merchant qualification and future contractual rate adjustments.
-- Ledger owns immutable financial records and approved postings.
-- Payables/Settlement own recognized obligations, settlement-cycle selection and evidence-based settlement lifecycle.
+- Merchant Receivables & Billing owns merchant invoices, receivable recognition, receipt allocation, credit notes and merchant billing lifecycle. It is separate from Partner Payables & Settlement.
+- Partner Payables owns partner obligations, adjustments and payable lifecycle; Partner Settlement owns settlement-cycle selection, provider-instruction coordination and evidence-based settlement finality. Merchant receivables MUST NOT be netted against Partner payables except under a separately approved, explicit accounting policy that preserves both obligation records.
+- Ledger owns immutable financial records and approved postings; neither receivables nor payables may mutate Ledger directly.
 - Governance/Audit owns approval evidence and durable accountability.
 
 No module may write directly into another module's persistence. Cross-domain behavior uses explicit versioned commands/events and idempotent handlers. Core integration remains behind approved versioned contracts; this document does not authorize direct Core database or internal-module access.
