@@ -232,3 +232,57 @@ No DDL, migration, schema implementation, runtime implementation, merge, release
 ---
 
 **Document control:** This is a preliminary consolidated register. Any later change in finding status must cite the exact commit, file/blob, test result, independent review evidence, and owner decision where required.
+
+
+## 8. Refreshed audit-snapshot check — 2026-12-01
+
+A refresh was performed against the current GitHub PR metadata and full PR patches. This section supplements the original preparation-time inventory; it does not replace the required source-level independent audit.
+
+### 8.1 Formal audit-scope PR snapshot
+
+The formal handoff scope in PR #105 is PRs #96–#103 and #106–#107. PR #104 is supplemental D7 evidence. Current metadata and full patches were re-fetched for every item in that scope, plus #104 and the handoff PR #105 itself.
+
+| PR | Current base SHA | Current head SHA | Patch reviewed in refresh |
+|---|---|---|---|
+| #96 | `8333f302ecbf5d8542c37d0d6c54924b19e1edaa` | `b23adc4242a68efa5bc93ec2065fccd986f24116` | Yes |
+| #97 | `b23adc4242a68efa5bc93ec2065fccd986f24116` | `f2360d4679044d1d17c8ad73d1fb0653a7688c73` | Yes |
+| #98 | `f2360d4679044d1d17c8ad73d1fb0653a7688c73` | `08e17e47d038a28a9d4140c7461490acf79f904c` | Yes |
+| #99 | `08e17e47d038a28a9d4140c7461490acf79f904c` | `efc16e17a0068195986cb2b039e21d97d204eedc` | Yes |
+| #100 | `08e17e47d038a28a9d4140c7461490acf79f904c` | `faffb67eb192e19596a01a419c6e2e372c5c71bc` | Yes |
+| #101 | `faffb67eb192e19596a01a419c6e2e372c5c71bc` | `b8e1312ac417508d32e952f4fa2d562b48e2e755` | Yes |
+| #102 | `b8e1312ac417508d32e952f4fa2d562b48e2e755` | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | Yes |
+| #103 | `d22f0ca5d60486f946371c7a20aef055b0b13edb` | `a104db83c8cdd9931d16f5ec0526d436d9190107` | Yes |
+| #104 (supplemental) | `a104db83c8cdd9931d16f5ec0526d436d9190107` | `ffe90b98325a979fec5564035ac0bcb245116b73` | Yes |
+| #106 | `ffe90b98325a979fec5564035ac0bcb245116b73` | `853b9285b24f266e78e26bed403f6fec60fc56fc` | Yes |
+| #107 | `ffe90b98325a979fec5564035ac0bcb245116b73` | `cc4ce106831e796d382fc34f3015533a7e991716` | Yes |
+
+All refreshed base/head pairs match the snapshot table currently recorded in PR #105. No silent SHA substitution was needed for PRs #96–#104, #106, or #107.
+
+PR #105 itself remains open/Draft/unmerged. Its current head is `7c1b42cceb146c5a3f9dc7ff36fb6d06dc797b7b`; the handoff document blob read from that branch is `5146da2bd722072b3082a52148ef8b90a19d0c5f`. The handoff document's pinned design inventory matches the refreshed refs above. The handoff's own head is not a design input, consistent with its non-self-referential snapshot rule.
+
+### 8.2 Branch topology and duplicate contract check
+
+- PRs #105, #106, and #107 remain parallel branches based on PR #104 head; #105 is the handoff/index, not a parent of #106 or #107.
+- PR #107 includes the H-01/H-02 contract file also present in PR #106. Direct branch readback shows both copies have the same blob SHA: `2d87d857a8e5ef236848e93b3bb7408398513b24`. Their file contents are identical; no content divergence was detected in that duplicated file.
+- PR #107 adds a separate D6/H-01/H-02 technical decision brief. It compares alternatives but selects none.
+
+### 8.3 Refreshed review and PR state
+
+- PRs #96–#107 remain open, Draft, and unmerged in the metadata read during this refresh.
+- The refreshed review list shows one `COMMENTED` review on PR #101 and no submitted reviews on PRs #102–#107. The #101 review is owner-authored and is not an independent security/architecture audit.
+- This refresh does not establish that Hanieh has performed or submitted an independent audit.
+
+### 8.4 Findings reconfirmed by the refreshed design set
+
+1. **Transaction atomicity / UoW:** PR #102 requires idempotency mapping, bounded admission, and initial durable audit to commit together on one PostgreSQL transaction connection. It documents that the existing `PostgresMemoryAuditAdapter` owns its pool/connection and commits separately. PR #103 defines a future shared-connection UoW boundary; it is a contract, not implementation proof. CF-01 remains open.
+2. **Trusted principal:** PR #106 records that the inspected server composition constructs `new CoreEngine()` without verified-principal/registry dependencies and that the protected-operation caller contains a caller-supplied `actorId`. The cited source baseline is still the exact historical commit `08e17e47d038a28a9d4140c7461490acf79f904c`; current source must be refreshed before the independent audit. CF-02 remains open.
+3. **Admission/revocation serialization:** PRs #101–#103 and #106 describe required invariants and candidate mechanisms, but the concrete PostgreSQL lock/isolation/version protocol and executable concurrency proof remain unselected/unimplemented in these documents. CF-03 remains open.
+4. **D6:** PR #107 presents Option A (admission-commit wins) and Option B (effect-start-authorization-commit wins), with no default selected. The brief explicitly distinguishes `EFFECT_START_AUTHORIZED` from proof that a handler was invoked or an effect occurred. Founder decision remains required. CF-04 remains open.
+5. **D7:** PR #104 maps source-level limits but selects no owner-approved numeric D7 policy. Existing HTTP rate and shutdown/drain values do not prove global concurrency, queue, database resource, or hard-cancellation bounds. CF-05 remains open.
+6. **Independent audit:** PR #105 still describes itself as a handoff package and explicitly says the independent audit has not yet been performed. CF-06 remains open.
+
+### 8.5 Remaining evidence boundary
+
+This refresh verifies PR metadata, full PR patches, the current handoff document, and the duplicate H-01/H-02 contract blob. It is not a complete fresh source-code/configuration/database audit. In particular, the source files and PostgreSQL grants/configuration must be re-fetched and inspected at the exact audit baseline, and the actual local PostgreSQL concurrency/failure tests do not exist as evidence in this refresh.
+
+**Disposition:** CF-01 through CF-06 remain open. The independent audit is not complete. The Implementation Gate remains CLOSED. No DDL, migration, schema/runtime implementation, merge, release, or deployment is authorized by this refresh.
