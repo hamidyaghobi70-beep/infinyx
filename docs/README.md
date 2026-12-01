@@ -95,3 +95,43 @@ The Architecture Draft Register lists 18 earlier conceptual design areas that st
 ## 10. Documentation-only boundary
 
 These additions are confined to this documentation branch. No source code, database schema, runtime configuration, provider integration, Agent execution, or production system was changed. No pull request was created, no merge was performed, and no release or deployment was initiated. All newly added documents remain drafts pending review and explicit Founder acceptance.
+
+
+## 11. Consolidated architecture library (R0.2)
+
+The detailed navigation, scope, status, and provenance of the architecture library are maintained in [Architecture Draft Register R0.2](architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.1.md).
+
+### Core and integration
+- [Core Integration Map](engineering/INFINYX-CORE-INTEGRATION-MAP-001-R0.1.0.md)
+- [Trusted Identity & Secure Core Gate 1](architecture/INFINYX-TRUSTED-IDENTITY-SECURE-CORE-GATE1-001-R0.1.md)
+- [Integrated Architecture Reference](architecture/INFINYX-INTEGRATED-ARCHITECTURE-REFERENCE-001-R0.1.0.md)
+
+### Financial and commerce
+- [Financial Transaction Foundation](architecture/INFINYX-FINANCIAL-TRANSACTION-FOUNDATION-001-R0.1.md)
+- [Ledger Architecture](architecture/INFINYX-LEDGER-ARCHITECTURE-001-R0.1.md)
+- [Commission Engine](architecture/INFINYX-COMMISSION-ENGINE-001-R0.1.md)
+- [Commission Architecture R0.5 — historical baseline](architecture/INFINYX-COMMISSION-ARCH-003-R0.5.md)
+- [Global Sales Admission](architecture/INFINYX-GLOBAL-SALES-ADMISSION-001-R0.1.md)
+- [Settlement & Reconciliation](architecture/INFINYX-SETTLEMENT-RECONCILIATION-001-R0.1.md)
+- [Financial Reporting & Audit](architecture/INFINYX-FINANCIAL-REPORTING-AUDIT-001-R0.1.md)
+- [Financial Governance & Treasury](architecture/INFINYX-FINANCIAL-TREASURY-001-R0.1.md)
+
+### Platform and engineering
+- [Security Architecture](architecture/INFINYX-SECURITY-ARCH-001-R0.1.md)
+- [API Architecture](architecture/INFINYX-API-ARCH-001-R0.1.md)
+- [Database & Data Architecture](architecture/INFINYX-DATABASE-DATA-ARCH-001-R0.1.md)
+- [Domain Model & ER Architecture](architecture/INFINYX-DOMAIN-MODEL-ER-ARCH-001-R0.1.md)
+- [State Machine & Lifecycle](architecture/INFINYX-STATE-MACHINE-LIFECYCLE-001-R0.1.md)
+- [Event-Driven Architecture](architecture/INFINYX-EVENT-DRIVEN-ARCH-001-R0.1.md)
+- [Integration & External Services](architecture/INFINYX-INTEGRATION-EXTERNAL-SERVICES-001-R0.1.md)
+- [Performance & Scalability](architecture/INFINYX-PERFORMANCE-SCALABILITY-001-R0.1.md)
+- [Observability & Operational Intelligence](architecture/INFINYX-OBSERVABILITY-ARCH-001-R0.1.md)
+
+### Resilience, quality and governance
+- [Business Continuity & Disaster Recovery](architecture/INFINYX-BCDR-ARCH-001-R0.1.md)
+- [Testing Strategy & Quality Engineering](quality/INFINYX-TESTING-STRATEGY-QUALITY-ENGINEERING-001-R0.1.md)
+- [Deployment & Release Governance](engineering/INFINYX-DEPLOYMENT-RELEASE-ENVIRONMENT-GOVERNANCE-001-R0.1.md)
+- [Incident Response & Crisis Management](governance/INFINYX-INCIDENT-RESPONSE-CRISIS-MANAGEMENT-001-R0.1.md)
+- [Privacy & Data Protection](governance/INFINYX-PRIVACY-DATA-PROTECTION-INFORMATION-GOVERNANCE-001-R0.1.md)
+
+All R0.1 domain drafts are conceptual and require source reconciliation, independent review, and Founder acceptance. The Core Integration Map is a documentation-only repository assessment with limitations stated in the document. No implementation, tests, production readiness, legal compliance, merge, release, or deployment is implied.
