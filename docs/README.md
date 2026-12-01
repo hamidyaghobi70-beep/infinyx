@@ -1,7 +1,8 @@
 # INFINYX Documentation Index
 
 - Repository: `hamidyaghobi70-beep/infinyx`
-- Documentation bundle branch: `docs/founder-architecture-documentation-bundle-r0.1.0`
+- Documentation bundle source branch: `docs/founder-architecture-documentation-bundle-r0.1.0`
+- Current documentation review branch: `docs/core-integration-map-r0.1.0`
 - Scope: documentation organization only
 - Status: curated documentation bundle; founder and independent reviews remain pending where marked below
 - Last organized: 2026-12-01
@@ -42,14 +43,18 @@
 
 See [INFINYX Open PR Reconciliation R0.1.0](governance/INFINYX-OPEN-PR-RECONCILIATION-001-R0.1.0.md) for the evidence-based comparison of PRs #119–#122, including duplicate detection, cross-document conflicts, SHA inventory, and remaining actions. The report is documentation-only; all four PRs remain Draft pending Founder disposition.
 
-## 5. Other documentation already present on this branch
+## 5. Core integration and baseline audit
+
+See [INFINYX Core Integration Map and Baseline Audit R0.1.0](engineering/INFINYX-CORE-INTEGRATION-MAP-001-R0.1.0.md) for the read-only comparison of Core Runtime, PR #78, and PR #70; the trusted-principal, PostgreSQL/RLS, durable idempotency, audit/outbox and UNKNOWN_OUTCOME gaps; and the proposed implementation gates. It is a Draft technical assessment, not implementation authorization or proof of production readiness.
+
+## 6. Other documentation already present on this branch
 
 - `engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`: engineering design note.
 - `strategy/INFINYX-MASTER-STRATEGY-V3.md`: strategy reference.
 
 These are retained in their existing categories and are not counted among the 14-document architecture/governance bundle.
 
-## 6. Provenance classification
+## 7. Provenance classification
 
 ### Source-preserved (10)
 The AM, AN, AO, AP, Commission R0.5, AM/AN dependency, AM/AN source trace, AM/AN decision brief, AM/AN/AP consistency review, and Audit Governance documents were transferred from existing repository source files/branches.
@@ -64,7 +69,7 @@ The following files were reconstructed from recorded decisions and summaries bec
 
 Do not relabel these as original, source-verified, approved, or final without evidence and review.
 
-## 7. Required follow-up before treating the set as finalized
+## 8. Required follow-up before treating the set as finalized
 
 1. Verify reconstructed drafts against the founder's notebook/source copies and record source evidence.
 2. Obtain explicit Founder review/acceptance for reconstructed drafts.
@@ -73,6 +78,6 @@ Do not relabel these as original, source-verified, approved, or final without ev
 5. Resolve open commission and settlement details, including global counter decrement events, customer-cycle interaction, returns, UTC clock rules, progressive commission semantics, approved-sale evidence, and SLA exceptions.
 6. Re-check the index and file inventory after any future additions or moves.
 
-## 8. Governance boundary
+## 9. Governance boundary
 
 This index and the documentation bundle do not authorize source-code, database, schema, runtime, configuration, agent, provider, or production financial changes. They do not authorize merge, release, or deployment. `main` remains the protected baseline and must not be changed without explicit Founder authorization.
