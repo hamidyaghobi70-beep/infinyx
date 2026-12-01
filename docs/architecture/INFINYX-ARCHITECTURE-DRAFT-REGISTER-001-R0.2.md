@@ -23,7 +23,7 @@ This register is the navigation and provenance index for the consolidated archit
 | [Financial Transaction Foundation](INFINYX-FINANCIAL-TRANSACTION-FOUNDATION-001-R0.1.md) | Financial Unit of Work, idempotency, Audit, Outbox | Conceptual draft |
 | [Ledger Architecture](INFINYX-LEDGER-ARCHITECTURE-001-R0.1.md) | Double-entry immutable Ledger | Conceptual draft |
 | [Commission Engine](INFINYX-COMMISSION-ENGINE-001-R0.1.md) | Attribution, policies, obligations and adjustments | Conceptual draft |
-| [Commission Architecture R0.5](INFINYX-COMMISSION-ARCH-003-R0.5.md) | Historical commercial baseline | Preserve unchanged; successor reconciliation required |
+| [Commission Technical Architecture R0.4 — ARCH-001](INFINYX-COMMISSION-ARCH-001.md) | Commission domain/technical architecture companion | Source-preserved; Founder approval applies to technical scope only; PR #117 remains Draft/unmerged |\n| [Commission Technical Architecture R0.4 — ARCH-002](INFINYX-COMMISSION-ARCH-002-R0.4.md) | Frozen PostgreSQL/financial/settlement technical baseline | Source-preserved; Founder approval applies to technical scope only; PR #117 remains Draft/unmerged |\n| [Commission Commercial Baseline R0.5](INFINYX-COMMISSION-ARCH-003-R0.5.md) | Founder-directed first-release commercial/domain baseline | Source-preserved; PR #118 remains Draft/unmerged; precedence over earlier conflicting commercial drafts is recorded in R0.5 |\n| [Architecture Consolidation R1](INFINYX-ARCH-CONSOLIDATION-R1.md) | Global architecture and D6-B/D7 decisions | Source-preserved; PR #121 remains Draft/unmerged |\n| [Stage 4 Architecture Decision Baseline R1](INFINYX-STAGE4-ARCH-DECISION-BASELINE-R1.md) | D6-B/D7 decisions and acceptance gates | Source-preserved; PR #122 remains Draft/unmerged |
 | [Global Sales Admission](INFINYX-GLOBAL-SALES-ADMISSION-001-R0.1.md) | Network-wide five-unit unsettled cap | Conceptual draft; active-reservation inclusion unresolved |
 | [Settlement & Reconciliation](INFINYX-SETTLEMENT-RECONCILIATION-001-R0.1.md) | Provider evidence, settlement and discrepancy cases | Conceptual draft |
 | [Financial Reporting & Audit](INFINYX-FINANCIAL-REPORTING-AUDIT-001-R0.1.md) | Read-only reporting and audit evidence | Conceptual draft |
@@ -81,3 +81,17 @@ Before treating any document as authoritative:
 
 ## 9. Explicit non-authorization
 This register and linked documents are documentation-only. They do not authorize source-code, schema, database, runtime, configuration, provider, Agent, production financial changes, merge, release or deployment.
+
+
+## 10. Architecture consolidation and conflict resolution
+
+The current precedence, contradictions, and required document corrections are recorded in [Architecture Consolidation & Conflict Register R0.1](INFINYX-ARCHITECTURE-CONSOLIDATION-CONFLICT-REGISTER-001-R0.1.md).
+
+Source-preserved decision references now included in this branch:
+- [Commission Technical Architecture R0.4 — ARCH-001](INFINYX-COMMISSION-ARCH-001.md)
+- [Commission Technical Architecture R0.4 — ARCH-002](INFINYX-COMMISSION-ARCH-002-R0.4.md)
+- [Architecture Consolidation R1](INFINYX-ARCH-CONSOLIDATION-R1.md)
+- [Stage 4 Architecture Decision Baseline R1](INFINYX-STAGE4-ARCH-DECISION-BASELINE-R1.md)
+- [Stage 4 Consolidated Findings CF-01..CF-06](../engineering/audits/INFINYX-STAGE4-CONSOLIDATED-FINDINGS-001.md)
+
+PR #117, #118, #119, #121 and #122 remain Open/Draft/Unmerged in the observed snapshot. Source-preserved copies do not change those PR states or make the documents part of main. CF-01 through CF-06 remain open and the Implementation Gate remains CLOSED.
