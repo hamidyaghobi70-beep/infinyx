@@ -7,7 +7,7 @@
 - Repository: hamidyaghobi70-beep/infinyx
 - Working branch: docs/founder-architecture-documentation-bundle-r0.1.0
 - Main baseline: b2c861c290b66f2a1f0046e45a1db1850155deab
-- Latest working-branch commit at preparation: a8b50d75d0a22a7eddce4f0748f3df9619fd516a
+- Source-preservation checkpoint before this register was created: a8b50d75d0a22a7eddce4f0748f3df9619fd516a
 
 ## 1. Purpose and evidence boundary
 
