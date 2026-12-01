@@ -88,7 +88,7 @@ The following conceptual drafts were added on this documentation branch. They ar
 | `engineering/INFINYX-DEPLOYMENT-RELEASE-ENVIRONMENT-GOVERNANCE-001-R0.1.md` | Deployment, release and environment governance | DRAFT |
 | `governance/INFINYX-INCIDENT-RESPONSE-CRISIS-MANAGEMENT-001-R0.1.md` | Incident response and crisis management | DRAFT |
 | `governance/INFINYX-PRIVACY-DATA-PROTECTION-INFORMATION-GOVERNANCE-001-R0.1.md` | Privacy and information governance | DRAFT |
-| `architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.1.md` | Inventory of prior conceptual architecture work | DRAFT / INVENTORY |
+| `architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.2.md` | Inventory of prior conceptual architecture work | DRAFT / INVENTORY |
 
 The Architecture Draft Register lists 18 earlier conceptual design areas that still require individual source reconciliation, detailed documentation where needed, independent review, and Founder acceptance. The register is not a substitute for those documents.
 
@@ -99,7 +99,7 @@ These additions are confined to this documentation branch. No source code, datab
 
 ## 11. Consolidated architecture library (R0.2)
 
-The detailed navigation, scope, status, and provenance of the architecture library are maintained in [Architecture Draft Register R0.2](architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.1.md).
+The detailed navigation, scope, status, and provenance of the architecture library are maintained in [Architecture Draft Register R0.2](architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.2.md).
 
 ### Core and integration
 - [Core Integration Map](engineering/INFINYX-CORE-INTEGRATION-MAP-001-R0.1.0.md)
