@@ -76,3 +76,22 @@ Do not relabel these as original, source-verified, approved, or final without ev
 ## 8. Governance boundary
 
 This index and the documentation bundle do not authorize source-code, database, schema, runtime, configuration, agent, provider, or production financial changes. They do not authorize merge, release, or deployment. `main` remains the protected baseline and must not be changed without explicit Founder authorization.
+
+
+## 9. Architecture drafts added in the 2026-12-01 documentation pass
+
+The following conceptual drafts were added on this documentation branch. They are not implementation evidence, approved policy, or release authorization.
+
+| Document | Purpose | Status |
+|---|---|---|
+| `quality/INFINYX-TESTING-STRATEGY-QUALITY-ENGINEERING-001-R0.1.md` | Testing strategy and quality engineering | DRAFT |
+| `engineering/INFINYX-DEPLOYMENT-RELEASE-ENVIRONMENT-GOVERNANCE-001-R0.1.md` | Deployment, release and environment governance | DRAFT |
+| `governance/INFINYX-INCIDENT-RESPONSE-CRISIS-MANAGEMENT-001-R0.1.md` | Incident response and crisis management | DRAFT |
+| `governance/INFINYX-PRIVACY-DATA-PROTECTION-INFORMATION-GOVERNANCE-001-R0.1.md` | Privacy and information governance | DRAFT |
+| `architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.1.md` | Inventory of prior conceptual architecture work | DRAFT / INVENTORY |
+
+The Architecture Draft Register lists 18 earlier conceptual design areas that still require individual source reconciliation, detailed documentation where needed, independent review, and Founder acceptance. The register is not a substitute for those documents.
+
+## 10. Documentation-only boundary
+
+These additions are confined to this documentation branch. No source code, database schema, runtime configuration, provider integration, Agent execution, or production system was changed. No pull request was created, no merge was performed, and no release or deployment was initiated. All newly added documents remain drafts pending review and explicit Founder acceptance.
