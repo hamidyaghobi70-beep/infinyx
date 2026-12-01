@@ -135,3 +135,25 @@ The detailed navigation, scope, status, and provenance of the architecture libra
 - [Privacy & Data Protection](governance/INFINYX-PRIVACY-DATA-PROTECTION-INFORMATION-GOVERNANCE-001-R0.1.md)
 
 All R0.1 domain drafts are conceptual and require source reconciliation, independent review, and Founder acceptance. The Core Integration Map is a documentation-only repository assessment with limitations stated in the document. No implementation, tests, production readiness, legal compliance, merge, release, or deployment is implied.
+
+
+## 12. Architecture consolidation source baselines and conflict register
+
+The following source-preserved decision documents were copied from their exact source branches into this documentation bundle without rewriting their contents:
+
+- [Commission Technical Architecture ARCH-001 v0.3 / R0.4 companion](architecture/INFINYX-COMMISSION-ARCH-001.md) — source blob `7f6e388cba499ea75a592813559b697c96fc998b`; PR #117 remains Open/Draft/Unmerged.
+- [Commission Technical Architecture ARCH-002 R0.4](architecture/INFINYX-COMMISSION-ARCH-002-R0.4.md) — source blob `0e7971972b9ee794ed57e8d4919d1b8c14d34c28`; PR #117 remains Open/Draft/Unmerged.
+- [Architecture Consolidation R1](architecture/INFINYX-ARCH-CONSOLIDATION-R1.md) — source blob `5adfa46e4c45e2fe488535b643548006d7a42ba0`; PR #121 remains Open/Draft/Unmerged.
+- [Stage 4 Architecture Decision Baseline R1](architecture/INFINYX-STAGE4-ARCH-DECISION-BASELINE-R1.md) — source blob `7b882721a9614025cb5c2e01c4777da6068652c2`; PR #122 remains Open/Draft/Unmerged.
+- [Stage 4 Consolidated Findings CF-01..CF-06](engineering/audits/INFINYX-STAGE4-CONSOLIDATED-FINDINGS-001.md) — source blob `a7b2b44306ea679b0627839bfc26060651e3f807`; PR #119 remains Open/Draft/Unmerged.
+
+The current contradictions, precedence proposal, and open decisions are tracked in [Architecture Consolidation & Conflict Register R0.1](architecture/INFINYX-ARCHITECTURE-CONSOLIDATION-CONFLICT-REGISTER-001-R0.1.md).
+
+Important reconciled interpretation:
+- R0.4 is the Commission technical baseline; its technical approval does not approve accounting, tax, legal or jurisdictional policy.
+- R0.5 is the later Founder-directed first-release commercial baseline. It excludes progressive/tiered commission and the five-unsettled-item sales cap, and defines a recurring 24-hour settlement cycle rather than a rolling per-payable SLA.
+- R1 records D6-B as the selected architectural ordering baseline and D7 values as experimental only. D6 deadline/budget and production capacity remain open.
+- RPO/RTO remain open; the earlier five-minute/one-hour values are proposals only.
+- CF-01 through CF-06 remain open. The Stage 4 Implementation Gate remains CLOSED.
+
+These copied documents remain documentation references only. Their source PRs are not merged, and copying them does not alter main or grant implementation, merge, release, deployment or production authorization.
