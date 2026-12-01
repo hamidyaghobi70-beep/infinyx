@@ -85,7 +85,7 @@ This is a documentation and cross-document consistency review only. It is not a 
 
 - D6-B Option B aligns with the D6-B design described in #121. Exact deadline and budget values remain TBD; the document correctly does not treat the authorization record as proof that an effect ran.
 - D7 values are explicitly experimental only: 64 concurrent operations/runtime, queue 128, admission wait 2 seconds, execution deadline 30 seconds, child depth 16, aggregate child time budget 60 seconds. They are not production limits and do not authorize runtime configuration.
-- #122's D6-B/D7 status conflicts with #119's refreshed section 8.4, which still says the choices/owner approval are absent. Synchronize #119 with a direct citation to #122 and the underlying Founder approval record, or revise #122 if that evidence cannot be be established.
+- #122's D6-B/D7 status conflicts with #119's refreshed section 8.4, which still says the choices/owner approval are absent. Synchronize #119 with a direct citation to #122 and the underlying Founder approval record, or revise #122 if that evidence cannot be established.
 - #122 correctly leaves CF-01–CF-06 closure dependent on real evidence and independent review. D6-B selection does not close CF-04; deadline/budget semantics, durable state, unknown-outcome handling and acceptance tests remain required.
 
 **Recommended handling:** retain as a separate Stage 4 decision baseline linked from the architecture index. Keep Draft until approval provenance and the #119 cross-reference are reconciled.
