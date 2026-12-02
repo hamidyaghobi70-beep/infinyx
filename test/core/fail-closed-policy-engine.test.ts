@@ -543,6 +543,55 @@ describe("untrusted policy decision descriptors", () => {
 });
 
 
+describe("bounded policy request snapshots", () => {
+  it("denies requests exceeding string, aggregate byte, depth, and entry limits before delegation", async () => {
+    const evaluator = vi.fn(async () => ({
+      effect: "allow" as const,
+      reason: "must not be reached"
+    }));
+    const policy = new FailClosedPolicyEngine({ evaluate: evaluator });
+
+    const oversizedString = {
+      ...request,
+      context: { attributes: { value: "x".repeat(16_385) } }
+    };
+    const tooManyEntries = {
+      ...request,
+      context: { attributes: Object.fromEntries(
+        Array.from({ length: 1_001 }, (_, index) => [`key-${index}`, index])
+      ) }
+    };
+    const tooDeep: Record<string, unknown> = {};
+    let cursor = tooDeep;
+    for (let index = 0; index < 34; index += 1) {
+      const child: Record<string, unknown> = {};
+      cursor.child = child;
+      cursor = child;
+    }
+    const excessiveDepth = {
+      ...request,
+      context: { attributes: { nested: tooDeep } }
+    };
+    const excessiveAggregateBytes = {
+      ...request,
+      context: { attributes: Object.fromEntries(
+        Array.from({ length: 17 }, (_, index) => [`field-${index}`, "y".repeat(16_000)])
+      ) }
+    };
+
+    for (const invalid of [
+      oversizedString,
+      tooManyEntries,
+      excessiveDepth,
+      excessiveAggregateBytes
+    ]) {
+      await expect(policy.evaluate(invalid as PolicyRequest))
+        .resolves.toMatchObject({ effect: "deny" });
+    }
+    expect(evaluator).not.toHaveBeenCalled();
+  });
+});
+
 describe("policy request snapshot descriptor integrity", () => {
   it("denies requests containing non-enumerable data that structuredClone would omit", async () => {
     const attributes = { visible: "value" };
