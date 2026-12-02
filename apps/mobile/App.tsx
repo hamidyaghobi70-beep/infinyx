@@ -11,15 +11,9 @@ import {
 
 import type {
   CoreEngineServiceState,
-  DashboardSummaryResponse,
-  MeResponse,
 } from "./src/api/contracts";
 import { mockApi } from "./src/api/mockApi";
-
-type DashboardData = {
-  me: MeResponse;
-  summary: DashboardSummaryResponse;
-};
+import { loadDashboard, type DashboardData } from "./src/api/dashboardLoader";
 
 const serviceStateLabels: Record<CoreEngineServiceState, string> = {
   unknown: "Status unknown",
@@ -47,9 +41,9 @@ export default function App() {
     setData(null);
     setError(null);
 
-    Promise.all([mockApi.getMe(), mockApi.getDashboardSummary()])
-      .then(([me, summary]) => {
-        if (active) setData({ me, summary });
+    loadDashboard(mockApi)
+      .then((dashboard) => {
+        if (active) setData(dashboard);
       })
       .catch(() => {
         if (active) setError("Demo data could not be loaded.");
