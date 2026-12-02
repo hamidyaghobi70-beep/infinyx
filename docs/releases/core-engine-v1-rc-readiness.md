@@ -9,9 +9,10 @@ Scope: Core Engine v1 only. This checklist does not authorize merge, tag, public
 - Branch: `fix/coreengine-bounded-module-shutdown-verify-2026-12-02`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Current source and candidate SHA at this evidence snapshot: `2a114fec40e3037f8be45bd06a1f024253c61dfd`
-- Exact-head CI run: [46858848286](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46858848286)
-- Exact-head CI result: **success** — Ubuntu, Windows, macOS, and Dependency Security Audit all completed successfully on the exact SHA above.
+- Current source-code SHA: `2a114fec40e3037f8be45bd06a1f024253c61dfd`.
+- Current PR head after documentation updates: `14ccd01afa530183db0004b95010b4c1aeeda01d`.
+- Source-code CI run: [46858848286](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46858848286) — success on source SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd`.
+- Current PR-head CI run: [46859394222](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46859394222) — **success** on exact PR head `14ccd01afa530183db0004b95010b4c1aeeda01d`.
 - Each OS job passed type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests.
 - Independent review package: [core-engine-v1-independent-review-package.md](./core-engine-v1-independent-review-package.md)
 
@@ -31,9 +32,9 @@ These are repository test and CI observations, not an independent security certi
 
 ## Release gates — all must be resolved
 
-- [x] CI passed on candidate SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` (run `46858848286`).
-- [x] Cross-platform CI passed (Ubuntu, Windows, macOS) on the exact candidate SHA.
-- [x] Dependency Security Audit passed on the exact candidate SHA.
+- [x] Source-code CI passed on SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` (run `46858848286`); exact current PR-head CI passed on `14ccd01afa530183db0004b95010b4c1aeeda01d` (run `46859394222`).
+- [x] Cross-platform CI passed (Ubuntu, Windows, macOS) on both the source-code SHA and exact current PR head.
+- [x] Dependency Security Audit passed on both the source-code SHA and exact current PR head.
 - [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, and process termination.
 - [ ] Independent technical review completed and recorded.
 - [ ] Independent security review completed and recorded.
