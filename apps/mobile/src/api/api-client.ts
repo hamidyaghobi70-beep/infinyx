@@ -23,6 +23,8 @@ export interface ApiClientOptions {
   timeoutMs?: number;
 }
 
+const MAX_RESPONSE_BYTES = 64 * 1024;
+
 const RFC3339_UTC =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
@@ -38,7 +40,11 @@ function isValidBaseUrl(value: string): boolean {
       url.hostname === "127.0.0.1" ||
       url.hostname === "[::1]";
     const cleanOrigin =
-      url.pathname === "/" && url.search.length === 0 && url.hash.length === 0;
+      url.pathname === "/" &&
+      url.search.length === 0 &&
+      url.hash.length === 0 &&
+      url.username.length === 0 &&
+      url.password.length === 0;
     return (
       cleanOrigin &&
       (url.protocol === "https:" || (url.protocol === "http:" && isLoopback))
@@ -123,6 +129,7 @@ async function get<T>(
     const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
       method: "GET",
       redirect: "error",
+      cache: "no-store",
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${accessToken}`,
@@ -145,9 +152,23 @@ async function get<T>(
       return { ok: false, error: { kind: "server-error", status: response.status } };
     }
 
+    const contentType = response.headers.get("Content-Type") ?? "";
+    const contentLength = response.headers.get("Content-Length");
+    if (
+      !/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|\\s*$)/i.test(contentType) ||
+      (contentLength !== null &&
+        (!/^\\d+$/.test(contentLength) || Number(contentLength) > MAX_RESPONSE_BYTES))
+    ) {
+      return { ok: false, error: { kind: "invalid-response" } };
+    }
+
     let body: unknown;
     try {
-      body = await response.json();
+      const text = await response.text();
+      if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) {
+        return { ok: false, error: { kind: "invalid-response" } };
+      }
+      body = JSON.parse(text) as unknown;
     } catch {
       return { ok: false, error: { kind: "invalid-response" } };
     }
