@@ -7,7 +7,7 @@ Scope: Core Engine v1 Release Candidate only. This is not a request to approve t
 
 ## Review baseline
 
-- Exact source-code baseline for the F-01 remediation: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` (no source-code change after this baseline is recorded in the current PR head).
+- Exact source-code baseline for the F-01 remediation: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; the later source/test-fixture correction is in `7ae5a1348e4c469412246b1078a1d971045433b9`.
 - Current verified PR head at the start of this documentation refresh: `7ae5a1348e4c469412246b1078a1d971045433b9`.
 - Base branch: `integration/infinyx-core-runtime-v1` at `ef309b71d83a9de27df6202868ebf286f9b7288b`.
 - Latest verified exact-head CI run: [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) — Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded.
@@ -71,7 +71,7 @@ A blanket approval without file-level reasoning and evidence is not sufficient.
 
 ## Evidence snapshot
 
-At the start of this documentation refresh, PR head `7ae5a1348e4c469412246b1078a1d971045433b9` had exact-head run `46909983126` successfully complete for Ubuntu, Windows, macOS, and Dependency Security Audit. The source-code baseline for F-01 remains `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; the subsequent commits in this PR head are documentation-only. Reviewers must inspect the current source diff and exact run rather than relying solely on this summary.
+At the start of this documentation refresh, PR head `7ae5a1348e4c469412246b1078a1d971045433b9` had exact-head run `46909983126` successfully complete for Ubuntu, Windows, macOS, and Dependency Security Audit. The source-code baseline for F-01 remains `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; the later source/test-fixture correction is included in `7ae5a1348e4c469412246b1078a1d971045433b9`; subsequent commits up to the documented refresh are documentation-only. Reviewers must inspect the current source diff and exact run rather than relying solely on this summary.
 
 ## F-01 finding and remediation status
 
