@@ -217,8 +217,10 @@ describe("GuardedMemoryPort lifecycle revocation", () => {
     const monotonicNow = vi.spyOn(performance, "now").mockReturnValue(100);
     try {
       const firstDrain = revokeGuardedMemoryPort(guard, 150);
+      const firstDrainAssertion = expect(firstDrain)
+        .rejects.toThrow(/did not drain before the shutdown deadline/i);
       await vi.advanceTimersByTimeAsync(50);
-      await expect(firstDrain).rejects.toThrow(/did not drain before the shutdown deadline/i);
+      await firstDrainAssertion;
 
       expect(await codeOf(guard.read({ namespace: "n", key: "after-timeout" })))
         .toBe("MEMORY_CAPABILITY_REVOKED");
