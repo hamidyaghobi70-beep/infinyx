@@ -150,6 +150,7 @@ export class CoreEngine {
   private initializedModules: CoreModule[] = [];
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
   private readonly cleanupPhase = new Map<string, "stop" | "memory" | "complete">();
+  private readonly completedStopHooks = new Set<string>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
   private shutdownDeadlineAt: number | undefined;
@@ -551,13 +552,15 @@ export class CoreEngine {
       const context: CleanupExecutionContext = { engine: this, active: true };
       try {
         await this.cleanupContext.run(context, async () => {
-          if (module.stop) {
-            // Invoke the hook synchronously so concurrent cleanup callers observe
-            // the same in-flight operation before this method yields.
-            // The caller's deadline bounds its wait, not the underlying hook:
-            // keep cleanup registered until the hook actually settles so a retry
-            // cannot invoke stop twice.
-            await module.stop(this.createContext(module.id));
+          if (!this.completedStopHooks.has(module.id)) {
+            if (module.stop) {
+              // Invoke the hook synchronously so concurrent cleanup callers observe
+              // the same in-flight operation before this method yields.
+              // Record success separately from memory drain: a drain retry must
+              // never repeat an already completed module stop hook.
+              await module.stop(this.createContext(module.id));
+            }
+            this.completedStopHooks.add(module.id);
           }
         });
         this.cleanupPhase.set(module.id, "memory");
@@ -577,6 +580,7 @@ export class CoreEngine {
         this.moduleStates.set(module.id, preserveFailure ? "failed" : "stopped");
         // Release the capability only after its stop hook and admitted operations settle.
         this.moduleMemory.delete(module.id);
+        this.completedStopHooks.delete(module.id);
         // Successful hooks leave the retry queue. Failed hooks remain queued
         // for an explicit later stop() call; successful siblings never rerun.
         this.initializedModules = this.initializedModules.filter(
