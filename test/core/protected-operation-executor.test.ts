@@ -497,7 +497,8 @@ describe("ProtectedOperationExecutor", () => {
     let moduleStops = 0;
     const engine = new CoreEngine({
       policy: { evaluate: async () => allow },
-      protectedOperationShutdown: { drainDeadlineMs: 5 }
+      policyShutdownTimeoutMs: 1_000,
+      protectedOperationDrainTimeoutMs: 5
     });
     engine.register({
       id: "resource-owner",
@@ -537,7 +538,8 @@ describe("ProtectedOperationExecutor", () => {
         evaluate: () => new Promise((resolve) => { release = resolve; })
       },
       policyTimeoutMs: 5_000,
-      protectedOperationShutdown: { drainDeadlineMs: 5 }
+      policyShutdownTimeoutMs: 5,
+      protectedOperationDrainTimeoutMs: 1_000
     });
     engine.register({
       id: "policy-resource",
@@ -557,7 +559,7 @@ describe("ProtectedOperationExecutor", () => {
     );
     await Promise.resolve();
     await expect(engine.stop()).rejects.toMatchObject({
-      code: "POLICY_EVALUATION_DRAIN_TIMEOUT"
+      code: "POLICY_SHUTDOWN_TIMEOUT"
     });
     expect(moduleStops).toBe(0);
     release(allow);
