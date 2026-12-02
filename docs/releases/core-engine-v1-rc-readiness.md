@@ -11,7 +11,7 @@ Scope: Core Engine v1 only. This checklist does not authorize merge, tag, public
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
 - F-01 remediation source SHA: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; subsequent test-fixture correction is included in verified head `7ae5a1348e4c469412246b1078a1d971045433b9`.
 - Verified PR head before this documentation refresh: `7ae5a1348e4c469412246b1078a1d971045433b9`.
-- Exact-current-head CI run: [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) — Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded after macOS was rerun.
+- Exact-head CI run before this documentation refresh: [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) — all four jobs succeeded. The subsequent docs-refresh head is being revalidated in run [46910475615](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46910475615).
 - Ubuntu, Windows, and macOS completed type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests successfully.
 - Independent review package: [core-engine-v1-independent-review-package.md](./core-engine-v1-independent-review-package.md)
 
@@ -31,9 +31,10 @@ These are repository test and CI observations, not an independent security certi
 
 ## Release gates — all must be resolved
 
-- [x] Exact-current-PR-head CI completed successfully on `7ae5a1348e4c469412246b1078a1d971045433b9` across Ubuntu, Windows, macOS, and Dependency Security Audit in run `46909983126`.
+- [x] Previous verified PR head `7ae5a1348e4c469412246b1078a1d971045433b9` passed all four CI jobs in run `46909983126`.
+- [ ] Current docs-refresh PR head `345d0ecaee2e7cdd8a273f6a3fb2ab348936836c` must complete all four CI jobs in run `46910475615`.
 - [x] Cross-platform CI passed on the verified candidate SHA before this documentation refresh; F-01 source baseline is `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; a subsequent test-fixture correction is present in `7ae5a1348e4c469412246b1078a1d971045433b9`.
-- [x] Dependency Security Audit passed on exact current PR head in run `46894173064`.
+- [x] Dependency Security Audit passed on previous verified head in run `46909983126`; current docs-refresh head is being revalidated in run `46910475615`.
 - [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, process termination, and bounded policy input snapshots (F-01 remediation).
 - [ ] Independent technical review completed and recorded.
 - [ ] Independent security review completed and recorded.
@@ -64,7 +65,7 @@ These are repository test and CI observations, not an independent security certi
 - Haniyeh's report identified unbounded request traversal/copy in the in-process FailClosedPolicyEngine input path.
 - The current candidate routes policy request snapshots through `snapshotBoundedPolicyData()` and fails closed on snapshot rejection.
 - Regression tests cover string-size, aggregate-byte, depth, and container-entry limits and assert the policy evaluator is not invoked.
-- Exact-head CI run `46894173064` on PR head `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21`: Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded after the macOS job was rerun.
+- Historical exact-head CI run `46894173064` on PR head `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21` is superseded by run `46909983126` on `7ae5a1348e4c469412246b1078a1d971045433b9`.
 - Haniyeh re-review of SHA `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` has not yet been received. F-01 is pending independent re-review.
 
 
