@@ -9,12 +9,12 @@ Scope: Core Engine v1 only. This checklist does not authorize a merge, tag, publ
 - Branch: `fix/coreengine-bounded-module-shutdown-verify-2026-12-02`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Latest verified candidate head before this decision-record commit: `2a468f0b6d5895084bd62a6172a3231ed9702a1f`
-- Exact-head GitHub Actions run: [46851062308](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46851062308)
-- Exact-head CI result: all four jobs completed successfully (Dependency Security Audit, macOS, Ubuntu, Windows).
-- This checklist update will create a new candidate SHA and therefore requires another exact-head CI run.
+- Candidate SHA at this evidence snapshot: `13c02bc71bc60dff97331e4330474a9f48b91f0e`
+- Exact-head GitHub Actions run: [46851338741](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46851338741)
+- Exact-head CI snapshot: Dependency Security Audit, Ubuntu, and Windows passed; macOS was still queued at the time of inspection.
+- Previous implementation/test head `2a468f0b6d5895084bd62a6172a3231ed9702a1f` passed all four jobs in [run 46851062308](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46851062308). This previous run is not exact-head evidence for the current candidate.
 
-The baseline above is an evidence snapshot. Any subsequent commit changes the candidate SHA and requires fresh exact-head CI evidence.
+Any subsequent commit changes the candidate SHA and requires fresh exact-head CI evidence.
 
 ## Verified implementation and test evidence
 
@@ -22,17 +22,17 @@ The baseline above is an evidence snapshot. Any subsequent commit changes the ca
 - Guarded memory capabilities are revoked and admitted operations are drained before module cleanup is considered complete.
 - Retry behavior joins in-flight cleanup rather than invoking the module stop hook a second time.
 - Lifecycle regression tests cover stop requests during initialization and startup; the current contract rejects those requests with `INVALID_LIFECYCLE_TRANSITION` and requires the caller to retry after the transition completes.
+- Product owner explicitly accepted this reject-and-retry lifecycle contract for Core Engine v1 on 2026-12-02.
 - Process-isolated policy evaluator tests cover a non-cooperative evaluator, forced termination when SIGTERM is ignored, and waiting for process termination before reporting cleanup complete.
 - Process integration tests cover real SIGINT/SIGTERM handling, repeated signals, IPC shutdown, and fatal process events.
-- The exact-head CI run listed above passed all four required jobs.
 
 These statements describe repository tests and CI evidence, not an independent security certification or production deployment test.
 
 ## Release gates — all must be resolved
 
-- [x] Exact-head CI passed on the recorded candidate SHA.
-- [x] Cross-platform CI jobs passed (Ubuntu, Windows, macOS).
-- [x] Dependency Security Audit job passed.
+- [ ] Exact-head CI passed on the final recorded candidate SHA.
+- [ ] Cross-platform CI jobs passed (Ubuntu, Windows, macOS) on that exact SHA.
+- [ ] Dependency Security Audit passed on that exact SHA.
 - [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, and process termination.
 - [ ] Independent technical review completed and recorded.
 - [ ] Independent security review completed and recorded.
