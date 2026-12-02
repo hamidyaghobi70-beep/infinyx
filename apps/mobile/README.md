@@ -40,10 +40,9 @@ The current Mobile CI installs dependencies, runs TypeScript type checking, comp
 
 ## Next implementation gates
 
-1. Add loading/error/retry state tests for the mobile UI.
+1. Add native Android/iOS build verification and device compatibility coverage to CI.
 2. Review native OIDC Authorization Code + PKCE and platform-protected credential storage before implementing sign-in.
 3. Implement a real API adapter only after the server endpoints and security controls exist.
-4. Add native Android/iOS build verification and device compatibility coverage to CI.
-5. Keep mock mode clearly separated from release configuration.
+4. Keep mock mode clearly separated from release configuration.
 
 Never treat mock identity or mock service state as real account or Core Engine status.
