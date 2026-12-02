@@ -348,6 +348,7 @@ describe("CoreEngine", () => {
       delete: async () => undefined
     };
     let memory!: InstanceType<typeof GuardedMemoryPort>;
+    const stopHook = vi.fn();
     const engine = new CoreEngine({
       policyShutdownTimeoutMs: 250,
       protectedOperationDrainTimeoutMs: 250,
@@ -364,7 +365,8 @@ describe("CoreEngine", () => {
     engine.register({
       id: "memory-worker",
       version: "1.0.0",
-      initialize: (context) => { memory = context.memory as InstanceType<typeof GuardedMemoryPort>; }
+      initialize: (context) => { memory = context.memory as InstanceType<typeof GuardedMemoryPort>; },
+      stop: stopHook
     });
     await engine.initialize();
 
@@ -381,6 +383,7 @@ describe("CoreEngine", () => {
     await pendingRead;
     await engine.stop();
     expect(engine.state).toBe("stopped");
+    expect(stopHook).toHaveBeenCalledTimes(1);
   });
 
   it("does not authorize actions without an explicit policy", async () => {
