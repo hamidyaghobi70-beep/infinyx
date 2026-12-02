@@ -57,6 +57,61 @@ function snapshotCoreEngineOptions(value: unknown): CoreEngineOptions {
   }
 }
 
+function captureEventBusMethod(
+  target: unknown,
+  name: "subscribe" | "publish" | "publishIfSubscribed" | "hasSubscribers",
+  optional = false
+): ((...args: unknown[]) => unknown) | undefined {
+  try {
+    if ((typeof target !== "object" && typeof target !== "function") || target === null) {
+      throw new TypeError("Invalid event bus adapter.");
+    }
+    let current: object | null = target as object;
+    const visited = new Set<object>();
+    while (current !== null) {
+      if (visited.has(current) || visited.size >= 64) {
+        throw new TypeError("Invalid event bus adapter.");
+      }
+      visited.add(current);
+      const descriptor = Object.getOwnPropertyDescriptor(current, name);
+      if (descriptor) {
+        if (!Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+          throw new TypeError("Event bus methods must be data properties.");
+        }
+        if (descriptor.value === undefined && optional) return undefined;
+        if (typeof descriptor.value !== "function") {
+          throw new TypeError("Event bus method is not callable.");
+        }
+        const method = descriptor.value as (...args: unknown[]) => unknown;
+        return (...args: unknown[]) => Reflect.apply(method, target, args);
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+    }
+    if (optional) return undefined;
+    throw new TypeError("Required event bus method is missing.");
+  } catch {
+    throw new TypeError("CoreEngine event bus adapter could not be safely inspected.");
+  }
+}
+
+function snapshotEventBusPort(value: EventBusPort): EventBusPort {
+  const subscribe = captureEventBusMethod(value, "subscribe") as EventBusPort["subscribe"];
+  const publish = captureEventBusMethod(value, "publish") as EventBusPort["publish"];
+  const publishIfSubscribed = captureEventBusMethod(value, "publishIfSubscribed", true);
+  const hasSubscribers = captureEventBusMethod(value, "hasSubscribers", true);
+  const snapshot: EventBusPort = {
+    subscribe: (type, handler) => subscribe(type, handler),
+    publish: (type, payload) => publish(type, payload),
+    ...(publishIfSubscribed
+      ? { publishIfSubscribed: (type, payload) => Reflect.apply(publishIfSubscribed, value, [type, payload]) as Promise<boolean> }
+      : {}),
+    ...(hasSubscribers
+      ? { hasSubscribers: (type) => Reflect.apply(hasSubscribers, value, [type]) as boolean }
+      : {})
+  };
+  return Object.freeze(snapshot);
+}
+
 function assertTimerDelay(name: string, value: number | undefined): void {
   if (value === undefined) return;
   if (!Number.isSafeInteger(value) || value <= 0 || value > MAX_TIMER_DELAY_MS) {
@@ -108,7 +163,7 @@ export class CoreEngine {
     if (this.options.memory !== undefined && typeof this.options.memory !== "function") {
       throw new TypeError("CoreEngine memory factory must be callable.");
     }
-    this.events = this.options.events ?? new InMemoryEventBus();
+    this.events = snapshotEventBusPort(this.options.events ?? new InMemoryEventBus());
     this.policy = this.options.policy
       ? new FailClosedPolicyEngine(this.options.policy, this.options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
