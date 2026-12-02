@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - integration/infinyx-core-runtime-v1
+      - feat/mobile-api-security-foundation
     paths:
       - "apps/mobile/**"
       - ".github/workflows/mobile-ci.yml"
