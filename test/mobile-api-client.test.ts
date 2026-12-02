@@ -151,6 +151,51 @@ describe("mobile read-only API client", () => {
     });
   });
 
+  it("rejects malformed UTF-8 response bodies", async () => {
+    const malformedBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0xc3, 0x28]));
+        controller.close();
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(malformedBody, {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    })));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false,
+      error: { kind: "invalid-response" },
+    });
+  });
+
+  it("maps a timeout while reading the response stream to a network error", async () => {
+    vi.useFakeTimers();
+    let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const stalledBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller;
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      init?.signal?.addEventListener("abort", () => {
+        streamController?.error(new Error("aborted"));
+      }, { once: true });
+      return Promise.resolve(new Response(stalledBody, {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    }));
+
+    const request = getDashboardSummary({ ...options, timeoutMs: 10 });
+    await vi.advanceTimersByTimeAsync(10);
+
+    await expect(request).resolves.toEqual({
+      ok: false,
+      error: { kind: "network-error" },
+    });
+  });
+
   it("maps network failures without leaking fetch errors", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private network detail")));
 
