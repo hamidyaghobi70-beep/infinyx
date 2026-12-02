@@ -298,6 +298,44 @@ describe("CoreEngine", () => {
     expect(engine.state).toBe("stopped");
   });
 
+  it("marks shutdown unresolved when a module stop hook exceeds the shared deadline and retries without invoking it twice", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
+    let release!: () => void;
+    let signalStarted!: () => void;
+    const started = new Promise<void>((resolve) => { signalStarted = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+
+    engine.register({
+      id: "slow-cleanup",
+      version: "1.0.0",
+      stop: async () => {
+        stopCalls += 1;
+        signalStarted();
+        await gate;
+      }
+    });
+
+    await engine.initialize();
+    const stopping = engine.stop();
+    await started;
+
+    await expect(stopping).rejects.toMatchObject({ code: "MODULE_STOP_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await engine.stop();
+
+    expect(stopCalls).toBe(1);
+    expect(engine.getModuleStates().get("slow-cleanup")).toBe("stopped");
+    expect(engine.state).toBe("stopped");
+  });
+
   it("does not authorize actions without an explicit policy", async () => {
     const engine = new CoreEngine();
     const decision = await engine.policy.evaluate({
