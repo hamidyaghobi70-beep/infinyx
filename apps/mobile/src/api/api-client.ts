@@ -37,7 +37,12 @@ function isValidBaseUrl(value: string): boolean {
       url.hostname === "localhost" ||
       url.hostname === "127.0.0.1" ||
       url.hostname === "[::1]";
-    return url.protocol === "https:" || (url.protocol === "http:" && isLoopback);
+    const cleanOrigin =
+      url.pathname === "/" && url.search.length === 0 && url.hash.length === 0;
+    return (
+      cleanOrigin &&
+      (url.protocol === "https:" || (url.protocol === "http:" && isLoopback))
+    );
   } catch {
     return false;
   }
@@ -102,7 +107,8 @@ async function get<T>(
   if (
     !isValidBaseUrl(baseUrl) ||
     typeof accessToken !== "string" ||
-    accessToken.trim().length === 0 ||
+    accessToken.length === 0 ||
+    accessToken !== accessToken.trim() ||
     !Number.isFinite(timeoutMs) ||
     timeoutMs < 1 ||
     timeoutMs > 60_000
@@ -116,6 +122,7 @@ async function get<T>(
   try {
     const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
       method: "GET",
+      redirect: "error",
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${accessToken}`,
