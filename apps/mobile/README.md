@@ -27,6 +27,7 @@ From this directory:
 ```sh
 npm install
 npm run typecheck
+npm run test:runtime
 npm start
 ```
 
@@ -34,11 +35,11 @@ Use the Expo development server to open the app in an Android or iOS simulator/d
 
 ## Validation scope
 
-The current Mobile CI installs dependencies, runs TypeScript type checking (including compile-time API contract fixtures), and exports the JavaScript bundle for Android and iOS. It does not compile native projects, sign binaries, install on simulators/devices, or verify a live server connection. The workflow currently uses `npm install`; a committed lockfile and reproducible `npm ci` workflow remain follow-up work.
+The current Mobile CI installs dependencies, runs TypeScript type checking, compiles the API contract modules into an isolated test directory, runs Node.js runtime tests for contract guards and the mock adapter, and exports the JavaScript bundle for Android and iOS. These checks do not compile native projects, sign binaries, install on simulators/devices, or verify a live server connection. The workflow currently uses `npm install`; a committed lockfile and reproducible `npm ci` workflow remain follow-up work.
 
 ## Next implementation gates
 
-1. Add runtime contract and loading/error/retry state tests.
+1. Add loading/error/retry state tests for the mobile UI.
 2. Review native OIDC Authorization Code + PKCE and platform-protected credential storage before implementing sign-in.
 3. Implement a real API adapter only after the server endpoints and security controls exist.
 4. Add native Android/iOS build verification and device compatibility coverage to CI.
