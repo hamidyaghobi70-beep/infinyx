@@ -24,6 +24,10 @@ The branch now contains:
 - `app/index.tsx`: read-only dashboard preview with explicitly labelled mock data and a local retry interaction.
 - `src/api/contracts.ts`: typed v1 dashboard response and view-state contracts.
 - `src/api/api-client.ts`: read-only `GET` client for the two proposed v1 endpoints, with HTTPS/loopback-only origin validation (rejecting URL user-info), redirect rejection, `no-store` requests, bounded request timeout, bearer-token header handling, JSON content-type and 64 KiB response-size checks, schema validation, and typed failure outcomes. It does not acquire, refresh, or persist tokens.
+
+### Runtime compatibility gate — unresolved
+
+The bounded response reader requires `Response.body.getReader()`, `ReadableStream`, and a fatal UTF-8 `TextDecoder`. These capabilities have not been verified in the target React Native / Expo runtime because the generated Expo project and native builds do not yet exist. The client intentionally fails closed when a readable response stream is unavailable; it must not fall back to unbounded `response.text()`. Before enabling live API use, verify these APIs on both Android and iOS. If either platform lacks support, select and review a compatible bounded-stream implementation or a vetted polyfill, then add platform-specific tests. This is a release blocker, not a validated compatibility claim.
 - `src/dashboard/dashboard-state.ts`: exhaustive mapping from API outcomes to UI states.
 
 These files are an initial source prototype, not yet a complete runnable Expo project. The generated Expo package manifest, lockfile, app configuration, TypeScript configuration, tests, and CI workflows have not been committed. No Android or iOS build has been run.
