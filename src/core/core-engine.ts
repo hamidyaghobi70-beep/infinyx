@@ -514,12 +514,14 @@ export class CoreEngine {
         cleanup,
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
+            // A stop hook that settled has advanced cleanup into the memory phase;
+            // let the memory capability report its own deadline outcome.
+            if (this.cleanupPhase.get(moduleId) !== "stop") return;
             reject(new CoreError(
               "MODULE_STOP_TIMEOUT",
               "A module stop hook did not settle before the shared shutdown deadline."
             ));
-          // Allow the cleanup operation to surface its phase-specific timeout first.
-          }, Math.max(0, deadlineAt - performance.now()) + 1);
+          }, Math.max(0, deadlineAt - performance.now()));
         })
       ]);
     } finally {
