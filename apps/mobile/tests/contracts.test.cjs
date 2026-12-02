@@ -8,6 +8,7 @@ const {
   isMeResponse,
 } = require("../.test-build/api/contracts.js");
 const { mockApi } = require("../.test-build/api/mockApi.js");
+const { loadDashboard } = require("../.test-build/api/dashboardLoader.js");
 
 test("accepts only documented Core Engine service states", () => {
   for (const state of ["unknown", "starting", "operational", "degraded", "unavailable"]) {
@@ -92,4 +93,21 @@ test("mock adapter returns valid local-only contract fixtures", async () => {
   assert.equal(isMeResponse(identity), true);
   assert.equal(isDashboardSummaryResponse(dashboard), true);
   assert.equal(dashboard.service.state, "unknown");
+});
+
+
+test("dashboard loader returns both resources from the API adapter", async () => {
+  const dashboard = await loadDashboard(mockApi);
+  assert.equal(dashboard.me.id, "mock-user");
+  assert.equal(dashboard.summary.service.state, "unknown");
+});
+
+test("dashboard loader rejects partial results when either resource fails", async () => {
+  const failingApi = {
+    getMe: async () => ({ id: "user-1" }),
+    getDashboardSummary: async () => {
+      throw new Error("simulated service failure");
+    },
+  };
+  await assert.rejects(loadDashboard(failingApi), /simulated service failure/);
 });
