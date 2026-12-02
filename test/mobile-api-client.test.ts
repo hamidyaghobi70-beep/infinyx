@@ -151,6 +151,41 @@ describe("mobile read-only API client", () => {
     });
   });
 
+  it("accepts a valid response at the exact 64 KiB boundary", async () => {
+    const payload: Record<string, unknown> = {
+      data: {
+        core_engine: {
+          state: "unknown",
+          observed_at: "2026-12-02T00:00:00Z",
+        },
+      },
+      request_id: "req-boundary",
+      padding: "",
+    };
+    const emptyPaddingBody = JSON.stringify(payload);
+    payload.padding = "x".repeat(64 * 1024 - emptyPaddingBody.length);
+    const body = JSON.stringify(payload);
+    expect(new TextEncoder().encode(body).byteLength).toBe(64 * 1024);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    })));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: true,
+      value: {
+        data: {
+          core_engine: {
+            state: "unknown",
+            observed_at: "2026-12-02T00:00:00Z",
+          },
+        },
+        request_id: "req-boundary",
+      },
+    });
+  });
+
   it("rejects malformed UTF-8 response bodies", async () => {
     const malformedBody = new ReadableStream<Uint8Array>({
       start(controller) {
