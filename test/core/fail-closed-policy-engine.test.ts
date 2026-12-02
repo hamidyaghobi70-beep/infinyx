@@ -77,6 +77,14 @@ describe("FailClosedPolicyEngine", () => {
     await expect(asynchronous.evaluate(request)).resolves.toMatchObject({ effect: "deny" });
   });
 
+  it("honors a future monotonic deadline supplied by the caller", async () => {
+    const evaluator = vi.fn(async () => ({ effect: "allow" as const, reason: "within deadline" }));
+    const policy = new FailClosedPolicyEngine({ evaluate: evaluator });
+    await expect(policy.evaluate(request, { deadlineAt: performance.now() + 10_000 }))
+      .resolves.toEqual({ effect: "allow", reason: "within deadline" });
+    expect(evaluator).toHaveBeenCalledTimes(1);
+  });
+
   it("denies when an evaluator does not complete before the configured timeout", async () => {
     vi.useFakeTimers();
     const policy = new FailClosedPolicyEngine({
