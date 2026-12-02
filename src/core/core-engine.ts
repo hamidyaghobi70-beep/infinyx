@@ -545,7 +545,12 @@ export class CoreEngine {
       const context: CleanupExecutionContext = { engine: this, active: true };
       try {
         await this.cleanupContext.run(context, async () => {
-          await module.stop?.(this.createContext(module.id));
+          if (module.stop) {
+            const stopHook = Promise.resolve().then(() =>
+              module.stop?.(this.createContext(module.id))
+            );
+            await this.waitForCleanupWithinDeadline(stopHook, deadlineAt);
+          }
         });
         const memory = this.moduleMemory.get(module.id);
         if (memory) {
@@ -592,7 +597,10 @@ export class CoreEngine {
         }
       }
     );
-    await this.waitForCleanupWithinDeadline(cleanup, deadlineAt);
+    // Stop hooks have their own bounded wait above, and memory revocation
+    // reports its phase-specific drain timeout. Do not race either phase with
+    // a generic cleanup timer that can misclassify the failure.
+    await cleanup;
   }
 
   private assertState(expected: CoreLifecycleState, operation: string): void {
