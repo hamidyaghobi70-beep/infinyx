@@ -366,7 +366,7 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
       reason: "must not execute"
     }));
     const policy = new FailClosedPolicyEngine({ evaluate: evaluator });
-    await expect(policy.evaluate(request, { deadlineAt: Date.now() - 1 }))
+    await expect(policy.evaluate(request, { deadlineAt: performance.now() - 1 }))
       .resolves.toMatchObject({ effect: "deny" });
     expect(evaluator).not.toHaveBeenCalled();
   });
