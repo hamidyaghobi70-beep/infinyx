@@ -100,3 +100,13 @@ This section supersedes earlier candidate-head and CI statements in this checkli
 - This verifies the stated SHA only. The documentation commits now being made require fresh CI on the resulting final PR head.
 - Independent Haniyeh and DeepSeek reviews, Shutdown Timeout Contract v6.2 disposition, lifecycle/rollback concurrency review, release documentation, and explicit Founder approval remain outstanding.
 - PR #128 remains Draft and unmerged. No merge, tag, publication, deployment, or release is authorized.
+
+
+## Current-head reconciliation — 2026-12-02
+
+- The live PR #128 head at the start of this refresh is `2127269becf4e447837821605c513122b894d658`; older candidate-head and CI references above are historical.
+- Workflow run [46913118863](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46913118863) was queued on that exact pre-refresh SHA when checked; it was not yet completed successfully.
+- The latest completed successful CI run recorded before this check is [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) on SHA `7ae5a1348e4c469412246b1078a1d971045433b9`. It does not validate subsequent commits.
+- This documentation update creates a new commit, so a fresh exact-head CI run is required for the resulting PR head.
+- Independent Haniyeh and DeepSeek reviews, Shutdown Timeout Contract v6.2 disposition, lifecycle/rollback concurrency review, release documentation, and explicit Founder approval remain outstanding.
+- PR #128 remains Draft and unmerged. No merge, tag, publication, deployment, or release is authorized.
