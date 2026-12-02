@@ -121,3 +121,13 @@ This section supersedes earlier statements that the latest documentation-refresh
 - This is CI evidence only; it is not independent reviewer approval, production readiness, or release authorization.
 - Haniyeh and DeepSeek reports remain outstanding. Shutdown Timeout Contract v6.2, lifecycle/rollback concurrency review, release documentation, and explicit Founder approval remain open.
 - This documentation update itself creates a new commit; verify a fresh CI run against the resulting exact PR head. Keep PR Draft and unmerged.
+
+
+## Current-head reconciliation — 2026-12-02
+
+- The live PR #128 head at the start of this refresh is `2127269becf4e447837821605c513122b894d658`; older head references above are historical snapshots and must not be treated as current.
+- Workflow run [46913118863](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46913118863) was queued for that exact pre-refresh head when checked. It is not yet a successful completed CI result.
+- The latest fully completed successful run recorded before this check is [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) on SHA `7ae5a1348e4c469412246b1078a1d971045433b9`; it does not validate later commits.
+- This documentation reconciliation itself creates a new commit. A fresh run must complete successfully on the resulting exact PR head before that head can be treated as CI-verified.
+- Haniyeh and DeepSeek independent reports remain outstanding; no approval is claimed. Shutdown Timeout Contract v6.2 HOLD, lifecycle/rollback review, release documentation, and explicit Founder approval remain open.
+- Keep PR Draft and unmerged. No merge, tag, publication, deployment, or release is authorized.
