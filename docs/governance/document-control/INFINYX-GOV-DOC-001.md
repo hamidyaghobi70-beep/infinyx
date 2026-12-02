@@ -94,6 +94,6 @@ This policy is proposed on a dedicated branch and is not yet active. Before adop
 - approve this policy;
 - nominate a document custodian and backup custodian;
 - approve the backup destination, retention schedule, and restore-test cadence;
-- authorize implementation of a CI registry validator.
+- review and approve the CI registry validator implementation included with this proposed policy.
 
 Until then, this policy is a proposed preventive control and MUST NOT be represented as already enforced.
