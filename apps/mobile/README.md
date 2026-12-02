@@ -1,6 +1,6 @@
 # INFINYX Mobile — React Native validation spike
 
-**Status:** Scaffold plan only; no native build has been run or verified.  
+**Status:** Initial mock dashboard source added; Expo project initialization and native builds remain unverified.  
 **Platforms:** Android and iOS are both required.  
 **Framework candidate:** React Native + TypeScript using Expo's default template.
 
@@ -16,6 +16,16 @@ Official setup references:
 - https://docs.expo.dev/more/create-expo/
 - https://docs.expo.dev/guides/typescript/
 - https://docs.expo.dev/get-started/set-up-your-environment/
+
+## Current source prototype
+
+The branch now contains:
+- `app/_layout.tsx`: minimal Expo Router root layout.
+- `app/index.tsx`: read-only dashboard preview with explicitly labelled mock data and a local retry interaction.
+- `src/api/contracts.ts`: typed v1 dashboard response and view-state contracts.
+- `src/dashboard/dashboard-state.ts`: exhaustive mapping from API outcomes to UI states.
+
+These files are an initial source prototype, not yet a complete runnable Expo project. The generated Expo package manifest, lockfile, app configuration, TypeScript configuration, tests, and CI workflows have not been committed. No Android or iOS build has been run.
 
 ## Initialize
 
