@@ -11,23 +11,25 @@ const MOCK_DASHBOARD: DashboardViewState = toDashboardViewState({
 });
 
 function stateLabel(state: DashboardViewState): string {
-  if (state.kind !== "ready") {
-    const labels: Record<Exclude<DashboardViewState, { kind: "ready" } | { kind: "loading" }, string> = {
-      empty: "No dashboard data",
-      unauthorized: "Sign-in required",
-      "server-error": "Service error",
-      offline: "You appear to be offline",
-    };
-    return state.kind === "loading" ? "Loading…" : labels[state.kind];
+  switch (state.kind) {
+    case "loading":
+      return "Loading…";
+    case "empty":
+      return "No dashboard data";
+    case "unauthorized":
+      return "Sign-in required";
+    case "server-error":
+      return "Service error";
+    case "offline":
+      return "You appear to be offline";
+    case "ready":
+      return {
+        ready: "Ready",
+        degraded: "Degraded",
+        unavailable: "Unavailable",
+        unknown: "Unknown",
+      }[state.serviceState];
   }
-
-  const labels = {
-    ready: "Ready",
-    degraded: "Degraded",
-    unavailable: "Unavailable",
-    unknown: "Unknown",
-  } satisfies Record<"ready" | "degraded" | "unavailable" | "unknown", string>;
-  return labels[state.serviceState];
 }
 
 export default function DashboardScreen() {
