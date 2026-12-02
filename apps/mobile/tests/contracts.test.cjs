@@ -58,6 +58,28 @@ test("validates dashboard state, strict UTC timestamp, and response shape", () =
     }),
     false,
   );
+  for (const updatedAt of [
+    "2026-02-30T00:00:00Z",
+    "2025-02-29T00:00:00Z",
+    "2026-13-01T00:00:00Z",
+    "2026-12-02T24:00:00Z",
+    "2026-12-02T00:60:00Z",
+    "2026-12-02T00:00:60Z",
+  ]) {
+    assert.equal(
+      isDashboardSummaryResponse({
+        service: { state: "unknown", updatedAt },
+      }),
+      false,
+      `expected invalid timestamp to be rejected: ${updatedAt}`,
+    );
+  }
+  assert.equal(
+    isDashboardSummaryResponse({
+      service: { state: "unknown", updatedAt: "2024-02-29T23:59:59.123Z" },
+    }),
+    true,
+  );
 });
 
 test("validates the stable API error envelope and rejects extra fields", () => {
