@@ -553,3 +553,39 @@ describe("CoreEngine options trust boundary", () => {
     expect(engine.state).toBe("stopped");
   });
 });
+
+describe("CoreEngine event adapter trust boundary", () => {
+  it("rejects event adapter accessors without invoking getters", () => {
+    let getterCalls = 0;
+    const adapter = {
+      publish: async () => undefined
+    };
+    Object.defineProperty(adapter, "subscribe", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return () => () => undefined;
+      }
+    });
+    expect(() => new CoreEngine({ events: adapter as never })).toThrow(
+      "CoreEngine event bus adapter could not be safely inspected."
+    );
+    expect(getterCalls).toBe(0);
+  });
+
+  it("captures adapter methods so later property replacement cannot change the capability", async () => {
+    let originalCalls = 0;
+    const adapter = {
+      subscribe: (_type: string, _handler: (payload: unknown) => void) => () => undefined,
+      publish: async () => {
+        originalCalls += 1;
+      }
+    };
+    const engine = new CoreEngine({ events: adapter });
+    adapter.publish = async () => {
+      throw new Error("replacement must not be invoked");
+    };
+    await engine.events.publish("safe.event", {});
+    expect(originalCalls).toBe(1);
+  });
+});
