@@ -18,14 +18,15 @@ test("accepts only documented Core Engine service states", () => {
   }
 });
 
-test("validates identity responses and rejects malformed identities", () => {
+test("validates identity responses and rejects malformed or expanded identities", () => {
   assert.equal(isMeResponse({ id: "user-1", displayName: "Demo", email: null }), true);
   assert.equal(isMeResponse({ id: "" }), false);
   assert.equal(isMeResponse(null), false);
   assert.equal(isMeResponse({ id: "user-1", email: 42 }), false);
+  assert.equal(isMeResponse({ id: "user-1", roles: ["admin"] }), false);
 });
 
-test("validates dashboard state and timestamp", () => {
+test("validates dashboard state, strict UTC timestamp, and response shape", () => {
   assert.equal(
     isDashboardSummaryResponse({
       service: { state: "unknown", updatedAt: "2026-12-02T00:00:00.000Z" },
@@ -39,12 +40,26 @@ test("validates dashboard state and timestamp", () => {
     false,
   );
   assert.equal(
-    isDashboardSummaryResponse({ service: { state: "unknown", updatedAt: "not-a-date" } }),
+    isDashboardSummaryResponse({
+      service: { state: "unknown", updatedAt: "2026-12-02T00:00:00.000Z", host: "internal" },
+    }),
+    false,
+  );
+  assert.equal(
+    isDashboardSummaryResponse({
+      service: { state: "unknown", updatedAt: "2026-12-02T00:00:00" },
+    }),
+    false,
+  );
+  assert.equal(
+    isDashboardSummaryResponse({
+      service: { state: "unknown", updatedAt: "not-a-date" },
+    }),
     false,
   );
 });
 
-test("validates the stable API error envelope", () => {
+test("validates the stable API error envelope and rejects extra fields", () => {
   assert.equal(
     isApiErrorResponse({
       error: {
@@ -58,6 +73,12 @@ test("validates the stable API error envelope", () => {
   assert.equal(
     isApiErrorResponse({
       error: { code: "UNAUTHORIZED", message: "No", requestId: "req-2" },
+    }),
+    false,
+  );
+  assert.equal(
+    isApiErrorResponse({
+      error: { code: "FORBIDDEN", message: "No", requestId: "req-3", debug: "secret" },
     }),
     false,
   );
