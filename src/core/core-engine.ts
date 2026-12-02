@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { GuardedMemoryPort } from "./guarded-memory-port.js";
+import { GuardedMemoryPort, revokeGuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
   CoreLifecycleState,
   CoreModule,
@@ -312,7 +312,11 @@ export class CoreEngine {
       typeof error === "object" && error !== null &&
       "code" in error && error.code === "MODULE_STOP_TIMEOUT"
     );
-    const moduleDrainUnresolved = moduleStopTimedOut || errors.some((error) =>
+    const moduleMemoryTimedOut = errors.some((error) =>
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "MODULE_MEMORY_DRAIN_TIMEOUT"
+    );
+    const moduleDrainUnresolved = moduleStopTimedOut || moduleMemoryTimedOut || errors.some((error) =>
       typeof error === "object" && error !== null &&
       "code" in error && error.code === "AGENT_SHUTDOWN_TIMEOUT"
     );
@@ -320,10 +324,13 @@ export class CoreEngine {
 
     if (errors.length) {
       throw new CoreError(
-        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" : "MODULE_STOP_FAILED",
+        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" :
+          moduleMemoryTimedOut ? "MODULE_MEMORY_DRAIN_TIMEOUT" : "MODULE_STOP_FAILED",
         moduleStopTimedOut
           ? "One or more module stop hooks did not settle before the shared shutdown deadline."
-          : "One or more modules failed to stop.",
+          : moduleMemoryTimedOut
+            ? "One or more module memory capabilities did not drain before the shared shutdown deadline."
+            : "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
     }
@@ -344,14 +351,22 @@ export class CoreEngine {
     let memory = this.moduleMemory.get(moduleId);
     if (!memory) {
       const candidate = this.options.memory(moduleId);
-      if (!(candidate instanceof GuardedMemoryPort) || candidate.scopeModuleId !== moduleId) {
+      if (!(candidate instanceof GuardedMemoryPort)) {
         throw new CoreError(
           "INVALID_MEMORY_CAPABILITY",
           "Core Engine requires a GuardedMemoryPort bound to the receiving module."
         );
       }
+      // Retain a rejected capability so rollback can revoke and drain it.
       memory = candidate;
       this.moduleMemory.set(moduleId, memory);
+      if (candidate.scopeModuleId !== moduleId) {
+        void revokeGuardedMemoryPort(candidate).catch(() => undefined);
+        throw new CoreError(
+          "INVALID_MEMORY_CAPABILITY",
+          "Core Engine requires a GuardedMemoryPort bound to the receiving module."
+        );
+      }
     }
     return Object.freeze({ ...base, memory });
   }
@@ -435,7 +450,21 @@ export class CoreEngine {
         await this.cleanupContext.run(context, async () => {
           await module.stop?.(this.createContext(module.id));
         });
+        const memory = this.moduleMemory.get(module.id);
+        if (memory) {
+          try {
+            await revokeGuardedMemoryPort(memory, deadlineAt);
+          } catch (cause) {
+            throw new CoreError(
+              "MODULE_MEMORY_DRAIN_TIMEOUT",
+              "Module memory operations did not drain before the shutdown deadline.",
+              { cause }
+            );
+          }
+        }
         this.moduleStates.set(module.id, preserveFailure ? "failed" : "stopped");
+        // Release the capability only after its stop hook and admitted operations settle.
+        this.moduleMemory.delete(module.id);
         // Successful hooks leave the retry queue. Failed hooks remain queued
         // for an explicit later stop() call; successful siblings never rerun.
         this.initializedModules = this.initializedModules.filter(
