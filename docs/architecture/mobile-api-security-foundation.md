@@ -94,6 +94,23 @@ Before approval, record:
 
 The decision record must include evidence for each criterion, operational ownership, known trade-offs, and explicit approval before provider-specific implementation begins. Do not create a provider account, configure production identity, or invent credentials as part of this proposal.
 
+
+### No-hosting-yet development plan
+
+The project currently has no server or hosting account allocated for this work. Therefore, do not assume that a hosted identity provider can be integrated with a reachable Core Engine API today.
+
+Proceed in cost-free local development stages:
+1. Keep the API contract and authentication adapter provider-neutral.
+2. Implement and test API handlers locally, bound to loopback during development; do not expose the development server to the public internet.
+3. Use a clearly isolated test identity adapter or deterministic test principals only in automated tests. It must be impossible to enable this adapter in production builds or production configuration.
+4. Build Android and iOS clients against a local mock API/contract fixture, so navigation, dashboard states, error handling, and API serialization can be developed before hosting exists.
+5. Keep real OIDC sign-in and end-to-end remote connectivity behind a configuration boundary until a provider and reachable HTTPS environment are approved.
+6. Reassess hosting only when a release-candidate integration environment is needed. Compare free allowances, resource limits, sleep/idle behavior, data persistence, region, TLS/custom-domain requirements, backup/export, and overage billing before selecting anything.
+
+A free hosting allowance is not a production availability commitment. Do not put real user data, production credentials, or sensitive Core Engine workloads on an unreviewed free-tier service. Do not claim end-to-end mobile-to-server functionality until both native clients have been tested against a reachable secured release-candidate API.
+
+No hosting provider, cloud account, paid plan, public endpoint, or deployment is selected or authorized by this plan.
+
 ## 5. Transport and abuse controls
 
 Before any public exposure:
