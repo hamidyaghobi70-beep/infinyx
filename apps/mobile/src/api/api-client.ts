@@ -102,6 +102,34 @@ function parseCurrentUser(value: unknown): CurrentUserResponse | null {
   };
 }
 
+async function readBoundedResponseText(response: Response): Promise<string | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let totalBytes = 0;
+  let text = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function get<T>(
   options: ApiClientOptions,
   path: string,
@@ -162,12 +190,13 @@ async function get<T>(
       return { ok: false, error: { kind: "invalid-response" } };
     }
 
+    const text = await readBoundedResponseText(response);
+    if (text === null) {
+      return { ok: false, error: { kind: "invalid-response" } };
+    }
+
     let body: unknown;
     try {
-      const text = await response.text();
-      if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) {
-        return { ok: false, error: { kind: "invalid-response" } };
-      }
       body = JSON.parse(text) as unknown;
     } catch {
       return { ok: false, error: { kind: "invalid-response" } };
