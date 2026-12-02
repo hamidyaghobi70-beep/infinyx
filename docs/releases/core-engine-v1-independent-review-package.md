@@ -1,18 +1,18 @@
 # Independent Review Package — Core Engine v1 RC
 
-Status: **REVIEW REQUEST PACKAGE — NOT AN APPROVAL**
-Pull request: [#128](https://github.com/hamidyaghobi70-beep/infinyx/pull/128) (Draft)
-Reviewers requested by product owner: **Haniyeh** and **DeepSeek** (AI reviewers).
+Status: **REVIEW REQUEST PACKAGE — NOT AN APPROVAL**  
+Pull request: [#128](https://github.com/hamidyaghobi70-beep/infinyx/pull/128) (Draft)  
+Reviewers requested by product owner: **Haniyeh** and **DeepSeek** (AI reviewers).  
 Scope: Core Engine v1 Release Candidate only. This is not a request to approve the full INFINYX platform v1.
 
 ## Review baseline
 
-- Code baseline SHA: `a26d054a444ea4dafcc7b927e724b8aec496dd38`
+- Exact source-code and candidate baseline: `2a114fec40e3037f8be45bd06a1f024253c61dfd`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Exact-code-baseline CI run: [46854066394](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46854066394)
-- Observed CI result: Ubuntu, Windows, macOS, and Dependency Security Audit all completed successfully.
-- This package is documentation only. If any source code changes after the stated code baseline, reviewers must rebase their assessment on the new exact code SHA and its CI run.
+- Exact-head CI run: [46858848286](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46858848286)
+- Observed CI result: Ubuntu, Windows, macOS, and Dependency Security Audit all completed successfully on this exact SHA.
+- This package is documentation only. If any source code changes after the stated code baseline, reviewers must rebase their assessment on the new exact code SHA and its CI run. Documentation changes also require a new exact-head CI run for the final candidate snapshot.
 
 No review has been submitted by either named AI reviewer through GitHub as of preparation of this package. This document does not claim that either reviewer has read or approved the code.
 
@@ -72,7 +72,7 @@ A blanket approval without file-level reasoning and evidence is not sufficient.
 
 ## Evidence snapshot
 
-The exact-code-baseline CI run 46854066394 completed successfully across Ubuntu, Windows, macOS, and Dependency Security Audit. Reviewers should independently inspect the run details and source diff rather than relying solely on this summary.
+The exact-head CI run 46858848286 completed successfully on SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` across Ubuntu, Windows, macOS, and Dependency Security Audit. Reviewers should independently inspect the run details and source diff rather than relying solely on this summary.
 
 GitHub PR review metadata showed zero submitted reviews and zero review threads at the time this package was prepared. Haniyeh and DeepSeek are named by the product owner as AI reviewers; no GitHub usernames, external review submissions, or completed reports are assumed.
 
