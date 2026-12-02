@@ -76,3 +76,17 @@ These are repository test and CI observations, not an independent security certi
 - Windows success includes the R08 fake-server fixture correction (`close()` and `closeAllConnections()`).
 - The CI evidence is not native mobile validation, independent security approval, production readiness, or release authorization.
 - Updating this document creates a new commit; rerun CI against the resulting PR head before designating a final candidate.
+
+
+## Authoritative exact-head evidence update — 2026-12-02
+
+This section supersedes earlier candidate-head and CI statements in this checklist.
+
+- Exact PR head verified: `692c28b63c73b89904919a17ffb1c9b26be8d84e`.
+- Exact-head GitHub Actions run: [46910854047](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46910854047) — all four jobs completed successfully: Ubuntu, Windows, macOS, and Dependency Security Audit.
+- Ubuntu, Windows, and macOS each completed install, type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests successfully.
+- Dependency Security Audit completed successfully.
+- This verifies the exact PR head above only. Any later commit creates a new candidate SHA and requires fresh exact-head CI evidence.
+- Independent Haniyeh and DeepSeek reviews remain outstanding; GitHub review metadata currently shows no submitted reviews or inline review threads.
+- Shutdown Timeout Contract v6.2 HOLD, final rollback/concurrency review, release documentation, and explicit Founder approval for the final candidate SHA remain open.
+- PR #128 remains Draft and unmerged. No merge, tag, publication, deployment, or release is authorized.
