@@ -193,7 +193,9 @@ async function get<T>(
 
     const text = await readBoundedResponseText(response);
     if (text === null) {
-      return { ok: false, error: { kind: "invalid-response" } };
+      return controller.signal.aborted
+        ? { ok: false, error: { kind: "network-error" } }
+        : { ok: false, error: { kind: "invalid-response" } };
     }
 
     let body: unknown;
