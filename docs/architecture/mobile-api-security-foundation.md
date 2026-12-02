@@ -58,7 +58,22 @@ Requirements:
 - Enforce authorization on the server for every protected operation. Client-side checks are only UX and never security boundaries.
 - Fail closed when identity validation or authorization cannot be completed.
 
-The identity provider, account recovery policy, MFA requirements, and exact token/session lifetimes remain open product/security decisions. Do not select a provider or invent credentials as part of implementation.
+### Identity-provider decision gate
+
+**No identity provider has been selected or approved.** Keep the application and API integration provider-neutral until a documented comparison and explicit decision are complete. Keycloak, Auth0, and Supabase Auth may be evaluated as candidates; this list is not a selection or endorsement.
+
+Evaluate each candidate against the same criteria:
+- Standards support: OIDC discovery, Authorization Code + PKCE for native apps, JWKS/key rotation, audience and issuer validation.
+- Session security: short-lived access tokens, refresh-token rotation/reuse detection, revocation, logout, and account disablement behavior.
+- Account protection: MFA options, recovery flows, abuse protections, and administrative controls.
+- Operational fit: hosting/maintenance responsibility, availability, backups, upgrades, monitoring, and incident response.
+- Commercial fit: expected user scale, pricing model, usage limits, and cost predictability.
+- Portability: standards-based integration, export/migration options, and the effort required to change providers.
+- Developer fit: Android/iOS SDK quality, test environments, documentation, and server-side validation support.
+
+The decision record must include evidence for each criterion, operational ownership, known trade-offs, and an explicit approval before provider-specific implementation begins. Do not create a provider account, configure production identity, or invent credentials as part of this proposal.
+
+Account recovery policy, MFA requirements, and exact token/session lifetimes also remain open product/security decisions and must be approved before production use.
 
 ## 5. Transport and abuse controls
 
@@ -87,7 +102,7 @@ The cross-platform framework and native project structure are intentionally not 
 ## 7. Required implementation sequence
 
 1. Confirm the proposed read-only dashboard as the first mobile workflow.
-2. Select the identity provider and approve account recovery, MFA, and session policies.
+2. Complete the identity-provider comparison and approve one provider, account recovery, MFA, and session policies.
 3. Complete threat modeling and API contract design for the dashboard workflow.
 4. Implement server-side authentication, authorization, audit, and shared abuse controls.
 5. Implement readiness/status semantics, the API, and contract tests.
