@@ -8,9 +8,9 @@ Scope: Core Engine v1 Release Candidate only. This is not a request to approve t
 ## Review baseline
 
 - Exact source-code baseline for the F-01 remediation: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` (no source-code change after this baseline is recorded in the current PR head).
-- Current PR head, including documentation-only refresh: `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21`.
+- Current verified PR head at the start of this documentation refresh: `7ae5a1348e4c469412246b1078a1d971045433b9`.
 - Base branch: `integration/infinyx-core-runtime-v1` at `ef309b71d83a9de27df6202868ebf286f9b7288b`.
-- Exact-current-head CI run: [46894173064](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46894173064) — Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded after the cancelled macOS job was rerun.
+- Latest verified exact-head CI run: [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) — Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded.
 - This package is documentation only. If any source code changes after the stated code baseline, reviewers must rebase their assessment on the new exact code SHA and its CI run. Documentation changes also require a new exact-head CI run for the final candidate snapshot.
 
 No review has been submitted by either named AI reviewer through GitHub as of preparation of this package. This document does not claim that either reviewer has read or approved the code.
@@ -71,13 +71,13 @@ A blanket approval without file-level reasoning and evidence is not sufficient.
 
 ## Evidence snapshot
 
-The current PR head is `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21`; exact-head run `46894173064` completed successfully for Ubuntu, Windows, macOS, and Dependency Security Audit. The source-code baseline for F-01 remains `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; the subsequent commits in this PR head are documentation-only. Reviewers must inspect the current source diff and exact run rather than relying solely on this summary.
+At the start of this documentation refresh, PR head `7ae5a1348e4c469412246b1078a1d971045433b9` had exact-head run `46909983126` successfully complete for Ubuntu, Windows, macOS, and Dependency Security Audit. The source-code baseline for F-01 remains `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; the subsequent commits in this PR head are documentation-only. Reviewers must inspect the current source diff and exact run rather than relying solely on this summary.
 
 ## F-01 finding and remediation status
 
 Haniyeh's externally supplied report identified an unbounded in-process policy request traversal/copy before the evaluator timeout starts. The remediation routes the request through `snapshotBoundedPolicyData()`, preserving the existing depth, node, string, aggregate-byte, and container-entry limits. Added regression tests cover oversized strings, aggregate byte overflow, excessive nesting, and excessive object entries; each asserts the evaluator is not invoked. The remediation is recorded in commits `b240daffe6fe461df1b0ce17f93beb85dda97f21` and `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`.
 
-Disposition for F-01 remains **PENDING RE-REVIEW**. No updated Haniyeh report or approval is claimed. Review source SHA `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` and documentation head `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21`, using exact-head CI run `46894173064`.
+Disposition for F-01 remains **PENDING RE-REVIEW**. No updated Haniyeh report or approval is claimed. Review source SHA `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` and documentation head `7ae5a1348e4c469412246b1078a1d971045433b9`, using exact-head CI run `46909983126`.
 
 GitHub PR review metadata showed zero submitted reviews and zero review threads at the time this package was prepared. Haniyeh and DeepSeek are named by the product owner as AI reviewers; no GitHub usernames, external review submissions, or completed reports are assumed.
 
@@ -88,3 +88,12 @@ GitHub PR review metadata showed zero submitted reviews and zero review threads 
 - Resolve or explicitly accept each finding with the authorized product owner.
 - No merge, tag, publication, deployment, or change to `main` is authorized by this package.
 - Final release approval must identify the exact candidate SHA and be explicitly granted by the founder/product owner.
+
+
+## Evidence refresh — 2026-12-02 (supersedes older CI snapshot)
+
+- Verified PR head before this documentation-only refresh: `7ae5a1348e4c469412246b1078a1d971045433b9`.
+- Exact-head GitHub Actions run: [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126); Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded.
+- The Windows job includes the corrected R08 fake-server fixture (`close()` and `closeAllConnections()`); the successful exact-head Windows job verifies that test fix.
+- This refresh updates evidence only. It does not close independent-review, Shutdown Timeout Contract v6.2, rollback/concurrency, release-documentation, or Founder-approval gates.
+- Because this file update creates a new commit, run a fresh CI check on the resulting final PR head before treating it as a candidate snapshot.
