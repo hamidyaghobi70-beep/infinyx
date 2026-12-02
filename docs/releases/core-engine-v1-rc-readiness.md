@@ -90,3 +90,13 @@ This section supersedes earlier candidate-head and CI statements in this checkli
 - Independent Haniyeh and DeepSeek reviews remain outstanding; GitHub review metadata currently shows no submitted reviews or inline review threads.
 - Shutdown Timeout Contract v6.2 HOLD, final rollback/concurrency review, release documentation, and explicit Founder approval for the final candidate SHA remain open.
 - PR #128 remains Draft and unmerged. No merge, tag, publication, deployment, or release is authorized.
+
+
+## Latest verified exact-head evidence — 2026-12-02
+
+- Exact PR head before this readiness-document update: `32732028cbe0c39db7324a78d152438853e90dc1`.
+- Exact-head CI run [46911138778](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46911138778) passed all four jobs: Ubuntu, Windows, macOS, and Dependency Security Audit.
+- The three platform jobs passed dependency installation, type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests.
+- This verifies the stated SHA only. The documentation commits now being made require fresh CI on the resulting final PR head.
+- Independent Haniyeh and DeepSeek reviews, Shutdown Timeout Contract v6.2 disposition, lifecycle/rollback concurrency review, release documentation, and explicit Founder approval remain outstanding.
+- PR #128 remains Draft and unmerged. No merge, tag, publication, deployment, or release is authorized.
