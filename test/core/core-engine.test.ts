@@ -82,6 +82,59 @@ describe("CoreEngine", () => {
     expect(engine.getModuleStates().get("broken")).toBe("failed");
   });
 
+  it("bounds initialization rollback and permits a later cleanup retry", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 5,
+      protectedOperationDrainTimeoutMs: 5
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+
+    engine.register({
+      id: "broken",
+      version: "1.0.0",
+      initialize: async () => { throw new Error("initialization failed"); },
+      stop: async () => { stopCalls += 1; await gate; }
+    });
+
+    await expect(engine.initialize()).rejects.toBeInstanceOf(AggregateError);
+    expect(engine.state).toBe("failed");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await engine.stop();
+    expect(stopCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("bounds startup rollback and permits a later cleanup retry", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 5,
+      protectedOperationDrainTimeoutMs: 5
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+
+    engine.register({
+      id: "broken",
+      version: "1.0.0",
+      start: async () => { throw new Error("startup failed"); },
+      stop: async () => { stopCalls += 1; await gate; }
+    });
+
+    await engine.initialize();
+    await expect(engine.start()).rejects.toBeInstanceOf(AggregateError);
+    expect(engine.state).toBe("failed");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await engine.stop();
+    expect(stopCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
   it("does not deadlock when a module cleanup attempts a re-entrant stop", async () => {
     const engine = new CoreEngine();
     engine.register({
