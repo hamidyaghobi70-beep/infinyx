@@ -12,7 +12,8 @@ export type CoreErrorCode =
   | "POLICY_RUNTIME_UNRESOLVED"
   | "MODULE_DEPENDENCY_CLEANUP_BLOCKED"
   | "INVALID_MEMORY_CAPABILITY"
-  | "MODULE_STOP_TIMEOUT";
+  | "MODULE_STOP_TIMEOUT"
+  | "MODULE_MEMORY_DRAIN_TIMEOUT";
 
 export class CoreError extends Error {
   constructor(
