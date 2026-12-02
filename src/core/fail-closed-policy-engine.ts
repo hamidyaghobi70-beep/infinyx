@@ -82,11 +82,37 @@ export function isValidPolicyDecision(value: unknown): value is PolicyDecision {
 
 export function snapshotPolicyDecision(value: unknown): PolicyDecision | undefined {
   try {
-    if (!isValidPolicyDecision(value)) return undefined;
-    return Object.freeze({ effect: value.effect, reason: value.reason });
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return undefined;
+
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    if (keys.length !== 2 || !keys.includes("effect") || !keys.includes("reason")) {
+      return undefined;
+    }
+
+    const effectDescriptor = descriptors.effect;
+    const reasonDescriptor = descriptors.reason;
+    if (!effectDescriptor || !effectDescriptor.enumerable || !("value" in effectDescriptor) ||
+        !reasonDescriptor || !reasonDescriptor.enumerable || !("value" in reasonDescriptor)) {
+      return undefined;
+    }
+
+    const effect: unknown = effectDescriptor.value;
+    const reason: unknown = reasonDescriptor.value;
+    if ((effect !== "allow" && effect !== "deny") || !isNonEmptyString(reason)) {
+      return undefined;
+    }
+
+    return Object.freeze({ effect, reason });
   } catch {
     return undefined;
   }
+}
+
+export function isValidPolicyDecision(value: unknown): value is PolicyDecision {
+  return snapshotPolicyDecision(value) !== undefined;
 }
 
 function cancellationMessage(reason: PolicyStopReason): string {
