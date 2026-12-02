@@ -111,3 +111,13 @@ This section supersedes earlier statements that the latest documentation-refresh
 - Review baseline remains source remediation SHA `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`, with the later source/test-fixture correction in `7ae5a1348e4c469412246b1078a1d971045433b9`. Reviewers must independently inspect the current source diff and use exact SHA evidence.
 - Remaining gates are unchanged: independent technical/security reviews, lifecycle/rollback concurrency review, Shutdown Timeout Contract v6.2 disposition, release documentation, and explicit Founder approval of the exact final candidate SHA.
 - Any subsequent commit requires a new exact-head CI run. Keep PR Draft; no merge, tag, publication, deployment, or release is authorized.
+
+
+## Latest verified exact-head evidence — 2026-12-02
+
+- Exact PR head: `32732028cbe0c39db7324a78d152438853e90dc1`.
+- Exact-head CI run: [46911138778](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46911138778) — all four jobs succeeded: Ubuntu, Windows, macOS, and Dependency Security Audit.
+- Ubuntu, Windows, and macOS passed dependency installation, type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests.
+- This is CI evidence only; it is not independent reviewer approval, production readiness, or release authorization.
+- Haniyeh and DeepSeek reports remain outstanding. Shutdown Timeout Contract v6.2, lifecycle/rollback concurrency review, release documentation, and explicit Founder approval remain open.
+- This documentation update itself creates a new commit; verify a fresh CI run against the resulting exact PR head. Keep PR Draft and unmerged.
