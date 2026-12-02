@@ -9,9 +9,9 @@ Scope: Core Engine v1 only. This checklist does not authorize merge, tag, public
 - Branch: `fix/coreengine-bounded-module-shutdown-verify-2026-12-02`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Current source-code SHA: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` (includes F-01 remediation and regression tests; no later source-code change is recorded in this PR head).
-- Current PR head: `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21` (documentation-only commits after the source-code SHA).
-- Exact-current-head CI run: [46894173064](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46894173064) — Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded after macOS was rerun.
+- F-01 remediation source SHA: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; subsequent test-fixture correction is included in verified head `7ae5a1348e4c469412246b1078a1d971045433b9`.
+- Verified PR head before this documentation refresh: `7ae5a1348e4c469412246b1078a1d971045433b9`.
+- Exact-current-head CI run: [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) — Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded after macOS was rerun.
 - Ubuntu, Windows, and macOS completed type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests successfully.
 - Independent review package: [core-engine-v1-independent-review-package.md](./core-engine-v1-independent-review-package.md)
 
@@ -31,8 +31,8 @@ These are repository test and CI observations, not an independent security certi
 
 ## Release gates — all must be resolved
 
-- [x] Exact-current-PR-head CI completed successfully on `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21` across Ubuntu, Windows, macOS, and Dependency Security Audit in run `46894173064`.
-- [x] Cross-platform CI passed on the exact current candidate SHA; source code baseline is `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` and later commits in this PR head are documentation-only.
+- [x] Exact-current-PR-head CI completed successfully on `7ae5a1348e4c469412246b1078a1d971045433b9` across Ubuntu, Windows, macOS, and Dependency Security Audit in run `46909983126`.
+- [x] Cross-platform CI passed on the verified candidate SHA before this documentation refresh; F-01 source baseline is `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`; a subsequent test-fixture correction is present in `7ae5a1348e4c469412246b1078a1d971045433b9`.
 - [x] Dependency Security Audit passed on exact current PR head in run `46894173064`.
 - [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, process termination, and bounded policy input snapshots (F-01 remediation).
 - [ ] Independent technical review completed and recorded.
@@ -56,7 +56,7 @@ These are repository test and CI observations, not an independent security certi
 
 2026-12-02 — Founder/product-owner decision: the existing reject-and-retry contract for `CoreEngine.stop()` during `initializing` or `starting` is accepted for Core Engine v1. The behavior remains intentionally non-queued; callers must retry after the active transition completes.
 
-2026-12-02 — Historical exact-head CI run 46858848286 completed successfully on SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd`. This is not current-head evidence. Current exact-head CI is recorded below.
+2026-12-02 — Historical CI run 46858848286 on SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` is superseded by exact-head run `46909983126` on `7ae5a1348e4c469412246b1078a1d971045433b9`.
 
 
 ## F-01 follow-up evidence — 2026-12-02
@@ -66,3 +66,12 @@ These are repository test and CI observations, not an independent security certi
 - Regression tests cover string-size, aggregate-byte, depth, and container-entry limits and assert the policy evaluator is not invoked.
 - Exact-head CI run `46894173064` on PR head `c1aa97703f4bcc8e4d9c20c53c5dd9d618a5cd21`: Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded after the macOS job was rerun.
 - Haniyeh re-review of SHA `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` has not yet been received. F-01 is pending independent re-review.
+
+
+## Evidence refresh — 2026-12-02 (supersedes older CI snapshot)
+
+- Verified PR head before this documentation-only refresh: `7ae5a1348e4c469412246b1078a1d971045433b9`.
+- Exact-head workflow run [46909983126](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46909983126) passed all four jobs: Ubuntu, Windows, macOS, and Dependency Security Audit.
+- Windows success includes the R08 fake-server fixture correction (`close()` and `closeAllConnections()`).
+- The CI evidence is not native mobile validation, independent security approval, production readiness, or release authorization.
+- Updating this document creates a new commit; rerun CI against the resulting PR head before designating a final candidate.
