@@ -1,0 +1,30 @@
+name: Document Control Registry
+
+on:
+  pull_request:
+    branches:
+      - integration/infinyx-core-runtime-v1
+      - foundation/repository-foundation
+      - main
+    paths:
+      - 'docs/governance/document-control/**'
+      - 'scripts/validate-document-registry.mjs'
+      - '.github/workflows/document-control.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-registry:
+    name: Validate controlled document registry
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate registry metadata and canonical paths
+        run: node scripts/validate-document-registry.mjs
