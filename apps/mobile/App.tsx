@@ -28,6 +28,14 @@ const serviceStateLabels: Record<CoreEngineServiceState, string> = {
   unavailable: "Unavailable",
 };
 
+const serviceStateColors: Record<CoreEngineServiceState, string> = {
+  unknown: "#AAB5D0",
+  starting: "#F4C66A",
+  operational: "#62C69A",
+  degraded: "#F4C66A",
+  unavailable: "#F08A8A",
+};
+
 export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,14 +95,22 @@ export default function App() {
             <View style={styles.card}>
               <Text style={styles.cardLabel}>CORE ENGINE</Text>
               <View style={styles.statusRow}>
-                <View style={styles.statusDot} />
+                <View
+                  style={[
+                    styles.statusDot,
+                    {
+                      backgroundColor:
+                        serviceStateColors[data.summary.service.state],
+                    },
+                  ]}
+                />
                 <Text style={styles.statusText}>
                   {serviceStateLabels[data.summary.service.state]}
                 </Text>
               </View>
               <Text style={styles.body}>
-                No verified server status is available in this local preview.
-                Process liveness is not a readiness signal.
+                This value comes from the local preview adapter, not a live
+                server health or readiness check.
               </Text>
             </View>
           </>
@@ -195,7 +211,6 @@ const styles = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 5,
-    backgroundColor: "#AAB5D0",
   },
   statusText: {
     color: "#FFFFFF",
