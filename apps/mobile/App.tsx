@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,11 +9,13 @@ import {
   View,
 } from "react-native";
 
-import type {
-  CoreEngineServiceState,
-} from "./src/api/contracts";
+import type { CoreEngineServiceState } from "./src/api/contracts";
 import { mockApi } from "./src/api/mockApi";
-import { loadDashboard, type DashboardData } from "./src/api/dashboardLoader";
+import { loadDashboard } from "./src/api/dashboardLoader";
+import {
+  initialDashboardViewState,
+  reduceDashboardViewState,
+} from "./src/api/dashboardState";
 
 const serviceStateLabels: Record<CoreEngineServiceState, string> = {
   unknown: "Status unknown",
@@ -32,21 +34,27 @@ const serviceStateColors: Record<CoreEngineServiceState, string> = {
 };
 
 export default function App() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [viewState, dispatch] = useReducer(
+    reduceDashboardViewState,
+    initialDashboardViewState,
+  );
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    setData(null);
-    setError(null);
+    dispatch({ type: "loading" });
 
     loadDashboard(mockApi)
-      .then((dashboard) => {
-        if (active) setData(dashboard);
+      .then((data) => {
+        if (active) dispatch({ type: "loaded", data });
       })
       .catch(() => {
-        if (active) setError("Demo data could not be loaded.");
+        if (active) {
+          dispatch({
+            type: "failed",
+            message: "Demo data could not be loaded.",
+          });
+        }
       });
 
     return () => {
@@ -71,16 +79,16 @@ export default function App() {
           </Text>
         </View>
 
-        {!data && !error ? (
+        {viewState.status === "loading" ? (
           <View style={styles.loading}>
             <ActivityIndicator />
             <Text style={styles.muted}>Loading local preview…</Text>
           </View>
         ) : null}
 
-        {error ? (
+        {viewState.status === "error" ? (
           <View style={styles.errorPanel}>
-            <Text style={styles.error}>{error}</Text>
+            <Text style={styles.error}>{viewState.message}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Retry loading demo data"
@@ -92,12 +100,12 @@ export default function App() {
           </View>
         ) : null}
 
-        {data ? (
+        {viewState.status === "success" ? (
           <>
             <View style={styles.card}>
               <Text style={styles.cardLabel}>ACCOUNT</Text>
               <Text style={styles.cardTitle}>
-                {data.me.displayName ?? "INFINYX user"}
+                {viewState.data.me.displayName ?? "INFINYX user"}
               </Text>
               <Text style={styles.muted}>Demo identity · Not signed in</Text>
             </View>
@@ -110,12 +118,12 @@ export default function App() {
                     styles.statusDot,
                     {
                       backgroundColor:
-                        serviceStateColors[data.summary.service.state],
+                        serviceStateColors[viewState.data.summary.service.state],
                     },
                   ]}
                 />
                 <Text style={styles.statusText}>
-                  {serviceStateLabels[data.summary.service.state]}
+                  {serviceStateLabels[viewState.data.summary.service.state]}
                 </Text>
               </View>
               <Text style={styles.body}>
