@@ -149,6 +149,7 @@ export class CoreEngine {
   private readonly moduleStates = new Map<string, ModuleLifecycleState>();
   private initializedModules: CoreModule[] = [];
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
+  private readonly cleanupPhase = new Map<string, "stop" | "memory" | "complete">();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
   private shutdownDeadlineAt: number | undefined;
@@ -498,10 +499,12 @@ export class CoreEngine {
   }
 
   private async waitForCleanupWithinDeadline(
+    moduleId: string,
     cleanup: Promise<void>,
     deadlineAt?: number
   ): Promise<void> {
-    if (deadlineAt === undefined) {
+    if (deadlineAt === undefined || this.cleanupPhase.get(moduleId) !== "stop") {
+      // Memory drain owns its phase-specific deadline and error classification.
       await cleanup;
       return;
     }
@@ -531,7 +534,7 @@ export class CoreEngine {
   ): Promise<void> {
     const inFlight = this.cleanupInFlight.get(module.id);
     if (inFlight) {
-      await this.waitForCleanupWithinDeadline(inFlight, deadlineAt);
+      await this.waitForCleanupWithinDeadline(module.id, inFlight, deadlineAt);
       return;
     }
     if (deadlineAt !== undefined && performance.now() >= deadlineAt && module.stop) {
@@ -542,6 +545,7 @@ export class CoreEngine {
     }
     const cleanup = (async (): Promise<void> => {
       this.moduleStates.set(module.id, "cleaning");
+      this.cleanupPhase.set(module.id, "stop");
       const context: CleanupExecutionContext = { engine: this, active: true };
       try {
         await this.cleanupContext.run(context, async () => {
@@ -554,6 +558,7 @@ export class CoreEngine {
             await module.stop(this.createContext(module.id));
           }
         });
+        this.cleanupPhase.set(module.id, "memory");
         const memory = this.moduleMemory.get(module.id);
         if (memory) {
           try {
@@ -566,6 +571,7 @@ export class CoreEngine {
             );
           }
         }
+        this.cleanupPhase.set(module.id, "complete");
         this.moduleStates.set(module.id, preserveFailure ? "failed" : "stopped");
         // Release the capability only after its stop hook and admitted operations settle.
         this.moduleMemory.delete(module.id);
@@ -591,20 +597,19 @@ export class CoreEngine {
       () => {
         if (this.cleanupInFlight.get(module.id) === cleanup) {
           this.cleanupInFlight.delete(module.id);
+          this.cleanupPhase.delete(module.id);
         }
       },
       () => {
         if (this.cleanupInFlight.get(module.id) === cleanup) {
           this.cleanupInFlight.delete(module.id);
+          this.cleanupPhase.delete(module.id);
         }
       }
     );
-    // Stop hooks have their own bounded wait above, and memory revocation
-    // reports its phase-specific drain timeout. Do not race either phase with
-    // a generic cleanup timer that can misclassify the failure.
-    // Bound this caller's wait while preserving the underlying cleanup promise
-    // in cleanupInFlight until actual settlement.
-    await this.waitForCleanupWithinDeadline(cleanup, deadlineAt);
+    // Bound stop-hook waiting while memory revocation retains its own
+    // phase-specific timeout. The underlying cleanup remains tracked to settlement.
+    await this.waitForCleanupWithinDeadline(module.id, cleanup, deadlineAt);
   }
 
   private assertState(expected: CoreLifecycleState, operation: string): void {
