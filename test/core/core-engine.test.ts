@@ -394,6 +394,69 @@ describe("CoreEngine", () => {
     expect(decision.effect).toBe("deny");
   });
 
+  it("rejects stop during initialization without racing module rollback", async () => {
+    const engine = new CoreEngine();
+    let release!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const stopHook = vi.fn();
+
+    engine.register({
+      id: "initializing",
+      version: "1.0.0",
+      initialize: async () => { entered(); await gate; },
+      stop: stopHook
+    });
+
+    const initializing = engine.initialize();
+    await started;
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "INVALID_LIFECYCLE_TRANSITION"
+    });
+    expect(engine.state).toBe("initializing");
+    expect(stopHook).not.toHaveBeenCalled();
+
+    release();
+    await initializing;
+    expect(engine.state).toBe("initialized");
+    await engine.stop();
+    expect(stopHook).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("rejects stop during startup without racing startup rollback", async () => {
+    const engine = new CoreEngine();
+    let release!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const stopHook = vi.fn();
+
+    engine.register({
+      id: "starting",
+      version: "1.0.0",
+      start: async () => { entered(); await gate; },
+      stop: stopHook
+    });
+
+    await engine.initialize();
+    const starting = engine.start();
+    await started;
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "INVALID_LIFECYCLE_TRANSITION"
+    });
+    expect(engine.state).toBe("starting");
+    expect(stopHook).not.toHaveBeenCalled();
+
+    release();
+    await starting;
+    expect(engine.state).toBe("running");
+    await engine.stop();
+    expect(stopHook).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
+  });
+
   it("prevents registration after initialization", async () => {
     const engine = new CoreEngine();
     await engine.initialize();
