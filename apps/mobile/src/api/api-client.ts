@@ -155,9 +155,9 @@ async function get<T>(
     const contentType = response.headers.get("Content-Type") ?? "";
     const contentLength = response.headers.get("Content-Length");
     if (
-      !/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|\\s*$)/i.test(contentType) ||
+      !/^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|\s*$)/i.test(contentType) ||
       (contentLength !== null &&
-        (!/^\\d+$/.test(contentLength) || Number(contentLength) > MAX_RESPONSE_BYTES))
+        (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_RESPONSE_BYTES))
     ) {
       return { ok: false, error: { kind: "invalid-response" } };
     }
