@@ -238,8 +238,11 @@ export class CoreEngine {
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "initializing")?.[0];
       this.lifecycle = "failed";
+      const rollbackDeadlineAt = this.createCleanupDeadline();
+      this.shutdownDeadlineAt = rollbackDeadlineAt;
       const cleanupErrors = await this.cleanupInitializedModules(
-        failedModule ? new Set([failedModule]) : new Set()
+        failedModule ? new Set([failedModule]) : new Set(),
+        rollbackDeadlineAt
       );
       const failure = new CoreError(
         "MODULE_INITIALIZATION_FAILED",
@@ -283,6 +286,12 @@ export class CoreEngine {
     }
   }
 
+  private createCleanupDeadline(): number {
+    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
+    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
+    return performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
+  }
+
   stop(): Promise<void> {
     const cleanupContext = this.cleanupContext.getStore();
     if (cleanupContext?.engine === this && cleanupContext.active) {
@@ -301,9 +310,7 @@ export class CoreEngine {
     }
 
     this.lifecycle = "stopping";
-    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
-    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
-    const shutdownDeadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
+    const shutdownDeadlineAt = this.createCleanupDeadline();
     this.shutdownDeadlineAt = shutdownDeadlineAt;
     // Signal modules and close protected-handler admission synchronously.
     this.shutdownController.abort("core_shutdown");
