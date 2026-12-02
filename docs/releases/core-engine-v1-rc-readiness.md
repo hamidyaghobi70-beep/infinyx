@@ -9,11 +9,11 @@ Scope: Core Engine v1 only. This checklist does not authorize merge, tag, public
 - Branch: `fix/coreengine-bounded-module-shutdown-verify-2026-12-02`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Current source-code SHA: `2a114fec40e3037f8be45bd06a1f024253c61dfd`.
-- Current PR head after documentation updates: `14ccd01afa530183db0004b95010b4c1aeeda01d`.
-- Source-code CI run: [46858848286](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46858848286) — success on source SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd`.
-- Current PR-head CI run: [46859394222](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46859394222) — **success** on exact PR head `14ccd01afa530183db0004b95010b4c1aeeda01d`.
-- Each OS job passed type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests.
+- Current source-code SHA: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` (includes F-01 remediation and regression tests).
+- Current PR head at this evidence snapshot: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`.
+- Prior baseline CI runs listed below apply only to their stated historical SHAs; they are not exact-head evidence for this candidate.
+- Exact-head CI run: [46893886992](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46893886992) — Ubuntu, Windows, and Dependency Security Audit succeeded; macOS remained queued at last inspection.
+- Ubuntu and Windows completed type check, build, unit/API tests, Private Alpha runtime smoke test, and process lifecycle tests successfully.
 - Independent review package: [core-engine-v1-independent-review-package.md](./core-engine-v1-independent-review-package.md)
 
 Any subsequent commit, including documentation-only changes, requires a fresh exact-head CI run before it can be called the final candidate.
@@ -32,10 +32,10 @@ These are repository test and CI observations, not an independent security certi
 
 ## Release gates — all must be resolved
 
-- [x] Source-code CI passed on SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` (run `46858848286`); exact current PR-head CI passed on `14ccd01afa530183db0004b95010b4c1aeeda01d` (run `46859394222`).
-- [x] Cross-platform CI passed (Ubuntu, Windows, macOS) on both the source-code SHA and exact current PR head.
-- [x] Dependency Security Audit passed on both the source-code SHA and exact current PR head.
-- [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, and process termination.
+- [ ] Exact-head CI completed successfully on `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` across Ubuntu, Windows, macOS, and Dependency Security Audit; current run is `46893886992` (macOS was queued at last inspection).
+- [ ] Cross-platform CI passed on the exact current candidate SHA. Historical cross-platform passes do not satisfy this gate.
+- [x] Dependency Security Audit passed on exact current candidate SHA in run `46893886992`.
+- [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, process termination, and bounded policy input snapshots (F-01 remediation).
 - [ ] Independent technical review completed and recorded.
 - [ ] Independent security review completed and recorded.
 - [x] Product owner accepts the current lifecycle contract: `stop()` during `initializing` / `starting` rejects with `INVALID_LIFECYCLE_TRANSITION`; callers retry after the transition completes. Decision recorded on 2026-12-02.
@@ -58,3 +58,12 @@ These are repository test and CI observations, not an independent security certi
 2026-12-02 — Founder/product-owner decision: the existing reject-and-retry contract for `CoreEngine.stop()` during `initializing` or `starting` is accepted for Core Engine v1. The behavior remains intentionally non-queued; callers must retry after the active transition completes.
 
 2026-12-02 — Exact-head CI run 46858848286 completed successfully on candidate SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd`: Ubuntu, Windows, macOS, and Dependency Security Audit all passed. GitHub PR review metadata showed zero submitted reviews and zero review threads at the time of this update. Passing CI is necessary evidence, not a substitute for independent review or release authorization.
+
+
+## F-01 follow-up evidence — 2026-12-02
+
+- Haniyeh's report identified unbounded request traversal/copy in the in-process FailClosedPolicyEngine input path.
+- The current candidate routes policy request snapshots through `snapshotBoundedPolicyData()` and fails closed on snapshot rejection.
+- Regression tests cover string-size, aggregate-byte, depth, and container-entry limits and assert the policy evaluator is not invoked.
+- Exact-head CI run `46893886992`: Ubuntu and Windows verification jobs and Dependency Security Audit succeeded; macOS was queued at last inspection. Do not mark the exact-head cross-platform gate complete until macOS succeeds.
+- Haniyeh re-review of SHA `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d` has not yet been received. F-01 is pending independent re-review.
