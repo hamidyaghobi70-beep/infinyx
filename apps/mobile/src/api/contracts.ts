@@ -55,6 +55,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
+function isRfc3339Utc(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/.test(value)
+  ) {
+    return false;
+  }
+
+  return Number.isFinite(Date.parse(value));
+}
+
 export function isCoreEngineServiceState(
   value: unknown,
 ): value is CoreEngineServiceState {
@@ -62,7 +77,12 @@ export function isCoreEngineServiceState(
 }
 
 export function isMeResponse(value: unknown): value is MeResponse {
-  if (!isRecord(value) || typeof value.id !== "string" || value.id.length === 0) {
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["id", "displayName", "email"]) ||
+    typeof value.id !== "string" ||
+    value.id.length === 0
+  ) {
     return false;
   }
 
@@ -77,19 +97,30 @@ export function isMeResponse(value: unknown): value is MeResponse {
 export function isDashboardSummaryResponse(
   value: unknown,
 ): value is DashboardSummaryResponse {
-  if (!isRecord(value) || !isRecord(value.service)) return false;
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["service"]) ||
+    !isRecord(value.service) ||
+    !hasOnlyKeys(value.service, ["state", "updatedAt"])
+  ) {
+    return false;
+  }
 
-  const updatedAt = value.service.updatedAt;
   return (
     isCoreEngineServiceState(value.service.state) &&
-    typeof updatedAt === "string" &&
-    updatedAt.length > 0 &&
-    Number.isFinite(Date.parse(updatedAt))
+    isRfc3339Utc(value.service.updatedAt)
   );
 }
 
 export function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
-  if (!isRecord(value) || !isRecord(value.error)) return false;
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["error"]) ||
+    !isRecord(value.error) ||
+    !hasOnlyKeys(value.error, ["code", "message", "requestId"])
+  ) {
+    return false;
+  }
 
   const { code, message, requestId } = value.error;
   return (
