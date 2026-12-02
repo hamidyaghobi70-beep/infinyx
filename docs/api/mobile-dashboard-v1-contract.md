@@ -13,7 +13,8 @@ This contract is a design artifact. It does not authorize public exposure, hosti
 - All protected endpoints require a valid access token in the `Authorization: Bearer` header.
 - The API derives the principal from the validated token. A client must never select an account or tenant by sending an arbitrary subject/tenant identifier.
 - The server performs authorization and tenant scoping on every request.
-- JSON request/response bodies use UTF-8. Timestamps are RFC 3339 UTC strings.
+- JSON request/response bodies use UTF-8 and successful JSON responses use an `application/json` or `application/*+json` content type. Timestamps are RFC 3339 UTC strings.
+- Dashboard response bodies are limited to 64 KiB; clients reject an explicitly oversized `Content-Length` or a body exceeding that limit.
 - Responses include an opaque `request_id` for support correlation. It must not contain user data or credentials.
 - Never log bearer tokens, refresh tokens, authorization codes, or secrets.
 - Unknown fields in responses may be ignored by clients. Clients must handle unknown enum values safely.
