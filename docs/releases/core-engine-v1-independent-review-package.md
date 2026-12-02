@@ -7,11 +7,11 @@ Scope: Core Engine v1 Release Candidate only. This is not a request to approve t
 
 ## Review baseline
 
-- Exact source-code and candidate baseline: `2a114fec40e3037f8be45bd06a1f024253c61dfd`
+- Exact source-code baseline for the F-01 remediation: `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Exact-head CI run: [46858848286](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46858848286)
-- Observed CI result: Ubuntu, Windows, macOS, and Dependency Security Audit all completed successfully on this exact SHA.
+- Exact-head CI run for the remediation baseline: [46893886992](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46893886992)
+- Observed result at the latest check: Ubuntu and Windows verification plus Dependency Security Audit succeeded; macOS remained queued. Do not treat this as complete cross-platform CI.
 - This package is documentation only. If any source code changes after the stated code baseline, reviewers must rebase their assessment on the new exact code SHA and its CI run. Documentation changes also require a new exact-head CI run for the final candidate snapshot.
 
 No review has been submitted by either named AI reviewer through GitHub as of preparation of this package. This document does not claim that either reviewer has read or approved the code.
@@ -72,7 +72,13 @@ A blanket approval without file-level reasoning and evidence is not sufficient.
 
 ## Evidence snapshot
 
-The exact-head CI run 46858848286 completed successfully on SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` across Ubuntu, Windows, macOS, and Dependency Security Audit. Reviewers should independently inspect the run details and source diff rather than relying solely on this summary.
+The earlier exact-head CI run 46858848286 applies to SHA `2a114fec40e3037f8be45bd06a1f024253c61dfd` only. For the F-01 remediation baseline `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`, run 46893886992 showed Ubuntu and Windows verification plus Dependency Security Audit successful, with macOS queued at last inspection. Reviewers must inspect the current run and source diff rather than relying solely on this summary.
+
+## F-01 finding and remediation status
+
+Haniyeh's externally supplied report identified an unbounded in-process policy request traversal/copy before the evaluator timeout starts. The remediation routes the request through `snapshotBoundedPolicyData()`, preserving the existing depth, node, string, aggregate-byte, and container-entry limits. Added regression tests cover oversized strings, aggregate byte overflow, excessive nesting, and excessive object entries; each asserts the evaluator is not invoked. The remediation is recorded in commits `b240daffe6fe461df1b0ce17f93beb85dda97f21` and `8f4551d8bc1fbddc07f3d0e78a55ece04cc65b3d`.
+
+Disposition for F-01 remains **PENDING RE-REVIEW**. No updated Haniyeh report or approval is claimed. Review this exact code SHA and the completed exact-head CI evidence when available.
 
 GitHub PR review metadata showed zero submitted reviews and zero review threads at the time this package was prepared. Haniyeh and DeepSeek are named by the product owner as AI reviewers; no GitHub usernames, external review submissions, or completed reports are assumed.
 
