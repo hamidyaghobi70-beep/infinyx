@@ -63,8 +63,13 @@ if (headerIndex < 0) {
 
     if (status === 'MISSING') {
       if (localLinks.length) fail(`Document ${id} is marked MISSING but includes a local canonical-file link.`);
-    } else if (!localLinks.length) {
-      fail(`Document ${id} is not MISSING but has no relative canonical-file link.`);
+    } else if (!links.length) {
+      fail(`Document ${id} is not MISSING but has no canonical-file link.`);
+    }
+
+    for (const link of links.filter(value => /^https:\/\/github\.com\//i.test(value))) {
+      const match = link.match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/([a-f0-9]{40})\/.+/i);
+      if (!match) fail(`Document ${id} has a GitHub link that is not commit-pinned: ${link}`);
     }
 
     for (const link of localLinks) {
