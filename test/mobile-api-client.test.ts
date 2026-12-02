@@ -18,6 +18,7 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
