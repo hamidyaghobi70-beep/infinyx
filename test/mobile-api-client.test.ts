@@ -123,6 +123,23 @@ describe("mobile read-only API client", () => {
     });
   });
 
+  it("maps request timeouts without leaking abort details", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      }),
+    ));
+
+    const request = getDashboardSummary({ ...options, timeoutMs: 10 });
+    await vi.advanceTimersByTimeAsync(10);
+
+    await expect(request).resolves.toEqual({
+      ok: false,
+      error: { kind: "network-error" },
+    });
+  });
+
   it("maps network failures without leaking fetch errors", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private network detail")));
 
