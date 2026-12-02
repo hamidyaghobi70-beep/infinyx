@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "export:android": "expo export --platform android",
     "export:ios": "expo export --platform ios",
-    "export:all": "expo export --platform all"
+    "export:all": "expo export --platform all",
+    "test:runtime": "tsc -p tsconfig.test.json && node --test tests/*.test.cjs",
+    "test": "npm run typecheck && npm run test:runtime"
   },
   "dependencies": {
     "expo": "~58.1.0",
