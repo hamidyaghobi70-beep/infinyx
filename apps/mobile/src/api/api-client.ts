@@ -187,6 +187,7 @@ async function get<T>(
       (contentLength !== null &&
         (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_RESPONSE_BYTES))
     ) {
+      await response.body?.cancel().catch(() => undefined);
       return { ok: false, error: { kind: "invalid-response" } };
     }
 
