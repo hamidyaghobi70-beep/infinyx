@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -39,9 +40,12 @@ const serviceStateColors: Record<CoreEngineServiceState, string> = {
 export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setData(null);
+    setError(null);
 
     Promise.all([mockApi.getMe(), mockApi.getDashboardSummary()])
       .then(([me, summary]) => {
@@ -54,7 +58,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryCount]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -80,7 +84,19 @@ export default function App() {
           </View>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <View style={styles.errorPanel}>
+            <Text style={styles.error}>{error}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading demo data"
+              onPress={() => setRetryCount((count) => count + 1)}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryButtonText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {data ? (
           <>
@@ -178,6 +194,26 @@ const styles = StyleSheet.create({
     padding: 28,
     alignItems: "center",
     gap: 12,
+  },
+  errorPanel: {
+    borderWidth: 1,
+    borderColor: "#7A3D4A",
+    backgroundColor: "#25151D",
+    borderRadius: 14,
+    padding: 16,
+    gap: 14,
+  },
+  retryButton: {
+    alignSelf: "flex-start",
+    backgroundColor: "#34466D",
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  retryButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
   },
   card: {
     backgroundColor: "#151D33",
