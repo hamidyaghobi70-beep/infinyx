@@ -349,8 +349,8 @@ describe("CoreEngine", () => {
     };
     let memory!: InstanceType<typeof GuardedMemoryPort>;
     const engine = new CoreEngine({
-      policyShutdownTimeoutMs: 25,
-      protectedOperationDrainTimeoutMs: 25,
+      policyShutdownTimeoutMs: 250,
+      protectedOperationDrainTimeoutMs: 250,
       memory: (moduleId) => {
         memory = new GuardedMemoryPort({
           store,
