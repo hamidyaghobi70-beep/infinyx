@@ -9,9 +9,10 @@ Scope: Core Engine v1 only. This checklist does not authorize a merge, tag, publ
 - Branch: `fix/coreengine-bounded-module-shutdown-verify-2026-12-02`
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
-- Verified candidate head at checklist creation: `b00e094606a9615065ad97f26585b68f81658db1`
-- Exact-head GitHub Actions run: [46849771756](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46849771756)
+- Latest verified candidate head before this decision-record commit: `2a468f0b6d5895084bd62a6172a3231ed9702a1f`
+- Exact-head GitHub Actions run: [46851062308](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46851062308)
 - Exact-head CI result: all four jobs completed successfully (Dependency Security Audit, macOS, Ubuntu, Windows).
+- This checklist update will create a new candidate SHA and therefore requires another exact-head CI run.
 
 The baseline above is an evidence snapshot. Any subsequent commit changes the candidate SHA and requires fresh exact-head CI evidence.
 
@@ -35,7 +36,7 @@ These statements describe repository tests and CI evidence, not an independent s
 - [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, and process termination.
 - [ ] Independent technical review completed and recorded.
 - [ ] Independent security review completed and recorded.
-- [ ] Product owner explicitly accepts or changes the lifecycle contract for `stop()` during `initializing` / `starting` (reject-and-retry versus queued shutdown intent).
+- [x] Product owner accepts the current lifecycle contract: `stop()` during `initializing` / `starting` rejects with `INVALID_LIFECYCLE_TRANSITION`; callers retry after the transition completes. Decision recorded on 2026-12-02.
 - [ ] Shutdown Timeout Contract v6.2 acceptance criteria are mapped to implementation, tests, and observed evidence; HOLD disposition is recorded by the authorized reviewers.
 - [ ] Final review of rollback/retry behavior, deadline propagation, and process termination evidence is completed against the agreed Core Engine v1 acceptance criteria.
 - [ ] Release notes, supported runtime/platform matrix, known limitations, and upgrade/rollback guidance are reviewed.
@@ -52,4 +53,6 @@ These statements describe repository tests and CI evidence, not an independent s
 
 ## Decision record
 
-No independent PR reviews or inline review threads were present when this checklist was prepared. Passing CI is necessary evidence, but is not a substitute for independent review, product acceptance, or release authorization.
+2026-12-02 — Founder/product-owner decision: the existing reject-and-retry contract for `CoreEngine.stop()` during `initializing` or `starting` is accepted for Core Engine v1. The behavior remains intentionally non-queued; callers must retry after the active transition completes.
+
+No independent PR reviews or inline review threads were present at the time of this update. Passing CI is necessary evidence, but is not a substitute for independent review, or release authorization.
