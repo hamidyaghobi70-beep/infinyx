@@ -1,0 +1,29 @@
+{
+  "name": "@infinyx/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo/AppEntry",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "export:android": "expo export --platform android",
+    "export:ios": "expo export --platform ios",
+    "export:all": "expo export --platform all",
+    "test:runtime": "tsc -p tsconfig.test.json && node --test tests/*.test.cjs",
+    "test": "npm run typecheck && npm run test:runtime"
+  },
+  "dependencies": {
+    "expo": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.2"
+  }
+}

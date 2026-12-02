@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "INFINYX",
+    "slug": "infinyx-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.infinyx.mobile"
+    },
+    "android": {
+      "package": "com.infinyx.mobile"
+    }
+  }
+}

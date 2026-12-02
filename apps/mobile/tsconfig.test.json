@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": "src",
+    "outDir": ".test-build",
+    "types": []
+  },
+  "include": ["src/api/contracts.ts", "src/api/mockApi.ts", "src/api/dashboardLoader.ts", "src/api/dashboardState.ts"]
+}
