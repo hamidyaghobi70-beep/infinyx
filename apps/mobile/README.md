@@ -23,6 +23,7 @@ The branch now contains:
 - `app/_layout.tsx`: minimal Expo Router root layout.
 - `app/index.tsx`: read-only dashboard preview with explicitly labelled mock data and a local retry interaction.
 - `src/api/contracts.ts`: typed v1 dashboard response and view-state contracts.
+- `src/api/api-client.ts`: read-only `GET` client for the two proposed v1 endpoints, with HTTPS/loopback-only origin validation, redirect rejection, bounded request timeout, bearer-token header handling, response validation, and typed failure outcomes. It does not acquire, refresh, or persist tokens.
 - `src/dashboard/dashboard-state.ts`: exhaustive mapping from API outcomes to UI states.
 
 These files are an initial source prototype, not yet a complete runnable Expo project. The generated Expo package manifest, lockfile, app configuration, TypeScript configuration, tests, and CI workflows have not been committed. No Android or iOS build has been run.
@@ -56,6 +57,13 @@ Implement only:
 6. Unit tests for response parsing and UI state mapping.
 
 Do not implement module controls, write operations, agent execution, production sign-in, analytics, or push notifications in this spike.
+
+## Remaining implementation work
+
+- Generate the complete Expo app with the official CLI and commit its exact manifest, lockfile, and configuration.
+- Add unit tests for URL validation, response parsing, HTTP error mapping, timeout, and network failure.
+- Connect the dashboard UI to a mock adapter first; keep live API use disabled until the server contract and authentication are implemented and reviewed.
+- Add separate Android and iOS CI jobs after confirming reproducible build commands.
 
 ## Android and iOS validation
 
