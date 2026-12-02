@@ -60,54 +60,39 @@ Requirements:
 
 ### Identity-provider decision gate
 
-**No identity provider has been selected or approved.** Keep the application and API integration provider-neutral until a documented comparison and explicit decision are complete. Keycloak, Auth0, and Supabase Auth may be evaluated as candidates; this list is not a selection or endorsement.
+**No identity provider has been selected or approved.** Keep the application and API integration provider-neutral until a documented comparison and explicit decision are complete.
 
-Evaluate each candidate against the same criteria:
+**New product constraint: no subscription or paid identity-provider plan for the initial phase.** Prefer a solution with no recurring identity-provider subscription. Any infrastructure, hosting, email/SMS delivery, domain, support, or usage charges must be disclosed separately; “open source” or “free tier” does not mean zero total cost. Do not incur charges or create a paid account without explicit approval.
+
+Evaluate candidates against the same criteria:
 - Standards support: OIDC discovery, Authorization Code + PKCE for native apps, JWKS/key rotation, audience and issuer validation.
 - Session security: short-lived access tokens, refresh-token rotation/reuse detection, revocation, logout, and account disablement behavior.
 - Account protection: MFA options, recovery flows, abuse protections, and administrative controls.
-- Operational fit: hosting/maintenance responsibility, availability, backups, upgrades, monitoring, and incident response.
-- Commercial fit: expected user scale, pricing model, usage limits, and cost predictability.
-- Portability: standards-based integration, export/migration options, and the effort required to change providers.
+- Cost at the expected scale: recurring subscription, monthly active user limits, feature gates, overage charges, and required hosting/operations.
+- Operational fit: who owns hosting, database reliability, upgrades, backups, monitoring, and incident response.
+- Portability: standards-based integration, export/migration options, and effort required to change providers.
 - Developer fit: Android/iOS SDK quality, test environments, documentation, and server-side validation support.
 
-The decision record must include evidence for each criterion, operational ownership, known trade-offs, and an explicit approval before provider-specific implementation begins. Do not create a provider account, configure production identity, or invent credentials as part of this proposal.
+#### Candidate assessment under the free-first constraint
 
-Account recovery policy, MFA requirements, and exact token/session lifetimes also remain open product/security decisions and must be approved before production use.
+| Candidate | Free-first assessment | Cost/operations caveat |
+|---|---|---|
+| Keycloak | Strongest candidate when avoiding a vendor subscription is the priority; open-source and self-hostable. | Requires compute, database, backups, upgrades, monitoring, TLS, and an accountable operator. It is not automatically free to run reliably. |
+| Auth0 | Could be considered for a limited prototype if its currently available free plan includes all required features and usage. | Free-plan limits and feature availability can change; production suitability, MFA, support, and overages must be verified before relying on it. Do not assume it will remain free at scale. |
+| Supabase Auth | Could be considered if its current free plan covers the required authentication features and expected usage. | Quotas, project availability/pausing behavior, MFA and advanced features, and platform dependency need verification. Hosting beyond the free allowance may incur charges. |
 
+**Provisional direction:** Evaluate Keycloak first as the no-subscription candidate, but only proceed if a suitable existing development/test host and a responsible operator are available without new spending. In parallel, verify the live free-plan limits of Auth0 and Supabase Auth as fallback candidates. Do not choose a provider solely because a marketing page says “free”.
 
-### Initial candidate comparison (research snapshot: 2026-12-02)
+Before approval, record:
+- Expected active users and authentication volume.
+- Required MFA methods and account recovery policy.
+- Token lifetime, refresh, revocation, and account-disablement requirements.
+- Data residency and privacy requirements.
+- Exact free-plan quotas and feature availability, with date and source.
+- Hosting, database, email/SMS, backup, monitoring, and support costs.
+- Migration/export path and operational owner.
 
-This comparison is an engineering assessment, not a provider approval. Verify plan entitlements and commercial terms again before procurement or production setup.
-
-| Candidate | Strengths for INFINYX | Main trade-offs / risks | Best fit |
-|---|---|---|---|
-| Keycloak | Open-source, self-hosted OIDC provider; supports the authorization-code pattern used by native clients; control over identity deployment and data location. | INFINYX would own production hosting, database reliability, TLS/proxy configuration, upgrades, backups, monitoring, incident response, and high availability. This is a meaningful ongoing operational responsibility. | A team that explicitly wants self-hosting and has named people to operate identity infrastructure. |
-| Auth0 | Managed identity service; official native-app guidance and Android/iOS SDKs for Authorization Code + PKCE; refresh-token rotation is available. Reduces the amount of identity infrastructure INFINYX must operate. | Ongoing vendor dependency and plan/MAU-based commercial limits. MFA and advanced security features vary by plan, so the exact required tier must be confirmed. Export/migration is possible but still requires planning and testing. | A team prioritizing delivery speed and lower identity-service operations, with an approved budget and vendor dependency. |
-| Supabase Auth | Managed service with documented PKCE/OIDC flows, rotating refresh tokens, MFA options, and a published usage-based platform model. | Session-control features and other capabilities can be plan-dependent. It is most compelling when INFINYX also intends to adopt the wider Supabase platform; using it only as an identity service may introduce an additional platform dependency without using its broader value. | A team already choosing Supabase for its wider backend/data capabilities, or that values its integrated platform model. |
-
-#### Provisional recommendation
-
-Do not lock in a provider yet. Given that the current INFINYX repository does not show an established identity-operations team or an existing Supabase platform dependency, the sensible next evaluation is:
-
-1. **Auth0 as the managed-service baseline**, to estimate the effort and cost of reducing identity operations.
-2. **Keycloak as the self-hosted baseline**, but only if an accountable operator and ongoing maintenance capacity can be identified.
-3. **Supabase Auth as a conditional option**, if a separate product decision establishes that INFINYX will use the wider Supabase platform.
-
-This is a shortlist order for a proof-of-concept, not a final selection. Do not infer that Auth0 is approved or that its free tier is suitable for production. Before choosing, record expected monthly active users, required MFA methods, account recovery requirements, session/revocation needs, data residency constraints, support expectations, total operating cost, and migration/export plan.
-
-#### Required proof-of-concept checks
-
-Run the same non-production test plan against the shortlisted provider(s):
-- Android and iOS Authorization Code + PKCE sign-in using the system browser; no embedded client secret.
-- Server-side validation of issuer, audience, signature, expiry, and key rotation.
-- Refresh-token rotation/reuse behavior and concurrent refresh handling.
-- Sign-out, session revocation, account disablement, and lost-device response.
-- MFA enrollment/challenge and account recovery flows appropriate to the approved policy.
-- Provider outage behavior: protected API calls must fail closed and the apps must present a recoverable error.
-- Export/migration feasibility and documented operational ownership.
-
-No production account, credentials, tenant, or provider configuration is created by this evaluation.
+The decision record must include evidence for each criterion, operational ownership, known trade-offs, and explicit approval before provider-specific implementation begins. Do not create a provider account, configure production identity, or invent credentials as part of this proposal.
 
 ## 5. Transport and abuse controls
 
@@ -136,7 +121,7 @@ The cross-platform framework and native project structure are intentionally not 
 ## 7. Required implementation sequence
 
 1. Confirm the proposed read-only dashboard as the first mobile workflow.
-2. Complete the identity-provider comparison and approve one provider, account recovery, MFA, and session policies.
+2. Evaluate zero-subscription identity options and verify exact free-tier limits, operating costs, and operational ownership; approve one provider before provider-specific implementation.
 3. Complete threat modeling and API contract design for the dashboard workflow.
 4. Implement server-side authentication, authorization, audit, and shared abuse controls.
 5. Implement readiness/status semantics, the API, and contract tests.
