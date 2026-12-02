@@ -199,6 +199,39 @@ describe("GuardedMemoryPort lifecycle revocation", () => {
     monotonicNow.mockRestore();
   });
 
+  it("times out a drain for a stalled backing store and permits retry after it settles", async () => {
+    let releaseRead!: () => void;
+    let markReadStarted!: () => void;
+    const readStarted = new Promise<void>((resolve) => { markReadStarted = resolve; });
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    const store: MemoryPort = {
+      read: async () => { markReadStarted(); await readGate; return null; },
+      write: async () => undefined,
+      delete: async () => undefined
+    };
+    const { guard } = setup({ store });
+    const operation = guard.read({ namespace: "n", key: "stalled" });
+    await readStarted;
+
+    vi.useFakeTimers();
+    const monotonicNow = vi.spyOn(performance, "now").mockReturnValue(100);
+    try {
+      const firstDrain = revokeGuardedMemoryPort(guard, 150);
+      await vi.advanceTimersByTimeAsync(50);
+      await expect(firstDrain).rejects.toThrow(/did not drain before the shutdown deadline/i);
+
+      expect(await codeOf(guard.read({ namespace: "n", key: "after-timeout" })))
+        .toBe("MEMORY_CAPABILITY_REVOKED");
+
+      releaseRead();
+      await operation;
+      await expect(revokeGuardedMemoryPort(guard)).resolves.toBeUndefined();
+    } finally {
+      monotonicNow.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("allows an already-empty drain even when its deadline has elapsed", async () => {
     const { guard } = setup();
     const monotonicNow = vi.spyOn(performance, "now").mockReturnValue(200);
