@@ -44,7 +44,7 @@ This runtime must remain on loopback or within an explicitly isolated developmen
 
 ## Shutdown boundary
 
-This release branch does not modify the Shutdown Timeout v6.2 contract or implement timeout-policy changes. The v6.2 contract remains under its separate architecture/implementation hold. Existing lifecycle behavior and process tests are evaluated as-is; passing tests do not imply that the held timeout contract is approved.
+This PR branch contains CoreEngine shutdown-lifecycle verification changes, including bounded module cleanup, guarded-memory revocation/drain, and phase-specific timeout reporting. These code changes are not a release-scope expansion and do not constitute approval or closure of the separate Shutdown Timeout v6.2 contract. The v6.2 HOLD remains open pending exact-current-head CI, complete lifecycle and process-termination evidence, and independent technical/security review. Passing tests alone do not approve the contract.
 
 ## Reproducible verification
 
