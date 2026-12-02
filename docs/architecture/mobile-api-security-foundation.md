@@ -10,7 +10,33 @@ The current server foundation exposes only `GET /health`. It has no business API
 
 Android and iOS are required clients for the first Core Engine release. Both connect to a server-hosted engine over a versioned HTTPS API. Running the Node.js engine locally on either mobile platform is out of scope.
 
-## 2. Proposed API boundary
+## 2. First mobile workflow: read-only dashboard
+
+**Recommendation:** Start with secure sign-in followed by a read-only dashboard showing the authenticated account and high-level Core Engine service status.
+
+This is the smallest useful end-to-end mobile workflow: it validates identity, session handling, API compatibility, and server connectivity on both platforms without introducing risky write operations or exposing unfinished module-management controls.
+
+Proposed v1 capabilities:
+- Sign in and sign out securely.
+- Display the authenticated user's basic account identity.
+- Display a high-level Core Engine status with a server-generated update time.
+- Provide clear loading, empty, unavailable, unauthorized, and retry states.
+- Do not provide module start/stop, configuration changes, agent execution, or other write actions in v1.
+
+Do not display per-module health or operational claims until the server has a defined module lifecycle/status model and reliable source of truth. The existing `GET /health` endpoint is only a liveness signal; it must not be presented as proof that business services are ready.
+
+### Candidate API contract
+
+All routes are proposals and must receive reviewed request/response schemas and tests before implementation.
+
+- `GET /api/v1/me`: return the authenticated principal's minimum necessary profile fields.
+- `GET /api/v1/dashboard/summary`: return a minimal dashboard summary, including a clearly defined Core Engine service state and server-generated timestamp, only after a reliable readiness/status source is implemented.
+
+Both endpoints require authentication. The server derives the principal from the validated session/token; clients must not submit a user or tenant identifier to choose whose data is returned. Authorization and tenant scoping are enforced server-side. Responses must use stable error codes and include a request/correlation identifier. Avoid returning internal infrastructure details, secrets, stack traces, or unnecessary personal data.
+
+The exact status vocabulary (for example, `ready`, `degraded`, `unavailable`) and its mapping to actual server dependencies must be defined in the API contract; do not infer readiness from process liveness alone.
+
+## 3. Proposed API boundary
 
 - Put all mobile-facing business routes under `/api/v1`.
 - Treat the API contract as the compatibility boundary; mobile clients must not depend on internal module paths or implementation details.
@@ -18,9 +44,7 @@ Android and iOS are required clients for the first Core Engine release. Both con
 - Keep liveness separate from readiness. A successful liveness response must not imply that business services or dependencies are ready.
 - Return a request/correlation identifier in responses and structured logs. Never include credentials or bearer tokens in logs.
 
-No business endpoint is specified in this proposal because the first mobile user workflow has not yet been approved.
-
-## 3. Proposed mobile authentication model
+## 4. Proposed mobile authentication model
 
 Use a provider-neutral OpenID Connect (OIDC) identity integration with OAuth 2.0 Authorization Code flow and PKCE for native public clients.
 
@@ -36,7 +60,7 @@ Requirements:
 
 The identity provider, account recovery policy, MFA requirements, and exact token/session lifetimes remain open product/security decisions. Do not select a provider or invent credentials as part of implementation.
 
-## 4. Transport and abuse controls
+## 5. Transport and abuse controls
 
 Before any public exposure:
 - Require HTTPS with modern TLS at the deployment edge; reject cleartext API traffic in production mobile builds.
@@ -48,7 +72,7 @@ Before any public exposure:
 - Add durable security audit events for authentication and privileged actions, without recording tokens or unnecessary personal data.
 - Define monitoring, alerting, backup/restore, incident response, and rollback procedures.
 
-## 5. Android and iOS client requirements
+## 6. Android and iOS client requirements
 
 Both clients must:
 - Use the same published API contract and explicit minimum supported OS policy.
@@ -60,18 +84,18 @@ Both clients must:
 
 The cross-platform framework and native project structure are intentionally not selected here. That choice should follow a small repository/toolchain assessment and be recorded separately before app implementation.
 
-## 6. Required implementation sequence
+## 7. Required implementation sequence
 
-1. Approve the first mobile user workflow and its data sensitivity.
+1. Confirm the proposed read-only dashboard as the first mobile workflow.
 2. Select the identity provider and approve account recovery, MFA, and session policies.
-3. Complete threat modeling and API contract design for that workflow.
+3. Complete threat modeling and API contract design for the dashboard workflow.
 4. Implement server-side authentication, authorization, audit, and shared abuse controls.
-5. Implement the API and contract tests.
+5. Implement readiness/status semantics, the API, and contract tests.
 6. Select and build Android and iOS clients against the same contract.
 7. Add Android and iOS CI build/test jobs and run device/OS compatibility tests.
 8. Obtain independent security and architecture review.
 
-## 7. Release gate
+## 8. Release gate
 
 Core Engine must not be declared ready for release until:
 - The production API security controls above are implemented and independently reviewed.
