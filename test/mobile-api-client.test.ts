@@ -1,0 +1,134 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  getCurrentUser,
+  getDashboardSummary,
+  type ApiClientOptions,
+} from "../apps/mobile/src/api/api-client";
+
+const options: ApiClientOptions = {
+  baseUrl: "https://api.example.test",
+  accessToken: "test-access-token",
+};
+
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("mobile read-only API client", () => {
+  it("parses a valid dashboard summary", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({
+      data: { core_engine: { state: "unknown", observed_at: "2026-12-02T00:00:00Z" } },
+      request_id: "req-123",
+    })));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: true,
+      value: {
+        data: { core_engine: { state: "unknown", observed_at: "2026-12-02T00:00:00Z" } },
+        request_id: "req-123",
+      },
+    });
+  });
+
+  it("parses the minimal current-user response", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({
+      data: { subject: "opaque-subject", display_name: null },
+      request_id: "req-456",
+    })));
+
+    await expect(getCurrentUser(options)).resolves.toMatchObject({
+      ok: true,
+      value: { data: { subject: "opaque-subject", display_name: null } },
+    });
+  });
+
+  it("rejects URL user-info before making a request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getDashboardSummary({
+      ...options,
+      baseUrl: "https://user:password@api.example.test",
+    })).resolves.toEqual({
+      ok: false,
+      error: { kind: "configuration-error" },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-JSON and oversized successful responses", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response("not json", {
+        status: 200,
+        headers: { "Content-Type": "text/plain" },
+      }))
+      .mockResolvedValueOnce(new Response("x".repeat(65 * 1024), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false,
+      error: { kind: "invalid-response" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false,
+      error: { kind: "invalid-response" },
+    });
+  });
+
+  it("maps authentication, authorization, and rate-limit responses", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "30" },
+      })));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "unauthorized" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "forbidden" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "rate-limited", retryAfter: "30" },
+    });
+  });
+
+  it("rejects unknown states and malformed timestamps", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        data: { core_engine: { state: "starting", observed_at: "2026-12-02T00:00:00Z" } },
+        request_id: "req-1",
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: { core_engine: { state: "ready", observed_at: "not-a-timestamp" } },
+        request_id: "req-2",
+      })));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "invalid-response" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "invalid-response" },
+    });
+  });
+
+  it("maps network failures without leaking fetch errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private network detail")));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false,
+      error: { kind: "network-error" },
+    });
+  });
+});
