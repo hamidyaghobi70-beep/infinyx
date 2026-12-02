@@ -65,12 +65,21 @@ describe("mobile read-only API client", () => {
   });
 
   it("rejects non-JSON and oversized successful responses", async () => {
+    let oversizedStreamCancelled = false;
+    const oversizedBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(65 * 1024)));
+      },
+      cancel() {
+        oversizedStreamCancelled = true;
+      },
+    });
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(new Response("not json", {
         status: 200,
         headers: { "Content-Type": "text/plain" },
       }))
-      .mockResolvedValueOnce(new Response("x".repeat(65 * 1024), {
+      .mockResolvedValueOnce(new Response(oversizedBody, {
         status: 200,
         headers: { "Content-Type": "application/json" },
       })));
@@ -83,6 +92,7 @@ describe("mobile read-only API client", () => {
       ok: false,
       error: { kind: "invalid-response" },
     });
+    expect(oversizedStreamCancelled).toBe(true);
   });
 
   it("maps authentication, authorization, and rate-limit responses", async () => {
