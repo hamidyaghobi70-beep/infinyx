@@ -336,6 +336,49 @@ describe("CoreEngine", () => {
     expect(engine.state).toBe("stopped");
   });
 
+  it("revokes module memory admission and drains admitted operations before Core reaches stopped", async () => {
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    let releaseRead!: () => void;
+    let markReadStarted!: () => void;
+    const readStarted = new Promise<void>((resolve) => { markReadStarted = resolve; });
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    const store = {
+      read: async () => { markReadStarted(); await readGate; return null; },
+      write: async () => undefined,
+      delete: async () => undefined
+    };
+    let memory!: InstanceType<typeof GuardedMemoryPort>;
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 25,
+      protectedOperationDrainTimeoutMs: 25,
+      memory: (moduleId) => {
+        memory = new GuardedMemoryPort({
+          store,
+          policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) },
+          audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+          scope: { tenantId: "tenant", actorId: "actor", moduleId }
+        });
+        return memory;
+      }
+    });
+    engine.register({ id: "memory-worker", version: "1.0.0" });
+    await engine.initialize();
+
+    const pendingRead = memory.read({ namespace: "shutdown", key: "pending" });
+    await readStarted;
+
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_MEMORY_DRAIN_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    await expect(memory.read({ namespace: "shutdown", key: "late" })).rejects.toMatchObject({
+      code: "MEMORY_CAPABILITY_REVOKED"
+    });
+
+    releaseRead();
+    await pendingRead;
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+
   it("does not authorize actions without an explicit policy", async () => {
     const engine = new CoreEngine();
     const decision = await engine.policy.evaluate({
