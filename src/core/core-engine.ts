@@ -271,8 +271,11 @@ export class CoreEngine {
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "starting")?.[0];
       this.lifecycle = "failed";
+      const rollbackDeadlineAt = this.createCleanupDeadline();
+      this.shutdownDeadlineAt = rollbackDeadlineAt;
       const cleanupErrors = await this.cleanupInitializedModules(
-        failedModule ? new Set([failedModule]) : new Set()
+        failedModule ? new Set([failedModule]) : new Set(),
+        rollbackDeadlineAt
       );
       const failure = new CoreError(
         "MODULE_START_FAILED",
