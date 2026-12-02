@@ -111,10 +111,6 @@ export function snapshotPolicyDecision(value: unknown): PolicyDecision | undefin
   }
 }
 
-export function isValidPolicyDecision(value: unknown): value is PolicyDecision {
-  return snapshotPolicyDecision(value) !== undefined;
-}
-
 function cancellationMessage(reason: PolicyStopReason): string {
   switch (reason) {
     case "CALLER_CANCELLED":
