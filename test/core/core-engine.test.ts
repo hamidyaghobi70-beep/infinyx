@@ -361,7 +361,11 @@ describe("CoreEngine", () => {
         return memory;
       }
     });
-    engine.register({ id: "memory-worker", version: "1.0.0" });
+    engine.register({
+      id: "memory-worker",
+      version: "1.0.0",
+      initialize: (context) => { memory = context.memory as InstanceType<typeof GuardedMemoryPort>; }
+    });
     await engine.initialize();
 
     const pendingRead = memory.read({ namespace: "shutdown", key: "pending" });
