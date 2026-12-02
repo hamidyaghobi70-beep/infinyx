@@ -133,4 +133,42 @@ describe("AgentRuntime", () => {
     await runtime.shutdown();
   });
 
+
+  it("keeps non-cooperative provider work unresolved when shutdown deadline expires", async () => {
+    let release!: (value: string) => void;
+    let signalProviderStarted!: () => void;
+    const providerStarted = new Promise<void>((resolve) => { signalProviderStarted = resolve; });
+    const gate = new Promise<string>((resolve) => { release = resolve; });
+    const runtime = new AgentRuntime({
+      complete: () => {
+        signalProviderStarted();
+        return gate;
+      }
+    });
+    runtime.start();
+
+    const task = runtime.execute({ taskId: "shutdown-deadline", prompt: "hold" });
+    await providerStarted;
+
+    await expect(runtime.shutdown(performance.now() + 10)).rejects.toMatchObject({
+      code: "AGENT_SHUTDOWN_TIMEOUT"
+    });
+    await expect(task).resolves.toMatchObject({
+      status: "cancelled",
+      taskId: "shutdown-deadline",
+      executionState: "unresolved"
+    });
+    expect(runtime.getTaskStatus("shutdown-deadline")).toMatchObject({
+      status: "cancelled",
+      executionState: "unresolved"
+    });
+
+    release("late provider completion");
+    await runtime.shutdown();
+    expect(runtime.getTaskStatus("shutdown-deadline")).toMatchObject({
+      status: "cancelled",
+      executionState: "settled"
+    });
+  });
+
 });
