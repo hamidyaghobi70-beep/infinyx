@@ -42,4 +42,4 @@ No field may be guessed. Use **UNKNOWN** or **MISSING** where evidence is unavai
 
 ## 4. Current operational limitations
 
-This registry is a manually maintained proposed control. No automated registry validator, independent mirror, checksum verification job, named document custodian, or successful restore test is claimed by this commit. Those controls remain rollout tasks and must be evidenced before this policy is described as enforced.
+This registry remains a proposed control. An initial automated registry validator and pull-request workflow are included in this proposed branch; they validate registry metadata, duplicate IDs, status values, the required missing-artifact state, and canonical path references. They are not yet merged or adopted, and they do not verify external backup integrity or restore capability. No independent mirror, checksum verification job, named document custodian, or successful restore test is claimed. Those controls remain rollout tasks and must be evidenced before this policy is described as enforced.
