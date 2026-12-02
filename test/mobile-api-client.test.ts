@@ -115,6 +115,40 @@ describe("mobile read-only API client", () => {
     });
   });
 
+  it("cancels response bodies for non-success HTTP statuses", async () => {
+    const cancelled: number[] = [];
+    const responseWithBody = (status: number, index: number, headers: Record<string, string> = {}) => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("ignored error body"));
+        },
+        cancel() {
+          cancelled.push(index);
+        },
+      });
+      return new Response(body, { status, headers });
+    };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(responseWithBody(401, 401))
+      .mockResolvedValueOnce(responseWithBody(403, 403))
+      .mockResolvedValueOnce(responseWithBody(429, 429, { "Retry-After": "30" }))
+      .mockResolvedValueOnce(responseWithBody(503, 503)));
+
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "unauthorized" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "forbidden" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "rate-limited", retryAfter: "30" },
+    });
+    await expect(getDashboardSummary(options)).resolves.toEqual({
+      ok: false, error: { kind: "server-error", status: 503 },
+    });
+    expect(cancelled.sort((a, b) => a - b)).toEqual([401, 403, 429, 503]);
+  });
+
   it("rejects unknown states and malformed timestamps", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({
