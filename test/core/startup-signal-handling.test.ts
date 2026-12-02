@@ -195,7 +195,11 @@ describe("Startup Signal Handling (Revision v5)", () => {
     setup.listen.mockImplementation(() => {
       calls.push("listen");
       expect(setup.fakeProcess.listenerCount("SIGINT")).toBe(1);
-      return { listening: true } as unknown as Server;
+      return {
+        listening: true,
+        close: vi.fn((callback: (error?: Error) => void) => callback()),
+        closeAllConnections: vi.fn()
+      } as unknown as Server;
     });
 
     const runtime = await setup.start();
