@@ -152,8 +152,17 @@ export interface ProtectedOperationHandle<TInput = unknown, TOutput = unknown> {
   readonly id: string;
 }
 
-export interface ProtectedOperationContext {
-  /** Unique correlation identifier for this invocation, not the registered operation definition. */
+/**
+ * A scoped capability for registering asynchronous child work before it starts.
+ * Child scopes may register descendants only while their own task is still active.
+ */
+export interface ProtectedOperationChildContext {
+  runChild<T>(
+    start: (context: ProtectedOperationChildContext) => T | Promise<T>
+  ): Promise<T>;
+}
+
+export interface ProtectedOperationContext extends ProtectedOperationChildContext {
   /** Unique identifier for this execution. */
   readonly operationId: string;
   /** Stable identifier of the registered operation definition. */
