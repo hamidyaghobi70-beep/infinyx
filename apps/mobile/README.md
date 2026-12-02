@@ -8,7 +8,8 @@ This is an early local UI/API-contract scaffold only.
 
 - Expo SDK 58 / React Native 0.88.
 - Typed response contracts follow the proposed mobile API v1 document.
-- Compile-time contract fixtures validate accepted service states and stable error codes.
+- Runtime contract guards validate identity, dashboard state, timestamps, documented service states, and stable API error envelopes.
+- Five Node.js runtime tests cover valid/invalid contract payloads and the local mock adapter.
 - Dashboard uses a deterministic local mock adapter.
 - No network requests, real sign-in, tokens, credentials, or production endpoints are included.
 - The server API and authentication described in the contract are not implemented yet.
