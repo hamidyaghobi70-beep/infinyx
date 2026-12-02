@@ -8,6 +8,7 @@ This is an early local UI/API-contract scaffold only.
 
 - Expo SDK 58 / React Native 0.88.
 - Typed response contracts follow the proposed mobile API v1 document.
+- Compile-time contract fixtures validate accepted service states and stable error codes.
 - Dashboard uses a deterministic local mock adapter.
 - No network requests, real sign-in, tokens, credentials, or production endpoints are included.
 - The server API and authentication described in the contract are not implemented yet.
@@ -31,9 +32,13 @@ npm start
 
 Use the Expo development server to open the app in an Android or iOS simulator/device. Native iOS builds require macOS and Xcode.
 
+## Validation scope
+
+The current Mobile CI installs dependencies, runs TypeScript type checking (including compile-time API contract fixtures), and exports the JavaScript bundle for Android and iOS. It does not compile native projects, sign binaries, install on simulators/devices, or verify a live server connection. The workflow currently uses `npm install`; a committed lockfile and reproducible `npm ci` workflow remain follow-up work.
+
 ## Next implementation gates
 
-1. Add contract tests and loading/error/retry state tests.
+1. Add runtime contract and loading/error/retry state tests.
 2. Review native OIDC Authorization Code + PKCE and platform-protected credential storage before implementing sign-in.
 3. Implement a real API adapter only after the server endpoints and security controls exist.
 4. Add native Android/iOS build verification and device compatibility coverage to CI.
