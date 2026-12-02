@@ -26,5 +26,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test registry validator
+        run: node --test test/governance/document-registry.test.mjs
       - name: Validate registry metadata and canonical paths
         run: node scripts/validate-document-registry.mjs
