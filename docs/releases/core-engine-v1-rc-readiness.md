@@ -10,12 +10,12 @@ Scope: Core Engine v1 only. This checklist does not authorize merge, tag, public
 - Base branch: `integration/infinyx-core-runtime-v1`
 - Base SHA: `ef309b71d83a9de27df6202868ebf286f9b7288b`
 - Last verified source-code SHA: `a26d054a444ea4dafcc7b927e724b8aec496dd38`
-- Exact-source CI run: [46854066394](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46854066394)
-- Exact-source CI result: Ubuntu, Windows, macOS, and Dependency Security Audit all completed successfully.
+- Latest documentation-inclusive candidate SHA: `2c7d72936171472252c4043cb6fc5ce87dd5bd30`
+- Exact-head CI run: [46854447453](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/46854447453)
+- Exact-head CI result: Ubuntu, Windows, macOS, and Dependency Security Audit all completed successfully.
 - Independent review package: [core-engine-v1-independent-review-package.md](./core-engine-v1-independent-review-package.md)
-- Documentation commits after the source-code SHA do not change implementation, but the latest branch head still requires its own CI run before it can be called the final exact-head candidate.
 
-Any subsequent source-code commit requires a fresh exact-head CI run and a renewed review against that source SHA.
+The source-code SHA above is the implementation baseline; the latest candidate SHA includes documentation updates. The exact-head CI run verifies that documentation-inclusive candidate. Any subsequent commit, including documentation-only changes, requires a fresh exact-head CI run before it can be called the final candidate.
 
 ## Verified implementation and test evidence
 
@@ -31,9 +31,9 @@ These are repository test and CI observations, not an independent security certi
 
 ## Release gates — all must be resolved
 
-- [ ] CI passed on the final recorded branch head.
-- [x] Cross-platform CI passed (Ubuntu, Windows, macOS) on source SHA `a26d054a444ea4dafcc7b927e724b8aec496dd38`.
-- [x] Dependency Security Audit passed on source SHA `a26d054a444ea4dafcc7b927e724b8aec496dd38`.
+- [x] CI passed on the latest recorded candidate SHA `2c7d72936171472252c4043cb6fc5ce87dd5bd30` (run `46854447453`).
+- [x] Cross-platform CI passed (Ubuntu, Windows, macOS) on the latest recorded candidate SHA.
+- [x] Dependency Security Audit passed on the latest recorded candidate SHA.
 - [x] Regression coverage exists for bounded cleanup, guarded-memory drain, lifecycle races, and process termination.
 - [ ] Independent technical review completed and recorded.
 - [ ] Independent security review completed and recorded.
@@ -56,4 +56,4 @@ These are repository test and CI observations, not an independent security certi
 
 2026-12-02 — Founder/product-owner decision: the existing reject-and-retry contract for `CoreEngine.stop()` during `initializing` or `starting` is accepted for Core Engine v1. The behavior remains intentionally non-queued; callers must retry after the active transition completes.
 
-GitHub PR review metadata showed zero submitted reviews and zero review threads when this checklist was refreshed. Passing CI is necessary evidence, not a substitute for independent review or release authorization.
+The exact-head CI run 46854447453 completed successfully across Ubuntu, Windows, macOS, and Dependency Security Audit. GitHub PR review metadata still shows zero submitted reviews and zero review threads. Passing CI is necessary evidence, not a substitute for independent review or release authorization.
