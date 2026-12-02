@@ -165,9 +165,16 @@ async function get<T>(
       signal: controller.signal,
     });
 
-    if (response.status === 401) return { ok: false, error: { kind: "unauthorized" } };
-    if (response.status === 403) return { ok: false, error: { kind: "forbidden" } };
+    if (response.status === 401) {
+      await response.body?.cancel().catch(() => undefined);
+      return { ok: false, error: { kind: "unauthorized" } };
+    }
+    if (response.status === 403) {
+      await response.body?.cancel().catch(() => undefined);
+      return { ok: false, error: { kind: "forbidden" } };
+    }
     if (response.status === 429) {
+      await response.body?.cancel().catch(() => undefined);
       return {
         ok: false,
         error: {
@@ -177,6 +184,7 @@ async function get<T>(
       };
     }
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       return { ok: false, error: { kind: "server-error", status: response.status } };
     }
 
