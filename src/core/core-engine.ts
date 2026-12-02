@@ -285,7 +285,7 @@ export class CoreEngine {
                   ? "Protected-operation handlers did not settle before the shared shutdown deadline; module cleanup was not started."
                   : "Shutdown work did not settle before the shared deadline; module cleanup was not started."
             ));
-          }, Math.max(0, deadlineAt - performance.now()));
+          // Let phase-specific deadline errors (for example memory-drain timeout)\n          // settle first when both timers share the same absolute deadline.\n          }, Math.max(0, deadlineAt - performance.now()) + 1);
         })
       ]);
     } catch (error) {
