@@ -513,3 +513,43 @@ describe("CoreEngine guarded memory composition", () => {
     expect(first).not.toBe(second);
   });
 });
+
+describe("CoreEngine options trust boundary", () => {
+  it("rejects accessor options without invoking their getters", () => {
+    let getterCalls = 0;
+    const options = Object.defineProperty({}, "memory", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return () => {
+          throw new Error("must not be called");
+        };
+      }
+    });
+    expect(() => new CoreEngine(options as never)).toThrow(
+      "CoreEngine options could not be safely inspected."
+    );
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects proxy reflection failures without leaking the trap error", () => {
+    const options = new Proxy({}, {
+      ownKeys() {
+        throw new Error("sensitive reflection detail");
+      }
+    });
+    expect(() => new CoreEngine(options as never)).toThrow(
+      "CoreEngine options could not be safely inspected."
+    );
+  });
+
+  it("snapshots option values so later caller mutation cannot change shutdown bounds", async () => {
+    const options = { policyShutdownTimeoutMs: 1_000 };
+    const engine = new CoreEngine(options);
+    options.policyShutdownTimeoutMs = 0;
+    await engine.initialize();
+    await engine.start();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+});
