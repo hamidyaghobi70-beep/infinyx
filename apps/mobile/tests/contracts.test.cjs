@@ -9,6 +9,10 @@ const {
 } = require("../.test-build/api/contracts.js");
 const { mockApi } = require("../.test-build/api/mockApi.js");
 const { loadDashboard } = require("../.test-build/api/dashboardLoader.js");
+const {
+  initialDashboardViewState,
+  reduceDashboardViewState,
+} = require("../.test-build/api/dashboardState.js");
 
 test("accepts only documented Core Engine service states", () => {
   for (const state of ["unknown", "starting", "operational", "degraded", "unavailable"]) {
@@ -132,4 +136,34 @@ test("dashboard loader rejects partial results when either resource fails", asyn
     },
   };
   await assert.rejects(loadDashboard(failingApi), /simulated service failure/);
+});
+
+
+test("dashboard view state starts in loading state", () => {
+  assert.deepEqual(initialDashboardViewState, { status: "loading" });
+});
+
+test("dashboard view state transitions from loading to success", () => {
+  const data = {
+    me: { id: "mock-user", displayName: "INFINYX Demo", email: null },
+    summary: { service: { state: "unknown", updatedAt: "1970-01-01T00:00:00.000Z" } },
+  };
+  const state = reduceDashboardViewState(initialDashboardViewState, {
+    type: "loaded",
+    data,
+  });
+  assert.deepEqual(state, { status: "success", data });
+});
+
+test("dashboard view state exposes a recoverable error state", () => {
+  const failed = reduceDashboardViewState(initialDashboardViewState, {
+    type: "failed",
+    message: "Demo data could not be loaded.",
+  });
+  assert.deepEqual(failed, {
+    status: "error",
+    message: "Demo data could not be loaded.",
+  });
+  const retried = reduceDashboardViewState(failed, { type: "loading" });
+  assert.deepEqual(retried, { status: "loading" });
 });
