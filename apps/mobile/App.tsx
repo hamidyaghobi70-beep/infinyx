@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import type {
+  CoreEngineServiceState,
   DashboardSummaryResponse,
   MeResponse,
 } from "./src/api/contracts";
@@ -17,6 +18,14 @@ import { mockApi } from "./src/api/mockApi";
 type DashboardData = {
   me: MeResponse;
   summary: DashboardSummaryResponse;
+};
+
+const serviceStateLabels: Record<CoreEngineServiceState, string> = {
+  unknown: "Status unknown",
+  starting: "Starting",
+  operational: "Operational",
+  degraded: "Degraded",
+  unavailable: "Unavailable",
 };
 
 export default function App() {
@@ -79,7 +88,9 @@ export default function App() {
               <Text style={styles.cardLabel}>CORE ENGINE</Text>
               <View style={styles.statusRow}>
                 <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Status unknown</Text>
+                <Text style={styles.statusText}>
+                  {serviceStateLabels[data.summary.service.state]}
+                </Text>
               </View>
               <Text style={styles.body}>
                 No verified server status is available in this local preview.
