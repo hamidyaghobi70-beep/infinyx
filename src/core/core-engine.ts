@@ -546,10 +546,12 @@ export class CoreEngine {
       try {
         await this.cleanupContext.run(context, async () => {
           if (module.stop) {
-            const stopHook = Promise.resolve().then(() =>
-              module.stop?.(this.createContext(module.id))
-            );
-            await this.waitForCleanupWithinDeadline(stopHook, deadlineAt);
+            // Invoke the hook synchronously so concurrent cleanup callers observe
+            // the same in-flight operation before this method yields.
+            // The caller's deadline bounds its wait, not the underlying hook:
+            // keep cleanup registered until the hook actually settles so a retry
+            // cannot invoke stop twice.
+            await module.stop(this.createContext(module.id));
           }
         });
         const memory = this.moduleMemory.get(module.id);
@@ -600,7 +602,9 @@ export class CoreEngine {
     // Stop hooks have their own bounded wait above, and memory revocation
     // reports its phase-specific drain timeout. Do not race either phase with
     // a generic cleanup timer that can misclassify the failure.
-    await cleanup;
+    // Bound this caller's wait while preserving the underlying cleanup promise
+    // in cleanupInFlight until actual settlement.
+    await this.waitForCleanupWithinDeadline(cleanup, deadlineAt);
   }
 
   private assertState(expected: CoreLifecycleState, operation: string): void {
