@@ -417,6 +417,12 @@ export class CoreEngine {
       await this.waitForCleanupWithinDeadline(inFlight, deadlineAt);
       return;
     }
+    if (deadlineAt !== undefined && performance.now() >= deadlineAt && module.stop) {
+      throw new CoreError(
+        "MODULE_STOP_TIMEOUT",
+        "A module stop hook could not start before the shared shutdown deadline."
+      );
+    }
     const cleanup = (async (): Promise<void> => {
       this.moduleStates.set(module.id, "cleaning");
       const context: CleanupExecutionContext = { engine: this, active: true };
