@@ -308,17 +308,22 @@ export class CoreEngine {
     }
 
     const errors = await this.cleanupInitializedModules(new Set(), deadlineAt);
-    const moduleDrainUnresolved = errors.some((error) =>
+    const moduleStopTimedOut = errors.some((error) =>
       typeof error === "object" && error !== null &&
-      "code" in error &&
-      (error.code === "AGENT_SHUTDOWN_TIMEOUT" || error.code === "MODULE_STOP_TIMEOUT")
+      "code" in error && error.code === "MODULE_STOP_TIMEOUT"
+    );
+    const moduleDrainUnresolved = moduleStopTimedOut || errors.some((error) =>
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "AGENT_SHUTDOWN_TIMEOUT"
     );
     this.lifecycle = moduleDrainUnresolved ? "unresolved" : errors.length ? "failed" : "stopped";
 
     if (errors.length) {
       throw new CoreError(
-        "MODULE_STOP_FAILED",
-        "One or more modules failed to stop.",
+        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" : "MODULE_STOP_FAILED",
+        moduleStopTimedOut
+          ? "One or more module stop hooks did not settle before the shared shutdown deadline."
+          : "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
     }
