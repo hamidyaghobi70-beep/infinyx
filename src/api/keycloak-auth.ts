@@ -1,0 +1,201 @@
+import { createPublicKey, verify as verifySignature } from "node:crypto";
+import type { Request, RequestHandler } from "express";
+
+export interface AuthenticatedPrincipal {
+  readonly issuer: string;
+  readonly subject: string;
+  readonly scopes: readonly string[];
+}
+
+interface OidcMetadata {
+  readonly issuer?: unknown;
+  readonly jwks_uri?: unknown;
+}
+
+interface JwkSet {
+  readonly keys?: unknown;
+}
+
+interface JwtHeader {
+  readonly alg?: unknown;
+  readonly kid?: unknown;
+  readonly typ?: unknown;
+}
+
+interface JwtClaims {
+  readonly iss?: unknown;
+  readonly sub?: unknown;
+  readonly aud?: unknown;
+  readonly exp?: unknown;
+  readonly nbf?: unknown;
+  readonly iat?: unknown;
+  readonly scope?: unknown;
+}
+
+interface CachedDocument<T> {
+  readonly value: T;
+  readonly expiresAt: number;
+}
+
+const MAX_TOKEN_BYTES = 16 * 1024;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const CLOCK_TOLERANCE_SECONDS = 5;
+
+function decodeJsonSegment<T>(segment: string): T {
+  const decoded = Buffer.from(segment, "base64url").toString("utf8");
+  return JSON.parse(decoded) as T;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function secureUrl(value: unknown, name: string): string {
+  if (typeof value !== "string") throw new Error(`Invalid OIDC ${name}.`);
+  const url = new URL(value);
+  if (url.protocol !== "https:") throw new Error(`OIDC ${name} must use HTTPS.`);
+  return url.toString();
+}
+
+function bearerToken(request: Request): string | undefined {
+  const authorization = request.headers.authorization;
+  if (typeof authorization !== "string") return undefined;
+  const match = /^Bearer ([A-Za-z0-9._~-]+)$/i.exec(authorization);
+  return match?.[1];
+}
+
+export class KeycloakAccessTokenVerifier {
+  private metadataCache: CachedDocument<OidcMetadata> | undefined;
+  private jwksCache: CachedDocument<JwkSet> | undefined;
+
+  constructor(
+    private readonly issuer: string,
+    private readonly audience: string,
+    private readonly fetcher: typeof fetch = fetch
+  ) {
+    const normalized = secureUrl(issuer, "issuer");
+    if (normalized.replace(/\/$/, "") !== issuer.replace(/\/$/, "")) {
+      throw new Error("OIDC issuer URL must be a canonical HTTPS URL.");
+    }
+    if (!audience.trim()) throw new Error("OIDC audience must not be empty.");
+  }
+
+  async verify(token: string): Promise<AuthenticatedPrincipal> {
+    if (Buffer.byteLength(token, "utf8") > MAX_TOKEN_BYTES) throw new Error("Token is too large.");
+    const parts = token.split(".");
+    if (parts.length !== 3 || parts.some((part) => !part)) throw new Error("Malformed JWT.");
+
+    const header = decodeJsonSegment<JwtHeader>(parts[0]!);
+    const claims = decodeJsonSegment<JwtClaims>(parts[1]!);
+    if (!isRecord(header) || header.alg !== "RS256" ||
+        typeof header.kid !== "string" || header.kid.length < 1 ||
+        (header.typ !== undefined && header.typ !== "JWT")) {
+      throw new Error("Unsupported JWT header.");
+    }
+
+    if (claims.iss !== this.issuer || typeof claims.sub !== "string" || !claims.sub.trim()) {
+      throw new Error("Invalid token issuer or subject.");
+    }
+    const audiences = typeof claims.aud === "string" ? [claims.aud] :
+      Array.isArray(claims.aud) ? claims.aud : [];
+    if (!audiences.includes(this.audience)) throw new Error("Invalid token audience.");
+
+    const now = Math.floor(Date.now() / 1000);
+    if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp) ||
+        claims.exp <= now - CLOCK_TOLERANCE_SECONDS) throw new Error("Token expired or missing expiry.");
+    if (claims.nbf !== undefined &&
+        (typeof claims.nbf !== "number" || !Number.isFinite(claims.nbf) ||
+         claims.nbf > now + CLOCK_TOLERANCE_SECONDS)) throw new Error("Token is not active.");
+    if (claims.iat !== undefined &&
+        (typeof claims.iat !== "number" || !Number.isFinite(claims.iat) ||
+         claims.iat > now + CLOCK_TOLERANCE_SECONDS)) throw new Error("Invalid token issued-at time.");
+
+    const jwk = await this.findSigningKey(header.kid);
+    const key = createPublicKey({ key: jwk as Parameters<typeof createPublicKey>[0] extends {key: infer K} ? K : never, format: "jwk" });
+    const valid = verifySignature(
+      "RSA-SHA256",
+      Buffer.from(`${parts[0]}.${parts[1]}`, "ascii"),
+      key,
+      Buffer.from(parts[2]!, "base64url")
+    );
+    if (!valid) throw new Error("Invalid token signature.");
+
+    const scopes = typeof claims.scope === "string"
+      ? Object.freeze([...new Set(claims.scope.split(/\s+/).filter(Boolean))])
+      : Object.freeze([] as string[]);
+    return Object.freeze({ issuer: this.issuer, subject: claims.sub, scopes });
+  }
+
+  private async findSigningKey(kid: string): Promise<Record<string, unknown>> {
+    let keys = await this.getJwks();
+    let match = this.selectKey(keys, kid);
+    if (!match) {
+      this.jwksCache = undefined;
+      keys = await this.getJwks();
+      match = this.selectKey(keys, kid);
+    }
+    if (!match) throw new Error("Signing key not found.");
+    return match;
+  }
+
+  private selectKey(jwks: JwkSet, kid: string): Record<string, unknown> | undefined {
+    if (!Array.isArray(jwks.keys)) throw new Error("Invalid JWKS document.");
+    return jwks.keys.find((candidate): candidate is Record<string, unknown> =>
+      isRecord(candidate) && candidate.kid === kid && candidate.kty === "RSA" &&
+      candidate.use === "sig" && candidate.alg === "RS256" &&
+      typeof candidate.n === "string" && typeof candidate.e === "string"
+    );
+  }
+
+  private async getMetadata(): Promise<OidcMetadata> {
+    if (this.metadataCache && this.metadataCache.expiresAt > Date.now()) return this.metadataCache.value;
+    const discoveryUrl = `${this.issuer.replace(/\/$/, "")}/.well-known/openid-configuration`;
+    const response = await this.fetcher(discoveryUrl, { signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) throw new Error("OIDC discovery request failed.");
+    const metadata: unknown = await response.json();
+    if (!isRecord(metadata) || metadata.issuer !== this.issuer) throw new Error("OIDC discovery issuer mismatch.");
+    secureUrl(metadata.jwks_uri, "JWKS URL");
+    this.metadataCache = { value: metadata as OidcMetadata, expiresAt: Date.now() + CACHE_TTL_MS };
+    return this.metadataCache.value;
+  }
+
+  private async getJwks(): Promise<JwkSet> {
+    if (this.jwksCache && this.jwksCache.expiresAt > Date.now()) return this.jwksCache.value;
+    const metadata = await this.getMetadata();
+    const jwksUrl = secureUrl(metadata.jwks_uri, "JWKS URL");
+    const response = await this.fetcher(jwksUrl, { signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) throw new Error("JWKS request failed.");
+    const jwks: unknown = await response.json();
+    if (!isRecord(jwks) || !Array.isArray(jwks.keys)) throw new Error("Invalid JWKS document.");
+    this.jwksCache = { value: jwks as JwkSet, expiresAt: Date.now() + CACHE_TTL_MS };
+    return this.jwksCache.value;
+  }
+}
+
+export function createKeycloakBearerAuth(verifier: KeycloakAccessTokenVerifier): RequestHandler {
+  return async (request, response, next) => {
+    const token = bearerToken(request);
+    if (!token) {
+      response.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    try {
+      const principal = await verifier.verify(token);
+      Object.defineProperty(request, "auth", {
+        configurable: false,
+        enumerable: false,
+        writable: false,
+        value: principal
+      });
+      next();
+    } catch {
+      response.status(401).json({ error: "Unauthorized" });
+    }
+  };
+}
+
+declare module "express-serve-static-core" {
+  interface Request {
+    auth?: AuthenticatedPrincipal;
+  }
+}
