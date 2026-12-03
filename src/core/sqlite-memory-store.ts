@@ -100,11 +100,11 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
   async readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead> {
     this.#assertOpen();
     const row = this.#getRow(address);
-    if (!row) return { is_present: false, version: 0 };
-    if (row.is_present !== 1) return { is_present: false, version: row.version };
+    if (!row) return { exists: false, version: 0 };
+    if (row.is_present !== 1) return { exists: false, version: row.version };
     if (typeof row.value_json !== "string") throw new TypeError("SQLite memory row has no JSON value.");
     return {
-      is_present: true,
+      exists: true,
       value: JSON.parse(row.value_json) as unknown,
       version: row.version
     };
