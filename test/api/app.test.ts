@@ -104,7 +104,7 @@ describe("HTTP foundation", () => {
   it("rejects malformed internal principal identifiers from a host resolver", async () => {
     configuredVerifier();
     configureApiHostIdentityResolver(async () => ({
-      principalId: "principal\\u0000forged",
+      principalId: "principal" + String.fromCharCode(0) + "forged",
       issuer: "https://identity.example.test/realms/infinyx",
       subject: "subject-123"
     }));
