@@ -117,6 +117,11 @@ export class GuardedMemoryPort implements VersionedMemoryPort {
     return this.#scope.moduleId;
   }
 
+  /** Whether the configured backing store supports the complete versioned contract. */
+  get supportsVersioned(): boolean {
+    return hasMethods(this.#store, ["readVersioned", "writeIf", "deleteIf"]);
+  }
+
   constructor(options: GuardedMemoryPortOptions) {
     if (!options || typeof options !== "object") {
       throw new TypeError("GuardedMemoryPort options are required.");
