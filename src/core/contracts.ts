@@ -133,6 +133,8 @@ export interface PolicyEvaluationOptions {
   readonly deadlineAt?: number;
   /** Runtime-owned monotonic deadline; wall-clock deadlineAt is not a substitute. */
   readonly deadlineAtMonotonic?: number;
+  /** Runtime-owned registration boundary for asynchronous evaluator child work. */
+  readonly runChildActivity?: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;
 }
 
 export interface PolicyShutdownOptions {
