@@ -347,6 +347,8 @@ export class CoreEngine {
         - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER)
     );
     const primary = blockers[0]!;
+    this.lastObservedBlockerCodes = blockers.map((blocker) => blocker.code);
+    this.lastShutdownCause = primary;
     return new CoreError(primary.code, primary.message, undefined, {
       blockerCodes: blockers.map((blocker) => blocker.code)
     });
@@ -377,6 +379,7 @@ export class CoreEngine {
   }
 
   private enterRecovery(error: CoreError): void {
+    this.lastShutdownCause = error;
     this.recoveryBlockers.push(error);
     this.resolveRecoverySignal();
   }
