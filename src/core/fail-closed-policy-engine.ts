@@ -222,6 +222,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     const effectiveTimeoutMs = Math.min(this.timeoutMs, remainingDeadlineMs);
     const controller = new AbortController();
     let stopReason: PolicyStopReason | undefined;
+    const cancellationCauses: PolicyCancellationCause[] = [];
     let candidateFrozen = false;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let callerAbort: (() => void) | undefined;
@@ -233,13 +234,16 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     });
 
     const stop = (reason: PolicyStopReason): void => {
+      if (!cancellationCauses.some((cause) => cause.code === reason)) {
+        cancellationCauses.push(Object.freeze({ code: reason, message: cancellationMessage(reason) }));
+      }
       if (controller.signal.aborted || candidateFrozen) return;
       candidateFrozen = true;
       stopReason = reason;
-      const cause: PolicyCancellationCause = {
+      const cause: PolicyCancellationCause = Object.freeze({
         code: reason,
         message: cancellationMessage(reason)
-      };
+      });
       controller.abort(cause);
       resolveAbort(deny(cause.message));
     };
@@ -270,7 +274,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
           deadlineAtMonotonic
         }),
         runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
-          this.runChildActivity(evaluationId, controller.signal, activity)
+          this.runChildActivity(evaluationId, controller.signal, activity),
+        getCancellationProvenance: () => Object.freeze(cancellationCauses.map((cause) => Object.freeze({ ...cause })))
       };
       const evaluation = Promise.resolve()
         .then(() => {
@@ -291,6 +296,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       void trackedEvaluation.finally(() => {
         this.activeDelegates.delete(trackedEvaluation);
         this.activeEvaluationIds.delete(evaluationId);
+        this.activeStops.delete(stop);
       });
       const result = await Promise.race([evaluation, aborted]);
       if (stopReason !== undefined) return deny(cancellationMessage(stopReason));
@@ -300,7 +306,6 @@ export class FailClosedPolicyEngine implements PolicyEngine {
         ? deny(cancellationMessage(stopReason))
         : deny("Policy evaluation failed; access denied.");
     } finally {
-      this.activeStops.delete(stop);
       if (timeout !== undefined) clearTimeout(timeout);
       if (callerAbort && options?.signal) {
         options.signal.removeEventListener("abort", callerAbort);
