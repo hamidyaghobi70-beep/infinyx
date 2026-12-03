@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   MemoryAddress,
   MemoryPort,
+  VersionedMemoryDeleteResult,
   VersionedMemoryPort,
   VersionedMemoryRead,
   VersionedMemoryWriteResult
@@ -64,6 +65,30 @@ class AtomicVersionedMemoryModel implements VersionedMemoryPort {
     this.#entries.set(key, { value });
     this.#versions.set(key, nextVersion);
     return { status: "written", version: nextVersion };
+  }
+
+  async deleteIf(
+    address: MemoryAddress,
+    expectedVersion: number
+  ): Promise<VersionedMemoryDeleteResult> {
+    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
+      throw new RangeError("expectedVersion must be a non-negative safe integer.");
+    }
+
+    const key = addressKey(address);
+    const currentVersion = this.#versions.get(key) ?? 0;
+    if (currentVersion !== expectedVersion) {
+      return { status: "conflict", currentVersion };
+    }
+    if (!this.#entries.has(key)) {
+      return { status: "not_found", version: currentVersion };
+    }
+
+    const nextVersion = this.#nextVersion(currentVersion);
+    // Compare and mutation are synchronous in one turn: no await may be added here.
+    this.#entries.delete(key);
+    this.#versions.set(key, nextVersion);
+    return { status: "deleted", version: nextVersion };
   }
 
   #advanceVersion(key: string): number {
@@ -179,7 +204,66 @@ describe("VersionedMemoryPort — compare-and-set contract", () => {
     });
   });
 
-  it("does not advance the version when deleting an already-missing entry", async () => {
+  it("deletes only when the expected version matches and advances once", async () => {
+    const store = new AtomicVersionedMemoryModel();
+    await store.writeIf(address, "value", 0);
+
+    await expect(store.deleteIf(address, 1)).resolves.toEqual({
+      status: "deleted",
+      version: 2
+    });
+    await expect(store.readVersioned(address)).resolves.toEqual({
+      exists: false,
+      version: 2
+    });
+  });
+
+  it("rejects a stale delete without deleting a newer value", async () => {
+    const store = new AtomicVersionedMemoryModel();
+    await store.writeIf(address, "old", 0);
+    const staleSnapshot = await store.readVersioned(address);
+    await store.writeIf(address, "new", 1);
+
+    await expect(store.deleteIf(address, staleSnapshot.version)).resolves.toEqual({
+      status: "conflict",
+      currentVersion: 2
+    });
+    await expect(store.readVersioned(address)).resolves.toEqual({
+      exists: true,
+      value: "new",
+      version: 2
+    });
+  });
+
+  it("returns not_found without advancing a matching missing address version", async () => {
+    const store = new AtomicVersionedMemoryModel();
+
+    await expect(store.deleteIf(address, 0)).resolves.toEqual({
+      status: "not_found",
+      version: 0
+    });
+    await expect(store.readVersioned(address)).resolves.toEqual({
+      exists: false,
+      version: 0
+    });
+  });
+
+  it("returns conflict rather than not_found when a missing address has a newer tombstone", async () => {
+    const store = new AtomicVersionedMemoryModel();
+    await store.writeIf(address, "value", 0);
+    await store.deleteIf(address, 1);
+
+    await expect(store.deleteIf(address, 1)).resolves.toEqual({
+      status: "conflict",
+      currentVersion: 2
+    });
+    await expect(store.readVersioned(address)).resolves.toEqual({
+      exists: false,
+      version: 2
+    });
+  });
+
+  it("does not advance the version when legacy delete targets an already-missing entry", async () => {
     const store = new AtomicVersionedMemoryModel();
 
     await store.delete(address);
@@ -195,6 +279,7 @@ describe("VersionedMemoryPort — compare-and-set contract", () => {
     async (expectedVersion) => {
       const store: VersionedMemoryPort = new AtomicVersionedMemoryModel();
       await expect(store.writeIf(address, "value", expectedVersion)).rejects.toBeInstanceOf(RangeError);
+      await expect(store.deleteIf(address, expectedVersion)).rejects.toBeInstanceOf(RangeError);
     }
   );
 
