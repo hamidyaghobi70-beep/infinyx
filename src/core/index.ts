@@ -46,6 +46,7 @@ export type {
   PolicyExecutionRecord,
   PolicyExecutionLifecycleState,
   PolicyStopReason,
+  PolicyCancellationCause,
   PolicyTerminalOutcome,
   PolicyCleanupStatus,
   PolicyRuntimeStatus,
