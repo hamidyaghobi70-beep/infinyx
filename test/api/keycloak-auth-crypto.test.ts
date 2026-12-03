@@ -50,7 +50,7 @@ function createFixture() {
     );
   }
 
-  return { fetcher, token, rawToken, privateKey };
+  return { fetcher, token, rawToken, privateKey, jwk };
 }
 
 describe("Keycloak access token verifier", () => {
@@ -280,6 +280,92 @@ describe("Keycloak access token verifier", () => {
     }) as typeof fetch;
     const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
     await expect(verifier.verify(fixture.token())).rejects.toThrow(/Duplicate signing key ID/);
+  });
+
+
+  it("refreshes cached JWKS when a provider rotates key material under the same kid", async () => {
+    const fixture = createFixture();
+    const rotated = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const rotatedJwk = {
+      ...rotated.publicKey.export({ format: "jwk" }),
+      kid,
+      use: "sig",
+      alg: "RS256",
+      kty: "RSA"
+    };
+    let publishedJwk = fixture.jwk;
+    let jwksRequests = 0;
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        return new Response(JSON.stringify({ keys: [publishedJwk] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await verifier.verify(fixture.token());
+    publishedJwk = rotatedJwk;
+    const principal = await verifier.verify(fixture.token({}, rotated.privateKey));
+
+    expect(principal.subject).toBe("user-123");
+    expect(jwksRequests).toBe(2);
+  });
+
+  it("rejects JWKS documents containing more than the configured key limit", async () => {
+    const fixture = createFixture();
+    const tooManyKeys = Array.from({ length: 101 }, (_, index) => ({
+      ...fixture.jwk,
+      kid: `key-${index}`
+    }));
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        return new Response(JSON.stringify({ keys: tooManyKeys }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await expect(verifier.verify(fixture.token()))
+      .rejects.toThrow(/Invalid or oversized JWKS/);
+  });
+
+  it("rejects JWKS responses that exceed the configured byte limit", async () => {
+    const fixture = createFixture();
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        return new Response(JSON.stringify({
+          keys: [fixture.jwk],
+          padding: "x".repeat(256 * 1024)
+        }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await expect(verifier.verify(fixture.token()))
+      .rejects.toThrow(/JWKS response is too large/);
   });
 
   it("rejects non-RS256 JWT headers before making network requests", async () => {
