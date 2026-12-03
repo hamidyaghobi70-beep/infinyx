@@ -141,6 +141,10 @@ async function readBoundedJson(
 ): Promise<unknown> {
   const contentLength = response.headers.get("content-length");
   if (contentLength !== null && Number(contentLength) > maximumBytes) {
+    // Reject from the header without consuming an oversized body, but explicitly
+    // cancel it so the underlying connection/stream is not left draining.
+    const body = response.body;
+    if (body) await body.cancel().catch(() => undefined);
     throw new Error(`${documentName} response is too large.`);
   }
 
@@ -399,9 +403,37 @@ export class KeycloakAccessTokenVerifier {
       "JWKS"
     );
     if (!isRecord(jwks) || !Array.isArray(jwks.keys) ||
-        jwks.keys.length > MAX_JWKS_KEYS) {
+        jwks.keys.length === 0 || jwks.keys.length > MAX_JWKS_KEYS) {
       throw new Error("Invalid or oversized JWKS document.");
     }
+
+    // Validate the entire document before replacing the last known-good cache.
+    // Key IDs must be unique across the set, not merely among keys selected later.
+    const keyIds = new Set<string>();
+    let hasSupportedSigningKey = false;
+    for (const candidate of jwks.keys) {
+      if (!isRecord(candidate) || typeof candidate.kid !== "string" ||
+          candidate.kid.length === 0 || keyIds.has(candidate.kid)) {
+        throw new Error("Invalid JWKS key or duplicate key ID.");
+      }
+      keyIds.add(candidate.kid);
+
+      // Other key types/algorithms may legitimately coexist in a provider's JWKS.
+      // Fully validate every key advertised for this verifier's RS256 use.
+      if (candidate.use === "sig" && candidate.alg === "RS256") {
+        if (candidate.kty !== "RSA" ||
+            typeof candidate.n !== "string" ||
+            typeof candidate.e !== "string" ||
+            !this.hasStrongRsaKey(candidate.n, candidate.e)) {
+          throw new Error("Invalid RS256 signing key in JWKS.");
+        }
+        hasSupportedSigningKey = true;
+      }
+    }
+    if (!hasSupportedSigningKey) {
+      throw new Error("JWKS contains no supported RS256 signing key.");
+    }
+
     const cached = { value: jwks as JwkSet, expiresAt: Date.now() + CACHE_TTL_MS };
     this.jwksCache = cached;
     return cached.value;
