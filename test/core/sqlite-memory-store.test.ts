@@ -150,6 +150,7 @@ describe("SQLiteVersionedMemoryStore", () => {
     }
   });
 
+  // A child Node process proves persistence independently of the Vitest process and module state.
   it("preserves values and revisions when reopened by a separate Node process", async () => {
     const { path, store } = createStore();
     await store.writeIf(address, { count: 11 }, 0);
@@ -177,6 +178,7 @@ describe("SQLiteVersionedMemoryStore", () => {
     });
   });
 
+  // The competing process must receive SQLite BUSY/LOCKED, not the in-process path-set error.
   it("prevents a second process from opening a database held by the owner process", async () => {
     const { path, store } = createStore();
     try {
