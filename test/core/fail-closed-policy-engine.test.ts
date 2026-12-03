@@ -461,3 +461,18 @@ describe("ENG-002 policy cancellation provenance", () => {
     await shutdown;
   });
 });
+
+
+describe("ENG-002 policy child capability boundary", () => {
+  it("provides registered-child tracking without raw Runtime resource handles", async () => {
+    let optionKeys: string[] = [];
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async (_request, options) => {
+        optionKeys = Object.keys(options ?? {}).sort();
+        return { effect: "allow", reason: "test allow" };
+      }
+    });
+    await policy.evaluate(request);
+    expect(optionKeys).toEqual(["getCancellationProvenance", "runChildActivity", "signal"]);
+  });
+});
