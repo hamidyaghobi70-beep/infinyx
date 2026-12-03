@@ -126,3 +126,24 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     expect(Object.isFrozen(snapshot.blockerCodes)).toBe(true);
     expect(Object.keys(snapshot.cause ?? {}).sort()).toEqual(["code", "name"]);
   });
+
+
+  it("returns only fields explicitly requested and granted", async () => {
+    const authorize = vi.fn(async () => ({
+      role: "runtime_operator" as const,
+      runtimeScope: "runtime-a",
+      fields: ["lifecycleState"] as const,
+      expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+    }));
+    const engine = new CoreEngine({
+      diagnosticsAuthorizer: { authorize },
+      diagnosticsScope: "runtime-a"
+    });
+    const result = await engine.readShutdownDiagnostics(
+      "operator-1", "runtime-a", ["lifecycleState"]
+    );
+    expect(authorize).toHaveBeenCalledWith(expect.objectContaining({
+      requestedFields: ["lifecycleState"]
+    }));
+    expect(result).toEqual({ status: "granted", snapshot: { lifecycleState: "created" } });
+  });
