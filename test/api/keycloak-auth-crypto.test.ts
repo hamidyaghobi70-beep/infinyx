@@ -143,7 +143,7 @@ describe("Keycloak access token verifier", () => {
       }
       if (url === `${issuer}/protocol/openid-connect/certs`) {
         jwksRequests += 1;
-        return new Response(JSON.stringify({ keys: [] }), { status: 200 });
+        return new Response(JSON.stringify({ keys: [fixture.jwk] }), { status: 200 });
       }
       return new Response("Not found", { status: 404 });
     }) as typeof fetch;
