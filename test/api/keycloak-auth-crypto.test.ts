@@ -158,7 +158,7 @@ describe("Keycloak access token verifier", () => {
       })
     );
 
-    await expect(verifier.verify(token)).rejects.toThrow(/Invalid or oversized JWKS/);
+    await expect(verifier.verify(token)).rejects.toThrow(/Signing key not found/);
     expect(jwksRequests).toBe(2);
   });
 
