@@ -9,6 +9,15 @@ import type {
   PolicyShutdownOptions
 } from "./contracts.js";
 
+export class PolicyDelegateShutdownError extends Error {
+  readonly code = "POLICY_DELEGATE_SHUTDOWN_FAILED";
+
+  constructor(cause: unknown) {
+    super("Policy delegate shutdown failed.", { cause });
+    this.name = "PolicyDelegateShutdownError";
+  }
+}
+
 const DEFAULT_POLICY_TIMEOUT_MS = 5_000;
 
 function deny(reason: string): PolicyDecision {
@@ -249,9 +258,11 @@ export class FailClosedPolicyEngine implements PolicyEngine {
 
     let delegateShutdown: Promise<void>;
     try {
-      delegateShutdown = Promise.resolve(this.delegate.shutdown?.(options));
+      delegateShutdown = Promise.resolve(this.delegate.shutdown?.(options)).catch((error: unknown) => {
+        throw new PolicyDelegateShutdownError(error);
+      });
     } catch (error) {
-      delegateShutdown = Promise.reject(error);
+      delegateShutdown = Promise.reject(new PolicyDelegateShutdownError(error));
     }
     const active = [...this.activeDelegates];
     this.shutdownPromise = Promise.all([
