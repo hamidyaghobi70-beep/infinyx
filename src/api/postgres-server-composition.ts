@@ -26,11 +26,11 @@ export function createPostgresServerComposition(options: {
   readonly pool: PostgresApplicationPool;
   readonly runtimeScope: string;
 }): PostgresServerComposition {
-  if (!options.runtimeScope.trim()) {
-    throw new TypeError("A non-empty PostgreSQL runtime scope is required.");
-  }
-
   try {
+    if (!options.runtimeScope.trim()) {
+      throw new TypeError("A non-empty PostgreSQL runtime scope is required.");
+    }
+
     const directory = new PostgresHostPrincipalDirectory(options.pool);
     const resolveHostIdentity = createHostIdentityResolver(directory);
     const diagnosticsAuthorizer = new PostgresDiagnosticsAuthorizer(
