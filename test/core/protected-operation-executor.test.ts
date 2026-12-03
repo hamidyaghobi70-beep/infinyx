@@ -546,3 +546,47 @@ describe("ENG-002 invocation identity", () => {
   });
 });
 
+
+
+describe("ENG-002 cancellation provenance", () => {
+  it("preserves first and subsequent cancellation causes through runtime shutdown", async () => {
+    let handlerStarted!: () => void;
+    let release!: () => void;
+    let readProvenance!: () => readonly { readonly code: string }[];
+    const started = new Promise<void>((resolve) => { handlerStarted = resolve; });
+    const callerSignal = new AbortController();
+    const parentSignal = new AbortController();
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => allow },
+      protectedOperationShutdown: { drainDeadlineMs: 5 }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.cancel-provenance",
+      action: "record.write",
+      resource: "record:cancel",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        readProvenance = context.getCancellationProvenance;
+        handlerStarted();
+        return new Promise<void>((resolve) => { release = resolve; });
+      }
+    });
+    await ensureStarted(engine);
+    const execution = engine.protectedOperations.execute(
+      operation, { actorId: "cancel-provenance" }, "x",
+      { signal: callerSignal.signal, parentSignal: parentSignal.signal }
+    );
+    await started;
+
+    callerSignal.abort();
+    parentSignal.abort();
+    await expect(engine.stop()).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+    expect(readProvenance().map((cause) => cause.code)).toEqual([
+      "CALLER_CANCELLED", "PARENT_CANCELLED", "RUNTIME_SHUTDOWN"
+    ]);
+
+    release();
+    await execution;
+    await engine.stop();
+  });
+});
