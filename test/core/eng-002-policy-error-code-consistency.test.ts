@@ -27,9 +27,7 @@ describe("ENG-002 Case 57 policy drain error-code consistency", () => {
     expect(corpus).toContain('"POLICY_SHUTDOWN_FAILED"');
     expect(corpus).toMatch(/POLICY_EVALUATION_DRAIN_TIMEOUT/);
     expect(corpus).toMatch(/POLICY_SHUTDOWN_FAILED/);
-    const variants = corpus.match(/POLICY_EVALUATION_DRAIN_[A-Z_]+/g) ?? [];
+    const variants = corpus.match(/POLICY_EVALUAT(?:ION|OR)_(?:DRAIN_)?[A-Z_]+/g) ?? [];
     expect(new Set(variants)).toEqual(new Set(["POLICY_EVALUATION_DRAIN_TIMEOUT"]));
-    expect(corpus).not.toContain("POLICY_EVALUATOR_DRAIN_TIMEOUT");
-    expect(corpus).not.toContain("POLICY_EVALUATION_TIMEOUT");
   });
 });
