@@ -51,6 +51,23 @@ Required tests:
 
 Acceptance: criteria 53, 55, and 56 remain NOT PROVEN until the real host identity adapter is integrated and the full negative/positive matrix passes on the exact audited SHA.
 
+## 2A. Initial code change — diagnostics role/field enforcement
+
+Implemented on this architecture branch after the plan was recorded:
+- `src/core/shutdown-diagnostics.ts` now exports an explicit `DIAGNOSTICS_ROLE_FIELD_MATRIX`.
+- `runtime_operator` is limited to lifecycle state, blocker codes, effective drain deadline, deadline source, and observation timestamp.
+- `security_quality_reviewer` may additionally read the sanitized cause descriptor (name and allowlisted code only).
+- Grant field arrays must be plain arrays with bounded length; duplicate, malformed, unknown, and role-escalated fields are denied.
+- `src/core/index.ts` exports the matrix.
+- `test/core/shutdown-diagnostics.test.ts` now includes positive/negative role-field cases and duplicate/escalation denial.
+
+Evidence boundary:
+- This is an implementation change plus authored regression tests; tests have NOT been executed in this environment.
+- No CI run has been observed for this branch/commit.
+- This does not prove criteria 55 or 56 PASS until tests and exact-head CI pass and independent review accepts the criterion evidence.
+- Criterion 53 remains NOT PROVEN: the production server currently constructs `CoreEngine` without a diagnostics identity provider or authorizer, and no trusted authentication/session provider is wired into the Core Engine. The existing `principalId` parameter must not be treated as authenticated identity.
+- Do not interpret this matrix as proof of end-to-end Host authentication.
+
 ## 3. Diagnostics cleanup regression
 
 Add a deterministic test that:
