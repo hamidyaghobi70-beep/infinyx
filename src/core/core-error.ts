@@ -18,13 +18,25 @@ export type CoreErrorCode =
   | "MODULE_DEPENDENCY_CLEANUP_BLOCKED"
   | "INVALID_MEMORY_CAPABILITY";
 
+export interface CoreErrorDetails {
+  readonly blockerCodes: readonly CoreErrorCode[];
+}
+
 export class CoreError extends Error {
+  public readonly details?: CoreErrorDetails;
+
   constructor(
     public readonly code: CoreErrorCode,
     message: string,
-    options?: ErrorOptions
+    options?: ErrorOptions,
+    details?: CoreErrorDetails
   ) {
     super(message, options);
     this.name = "CoreError";
+    if (details) {
+      this.details = Object.freeze({
+        blockerCodes: Object.freeze([...details.blockerCodes])
+      });
+    }
   }
 }
