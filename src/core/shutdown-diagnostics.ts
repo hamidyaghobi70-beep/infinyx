@@ -162,13 +162,36 @@ export async function authorizeDiagnosticsRead(
       capability: "diagnostics:read",
       requestedFields: fields
     });
-    const grant = await authorizer.authorize(request);
-    if (!grant || (grant.role !== "runtime_operator" && grant.role !== "security_quality_reviewer") ||
-        grant.runtimeScope !== configuredScope ||
-        !Number.isFinite(grant.expiresAtMonotonic) ||
-        grant.expiresAtMonotonic <= performance.now() ||
-        !Array.isArray(grant.fields) ||
-        !fields.every((field) => grant.fields.includes(field))) return undefined;
+    const grant: unknown = await authorizer.authorize(request);
+    if (typeof grant !== "object" || grant === null || Array.isArray(grant)) return undefined;
+    const prototype = Object.getPrototypeOf(grant);
+    if (prototype !== Object.prototype && prototype !== null) return undefined;
+    const roleDescriptor = Object.getOwnPropertyDescriptor(grant, "role");
+    const scopeDescriptor = Object.getOwnPropertyDescriptor(grant, "runtimeScope");
+    const fieldsDescriptor = Object.getOwnPropertyDescriptor(grant, "fields");
+    const expiryDescriptor = Object.getOwnPropertyDescriptor(grant, "expiresAtMonotonic");
+    if (!roleDescriptor || !("value" in roleDescriptor) ||
+        !scopeDescriptor || !("value" in scopeDescriptor) ||
+        !fieldsDescriptor || !("value" in fieldsDescriptor) ||
+        !expiryDescriptor || !("value" in expiryDescriptor)) return undefined;
+    const role = roleDescriptor.value;
+    const scope = scopeDescriptor.value;
+    const expiry = expiryDescriptor.value;
+    const grantedFields: unknown = fieldsDescriptor.value;
+    if ((role !== "runtime_operator" && role !== "security_quality_reviewer") ||
+        scope !== configuredScope ||
+        typeof expiry !== "number" || !Number.isFinite(expiry) ||
+        expiry <= performance.now() ||
+        !Array.isArray(grantedFields)) return undefined;
+    const allowed = new Set<ShutdownDiagnosticField>();
+    for (let index = 0; index < grantedFields.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(grantedFields, String(index));
+      if (!descriptor || !("value" in descriptor) ||
+          typeof descriptor.value !== "string" ||
+          !FIELDS.includes(descriptor.value as ShutdownDiagnosticField)) return undefined;
+      allowed.add(descriptor.value as ShutdownDiagnosticField);
+    }
+    if (!fields.every((field) => allowed.has(field))) return undefined;
     return fields;
   } catch {
     return undefined;
