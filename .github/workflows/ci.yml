@@ -213,7 +213,11 @@ jobs:
           npm ci
           npm run build
       - name: Install ephemeral PostgreSQL test driver
-        run: npm install --no-save --package-lock=false pg@8.16.3
+        run: |
+          driver_dir="$RUNNER_TEMP/pg-driver"
+          npm install --prefix "$driver_dir" --no-save pg@8.16.3
+          mkdir -p node_modules
+          ln -s "$driver_dir/node_modules/pg" node_modules/pg
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
