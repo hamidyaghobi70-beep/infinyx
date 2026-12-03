@@ -4,7 +4,8 @@ import type {
   PolicyEngine,
   PolicyEvaluationOptions,
   PolicyRequest,
-  PolicyStopReason
+  PolicyStopReason,
+  PolicyShutdownOptions
 } from "./contracts.js";
 
 const DEFAULT_POLICY_TIMEOUT_MS = 5_000;
@@ -119,6 +120,10 @@ function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): Poli
 export class FailClosedPolicyEngine implements PolicyEngine {
   private shuttingDown = false;
   private readonly activeStops = new Set<(reason: PolicyStopReason) => void>();
+  private readonly activeDelegates = new Set<Promise<unknown>>();
+  private shutdownPromise: Promise<void> | undefined;
+
+  get pendingDelegateCount(): number { return this.activeDelegates.size; }
 
   constructor(
     private readonly delegate: PolicyEngine,
@@ -145,9 +150,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       return deny(cancellationMessage("PARENT_CANCELLED"));
     }
 
-    const remainingDeadlineMs = options?.deadlineAt === undefined
-      ? this.timeoutMs
-      : options.deadlineAt - Date.now();
+    const wallClockRemaining = options?.deadlineAt === undefined ? this.timeoutMs : options.deadlineAt - Date.now();
+    const monotonicRemaining = options?.deadlineAtMonotonic === undefined
+      ? this.timeoutMs : options.deadlineAtMonotonic - performance.now();
+    const remainingDeadlineMs = Math.min(wallClockRemaining, monotonicRemaining);
     if (remainingDeadlineMs <= 0) return deny(cancellationMessage("POLICY_TIMEOUT"));
 
     const effectiveTimeoutMs = Math.min(this.timeoutMs, remainingDeadlineMs);
@@ -194,7 +200,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
 
       const delegateOptions: PolicyEvaluationOptions = {
         signal: controller.signal,
-        ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt })
+        ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
+        ...(options?.deadlineAtMonotonic === undefined ? {} : { deadlineAtMonotonic: options.deadlineAtMonotonic })
       };
       const evaluation = Promise.resolve()
         .then(() => {
@@ -208,6 +215,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
           candidateFrozen = true;
           return decision;
         });
+      // The wrapper may return Deny on abort, but this promise tracks the
+      // underlying delegate until it actually settles.
+      this.activeDelegates.add(evaluation);
+      void evaluation.finally(() => this.activeDelegates.delete(evaluation)).catch(() => undefined);
       const result = await Promise.race([evaluation, aborted]);
       if (stopReason !== undefined) return deny(cancellationMessage(stopReason));
       return result ?? deny("Policy evaluator returned an invalid decision; access denied.");
@@ -227,9 +238,22 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     }
   }
 
-  async shutdown(): Promise<void> {
+  shutdown(options?: PolicyShutdownOptions): Promise<void> {
+    if (this.shutdownPromise) return this.shutdownPromise;
     this.shuttingDown = true;
     for (const stop of [...this.activeStops]) stop("RUNTIME_SHUTDOWN");
-    await this.delegate.shutdown?.();
+
+    let delegateShutdown: Promise<void>;
+    try {
+      delegateShutdown = Promise.resolve(this.delegate.shutdown?.(options));
+    } catch (error) {
+      delegateShutdown = Promise.reject(error);
+    }
+    const active = [...this.activeDelegates];
+    this.shutdownPromise = Promise.all([
+      delegateShutdown,
+      Promise.all(active)
+    ]).then(() => undefined);
+    return this.shutdownPromise;
   }
 }
