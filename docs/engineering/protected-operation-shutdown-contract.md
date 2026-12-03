@@ -1,7 +1,7 @@
 # Protected Operation Shutdown and Correlation Contract
 
 **Document ID:** INFINYX-ENG-002  
-**Status:** Proposed design contract — not implementation authorization  
+**Status:** ENG-002 implementation authorized by Founder within PR #17 only — merge/release/deployment remain unauthorized  
 **Scope:** Core Runtime protected-operation admission, shutdown, and invocation correlation  
 **Baseline:** `integration/infinyx-core-runtime-v1` at `683074174c140ee67620ee98ba5d55ecfbdef006`  
 **Date:** 2026-11-14
@@ -352,7 +352,7 @@ This subsection is retained solely as a historical record of the recommendation 
 
 ## 11.2 Mandatory resolution of the 2026-11-14 architecture review
 
-This section records the mandatory amendments from the final INFINYX-ENG-002 architecture review. It is normative and supersedes any earlier wording in this document that leaves these points open or suggests a weaker guarantee. It remains a documentation proposal; it does not authorize implementation.
+This section records the mandatory amendments from the final INFINYX-ENG-002 architecture review. It is normative and supersedes any earlier wording in this document that leaves these points open or suggests a weaker guarantee. The Founder has explicitly authorized implementation limited to ENG-002 / PR #17; this does not authorize merge, release, deployment, runtime activation, or changes outside this PR.
 
 ### 11.2.1 Ownership and proof of asynchronous activity termination
 
@@ -419,7 +419,7 @@ The original 31 cases remain proposed acceptance criteria and are not evidence o
 56. **Least-privilege role matrix:** test each principal class in section 9.4 against each permission column. Assert authorized Runtime operators and designated security/quality reviewers receive only explicitly granted diagnostics within scope; the coordinator's internal access cannot be used as an external identity; modules, handlers, evaluators, ordinary callers, and public interfaces cannot read diagnostics or internal registries; no diagnostics role can mutate runtime state; and no role gains durable audit access through diagnostics permission. Verify revocation takes effect within the defined grant-validity boundary and that unconfigured roles have no access.
 57. **Stable policy drain error-code consistency:** assert that the exact literal POLICY_EVALUATION_DRAIN_TIMEOUT is used consistently in the shutdown error-code table, policy-evaluation drain acceptance case, simultaneous-blocker precedence, and serialized stable error output. Assert that POLICY_SHUTDOWN_FAILED remains a distinct code for policy/delegate shutdown initiation or execution failure and is never substituted for an unresolved evaluator-drain timeout. A repository/document scan must report no undocumented spelling variant for either code.
 
-All 57 cases must use controllable promises, signals, an injected monotonic clock, and a deterministic scheduler as appropriate. No arbitrary sleeps are acceptable. These cases are specification-only until implemented and executed on a separately authorized implementation branch.
+All 57 cases must use controllable promises, signals, an injected monotonic clock, and a deterministic scheduler as appropriate. No arbitrary sleeps are acceptable. These remain acceptance criteria; implementation and execution evidence must be recorded against the exact PR head.
 
 ### 11.2.7 Updated disposition
 
@@ -427,7 +427,7 @@ All 57 cases must use controllable promises, signals, an injected monotonic cloc
 
 Shima's historical security/quality review of commit `2ef7ce82e940b25422256e8905bb60b9aafb0e87` returned **ACCEPT WITH CONDITIONS** on 2026-11-14. Its original conditions concerned the Audit/Diagnostics separation and privacy contract in sections 9.1–9.2 plus acceptance case 53. The current revision additionally contains deep-immutability and authorization hardening in sections 9.3–9.4 and acceptance cases 54–57; these historical findings are not approval of the current head. For the current head `555facf859d044368af145cc621af810e72e03db`, ChatGPT completed separate internal architecture and security/quality passes, both **ACCEPT WITH CONDITIONS**. These same-reviewer passes are not independent third-party assurance. The provisional 30,000 ms default must still be validated against representative load-test evidence before it can become final. Passing documentation-branch CI is repository workflow evidence only; it is not proof that runtime behavior implements this contract.
 
-Implementation, source-code changes, executable-test changes, merge, release, deployment, and changes to `main` remain unauthorized until separate explicit implementation authorization and all applicable evidence gates are satisfied. The current internal security/quality pass is not independent third-party assurance; obtain external independent assurance only if a future risk assessment or release gate requires it.
+Implementation and executable-test changes are authorized only within ENG-002 / PR #17 by the Founder. Merge, release, deployment, runtime activation, and changes to `main` remain unauthorized until their separate approval gates are satisfied. The current internal security/quality pass is not independent third-party assurance; obtain external independent assurance only if a future risk assessment or release gate requires it.
 
 ### 11.2.8 ENG002-R08 — Enforceable child-activity ownership and detached-work boundary
 
@@ -503,7 +503,7 @@ This section defines the required control boundary without overstating what same
 2. **H-02 — Deny-by-default authorization:** section 9.4 requires explicit authenticated principal, capability, scope, and current grant. Unknown, missing, malformed, expired, revoked, ambiguous, or unverifiable authorization defaults to Deny before protected data is read. Acceptance case 55 tests these failure paths and the narrowly granted success path.
 3. **H-03 — Least-privilege roles and permissions:** the role/permission matrix in section 9.4 separates Runtime operator, security/quality reviewer, internal Runtime coordinator, application modules/handlers/evaluators/callers, and unknown principals. Diagnostics are read-only; durable audit access remains separately governed. Acceptance case 56 tests the permission matrix and revocation boundary.
 4. **Policy drain error-code audit:** the current document uses POLICY_EVALUATION_DRAIN_TIMEOUT consistently in section 6.3's error table, section 10 case 19, section 11.1's precedence proposal, and section 11.2.10's normative precedence. POLICY_SHUTDOWN_FAILED is separately defined for shutdown initiation/delegate-shutdown failure. No alternate spelling of the policy evaluation drain code was found in the current document revision. Acceptance case 57 makes this distinction and exact spelling a regression criterion. This is a document-level consistency finding; it does not assert that either proposed code is already present in the runtime CoreErrorCode union.
-5. These additions are specification-only. They do not authorize implementation, source-code changes, executable-test changes, merge, release, deployment, or changes to main.
+5. These additions are normative acceptance criteria. Founder authorization permits implementation only within ENG-002 / PR #17; it does not authorize merge, release, deployment, runtime activation, or changes to main.
 
 ## 12. Acceptance and promotion gates
 
@@ -519,3 +519,19 @@ This section defines the required control boundary without overstating what same
 The baseline implementation currently passes the existing test that demonstrates an admitted handler may remain active after `CoreEngine.stop()` resolves. The executor currently sets handler context `operationId` to the registration ID. These are observed baseline behaviors, not accepted production guarantees.
 
 **Disposition:** Proposed contract; current-head internal architecture and security/quality reviews are recorded as ACCEPT WITH CONDITIONS, and exact-head CI has passed. No independent third-party assurance is claimed. Implementation remains not authorized by this document.
+
+
+## 14. Founder implementation authorization and remediation record
+
+The Founder explicitly authorized integrated review and remediation of the ten previously NOT PROVEN criteria within ENG-002 / PR #17. This authorization supersedes earlier statements in this document that implementation was not yet authorized, but it does not supersede any technical requirement or governance boundary.
+
+The implementation work on the authorized PR branch includes:
+
+- **02 — lifecycle correlation:** protected-operation admission intent, cancellation, and terminal outcome are emitted as in-memory lifecycle events carrying the same runtime-generated `operationId` and stable `operationDefinitionId`. These events are not durable audit records. Durable Audit Intent/Outcome persistence remains outside ENG-002 under section 2 and requires a separately approved audit-persistence contract; therefore criterion 02 cannot be claimed fully closed by event-bus correlation alone.
+- **32, 35, 46 — diagnostics:** CoreEngine records the validated effective drain duration and whether it came from the default or an explicit configuration. A host-supplied authorization port gates read-only diagnostics; only explicitly granted fields are projected into a sanitized snapshot.
+- **49 — child activity and capability boundary:** existing handler and policy child-activity registries provide register-before-start tracking and drain participation. This does not create a general Runtime Resource Capability Broker or prevent same-process ambient API access. No sandbox or arbitrary-code containment is claimed. Runtime-owned resource adapters remain a separate proof requirement.
+- **51 — cancellation provenance:** handler and policy execution retain the first accepted cancellation cause and each later distinct caller, parent, or Runtime-shutdown cause until the underlying work settles. Immutable snapshots are exposed through the execution context/options.
+- **53–56 — diagnostics security:** diagnostics default to deny without a host authorizer; grants are rechecked on every read, scoped to the configured runtime, limited to the two operational reader roles, and field-scoped. Snapshots are newly allocated, allowlisted, recursively frozen value trees. No diagnostics reader receives mutation or durable-audit permissions.
+- **57 — stable error code:** the implementation and regression test use the exact `POLICY_EVALUATION_DRAIN_TIMEOUT` spelling and preserve `POLICY_SHUTDOWN_FAILED` as a distinct initiation/shutdown-failure code.
+
+The implementation status above is not a declaration that all ten criteria have passed. Durable audit persistence (02) and a complete resource-capability mediation proof (49) remain NOT PROVEN pending their separately scoped contracts and evidence. Every other criterion remains subject to exact-head CI and criterion-level evidence review. PR #17 must remain OPEN / DRAFT / HOLD until the independent AI audit and Founder disposition are recorded.
