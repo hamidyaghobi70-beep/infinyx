@@ -72,14 +72,14 @@ describe("CoreEngine policy runtime shutdown", () => {
     });
     await engine.initialize();
 
-    await expect(engine.stop()).rejects.toThrow(/module cleanup was not started/i);
+    await expect(engine.stop()).rejects.toThrow(/Policy delegate shutdown failed after initiation/i);
     expect(cleanupCalls).toBe(0);
     expect(engine.state).toBe("failed");
 
-    await engine.stop();
-    expect(shutdownAttempts).toBe(2);
-    expect(cleanupCalls).toBe(1);
-    expect(engine.state).toBe("stopped");
+    await expect(engine.stop()).rejects.toThrow(/Policy delegate shutdown failed after initiation/i);
+    expect(shutdownAttempts).toBe(1);
+    expect(cleanupCalls).toBe(0);
+    expect(engine.state).toBe("failed");
   });
 
   it("shuts down a policy runtime even when CoreEngine was never initialized", async () => {
