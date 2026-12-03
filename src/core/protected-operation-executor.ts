@@ -27,6 +27,7 @@ interface ActiveInvocation {
 interface ActiveChildActivity {
   readonly childActivityId: string;
   readonly parentOperationId: string;
+  readonly controller: AbortController;
   readonly settled: Promise<void>;
 }
 
@@ -118,6 +119,13 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
       }
     }
+    // Child work can outlive its parent handler. Keep its cancellation handle
+    // independently reachable until the child settles.
+    for (const child of this.activeChildActivities.values()) {
+      if (!child.controller.signal.aborted) {
+        child.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
+      }
+    }
   }
 
   async drain(): Promise<void> {
@@ -146,20 +154,39 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
 
     const childActivityId = randomUUID();
+    const controller = new AbortController();
+    const parentAbort = () => {
+      if (!controller.signal.aborted) {
+        controller.abort(parentSignal.reason ?? Object.freeze({ code: "PARENT_CANCELLED" }));
+      }
+    };
+    parentSignal.addEventListener("abort", parentAbort, { once: true });
+    if (parentSignal.aborted) parentAbort();
+
     let resolveSettled!: () => void;
     const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-    // Publish the record before scheduling user-supplied activity code.
-    this.activeChildActivities.set(childActivityId, { childActivityId, parentOperationId, settled });
+    // Publish the record and its cancellation handle before scheduling user code.
+    this.activeChildActivities.set(childActivityId, {
+      childActivityId, parentOperationId, controller, settled
+    });
 
     const result = Promise.resolve().then(() => {
-      if (this.closing || parentSignal.aborted) {
+      if (this.closing || controller.signal.aborted) {
         throw new Error("Child activity was cancelled before it started.");
       }
-      return activity(parentSignal);
+      return activity(controller.signal);
     });
     void result.then(
-      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); },
-      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); }
+      () => {
+        parentSignal.removeEventListener("abort", parentAbort);
+        this.activeChildActivities.delete(childActivityId);
+        resolveSettled();
+      },
+      () => {
+        parentSignal.removeEventListener("abort", parentAbort);
+        this.activeChildActivities.delete(childActivityId);
+        resolveSettled();
+      }
     );
     return result;
   }
