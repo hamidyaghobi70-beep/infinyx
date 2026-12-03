@@ -1,6 +1,5 @@
-import { createPublicKey, verify as verifySignature } from "node:crypto";
-import type { JsonWebKey } from "node:crypto";
 import type { Request, RequestHandler } from "express";
+import { createLocalJWKSet, jwtVerify } from "jose";
 
 export interface AuthenticatedPrincipal {
   readonly issuer: string;
@@ -202,14 +201,23 @@ export class KeycloakAccessTokenVerifier {
          claims.iat > now + CLOCK_TOLERANCE_SECONDS)) throw new Error("Invalid token issued-at time.");
 
     const jwk = await this.findSigningKey(header.kid);
-    const key = createPublicKey({ key: jwk as JsonWebKey, format: "jwk" });
-    const valid = verifySignature(
-      "RSA-SHA256",
-      Buffer.from(`${parts[0]}.${parts[1]}`, "ascii"),
-      key,
-      decodeBase64UrlSegment(parts[2]!)
+    const localJwks = createLocalJWKSet(
+      { keys: [jwk] } as Parameters<typeof createLocalJWKSet>[0]
     );
-    if (!valid) throw new Error("Invalid token signature.");
+    try {
+      await jwtVerify(token, localJwks, {
+        algorithms: ["RS256"],
+        issuer: this.issuer,
+        audience: this.audience,
+        clockTolerance: CLOCK_TOLERANCE_SECONDS,
+        requiredClaims: ["exp", "sub"]
+      });
+    } catch (error) {
+      if (error instanceof Error && /signature/i.test(error.message)) {
+        throw new Error("Invalid token signature.");
+      }
+      throw error;
+    }
 
     const scopes = typeof claims.scope === "string"
       ? Object.freeze([...new Set(claims.scope.split(/\s+/).filter(Boolean))])
