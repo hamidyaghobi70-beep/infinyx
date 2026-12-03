@@ -4,6 +4,6 @@ Architecture documents define intended system boundaries and behavior. They do n
 
 | ID | Document | Version | Status |
 | --- | --- | --- | --- |
-| ARC-ACCESS-001 | [Access Decision Contract v1](access-decision-contract-v1.md) | 1.0-draft | DRAFT — NOT APPROVED |
+| ARC-ACCESS-001 | [Access Decision Contract v1](access-decision-contract-v1.md) | 1.1-draft | DRAFT — NOT APPROVED |
 
 See the [project Documentation Registry](../README.md).
