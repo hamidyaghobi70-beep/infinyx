@@ -442,7 +442,7 @@ describe("ProtectedOperationExecutor", () => {
 });
 
 
-
+describe("ENG-002 error classification", () => {
   it("keeps handler failure as an operation result and module cleanup failure as a CoreError", async () => {
     let cleanupCalls = 0;
     const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
@@ -467,6 +467,8 @@ describe("ProtectedOperationExecutor", () => {
     await expect(cleanupEngine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_FAILED" });
     expect(cleanupCalls).toBe(1);
   });
+});
+
 describe("ENG-002 invocation identity", () => {
   it("creates a distinct UUID for each handler invocation, not the registration ID", async () => {
     const seen: string[] = [];
