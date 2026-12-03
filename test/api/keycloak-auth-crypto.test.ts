@@ -344,6 +344,7 @@ describe("Keycloak access token verifier", () => {
 
     await expect(verifier.verify(invalidSignatureToken)).rejects.toThrow(/JWKS request failed/);
     await expect(verifier.verify(invalidSignatureToken)).rejects.toThrow(/signature/);
+    await expect(verifier.verify(fixture.token())).resolves.toMatchObject({ subject: "user-123" });
     expect(jwksRequests).toBe(2);
   });
 
