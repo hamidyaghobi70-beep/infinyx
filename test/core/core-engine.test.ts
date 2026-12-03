@@ -435,6 +435,48 @@ describe("CoreEngine guarded memory composition", () => {
 
 
 describe("ENG-002 protected-operation shutdown drain", () => {
+  it("tracks active invocation counts through concurrent admission and terminal settlement", async () => {
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) }
+    });
+    const executor = (engine as unknown as {
+      protectedOperationExecutor: { activeInvocationCount: number };
+    }).protectedOperationExecutor;
+    const releases: Array<() => void> = [];
+    const started: Array<() => void> = [];
+    const startSignals = [0, 1].map(() => new Promise<void>((resolve) => { started.push(resolve); }));
+    const gates = [0, 1].map(() => new Promise<void>((resolve) => { releases.push(resolve); }));
+    const operations = [0, 1].map((index) => engine.registerProtectedOperation({
+      id: `invocation-count-${index}`,
+      action: "record.write",
+      resource: `record:${index}`,
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => {
+        started[index]();
+        await gates[index];
+        return index;
+      }
+    }));
+
+    expect(executor.activeInvocationCount).toBe(0);
+    await engine.initialize();
+    await engine.start();
+    const executions = operations.map((operation, index) =>
+      engine.protectedOperations.execute(operation, { actorId: `count-test-${index}` }, "input")
+    );
+    await Promise.all(startSignals);
+    expect(executor.activeInvocationCount).toBe(2);
+
+    releases[0]!();
+    await expect(executions[0]).resolves.toEqual({ status: "executed", value: 0 });
+    expect(executor.activeInvocationCount).toBe(1);
+
+    releases[1]!();
+    await expect(executions[1]).resolves.toEqual({ status: "executed", value: 1 });
+    expect(executor.activeInvocationCount).toBe(0);
+    await engine.stop();
+  });
+
   it("waits for an admitted handler to settle before module cleanup", async () => {
     const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     let release!: () => void;
@@ -879,6 +921,13 @@ describe("ENG-002 drain deadline configuration", () => {
       observed = error;
     }
     expect(observed).toMatchObject({ code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID" });
+  });
+
+  it("preserves an interior drain deadline override without coercion", () => {
+    const engine = new CoreEngine({
+      protectedOperationShutdown: { drainDeadlineMs: 137 }
+    });
+    expect((engine as unknown as { drainDeadlineMs: number }).drainDeadlineMs).toBe(137);
   });
 
   it.each([1, 2_147_483_647])("accepts the inclusive boundary %i", async (value) => {
