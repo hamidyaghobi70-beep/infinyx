@@ -283,6 +283,78 @@ describe("Keycloak access token verifier", () => {
   });
 
 
+  it("keeps the last known-good cache when a refresh contains duplicate key IDs", async () => {
+    const fixture = createFixture();
+    let jwksRequests = 0;
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        if (jwksRequests === 1) return new Response(JSON.stringify({ keys: [fixture.jwk] }), { status: 200 });
+        return new Response(JSON.stringify({ keys: [fixture.jwk, { ...fixture.jwk }] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await verifier.verify(fixture.token());
+
+    const unknownKidToken = fixture.rawToken(
+      JSON.stringify({ alg: "RS256", typ: "JWT", kid: "unknown-signing-key" }),
+      JSON.stringify({
+        iss: issuer,
+        sub: "user-123",
+        aud: audience,
+        exp: Math.floor(Date.now() / 1000) + 60
+      })
+    );
+    await expect(verifier.verify(unknownKidToken)).rejects.toThrow(/Duplicate signing key ID/);
+    await expect(verifier.verify(fixture.token())).resolves.toMatchObject({ subject: "user-123" });
+    expect(jwksRequests).toBe(2);
+  });
+
+  it("keeps the last known-good cache when a refresh contains an invalid RS256 signing key", async () => {
+    const fixture = createFixture();
+    let jwksRequests = 0;
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        if (jwksRequests === 1) return new Response(JSON.stringify({ keys: [fixture.jwk] }), { status: 200 });
+        return new Response(JSON.stringify({
+          keys: [{ ...fixture.jwk, n: "AQ" }]
+        }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await verifier.verify(fixture.token());
+
+    const unknownKidToken = fixture.rawToken(
+      JSON.stringify({ alg: "RS256", typ: "JWT", kid: "unknown-signing-key" }),
+      JSON.stringify({
+        iss: issuer,
+        sub: "user-123",
+        aud: audience,
+        exp: Math.floor(Date.now() / 1000) + 60
+      })
+    );
+    await expect(verifier.verify(unknownKidToken)).rejects.toThrow(/Invalid RS256 signing key/);
+    await expect(verifier.verify(fixture.token())).resolves.toMatchObject({ subject: "user-123" });
+    expect(jwksRequests).toBe(2);
+  });
+
   it("refreshes cached JWKS when a provider rotates key material under the same kid", async () => {
     const fixture = createFixture();
     const rotated = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -405,6 +477,39 @@ describe("Keycloak access token verifier", () => {
       }
     }
   );
+
+  it("cancels a JWKS response body when Content-Length exceeds the byte limit", async () => {
+    const fixture = createFixture();
+    let cancelled = false;
+    const oversizedBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1));
+      },
+      cancel() {
+        cancelled = true;
+      }
+    });
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        return new Response(oversizedBody, {
+          status: 200,
+          headers: { "content-length": String(256 * 1024 + 1) }
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/JWKS response is too large/);
+    expect(cancelled).toBe(true);
+  });
 
   it("cancels the JWKS response stream immediately after the byte limit is exceeded", async () => {
     const fixture = createFixture();
