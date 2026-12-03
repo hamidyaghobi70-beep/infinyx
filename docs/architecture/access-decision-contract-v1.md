@@ -1,7 +1,7 @@
 # INFINYX — Access Decision Contract v1
 
 **Document ID:** ARC-ACCESS-001  
-**Version:** 1.0-draft  
+**Version:** 1.1-draft  
 **Status:** ARCHITECTURE DRAFT — NOT APPROVED  
 **Created:** 2026-12-04  
 **Implementation status:** Not authorized by this document  
@@ -34,7 +34,7 @@ Authentication must precede scope evaluation. Scope denial must precede any prot
 | Scope is sufficient and dependencies are available | Continue route processing |
 | A dependency denies an authorized request | Apply that dependency's separately documented denial contract |
 
-The final row remains unresolved until the Resolver contract is specified. Do not conflate dependency denial, dependency failure, and missing configuration without an explicit contract.
+The Resolver outcomes and their proposed HTTP mapping are specified below. These semantics remain draft until separately reviewed and approved.
 
 ## 4. Current route policy reference
 
@@ -45,46 +45,98 @@ The final row remains unresolved until the Resolver contract is specified. Do no
 
 See [API Scope Enforcement Policy v1](../contracts/api-scope-enforcement-policy-v1.md). This reference does not independently certify implementation or authorize activation.
 
-## 5. Security invariants
+## 5. Resolver contract — proposed
+
+### 5.1 Boundary and trusted input
+
+The Resolver is a host-owned dependency used only after authentication and route-scope authorization have succeeded.
+
+The proposed input is a minimal, immutable caller context derived from the verified authentication result:
+
+- verified issuer identifier;
+- verified subject identifier;
+- a request correlation identifier for tracing.
+
+The Resolver must not receive the raw bearer token, authorization header, unverified claims, or an unrestricted request object. The issuer/subject pair is the external identity key; a subject value by itself must not be assumed globally unique.
+
+The Resolver must not make or override the API's authentication or scope decision. It answers only whether the verified external identity has a valid host-owned mapping.
+
+### 5.2 Result model
+
+The proposed internal result is a closed, discriminated set. Names below are conceptual and are not an approved code interface.
+
+| Outcome | Meaning | Required handling |
+| --- | --- | --- |
+| `resolved` | A valid mapping exists | Return a stable opaque internal principal reference to the authorized route handler |
+| `unmapped` | The verified identity has no valid host-owned mapping | Deny; do not create or infer a mapping |
+| `not_configured` | Required Resolver configuration is absent | Treat as service configuration failure |
+| `unavailable` | Resolver cannot complete because of an operational failure or timeout | Treat as dependency failure; do not reinterpret as an identity denial |
+
+The result must not contain credentials or unnecessary profile attributes. A resolved principal reference is internal and must not be exposed in an API response unless a separate response contract explicitly permits it.
+
+### 5.3 Proposed HTTP mapping
+
+| Resolver outcome | Proposed HTTP result | Rationale |
+| --- | --- | --- |
+| `resolved` | Continue route processing | Mapping exists |
+| `unmapped` | `403 Forbidden` | Authenticated subject is not authorized by host identity mapping |
+| `not_configured` | `503 Service Unavailable` | Required host service is not configured |
+| `unavailable` | `503 Service Unavailable` | Dependency could not provide a trustworthy decision |
+
+This preserves the existing API policy distinction between an unmapped subject and a missing Resolver configuration. The proposed mapping for operational failure is a design choice, not a verified current implementation behavior. Internal error details must not be returned to callers.
+
+### 5.4 Timeout, cancellation, and retries
+
+- The caller must apply a finite Resolver timeout; an unbounded wait is not permitted.
+- Request cancellation must be propagated to the Resolver where supported.
+- A timeout or transport failure must produce the `unavailable` outcome, never `unmapped`.
+- Automatic retries are not part of this proposal. Any future retry policy must be bounded, explicitly specified, and shown not to amplify load or change authorization semantics.
+- A partial, malformed, or ambiguous Resolver response must fail closed as an operational failure; it must never be treated as a successful mapping.
+
+The actual timeout value and any future retry policy require a separately recorded decision before implementation.
+
+### 5.5 Logging and data minimization
+
+- Record the correlation identifier, outcome category, elapsed time, and a stable internal error code where available.
+- Do not log bearer tokens, authorization headers, raw credentials, or full identity claims.
+- Avoid logging raw issuer/subject values. If correlation across events is necessary, use an explicitly approved, non-reversible or access-controlled reference.
+- Do not expose internal principal references, host configuration, network details, or raw dependency errors in public responses.
+- Keep operational logs access-controlled and subject to the project's retention policy.
+
+The exact logging mechanism, retention period, and any pseudonymous identifier scheme remain to be decided.
+
+## 6. Security invariants
 
 - Authentication and authorization remain distinct decisions.
 - Scope matching is exact.
 - No default, inferred, inherited, or implicit scope grants access.
-- A denied request must not invoke a protected resolver.
-- Dependency unavailability must not be misreported as an authentication failure.
+- A denied request must not invoke a protected Resolver.
+- Dependency unavailability must not be misreported as an authentication failure or an unmapped identity.
+- An absent mapping must not trigger automatic identity creation.
 - Error responses must not disclose secrets, raw tokens, internal subject mappings, or sensitive infrastructure details.
 - Security-relevant decisions should be auditable without logging credentials or unnecessary personal data.
-
-## 6. Required Resolver contract work
-
-Before implementation, define:
-
-1. Request input and trusted caller context.
-2. Success result shape and identity-mapping guarantees.
-3. Explicit denial result and its intended HTTP mapping.
-4. Operational failure versus missing configuration.
-5. Timeout, cancellation, and retry semantics.
-6. Data minimization and logging requirements.
-7. Positive, negative, and failure-path tests.
-
-No assumptions about these unresolved details should be implemented as if approved.
+- Ambiguous Resolver output must fail closed.
 
 ## 7. Verification plan
 
 - Invalid credentials are rejected before scope evaluation.
 - Missing and unrelated scopes are denied.
 - Each route accepts only its declared required scope.
-- A scope-denied identity request does not invoke the resolver.
-- Missing resolver configuration is distinguishable from authorization denial.
-- Resolver denial and resolver failure have separately tested outcomes.
+- A scope-denied identity request does not invoke the Resolver.
+- A resolved identity continues with only the opaque internal principal reference.
+- An unmapped identity returns the separately specified denial and does not create a mapping.
+- Missing Resolver configuration is distinguishable from operational failure.
+- Timeout, cancellation, malformed response, and dependency failure paths are tested.
+- No test or log contains raw bearer credentials.
 - Tests are tied to the exact commit SHA and CI run IDs.
 
 ## 8. Governance and approval
 
-Design review, implementation authorization, technical verification, independent audit, and operational authorization are separate gates. This draft grants none of these approvals. It does not authorize merge, release, tag, deployment, runtime activation, or protected-route rollout.
+Design review, implementation authorization, technical verification, independent audit, Founder approval, and operational authorization are separate gates. This draft grants none of these approvals. It does not authorize merge, release, tag, deployment, runtime activation, or protected-route rollout.
 
 ## 9. Change history
 
 | Version | Status | Change |
 | --- | --- | --- |
 | 1.0-draft | DRAFT — NOT APPROVED | Initial decision contract proposal |
+| 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |
