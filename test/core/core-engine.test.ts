@@ -692,6 +692,46 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     vi.useRealTimers();
   });
 
+
+  it("aborts handlers before delegate shutdown and keeps delegate failure sticky with active work", async () => {
+    let release!: () => void;
+    let started!: () => void;
+    let handlerSignal: AbortSignal | undefined;
+    let shutdownCalls = 0;
+    let cleanupCalls = 0;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async () => ({ effect: "allow", reason: "ok" }),
+        shutdown: () => {
+          shutdownCalls += 1;
+          expect(handlerSignal?.aborted).toBe(true);
+          throw new Error("delegate shutdown failed");
+        }
+      }
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => { handlerSignal = context.signal; started(); await gate; }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    expect(cleanupCalls).toBe(0);
+    release();
+    await execution;
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    expect(shutdownCalls).toBe(1);
+    expect(cleanupCalls).toBe(0);
+  });
+
   it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {
     let shutdownCalls = 0;
     let cleanupCalls = 0;
