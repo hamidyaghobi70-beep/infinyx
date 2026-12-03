@@ -85,7 +85,14 @@ export type VersionedMemoryDeleteResult =
  * - A never-seen address has version 0.
  * - readVersioned returns value/existence and version from one atomic snapshot.
  * - writeIf compares expectedVersion and writes the new value as one atomic action.
- * - A successful write increments the address version exactly once.
+ * - Every successful mutation through the inherited legacy write() method also
+ *   increments the address version exactly once, atomically with the value change.
+ * - Every successful mutation through the inherited legacy delete() method also
+ *   increments the address version exactly once, atomically with deletion. Deleting
+ *   an already-missing address is a no-op and does not increment the version.
+ * - Implementations of this interface must not allow legacy write()/delete() to
+ *   bypass revision tracking; a prior versioned snapshot must become stale after
+ *   any intervening successful legacy mutation.
  * - deleteIf compares expectedVersion and deletes as one atomic action.
  * - A successful delete of an existing value increments the version exactly once;
  *   the revision is retained as a tombstone so a stale writer cannot recreate it.
