@@ -257,7 +257,7 @@ export interface ModuleContext {
   readonly shutdownSignal?: AbortSignal;
   readonly events: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
-  readonly memory?: MemoryPort;
+  readonly memory?: VersionedMemoryPort;
 }
 
 export interface CoreModule {
