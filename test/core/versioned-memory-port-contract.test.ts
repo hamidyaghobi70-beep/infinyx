@@ -118,7 +118,7 @@ describe("VersionedMemoryPort — compare-and-set contract", () => {
     const current = await store.readVersioned(address);
     expect(current).toMatchObject({ exists: true, version: 1 });
     if (current.exists) {
-      expect([current.value]).toContain("first").or.toContain("second");
+      expect(["first", "second"]).toContain(current.value);
     }
   });
 
