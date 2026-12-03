@@ -1,0 +1,43 @@
+# INFINYX Documentation Registry
+
+**Registry ID:** DOC-REGISTRY-001  
+**Status:** Active index  
+**Last reviewed:** 2026-12-04
+
+This is the canonical entry point for project documentation. Register every project document here in the same change that creates it. Chat drafts and uncommitted files are not registered records.
+
+## Status vocabulary
+
+- **DRAFT — NOT APPROVED:** proposal only; no implementation or operational authority.
+- **UNDER REVIEW:** submitted for review; not approved.
+- **APPROVED:** approved by the explicitly authorized decision-maker, with evidence recorded.
+- **SUPERSEDED:** replaced by a newer identified version; retain for history.
+- **RETIRED:** no longer applicable; retain with rationale.
+
+Technical implementation, independent audit, Founder approval, and operational authorization are separate states.
+
+## Architecture
+
+| ID | Document | Version | Status |
+| --- | --- | --- | --- |
+| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.0-draft | DRAFT — NOT APPROVED |
+
+## API contracts and policies
+
+| ID | Document | Version | Status |
+| --- | --- | --- | --- |
+| API-SCOPE-001 | [API Scope Enforcement Policy](contracts/api-scope-enforcement-policy-v1.md) | 1 | Implementation and test contract only |
+
+## Audits and decisions
+
+- [Audit Evidence Registry](audits/README.md)
+- [Project Decision Registry](decisions/README.md)
+
+## Registration rules
+
+1. Use a stable document ID and version.
+2. Update this registry whenever a document is added, superseded, retired, or materially renamed.
+3. Preserve historical versions; never silently overwrite an approved or audited artifact.
+4. Link implementation claims to exact commit SHAs and CI run IDs.
+5. If evidence is unavailable, state **NOT VERIFIED**; never invent provenance.
+6. Documentation changes do not authorize merge, release, deployment, runtime activation, or protected-route rollout.
