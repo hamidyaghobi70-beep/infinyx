@@ -59,6 +59,7 @@ export type {
   ProtectedOperationResult
 } from "./contracts.js";
 
+export { DIAGNOSTICS_ROLE_FIELD_MATRIX } from "./shutdown-diagnostics.js";
 export type {
   DiagnosticsAuthorizationPort,
   DiagnosticsAuthorizationRequest,
