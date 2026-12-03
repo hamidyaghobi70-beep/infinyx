@@ -203,6 +203,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies and build adapter
+        run: |
+          npm ci
+          npm run build
+      - name: Install ephemeral PostgreSQL test driver
+        run: npm install --no-save --package-lock=false pg@8.16.3
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -213,3 +224,7 @@ jobs:
         run: |
           psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file migrations/0001_identity_authorization.sql
           psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file test/postgres/identity-authorization.integration.sql
+      - name: Exercise TypeScript identity adapter against live PostgreSQL
+        env:
+          DATABASE_URL: postgresql://infinyx_test:infinyx_test@localhost:5432/infinyx_test
+        run: node --test test/postgres/adapter-live.integration.mjs
