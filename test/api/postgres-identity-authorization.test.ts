@@ -3,7 +3,6 @@ import {
   PostgresDiagnosticsAuthorizer,
   PostgresHostPrincipalDirectory,
   type PostgresQueryable,
-  type PostgresQueryResult
 } from "../../src/api/postgres-identity-authorization.js";
 import type { DiagnosticsAuthorizationRequest } from "../../src/core/shutdown-diagnostics.js";
 
