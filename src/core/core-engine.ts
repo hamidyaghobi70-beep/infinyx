@@ -57,9 +57,12 @@ export class CoreEngine {
   private drainPending = false;
   private policyShutdownPromise: Promise<void> | undefined;
   private readonly recoveryBlockers: CoreError[] = [];
+  private readonly recoverySignal: Promise<void>;
+  private resolveRecoverySignal!: () => void;
   private readonly moduleMemory = new Map<string, GuardedMemoryPort>();
 
   constructor(private readonly options: CoreEngineOptions = {}) {
+    this.recoverySignal = new Promise<void>((resolve) => { this.resolveRecoverySignal = resolve; });
     const shutdownConfig: unknown = options.protectedOperationShutdown;
     let drainDeadlineMs = 30_000;
     if (shutdownConfig !== undefined) {
@@ -234,7 +237,7 @@ export class CoreEngine {
     try {
       this.protectedOperationExecutor.beginShutdown();
     } catch (error) {
-      this.recoveryBlockers.push(new CoreError(
+      this.enterRecovery(new CoreError(
         "PROTECTED_OPERATION_SHUTDOWN_FAILED",
         "Protected-operation shutdown initiation failed.",
         { cause: error }
@@ -272,6 +275,11 @@ export class CoreEngine {
     return policy ?? this.recoveryBlockers[0]!;
   }
 
+  private enterRecovery(error: CoreError): void {
+    this.recoveryBlockers.push(error);
+    this.resolveRecoverySignal();
+  }
+
   private installStopPromise(start: () => Promise<void>): Promise<void> {
     let resolveWork!: () => void;
     let rejectWork!: (reason?: unknown) => void;
@@ -307,14 +315,15 @@ export class CoreEngine {
       const drain = Promise.all([
         this.protectedOperationExecutor.drain(),
         this.policyShutdownPromise ?? Promise.resolve()
-      ]).then(() => true);
+      ]).then(() => "drained" as const);
+      const recovery = this.recoverySignal.then(() => "recovery" as const);
       let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<boolean>((resolve) => {
-        timeoutHandle = setTimeout(() => resolve(false), remaining);
+      const timeout = new Promise<"timeout">((resolve) => {
+        timeoutHandle = setTimeout(() => resolve("timeout"), remaining);
       });
-      let completed: boolean;
+      let outcome: "drained" | "recovery" | "timeout";
       try {
-        completed = await Promise.race([drain, timeout]);
+        outcome = await Promise.race([drain, recovery, timeout]);
       } catch (error) {
         if (this.recoveryBlockers.length > 0) throw this.primaryRecoveryError();
         throw new CoreError("POLICY_SHUTDOWN_FAILED", "Policy shutdown failed; module cleanup was not started.", { cause: error });
@@ -322,8 +331,10 @@ export class CoreEngine {
         if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
       }
 
-      if (this.recoveryBlockers.length > 0) throw this.primaryRecoveryError();
-      if (!completed) {
+      if (outcome === "recovery" || this.recoveryBlockers.length > 0) {
+        throw this.primaryRecoveryError();
+      }
+      if (outcome === "timeout") {
         this.drainPending = true;
         const policyPending = this.policy instanceof FailClosedPolicyEngine &&
           this.policy.shutdownPending;
