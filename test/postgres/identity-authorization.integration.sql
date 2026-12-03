@@ -48,17 +48,17 @@ BEGIN
 END $$;
 
 INSERT INTO principal_role_grants
-  (id, principal_id, role, runtime_scope, expires_at)
+  (id, principal_id, role, runtime_scope, granted_at, expires_at)
 VALUES
   ('20000000-0000-4000-8000-000000000001',
    '10000000-0000-4000-8000-000000000001',
-   'runtime_operator', 'private-alpha', now() + interval '1 hour'),
+   'runtime_operator', 'private-alpha', now(), now() + interval '1 hour'),
   ('20000000-0000-4000-8000-000000000002',
    '10000000-0000-4000-8000-000000000001',
-   'security_quality_reviewer', 'private-alpha', now() - interval '1 second'),
+   'security_quality_reviewer', 'private-alpha', now() - interval '1 hour', now() - interval '1 second'),
   ('20000000-0000-4000-8000-000000000003',
    '10000000-0000-4000-8000-000000000001',
-   'security_quality_reviewer', 'private-alpha', now() + interval '1 hour');
+   'security_quality_reviewer', 'private-alpha', now(), now() + interval '1 hour');
 
 UPDATE principal_role_grants
    SET revoked_at = now()
