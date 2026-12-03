@@ -42,8 +42,19 @@ const MAX_TOKEN_BYTES = 16 * 1024;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const CLOCK_TOLERANCE_SECONDS = 5;
 
+function decodeBase64UrlSegment(segment: string): Buffer {
+  if (!segment || !/^[A-Za-z0-9_-]+$/.test(segment)) {
+    throw new Error("Malformed base64url JWT segment.");
+  }
+  const decoded = Buffer.from(segment, "base64url");
+  if (decoded.toString("base64url") !== segment) {
+    throw new Error("Non-canonical base64url JWT segment.");
+  }
+  return decoded;
+}
+
 function decodeJsonSegment<T>(segment: string): T {
-  const decoded = Buffer.from(segment, "base64url").toString("utf8");
+  const decoded = decodeBase64UrlSegment(segment).toString("utf8");
   return JSON.parse(decoded) as T;
 }
 
@@ -117,7 +128,7 @@ export class KeycloakAccessTokenVerifier {
       "RSA-SHA256",
       Buffer.from(`${parts[0]}.${parts[1]}`, "ascii"),
       key,
-      Buffer.from(parts[2]!, "base64url")
+      decodeBase64UrlSegment(parts[2]!)
     );
     if (!valid) throw new Error("Invalid token signature.");
 
@@ -144,8 +155,21 @@ export class KeycloakAccessTokenVerifier {
     return jwks.keys.find((candidate): candidate is Record<string, unknown> =>
       isRecord(candidate) && candidate.kid === kid && candidate.kty === "RSA" &&
       candidate.use === "sig" && candidate.alg === "RS256" &&
-      typeof candidate.n === "string" && typeof candidate.e === "string"
+      typeof candidate.n === "string" && typeof candidate.e === "string" &&
+      this.hasStrongRsaKey(candidate.n, candidate.e)
     );
+  }
+
+  private hasStrongRsaKey(modulus: string, exponent: string): boolean {
+    try {
+      const n = decodeBase64UrlSegment(modulus);
+      const e = decodeBase64UrlSegment(exponent);
+      // Require at least a 2048-bit RSA modulus and the conventional 65537 exponent.
+      return n.length >= 256 && e.length === 3 &&
+        e[0] === 0x01 && e[1] === 0x00 && e[2] === 0x01;
+    } catch {
+      return false;
+    }
   }
 
   private async getMetadata(): Promise<OidcMetadata> {
