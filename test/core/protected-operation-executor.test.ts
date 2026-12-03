@@ -409,7 +409,10 @@ describe("ProtectedOperationExecutor", () => {
     let signalHandlerStarted!: () => void;
     const handlerStarted = new Promise<void>((resolve) => { signalHandlerStarted = resolve; });
     let handlerSignal: AbortSignal | undefined;
-    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => allow },
+      protectedOperationShutdown: { drainDeadlineMs: 10 }
+    });
     const handler = vi.fn((_input: string, context: { operationId: string; signal: AbortSignal }) => {
       handlerSignal = context.signal;
       signalHandlerStarted();
@@ -423,26 +426,23 @@ describe("ProtectedOperationExecutor", () => {
       handler
     });
     const moduleStop = vi.fn(async () => undefined);
-    engine.register({
-      id: "cleanup-probe",
-      version: "1.0.0",
-      stop: moduleStop
-    });
+    engine.register({ id: "cleanup-probe", version: "1.0.0", stop: moduleStop });
     await ensureStarted(engine);
     const pending = engine.protectedOperations.execute(operation, { actorId: "in-flight" }, "work");
     await handlerStarted;
     expect(handler).toHaveBeenCalledTimes(1);
-    let stopSettled = false;
-    const stopping = engine.stop().then(() => { stopSettled = true; });
-    await Promise.resolve();
+
+    const stopping = engine.stop();
+    await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
     expect(handlerSignal?.aborted).toBe(true);
-    expect(stopSettled).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
     expect(moduleStop).not.toHaveBeenCalled();
+
     release("completed");
-    await stopping;
-    expect(stopSettled).toBe(true);
     expect(await pending).toEqual({ status: "executed", value: "completed" });
+    await engine.stop();
     expect(moduleStop).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
   });
 
   it("fails closed for non-cloneable context values before PolicyEngine", async () => {
@@ -492,3 +492,57 @@ describe("ProtectedOperationExecutor", () => {
 
 
 });
+
+
+
+describe("ENG-002 error classification", () => {
+  it("keeps handler failure as an operation result and module cleanup failure as a CoreError", async () => {
+    let cleanupCalls = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.fail",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { throw new Error("handler failure"); }
+    });
+    await ensureStarted(engine);
+    const result = await engine.protectedOperations.execute(operation, { actorId: "handler-failure" }, "x");
+    expect(result).toMatchObject({ status: "failed" });
+    await expect(engine.stop()).resolves.toBeUndefined();
+
+    const cleanupEngine = new CoreEngine();
+    cleanupEngine.register({ id: "cleanup-worker", version: "1.0.0", stop: () => {
+      cleanupCalls += 1;
+      throw new Error("module cleanup failure");
+    }});
+    await cleanupEngine.initialize();
+    await expect(cleanupEngine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_FAILED" });
+    expect(cleanupCalls).toBe(1);
+  });
+});
+
+describe("ENG-002 invocation identity", () => {
+  it("creates a distinct UUID for each handler invocation, not the registration ID", async () => {
+    const seen: string[] = [];
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.read",
+      action: "record.read",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => { seen.push(context.operationId); return context.operationId; }
+    });
+    await ensureStarted(engine);
+    const first = await engine.protectedOperations.execute(operation, { actorId: "caller-a" }, "one");
+    const second = await engine.protectedOperations.execute(operation, { actorId: "caller-b" }, "two");
+    expect(first.status).toBe("executed");
+    expect(second.status).toBe("executed");
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).not.toBe("records.read");
+    expect(seen[1]).not.toBe("records.read");
+    expect(seen[0]).not.toBe(seen[1]);
+    await engine.stop();
+  });
+});
+

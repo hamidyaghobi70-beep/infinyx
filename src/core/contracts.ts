@@ -196,12 +196,20 @@ export interface PolicyEvaluationOptions {
   readonly parentSignal?: AbortSignal;
   /** Absolute monotonic deadline in milliseconds from performance.now()'s time origin. */
   readonly deadlineAt?: number;
+  /** Runtime-owned monotonic deadline; wall-clock deadlineAt is not a substitute. */
+  readonly deadlineAtMonotonic?: number;
+  /** Runtime-owned registration boundary for asynchronous evaluator child work. */
+  readonly runChildActivity?: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;
+}
+
+export interface PolicyShutdownOptions {
+  readonly deadlineAtMonotonic: number;
 }
 
 export interface PolicyEngine {
   evaluate(request: PolicyRequest, options?: PolicyEvaluationOptions): Promise<PolicyDecision>;
   /** Stop accepting work and request termination of active policy evaluations. */
-  shutdown?(): Promise<void>;
+  shutdown?(options?: PolicyShutdownOptions): Promise<void>;
 }
 
 /** Caller-supplied authorization attributes. actorId is not authenticated by Core. */
@@ -217,11 +225,15 @@ export interface ProtectedOperationHandle<TInput = unknown, TOutput = unknown> {
 
 export interface ProtectedOperationContext {
   /** Unique correlation identifier for this invocation, not the registered operation definition. */
-  /** Unique identifier for this execution. */
   readonly operationId: string;
   /** Stable identifier of the registered operation definition. */
   readonly operationDefinitionId: string;
   readonly signal: AbortSignal;
+  /**
+   * Register asynchronous dependent work before it starts. Core retains an
+   * independent settlement record until the activity and bookkeeping complete.
+   */
+  readonly runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;
 }
 
 export interface ProtectedOperationDefinition<TInput, TOutput> {
