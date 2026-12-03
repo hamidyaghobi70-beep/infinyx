@@ -378,14 +378,14 @@ describe("ENG-002 protected-operation shutdown drain", () => {
         await gate;
       }
     });
-    const policy = engine.policy;
     await engine.initialize();
     await engine.start();
     const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
     await handlerStarted;
 
     let stopSettled = false;
-    const stopping = engine.stop().then(() => { stopSettled = true; });
+    const stopping = engine.stop();
+    void stopping.then(() => { stopSettled = true; }, () => { stopSettled = true; });
     const concurrent = engine.stop();
     expect(concurrent).toBe(stopping);
     await Promise.resolve();
@@ -398,7 +398,6 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await stopping;
     expect(cleanupCalls).toBe(1);
     expect(engine.state).toBe("stopped");
-    void policy;
   });
 
   it("uses a bounded drain observation and later observes late handler settlement without replay", async () => {
