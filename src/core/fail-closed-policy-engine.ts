@@ -10,6 +10,16 @@ import type {
   PolicyShutdownOptions
 } from "./contracts.js";
 
+interface ActivePolicyChildActivity {
+  readonly childActivityId: string;
+  readonly parentEvaluationId: string;
+  readonly capabilityId: "policy.runChildActivity";
+  readonly controller: AbortController;
+  readonly settled: Promise<void>;
+  readonly cancellationCauses: PolicyCancellationCause[];
+  settlementState: "REGISTERED" | "RUNNING" | "SETTLED";
+}
+
 export class PolicyDelegateShutdownError extends Error {
   readonly code = "POLICY_DELEGATE_SHUTDOWN_FAILED";
 
@@ -134,7 +144,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
   private readonly activeStops = new Set<(reason: PolicyStopReason) => void>();
   private readonly activeDelegates = new Set<Promise<unknown>>();
   private readonly activeEvaluationIds = new Set<string>();
-  private readonly activeChildActivities = new Map<string, { readonly settled: Promise<void>; readonly controller: AbortController }>();
+  private readonly activeChildActivities = new Map<string, ActivePolicyChildActivity>();
   private shutdownPromise: Promise<void> | undefined;
   private shutdownSettled = false;
 
@@ -155,22 +165,38 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     }
     const childActivityId = randomUUID();
     const childController = new AbortController();
+    const cancellationCauses: PolicyCancellationCause[] = [];
+    let resolveSettled!: () => void;
+    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+    const child: ActivePolicyChildActivity = {
+      childActivityId,
+      parentEvaluationId: evaluationId,
+      capabilityId: "policy.runChildActivity",
+      controller: childController,
+      settled,
+      cancellationCauses,
+      settlementState: "REGISTERED"
+    };
+    this.activeChildActivities.set(childActivityId, child);
     const abortChild = (): void => {
+      const code = reasonFromSignal(signal, "PARENT_CANCELLED");
+      if (!cancellationCauses.some((cause) => cause.code === code)) {
+        cancellationCauses.push(Object.freeze({ code, message: cancellationMessage(code) }));
+      }
       if (!childController.signal.aborted) childController.abort(signal.reason);
     };
     signal.addEventListener("abort", abortChild, { once: true });
     if (signal.aborted) abortChild();
 
-    let resolveSettled!: () => void;
-    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-    this.activeChildActivities.set(childActivityId, { settled, controller: childController });
     const result = Promise.resolve().then(() => {
       if (this.shuttingDown || childController.signal.aborted) {
         throw new Error("Policy child activity was cancelled before it started.");
       }
+      child.settlementState = "RUNNING";
       return activity(childController.signal);
     });
     const finish = (): void => {
+      child.settlementState = "SETTLED";
       signal.removeEventListener("abort", abortChild);
       this.activeChildActivities.delete(childActivityId);
       resolveSettled();
@@ -321,6 +347,12 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     // Evaluator wrappers may already have returned while registered child work
     // remains pending. Keep cancellation reachable until each child settles.
     for (const child of this.activeChildActivities.values()) {
+      if (!child.cancellationCauses.some((cause) => cause.code === "RUNTIME_SHUTDOWN")) {
+        child.cancellationCauses.push(Object.freeze({
+          code: "RUNTIME_SHUTDOWN",
+          message: cancellationMessage("RUNTIME_SHUTDOWN")
+        }));
+      }
       if (!child.controller.signal.aborted) {
         child.controller.abort(Object.freeze({
           code: "RUNTIME_SHUTDOWN",
