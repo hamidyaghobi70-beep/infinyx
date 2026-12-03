@@ -307,11 +307,16 @@ export class KeycloakAccessTokenVerifier {
     }
 
     this.lastForcedJwksRefreshAt = now;
+    const previousCache = this.jwksCache;
     this.jwksCache = undefined;
     const refresh = this.fetchJwks();
     this.forcedJwksRefresh = refresh;
     try {
       return await refresh;
+    } catch (error) {
+      // Keep the last known-good cache (with its original expiry) if refresh fails.
+      if (!this.jwksCache && previousCache) this.jwksCache = previousCache;
+      throw error;
     } finally {
       if (this.forcedJwksRefresh === refresh) this.forcedJwksRefresh = undefined;
     }
