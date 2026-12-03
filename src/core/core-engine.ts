@@ -250,7 +250,7 @@ export class CoreEngine {
         this.policy.shutdown?.({ deadlineAtMonotonic }) ?? undefined
       );
     } catch (error) {
-      this.recoveryBlockers.push(new CoreError(
+      this.enterRecovery(new CoreError(
         "POLICY_SHUTDOWN_FAILED",
         "Policy shutdown initiation failed.",
         { cause: error }
@@ -258,7 +258,7 @@ export class CoreEngine {
       policyShutdown = Promise.reject(error);
     }
     this.policyShutdownPromise = policyShutdown.catch((error: unknown) => {
-      this.recoveryBlockers.push(new CoreError(
+      this.enterRecovery(new CoreError(
         "POLICY_SHUTDOWN_FAILED",
         "Policy or delegate shutdown failed after initiation.",
         { cause: error }
