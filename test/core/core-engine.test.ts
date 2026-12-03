@@ -733,13 +733,30 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await engine.start();
     const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
     await handlerStarted;
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
     expect(cleanupCalls).toBe(0);
     release();
     await execution;
     await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
     expect(shutdownCalls).toBe(1);
     expect(cleanupCalls).toBe(0);
+  });
+
+
+  it("classifies policy shutdown initiation separately from delegate shutdown failure", async () => {
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => ({ effect: "allow", reason: "ok" }) }
+    });
+    const policy = engine.policy as unknown as { shutdown: (options?: unknown) => Promise<void> };
+    policy.shutdown = () => { throw new Error("policy shutdown initiation failed"); };
+    await engine.initialize();
+    await engine.start();
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "POLICY_SHUTDOWN_FAILED"
+    });
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "POLICY_SHUTDOWN_FAILED"
+    });
   });
 
   it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {
