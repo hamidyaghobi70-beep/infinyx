@@ -156,7 +156,7 @@ describe("SQLiteVersionedMemoryStore", () => {
     await store.writeIf(address, { count: 11 }, 0);
     store.close();
 
-    const moduleUrl = new URL("../../dist/sqlite-memory-store.js", import.meta.url).href;
+    const moduleUrl = new URL("../../dist/core/sqlite-memory-store.js", import.meta.url).href;
     const script = `
       import { SQLiteVersionedMemoryStore } from ${JSON.stringify(moduleUrl)};
       const store = new SQLiteVersionedMemoryStore(process.argv[1]);
@@ -183,7 +183,7 @@ describe("SQLiteVersionedMemoryStore", () => {
     const { path, store } = createStore();
     try {
       await store.writeIf(address, "held", 0);
-      const moduleUrl = new URL("../../dist/sqlite-memory-store.js", import.meta.url).href;
+      const moduleUrl = new URL("../../dist/core/sqlite-memory-store.js", import.meta.url).href;
       const script = `
         import { SQLiteVersionedMemoryStore } from ${JSON.stringify(moduleUrl)};
         try {
