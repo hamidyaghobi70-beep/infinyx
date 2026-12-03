@@ -24,25 +24,33 @@ function createFixture() {
     return new Response("Not found", { status: 404 });
   }) as typeof fetch;
 
-  function token(claimOverrides: Record<string, unknown> = {}, signatureKey = privateKey): string {
-    const now = Math.floor(Date.now() / 1000);
-    const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid })).toString("base64url");
-    const claims = Buffer.from(JSON.stringify({
-      iss: issuer,
-      sub: "user-123",
-      aud: audience,
-      exp: now + 60,
-      iat: now,
-      scope: "openid profile diagnostics:read",
-      ...claimOverrides
-    })).toString("base64url");
+  function rawToken(headerJson: string, claimsJson: string, signatureKey = privateKey): string {
+    const header = Buffer.from(headerJson).toString("base64url");
+    const claims = Buffer.from(claimsJson).toString("base64url");
     const signingInput = `${header}.${claims}`;
     const signature = sign("RSA-SHA256", Buffer.from(signingInput, "ascii"), signatureKey)
       .toString("base64url");
     return `${signingInput}.${signature}`;
   }
 
-  return { fetcher, token, privateKey };
+  function token(claimOverrides: Record<string, unknown> = {}, signatureKey = privateKey): string {
+    const now = Math.floor(Date.now() / 1000);
+    return rawToken(
+      JSON.stringify({ alg: "RS256", typ: "JWT", kid }),
+      JSON.stringify({
+        iss: issuer,
+        sub: "user-123",
+        aud: audience,
+        exp: now + 60,
+        iat: now,
+        scope: "openid profile diagnostics:read",
+        ...claimOverrides
+      }),
+      signatureKey
+    );
+  }
+
+  return { fetcher, token, rawToken, privateKey };
 }
 
 describe("Keycloak access token verifier", () => {
@@ -103,6 +111,30 @@ describe("Keycloak access token verifier", () => {
     const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fixture.fetcher);
     await expect(verifier.verify(fixture.token(claims)))
       .rejects.toThrow();
+  });
+
+  it.each([
+    ["JWT header", '{"alg":"RS256","typ":"JWT","kid":"test-signing-key","kid":"other"}',
+      '{"iss":"https://identity.example.test/realms/infinyx","sub":"user-123","aud":"infinyx-api","exp":9999999999}'],
+    ["JWT claims", '{"alg":"RS256","typ":"JWT","kid":"test-signing-key"}',
+      '{"iss":"https://identity.example.test/realms/infinyx","sub":"user-123","aud":"infinyx-api","exp":9999999999,"sub":"attacker"}'],
+    ["nested JSON object", '{"alg":"RS256","typ":"JWT","kid":"test-signing-key"}',
+      '{"iss":"https://identity.example.test/realms/infinyx","sub":"user-123","aud":"infinyx-api","exp":9999999999,"meta":{"role":"user","role":"admin"}}']
+  ])("rejects duplicate keys in %s before making network requests", async (_name, header, claims) => {
+    const fixture = createFixture();
+    const fetcher = (async () => {
+      throw new Error("Unexpected network request.");
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify(fixture.rawToken(header, claims)))
+      .rejects.toThrow(/Duplicate JSON object key/);
+  });
+
+  it("rejects malformed audience arrays", async () => {
+    const fixture = createFixture();
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fixture.fetcher);
+    await expect(verifier.verify(fixture.token({ aud: [audience, 42] }))).rejects.toThrow(/audience/);
+    await expect(verifier.verify(fixture.token({ aud: [audience, audience] }))).rejects.toThrow(/audience/);
   });
 
   it("rejects malformed base64url segments before making network requests", async () => {
