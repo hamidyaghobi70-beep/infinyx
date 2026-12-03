@@ -32,7 +32,7 @@ interface IdentityRow extends Record<string, unknown> {
 
 interface GrantRow extends Record<string, unknown> {
   readonly role: unknown;
-  readonly remaining_seconds: unknown;
+  readonly remaining_ms: unknown;
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -96,12 +96,12 @@ export class PostgresDiagnosticsAuthorizer implements DiagnosticsAuthorizationPo
       const result = await this.database.query<GrantRow>(
         `SELECT g.role,
                 CASE
-                  WHEN g.expires_at IS NULL THEN $4::double precision
+                  WHEN g.expires_at IS NULL THEN $3::double precision
                   ELSE GREATEST(
                     0,
                     EXTRACT(EPOCH FROM (g.expires_at - statement_timestamp())) * 1000
                   )
-                END AS remaining_seconds
+                END AS remaining_ms
            FROM principal_role_grants AS g
            JOIN principals AS p ON p.id = g.principal_id
           WHERE g.principal_id = $1::uuid
@@ -119,7 +119,6 @@ export class PostgresDiagnosticsAuthorizer implements DiagnosticsAuthorizationPo
         [
           request.principalId,
           request.runtimeScope,
-          request.capability,
           MAX_GRANT_LIFETIME_MS
         ]
       );
@@ -127,7 +126,7 @@ export class PostgresDiagnosticsAuthorizer implements DiagnosticsAuthorizationPo
       if (result.rows.length !== 1) return undefined;
       const row = result.rows[0];
       const role = row?.role;
-      const remaining = row?.remaining_seconds;
+      const remaining = row?.remaining_ms;
       if ((role !== "runtime_operator" && role !== "security_quality_reviewer") ||
           typeof remaining !== "number" || !Number.isFinite(remaining) || remaining <= 0) {
         return undefined;
