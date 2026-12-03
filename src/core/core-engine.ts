@@ -308,9 +308,12 @@ export class CoreEngine {
     };
     // Keep one entry per stable code. Transient drain blockers are supplied
     // by the current observation attempt and are never persisted as recovery state.
-    const blockers = [...new Map(observedBlockers.map((blocker) => [blocker.code, blocker])).values()]
-      .sort((left, right) => (precedence[left.code] ?? Number.MAX_SAFE_INTEGER)
-        - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER));
+    const uniqueBlockers = new Map<CoreError["code"], CoreError>();
+    for (const blocker of observedBlockers) uniqueBlockers.set(blocker.code, blocker);
+    const blockers = [...uniqueBlockers.values()].sort(
+      (left, right) => (precedence[left.code] ?? Number.MAX_SAFE_INTEGER)
+        - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER)
+    );
     const primary = blockers[0]!;
     return new CoreError(primary.code, primary.message, undefined, {
       blockerCodes: blockers.map((blocker) => blocker.code)
