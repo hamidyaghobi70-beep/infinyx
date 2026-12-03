@@ -10,7 +10,8 @@ import type {
   ProtectedOperationPort,
   ProtectedOperationResult,
   PolicyCancellationCause,
-  PolicyStopReason
+  PolicyStopReason,
+  EventBusPort
 } from "./contracts.js";
 import { isValidPolicyDecision, isValidPolicyRequest } from "./fail-closed-policy-engine.js";
 
@@ -109,7 +110,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
   constructor(
     private readonly policy: PolicyEngine,
-    private readonly isCoreReady: () => boolean
+    private readonly isCoreReady: () => boolean,
+    private readonly events?: EventBusPort
   ) {}
 
   get activeInvocationCount(): number { return this.activeInvocations.size; }
@@ -119,7 +121,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     if (this.closing) return;
     this.closing = true;
     for (const invocation of this.activeInvocations.values()) {
-      this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN");
+      if (this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN")) {\n        this.publishLifecycleEvent("protected-operation.cancellation", {\n          operationId: invocation.operationId, code: "RUNTIME_SHUTDOWN"\n        });\n      }
       if (!invocation.controller.signal.aborted) {
         invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
       }
@@ -146,7 +148,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
   }
 
-  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {\n    if (causes.some((cause) => cause.code === code)) return;\n    const messages: Record<PolicyStopReason, string> = {\n      CALLER_CANCELLED: "Caller cancellation requested.",\n      PARENT_CANCELLED: "Parent cancellation requested.",\n      POLICY_TIMEOUT: "Policy evaluation timed out.",\n      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."\n    };\n    causes.push(Object.freeze({ code, message: messages[code] }));\n  }\n\n  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {
+  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): boolean {\n    if (causes.some((cause) => cause.code === code)) return false;\n    const messages: Record<PolicyStopReason, string> = {\n      CALLER_CANCELLED: "Caller cancellation requested.",\n      PARENT_CANCELLED: "Parent cancellation requested.",\n      POLICY_TIMEOUT: "Policy evaluation timed out.",\n      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."\n    };\n    causes.push(Object.freeze({ code, message: messages[code] }));\n  }\n\n  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {
     if (causes.some((cause) => cause.code === code)) return;
     const messages: Record<PolicyStopReason, string> = {
       CALLER_CANCELLED: "Caller cancellation requested.",
@@ -282,12 +284,12 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
-      callerAbortListener = () => {\n        this.recordCancellation(cancellationCauses, "CALLER_CANCELLED");\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));\n      };
+      callerAbortListener = () => {\n        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED")) {\n          this.publishLifecycleEvent("protected-operation.cancellation", { operationId, code: "CALLER_CANCELLED" });\n        }\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));\n      };
       callerSignal.addEventListener("abort", callerAbortListener, { once: true });
       if (callerSignal.aborted) operationController.abort();
     }
     if (parentSignal) {
-      parentAbortListener = () => {\n        this.recordCancellation(cancellationCauses, "PARENT_CANCELLED");\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));\n      };
+      parentAbortListener = () => {\n        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED")) {\n          this.publishLifecycleEvent("protected-operation.cancellation", { operationId, code: "PARENT_CANCELLED" });\n        }\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));\n      };
       parentSignal.addEventListener("abort", parentAbortListener, { once: true });
       if (parentSignal.aborted) operationController.abort();
     }
@@ -322,7 +324,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       const operationId = randomUUID();
       let resolveSettled!: () => void;
       const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };\n      this.activeInvocations.set(operationId, invocation);
+      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };\n      this.activeInvocations.set(operationId, invocation);\n      this.publishLifecycleEvent("protected-operation.intent", {\n        operationId, operationDefinitionId: registration.id, lifecycleState: "ADMITTED"\n      });
 
       let handlerPromise: Promise<TOutput>;
       try {
