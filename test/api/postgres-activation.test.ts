@@ -26,6 +26,18 @@ describe("PostgreSQL default-off activation boundary", () => {
     expect(createPool).not.toHaveBeenCalled();
   });
 
+  it("rejects a PostgreSQL URL without full TLS verification before pool creation", async () => {
+    const createPool = vi.fn();
+
+    await expect(createPostgresCompositionIfEnabled({
+      POSTGRES_IDENTITY_ENABLED: true,
+      POSTGRES_URL: "postgresql://app:secret@db.example.test/infinyx?sslmode=require",
+      POSTGRES_RUNTIME_SCOPE: "test-runtime"
+    }, createPool)).rejects.toThrow("sslmode=verify-full");
+
+    expect(createPool).not.toHaveBeenCalled();
+  });
+
   it("uses the injected pool factory only after explicit enablement", async () => {
     const pool = {
       query: vi.fn(async () => ({ rows: [] })),
