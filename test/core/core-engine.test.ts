@@ -9,8 +9,9 @@ describe("CoreEngine", () => {
   it("selects the primary recovery blocker by precedence and exposes every blocker as immutable sanitized details", async () => {
     const engine = new CoreEngine();
     const internal = engine as unknown as { enterRecovery: (error: CoreError) => void };
-    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor-private-message"));
-    internal.enterRecovery(new CoreError("POLICY_DELEGATE_SHUTDOWN_FAILED", "delegate-private-message"));
+    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_DRAIN_TIMEOUT", "executor-private-message"));
+    internal.enterRecovery(new CoreError("POLICY_EVALUATION_DRAIN_TIMEOUT", "policy-drain-private-message"));
+    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor-init-private-message"));
     internal.enterRecovery(new CoreError("POLICY_SHUTDOWN_FAILED", "policy-private-message"));
 
     const failure = await engine.stop().catch((error: unknown) => error);
@@ -20,8 +21,9 @@ describe("CoreEngine", () => {
     expect(recoveryError.details).toEqual({
       blockerCodes: [
         "POLICY_SHUTDOWN_FAILED",
-        "POLICY_DELEGATE_SHUTDOWN_FAILED",
-        "PROTECTED_OPERATION_SHUTDOWN_FAILED"
+        "PROTECTED_OPERATION_SHUTDOWN_FAILED",
+        "POLICY_EVALUATION_DRAIN_TIMEOUT",
+        "PROTECTED_OPERATION_DRAIN_TIMEOUT"
       ]
     });
     expect(Object.isFrozen(recoveryError.details)).toBe(true);
@@ -878,17 +880,17 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await engine.start();
     const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
     await handlerStarted;
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
     expect(cleanupCalls).toBe(0);
     release();
     await execution;
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
     expect(shutdownCalls).toBe(1);
     expect(cleanupCalls).toBe(0);
   });
 
 
-  it("classifies policy shutdown initiation separately from delegate shutdown failure", async () => {
+  it("maps delegate shutdown rejection to the normative policy shutdown error code", async () => {
     const engine = new CoreEngine({
       policy: { evaluate: async () => ({ effect: "allow", reason: "ok" }) }
     });
@@ -916,8 +918,8 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
     await engine.initialize();
     await engine.start();
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
     expect(shutdownCalls).toBe(1);
     expect(cleanupCalls).toBe(0);
     expect(engine.state).toBe("stopping");
