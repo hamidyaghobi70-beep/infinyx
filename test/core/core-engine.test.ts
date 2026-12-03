@@ -651,7 +651,19 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     const stopping = engine.stop();
     await expect(execution).resolves.toMatchObject({ status: "denied" });
     await vi.advanceTimersByTimeAsync(10);
-    await expect(stopping).rejects.toMatchObject({ code: "POLICY_EVALUATION_DRAIN_TIMEOUT" });
+    const deadlineFailure = await stopping.catch((error: unknown) => error);
+    expect(deadlineFailure).toMatchObject({
+      code: "POLICY_EVALUATION_DRAIN_TIMEOUT",
+      details: {
+        blockerCodes: [
+          "POLICY_EVALUATION_DRAIN_TIMEOUT",
+          "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+        ]
+      }
+    });
+    const deadlineDetails = (deadlineFailure as CoreError).details;
+    expect(Object.isFrozen(deadlineDetails)).toBe(true);
+    expect(Object.isFrozen(deadlineDetails?.blockerCodes)).toBe(true);
     expect(cleanupCalls).toBe(0);
     expect(delegateShutdownCalls).toBe(1);
     expect(handlerCalls).toBe(0);
