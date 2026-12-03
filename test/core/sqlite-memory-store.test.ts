@@ -177,10 +177,10 @@ describe("SQLiteVersionedMemoryStore", () => {
     });
   });
 
-  it("prevents a second process from opening a database held by the owner process", () => {
+  it("prevents a second process from opening a database held by the owner process", async () => {
     const { path, store } = createStore();
     try {
-      store.writeIf(address, "held", 0);
+      await store.writeIf(address, "held", 0);
       const moduleUrl = new URL("../../dist/sqlite-memory-store.js", import.meta.url).href;
       const script = `
         import { SQLiteVersionedMemoryStore } from ${JSON.stringify(moduleUrl)};
@@ -189,7 +189,7 @@ describe("SQLiteVersionedMemoryStore", () => {
           second.close();
           console.log("UNEXPECTEDLY_OPENED");
         } catch (error) {
-          console.log("LOCKED:" + String(error?.message ?? error));
+          console.log(JSON.stringify({ code: error?.code, errcode: error?.errcode, message: String(error?.message ?? error) }));
         }
       `;
       const child = spawnSync(process.execPath, ["--input-type=module", "-e", script, path], {
@@ -199,8 +199,8 @@ describe("SQLiteVersionedMemoryStore", () => {
 
       expect(child.error).toBeUndefined();
       expect(child.status).toBe(0);
-      expect(child.stdout).toContain("LOCKED:");
-      expect(child.stdout).not.toContain("UNEXPECTEDLY_OPENED");
+      const lockError = JSON.parse(child.stdout.trim()) as { errcode?: number };
+      expect([5, 6]).toContain(lockError.errcode);
     } finally {
       store.close();
     }
