@@ -76,6 +76,7 @@ app.get("/api/identity", (request, response, next) => {
     if (!principal ||
         typeof principal.principalId !== "string" ||
         !principal.principalId.trim() ||
+        principal.principalId !== principal.principalId.trim() ||
         principal.principalId.length > 256 ||
         /[\u0000-\u001f\u007f]/.test(principal.principalId) ||
         principal.issuer !== request.auth.issuer ||
