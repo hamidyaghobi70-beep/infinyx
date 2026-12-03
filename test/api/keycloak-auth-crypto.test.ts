@@ -204,6 +204,39 @@ describe("Keycloak access token verifier", () => {
     await expect(verifier.verify("a*.e30.signature")).rejects.toThrow();
   });
 
+  it("rejects a 256-byte RSA modulus whose actual bit length is only 2047", async () => {
+    const fixture = createFixture();
+    // Exactly 256 bytes, but the high bit is clear: (255 * 8) + 7 = 2047 bits.
+    const boundaryModulus = Buffer.concat([
+      Buffer.from([0x7f]),
+      Buffer.alloc(255, 0xff)
+    ]).toString("base64url");
+    const weakJwk = {
+      ...fixture.jwk,
+      n: boundaryModulus,
+      e: Buffer.from([0x01, 0x00, 0x01]).toString("base64url")
+    };
+    expect(Buffer.from(weakJwk.n, "base64url")).toHaveLength(256);
+
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        return new Response(JSON.stringify({ keys: [weakJwk] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await expect(verifier.verify(fixture.token()))
+      .rejects.toThrow(/Invalid RS256 signing key/);
+  });
+
   it("rejects signing keys below the 2048-bit RSA minimum", async () => {
     const { publicKey } = generateKeyPairSync("rsa", { modulusLength: 1024 });
     const weakJwk = {
