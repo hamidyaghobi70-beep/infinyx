@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+import { createShutdownDiagnosticsSnapshot } from "../../src/core/shutdown-diagnostics.js";
 import type { DiagnosticsAuthorizationPort } from "../../src/core/shutdown-diagnostics.js";
 
 describe("ENG-002 sanitized shutdown diagnostics", () => {
@@ -99,28 +100,29 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
 });
 
 
-  it("drops error messages, stacks, nested causes, and arbitrary sensitive properties", async () => {
+  it("drops error messages, stacks, nested causes, and arbitrary sensitive properties", () => {
     const sensitive = new TypeError("private caller token: secret-value");
     Object.assign(sensitive, {
       code: "PROTECTED_OPERATION_DRAIN_TIMEOUT",
       secret: "must-not-appear",
       cause: new Error("nested-secret")
     });
-    const authorizer: DiagnosticsAuthorizationPort = {
-      authorize: async () => ({
-        role: "security_quality_reviewer",
-        runtimeScope: "runtime-a",
-        fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"],
-        expiresAtMonotonic: Number.MAX_SAFE_INTEGER
-      })
-    };
-    const engine = new CoreEngine({
-      diagnosticsAuthorizer: authorizer,
-      diagnosticsScope: "runtime-a"
+    const snapshot = createShutdownDiagnosticsSnapshot({
+      lifecycleState: "stopping",
+      blockerCodes: ["PROTECTED_OPERATION_DRAIN_TIMEOUT"],
+      effectiveDrainDeadlineMs: 137,
+      deadlineSource: "explicit",
+      observedAt: "2026-12-03T00:00:00.000Z",
+      cause: sensitive
     });
-    // The error is not accepted from the caller; only coordinator-owned causes
-    // are eligible for projection. The snapshot schema itself is tested directly
-    // through a controlled shutdown blocker in the dedicated unit below.
-    expect(sensitive.message).toContain("secret-value");
-    expect(Object.keys(sensitive)).toContain("secret");
+    expect(snapshot.cause).toEqual({
+      name: "TypeError",
+      code: "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+    });
+    expect(JSON.stringify(snapshot)).not.toContain("secret");
+    expect(JSON.stringify(snapshot)).not.toContain("nested");
+    expect(Object.isFrozen(snapshot)).toBe(true);
+    expect(Object.isFrozen(snapshot.cause)).toBe(true);
+    expect(Object.isFrozen(snapshot.blockerCodes)).toBe(true);
+    expect(Object.keys(snapshot.cause ?? {}).sort()).toEqual(["code", "name"]);
   });
