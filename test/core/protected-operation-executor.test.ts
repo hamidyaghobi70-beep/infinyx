@@ -442,6 +442,40 @@ describe("ProtectedOperationExecutor", () => {
 });
 
 
+
+  it("keeps handler failure as an operation result and module cleanup failure as a CoreError", async () => {
+    let cleanupCalls = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.fail",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { throw new Error("handler failure"); }
+    });
+    await ensureStarted(engine);
+    const result = await engine.protectedOperations.execute(operation, { actorId: "handler-failure" }, "x");
+    expect(result).toMatchObject({ status: "failed" });
+
+    engine.register({ id: "cleanup-worker", version: "1.0.0", stop: () => {
+      cleanupCalls += 1;
+      throw new Error("module cleanup failure");
+    }});
+    // Registration after start is intentionally not permitted; this assertion
+    // keeps the two error categories independent in separate engine instances.
+    expect(cleanupCalls).toBe(0);
+    await engine.stop();
+
+    const cleanupEngine = new CoreEngine();
+    cleanupEngine.register({ id: "cleanup-worker", version: "1.0.0", stop: () => {
+      cleanupCalls += 1;
+      throw new Error("module cleanup failure");
+    }});
+    await cleanupEngine.initialize();
+    await expect(cleanupEngine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_FAILED" });
+    expect(cleanupCalls).toBe(1);
+  });
+
 describe("ENG-002 invocation identity", () => {
   it("creates a distinct UUID for each handler invocation, not the registration ID", async () => {
     const seen: string[] = [];
