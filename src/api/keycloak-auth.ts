@@ -197,7 +197,7 @@ function bearerToken(request: Request): string | undefined {
 export class KeycloakAccessTokenVerifier {
   private metadataCache: CachedDocument<OidcMetadata> | undefined;
   private jwksCache: CachedDocument<JwkSet> | undefined;
-  private forcedJwksRefresh: Promise<JwkSet> | undefined;
+  private jwksFetchInFlight: Promise<JwkSet> | undefined;
   private lastForcedJwksRefreshAt = 0;
 
   constructor(
@@ -299,27 +299,18 @@ export class KeycloakAccessTokenVerifier {
   }
 
   private async refreshJwksAfterSignatureFailure(): Promise<JwkSet> {
-    if (this.forcedJwksRefresh) return this.forcedJwksRefresh;
+    // Every JWKS network path shares the same in-flight request. In particular,
+    // an unknown-kid lookup or an expired-cache lookup joins an active rotation refresh.
+    if (this.jwksFetchInFlight) return this.jwksFetchInFlight;
 
     const now = Date.now();
     if (now - this.lastForcedJwksRefreshAt < JWKS_SIGNATURE_REFRESH_COOLDOWN_MS) {
-      return this.jwksCache?.value ?? this.getJwks();
+      if (this.jwksCache && this.jwksCache.expiresAt > now) return this.jwksCache.value;
+      return this.getJwks();
     }
 
     this.lastForcedJwksRefreshAt = now;
-    const previousCache = this.jwksCache;
-    this.jwksCache = undefined;
-    const refresh = this.fetchJwks();
-    this.forcedJwksRefresh = refresh;
-    try {
-      return await refresh;
-    } catch (error) {
-      // Keep the last known-good cache (with its original expiry) if refresh fails.
-      if (!this.jwksCache && previousCache) this.jwksCache = previousCache;
-      throw error;
-    } finally {
-      if (this.forcedJwksRefresh === refresh) this.forcedJwksRefresh = undefined;
-    }
+    return this.fetchJwks();
   }
 
   private async findSigningKey(kid: string): Promise<Record<string, unknown>> {
@@ -384,6 +375,20 @@ export class KeycloakAccessTokenVerifier {
   }
 
   private async fetchJwks(): Promise<JwkSet> {
+    if (this.jwksFetchInFlight) return this.jwksFetchInFlight;
+
+    // Build and validate the replacement off to the side. The current cache is
+    // never cleared; a failed refresh therefore cannot create a cache-miss window.
+    const refresh = this.fetchAndCacheJwks();
+    this.jwksFetchInFlight = refresh;
+    try {
+      return await refresh;
+    } finally {
+      if (this.jwksFetchInFlight === refresh) this.jwksFetchInFlight = undefined;
+    }
+  }
+
+  private async fetchAndCacheJwks(): Promise<JwkSet> {
     const metadata = await this.getMetadata();
     const jwksUrl = secureUrl(metadata.jwks_uri, "JWKS URL");
     const response = await this.fetcher(jwksUrl, { signal: AbortSignal.timeout(5_000) });
