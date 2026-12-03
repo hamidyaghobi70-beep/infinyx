@@ -77,7 +77,7 @@ app.get("/api/identity", (request, response, next) => {
         typeof principal.principalId !== "string" ||
         !principal.principalId.trim() ||
         principal.principalId.length > 256 ||
-        /[\\u0000-\\u001f\\u007f]/.test(principal.principalId) ||
+        /[\u0000-\u001f\u007f]/.test(principal.principalId) ||
         principal.issuer !== request.auth.issuer ||
         principal.subject !== request.auth.subject) {
       response.status(403).json({ error: "Forbidden" });
