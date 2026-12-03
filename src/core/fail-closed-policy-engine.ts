@@ -122,7 +122,9 @@ export class FailClosedPolicyEngine implements PolicyEngine {
   private readonly activeStops = new Set<(reason: PolicyStopReason) => void>();
   private readonly activeDelegates = new Set<Promise<unknown>>();
   private shutdownPromise: Promise<void> | undefined;
+  private shutdownSettled = false;
 
+  get shutdownPending(): boolean { return this.shutdownPromise !== undefined && !this.shutdownSettled; }
   get pendingDelegateCount(): number { return this.activeDelegates.size; }
 
   constructor(
@@ -253,7 +255,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     this.shutdownPromise = Promise.all([
       delegateShutdown,
       Promise.all(active)
-    ]).then(() => undefined);
+    ]).then(() => {
+      this.shutdownSettled = true;
+    });
+    void this.shutdownPromise.catch(() => { this.shutdownSettled = true; });
     return this.shutdownPromise;
   }
 }
