@@ -6,16 +6,28 @@ import { CoreError } from "../../src/core/core-error.js";
 afterEach(() => vi.useRealTimers());
 
 describe("CoreEngine", () => {
-  it("selects the primary recovery blocker by documented precedence, independent of insertion order", async () => {
+  it("selects the primary recovery blocker by precedence and exposes every blocker as immutable sanitized details", async () => {
     const engine = new CoreEngine();
     const internal = engine as unknown as { enterRecovery: (error: CoreError) => void };
-    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor"));
-    internal.enterRecovery(new CoreError("POLICY_DELEGATE_SHUTDOWN_FAILED", "delegate"));
-    internal.enterRecovery(new CoreError("POLICY_SHUTDOWN_FAILED", "policy"));
+    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor-private-message"));
+    internal.enterRecovery(new CoreError("POLICY_DELEGATE_SHUTDOWN_FAILED", "delegate-private-message"));
+    internal.enterRecovery(new CoreError("POLICY_SHUTDOWN_FAILED", "policy-private-message"));
 
-    await expect(engine.stop()).rejects.toMatchObject({
-      code: "POLICY_SHUTDOWN_FAILED"
+    const failure = await engine.stop().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(CoreError);
+    const recoveryError = failure as CoreError;
+    expect(recoveryError.code).toBe("POLICY_SHUTDOWN_FAILED");
+    expect(recoveryError.details).toEqual({
+      blockerCodes: [
+        "POLICY_SHUTDOWN_FAILED",
+        "POLICY_DELEGATE_SHUTDOWN_FAILED",
+        "PROTECTED_OPERATION_SHUTDOWN_FAILED"
+      ]
     });
+    expect(Object.isFrozen(recoveryError.details)).toBe(true);
+    expect(Object.isFrozen(recoveryError.details?.blockerCodes)).toBe(true);
+    expect(JSON.stringify(recoveryError.details)).not.toContain("private-message");
+    expect(Object.keys(recoveryError.details ?? {})).toEqual(["blockerCodes"]);
   });
 
   it("initializes and starts modules in dependency order, then stops in reverse", async () => {
