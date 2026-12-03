@@ -56,7 +56,7 @@ function decodeBase64UrlSegment(segment: string): Buffer {
 function assertNoDuplicateJsonKeys(source: string): void {
   let index = 0;
   const skipWhitespace = (): void => {
-    while (index < source.length && /\\s/.test(source[index]!)) index += 1;
+    while (index < source.length && /\s/.test(source[index]!)) index += 1;
   };
   const parseString = (): string => {
     const start = index;
@@ -68,7 +68,7 @@ function assertNoDuplicateJsonKeys(source: string): void {
         index += 1;
         return JSON.parse(source.slice(start, index)) as string;
       }
-      if (character === "\\\\") {
+      if (character === "\\") {
         index += 2;
       } else {
         index += 1;
@@ -116,7 +116,7 @@ function assertNoDuplicateJsonKeys(source: string): void {
     }
     if (character === '"') { parseString(); return; }
     const start = index;
-    while (index < source.length && !/[\\s,}\\]]/.test(source[index]!)) index += 1;
+    while (index < source.length && !/[\s,}\]]/.test(source[index]!)) index += 1;
     if (index === start) throw new Error("Invalid JSON value.");
   };
 
