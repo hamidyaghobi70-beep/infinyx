@@ -737,7 +737,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     expect(cleanupCalls).toBe(0);
     release();
     await execution;
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
     expect(shutdownCalls).toBe(1);
     expect(cleanupCalls).toBe(0);
   });
@@ -771,8 +771,8 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
     await engine.initialize();
     await engine.start();
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
     expect(shutdownCalls).toBe(1);
     expect(cleanupCalls).toBe(0);
     expect(engine.state).toBe("stopping");
