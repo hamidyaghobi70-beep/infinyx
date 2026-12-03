@@ -121,7 +121,11 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     if (this.closing) return;
     this.closing = true;
     for (const invocation of this.activeInvocations.values()) {
-      if (this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN")) {\n        this.publishLifecycleEvent("protected-operation.cancellation", {\n          operationId: invocation.operationId, code: "RUNTIME_SHUTDOWN"\n        });\n      }
+      if (this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN")) {
+        this.publishLifecycleEvent("protected-operation.cancellation", {
+          operationId: invocation.operationId, code: "RUNTIME_SHUTDOWN"
+        });
+      }
       if (!invocation.controller.signal.aborted) {
         invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
       }
@@ -148,8 +152,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
   }
 
-  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): boolean {\n    if (causes.some((cause) => cause.code === code)) return false;\n    const messages: Record<PolicyStopReason, string> = {\n      CALLER_CANCELLED: "Caller cancellation requested.",\n      PARENT_CANCELLED: "Parent cancellation requested.",\n      POLICY_TIMEOUT: "Policy evaluation timed out.",\n      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."\n    };\n    causes.push(Object.freeze({ code, message: messages[code] }));\n  }\n\n  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {
-    if (causes.some((cause) => cause.code === code)) return;
+  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): boolean {
+    if (causes.some((cause) => cause.code === code)) return false;
     const messages: Record<PolicyStopReason, string> = {
       CALLER_CANCELLED: "Caller cancellation requested.",
       PARENT_CANCELLED: "Parent cancellation requested.",
@@ -157,6 +161,12 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."
     };
     causes.push(Object.freeze({ code, message: messages[code] }));
+    return true;
+  }
+
+  private publishLifecycleEvent(type: string, payload: Readonly<Record<string, string>>): void {
+    if (!this.events) return;
+    void this.events.publish(type, Object.freeze({ ...payload })).catch(() => undefined);
   }
 
   private runChildActivity<T>(
