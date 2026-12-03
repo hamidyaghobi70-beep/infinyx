@@ -79,6 +79,11 @@ export function snapshotBoundedPolicyData<T>(input: T): SnapshotResult<T> {
     }
 
     if (typeof value !== "object") reject("UNSUPPORTED_VALUE");
+
+    // Do this before Array.isArray(), prototype inspection, ownKeys, or
+    // descriptor lookup: every one of those reflective operations can invoke
+    // a Proxy trap. util.types.isProxy does not execute user-defined traps.
+    if (types.isProxy(value)) reject("INVALID_STRUCTURE");
     if (ancestors.has(value)) reject("CIRCULAR_REFERENCE");
 
     const isArray = Array.isArray(value);
