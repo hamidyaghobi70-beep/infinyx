@@ -21,7 +21,7 @@ import { CoreError } from "./core-error.js";
 import { ModuleRegistry } from "./module-registry.js";
 import { ProtectedOperationExecutor } from "./protected-operation-executor.js";
 import { authorizeDiagnosticsRead, createShutdownDiagnosticsSnapshot } from "./shutdown-diagnostics.js";
-import type { DiagnosticsAuthorizationPort, ShutdownDiagnosticField, ShutdownDiagnosticsInput, ShutdownDiagnosticsRead } from "./shutdown-diagnostics.js";
+import type { DiagnosticsAuthorizationPort, ShutdownDiagnosticField, ShutdownDiagnosticsRead } from "./shutdown-diagnostics.js";
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
