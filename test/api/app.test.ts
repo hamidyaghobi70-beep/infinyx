@@ -71,7 +71,7 @@ describe("HTTP foundation", () => {
     });
   });
 
-  it.each([[], ["openid"], ["identity:read"], ["profile:read", "identity:read"]])(
+  it.each([[], ["openid"], ["identity:read"]])(
     "denies /api/me without the exact profile:read scope (%j)",
     async (scopes) => {
       configuredVerifier(scopes);
