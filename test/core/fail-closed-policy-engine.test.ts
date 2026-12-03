@@ -426,3 +426,38 @@ describe("ENG-002 policy delegate settlement drain", () => {
   });
 });
 
+
+
+describe("ENG-002 policy cancellation provenance", () => {
+  it("retains competing caller, parent, and runtime causes until delegate settlement", async () => {
+    const caller = new AbortController();
+    const parent = new AbortController();
+    let delegateStarted!: () => void;
+    let resolveDelegate!: (value: { effect: "allow"; reason: string }) => void;
+    let readProvenance!: () => readonly { readonly code: string }[];
+    const started = new Promise<void>((resolve) => { delegateStarted = resolve; });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: (_request, options) => {
+        readProvenance = options!.getCancellationProvenance!;
+        delegateStarted();
+        return new Promise((resolve) => { resolveDelegate = resolve; });
+      }
+    });
+    const evaluation = policy.evaluate(request, {
+      signal: caller.signal,
+      parentSignal: parent.signal
+    });
+    await started;
+
+    caller.abort();
+    await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
+    parent.abort();
+    const shutdown = policy.shutdown();
+    expect(readProvenance().map((cause) => cause.code)).toEqual([
+      "CALLER_CANCELLED", "PARENT_CANCELLED", "RUNTIME_SHUTDOWN"
+    ]);
+
+    resolveDelegate({ effect: "allow", reason: "late allow" });
+    await shutdown;
+  });
+});
