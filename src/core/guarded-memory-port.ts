@@ -2,7 +2,11 @@ import type {
   MemoryAddress,
   MemoryPort,
   PolicyEngine,
-  PolicyRequest
+  PolicyRequest,
+  VersionedMemoryDeleteResult,
+  VersionedMemoryPort,
+  VersionedMemoryRead,
+  VersionedMemoryWriteResult
 } from "./contracts.js";
 import { MemoryAccessError } from "./memory-error.js";
 
@@ -99,7 +103,7 @@ interface NormalizedDecision {
  * This class provides isolation and access control logic only. Encryption at rest,
  * key management, retention, backup and durable audit storage are NOT provided.
  */
-export class GuardedMemoryPort implements MemoryPort {
+export class GuardedMemoryPort implements VersionedMemoryPort {
   readonly #store: MemoryPort;
   readonly #policy: PolicyEngine;
   readonly #audit: MemoryAuditPort;
@@ -111,6 +115,11 @@ export class GuardedMemoryPort implements MemoryPort {
   /** Module identity bound to this capability by the composition root. */
   get scopeModuleId(): string {
     return this.#scope.moduleId;
+  }
+
+  /** Whether the configured backing store supports the complete versioned contract. */
+  get supportsVersioned(): boolean {
+    return hasMethods(this.#store, ["readVersioned", "writeIf", "deleteIf"]);
   }
 
   constructor(options: GuardedMemoryPortOptions) {
@@ -218,6 +227,57 @@ export class GuardedMemoryPort implements MemoryPort {
     const target = this.resolve(address);
     await this.authorize("delete", target);
     await this.callStore("delete", target, () => this.#store.delete(target.inner));
+  }
+
+  async readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead> {
+    const target = this.resolve(address);
+    await this.authorize("read", target);
+    return this.callStore("read", target, async () => {
+      const result = await this.requireVersionedStore().readVersioned(target.inner);
+      if (!isValidVersionedRead(result)) throw new TypeError("Backing store returned an invalid versioned read.");
+      if (!result.exists) return result;
+      if (typeof result.value !== "string") {
+        throw new TypeError("Backing store returned a value that is not a serialized string.");
+      }
+      return { exists: true, value: JSON.parse(result.value) as unknown, version: result.version };
+    });
+  }
+
+  async writeIf(
+    address: MemoryAddress,
+    value: unknown,
+    expectedVersion: number
+  ): Promise<VersionedMemoryWriteResult> {
+    const target = this.resolve(address);
+    const serialized = this.serialize(value);
+    assertExpectedVersion(expectedVersion);
+    await this.authorize("write", target);
+    return this.callStore("write", target, async () => {
+      const result = await this.requireVersionedStore().writeIf(target.inner, serialized, expectedVersion);
+      if (!isValidVersionedWriteResult(result)) throw new TypeError("Backing store returned an invalid compare-and-set result.");
+      return result;
+    });
+  }
+
+  async deleteIf(
+    address: MemoryAddress,
+    expectedVersion: number
+  ): Promise<VersionedMemoryDeleteResult> {
+    const target = this.resolve(address);
+    assertExpectedVersion(expectedVersion);
+    await this.authorize("delete", target);
+    return this.callStore("delete", target, async () => {
+      const result = await this.requireVersionedStore().deleteIf(target.inner, expectedVersion);
+      if (!isValidVersionedDeleteResult(result)) throw new TypeError("Backing store returned an invalid versioned delete result.");
+      return result;
+    });
+  }
+
+  private requireVersionedStore(): VersionedMemoryPort {
+    if (!hasMethods(this.#store, ["readVersioned", "writeIf", "deleteIf"])) {
+      throw new TypeError("The configured memory store does not support atomic versioned operations.");
+    }
+    return this.#store as VersionedMemoryPort;
   }
 
   private resolve(address: MemoryAddress): ResolvedTarget {
@@ -383,6 +443,37 @@ export class GuardedMemoryPort implements MemoryPort {
       // Intentionally ignored: reporting must never mask the original backend failure.
     }
   }
+}
+
+function assertExpectedVersion(value: number): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError("expectedVersion must be a non-negative safe integer.");
+  }
+}
+
+function isValidVersion(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isValidVersionedRead(value: unknown): value is VersionedMemoryRead {
+  if (!value || typeof value !== "object") return false;
+  const result = value as { exists?: unknown; version?: unknown; value?: unknown };
+  return isValidVersion(result.version) &&
+    (result.exists === false || (result.exists === true && "value" in result));
+}
+
+function isValidVersionedWriteResult(value: unknown): value is VersionedMemoryWriteResult {
+  if (!value || typeof value !== "object") return false;
+  const result = value as { status?: unknown; version?: unknown; currentVersion?: unknown };
+  return (result.status === "written" && isValidVersion(result.version)) ||
+    (result.status === "conflict" && isValidVersion(result.currentVersion));
+}
+
+function isValidVersionedDeleteResult(value: unknown): value is VersionedMemoryDeleteResult {
+  if (!value || typeof value !== "object") return false;
+  const result = value as { status?: unknown; version?: unknown; currentVersion?: unknown };
+  return ((result.status === "deleted" || result.status === "not_found") && isValidVersion(result.version)) ||
+    (result.status === "conflict" && isValidVersion(result.currentVersion));
 }
 
 function isValidTimeout(value: unknown): value is number {

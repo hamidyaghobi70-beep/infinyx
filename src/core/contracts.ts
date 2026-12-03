@@ -49,14 +49,77 @@ export interface MemoryAddress {
 }
 
 /**
- * Storage boundary only. No persistence adapter is provided by Core Engine v1.
- * Implementations must define encryption, retention, tenant isolation and access
- * control before they are connected to production workloads.
+ * Storage boundary. The opt-in SQLite adapter is local, single-process and stores
+ * plaintext JSON. Encryption, key management, retention, backup and production
+ * security controls remain separate approval and implementation gates.
  */
 export interface MemoryPort {
   read(address: MemoryAddress): Promise<unknown | null>;
   write(address: MemoryAddress, value: unknown): Promise<void>;
   delete(address: MemoryAddress): Promise<void>;
+}
+
+/**
+ * A versioned read distinguishes a missing entry from a stored null value.
+ * Versions are monotonically increasing per address and are retained after deletion.
+ */
+export type VersionedMemoryRead =
+  | { readonly exists: true; readonly value: unknown; readonly version: number }
+  | { readonly exists: false; readonly version: number };
+
+/** Result of an atomic compare-and-set write. A conflict never mutates the entry. */
+export type VersionedMemoryWriteResult =
+  | { readonly status: "written"; readonly version: number }
+  | { readonly status: "conflict"; readonly currentVersion: number };
+
+/** Result of an atomic version-checked delete. */
+export type VersionedMemoryDeleteResult =
+  | { readonly status: "deleted"; readonly version: number }
+  | { readonly status: "not_found"; readonly version: number }
+  | { readonly status: "conflict"; readonly currentVersion: number };
+
+/**
+ * Opt-in extension for stores that can prevent lost updates.
+ *
+ * Contract:
+ * - A never-seen address has version 0.
+ * - readVersioned returns value/existence and version from one atomic snapshot.
+ * - writeIf compares expectedVersion and writes the new value as one atomic action.
+ * - Every successful mutation through the inherited legacy write() method also
+ *   increments the address version exactly once, atomically with the value change.
+ * - Every successful mutation through the inherited legacy delete() method also
+ *   increments the address version exactly once, atomically with deletion. Deleting
+ *   an already-missing address is a no-op and does not increment the version.
+ * - Implementations of this interface must not allow legacy write()/delete() to
+ *   bypass revision tracking; a prior versioned snapshot must become stale after
+ *   any intervening successful legacy mutation.
+ * - deleteIf compares expectedVersion and deletes as one atomic action.
+ * - A successful delete of an existing value increments the version exactly once;
+ *   the revision is retained as a tombstone so a stale writer cannot recreate it.
+ * - deleteIf returns not_found without changing the version when the expected version
+ *   matches but the address has no value.
+ * - A version mismatch returns conflict and has no storage side effect, including
+ *   when the address is currently missing.
+ * - The legacy unconditional delete method remains available through MemoryPort, but
+ *   version-sensitive callers must use deleteIf rather than read followed by delete.
+ * - Versions are non-negative safe integers; implementations must fail rather than
+ *   wrap or reuse a version if the next increment would exceed Number.MAX_SAFE_INTEGER.
+ *
+ * SQLiteVersionedMemoryStore provides an opt-in local implementation. GuardedMemoryPort
+ * exposes the same operations through policy and audit checks. Callers must not emulate
+ * writeIf/deleteIf with separate read() and write()/delete() calls.
+ */
+export interface VersionedMemoryPort extends MemoryPort {
+  readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead>;
+  writeIf(
+    address: MemoryAddress,
+    value: unknown,
+    expectedVersion: number
+  ): Promise<VersionedMemoryWriteResult>;
+  deleteIf(
+    address: MemoryAddress,
+    expectedVersion: number
+  ): Promise<VersionedMemoryDeleteResult>;
 }
 
 export interface PolicyContext {
@@ -195,6 +258,8 @@ export interface ModuleContext {
   readonly events: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
   readonly memory?: MemoryPort;
+  /** Present only when the guarded backing store supports atomic CAS operations. */
+  readonly versionedMemory?: VersionedMemoryPort;
 }
 
 export interface CoreModule {
