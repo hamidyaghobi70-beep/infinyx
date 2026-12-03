@@ -131,6 +131,26 @@ export class CoreEngine {
     return this.lifecycle;
   }
 
+  /**
+   * Read-only diagnostics are available only through the host-supplied authorization
+   * service. Authorization is rechecked on every call; modules never receive this API.
+   */
+  async readShutdownDiagnostics(principalId: string, runtimeScope: string): Promise<ShutdownDiagnosticsRead> {
+    const authorized = await authorizeDiagnosticsRead(
+      this.options.diagnosticsAuthorizer, principalId, runtimeScope, this.options.diagnosticsScope
+    );
+    if (!authorized) return Object.freeze({ status: "denied" as const });
+    const snapshot = createShutdownDiagnosticsSnapshot({
+      lifecycleState: this.lifecycle,
+      blockerCodes: this.lastObservedBlockerCodes,
+      effectiveDrainDeadlineMs: this.drainDeadlineMs,
+      deadlineSource: this.deadlineSource,
+      observedAt: new Date().toISOString(),
+      cause: this.lastShutdownCause
+    });
+    return Object.freeze({ status: "granted" as const, snapshot });
+  }
+
   getModules(): readonly CoreModule[] {
     return this.moduleRegistry.list();
   }
