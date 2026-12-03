@@ -182,3 +182,20 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     expect(await unknownRole.readShutdownDiagnostics("unknown", "runtime-a", ["lifecycleState"]))
       .toEqual({ status: "denied" });
   });
+
+
+  it("does not pass diagnostics access or registries into ModuleContext", async () => {
+    const engine = new CoreEngine();
+    let moduleContext: unknown;
+    engine.register({
+      id: "diagnostics-boundary",
+      version: "1.0.0",
+      initialize: (context) => { moduleContext = context; }
+    });
+    await engine.initialize();
+    expect(moduleContext).not.toHaveProperty("readShutdownDiagnostics");
+    expect(moduleContext).not.toHaveProperty("diagnosticsAuthorizer");
+    expect(moduleContext).not.toHaveProperty("diagnosticsRegistry");
+    expect(moduleContext).not.toHaveProperty("activeInvocations");
+    await engine.stop();
+  });
