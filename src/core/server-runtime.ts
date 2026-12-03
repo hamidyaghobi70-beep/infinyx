@@ -98,18 +98,29 @@ class ShutdownController {
       this.options.logger.error({ err: error }, "HTTP server drain failed");
     }
 
+    let coreShutdownCompleted = false;
     try {
       await this.options.core.stop();
+      coreShutdownCompleted = true;
     } catch (error) {
       this.finalExitCode = 1;
       this.options.logger.error({ err: error }, "Core Engine shutdown failed");
     }
 
-    try {
-      await this.closeHostResources();
-    } catch (error) {
-      this.finalExitCode = 1;
-      this.options.logger.error({ err: error }, "Host resource shutdown failed");
+    // A rejected CoreEngine.stop() may mean admitted work is still unresolved.
+    // Do not close host resources that those handlers may still be using.
+    if (coreShutdownCompleted) {
+      try {
+        await this.closeHostResources();
+      } catch (error) {
+        this.finalExitCode = 1;
+        this.options.logger.error({ err: error }, "Host resource shutdown failed");
+      }
+    } else if (this.options.afterCoreStop) {
+      this.options.logger.info(
+        { reason: "core_shutdown_incomplete" },
+        "Host resource shutdown skipped"
+      );
     }
 
     await this.exitOnce();
