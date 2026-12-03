@@ -486,3 +486,39 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 });
 
+describe("ENG-002 drain deadline configuration", () => {
+  it.each([
+    ["zero", 0],
+    ["negative", -1],
+    ["fractional", 1.5],
+    ["NaN", Number.NaN],
+    ["positive infinity", Number.POSITIVE_INFINITY],
+    ["negative infinity", Number.NEGATIVE_INFINITY],
+    ["null", null],
+    ["below range", -2],
+    ["above range", 2_147_483_648],
+    ["string", "1000"],
+    ["explicit undefined", undefined]
+  ])("rejects %s before an engine can run", (_label, value) => {
+    const config = { drainDeadlineMs: value };
+    expect(() => new CoreEngine({
+      protectedOperationShutdown: config as never
+    })).toThrow(expect.objectContaining({
+      code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID"
+    }));
+  });
+
+  it.each([1, 2_147_483_647])("accepts the inclusive boundary %i", async (value) => {
+    const engine = new CoreEngine({
+      protectedOperationShutdown: { drainDeadlineMs: value }
+    });
+    await expect(engine.stop()).resolves.toBeUndefined();
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("uses the default when the drainDeadlineMs property is absent", async () => {
+    const engine = new CoreEngine({ protectedOperationShutdown: {} });
+    await expect(engine.stop()).resolves.toBeUndefined();
+    expect(engine.state).toBe("stopped");
+  });
+});
