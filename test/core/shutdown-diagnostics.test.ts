@@ -236,3 +236,21 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     });
     expect(JSON.stringify(snapshot)).not.toContain("sensitive");
   });
+
+
+  it("rejects a grant bound to a different authenticated principal", async () => {
+    const engine = new CoreEngine({
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async () => ({
+          role: "runtime_operator",
+          principalId: "another-principal",
+          runtimeScope: "runtime-a",
+          fields: ["lifecycleState"],
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    expect(await engine.readShutdownDiagnostics("operator-1", "runtime-a", ["lifecycleState"]))
+      .toEqual({ status: "denied" });
+  });
