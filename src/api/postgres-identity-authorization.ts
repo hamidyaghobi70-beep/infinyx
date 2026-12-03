@@ -141,7 +141,7 @@ export class PostgresDiagnosticsAuthorizer implements DiagnosticsAuthorizationPo
         principalId: request.principalId,
         role: typedRole,
         runtimeScope: request.runtimeScope,
-        fields,
+        fields: Object.freeze([...request.requestedFields]),
         expiresAtMonotonic: performance.now() + lifetime
       });
     } catch {
