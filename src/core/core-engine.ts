@@ -15,7 +15,7 @@ import type {
   ProtectedOperationPort
 } from "./contracts.js";
 import { DefaultDenyPolicyEngine } from "./default-policy-engine.js";
-import { FailClosedPolicyEngine } from "./fail-closed-policy-engine.js";
+import { FailClosedPolicyEngine, PolicyDelegateShutdownError } from "./fail-closed-policy-engine.js";
 import { InMemoryEventBus } from "./event-bus.js";
 import { CoreError } from "./core-error.js";
 import { ModuleRegistry } from "./module-registry.js";
@@ -258,9 +258,14 @@ export class CoreEngine {
       policyShutdown = Promise.reject(error);
     }
     this.policyShutdownPromise = policyShutdown.catch((error: unknown) => {
+      const code = error instanceof PolicyDelegateShutdownError
+        ? "POLICY_DELEGATE_SHUTDOWN_FAILED"
+        : "POLICY_SHUTDOWN_FAILED";
       this.enterRecovery(new CoreError(
-        "POLICY_SHUTDOWN_FAILED",
-        "Policy or delegate shutdown failed after initiation.",
+        code,
+        error instanceof PolicyDelegateShutdownError
+          ? "Policy delegate shutdown failed after initiation."
+          : "Policy shutdown failed after initiation.",
         { cause: error }
       ));
       // Convert to a fulfilled observation promise; the sticky blocker is
@@ -272,7 +277,8 @@ export class CoreEngine {
 
   private primaryRecoveryError(): CoreError {
     const policy = this.recoveryBlockers.find((error) => error.code === "POLICY_SHUTDOWN_FAILED");
-    return policy ?? this.recoveryBlockers[0]!;
+    const delegate = this.recoveryBlockers.find((error) => error.code === "POLICY_DELEGATE_SHUTDOWN_FAILED");
+    return policy ?? delegate ?? this.recoveryBlockers[0]!;
   }
 
   private enterRecovery(error: CoreError): void {
