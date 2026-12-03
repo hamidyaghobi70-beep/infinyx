@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+import { InMemoryEventBus } from "../../src/core/event-bus.js";
 import type {
   PolicyDecision,
   PolicyRequest,
@@ -591,5 +592,49 @@ describe("ENG-002 cancellation provenance", () => {
     release();
     await execution;
     await engine.stop();
+  });
+});
+
+
+describe("ENG-002 invocation lifecycle correlation", () => {
+  it("emits correlated intent and terminal outcome lifecycle events", async () => {
+    const events = new InMemoryEventBus();
+    let resolveIntent!: () => void;
+    let resolveOutcome!: () => void;
+    const intentSeen = new Promise<void>((resolve) => { resolveIntent = resolve; });
+    const outcomeSeen = new Promise<void>((resolve) => { resolveOutcome = resolve; });
+    let intentPayload: Record<string, unknown> | undefined;
+    let outcomePayload: Record<string, unknown> | undefined;
+    events.subscribe("protected-operation.intent", (event) => {
+      intentPayload = event.payload as Record<string, unknown>;
+      resolveIntent();
+    });
+    events.subscribe("protected-operation.outcome", (event) => {
+      outcomePayload = event.payload as Record<string, unknown>;
+      resolveOutcome();
+    });
+    const engine = new CoreEngine({
+      events,
+      policy: { evaluate: async () => allow }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.event-correlation",
+      action: "record.write",
+      resource: "record:event",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => "ok"
+    });
+    await ensureStarted(engine);
+    await engine.protectedOperations.execute(operation, { actorId: "event-correlation" }, "x");
+    await Promise.all([intentSeen, outcomeSeen]);
+    expect(intentPayload).toMatchObject({
+      operationDefinitionId: operation.id,
+      lifecycleState: "ADMITTED"
+    });
+    expect(outcomePayload).toMatchObject({
+      operationDefinitionId: operation.id,
+      lifecycleState: "SETTLED_SUCCEEDED"
+    });
+    expect(intentPayload?.operationId).toBe(outcomePayload?.operationId);
   });
 });
