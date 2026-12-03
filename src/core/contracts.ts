@@ -257,7 +257,9 @@ export interface ModuleContext {
   readonly shutdownSignal?: AbortSignal;
   readonly events: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
-  readonly memory?: VersionedMemoryPort;
+  readonly memory?: MemoryPort;
+  /** Present only when the guarded backing store supports atomic CAS operations. */
+  readonly versionedMemory?: VersionedMemoryPort;
 }
 
 export interface CoreModule {
