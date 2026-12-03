@@ -474,6 +474,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     let resolveDelegate!: (value: { effect: "allow"; reason: string }) => void;
     let evaluatorStarted!: () => void;
     let delegateShutdownCalls = 0;
+    let handlerCalls = 0;
     let cleanupCalls = 0;
     const started = new Promise<void>((resolve) => { evaluatorStarted = resolve; });
     const engine = new CoreEngine({
@@ -492,7 +493,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
       action: "record.read",
       resource: "record:1",
       validateInput: (value: unknown): value is string => typeof value === "string",
-      handler: () => "must-not-run"
+      handler: () => { handlerCalls += 1; return "must-not-run"; }
     });
     await engine.initialize();
     await engine.start();
@@ -504,44 +505,157 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await expect(stopping).rejects.toMatchObject({ code: "POLICY_EVALUATION_DRAIN_TIMEOUT" });
     expect(cleanupCalls).toBe(0);
     expect(delegateShutdownCalls).toBe(1);
+    expect(handlerCalls).toBe(0);
 
     resolveDelegate({ effect: "allow", reason: "late allow" });
     await engine.stop();
     expect(cleanupCalls).toBe(1);
     expect(delegateShutdownCalls).toBe(1);
+    expect(handlerCalls).toBe(0);
     expect(engine.state).toBe("stopped");
     vi.useRealTimers();
   });
 
 
-  it("attempts policy shutdown after synchronous executor initiation failure and makes recovery sticky", async () => {
+  it("attempts policy shutdown after executor initiation failure, retains active records, and makes recovery sticky", async () => {
     let policyShutdownCalls = 0;
     let cleanupCalls = 0;
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
     const engine = new CoreEngine({
       policy: {
         evaluate: async () => ({ effect: "allow", reason: "ok" }),
         shutdown: () => { policyShutdownCalls += 1; }
       }
     });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { started(); await gate; }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+
     const executor = (engine as unknown as {
       protectedOperationExecutor: { beginShutdown: () => void };
     }).protectedOperationExecutor;
     const initiation = vi.spyOn(executor, "beginShutdown").mockImplementation(() => {
-      throw new Error("executor initiation failed");
+      throw new Error("executor initiation failed after partial work");
     });
-    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
-    await engine.initialize();
-    await engine.start();
 
     await expect(engine.stop()).rejects.toMatchObject({
       code: "PROTECTED_OPERATION_SHUTDOWN_FAILED"
     });
+    expect(policyShutdownCalls).toBe(1);
+    expect(cleanupCalls).toBe(0);
+    release();
+    await execution;
     await expect(engine.stop()).rejects.toMatchObject({
       code: "PROTECTED_OPERATION_SHUTDOWN_FAILED"
     });
     expect(initiation).toHaveBeenCalledTimes(1);
     expect(policyShutdownCalls).toBe(1);
     expect(cleanupCalls).toBe(0);
+  });
+
+
+  it("drains every concurrently admitted handler before cleanup", async () => {
+    const engine = new CoreEngine();
+    const releases: Array<() => void> = [];
+    const starts: Array<() => void> = [];
+    let cleanupCalls = 0;
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const makeOperation = (id: string) => engine.registerProtectedOperation({
+      id,
+      action: "record.write",
+      resource: "record:" + id,
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => {
+        const index = starts.length;
+        starts[index]?.();
+        await new Promise<void>((resolve) => { releases[index] = resolve; });
+      }
+    });
+    const operationA = makeOperation("records.a");
+    const operationB = makeOperation("records.b");
+    const startedA = new Promise<void>((resolve) => { starts[0] = resolve; });
+    const startedB = new Promise<void>((resolve) => { starts[1] = resolve; });
+    await engine.initialize();
+    await engine.start();
+    const executionA = engine.protectedOperations.execute(operationA, { actorId: "a" }, "x");
+    const executionB = engine.protectedOperations.execute(operationB, { actorId: "b" }, "y");
+    await Promise.all([startedA, startedB]);
+    const stopping = engine.stop();
+    releases[0]!();
+    await executionA;
+    await Promise.resolve();
+    expect(cleanupCalls).toBe(0);
+    releases[1]!();
+    await executionB;
+    await stopping;
+    expect(cleanupCalls).toBe(1);
+  });
+
+  it("uses one shared monotonic budget for concurrent handler and policy-delegate drains", async () => {
+    vi.useFakeTimers();
+    let resolvePolicy!: (value: { effect: "allow"; reason: string }) => void;
+    let policyStarted!: () => void;
+    let handlerStarted!: () => void;
+    let releaseHandler!: () => void;
+    let cleanupCalls = 0;
+    let evaluations = 0;
+    const policyGate = new Promise<void>((resolve) => { policyStarted = resolve; });
+    const handlerGate = new Promise<void>((resolve) => { releaseHandler = resolve; });
+    const engine = new CoreEngine({
+      protectedOperationShutdown: { drainDeadlineMs: 10 },
+      policy: {
+        evaluate: () => {
+          evaluations += 1;
+          if (evaluations === 1) return Promise.resolve({ effect: "allow", reason: "first" });
+          policyStarted();
+          return new Promise<{ effect: "allow"; reason: string }>((resolve) => { resolvePolicy = resolve; });
+        },
+        shutdown: () => undefined
+      }
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const makeOperation = (id: string, handler: () => Promise<void> | void) => engine.registerProtectedOperation({
+      id,
+      action: "record.write",
+      resource: "record:" + id,
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler
+    });
+    const activeHandler = makeOperation("records.active", async () => {
+      handlerStarted();
+      await handlerGate;
+    });
+    const pendingPolicy = makeOperation("records.pending", () => "unused");
+    const activeStarted = new Promise<void>((resolve) => { handlerStarted = resolve; });
+    await engine.initialize();
+    await engine.start();
+    const activeExecution = engine.protectedOperations.execute(activeHandler, { actorId: "active" }, "x");
+    await activeStarted;
+    const pendingExecution = engine.protectedOperations.execute(pendingPolicy, { actorId: "pending" }, "y");
+    await policyGate;
+    const stopping = engine.stop();
+    await expect(activeExecution).resolves.toMatchObject({ status: "executed" });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(stopping).rejects.toMatchObject({ code: "POLICY_EVALUATION_DRAIN_TIMEOUT" });
+    expect(cleanupCalls).toBe(0);
+    releaseHandler();
+    resolvePolicy({ effect: "allow", reason: "late allow" });
+    await pendingExecution;
+    await engine.stop();
+    expect(cleanupCalls).toBe(1);
+    vi.useRealTimers();
   });
 
   it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {
