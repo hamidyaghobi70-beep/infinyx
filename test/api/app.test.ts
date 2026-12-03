@@ -13,7 +13,7 @@ afterEach(() => {
   configureApiHostIdentityResolver();
 });
 
-function configuredVerifier() {
+function configuredVerifier(scopes: readonly string[] = ["identity:read"]) {
   const verifier = new KeycloakAccessTokenVerifier(
     "https://identity.example.test/realms/infinyx",
     "infinyx-api",
@@ -22,7 +22,7 @@ function configuredVerifier() {
   vi.spyOn(verifier, "verify").mockResolvedValue(Object.freeze({
     issuer: "https://identity.example.test/realms/infinyx",
     subject: "subject-123",
-    scopes: Object.freeze(["openid"])
+    scopes: Object.freeze([...scopes])
   }));
   configureApiAuthentication(verifier);
   return verifier;
@@ -60,6 +60,57 @@ describe("HTTP foundation", () => {
     expect(response.body).toEqual({ error: "Unauthorized" });
   });
 
+  it("allows /api/me only with profile:read", async () => {
+    configuredVerifier(["profile:read"]);
+    const response = await request(app).get("/api/me").set("Authorization", "Bearer test");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      issuer: "https://identity.example.test/realms/infinyx",
+      subject: "subject-123",
+      scopes: ["profile:read"]
+    });
+  });
+
+  it.each([[], ["openid"], ["identity:read"], ["profile:read", "identity:read"]])(
+    "denies /api/me without the exact profile:read scope (%j)",
+    async (scopes) => {
+      configuredVerifier(scopes);
+      const response = await request(app).get("/api/me").set("Authorization", "Bearer test");
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ error: "Forbidden" });
+    }
+  );
+
+  it("returns 401 for an invalid or expired token before evaluating scopes", async () => {
+    const verifier = configuredVerifier([]);
+    vi.spyOn(verifier, "verify").mockRejectedValue(new Error("Token expired"));
+    const response = await request(app).get("/api/me").set("Authorization", "Bearer expired");
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Unauthorized" });
+  });
+
+  it("denies /api/identity without identity:read and does not call the host resolver", async () => {
+    configuredVerifier(["profile:read"]);
+    const resolver = vi.fn(async () => ({
+      principalId: "principal-internal-123",
+      issuer: "https://identity.example.test/realms/infinyx",
+      subject: "subject-123"
+    }));
+    configureApiHostIdentityResolver(resolver);
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Forbidden" });
+    expect(resolver).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 for invalid /api/identity tokens before host resolver configuration", async () => {
+    const verifier = configuredVerifier([]);
+    vi.spyOn(verifier, "verify").mockRejectedValue(new Error("Token expired"));
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer expired");
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Unauthorized" });
+  });
+
   it("keeps the internal identity endpoint unavailable until host mapping is configured", async () => {
     configuredVerifier();
     const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
@@ -85,7 +136,7 @@ describe("HTTP foundation", () => {
     configureApiHostIdentityResolver(async () => principal);
     const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ authenticated: true, scopes: ["openid"] });
+    expect(response.body).toEqual({ authenticated: true, scopes: ["identity:read"] });
     expect(JSON.stringify(response.body)).not.toContain("principal-internal-123");
   });
 
