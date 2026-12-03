@@ -33,9 +33,20 @@ export async function createPostgresCompositionIfEnabled(
     throw new TypeError("POSTGRES_RUNTIME_SCOPE is required when PostgreSQL identity integration is enabled.");
   }
 
+  let databaseUrl: URL;
+  try {
+    databaseUrl = new URL(config.POSTGRES_URL);
+  } catch {
+    throw new TypeError("POSTGRES_URL must be a valid PostgreSQL URL.");
+  }
+  if ((databaseUrl.protocol !== "postgres:" && databaseUrl.protocol !== "postgresql:") ||
+      databaseUrl.searchParams.get("sslmode") !== "verify-full") {
+    throw new TypeError("POSTGRES_URL must use PostgreSQL with sslmode=verify-full.");
+  }
+
   const pool = await createPool(config.POSTGRES_URL);
   return createPostgresServerComposition({
     pool,
-    runtimeScope: config.POSTGRES_RUNTIME_SCOPE
+    runtimeScope: config.POSTGRES_RUNTIME_SCOPE.trim()
   });
 }
