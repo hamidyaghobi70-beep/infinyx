@@ -42,6 +42,42 @@ describe("ENG-002 registered child activity drain", () => {
     expect(engine.state).toBe("stopped");
   });
 
+  it("aborts child activity after its parent handler has returned", async () => {
+    let childStarted!: () => void;
+    let childAbortObserved = false;
+    let childAbortCode: unknown;
+    let cleanupCalls = 0;
+    const childStart = new Promise<void>((resolve) => { childStarted = resolve; });
+    const engine = new CoreEngine();
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write.child-abort", action: "record.write", resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        void context.runChildActivity((signal) => new Promise<void>((resolve) => {
+          childStarted();
+          signal.addEventListener("abort", () => {
+            childAbortObserved = true;
+            childAbortCode = (signal.reason as { code?: unknown } | undefined)?.code;
+            resolve();
+          }, { once: true });
+        }));
+      }
+    });
+    await engine.initialize();
+    await engine.start();
+
+    const execution = engine.protectedOperations.execute(operation, { actorId: "test" }, "value");
+    await childStart;
+    await expect(execution).resolves.toMatchObject({ status: "executed" });
+
+    await engine.stop();
+    expect(childAbortObserved).toBe(true);
+    expect(childAbortCode).toBe("RUNTIME_SHUTDOWN");
+    expect(cleanupCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
   it("rejects child admission attempted after shutdown begins", async () => {
     let releaseParent!: () => void;
     let handlerStarted!: () => void;
