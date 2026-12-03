@@ -21,6 +21,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 function fixture(options?: {
   readonly stop?: () => Promise<void>;
   readonly close?: (callback: (error?: Error) => void) => void;
+  readonly omitCloseAllConnections?: boolean;
   readonly drainTimeoutMs?: number;
   readonly afterCoreStop?: () => Promise<void>;
   readonly hostResourceCloseTimeoutMs?: number;
@@ -31,7 +32,7 @@ function fixture(options?: {
   const server = {
     listening: true,
     close,
-    closeAllConnections
+    ...(options?.omitCloseAllConnections ? {} : { closeAllConnections })
   } as unknown as Server;
   const listen = vi.fn((_port: number, _host: string, _callback: () => void) => server);
   const app = { listen } as unknown as Express;
@@ -162,6 +163,24 @@ describe("server shutdown runtime", () => {
     await runtime.shutdown();
 
     expect(setup.closeAllConnections).toHaveBeenCalledOnce();
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledWith(1);
+  });
+
+  it("completes HTTP drain timeout when closeAllConnections is unavailable", async () => {
+    vi.useFakeTimers();
+    const setup = fixture({
+      close: () => undefined,
+      omitCloseAllConnections: true,
+      drainTimeoutMs: 25
+    });
+    const runtime = await setup.start();
+
+    setup.fakeProcess.emit("SIGTERM");
+    await vi.advanceTimersByTimeAsync(25);
+    await runtime.shutdown();
+
     expect(setup.core.stop).toHaveBeenCalledOnce();
     expect(setup.exit).toHaveBeenCalledOnce();
     expect(setup.exit).toHaveBeenCalledWith(1);
