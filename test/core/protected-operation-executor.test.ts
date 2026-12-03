@@ -550,6 +550,7 @@ describe("ENG-002 invocation identity", () => {
 
 describe("ENG-002 cancellation provenance", () => {
   it("preserves first and subsequent cancellation causes through runtime shutdown", async () => {
+    vi.useFakeTimers();
     let handlerStarted!: () => void;
     let release!: () => void;
     let readProvenance!: () => readonly { readonly code: string }[];
@@ -580,7 +581,9 @@ describe("ENG-002 cancellation provenance", () => {
 
     callerSignal.abort();
     parentSignal.abort();
-    await expect(engine.stop()).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+    const stopping = engine.stop();
+    await vi.advanceTimersByTimeAsync(5);
+    await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
     expect(readProvenance().map((cause) => cause.code)).toEqual([
       "CALLER_CANCELLED", "PARENT_CANCELLED", "RUNTIME_SHUTDOWN"
     ]);
