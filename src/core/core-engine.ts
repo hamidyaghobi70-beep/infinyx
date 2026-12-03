@@ -115,7 +115,8 @@ export class CoreEngine {
       : new DefaultDenyPolicyEngine();
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
-      () => this.lifecycle === "running"
+      () => this.lifecycle === "running",
+      this.events
     );
     this.protectedOperations = Object.freeze({
       execute: <TInput, TOutput>(
