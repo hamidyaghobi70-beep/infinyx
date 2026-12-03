@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { GuardedMemoryPort } from "./guarded-memory-port.js";
+import { GuardedMemoryPort, revokeGuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
   CoreLifecycleState,
   CoreModule,
@@ -21,6 +21,96 @@ import { ModuleRegistry } from "./module-registry.js";
 import { ProtectedOperationExecutor } from "./protected-operation-executor.js";
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const CORE_ENGINE_OPTION_KEYS = new Set([
+  "events",
+  "policy",
+  "memory",
+  "policyTimeoutMs",
+  "policyShutdownTimeoutMs",
+  "protectedOperationDrainTimeoutMs"
+]);
+
+function snapshotCoreEngineOptions(value: unknown): CoreEngineOptions {
+  try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new TypeError("CoreEngine options must be a plain data object.");
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("CoreEngine options must be a plain data object.");
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const snapshot: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(descriptors)) {
+      if (typeof key !== "string" || !CORE_ENGINE_OPTION_KEYS.has(key)) {
+        throw new TypeError("CoreEngine options contain an unsupported property.");
+      }
+      const descriptor = descriptors[key];
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw new TypeError("CoreEngine options must use enumerable data properties.");
+      }
+      snapshot[key] = descriptor.value;
+    }
+    return Object.freeze(snapshot) as CoreEngineOptions;
+  } catch {
+    throw new TypeError("CoreEngine options could not be safely inspected.");
+  }
+}
+
+function captureEventBusMethod(
+  target: unknown,
+  name: "subscribe" | "publish" | "publishIfSubscribed" | "hasSubscribers",
+  optional = false
+): ((...args: unknown[]) => unknown) | undefined {
+  try {
+    if ((typeof target !== "object" && typeof target !== "function") || target === null) {
+      throw new TypeError("Invalid event bus adapter.");
+    }
+    let current: object | null = target as object;
+    const visited = new Set<object>();
+    while (current !== null) {
+      if (visited.has(current) || visited.size >= 64) {
+        throw new TypeError("Invalid event bus adapter.");
+      }
+      visited.add(current);
+      const descriptor = Object.getOwnPropertyDescriptor(current, name);
+      if (descriptor) {
+        if (!Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+          throw new TypeError("Event bus methods must be data properties.");
+        }
+        if (descriptor.value === undefined && optional) return undefined;
+        if (typeof descriptor.value !== "function") {
+          throw new TypeError("Event bus method is not callable.");
+        }
+        const method = descriptor.value as (...args: unknown[]) => unknown;
+        return (...args: unknown[]) => Reflect.apply(method, target, args);
+      }
+      current = Object.getPrototypeOf(current) as object | null;
+    }
+    if (optional) return undefined;
+    throw new TypeError("Required event bus method is missing.");
+  } catch {
+    throw new TypeError("CoreEngine event bus adapter could not be safely inspected.");
+  }
+}
+
+function snapshotEventBusPort(value: EventBusPort): EventBusPort {
+  const subscribe = captureEventBusMethod(value, "subscribe") as EventBusPort["subscribe"];
+  const publish = captureEventBusMethod(value, "publish") as EventBusPort["publish"];
+  const publishIfSubscribed = captureEventBusMethod(value, "publishIfSubscribed", true);
+  const hasSubscribers = captureEventBusMethod(value, "hasSubscribers", true);
+  const snapshot: EventBusPort = {
+    subscribe: (type, handler) => subscribe(type, handler),
+    publish: (type, payload) => publish(type, payload),
+    ...(publishIfSubscribed
+      ? { publishIfSubscribed: (type, payload) => Reflect.apply(publishIfSubscribed, value, [type, payload]) as Promise<boolean> }
+      : {}),
+    ...(hasSubscribers
+      ? { hasSubscribers: (type) => Reflect.apply(hasSubscribers, value, [type]) as boolean }
+      : {})
+  };
+  return Object.freeze(snapshot);
+}
 
 function assertTimerDelay(name: string, value: number | undefined): void {
   if (value === undefined) return;
@@ -59,16 +149,25 @@ export class CoreEngine {
   private readonly moduleStates = new Map<string, ModuleLifecycleState>();
   private initializedModules: CoreModule[] = [];
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
+  private readonly cleanupPhase = new Map<string, "stop" | "memory" | "complete">();
+  private readonly completedStopHooks = new Set<string>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
+  private shutdownDeadlineAt: number | undefined;
   private readonly moduleMemory = new Map<string, GuardedMemoryPort>();
+  private readonly options: CoreEngineOptions;
 
-  constructor(private readonly options: CoreEngineOptions = {}) {
-    assertTimerDelay("policyShutdownTimeoutMs", options.policyShutdownTimeoutMs);
-    assertTimerDelay("protectedOperationDrainTimeoutMs", options.protectedOperationDrainTimeoutMs);
-    this.events = options.events ?? new InMemoryEventBus();
-    this.policy = options.policy
-      ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
+  constructor(options: CoreEngineOptions = {}) {
+    this.options = snapshotCoreEngineOptions(options);
+    assertTimerDelay("policyTimeoutMs", this.options.policyTimeoutMs);
+    assertTimerDelay("policyShutdownTimeoutMs", this.options.policyShutdownTimeoutMs);
+    assertTimerDelay("protectedOperationDrainTimeoutMs", this.options.protectedOperationDrainTimeoutMs);
+    if (this.options.memory !== undefined && typeof this.options.memory !== "function") {
+      throw new TypeError("CoreEngine memory factory must be callable.");
+    }
+    this.events = snapshotEventBusPort(this.options.events ?? new InMemoryEventBus());
+    this.policy = this.options.policy
+      ? new FailClosedPolicyEngine(this.options.policy, this.options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
@@ -113,8 +212,8 @@ export class CoreEngine {
         "Modules can only be registered before initialization."
       );
     }
-    this.moduleRegistry.register(module);
-    this.moduleStates.set(module.id, "registered");
+    const registered = this.moduleRegistry.register(module);
+    this.moduleStates.set(registered.id, "registered");
   }
 
   getModuleStates(): ReadonlyMap<string, ModuleLifecycleState> {
@@ -139,8 +238,11 @@ export class CoreEngine {
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "initializing")?.[0];
       this.lifecycle = "failed";
+      const rollbackDeadlineAt = this.createCleanupDeadline();
+      this.shutdownDeadlineAt = rollbackDeadlineAt;
       const cleanupErrors = await this.cleanupInitializedModules(
-        failedModule ? new Set([failedModule]) : new Set()
+        failedModule ? new Set([failedModule]) : new Set(),
+        rollbackDeadlineAt
       );
       const failure = new CoreError(
         "MODULE_INITIALIZATION_FAILED",
@@ -169,8 +271,11 @@ export class CoreEngine {
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "starting")?.[0];
       this.lifecycle = "failed";
+      const rollbackDeadlineAt = this.createCleanupDeadline();
+      this.shutdownDeadlineAt = rollbackDeadlineAt;
       const cleanupErrors = await this.cleanupInitializedModules(
-        failedModule ? new Set([failedModule]) : new Set()
+        failedModule ? new Set([failedModule]) : new Set(),
+        rollbackDeadlineAt
       );
       const failure = new CoreError(
         "MODULE_START_FAILED",
@@ -182,6 +287,12 @@ export class CoreEngine {
       }
       throw failure;
     }
+  }
+
+  private createCleanupDeadline(): number {
+    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
+    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
+    return performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
   }
 
   stop(): Promise<void> {
@@ -202,9 +313,8 @@ export class CoreEngine {
     }
 
     this.lifecycle = "stopping";
-    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
-    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
-    const shutdownDeadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
+    const shutdownDeadlineAt = this.createCleanupDeadline();
+    this.shutdownDeadlineAt = shutdownDeadlineAt;
     // Signal modules and close protected-handler admission synchronously.
     this.shutdownController.abort("core_shutdown");
     const protectedOperationDrain = this.protectedOperationExecutor.closeAdmissionAndDrain();
@@ -305,13 +415,30 @@ export class CoreEngine {
       if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
     }
 
-    const errors = await this.cleanupInitializedModules();
-    this.lifecycle = errors.length ? "failed" : "stopped";
+    const errors = await this.cleanupInitializedModules(new Set(), deadlineAt);
+    const moduleStopTimedOut = errors.some((error) =>
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "MODULE_STOP_TIMEOUT"
+    );
+    const moduleMemoryTimedOut = errors.some((error) =>
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "MODULE_MEMORY_DRAIN_TIMEOUT"
+    );
+    const moduleDrainUnresolved = moduleStopTimedOut || moduleMemoryTimedOut || errors.some((error) =>
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "AGENT_SHUTDOWN_TIMEOUT"
+    );
+    this.lifecycle = moduleDrainUnresolved ? "unresolved" : errors.length ? "failed" : "stopped";
 
     if (errors.length) {
       throw new CoreError(
-        "MODULE_STOP_FAILED",
-        "One or more modules failed to stop.",
+        moduleStopTimedOut ? "MODULE_STOP_TIMEOUT" :
+          moduleMemoryTimedOut ? "MODULE_MEMORY_DRAIN_TIMEOUT" : "MODULE_STOP_FAILED",
+        moduleStopTimedOut
+          ? "One or more module stop hooks did not settle before the shared shutdown deadline."
+          : moduleMemoryTimedOut
+            ? "One or more module memory capabilities did not drain before the shared shutdown deadline."
+            : "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
     }
@@ -321,6 +448,9 @@ export class CoreEngine {
     const base = {
       moduleId,
       shutdownSignal: this.shutdownController.signal,
+      ...(this.shutdownDeadlineAt === undefined
+        ? {}
+        : { shutdownDeadlineAt: this.shutdownDeadlineAt }),
       events: this.events,
       protectedOperations: this.protectedOperations
     };
@@ -329,20 +459,29 @@ export class CoreEngine {
     let memory = this.moduleMemory.get(moduleId);
     if (!memory) {
       const candidate = this.options.memory(moduleId);
-      if (!(candidate instanceof GuardedMemoryPort) || candidate.scopeModuleId !== moduleId) {
+      if (!(candidate instanceof GuardedMemoryPort)) {
         throw new CoreError(
           "INVALID_MEMORY_CAPABILITY",
           "Core Engine requires a GuardedMemoryPort bound to the receiving module."
         );
       }
+      // Retain a rejected capability so rollback can revoke and drain it.
       memory = candidate;
       this.moduleMemory.set(moduleId, memory);
+      if (candidate.scopeModuleId !== moduleId) {
+        void revokeGuardedMemoryPort(candidate).catch(() => undefined);
+        throw new CoreError(
+          "INVALID_MEMORY_CAPABILITY",
+          "Core Engine requires a GuardedMemoryPort bound to the receiving module."
+        );
+      }
     }
     return Object.freeze({ ...base, memory });
   }
 
   private async cleanupInitializedModules(
-    preserveFailureIds: ReadonlySet<string> = new Set()
+    preserveFailureIds: ReadonlySet<string> = new Set(),
+    deadlineAt?: number
   ): Promise<unknown[]> {
     const errors: unknown[] = [];
     for (const module of [...this.initializedModules].reverse()) {
@@ -362,7 +501,7 @@ export class CoreEngine {
         continue;
       }
       try {
-        await this.cleanupModule(module, preserveFailureIds.has(module.id));
+        await this.cleanupModule(module, preserveFailureIds.has(module.id), deadlineAt);
       } catch (error) {
         errors.push(error);
       }
@@ -370,20 +509,88 @@ export class CoreEngine {
     return errors;
   }
 
-  private async cleanupModule(module: CoreModule, preserveFailure: boolean): Promise<void> {
+  private async waitForCleanupWithinDeadline(
+    moduleId: string,
+    cleanup: Promise<void>,
+    deadlineAt?: number
+  ): Promise<void> {
+    if (deadlineAt === undefined || this.cleanupPhase.get(moduleId) !== "stop") {
+      // Memory drain owns its phase-specific deadline and error classification.
+      await cleanup;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        cleanup,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            // A stop hook that settled has advanced cleanup into the memory phase;
+            // let the memory capability report its own deadline outcome.
+            if (this.cleanupPhase.get(moduleId) !== "stop") return;
+            reject(new CoreError(
+              "MODULE_STOP_TIMEOUT",
+              "A module stop hook did not settle before the shared shutdown deadline."
+            ));
+          }, Math.max(0, deadlineAt - performance.now()));
+        })
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  private async cleanupModule(
+    module: CoreModule,
+    preserveFailure: boolean,
+    deadlineAt?: number
+  ): Promise<void> {
     const inFlight = this.cleanupInFlight.get(module.id);
     if (inFlight) {
-      await inFlight;
+      await this.waitForCleanupWithinDeadline(module.id, inFlight, deadlineAt);
       return;
+    }
+    if (deadlineAt !== undefined && performance.now() >= deadlineAt && module.stop) {
+      throw new CoreError(
+        "MODULE_STOP_TIMEOUT",
+        "A module stop hook could not start before the shared shutdown deadline."
+      );
     }
     const cleanup = (async (): Promise<void> => {
       this.moduleStates.set(module.id, "cleaning");
+      this.cleanupPhase.set(module.id, "stop");
       const context: CleanupExecutionContext = { engine: this, active: true };
       try {
         await this.cleanupContext.run(context, async () => {
-          await module.stop?.(this.createContext(module.id));
+          if (!this.completedStopHooks.has(module.id)) {
+            if (module.stop) {
+              // Invoke the hook synchronously so concurrent cleanup callers observe
+              // the same in-flight operation before this method yields.
+              // Record success separately from memory drain: a drain retry must
+              // never repeat an already completed module stop hook.
+              await module.stop(this.createContext(module.id));
+            }
+            this.completedStopHooks.add(module.id);
+          }
         });
+        this.cleanupPhase.set(module.id, "memory");
+        const memory = this.moduleMemory.get(module.id);
+        if (memory) {
+          try {
+            await revokeGuardedMemoryPort(memory, deadlineAt);
+          } catch (cause) {
+            throw new CoreError(
+              "MODULE_MEMORY_DRAIN_TIMEOUT",
+              "Module memory operations did not drain before the shutdown deadline.",
+              { cause }
+            );
+          }
+        }
+        this.cleanupPhase.set(module.id, "complete");
         this.moduleStates.set(module.id, preserveFailure ? "failed" : "stopped");
+        // Release the capability only after its stop hook and admitted operations settle.
+        this.moduleMemory.delete(module.id);
+        this.completedStopHooks.delete(module.id);
         // Successful hooks leave the retry queue. Failed hooks remain queued
         // for an explicit later stop() call; successful siblings never rerun.
         this.initializedModules = this.initializedModules.filter(
@@ -400,13 +607,25 @@ export class CoreEngine {
     })();
 
     this.cleanupInFlight.set(module.id, cleanup);
-    try {
-      await cleanup;
-    } finally {
-      if (this.cleanupInFlight.get(module.id) === cleanup) {
-        this.cleanupInFlight.delete(module.id);
+    // Keep the original cleanup promise registered after a caller times out.
+    // A later stop() retry joins this exact work instead of invoking stop twice.
+    void cleanup.then(
+      () => {
+        if (this.cleanupInFlight.get(module.id) === cleanup) {
+          this.cleanupInFlight.delete(module.id);
+          this.cleanupPhase.delete(module.id);
+        }
+      },
+      () => {
+        if (this.cleanupInFlight.get(module.id) === cleanup) {
+          this.cleanupInFlight.delete(module.id);
+          this.cleanupPhase.delete(module.id);
+        }
       }
-    }
+    );
+    // Bound stop-hook waiting while memory revocation retains its own
+    // phase-specific timeout. The underlying cleanup remains tracked to settlement.
+    await this.waitForCleanupWithinDeadline(module.id, cleanup, deadlineAt);
   }
 
   private assertState(expected: CoreLifecycleState, operation: string): void {

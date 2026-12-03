@@ -58,6 +58,10 @@ describe("AgentRuntime", () => {
     runtime.start();
     await expect(runtime.execute({ taskId: "provider-error", prompt: "hello" }))
       .resolves.toEqual({ status: "error", taskId: "provider-error", code: "MODEL_PROVIDER_ERROR" });
+    expect(runtime.getTaskStatus("provider-error")).toMatchObject({
+      status: "error", reason: "Model provider failed."
+    });
+    expect(runtime.getTaskStatus("provider-error")?.reason).not.toContain("secret endpoint");
     await runtime.shutdown();
   });
 
@@ -127,6 +131,44 @@ describe("AgentRuntime", () => {
     await expect(runtime.execute({ taskId: "error-after-release", prompt: "next" }))
       .resolves.toMatchObject({ status: "completed", output: "capacity restored" });
     await runtime.shutdown();
+  });
+
+
+  it("keeps non-cooperative provider work unresolved when shutdown deadline expires", async () => {
+    let release!: (value: string) => void;
+    let signalProviderStarted!: () => void;
+    const providerStarted = new Promise<void>((resolve) => { signalProviderStarted = resolve; });
+    const gate = new Promise<string>((resolve) => { release = resolve; });
+    const runtime = new AgentRuntime({
+      complete: () => {
+        signalProviderStarted();
+        return gate;
+      }
+    });
+    runtime.start();
+
+    const task = runtime.execute({ taskId: "shutdown-deadline", prompt: "hold" });
+    await providerStarted;
+
+    await expect(runtime.shutdown(performance.now() + 10)).rejects.toMatchObject({
+      code: "AGENT_SHUTDOWN_TIMEOUT"
+    });
+    await expect(task).resolves.toMatchObject({
+      status: "cancelled",
+      taskId: "shutdown-deadline",
+      executionState: "unresolved"
+    });
+    expect(runtime.getTaskStatus("shutdown-deadline")).toMatchObject({
+      status: "cancelled",
+      executionState: "unresolved"
+    });
+
+    release("late provider completion");
+    await runtime.shutdown();
+    expect(runtime.getTaskStatus("shutdown-deadline")).toMatchObject({
+      status: "cancelled",
+      executionState: "settled"
+    });
   });
 
 });

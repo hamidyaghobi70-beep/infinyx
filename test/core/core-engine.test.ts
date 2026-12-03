@@ -82,6 +82,59 @@ describe("CoreEngine", () => {
     expect(engine.getModuleStates().get("broken")).toBe("failed");
   });
 
+  it("bounds initialization rollback and permits a later cleanup retry", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 5,
+      protectedOperationDrainTimeoutMs: 5
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+
+    engine.register({
+      id: "broken",
+      version: "1.0.0",
+      initialize: async () => { throw new Error("initialization failed"); },
+      stop: async () => { stopCalls += 1; await gate; }
+    });
+
+    await expect(engine.initialize()).rejects.toBeInstanceOf(AggregateError);
+    expect(engine.state).toBe("failed");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await engine.stop();
+    expect(stopCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("bounds startup rollback and permits a later cleanup retry", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 5,
+      protectedOperationDrainTimeoutMs: 5
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+
+    engine.register({
+      id: "broken",
+      version: "1.0.0",
+      start: async () => { throw new Error("startup failed"); },
+      stop: async () => { stopCalls += 1; await gate; }
+    });
+
+    await engine.initialize();
+    await expect(engine.start()).rejects.toBeInstanceOf(AggregateError);
+    expect(engine.state).toBe("failed");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await engine.stop();
+    expect(stopCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
   it("does not deadlock when a module cleanup attempts a re-entrant stop", async () => {
     const engine = new CoreEngine();
     engine.register({
@@ -298,6 +351,94 @@ describe("CoreEngine", () => {
     expect(engine.state).toBe("stopped");
   });
 
+  it("marks shutdown unresolved when a module stop hook exceeds the shared deadline and retries without invoking it twice", async () => {
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
+    let release!: () => void;
+    let signalStarted!: () => void;
+    const started = new Promise<void>((resolve) => { signalStarted = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let stopCalls = 0;
+
+    engine.register({
+      id: "slow-cleanup",
+      version: "1.0.0",
+      stop: async () => {
+        stopCalls += 1;
+        signalStarted();
+        await gate;
+      }
+    });
+
+    await engine.initialize();
+    const stopping = engine.stop();
+    await started;
+
+    await expect(stopping).rejects.toMatchObject({ code: "MODULE_STOP_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    expect(stopCalls).toBe(1);
+
+    release();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await engine.stop();
+
+    expect(stopCalls).toBe(1);
+    expect(engine.getModuleStates().get("slow-cleanup")).toBe("stopped");
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("revokes module memory admission and drains admitted operations before Core reaches stopped", async () => {
+    const { GuardedMemoryPort } = await import("../../src/core/guarded-memory-port.js");
+    let releaseRead!: () => void;
+    let markReadStarted!: () => void;
+    const readStarted = new Promise<void>((resolve) => { markReadStarted = resolve; });
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    const store = {
+      read: async () => { markReadStarted(); await readGate; return null; },
+      write: async () => undefined,
+      delete: async () => undefined
+    };
+    let memory!: InstanceType<typeof GuardedMemoryPort>;
+    const stopHook = vi.fn();
+    const engine = new CoreEngine({
+      policyShutdownTimeoutMs: 250,
+      protectedOperationDrainTimeoutMs: 250,
+      memory: (moduleId) => {
+        memory = new GuardedMemoryPort({
+          store,
+          policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) },
+          audit: { publishDecision: async () => true, publishFailure: async () => undefined },
+          scope: { tenantId: "tenant", actorId: "actor", moduleId }
+        });
+        return memory;
+      }
+    });
+    engine.register({
+      id: "memory-worker",
+      version: "1.0.0",
+      initialize: (context) => { memory = context.memory as InstanceType<typeof GuardedMemoryPort>; },
+      stop: stopHook
+    });
+    await engine.initialize();
+
+    const pendingRead = memory.read({ namespace: "shutdown", key: "pending" });
+    await readStarted;
+
+    await expect(engine.stop()).rejects.toMatchObject({ code: "MODULE_MEMORY_DRAIN_TIMEOUT" });
+    expect(engine.state).toBe("unresolved");
+    await expect(memory.read({ namespace: "shutdown", key: "late" })).rejects.toMatchObject({
+      code: "MEMORY_CAPABILITY_REVOKED"
+    });
+
+    releaseRead();
+    await pendingRead;
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+    expect(stopHook).toHaveBeenCalledTimes(1);
+  });
+
   it("does not authorize actions without an explicit policy", async () => {
     const engine = new CoreEngine();
     const decision = await engine.policy.evaluate({
@@ -307,6 +448,69 @@ describe("CoreEngine", () => {
     });
 
     expect(decision.effect).toBe("deny");
+  });
+
+  it("rejects stop during initialization without racing module rollback", async () => {
+    const engine = new CoreEngine();
+    let release!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const stopHook = vi.fn();
+
+    engine.register({
+      id: "initializing",
+      version: "1.0.0",
+      initialize: async () => { entered(); await gate; },
+      stop: stopHook
+    });
+
+    const initializing = engine.initialize();
+    await started;
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "INVALID_LIFECYCLE_TRANSITION"
+    });
+    expect(engine.state).toBe("initializing");
+    expect(stopHook).not.toHaveBeenCalled();
+
+    release();
+    await initializing;
+    expect(engine.state).toBe("initialized");
+    await engine.stop();
+    expect(stopHook).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("rejects stop during startup without racing startup rollback", async () => {
+    const engine = new CoreEngine();
+    let release!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const stopHook = vi.fn();
+
+    engine.register({
+      id: "starting",
+      version: "1.0.0",
+      start: async () => { entered(); await gate; },
+      stop: stopHook
+    });
+
+    await engine.initialize();
+    const starting = engine.start();
+    await started;
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "INVALID_LIFECYCLE_TRANSITION"
+    });
+    expect(engine.state).toBe("starting");
+    expect(stopHook).not.toHaveBeenCalled();
+
+    release();
+    await starting;
+    expect(engine.state).toBe("running");
+    await engine.stop();
+    expect(stopHook).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
   });
 
   it("prevents registration after initialization", async () => {
@@ -426,5 +630,81 @@ describe("CoreEngine guarded memory composition", () => {
     expect(first).toBeInstanceOf(GuardedMemoryPort);
     expect(second).toBeInstanceOf(GuardedMemoryPort);
     expect(first).not.toBe(second);
+  });
+});
+
+describe("CoreEngine options trust boundary", () => {
+  it("rejects accessor options without invoking their getters", () => {
+    let getterCalls = 0;
+    const options = Object.defineProperty({}, "memory", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return () => {
+          throw new Error("must not be called");
+        };
+      }
+    });
+    expect(() => new CoreEngine(options as never)).toThrow(
+      "CoreEngine options could not be safely inspected."
+    );
+    expect(getterCalls).toBe(0);
+  });
+
+  it("rejects proxy reflection failures without leaking the trap error", () => {
+    const options = new Proxy({}, {
+      ownKeys() {
+        throw new Error("sensitive reflection detail");
+      }
+    });
+    expect(() => new CoreEngine(options as never)).toThrow(
+      "CoreEngine options could not be safely inspected."
+    );
+  });
+
+  it("snapshots option values so later caller mutation cannot change shutdown bounds", async () => {
+    const options = { policyShutdownTimeoutMs: 1_000 };
+    const engine = new CoreEngine(options);
+    options.policyShutdownTimeoutMs = 0;
+    await engine.initialize();
+    await engine.start();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+});
+
+describe("CoreEngine event adapter trust boundary", () => {
+  it("rejects event adapter accessors without invoking getters", () => {
+    let getterCalls = 0;
+    const adapter = {
+      publish: async () => undefined
+    };
+    Object.defineProperty(adapter, "subscribe", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return () => () => undefined;
+      }
+    });
+    expect(() => new CoreEngine({ events: adapter as never })).toThrow(
+      "CoreEngine event bus adapter could not be safely inspected."
+    );
+    expect(getterCalls).toBe(0);
+  });
+
+  it("captures adapter methods so later property replacement cannot change the capability", async () => {
+    let originalCalls = 0;
+    const adapter = {
+      subscribe: (_type: string, _handler: (payload: unknown) => void) => () => undefined,
+      publish: async () => {
+        originalCalls += 1;
+      }
+    };
+    const engine = new CoreEngine({ events: adapter });
+    adapter.publish = async () => {
+      throw new Error("replacement must not be invoked");
+    };
+    await engine.events.publish("safe.event", {});
+    expect(originalCalls).toBe(1);
   });
 });
