@@ -304,11 +304,21 @@ export class CoreEngine {
   }
 
   private primaryRecoveryError(): CoreError {
-    const policy = this.recoveryBlockers.find((error) => error.code === "POLICY_SHUTDOWN_FAILED");
-    const delegate = this.recoveryBlockers.find((error) => error.code === "POLICY_DELEGATE_SHUTDOWN_FAILED");
-    const runtime = this.recoveryBlockers.find((error) => error.code === "POLICY_RUNTIME_UNRESOLVED");
-    const executor = this.recoveryBlockers.find((error) => error.code === "PROTECTED_OPERATION_SHUTDOWN_FAILED");
-    return policy ?? delegate ?? runtime ?? executor ?? this.recoveryBlockers[0]!;
+    const precedence: Partial<Record<CoreError["code"], number>> = {
+      POLICY_SHUTDOWN_FAILED: 0,
+      POLICY_DELEGATE_SHUTDOWN_FAILED: 1,
+      PROTECTED_OPERATION_SHUTDOWN_FAILED: 2,
+      POLICY_EVALUATION_DRAIN_TIMEOUT: 3,
+      PROTECTED_OPERATION_DRAIN_TIMEOUT: 4
+    };
+    const blockers = [...this.recoveryBlockers].sort(
+      (left, right) => (precedence[left.code] ?? Number.MAX_SAFE_INTEGER)
+        - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER)
+    );
+    const primary = blockers[0]!;
+    return new CoreError(primary.code, primary.message, undefined, {
+      blockerCodes: blockers.map((blocker) => blocker.code)
+    });
   }
 
   private enterRecovery(error: CoreError): void {
