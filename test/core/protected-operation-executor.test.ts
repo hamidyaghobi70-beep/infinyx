@@ -1553,3 +1553,84 @@ describe("process-wide protected-operation admission across executor instances",
     }
   });
 });
+
+describe("process-wide protected-operation admission release paths", () => {
+  it("releases global capacity after synchronous and asynchronous handler failures", async () => {
+    const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const syncFailure = executor.register({
+      id: "global-admission-sync-handler-failure",
+      action: "record.write",
+      resource: "record:failure",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: () => { throw new Error("sync handler failure"); }
+    });
+    const asyncFailure = executor.register({
+      id: "global-admission-async-handler-failure",
+      action: "record.write",
+      resource: "record:failure",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async () => { throw new Error("async handler failure"); }
+    });
+    const recovery = executor.register({
+      id: "global-admission-handler-failure-recovery",
+      action: "record.write",
+      resource: "record:failure",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async () => "capacity-recovered"
+    });
+
+    await expect(executor.execute(syncFailure, { actorId: "sync-failure" }, undefined))
+      .resolves.toMatchObject({ status: "failed" });
+    await expect(executor.execute(asyncFailure, { actorId: "async-failure" }, undefined))
+      .resolves.toMatchObject({ status: "failed" });
+    await expect(executor.execute(recovery, { actorId: "failure-recovery" }, undefined))
+      .resolves.toEqual({ status: "executed", value: "capacity-recovered" });
+    expect(executor.activeHandlerCount).toBe(0);
+  });
+
+  it("retains admission while a cancelled handler's registered child remains unsettled", async () => {
+    const controller = new AbortController();
+    let releaseChild!: () => void;
+    const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
+    let signalChildStarted!: () => void;
+    const childStarted = new Promise<void>((resolve) => { signalChildStarted = resolve; });
+    const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+    const operation = executor.register({
+      id: "global-admission-cancelled-child-retention",
+      action: "record.write",
+      resource: "record:child-retention",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: (_input, context) => {
+        void context.runChild(async () => {
+          signalChildStarted();
+          await childGate;
+        });
+        return "handler-returned";
+      }
+    });
+
+    let settled = false;
+    const pending = executor.execute(
+      operation,
+      { actorId: "cancelled-child-retention" },
+      undefined,
+      { signal: controller.signal }
+    ).then((result) => {
+      settled = true;
+      return result;
+    });
+
+    try {
+      await childStarted;
+      controller.abort();
+      await Promise.resolve();
+      expect(executor.activeHandlerCount).toBe(1);
+      expect(settled).toBe(false);
+    } finally {
+      releaseChild();
+    }
+
+    await expect(pending).resolves.toEqual({ status: "executed", value: "handler-returned" });
+    expect(executor.activeHandlerCount).toBe(0);
+  });
+});
