@@ -358,7 +358,7 @@ describe("CoreEngine guarded memory composition", () => {
 
 describe("ENG-002 protected-operation shutdown drain", () => {
   it("waits for an admitted handler to settle before module cleanup", async () => {
-    const engine = new CoreEngine();
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     let release!: () => void;
     let started!: () => void;
     let observedSignal: AbortSignal | undefined;
@@ -404,7 +404,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 
   it("uses a bounded drain observation and later observes late handler settlement without replay", async () => {
-    const engine = new CoreEngine({ protectedOperationShutdown: { drainDeadlineMs: 10 } });
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) }, protectedOperationShutdown: { drainDeadlineMs: 10 } });
     let release!: () => void;
     let started!: () => void;
     let handlerCalls = 0;
@@ -448,7 +448,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 
   it("drains the zero-module path instead of reporting premature success", async () => {
-    const engine = new CoreEngine();
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     let release!: () => void;
     let started!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -580,7 +580,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   it("captures the configured deadline and ignores later config mutation and wall-clock jumps", async () => {
     vi.useFakeTimers();
     const config = { drainDeadlineMs: 50 };
-    const engine = new CoreEngine({ protectedOperationShutdown: config });
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) }, protectedOperationShutdown: config });
     let release!: () => void;
     let started!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -610,7 +610,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 
   it("drains every concurrently admitted handler before cleanup", async () => {
-    const engine = new CoreEngine();
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     let releaseA!: () => void;
     let releaseB!: () => void;
     let startedA!: () => void;
