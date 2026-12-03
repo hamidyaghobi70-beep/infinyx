@@ -1,0 +1,74 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("ENG-002 registered child activity drain", () => {
+  it("registers child work before it starts and blocks cleanup after the parent handler returns", async () => {
+    let releaseChild!: () => void;
+    let childStarted!: () => void;
+    let handlerReturned!: () => void;
+    let cleanupCalls = 0;
+    const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
+    const childStart = new Promise<void>((resolve) => { childStarted = resolve; });
+    const parentReturned = new Promise<void>((resolve) => { handlerReturned = resolve; });
+    const engine = new CoreEngine();
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write", action: "record.write", resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        void context.runChildActivity(async () => { childStarted(); await childGate; });
+        handlerReturned();
+      }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "test" }, "value");
+    await childStart;
+    await parentReturned;
+    await execution;
+    let stopSettled = false;
+    const stopping = engine.stop().then(() => { stopSettled = true; }, () => { stopSettled = true; });
+    await Promise.resolve();
+    expect(stopSettled).toBe(false);
+    expect(cleanupCalls).toBe(0);
+    releaseChild();
+    await stopping;
+    expect(cleanupCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("rejects child admission attempted after shutdown begins", async () => {
+    let releaseParent!: () => void;
+    let handlerStarted!: () => void;
+    let childAdmission: Promise<unknown> | undefined;
+    let childCalls = 0;
+    const parentGate = new Promise<void>((resolve) => { releaseParent = resolve; });
+    const started = new Promise<void>((resolve) => { handlerStarted = resolve; });
+    const engine = new CoreEngine();
+    const operation = engine.registerProtectedOperation({
+      id: "records.read", action: "record.read", resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => {
+        handlerStarted();
+        await parentGate;
+        childAdmission = context.runChildActivity(() => { childCalls += 1; });
+        await childAdmission.catch(() => undefined);
+      }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "test" }, "value");
+    await started;
+    const stopping = engine.stop();
+    releaseParent();
+    await execution;
+    await stopping;
+    await expect(childAdmission).rejects.toThrow("Child activity admission is closed.");
+    expect(childCalls).toBe(0);
+  });
+});

@@ -24,6 +24,12 @@ interface ActiveInvocation {
   readonly settled: Promise<void>;
 }
 
+interface ActiveChildActivity {
+  readonly childActivityId: string;
+  readonly parentOperationId: string;
+  readonly settled: Promise<void>;
+}
+
 interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
   readonly id: string;
   readonly action: string;
@@ -94,6 +100,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   // It is not durable replay protection and does not provide exactly-once semantics.
   private readonly usedRequests = new WeakMap<object, WeakSet<object>>();
   private readonly activeInvocations = new Map<string, ActiveInvocation>();
+  private readonly activeChildActivities = new Map<string, ActiveChildActivity>();
   private closing = false;
 
   constructor(
@@ -113,9 +120,48 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
   }
 
-  drain(): Promise<void> {
-    return Promise.all([...this.activeInvocations.values()].map((item) => item.settled))
-      .then(() => undefined);
+  async drain(): Promise<void> {
+    // Re-snapshot after every settlement wave. A handler can register a child
+    // while the initial drain is already waiting for that handler to settle.
+    while (this.activeInvocations.size > 0 || this.activeChildActivities.size > 0) {
+      const pending = [
+        ...[...this.activeInvocations.values()].map((item) => item.settled),
+        ...[...this.activeChildActivities.values()].map((item) => item.settled)
+      ];
+      if (pending.length === 0) continue;
+      await Promise.all(pending);
+    }
+  }
+
+  private runChildActivity<T>(
+    parentOperationId: string,
+    parentSignal: AbortSignal,
+    activity: () => T | Promise<T>
+  ): Promise<T> {
+    if (this.closing || parentSignal.aborted || !this.activeInvocations.has(parentOperationId)) {
+      return Promise.reject(new Error("Child activity admission is closed."));
+    }
+    if (typeof activity !== "function") {
+      return Promise.reject(new TypeError("Child activity must be a function."));
+    }
+
+    const childActivityId = randomUUID();
+    let resolveSettled!: () => void;
+    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+    // Publish the record before scheduling user-supplied activity code.
+    this.activeChildActivities.set(childActivityId, { childActivityId, parentOperationId, settled });
+
+    const result = Promise.resolve().then(() => {
+      if (this.closing || parentSignal.aborted) {
+        throw new Error("Child activity was cancelled before it started.");
+      }
+      return activity();
+    });
+    void result.then(
+      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); },
+      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); }
+    );
+    return result;
   }
 
   register<TInput, TOutput>(definition: ProtectedOperationDefinition<TInput, TOutput>): ProtectedOperationHandle<TInput, TOutput> {
@@ -235,7 +281,10 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       try {
         // Registration precedes invocation in the same synchronous turn.
         handlerPromise = Promise.resolve(registration.handler(input, Object.freeze({
-          operationId, signal: operationController.signal
+          operationId,
+          signal: operationController.signal,
+          runChildActivity: <T>(activity: () => T | Promise<T>) =>
+            this.runChildActivity(operationId, operationController.signal, activity)
         })));
       } catch (error) {
         handlerPromise = Promise.reject(error);
