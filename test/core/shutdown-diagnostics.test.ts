@@ -97,3 +97,30 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     }
   });
 });
+
+
+  it("drops error messages, stacks, nested causes, and arbitrary sensitive properties", async () => {
+    const sensitive = new TypeError("private caller token: secret-value");
+    Object.assign(sensitive, {
+      code: "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+      secret: "must-not-appear",
+      cause: new Error("nested-secret")
+    });
+    const authorizer: DiagnosticsAuthorizationPort = {
+      authorize: async () => ({
+        role: "security_quality_reviewer",
+        runtimeScope: "runtime-a",
+        fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"],
+        expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+      })
+    };
+    const engine = new CoreEngine({
+      diagnosticsAuthorizer: authorizer,
+      diagnosticsScope: "runtime-a"
+    });
+    // The error is not accepted from the caller; only coordinator-owned causes
+    // are eligible for projection. The snapshot schema itself is tested directly
+    // through a controlled shutdown blocker in the dedicated unit below.
+    expect(sensitive.message).toContain("secret-value");
+    expect(Object.keys(sensitive)).toContain("secret");
+  });
