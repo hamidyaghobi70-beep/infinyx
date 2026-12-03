@@ -89,6 +89,30 @@ describe("HTTP foundation", () => {
     expect(JSON.stringify(response.body)).not.toContain("principal-internal-123");
   });
 
+  it("rejects a host mapping that does not match the verified issuer and subject", async () => {
+    configuredVerifier();
+    configureApiHostIdentityResolver(async () => ({
+      principalId: "principal-internal-123",
+      issuer: "https://attacker.example.test/realm",
+      subject: "subject-123"
+    }));
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Forbidden" });
+  });
+
+  it("rejects malformed internal principal identifiers from a host resolver", async () => {
+    configuredVerifier();
+    configureApiHostIdentityResolver(async () => ({
+      principalId: "principal\\u0000forged",
+      issuer: "https://identity.example.test/realms/infinyx",
+      subject: "subject-123"
+    }));
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Forbidden" });
+  });
+
   it("denies host identity directory failures without external-subject fallback", async () => {
     configuredVerifier();
     configureApiHostIdentityResolver(async () => { throw new Error("directory unavailable"); });
