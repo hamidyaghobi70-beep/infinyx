@@ -566,6 +566,39 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 
 
+
+  it("captures the configured deadline and ignores later config mutation and wall-clock jumps", async () => {
+    vi.useFakeTimers();
+    const config = { drainDeadlineMs: 50 };
+    const engine = new CoreEngine({ protectedOperationShutdown: config });
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
+    const operation = engine.registerProtectedOperation({
+      id: "records.read",
+      action: "record.read",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { started(); await gate; }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+    config.drainDeadlineMs = 1;
+    const stopping = engine.stop();
+    let settled = false;
+    void stopping.then(() => { settled = true; }, () => { settled = true; });
+    vi.setSystemTime(new Date(Date.now() + 24 * 60 * 60 * 1000));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(settled).toBe(false);
+    release();
+    await execution;
+    await stopping;
+    expect(engine.state).toBe("stopped");
+  });
+
   it("drains every concurrently admitted handler before cleanup", async () => {
     const engine = new CoreEngine();
     let releaseA!: () => void;
