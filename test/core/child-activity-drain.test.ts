@@ -116,4 +116,42 @@ describe("ENG-002 registered child activity drain", () => {
     expect(engine.state).toBe("stopped");
   });
 
+  it("aborts policy child activity even after its evaluator wrapper has returned", async () => {
+    let childStarted!: () => void;
+    let childAbortObserved = false;
+    let cleanupCalls = 0;
+    const childStart = new Promise<void>((resolve) => { childStarted = resolve; });
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async (_request, options) => {
+          void options?.runChildActivity((signal) => new Promise<void>((resolve) => {
+            childStarted();
+            signal.addEventListener("abort", () => {
+              childAbortObserved = true;
+              resolve();
+            }, { once: true });
+          }));
+          await childStart;
+          return { effect: "allow", reason: "approved" };
+        }
+      }
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    await engine.initialize();
+    await engine.start();
+
+    const evaluation = engine.policy.evaluate({
+      actorId: "test",
+      action: "record.read",
+      resource: "record:1"
+    });
+    await childStart;
+    await expect(evaluation).resolves.toMatchObject({ effect: "allow" });
+
+    await engine.stop();
+    expect(childAbortObserved).toBe(true);
+    expect(cleanupCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
 });
