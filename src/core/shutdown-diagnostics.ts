@@ -32,20 +32,20 @@ export interface DiagnosticsAuthorizationPort {
 }
 
 export interface ShutdownDiagnosticsInput {
-  readonly lifecycleState: string;
-  readonly blockerCodes: readonly CoreErrorCode[];
-  readonly effectiveDrainDeadlineMs: number;
-  readonly deadlineSource: "default" | "explicit";
-  readonly observedAt: string;
+  readonly lifecycleState?: string;
+  readonly blockerCodes?: readonly CoreErrorCode[];
+  readonly effectiveDrainDeadlineMs?: number;
+  readonly deadlineSource?: "default" | "explicit";
+  readonly observedAt?: string;
   readonly cause?: unknown;
 }
 
 export interface ShutdownDiagnosticsSnapshot {
-  readonly lifecycleState: string;
-  readonly blockerCodes: readonly CoreErrorCode[];
-  readonly effectiveDrainDeadlineMs: number;
-  readonly deadlineSource: "default" | "explicit";
-  readonly observedAt: string;
+  readonly lifecycleState?: string;
+  readonly blockerCodes?: readonly CoreErrorCode[];
+  readonly effectiveDrainDeadlineMs?: number;
+  readonly deadlineSource?: "default" | "explicit";
+  readonly observedAt?: string;
   readonly cause?: Readonly<{ name?: string; code?: CoreErrorCode }>;
 }
 
@@ -119,23 +119,25 @@ function safeCause(value: unknown): Readonly<{ name?: string; code?: CoreErrorCo
 
 /** Builds a new allowlisted value tree; never returns caller or runtime-owned objects. */
 export function createShutdownDiagnosticsSnapshot(input: ShutdownDiagnosticsInput): ShutdownDiagnosticsSnapshot {
-  const blockerCodes = Object.freeze(input.blockerCodes.filter((code) => ERROR_CODES.has(code)));
-  const cause = safeCause(input.cause);
   const snapshot: {
-    lifecycleState: string;
-    blockerCodes: readonly CoreErrorCode[];
-    effectiveDrainDeadlineMs: number;
-    deadlineSource: "default" | "explicit";
-    observedAt: string;
+    lifecycleState?: string;
+    blockerCodes?: readonly CoreErrorCode[];
+    effectiveDrainDeadlineMs?: number;
+    deadlineSource?: "default" | "explicit";
+    observedAt?: string;
     cause?: Readonly<{ name?: string; code?: CoreErrorCode }>;
-  } = {
-    lifecycleState: input.lifecycleState,
-    blockerCodes,
-    effectiveDrainDeadlineMs: input.effectiveDrainDeadlineMs,
-    deadlineSource: input.deadlineSource,
-    observedAt: input.observedAt
-  };
-  if (cause) snapshot.cause = cause;
+  } = {};
+  if (input.lifecycleState !== undefined) snapshot.lifecycleState = input.lifecycleState;
+  if (input.blockerCodes !== undefined) {
+    snapshot.blockerCodes = Object.freeze(input.blockerCodes.filter((code) => ERROR_CODES.has(code)));
+  }
+  if (input.effectiveDrainDeadlineMs !== undefined) snapshot.effectiveDrainDeadlineMs = input.effectiveDrainDeadlineMs;
+  if (input.deadlineSource !== undefined) snapshot.deadlineSource = input.deadlineSource;
+  if (input.observedAt !== undefined) snapshot.observedAt = input.observedAt;
+  if (input.cause !== undefined) {
+    const cause = safeCause(input.cause);
+    if (cause) snapshot.cause = cause;
+  }
   return freezeTree(snapshot);
 }
 
@@ -143,26 +145,32 @@ export async function authorizeDiagnosticsRead(
   authorizer: DiagnosticsAuthorizationPort | undefined,
   principalId: string,
   runtimeScope: string,
-  configuredScope: string | undefined
-): Promise<boolean> {
+  configuredScope: string | undefined,
+  requestedFields: readonly ShutdownDiagnosticField[] = FIELDS
+): Promise<readonly ShutdownDiagnosticField[] | undefined> {
   if (!authorizer || !configuredScope || runtimeScope !== configuredScope ||
       typeof principalId !== "string" || !principalId.trim() ||
-      typeof runtimeScope !== "string" || !runtimeScope.trim()) return false;
+      typeof runtimeScope !== "string" || !runtimeScope.trim() ||
+      !Array.isArray(requestedFields) || requestedFields.length === 0 ||
+      requestedFields.some((field) => !FIELDS.includes(field)) ||
+      new Set(requestedFields).size !== requestedFields.length) return undefined;
   try {
+    const fields = Object.freeze([...requestedFields]);
     const request: DiagnosticsAuthorizationRequest = Object.freeze({
       principalId,
       runtimeScope,
       capability: "diagnostics:read",
-      requestedFields: FIELDS
+      requestedFields: fields
     });
     const grant = await authorizer.authorize(request);
     if (!grant || (grant.role !== "runtime_operator" && grant.role !== "security_quality_reviewer") ||
         grant.runtimeScope !== configuredScope ||
         !Number.isFinite(grant.expiresAtMonotonic) ||
         grant.expiresAtMonotonic <= performance.now() ||
-        !Array.isArray(grant.fields)) return false;
-    return FIELDS.every((field) => grant.fields.includes(field));
+        !Array.isArray(grant.fields) ||
+        !fields.every((field) => grant.fields.includes(field))) return undefined;
+    return fields;
   } catch {
-    return false;
+    return undefined;
   }
 }
