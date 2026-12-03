@@ -413,8 +413,11 @@ export class KeycloakAccessTokenVerifier {
     let hasSupportedSigningKey = false;
     for (const candidate of jwks.keys) {
       if (!isRecord(candidate) || typeof candidate.kid !== "string" ||
-          candidate.kid.length === 0 || keyIds.has(candidate.kid)) {
-        throw new Error("Invalid JWKS key or duplicate key ID.");
+          candidate.kid.length === 0) {
+        throw new Error("Invalid JWKS key identifier.");
+      }
+      if (keyIds.has(candidate.kid)) {
+        throw new Error("Duplicate signing key ID.");
       }
       keyIds.add(candidate.kid);
 
