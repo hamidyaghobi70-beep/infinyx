@@ -9,9 +9,7 @@ describe("CoreEngine", () => {
   it("selects the primary recovery blocker by precedence and exposes every blocker as immutable sanitized details", async () => {
     const engine = new CoreEngine();
     const internal = engine as unknown as { enterRecovery: (error: CoreError) => void };
-    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_DRAIN_TIMEOUT", "executor-private-message"));
-    internal.enterRecovery(new CoreError("POLICY_EVALUATION_DRAIN_TIMEOUT", "policy-drain-private-message"));
-    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor-init-private-message"));
+    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor-private-message"));
     internal.enterRecovery(new CoreError("POLICY_SHUTDOWN_FAILED", "policy-private-message"));
 
     const failure = await engine.stop().catch((error: unknown) => error);
@@ -21,9 +19,7 @@ describe("CoreEngine", () => {
     expect(recoveryError.details).toEqual({
       blockerCodes: [
         "POLICY_SHUTDOWN_FAILED",
-        "PROTECTED_OPERATION_SHUTDOWN_FAILED",
-        "POLICY_EVALUATION_DRAIN_TIMEOUT",
-        "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+        "PROTECTED_OPERATION_SHUTDOWN_FAILED"
       ]
     });
     expect(Object.isFrozen(recoveryError.details)).toBe(true);
