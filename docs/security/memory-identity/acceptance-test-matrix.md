@@ -16,9 +16,12 @@
 | KEY-05 | Independent authority unavailable | New encryption fails closed |
 | KEY-06 | Duplicate activation request | Prior operation status is returned; no second allocation |
 | KEY-07 | Ownership expires or is revoked | New encryption is denied |
-| KEY-08 | Approved key usage ceiling reached | Encryption stops; rotation is required |
+| KEY-08 | Approved key operation/count ceiling reached | Encryption stops; rotation is required |
 | KEY-09 | Restore generation mismatch | Encryption quarantine is entered |
 | KEY-10 | Recovery after ambiguous outcome | Reconciliation with independent authority precedes activation |
+| KEY-11 | Ownership allocation with a fresh nonce/challenge | Authority accepts a valid fresh nonce once; reused, stale, or previously consumed nonce is rejected |
+| KEY-12 | Replay of a previously accepted ownership-allocation request | Replay is rejected; no second ownership allocation or activation occurs |
+| KEY-13 | Maximum permitted data volume per key is reached | Further encryption with that key is denied; rotation is required |
 
 ## 2. Trusted Time & Anti-Rollback
 
