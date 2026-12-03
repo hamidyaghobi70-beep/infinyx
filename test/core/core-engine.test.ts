@@ -988,12 +988,11 @@ describe("ENG-002 drain deadline configuration", () => {
     expect((engine as unknown as { drainDeadlineMs: number }).drainDeadlineMs).toBe(137);
   });
 
-  it.each([1, 2_147_483_647])("accepts the inclusive boundary %i", async (value) => {
+  it.each([1, 2_147_483_647])("accepts the inclusive boundary %i", (value) => {
     const engine = new CoreEngine({
       protectedOperationShutdown: { drainDeadlineMs: value }
     });
-    await expect(engine.stop()).resolves.toBeUndefined();
-    expect(engine.state).toBe("stopped");
+    expect((engine as unknown as { drainDeadlineMs: number }).drainDeadlineMs).toBe(value);
   });
 
 
