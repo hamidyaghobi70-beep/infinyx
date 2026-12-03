@@ -325,3 +325,34 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
   });
 
 });
+
+
+describe("ENG-002 policy delegate settlement drain", () => {
+  it("does not treat wrapper cancellation as delegate settlement", async () => {
+    let resolveDelegate!: (value: { effect: "allow"; reason: string }) => void;
+    let started!: () => void;
+    let shutdownCalls = 0;
+    const delegateStarted = new Promise<void>((resolve) => { started = resolve; });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: () => {
+        started();
+        return new Promise<{ effect: "allow"; reason: string }>((resolve) => { resolveDelegate = resolve; });
+      },
+      shutdown: () => { shutdownCalls += 1; }
+    });
+    const evaluation = policy.evaluate(request);
+    await delegateStarted;
+    const shutdown = policy.shutdown();
+    await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
+    expect(policy.pendingDelegateCount).toBe(1);
+    let shutdownSettled = false;
+    void shutdown.then(() => { shutdownSettled = true; });
+    await Promise.resolve();
+    expect(shutdownSettled).toBe(false);
+    resolveDelegate({ effect: "allow", reason: "late allow" });
+    await shutdown;
+    expect(policy.pendingDelegateCount).toBe(0);
+    expect(shutdownCalls).toBe(1);
+  });
+});
+
