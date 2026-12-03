@@ -638,3 +638,27 @@ describe("ENG-002 invocation lifecycle correlation", () => {
     expect(intentPayload?.operationId).toBe(outcomePayload?.operationId);
   });
 });
+
+
+describe("ENG-002 child capability boundary", () => {
+  it("provides only invocation and registered-child tracking capabilities, not raw Runtime resources", async () => {
+    let contextKeys: string[] = [];
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.capability-boundary",
+      action: "record.read",
+      resource: "record:capability",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        contextKeys = Object.keys(context).sort();
+        return "ok";
+      }
+    });
+    await ensureStarted(engine);
+    await engine.protectedOperations.execute(operation, { actorId: "capability-boundary" }, "x");
+    expect(contextKeys).toEqual([
+      "getCancellationProvenance", "operationDefinitionId", "operationId", "runChildActivity", "signal"
+    ]);
+    await engine.stop();
+  });
+});
