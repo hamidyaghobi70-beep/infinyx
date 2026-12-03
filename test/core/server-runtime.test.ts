@@ -22,6 +22,7 @@ function fixture(options?: {
   readonly stop?: () => Promise<void>;
   readonly close?: (callback: (error?: Error) => void) => void;
   readonly drainTimeoutMs?: number;
+  readonly afterCoreStop?: () => Promise<void>;
 }) {
   const fakeProcess = new FakeProcess();
   const close = vi.fn(options?.close ?? ((callback) => callback()));
@@ -61,7 +62,8 @@ function fixture(options?: {
       host: "127.0.0.1",
       port: 3000,
       environment: "test",
-      drainTimeoutMs: options?.drainTimeoutMs
+      drainTimeoutMs: options?.drainTimeoutMs,
+      afterCoreStop: options?.afterCoreStop
     })
   };
 }
@@ -219,6 +221,37 @@ describe("server shutdown runtime", () => {
     expect(core.stop).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(0);
+  });
+
+
+  it("closes host-owned resources only after CoreEngine.stop completes", async () => {
+    const order: string[] = [];
+    const setup = fixture({
+      stop: async () => { order.push("core-stop"); },
+      afterCoreStop: async () => { order.push("database-close"); }
+    });
+    const runtime = await setup.start();
+
+    await runtime.shutdown("manual");
+
+    expect(order).toEqual(["core-stop", "database-close"]);
+    expect(setup.exit).toHaveBeenCalledWith(0);
+  });
+
+  it("reports host resource close failure without skipping process exit", async () => {
+    const setup = fixture({
+      afterCoreStop: async () => { throw new Error("pool close failed"); }
+    });
+    const runtime = await setup.start();
+
+    await runtime.shutdown("manual");
+
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error) }),
+      "Host resource shutdown failed"
+    );
+    expect(setup.exit).toHaveBeenCalledWith(1);
   });
 
   it("does not invoke the real process exit in tests", async () => {
