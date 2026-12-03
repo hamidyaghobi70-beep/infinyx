@@ -204,6 +204,40 @@ describe("VersionedMemoryPort — compare-and-set contract", () => {
     });
   });
 
+  it("advances the version for legacy write so an older versioned snapshot conflicts", async () => {
+    const store = new AtomicVersionedMemoryModel();
+    const snapshot = await store.readVersioned(address);
+
+    await store.write(address, "legacy-update");
+
+    await expect(store.readVersioned(address)).resolves.toEqual({
+      exists: true,
+      value: "legacy-update",
+      version: 1
+    });
+    await expect(store.writeIf(address, "stale-versioned-update", snapshot.version)).resolves.toEqual({
+      status: "conflict",
+      currentVersion: 1
+    });
+  });
+
+  it("advances the version for legacy delete so an older versioned writer cannot recreate the entry", async () => {
+    const store = new AtomicVersionedMemoryModel();
+    await store.writeIf(address, "before-legacy-delete", 0);
+    const snapshot = await store.readVersioned(address);
+
+    await store.delete(address);
+
+    await expect(store.readVersioned(address)).resolves.toEqual({
+      exists: false,
+      version: 2
+    });
+    await expect(store.writeIf(address, "stale-recreate", snapshot.version)).resolves.toEqual({
+      status: "conflict",
+      currentVersion: 2
+    });
+  });
+
   it("deletes only when the expected version matches and advances once", async () => {
     const store = new AtomicVersionedMemoryModel();
     await store.writeIf(address, "value", 0);
