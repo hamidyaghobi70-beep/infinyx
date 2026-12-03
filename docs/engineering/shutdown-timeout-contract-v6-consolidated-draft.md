@@ -282,9 +282,10 @@ The PR #17 base CoreErrorCode union did not contain any of the five ENG-002 shut
 
 When multiple drain/initiation blockers are observed in one attempt, choose the primary code deterministically in this order:
 1. POLICY_SHUTDOWN_FAILED
-2. PROTECTED_OPERATION_SHUTDOWN_FAILED
-3. POLICY_EVALUATION_DRAIN_TIMEOUT
-4. PROTECTED_OPERATION_DRAIN_TIMEOUT
+2. POLICY_DELEGATE_SHUTDOWN_FAILED
+3. PROTECTED_OPERATION_SHUTDOWN_FAILED
+4. POLICY_EVALUATION_DRAIN_TIMEOUT
+5. PROTECTED_OPERATION_DRAIN_TIMEOUT
 
 All simultaneously observed blockers MUST remain in sanitized immutable details. The primary code does not imply it is the only blocker.
 
@@ -322,10 +323,10 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 13 | Handler cancellation begins without waiting for delegate shutdown | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` asserts handler signal is aborted before delegate shutdown executes | TEST ADDED — EXECUTION PENDING |
 | 14 | Wrapper cancellation is not treated as underlying evaluator termination | `activeDelegates` retains underlying evaluation; policy unit test `does not treat wrapper cancellation as delegate settlement` and CoreEngine policy-drain test | TEST ADDED — EXECUTION PENDING |
 | 15 | Zero-module fast path still drains active work | Zero-module path no longer bypasses drain; `drains the zero-module path instead of reporting premature success` | TEST ADDED — EXECUTION PENDING |
-| 16 | Policy shutdown failure/timeout blocks cleanup | Sticky policy failure and delegate drain timeout integration tests | TEST ADDED — EXECUTION PENDING |
+| 16 | Policy shutdown failure/timeout blocks cleanup | Policy-wrapper initiation failure, delegate shutdown failure, and delegate-drain timeout have separate error codes and regression tests | TEST ADDED — EXECUTION PENDING |
 | 17 | Registry removal occurs only after settlement and terminal bookkeeping | Map removal follows handler settlement; no direct observable registry/bookkeeping assertion | NOT PROVEN — direct assertion absent |
 | 18 | Handler drain timeout rejects with exact stable code | Handler timeout test asserts `PROTECTED_OPERATION_DRAIN_TIMEOUT` | TEST ADDED — EXECUTION PENDING |
-| 19 | Policy drain timeout and policy shutdown failure use distinct exact codes | Integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT` and `POLICY_SHUTDOWN_FAILED` separately | TEST ADDED — EXECUTION PENDING |
+| 19 | Policy drain timeout and policy shutdown failure use distinct exact codes | Integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` separately | TEST ADDED — EXECUTION PENDING |
 | 20 | Later observation after late settlement does not invoke handler again | Late-settlement observation test asserts handler call count remains one | TEST ADDED — EXECUTION PENDING |
 | 21 | Handler failure is distinct from module cleanup failure | Error-classification test checks handler `{status: failed}` versus CoreError `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION PENDING |
 | 22 | Timed-out stop can be observed later without stale rejected promise or reopened admission | Timeout observation test asserts lifecycle remains `stopping`, new admission is denied, and later stop returns a distinct observation Promise | TEST ADDED — EXECUTION PENDING |
@@ -356,14 +357,14 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 47 | Runtime reconfiguration cannot mutate an active deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` mutates the caller-owned config after running begins and verifies the captured deadline remains active | TEST ADDED — EXECUTION PENDING |
 | 48 | Own property set to undefined is invalid; absent property uses default | Configuration test distinguishes absent object from own undefined property | TEST ADDED — EXECUTION PENDING |
 | 49 | Child registration-before-start, retained settlement, capability mediation, ambient-API limitation | No Runtime-owned child-activity registry or scoped capability broker implemented in PR #17 | NOT PROVEN — implementation absent |
-| 50 | Delayed timer callback cannot bypass final monotonic deadline check | Final `performance.now()` check exists immediately before cleanup eligibility; delayed-timer test absent | NOT PROVEN — deterministic test absent |
+| 50 | Delayed timer callback cannot bypass final monotonic deadline check | Final `performance.now() >= deadline` check exists; `blocks cleanup when the final monotonic check reaches the deadline exactly` asserts cleanup is blocked at equality | TEST ADDED — EXECUTION PENDING |
 | 51 | Competing cancellation sources preserve primary and later provenance | First abort cause is retained by AbortController; later cancellation provenance is not separately recorded | NOT PROVEN — provenance incomplete |
 | 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Partial-initiation test simulates side effects before throw, then asserts sticky error and no cleanup/re-initiation after handler settlement | TEST ADDED — EXECUTION PENDING |
 | 53 | Diagnostics allowlist, redaction, immutability, and access boundary | No diagnostics API/authorization boundary implemented | NOT PROVEN — implementation absent |
 | 54 | Deep immutability and no reference escape for diagnostic snapshots | Policy-request snapshots are separate; no shutdown diagnostics snapshot exists | NOT PROVEN — implementation absent |
 | 55 | Diagnostics authorization is deny-by-default | No diagnostics authorization endpoint or policy | NOT PROVEN — implementation absent |
 | 56 | Least-privilege role matrix and revocation boundary | No diagnostics role/scope enforcement implemented | NOT PROVEN — implementation absent |
-| 57 | Exact POLICY_EVALUATION_DRAIN_TIMEOUT spelling and distinction from POLICY_SHUTDOWN_FAILED | CoreError union adds exact literals; integration tests assert each distinct code | TEST ADDED — EXECUTION PENDING |
+| 57 | Exact policy drain, policy-wrapper, and delegate-shutdown error spellings remain distinct | CoreError union adds exact literals; integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` | TEST ADDED — EXECUTION PENDING |
 
 ### 13.0 Traceability interpretation
 
@@ -384,13 +385,13 @@ Evidence is separated by PR and exact ref:
 - `test/core/fail-closed-policy-engine.test.ts`: `f2fe803a15e17346dc65e28accc91a7687e8f5dc`
 
 **PR #17 implementation snapshot before this document refresh**
-- Code/test commit: `2214e9292647066cf63d2dea9804b94f15ad0c6a`
-- `src/core/core-engine.ts`: `9d013546e42f662c015c5c296ea05c2d927bcc12`
+- Code/test commit: `ffdb1cbeb16285da4ba76239e60ae0771342c31e`
+- `src/core/core-engine.ts`: `5eec0e84ee99e6aafca836da2436bae1fcf1fbb5`
 - `src/core/protected-operation-executor.ts`: `257dc142ea4e7dde3d7f807d15de24ec7dabe774`
-- `src/core/fail-closed-policy-engine.ts`: `af716bf178a6996cec95e57b29dbac16072c97ba`
-- `src/core/core-error.ts`: `92ce199f4573ac424dbe6652a8caa1714810dbd4`
+- `src/core/fail-closed-policy-engine.ts`: `774cc9725869c3f6ba6b645f38b53fd9b407fbbb`
+- `src/core/core-error.ts`: `0f2b258d2a565dfd6bc84287dc5efad848cdf799`
 - `src/core/contracts.ts`: `eee217cc427ca1e74847e4580cb0a5a58ac52940`
-- `test/core/core-engine.test.ts`: `7bfc58b42a5073a39b218dc46550ef27c3531a36`
+- `test/core/core-engine.test.ts`: `4a84150477122a9a6fcd3bb33368a9a9fb96f4a7`
 - `test/core/protected-operation-executor.test.ts`: `d6f35a729a32a4569902e06ce1ffb64cf7b6f31f`
 - `test/core/fail-closed-policy-engine.test.ts`: `c978b4d72c285a9c2513348e1b25b732d75e9cb5`
 
