@@ -71,9 +71,9 @@ describe("HTTP foundation", () => {
     });
   });
 
-  it.each([[], ["openid"], ["identity:read"]])(
+  it.each([{ scopes: [] }, { scopes: ["openid"] }, { scopes: ["identity:read"] }])(
     "denies /api/me without the exact profile:read scope (%j)",
-    async (scopes) => {
+    async ({ scopes }) => {
       configuredVerifier(scopes);
       const response = await request(app).get("/api/me").set("Authorization", "Bearer test");
       expect(response.status).toBe(403);
@@ -89,9 +89,9 @@ describe("HTTP foundation", () => {
     expect(response.body).toEqual({ error: "Unauthorized" });
   });
 
-  it.each([[], ["profile:read"]])(
+  it.each([{ scopes: [] }, { scopes: ["profile:read"] }])(
     "denies /api/identity without the exact identity:read scope (%j) and skips host resolution",
-    async (scopes) => {
+    async ({ scopes }) => {
       configuredVerifier(scopes);
       const resolver = vi.fn(async () => ({
         principalId: "principal-internal-123",
