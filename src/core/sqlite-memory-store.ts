@@ -1,0 +1,222 @@
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type {
+  MemoryAddress,
+  VersionedMemoryDeleteResult,
+  VersionedMemoryPort,
+  VersionedMemoryRead,
+  VersionedMemoryWriteResult
+} from "./contracts.js";
+
+interface EntryRow {
+  readonly value_json: string | null;
+  readonly version: number;
+  readonly exists: number;
+}
+
+const openDatabasePaths = new Set<string>();
+
+/**
+ * Local SQLite implementation for a single owning Node process.
+ *
+ * The connection uses SQLite EXCLUSIVE locking and synchronous transactions.
+ * It is intentionally not a multi-process or distributed storage adapter.
+ * Values are JSON encoded but NOT encrypted; do not store sensitive data.
+ */
+export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
+  readonly #db: DatabaseSync;
+  readonly #path: string;
+  readonly #ownerPid: number;
+  #closed = false;
+
+  constructor(databasePath: string) {
+    if (typeof databasePath !== "string" || databasePath.trim().length === 0 || databasePath === ":memory:") {
+      throw new TypeError("A non-empty file path is required for persistent SQLite memory.");
+    }
+
+    const path = resolve(databasePath);
+    if (openDatabasePaths.has(path)) {
+      throw new Error("This SQLite memory database is already open in this process.");
+    }
+
+    mkdirSync(dirname(path), { recursive: true });
+    openDatabasePaths.add(path);
+
+    let database: DatabaseSync | undefined;
+    try {
+      database = new DatabaseSync(path);
+      database.exec("PRAGMA journal_mode = DELETE;");
+      database.exec("PRAGMA synchronous = FULL;");
+      database.exec("PRAGMA locking_mode = EXCLUSIVE;");
+      database.exec("PRAGMA busy_timeout = 5000;");
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS memory_entries (
+          namespace TEXT NOT NULL,
+          key TEXT NOT NULL,
+          value_json TEXT,
+          version INTEGER NOT NULL CHECK (version >= 0),
+          exists INTEGER NOT NULL CHECK (exists IN (0, 1)),
+          PRIMARY KEY (namespace, key)
+        );
+      `);
+      this.#db = database;
+      this.#path = path;
+      this.#ownerPid = process.pid;
+    } catch (error) {
+      try { database?.close(); } catch { /* preserve original open failure */ }
+      openDatabasePaths.delete(path);
+      throw error;
+    }
+  }
+
+  async read(address: MemoryAddress): Promise<unknown | null> {
+    this.#assertOpen();
+    const row = this.#getRow(address);
+    if (!row || row.exists !== 1) return null;
+    if (typeof row.value_json !== "string") throw new TypeError("SQLite memory row has no JSON value.");
+    return JSON.parse(row.value_json) as unknown;
+  }
+
+  async write(address: MemoryAddress, value: unknown): Promise<void> {
+    this.#assertOpen();
+    const serialized = serialize(value);
+    this.#transaction(() => {
+      const current = this.#getRow(address)?.version ?? 0;
+      const next = nextVersion(current);
+      this.#put(address, serialized, next, true);
+    });
+  }
+
+  async delete(address: MemoryAddress): Promise<void> {
+    this.#assertOpen();
+    this.#transaction(() => {
+      const row = this.#getRow(address);
+      if (!row || row.exists !== 1) return;
+      this.#put(address, null, nextVersion(row.version), false);
+    });
+  }
+
+  async readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead> {
+    this.#assertOpen();
+    const row = this.#getRow(address);
+    if (!row) return { exists: false, version: 0 };
+    if (row.exists !== 1) return { exists: false, version: row.version };
+    if (typeof row.value_json !== "string") throw new TypeError("SQLite memory row has no JSON value.");
+    return {
+      exists: true,
+      value: JSON.parse(row.value_json) as unknown,
+      version: row.version
+    };
+  }
+
+  async writeIf(
+    address: MemoryAddress,
+    value: unknown,
+    expectedVersion: number
+  ): Promise<VersionedMemoryWriteResult> {
+    this.#assertOpen();
+    assertVersion(expectedVersion);
+    const serialized = serialize(value);
+    return this.#transaction(() => {
+      const currentVersion = this.#getRow(address)?.version ?? 0;
+      if (currentVersion !== expectedVersion) {
+        return { status: "conflict", currentVersion } as const;
+      }
+      const version = nextVersion(currentVersion);
+      this.#put(address, serialized, version, true);
+      return { status: "written", version } as const;
+    });
+  }
+
+  async deleteIf(
+    address: MemoryAddress,
+    expectedVersion: number
+  ): Promise<VersionedMemoryDeleteResult> {
+    this.#assertOpen();
+    assertVersion(expectedVersion);
+    return this.#transaction(() => {
+      const row = this.#getRow(address);
+      const currentVersion = row?.version ?? 0;
+      if (currentVersion !== expectedVersion) {
+        return { status: "conflict", currentVersion } as const;
+      }
+      if (!row || row.exists !== 1) {
+        return { status: "not_found", version: currentVersion } as const;
+      }
+      const version = nextVersion(currentVersion);
+      this.#put(address, null, version, false);
+      return { status: "deleted", version } as const;
+    });
+  }
+
+  /** Close the connection and release this process's exclusive database lock. */
+  close(): void {
+    if (this.#closed) return;
+    this.#assertOwnerProcess();
+    this.#db.close();
+    this.#closed = true;
+    openDatabasePaths.delete(this.#path);
+  }
+
+  #getRow(address: MemoryAddress): EntryRow | undefined {
+    return this.#db.prepare(
+      "SELECT value_json, version, exists FROM memory_entries WHERE namespace = ? AND key = ?"
+    ).get(address.namespace, address.key) as EntryRow | undefined;
+  }
+
+  #put(address: MemoryAddress, valueJson: string | null, version: number, exists: boolean): void {
+    this.#db.prepare(`
+      INSERT INTO memory_entries (namespace, key, value_json, version, exists)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(namespace, key) DO UPDATE SET
+        value_json = excluded.value_json,
+        version = excluded.version,
+        exists = excluded.exists
+    `).run(address.namespace, address.key, valueJson, version, exists ? 1 : 0);
+  }
+
+  #transaction<T>(work: () => T): T {
+    this.#db.exec("BEGIN IMMEDIATE;");
+    try {
+      const result = work();
+      this.#db.exec("COMMIT;");
+      return result;
+    } catch (error) {
+      try { this.#db.exec("ROLLBACK;"); } catch { /* preserve original transaction failure */ }
+      throw error;
+    }
+  }
+
+  #assertOwnerProcess(): void {
+    if (process.pid !== this.#ownerPid) {
+      throw new Error("SQLite memory connection cannot be used from a different process.");
+    }
+  }
+
+  #assertOpen(): void {
+    this.#assertOwnerProcess();
+    if (this.#closed) throw new Error("SQLite memory store is closed.");
+  }
+}
+
+function serialize(value: unknown): string {
+  const serialized = JSON.stringify(value);
+  if (typeof serialized !== "string") {
+    throw new TypeError("SQLite memory values must be JSON-serializable.");
+  }
+  return serialized;
+}
+
+function assertVersion(version: number): void {
+  if (!Number.isSafeInteger(version) || version < 0) {
+    throw new RangeError("expectedVersion must be a non-negative safe integer.");
+  }
+}
+
+function nextVersion(current: number): number {
+  if (!Number.isSafeInteger(current) || current < 0 || current >= Number.MAX_SAFE_INTEGER) {
+    throw new RangeError("Memory version space is exhausted.");
+  }
+  return current + 1;
+}
