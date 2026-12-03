@@ -62,6 +62,17 @@ const ERROR_NAMES = new Set([
   "SyntaxError", "TypeError", "URIError"
 ]);
 
+const ERROR_PROTOTYPES = new Map<unknown, string>([
+  [Error.prototype, "Error"],
+  [AggregateError.prototype, "AggregateError"],
+  [EvalError.prototype, "EvalError"],
+  [RangeError.prototype, "RangeError"],
+  [ReferenceError.prototype, "ReferenceError"],
+  [SyntaxError.prototype, "SyntaxError"],
+  [TypeError.prototype, "TypeError"],
+  [URIError.prototype, "URIError"]
+]);
+
 const ERROR_CODES = new Set<CoreErrorCode>([
   "PROTECTED_OPERATION_DRAIN_TIMEOUT",
   "PROTECTED_OPERATION_SHUTDOWN_FAILED",
@@ -89,9 +100,13 @@ function safeCause(value: unknown): Readonly<{ name?: string; code?: CoreErrorCo
   let name: unknown;
   let code: unknown;
   try {
+    const prototype = Object.getPrototypeOf(value);
+    const expectedName = ERROR_PROTOTYPES.get(prototype);
     const nameDescriptor = Object.getOwnPropertyDescriptor(value, "name");
     const codeDescriptor = Object.getOwnPropertyDescriptor(value, "code");
-    name = nameDescriptor && "value" in nameDescriptor ? nameDescriptor.value : undefined;
+    name = expectedName && (!nameDescriptor || ("value" in nameDescriptor && nameDescriptor.value === expectedName))
+      ? expectedName
+      : undefined;
     code = codeDescriptor && "value" in codeDescriptor ? codeDescriptor.value : undefined;
   } catch {
     return undefined;
