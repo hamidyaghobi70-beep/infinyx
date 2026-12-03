@@ -101,3 +101,22 @@ Do not wire this adapter into `src/server.ts` or expose diagnostics until:
 - an independent security review examines the end-to-end authorization path.
 
 This document is an architecture contract, not evidence that these gates have passed.
+
+## Implementation checkpoint — 2026-12-04
+
+The implementation branch now contains:
+
+- `migrations/0001_identity_authorization.sql` for principals, exact external identity mappings, and scoped role grants.
+- `PostgresHostPrincipalDirectory` and `PostgresDiagnosticsAuthorizer` in `src/api/postgres-identity-authorization.ts`, using parameterized SQL and fail-closed behavior.
+- Unit tests using a mocked `PostgresQueryable` contract.
+- A PostgreSQL 16 CI job that applies the migration and checks schema constraints and representative identity/grant filtering.
+
+**Still not complete:**
+
+- The `pg` driver is not declared in `package.json` / `package-lock.json`.
+- The adapter is not constructed or wired in `src/server.ts`.
+- The current PostgreSQL CI job does not execute the TypeScript adapter against a live PostgreSQL server; it validates SQL schema and database constraints only.
+- Database URL/credential configuration, TLS policy, pool limits, and connection/statement timeouts are not yet implemented.
+- No production database has been provisioned or connected.
+
+Therefore this checkpoint is implementation evidence, not a rollout approval. Keep the diagnostics endpoint inactive until the driver, validated configuration, live adapter integration tests, and independent security review are complete.
