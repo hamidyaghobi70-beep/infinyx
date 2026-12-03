@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+import { CoreError } from "../../src/core/core-error.js";
 import { createShutdownDiagnosticsSnapshot } from "../../src/core/shutdown-diagnostics.js";
 import type { DiagnosticsAuthorizationPort } from "../../src/core/shutdown-diagnostics.js";
 
@@ -198,4 +199,34 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     expect(moduleContext).not.toHaveProperty("diagnosticsRegistry");
     expect(moduleContext).not.toHaveProperty("activeInvocations");
     await engine.stop();
+  });
+
+
+  it("keeps invalid shutdown configuration errors stable and free of caller details", () => {
+    let thrown: unknown;
+    try {
+      new CoreEngine({ protectedOperationShutdown: { drainDeadlineMs: Number.NaN } });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(CoreError);
+    expect(thrown).toMatchObject({ code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID" });
+    expect((thrown as CoreError).details).toBeUndefined();
+    expect(JSON.stringify(thrown)).not.toContain("NaN");
+    const cause = new RangeError("sensitive configuration payload");
+    Object.assign(cause, { code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID" });
+    const snapshot = createShutdownDiagnosticsSnapshot({
+      lifecycleState: "created",
+      blockerCodes: ["PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID"],
+      effectiveDrainDeadlineMs: 30_000,
+      deadlineSource: "default",
+      observedAt: "2026-12-03T00:00:00.000Z",
+      cause
+    });
+    expect(snapshot.blockerCodes).toEqual(["PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID"]);
+    expect(snapshot.cause).toEqual({
+      name: "RangeError",
+      code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID"
+    });
+    expect(JSON.stringify(snapshot)).not.toContain("sensitive");
   });
