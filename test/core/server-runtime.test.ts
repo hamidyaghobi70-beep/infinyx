@@ -240,6 +240,27 @@ describe("server shutdown runtime", () => {
     expect(setup.exit).toHaveBeenCalledWith(0);
   });
 
+  it("keeps host-owned resources open when CoreEngine shutdown does not complete", async () => {
+    const afterCoreStop = vi.fn(async () => undefined);
+    const setup = fixture({
+      stop: async () => {
+        throw new Error("protected-operation drain unresolved");
+      },
+      afterCoreStop
+    });
+    const runtime = await setup.start();
+
+    await runtime.shutdown("manual");
+
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(afterCoreStop).not.toHaveBeenCalled();
+    expect(setup.logger.info).toHaveBeenCalledWith(
+      { reason: "core_shutdown_incomplete" },
+      "Host resource shutdown skipped"
+    );
+    expect(setup.exit).toHaveBeenCalledWith(1);
+  });
+
   it("reports host resource close failure without skipping process exit", async () => {
     const setup = fixture({
       afterCoreStop: async () => { throw new Error("pool close failed"); }
