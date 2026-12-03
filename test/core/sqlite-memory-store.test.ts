@@ -1,4 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -106,4 +108,102 @@ describe("SQLiteVersionedMemoryStore", () => {
       await expect(store.deleteIf(address, Number.MAX_SAFE_INTEGER + 1)).rejects.toBeInstanceOf(RangeError);
     } finally { store.close(); }
   });
+
+  it("rolls back a failed SQLite mutation and keeps the prior value and revision", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-rollback-"));
+    directories.push(directory);
+    const path = join(directory, "memory.sqlite");
+    const setup = new DatabaseSync(path);
+    setup.exec(`
+      CREATE TABLE memory_entries (
+        namespace TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value_json TEXT,
+        version INTEGER NOT NULL CHECK (version >= 0),
+        is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
+        PRIMARY KEY (namespace, key)
+      );
+      CREATE TRIGGER reject_test_value
+      BEFORE UPDATE ON memory_entries
+      WHEN NEW.value_json = '"reject-me"'
+      BEGIN
+        SELECT RAISE(ABORT, 'injected SQLite write failure');
+      END;
+    `);
+    setup.close();
+
+    const store = new SQLiteVersionedMemoryStore(path);
+    try {
+      await expect(store.writeIf(address, "stable", 0)).resolves.toEqual({ status: "written", version: 1 });
+      await expect(store.writeIf(address, "reject-me", 1)).rejects.toThrow(/injected SQLite write failure/);
+      await expect(store.readVersioned(address)).resolves.toEqual({
+        exists: true,
+        value: "stable",
+        version: 1
+      });
+      await expect(store.writeIf(address, "after-rollback", 1)).resolves.toEqual({
+        status: "written",
+        version: 2
+      });
+    } finally {
+      store.close();
+    }
+  });
+
+  it("preserves values and revisions when reopened by a separate Node process", async () => {
+    const { path, store } = createStore();
+    await store.writeIf(address, { count: 11 }, 0);
+    store.close();
+
+    const moduleUrl = new URL("../../dist/sqlite-memory-store.js", import.meta.url).href;
+    const script = `
+      import { SQLiteVersionedMemoryStore } from ${JSON.stringify(moduleUrl)};
+      const store = new SQLiteVersionedMemoryStore(process.argv[1]);
+      const value = await store.readVersioned({ namespace: "counter", key: "shared" });
+      console.log(JSON.stringify(value));
+      store.close();
+    `;
+    const child = spawnSync(process.execPath, ["--input-type=module", "-e", script, path], {
+      encoding: "utf8",
+      timeout: 10_000
+    });
+
+    expect(child.error).toBeUndefined();
+    expect(child.status).toBe(0);
+    expect(JSON.parse(child.stdout.trim())).toEqual({
+      exists: true,
+      value: { count: 11 },
+      version: 1
+    });
+  });
+
+  it("prevents a second process from opening a database held by the owner process", () => {
+    const { path, store } = createStore();
+    try {
+      store.writeIf(address, "held", 0);
+      const moduleUrl = new URL("../../dist/sqlite-memory-store.js", import.meta.url).href;
+      const script = `
+        import { SQLiteVersionedMemoryStore } from ${JSON.stringify(moduleUrl)};
+        try {
+          const second = new SQLiteVersionedMemoryStore(process.argv[1]);
+          second.close();
+          console.log("UNEXPECTEDLY_OPENED");
+        } catch (error) {
+          console.log("LOCKED:" + String(error?.message ?? error));
+        }
+      `;
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", script, path], {
+        encoding: "utf8",
+        timeout: 15_000
+      });
+
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(0);
+      expect(child.stdout).toContain("LOCKED:");
+      expect(child.stdout).not.toContain("UNEXPECTEDLY_OPENED");
+    } finally {
+      store.close();
+    }
+  });
+
 });
