@@ -1,9 +1,32 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { app, configureApiAuthentication } from "../../src/api/app.js";
+import {
+  app,
+  configureApiAuthentication,
+  configureApiHostIdentityResolver
+} from "../../src/api/app.js";
 import { KeycloakAccessTokenVerifier } from "../../src/api/keycloak-auth.js";
+import type { HostPrincipal } from "../../src/api/host-identity.js";
 
-afterEach(() => configureApiAuthentication());
+afterEach(() => {
+  configureApiAuthentication();
+  configureApiHostIdentityResolver();
+});
+
+function configuredVerifier() {
+  const verifier = new KeycloakAccessTokenVerifier(
+    "https://identity.example.test/realms/infinyx",
+    "infinyx-api",
+    (async () => { throw new Error("Network must not be used by this test."); }) as typeof fetch
+  );
+  vi.spyOn(verifier, "verify").mockResolvedValue(Object.freeze({
+    issuer: "https://identity.example.test/realms/infinyx",
+    subject: "subject-123",
+    scopes: Object.freeze(["openid"])
+  }));
+  configureApiAuthentication(verifier);
+  return verifier;
+}
 
 describe("HTTP foundation", () => {
   it("returns a minimal liveness response", async () => {
@@ -35,5 +58,42 @@ describe("HTTP foundation", () => {
     const response = await request(app).get("/api/me");
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ error: "Unauthorized" });
+  });
+
+  it("keeps the internal identity endpoint unavailable until host mapping is configured", async () => {
+    configuredVerifier();
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "Host identity resolution is not configured" });
+  });
+
+  it("denies a verified external identity that has no internal principal mapping", async () => {
+    configuredVerifier();
+    configureApiHostIdentityResolver(async () => undefined);
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Forbidden" });
+  });
+
+  it("confirms internal mapping without exposing the internal principal identifier", async () => {
+    configuredVerifier();
+    const principal: HostPrincipal = Object.freeze({
+      principalId: "principal-internal-123",
+      issuer: "https://identity.example.test/realms/infinyx",
+      subject: "subject-123"
+    });
+    configureApiHostIdentityResolver(async () => principal);
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ authenticated: true, scopes: ["openid"] });
+    expect(JSON.stringify(response.body)).not.toContain("principal-internal-123");
+  });
+
+  it("denies host identity directory failures without external-subject fallback", async () => {
+    configuredVerifier();
+    configureApiHostIdentityResolver(async () => { throw new Error("directory unavailable"); });
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Forbidden" });
   });
 });
