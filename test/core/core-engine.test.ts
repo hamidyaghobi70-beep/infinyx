@@ -351,3 +351,139 @@ describe("CoreEngine guarded memory composition", () => {
     expect(first).not.toBe(second);
   });
 });
+
+
+describe("ENG-002 protected-operation shutdown drain", () => {
+  it("waits for an admitted handler to settle before module cleanup", async () => {
+    const engine = new CoreEngine();
+    let release!: () => void;
+    let started!: () => void;
+    let observedSignal: AbortSignal | undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
+    let cleanupCalls = 0;
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      stop: () => { cleanupCalls += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => {
+        observedSignal = context.signal;
+        started();
+        await gate;
+      }
+    });
+    const policy = engine.policy;
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+
+    let stopSettled = false;
+    const stopping = engine.stop().then(() => { stopSettled = true; });
+    const concurrent = engine.stop();
+    expect(concurrent).toBe(stopping);
+    await Promise.resolve();
+    expect(observedSignal?.aborted).toBe(true);
+    expect(stopSettled).toBe(false);
+    expect(cleanupCalls).toBe(0);
+
+    release();
+    await execution;
+    await stopping;
+    expect(cleanupCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+    void policy;
+  });
+
+  it("uses a bounded drain observation and later observes late handler settlement without replay", async () => {
+    const engine = new CoreEngine({ protectedOperationShutdown: { drainDeadlineMs: 10 } });
+    let release!: () => void;
+    let started!: () => void;
+    let handlerCalls = 0;
+    let cleanupCalls = 0;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      stop: () => { cleanupCalls += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { handlerCalls += 1; started(); await gate; }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+    const stopping = engine.stop();
+    await vi.waitFor(async () => {
+      await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+    });
+    expect(cleanupCalls).toBe(0);
+    expect(handlerCalls).toBe(1);
+
+    release();
+    await execution;
+    await engine.stop();
+    expect(cleanupCalls).toBe(1);
+    expect(handlerCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("drains the zero-module path instead of reporting premature success", async () => {
+    const engine = new CoreEngine();
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
+    const operation = engine.registerProtectedOperation({
+      id: "records.write",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { started(); await gate; }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+    let settled = false;
+    const stopping = engine.stop().then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    release();
+    await execution;
+    await stopping;
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {
+    let shutdownCalls = 0;
+    let cleanupCalls = 0;
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async () => ({ effect: "allow", reason: "ok" }),
+        shutdown: () => { shutdownCalls += 1; throw new Error("delegate shutdown failed"); }
+      }
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    await engine.initialize();
+    await engine.start();
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    expect(shutdownCalls).toBe(1);
+    expect(cleanupCalls).toBe(0);
+    expect(engine.state).toBe("stopping");
+  });
+});
+
