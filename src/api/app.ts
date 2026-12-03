@@ -42,6 +42,16 @@ app.get("/api/me", (request, response, next) => {
     return;
   }
   identityAuth(request, response, next);
+}, (request, response, next) => {
+  if (!request.auth) {
+    response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  if (!request.auth.scopes.includes("profile:read")) {
+    response.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  next();
 }, (request, response) => {
   if (!request.auth) {
     response.status(401).json({ error: "Unauthorized" });
@@ -61,13 +71,25 @@ app.get("/api/identity", (request, response, next) => {
     response.status(503).json({ error: "Authentication is not configured" });
     return;
   }
+  identityAuth(request, response, next);
+}, (request, response, next) => {
+  if (!request.auth) {
+    response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  if (!request.auth.scopes.includes("identity:read")) {
+    response.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  next();
+}, (request, response, next) => {
   if (!hostIdentityResolver) {
     response.status(503).json({ error: "Host identity resolution is not configured" });
     return;
   }
-  identityAuth(request, response, next);
+  next();
 }, async (request, response) => {
-  if (!request.auth) {
+  if (!request.auth || !hostIdentityResolver) {
     response.status(401).json({ error: "Unauthorized" });
     return;
   }
