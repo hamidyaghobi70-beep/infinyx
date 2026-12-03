@@ -568,36 +568,37 @@ describe("ENG-002 protected-operation shutdown drain", () => {
 
   it("drains every concurrently admitted handler before cleanup", async () => {
     const engine = new CoreEngine();
-    const releases: Array<() => void> = [];
-    const starts: Array<() => void> = [];
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    let startedA!: () => void;
+    let startedB!: () => void;
     let cleanupCalls = 0;
+    const gateA = new Promise<void>((resolve) => { releaseA = resolve; });
+    const gateB = new Promise<void>((resolve) => { releaseB = resolve; });
+    const startedPromiseA = new Promise<void>((resolve) => { startedA = resolve; });
+    const startedPromiseB = new Promise<void>((resolve) => { startedB = resolve; });
     engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
-    const makeOperation = (id: string) => engine.registerProtectedOperation({
-      id,
-      action: "record.write",
-      resource: "record:" + id,
+    const operationA = engine.registerProtectedOperation({
+      id: "records.a", action: "record.write", resource: "record:a",
       validateInput: (value: unknown): value is string => typeof value === "string",
-      handler: async () => {
-        const index = starts.length;
-        starts[index]?.();
-        await new Promise<void>((resolve) => { releases[index] = resolve; });
-      }
+      handler: async () => { startedA(); await gateA; }
     });
-    const operationA = makeOperation("records.a");
-    const operationB = makeOperation("records.b");
-    const startedA = new Promise<void>((resolve) => { starts[0] = resolve; });
-    const startedB = new Promise<void>((resolve) => { starts[1] = resolve; });
+    const operationB = engine.registerProtectedOperation({
+      id: "records.b", action: "record.write", resource: "record:b",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { startedB(); await gateB; }
+    });
     await engine.initialize();
     await engine.start();
     const executionA = engine.protectedOperations.execute(operationA, { actorId: "a" }, "x");
     const executionB = engine.protectedOperations.execute(operationB, { actorId: "b" }, "y");
-    await Promise.all([startedA, startedB]);
+    await Promise.all([startedPromiseA, startedPromiseB]);
     const stopping = engine.stop();
-    releases[0]!();
+    releaseA();
     await executionA;
     await Promise.resolve();
     expect(cleanupCalls).toBe(0);
-    releases[1]!();
+    releaseB();
     await executionB;
     await stopping;
     expect(cleanupCalls).toBe(1);
@@ -646,13 +647,13 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     const pendingExecution = engine.protectedOperations.execute(pendingPolicy, { actorId: "pending" }, "y");
     await policyGate;
     const stopping = engine.stop();
-    await expect(activeExecution).resolves.toMatchObject({ status: "executed" });
     await vi.advanceTimersByTimeAsync(10);
     await expect(stopping).rejects.toMatchObject({ code: "POLICY_EVALUATION_DRAIN_TIMEOUT" });
     expect(cleanupCalls).toBe(0);
+    await expect(pendingExecution).resolves.toMatchObject({ status: "denied" });
     releaseHandler();
     resolvePolicy({ effect: "allow", reason: "late allow" });
-    await pendingExecution;
+    await activeExecution;
     await engine.stop();
     expect(cleanupCalls).toBe(1);
     vi.useRealTimers();
