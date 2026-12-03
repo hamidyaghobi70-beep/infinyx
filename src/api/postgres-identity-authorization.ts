@@ -20,7 +20,7 @@ export interface PostgresQueryResult<Row extends Record<string, unknown>> {
 export interface PostgresQueryable {
   query<Row extends Record<string, unknown>>(
     text: string,
-    values?: readonly unknown[]
+    values?: unknown[]
   ): Promise<PostgresQueryResult<Row>>;
 }
 
