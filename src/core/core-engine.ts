@@ -299,21 +299,46 @@ export class CoreEngine {
     // initiation path subsequently settles successfully.
   }
 
-  private primaryRecoveryError(): CoreError {
+  private primaryRecoveryError(observedBlockers: readonly CoreError[] = this.recoveryBlockers): CoreError {
     const precedence: Partial<Record<CoreError["code"], number>> = {
       POLICY_SHUTDOWN_FAILED: 0,
       PROTECTED_OPERATION_SHUTDOWN_FAILED: 2,
       POLICY_EVALUATION_DRAIN_TIMEOUT: 3,
       PROTECTED_OPERATION_DRAIN_TIMEOUT: 4
     };
-    const blockers = [...this.recoveryBlockers].sort(
-      (left, right) => (precedence[left.code] ?? Number.MAX_SAFE_INTEGER)
-        - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER)
-    );
+    // Keep one entry per stable code. Transient drain blockers are supplied
+    // by the current observation attempt and are never persisted as recovery state.
+    const blockers = [...new Map(observedBlockers.map((blocker) => [blocker.code, blocker])).values()]
+      .sort((left, right) => (precedence[left.code] ?? Number.MAX_SAFE_INTEGER)
+        - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER));
     const primary = blockers[0]!;
     return new CoreError(primary.code, primary.message, undefined, {
       blockerCodes: blockers.map((blocker) => blocker.code)
     });
+  }
+
+  private collectObservedDrainBlockers(): CoreError[] {
+    const blockers = [...this.recoveryBlockers];
+    if (this.policy instanceof FailClosedPolicyEngine && (
+      this.policy.shutdownPending ||
+      this.policy.pendingDelegateCount > 0 ||
+      this.policy.pendingChildActivityCount > 0
+    )) {
+      blockers.push(new CoreError(
+        "POLICY_EVALUATION_DRAIN_TIMEOUT",
+        "Underlying policy evaluation or delegate work remained unsettled at the shared drain deadline."
+      ));
+    }
+    if (
+      this.protectedOperationExecutor.activeInvocationCount > 0 ||
+      this.protectedOperationExecutor.activeChildActivityCount > 0
+    ) {
+      blockers.push(new CoreError(
+        "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+        "Protected-operation handler or child activity remained unsettled at the shared drain deadline."
+      ));
+    }
+    return blockers;
   }
 
   private enterRecovery(error: CoreError): void {
@@ -377,21 +402,25 @@ export class CoreEngine {
       }
       if (outcome === "timeout") {
         this.drainPending = true;
-        const policyPending = this.policy instanceof FailClosedPolicyEngine &&
-          this.policy.shutdownPending;
-        throw new CoreError(
-          policyPending ? "POLICY_EVALUATION_DRAIN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
-          "Protected-operation shutdown drain deadline elapsed; module cleanup was not started."
-        );
+        const blockers = this.collectObservedDrainBlockers();
+        if (blockers.length === 0) {
+          blockers.push(new CoreError(
+            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+            "The drain deadline elapsed before cleanup eligibility could be established."
+          ));
+        }
+        throw this.primaryRecoveryError(blockers);
       }
       if (performance.now() >= deadline) {
         this.drainPending = true;
-        const policyPending = this.policy instanceof FailClosedPolicyEngine &&
-          this.policy.shutdownPending;
-        throw new CoreError(
-          policyPending ? "POLICY_EVALUATION_DRAIN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
-          "The monotonic drain deadline expired before the cleanup eligibility check."
-        );
+        const blockers = this.collectObservedDrainBlockers();
+        if (blockers.length === 0) {
+          blockers.push(new CoreError(
+            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+            "The monotonic drain deadline expired before the cleanup eligibility check."
+          ));
+        }
+        throw this.primaryRecoveryError(blockers);
       }
       this.drainCompleted = true;
       this.drainPending = false;
