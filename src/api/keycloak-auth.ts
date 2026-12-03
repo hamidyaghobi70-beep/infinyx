@@ -53,8 +53,81 @@ function decodeBase64UrlSegment(segment: string): Buffer {
   return decoded;
 }
 
+function assertNoDuplicateJsonKeys(source: string): void {
+  let index = 0;
+  const skipWhitespace = (): void => {
+    while (index < source.length && /\\s/.test(source[index]!)) index += 1;
+  };
+  const parseString = (): string => {
+    const start = index;
+    if (source[index] !== '"') throw new Error("Invalid JSON string.");
+    index += 1;
+    while (index < source.length) {
+      const character = source[index]!;
+      if (character === '"') {
+        index += 1;
+        return JSON.parse(source.slice(start, index)) as string;
+      }
+      if (character === "\\\\") {
+        index += 2;
+      } else {
+        index += 1;
+      }
+    }
+    throw new Error("Unterminated JSON string.");
+  };
+  const parseValue = (depth: number): void => {
+    if (depth > 64) throw new Error("JWT JSON nesting is too deep.");
+    skipWhitespace();
+    const character = source[index];
+    if (character === "{") {
+      index += 1;
+      skipWhitespace();
+      const keys = new Set<string>();
+      if (source[index] === "}") { index += 1; return; }
+      while (index < source.length) {
+        skipWhitespace();
+        const key = parseString();
+        if (keys.has(key)) throw new Error("Duplicate JSON object key.");
+        keys.add(key);
+        skipWhitespace();
+        if (source[index] !== ":") throw new Error("Invalid JSON object.");
+        index += 1;
+        parseValue(depth + 1);
+        skipWhitespace();
+        if (source[index] === "}") { index += 1; return; }
+        if (source[index] !== ",") throw new Error("Invalid JSON object.");
+        index += 1;
+      }
+      throw new Error("Unterminated JSON object.");
+    }
+    if (character === "[") {
+      index += 1;
+      skipWhitespace();
+      if (source[index] === "]") { index += 1; return; }
+      while (index < source.length) {
+        parseValue(depth + 1);
+        skipWhitespace();
+        if (source[index] === "]") { index += 1; return; }
+        if (source[index] !== ",") throw new Error("Invalid JSON array.");
+        index += 1;
+      }
+      throw new Error("Unterminated JSON array.");
+    }
+    if (character === '"') { parseString(); return; }
+    const start = index;
+    while (index < source.length && !/[\\s,}\\]]/.test(source[index]!)) index += 1;
+    if (index === start) throw new Error("Invalid JSON value.");
+  };
+
+  parseValue(0);
+  skipWhitespace();
+  if (index !== source.length) throw new Error("Unexpected trailing JSON content.");
+}
+
 function decodeJsonSegment<T>(segment: string): T {
   const decoded = decodeBase64UrlSegment(segment).toString("utf8");
+  assertNoDuplicateJsonKeys(decoded);
   return JSON.parse(decoded) as T;
 }
 
@@ -111,7 +184,12 @@ export class KeycloakAccessTokenVerifier {
     }
     const audiences = typeof claims.aud === "string" ? [claims.aud] :
       Array.isArray(claims.aud) ? claims.aud : [];
-    if (!audiences.includes(this.audience)) throw new Error("Invalid token audience.");
+    if (audiences.length === 0 ||
+        audiences.some((value) => typeof value !== "string" || !value.trim()) ||
+        new Set(audiences).size !== audiences.length ||
+        !audiences.includes(this.audience)) {
+      throw new Error("Invalid token audience.");
+    }
 
     const now = Math.floor(Date.now() / 1000);
     if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp) ||
