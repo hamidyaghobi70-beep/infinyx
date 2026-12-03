@@ -158,6 +158,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     let granted = true;
     const authorize = vi.fn(async () => granted ? ({
       role: "runtime_operator" as const,
+      principalId: "operator-1",
       runtimeScope: "runtime-a",
       fields: ["lifecycleState"] as const,
       expiresAtMonotonic: Number.MAX_SAFE_INTEGER
