@@ -1,10 +1,23 @@
 import { performance } from "node:perf_hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+import { CoreError } from "../../src/core/core-error.js";
 
 afterEach(() => vi.useRealTimers());
 
 describe("CoreEngine", () => {
+  it("selects the primary recovery blocker by documented precedence, independent of insertion order", async () => {
+    const engine = new CoreEngine();
+    const internal = engine as unknown as { enterRecovery: (error: CoreError) => void };
+    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor"));
+    internal.enterRecovery(new CoreError("POLICY_DELEGATE_SHUTDOWN_FAILED", "delegate"));
+    internal.enterRecovery(new CoreError("POLICY_SHUTDOWN_FAILED", "policy"));
+
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "POLICY_SHUTDOWN_FAILED"
+    });
+  });
+
   it("initializes and starts modules in dependency order, then stops in reverse", async () => {
     const engine = new CoreEngine();
     const calls: string[] = [];
