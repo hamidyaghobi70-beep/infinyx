@@ -260,7 +260,8 @@ export class CoreEngine {
         "Policy or delegate shutdown failed after initiation.",
         { cause: error }
       ));
-      throw error;
+      // Convert to a fulfilled observation promise; the sticky blocker is
+      // checked before cleanup, avoiding an unobserved rejection on recovery.
     });
     // Ensure a synchronous initiation failure is sticky even if the other
     // initiation path subsequently settles successfully.
@@ -321,6 +322,7 @@ export class CoreEngine {
         if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
       }
 
+      if (this.recoveryBlockers.length > 0) throw this.primaryRecoveryError();
       if (!completed) {
         this.drainPending = true;
         const policyPending = this.policy instanceof FailClosedPolicyEngine &&
