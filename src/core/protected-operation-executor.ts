@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   PolicyEngine,
   PolicyEvaluationOptions,
@@ -15,6 +16,12 @@ const handleBrand: unique symbol = Symbol("ProtectedOperationHandle");
 
 interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
+}
+
+interface ActiveInvocation {
+  readonly operationId: string;
+  readonly controller: AbortController;
+  readonly settled: Promise<void>;
 }
 
 interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
@@ -86,11 +93,30 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   // This is in-memory, per-process object-identity duplicate suppression only.
   // It is not durable replay protection and does not provide exactly-once semantics.
   private readonly usedRequests = new WeakMap<object, WeakSet<object>>();
+  private readonly activeInvocations = new Map<string, ActiveInvocation>();
+  private closing = false;
 
   constructor(
     private readonly policy: PolicyEngine,
     private readonly isCoreReady: () => boolean
   ) {}
+
+  get activeInvocationCount(): number { return this.activeInvocations.size; }
+
+  beginShutdown(): void {
+    if (this.closing) return;
+    this.closing = true;
+    for (const invocation of this.activeInvocations.values()) {
+      if (!invocation.controller.signal.aborted) {
+        invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
+      }
+    }
+  }
+
+  drain(): Promise<void> {
+    return Promise.all([...this.activeInvocations.values()].map((item) => item.settled))
+      .then(() => undefined);
+  }
 
   register<TInput, TOutput>(definition: ProtectedOperationDefinition<TInput, TOutput>): ProtectedOperationHandle<TInput, TOutput> {
     if (!definition || typeof definition.id !== "string" || !definition.id.trim() ||
@@ -116,7 +142,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     input: TInput,
     options?: PolicyEvaluationOptions
   ): Promise<ProtectedOperationResult<TOutput>> {
-    if (!this.isCoreReady()) return this.denied("Core Engine is not running; protected operation denied.");
+    if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is not running; protected operation denied.");
     const registration = operation && typeof operation === "object"
       ? this.registrations.get(operation as object) as RegisteredOperation<TInput, TOutput> | undefined
       : undefined;
@@ -166,18 +192,18 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
-      callerAbortListener = () => operationController.abort();
+      callerAbortListener = () => { if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" })); };
       callerSignal.addEventListener("abort", callerAbortListener, { once: true });
       if (callerSignal.aborted) operationController.abort();
     }
     if (parentSignal) {
-      parentAbortListener = () => operationController.abort();
+      parentAbortListener = () => { if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" })); };
       parentSignal.addEventListener("abort", parentAbortListener, { once: true });
       if (parentSignal.aborted) operationController.abort();
     }
 
     try {
-      if (!this.isCoreReady()) return this.denied("Core Engine is stopping or not running; protected operation denied.");
+      if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping or not running; protected operation denied.");
       if (operationController.signal.aborted) return this.denied("Protected operation was cancelled before authorization.");
 
       let decision: unknown;
@@ -192,18 +218,39 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
       // Recheck lifecycle and cancellation immediately before handler admission;
       // there is no await between these checks and invoking the handler.
-      if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
+      if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
       if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
       if (!isValidPolicyDecision(decision)) return this.denied("Policy returned an invalid decision; protected operation denied.");
       if (decision.effect !== "allow") return this.denied(decision.reason);
       if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
 
-      const value = await registration.handler(input, Object.freeze({
-        operationId: registration.id, signal: operationController.signal
-      }));
-      return { status: "executed", value };
+      if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
+
+      const operationId = randomUUID();
+      let resolveSettled!: () => void;
+      const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+      this.activeInvocations.set(operationId, { operationId, controller: operationController, settled });
+
+      let handlerPromise: Promise<TOutput>;
+      try {
+        // Registration precedes invocation in the same synchronous turn.
+        handlerPromise = Promise.resolve(registration.handler(input, Object.freeze({
+          operationId, signal: operationController.signal
+        })));
+      } catch (error) {
+        handlerPromise = Promise.reject(error);
+      }
+      try {
+        const value = await handlerPromise;
+        return { status: "executed", value };
+      } catch {
+        return { status: "failed", reason: "Protected operation handler failed." };
+      } finally {
+        this.activeInvocations.delete(operationId);
+        resolveSettled();
+      }
     } catch {
-      return { status: "failed", reason: "Protected operation handler failed." };
+      return { status: "failed", reason: "Protected operation execution failed." };
     } finally {
       if (callerSignal && callerAbortListener) callerSignal.removeEventListener("abort", callerAbortListener);
       if (parentSignal && parentAbortListener) parentSignal.removeEventListener("abort", parentAbortListener);
