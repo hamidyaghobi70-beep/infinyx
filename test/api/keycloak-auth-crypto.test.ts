@@ -140,6 +140,57 @@ describe("Keycloak access token verifier", () => {
     await expect(verifier.verify(fixture.token())).rejects.toThrow(/Signing key not found/);
   });
 
+  it.each([
+    ["critical parameters", { alg: "RS256", typ: "JWT", kid, crit: ["exp"] }],
+    ["remote key URLs", { alg: "RS256", typ: "JWT", kid, jku: "https://attacker.example/jwks" }],
+    ["certificate URLs", { alg: "RS256", typ: "JWT", kid, x5u: "https://attacker.example/cert" }]
+  ])("rejects JWT headers containing %s before making network requests", async (_name, headerValue) => {
+    const fixture = createFixture();
+    const token = fixture.token();
+    const [, payload, signature] = token.split(".");
+    const header = Buffer.from(JSON.stringify(headerValue)).toString("base64url");
+    const fetcher = (async () => {
+      throw new Error("Unexpected network request.");
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify(`${header}.${payload}.${signature}`))
+      .rejects.toThrow(/header/);
+  });
+
+  it("rejects duplicate JWKS key IDs instead of choosing the first key", async () => {
+    const fixture = createFixture();
+    const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const otherJwk = {
+      ...other.publicKey.export({ format: "jwk" }),
+      kid,
+      use: "sig",
+      alg: "RS256",
+      kty: "RSA"
+    };
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        const first = JSON.parse(JSON.stringify({
+          ...other.publicKey.export({ format: "jwk" }),
+          kid,
+          use: "sig",
+          alg: "RS256",
+          kty: "RSA"
+        }));
+        return new Response(JSON.stringify({ keys: [first, otherJwk] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/Duplicate signing key ID/);
+  });
+
   it("rejects non-RS256 JWT headers before making network requests", async () => {
     const fixture = createFixture();
     const token = fixture.token();
