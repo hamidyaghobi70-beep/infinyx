@@ -72,6 +72,12 @@ export type VersionedMemoryWriteResult =
   | { readonly status: "written"; readonly version: number }
   | { readonly status: "conflict"; readonly currentVersion: number };
 
+/** Result of an atomic version-checked delete. */
+export type VersionedMemoryDeleteResult =
+  | { readonly status: "deleted"; readonly version: number }
+  | { readonly status: "not_found"; readonly version: number }
+  | { readonly status: "conflict"; readonly currentVersion: number };
+
 /**
  * Opt-in extension for stores that can prevent lost updates.
  *
@@ -80,16 +86,21 @@ export type VersionedMemoryWriteResult =
  * - readVersioned returns value/existence and version from one atomic snapshot.
  * - writeIf compares expectedVersion and writes the new value as one atomic action.
  * - A successful write increments the address version exactly once.
+ * - deleteIf compares expectedVersion and deletes as one atomic action.
  * - A successful delete of an existing value increments the version exactly once;
  *   the revision is retained as a tombstone so a stale writer cannot recreate it.
- * - Deleting a missing value is a no-op and does not change its version.
- * - A conflict returns the current version and has no storage side effect.
+ * - deleteIf returns not_found without changing the version when the expected version
+ *   matches but the address has no value.
+ * - A version mismatch returns conflict and has no storage side effect, including
+ *   when the address is currently missing.
+ * - The legacy unconditional delete method remains available through MemoryPort, but
+ *   version-sensitive callers must use deleteIf rather than read followed by delete.
  * - Versions are non-negative safe integers; implementations must fail rather than
  *   wrap or reuse a version if the next increment would exceed Number.MAX_SAFE_INTEGER.
  *
  * This is a contract only. Core Engine v1 does not yet provide a guarded implementation
- * or persistent adapter for this capability. Callers must not emulate writeIf with
- * separate read() and write() calls.
+ * or persistent adapter for this capability. Callers must not emulate writeIf/deleteIf
+ * with separate read() and write()/delete() calls.
  */
 export interface VersionedMemoryPort extends MemoryPort {
   readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead>;
@@ -98,6 +109,10 @@ export interface VersionedMemoryPort extends MemoryPort {
     value: unknown,
     expectedVersion: number
   ): Promise<VersionedMemoryWriteResult>;
+  deleteIf(
+    address: MemoryAddress,
+    expectedVersion: number
+  ): Promise<VersionedMemoryDeleteResult>;
 }
 
 export interface PolicyContext {
