@@ -20,6 +20,7 @@ export class PolicyDelegateShutdownError extends Error {
 }
 
 const DEFAULT_POLICY_TIMEOUT_MS = 5_000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 function deny(reason: string): PolicyDecision {
   return Object.freeze({ effect: "deny", reason });
@@ -182,8 +183,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     private readonly delegate: PolicyEngine,
     private readonly timeoutMs = DEFAULT_POLICY_TIMEOUT_MS
   ) {
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      throw new RangeError("Policy evaluation timeout must be a positive finite number.");
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_TIMER_DELAY_MS) {
+      throw new RangeError(`Policy evaluation timeout must be a positive safe integer no greater than ${MAX_TIMER_DELAY_MS}.`);
     }
   }
 

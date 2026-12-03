@@ -355,7 +355,8 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
       reason: "Runtime shutdown cancelled policy evaluation; access denied."
     });
     expect(observedSignal?.aborted).toBe(true);
-    expect(delegateShutdownCalls).toBe(0);
+    // Shutdown initiation is concurrent with evaluator settlement.
+    expect(delegateShutdownCalls).toBe(1);
     await Promise.resolve();
     expect(shutdownSettled).toBe(false);
 

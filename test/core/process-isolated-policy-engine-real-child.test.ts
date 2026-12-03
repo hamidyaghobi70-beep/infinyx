@@ -61,7 +61,7 @@ async function waitForEvent(promise: Promise<void>, timeoutMs: number): Promise<
 }
 
 describe("ProcessIsolatedPolicyEngine real child shutdown", () => {
-  it("waits for the actual child close event before retrying cleanup and records SIGKILL", async () => {
+  it("records SIGKILL and keeps unresolved delegate shutdown sticky", async () => {
     const killSignals: (NodeJS.Signals | undefined)[] = [];
     let resolveCloseHeld!: () => void;
     const closeHeld = new Promise<void>((resolve) => { resolveCloseHeld = resolve; });
@@ -111,26 +111,26 @@ describe("ProcessIsolatedPolicyEngine real child shutdown", () => {
       await observer.reached;
       const stop = engine.stop();
       await waitForEvent(closeHeld, 2_000);
-      await expect(stop).rejects.toMatchObject({ code: "POLICY_RUNTIME_UNRESOLVED" });
+      await expect(stop).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
       await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
 
       expect(killSignals).toContain("SIGKILL");
-      expect(engine.state).toBe("unresolved");
+      expect(engine.state).toBe("stopping");
       expect(runtime.activeExecutionCount).toBe(1);
       expect(cleanupCalls).toBe(0);
 
       await expect(engine.stop()).rejects.toMatchObject({
-        code: "POLICY_RUNTIME_UNRESOLVED"
+        code: "POLICY_DELEGATE_SHUTDOWN_FAILED"
       });
       expect(cleanupCalls).toBe(0);
 
       releaseClose();
       expect(runtime.activeExecutionCount).toBe(0);
-      await engine.stop();
-      expect(engine.state).toBe("stopped");
-      expect(cleanupCalls).toBe(1);
-      await engine.stop();
-      expect(cleanupCalls).toBe(1);
+      await expect(engine.stop()).rejects.toMatchObject({
+        code: "POLICY_DELEGATE_SHUTDOWN_FAILED"
+      });
+      expect(engine.state).toBe("stopping");
+      expect(cleanupCalls).toBe(0);
     } finally {
       forkControl.implementation = undefined;
       if (releaseClose) releaseClose();

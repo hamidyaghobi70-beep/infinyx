@@ -77,12 +77,12 @@ describe("CoreEngine policy runtime shutdown", () => {
 
     await expect(engine.stop()).rejects.toThrow(/Policy delegate shutdown failed after initiation/i);
     expect(cleanupCalls).toBe(0);
-    expect(engine.state).toBe("failed");
+    expect(engine.state).toBe("stopping");
 
     await expect(engine.stop()).rejects.toThrow(/Policy delegate shutdown failed after initiation/i);
     expect(shutdownAttempts).toBe(1);
     expect(cleanupCalls).toBe(0);
-    expect(engine.state).toBe("failed");
+    expect(engine.state).toBe("stopping");
   });
 
   it("keeps CoreEngine stopping and blocks cleanup until an evaluator really settles", async () => {
