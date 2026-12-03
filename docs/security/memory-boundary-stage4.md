@@ -99,8 +99,10 @@ For `read`, `write` and `delete`, in this order:
 5. The versioned value envelope and migration approach (M13).
 6. Data classification scheme and which classes may be stored at all (M12).
 
-## Review gate
+## Review and acceptance gate
 
-Per the change protocol: independent review of the exact head commit is required, and no
-merge to `main`, release or deployment is implied. Stage 5 (identity, agent runtime, tool
-execution) remains disabled and out of scope.
+- Internal technical, architecture, security, and quality review plus exact-head tests/CI remain required for each change.
+- The independent human review is consolidated into one comprehensive project-end review; it is not a separate prerequisite for every stage or PR merge.
+- Stage 4 evidence and unresolved risks must be retained for that final review. Critical findings must be remediated when discovered.
+- No merge, release, or deployment is authorized by this document. Production release/deployment remains blocked until the project-end independent human review and all other security and owner-approval gates are complete.
+- Stage 5 (identity, agent runtime, tool execution) remains disabled and out of scope.

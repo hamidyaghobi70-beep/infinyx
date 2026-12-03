@@ -8,6 +8,7 @@
 - `main` is out of scope and must remain unchanged.
 - No merge, auto-merge, release, or deployment without separate explicit project-owner approval.
 - Existing Core Engine v1 code is the baseline; do not rewrite working subsystems without a demonstrated defect and regression test.
+- **Consolidated review decision (2026-11-29):** one independent human review is scheduled once, comprehensively, at project end. Stage-by-stage internal technical, architecture, security, and quality reviews, exact-head CI, and immediate remediation of critical findings continue. The final human review is a release-readiness gate, not a recurring per-stage gate. This scheduling rule does not waive technical acceptance, owner approvals, branch protections, or production security controls.
 
 ## Stage 0 — repository inventory (complete)
 
@@ -39,7 +40,7 @@ Acceptance gate:
 3. Linux and macOS execute POSIX signal tests; Windows reports those tests as Skip and runs IPC coverage.
 4. Dependency audit has no unaccepted high-severity findings.
 5. CI evidence is recorded against the exact reviewed commit.
-6. Independent review findings are reconciled before merge is considered.
+6. Internal technical/security review findings are recorded and reconciled before technical acceptance. The single independent human review is performed at project end and must be completed before release or deployment; it is not a per-stage merge prerequisite.
 
 Status: CI passed for commit `ec31eba7ce8b87ea5d21873ff998ca22b9c2c0e3`.
 
@@ -141,7 +142,7 @@ Before implementing an adapter, document and approve:
 
 Implement storage behind the existing port only after these controls have testable acceptance criteria.
 
-### Stage 4 progress (proposal, pending independent review)
+### Stage 4 progress (proposal; included in consolidated project-end human review)
 
 - Controls and acceptance criteria are documented in
   [`docs/security/memory-boundary-stage4.md`](../security/memory-boundary-stage4.md).
@@ -182,10 +183,11 @@ Production deployment remains a separately authorized action.
 ## Merge governance and PR target
 
 - PR #3 targets `fix/core-engine-shutdown-v6`; that is the intended integration base. It does not target `main`.
-- Hanieh, as Project Leader, owns the readiness decision and issues the explicit instruction to merge a specific PR/head SHA after technical acceptance.
+- Hanieh, as Project Leader, owns the technical readiness decision and issues the explicit instruction to merge a specific PR/head SHA after internal technical acceptance.
 - Parvaneh performs GitHub operations only in response to Hanieh's explicit merge instruction for that specific PR/head SHA.
+- The independent human review is consolidated once at project end; it is not required separately for each stage or PR merge. It remains mandatory before release/deployment readiness is accepted.
 - Hamid, as Founder & Owner, separately authorizes each Release and each Deployment. Neither merge readiness nor a merge instruction authorizes either action.
-- `main`, Release, and Deployment are outside the scope of the current PR #3 operation. No merge or deployment is to occur before Hanieh's final review and instruction.
+- `main`, Release, and Deployment remain subject to their own governance. No merge, release, or deployment occurs without its separate required authorization.
 - Agent and Tool Execution remain out of scope.
 
 ## Change and review protocol
@@ -195,6 +197,7 @@ For every stage:
 2. Work only on a dedicated branch.
 3. Make small changes with focused regression tests.
 4. Run all applicable checks and preserve actual results.
-5. Obtain independent review of the exact head commit.
-6. Record unresolved risks explicitly.
-7. Stop before merge or deployment pending separate owner approval.
+5. Complete and record internal technical, architecture, security, and quality review of the exact head commit; preserve findings and evidence for the final consolidated review.
+6. Record unresolved risks explicitly and remediate critical findings immediately.
+7. Include all stages and material changes in one comprehensive independent human review at project end, before release/deployment approval.
+8. Stop before merge, release, or deployment pending the applicable separate authorization and technical/security gates.

@@ -24,10 +24,10 @@
 
 ## Operational restrictions
 
-Do not expose this starter server to the public internet or use it for sensitive workloads before the missing controls are designed, implemented, and independently reviewed. The in-memory rate limiter is per process and is not a distributed abuse-control system. Do not enable Express proxy trust without a known, correctly configured trusted-proxy topology.
+Do not expose this starter server to the public internet or use it for sensitive workloads before the missing controls are designed, implemented, and internally verified. The in-memory rate limiter is per process and is not a distributed abuse-control system. Do not enable Express proxy trust without a known, correctly configured trusted-proxy topology. The consolidated independent human review is performed once at project end and must be completed before production release/deployment; it is not repeated as a separate gate for each development stage.
 
 Never store wallet private keys, signing secrets, production credentials, or tokens in source control. Blockchain v1 remains read-only; transaction signing and asset transfer are prohibited.
 
 ## Review gate
 
-Before production deployment, require documented threat modeling, authentication/authorization review, security tests, dependency and lockfile review, secret scanning, CI enforcement, and an independent security review.
+Before production deployment, require documented threat modeling, authentication/authorization review, security tests, dependency and lockfile review, secret scanning, and CI enforcement. Internal security reviews and exact-head CI continue throughout development. One comprehensive independent human security/architecture review is conducted at project end and is mandatory before production release/deployment. Deferring that review does not permit public exposure, sensitive workloads, or knowingly carrying critical findings.
