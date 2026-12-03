@@ -141,6 +141,32 @@ export function createShutdownDiagnosticsSnapshot(input: ShutdownDiagnosticsInpu
   return freezeTree(snapshot);
 }
 
+function copyRequestedFields(value: unknown): readonly ShutdownDiagnosticField[] | undefined {
+  try {
+    if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return undefined;
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : undefined;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 1 || length > FIELDS.length) {
+      return undefined;
+    }
+    const result: ShutdownDiagnosticField[] = [];
+    const seen = new Set<ShutdownDiagnosticField>();
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !("value" in descriptor) ||
+          typeof descriptor.value !== "string" ||
+          !FIELDS.includes(descriptor.value as ShutdownDiagnosticField)) return undefined;
+      const field = descriptor.value as ShutdownDiagnosticField;
+      if (seen.has(field)) return undefined;
+      seen.add(field);
+      result.push(field);
+    }
+    return Object.freeze(result);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function authorizeDiagnosticsRead(
   authorizer: DiagnosticsAuthorizationPort | undefined,
   principalId: string,
@@ -150,12 +176,10 @@ export async function authorizeDiagnosticsRead(
 ): Promise<readonly ShutdownDiagnosticField[] | undefined> {
   if (!authorizer || !configuredScope || runtimeScope !== configuredScope ||
       typeof principalId !== "string" || !principalId.trim() ||
-      typeof runtimeScope !== "string" || !runtimeScope.trim() ||
-      !Array.isArray(requestedFields) || requestedFields.length === 0 ||
-      requestedFields.some((field) => !FIELDS.includes(field)) ||
-      new Set(requestedFields).size !== requestedFields.length) return undefined;
+      typeof runtimeScope !== "string" || !runtimeScope.trim()) return undefined;
   try {
-    const fields = Object.freeze([...requestedFields]);
+    const fields = copyRequestedFields(requestedFields);
+    if (!fields) return undefined;
     const request: DiagnosticsAuthorizationRequest = Object.freeze({
       principalId,
       runtimeScope,
