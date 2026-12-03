@@ -349,8 +349,17 @@ export class KeycloakAccessTokenVerifier {
     try {
       const n = decodeBase64UrlSegment(modulus);
       const e = decodeBase64UrlSegment(exponent);
-      // Require at least a 2048-bit RSA modulus and the conventional 65537 exponent.
-      return n.length >= 256 && e.length === 3 &&
+      // JWK RSA moduli are unsigned integers. Reject non-minimal leading-zero
+      // encodings and calculate the actual significant bit length, not byte length.
+      if (n.length === 0 || n[0] === 0) return false;
+      let mostSignificantByte = n[0]!;
+      let significantBitsInFirstByte = 0;
+      while (mostSignificantByte > 0) {
+        significantBitsInFirstByte += 1;
+        mostSignificantByte >>>= 1;
+      }
+      const modulusBitLength = (n.length - 1) * 8 + significantBitsInFirstByte;
+      return modulusBitLength >= 2048 && e.length === 3 &&
         e[0] === 0x01 && e[1] === 0x00 && e[2] === 0x01;
     } catch {
       return false;
