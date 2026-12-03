@@ -34,7 +34,7 @@ The implementation must use a maintained JOSE/OIDC library and the issuer's disc
 2. Resolve discovery metadata from the configured issuer and verify that the metadata issuer exactly matches it.
 3. Restrict signing algorithms to an explicit server-side allowlist.
 4. Verify the signature using issuer JWKS, supporting safe key rotation and bounded cache behavior.
-5. Validate exact issuer, API audience, expiration, not-before, and a non-empty subject. Apply bounded clock tolerance.
+5. Require and validate exact issuer, API audience, expiration, and a non-empty subject. Validate `nbf` and `iat` when present, with bounded clock tolerance. The verifier does not require `nbf` or `iat` to be present unless a separately approved issuer-specific contract says otherwise.
 6. Reject ID-token-only claims/flows and reject tokens without the API audience.
 7. Map identity to the immutable pair `(iss, sub)`; do not use email or display name as a stable principal key.
 8. Map roles/scopes only from explicitly configured, documented Keycloak claims. Unknown roles grant nothing.
@@ -45,6 +45,8 @@ The implementation must use a maintained JOSE/OIDC library and the issuer's disc
 
 Authentication and authorization remain separate. A valid Keycloak token proves the token's issuer-bound subject; it does not automatically grant diagnostics, audit, or resource capabilities. Each capability must be authorized against the existing field/operation/scope matrix, with expiry and revocation/freshness rules. Missing authorization adapters deny access.
 
+`OIDC_REQUIRED_SCOPES` is a deployment policy input, not a cryptographic JWT-verification rule. The verifier extracts the space-delimited `scope` claim into the trusted principal but does not itself enforce route-specific required scopes. The host route/authorization policy must compare the principal's scopes with the configured required-scope set and deny when any required scope is absent. Until that policy is wired and tested on the actual protected-route path, scope enforcement remains NOT PROVEN; do not treat successful token verification as scope authorization.
+
 ## Tests required before enabling the integration
 
 - Valid signed access token for the configured issuer and API audience.
@@ -52,7 +54,8 @@ Authentication and authorization remain separate. A valid Keycloak token proves 
 - Expired and not-yet-valid tokens; bounded clock tolerance.
 - ID token presented as API credential.
 - Missing bearer token, malformed authorization header, duplicate/ambiguous credentials.
-- Unknown role, missing scope, role from an untrusted claim location.
+- Unknown role and role from an untrusted claim location.
+- Route/authorization-policy tests prove every configured `OIDC_REQUIRED_SCOPES` value is required, a missing individual scope is denied, and a token with no scope is denied for scoped routes. These tests belong at the host authorization boundary, not only in the standalone JWT verifier.
 - JWKS unavailable, unknown key ID, key rotation, stale cache behavior.
 - Production configuration rejects HTTP issuer URLs and incomplete settings.
 - No token or secret appears in logs or error responses.
