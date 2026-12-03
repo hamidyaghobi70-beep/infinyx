@@ -68,7 +68,7 @@ export const DIAGNOSTICS_ROLE_FIELD_MATRIX: Readonly<Record<DiagnosticsRole, rea
   Object.freeze({
     runtime_operator: Object.freeze([
       "lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt"
-    ]),
+    ] as const),
     security_quality_reviewer: Object.freeze([...FIELDS])
   });
 
