@@ -112,6 +112,27 @@ Closure gate:
 
 Until all gates pass: NOT PROVEN.
 
+## Implementation progress update
+
+A first code-level increment has been committed on this branch:
+- Explicit role-to-field matrix added to `src/core/shutdown-diagnostics.ts`.
+- Runtime operators are denied the sanitized cause field; security/quality reviewers may read only the already-sanitized cause descriptor.
+- Malformed, duplicate, unknown, and role-escalated grant fields fail closed.
+- The policy is exported from the Core public index.
+- Regression tests were authored for allowed/denied role fields and duplicate/escalated grants.
+
+Verification state:
+- The source and test files were read back from GitHub after writing.
+- Tests have not been executed.
+- No Actions run exists for the latest branch commit (the current CI push trigger does not include this architecture branch).
+- No independent review has assessed this increment.
+- Therefore 55 and 56 remain NOT PROVEN; this increment is not a PASS claim.
+
+Criterion 53 remains blocked at the integration boundary:
+- `src/server.ts` creates `new CoreEngine()` without diagnostics identity or authorization adapters.
+- `src/api/app.ts` currently has no authentication/session middleware or trusted principal source.
+- Do not wire a caller-supplied principal ID as a substitute. The production Host must supply a real authenticated identity/session adapter before 53 can be closed.
+
 ## Dependency and execution order
 
 1. Complete 53: verified host identity and integrity-bound subject/scope.
