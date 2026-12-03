@@ -297,6 +297,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
         this.activeDelegates.delete(trackedEvaluation);
         this.activeEvaluationIds.delete(evaluationId);
         this.activeStops.delete(stop);
+        if (callerAbort && options?.signal) options.signal.removeEventListener("abort", callerAbort);
+        if (parentAbort && options?.parentSignal) options.parentSignal.removeEventListener("abort", parentAbort);
       });
       const result = await Promise.race([evaluation, aborted]);
       if (stopReason !== undefined) return deny(cancellationMessage(stopReason));
@@ -307,12 +309,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
         : deny("Policy evaluation failed; access denied.");
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);
-      if (callerAbort && options?.signal) {
-        options.signal.removeEventListener("abort", callerAbort);
-      }
-      if (parentAbort && options?.parentSignal) {
-        options.parentSignal.removeEventListener("abort", parentAbort);
-      }
+      // Keep cancellation listeners until the underlying delegate settles. The
+      // wrapper may already have returned Deny while delegate work remains active.
     }
   }
 
