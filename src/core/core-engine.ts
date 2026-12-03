@@ -39,6 +39,8 @@ interface CleanupExecutionContext {
 
 export interface CoreEngineOptions {
   readonly events?: EventBusPort;
+  /** Private host-only correlation sink; never exposed through ModuleContext.events. */
+  readonly protectedOperationLifecycleEvents?: EventBusPort;
   readonly policy?: PolicyEngine;
   /** Creates a module-specific guarded memory capability; raw MemoryPort values are rejected. */
   readonly memory?: (moduleId: string) => GuardedMemoryPort;
@@ -59,6 +61,7 @@ export interface CoreEngineOptions {
 export class CoreEngine {
   readonly events: EventBusPort;
   readonly policy: PolicyEngine;
+  private readonly protectedOperationLifecycleEvents: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
 
   private readonly protectedOperationExecutor: ProtectedOperationExecutor;
@@ -110,13 +113,14 @@ export class CoreEngine {
       ? "explicit"
       : "default";
     this.events = options.events ?? new InMemoryEventBus();
+    this.protectedOperationLifecycleEvents = options.protectedOperationLifecycleEvents ?? new InMemoryEventBus();
     this.policy = options.policy
       ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
       () => this.lifecycle === "running",
-      this.events
+      this.protectedOperationLifecycleEvents
     );
     this.protectedOperations = Object.freeze({
       execute: <TInput, TOutput>(
