@@ -324,7 +324,7 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 14 | Wrapper cancellation is not treated as underlying evaluator termination | `activeDelegates` retains underlying evaluation; policy unit test `does not treat wrapper cancellation as delegate settlement` and CoreEngine policy-drain test | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 15 | Zero-module fast path still drains active work | Zero-module path no longer bypasses drain; `drains the zero-module path instead of reporting premature success` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 16 | Policy shutdown failure/timeout blocks cleanup | Policy-wrapper initiation failure, delegate shutdown failure, and delegate-drain timeout have separate error codes and regression tests | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 17 | Registry removal occurs only after settlement and terminal bookkeeping | Map removal follows handler settlement; no direct observable registry/bookkeeping assertion | NOT PROVEN — direct assertion absent |
+| 17 | Registry removal occurs only after settlement and terminal bookkeeping | Executor exposes an active-invocation count, and map deletion follows settlement; current tests do not directly assert count transitions or terminal bookkeeping | NOT PROVEN — direct lifecycle assertion absent |
 | 18 | Handler drain timeout rejects with exact stable code | Handler timeout test asserts `PROTECTED_OPERATION_DRAIN_TIMEOUT` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 19 | Policy drain timeout and policy shutdown failure use distinct exact codes | Integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` separately | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 20 | Later observation after late settlement does not invoke handler again | Late-settlement observation test asserts handler call count remains one | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
@@ -332,7 +332,7 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 22 | Timed-out stop can be observed later without stale rejected promise or reopened admission | Timeout observation test asserts lifecycle remains `stopping`, new admission is denied, and later stop returns a distinct observation Promise | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 23 | Handler and policy paths share one absolute monotonic deadline | `uses one shared monotonic budget for concurrent handler and policy-delegate drains` keeps both paths pending against one 10 ms barrier | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 24 | Wall-clock changes do not affect deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` changes wall time while the monotonic drain remains pending | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 25 | Simultaneous blockers use precedence and retain all blocker details | Policy precedence is selected before handler timeout, but immutable multi-blocker detail aggregation is not implemented | NOT PROVEN — blocker detail aggregation absent |
+| 25 | Simultaneous blockers use precedence and retain all blocker details | Recovery blockers are retained internally and a primary error is selected by precedence; no immutable aggregate exposing every simultaneous blocker is implemented | NOT PROVEN — blocker detail aggregation absent |
 | 26 | Delegate shutdown rejection plus active handlers blocks cleanup and preserves records | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` keeps a handler active while delegate shutdown fails and cleanup remains blocked | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 27 | Delegate failure creates sticky RECOVERY_REQUIRED; no re-initiation | Sticky recovery list; `keeps policy delegate shutdown failure sticky and never re-initiates it` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 28 | Synchronous failure in either initiation path does not prevent the other path being attempted | `attempts policy shutdown after synchronous executor initiation failure and makes recovery sticky` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
@@ -342,7 +342,7 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 32 | Omitted deadline selects provisional default and reports source | 30,000 ms default implemented; effective-source diagnostics are not implemented | NOT PROVEN — diagnostics absent |
 | 33 | Minimum 1 ms override is accepted | Deadline config boundary test covers 1 | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 34 | Maximum 2,147,483,647 ms override is accepted without overflow | Deadline config boundary test covers maximum | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 35 | Interior override is preserved and reported unchanged | Constructor captures explicit integer; no diagnostic reporting or interior-value test | NOT PROVEN — reporting/test absent |
+| 35 | Interior override is preserved and reported unchanged | Constructor derives and retains the effective drain duration; no diagnostic reporting or dedicated interior-value preservation test is present | NOT PROVEN — reporting/test absent |
 | 36 | Zero is rejected before running | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 37 | Negative value is rejected before running | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 38 | Fractional value is rejected without coercion | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
@@ -358,7 +358,7 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 48 | Own property set to undefined is invalid; absent property uses default | Configuration test distinguishes absent object from own undefined property | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 49 | Child registration-before-start, retained settlement, capability mediation, ambient-API limitation | Handler and policy-evaluator child-activity registries track child settlement and cooperative cancellation; complete Runtime-owned resource capability mediation and ambient-API containment are not implemented | NOT PROVEN — capability mediation/containment incomplete |
 | 50 | Delayed timer callback cannot bypass final monotonic deadline check | Final `performance.now() >= deadline` check exists; `blocks cleanup when the final monotonic check reaches the deadline exactly` asserts cleanup is blocked at equality | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 51 | Competing cancellation sources preserve primary and later provenance | First abort cause is retained by AbortController; later cancellation provenance is not separately recorded | NOT PROVEN — provenance incomplete |
+| 51 | Competing cancellation sources preserve primary and later provenance | Policy evaluation records the first stop reason and AbortController preserves its first abort reason; subsequent competing causes are not separately recorded | NOT PROVEN — provenance incomplete |
 | 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Partial-initiation test simulates side effects before throw, then asserts sticky error and no cleanup/re-initiation after handler settlement | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
 | 53 | Diagnostics allowlist, redaction, immutability, and access boundary | No diagnostics API/authorization boundary implemented | NOT PROVEN — implementation absent |
 | 54 | Deep immutability and no reference escape for diagnostic snapshots | Policy-request snapshots are separate; no shutdown diagnostics snapshot exists | NOT PROVEN — implementation absent |
@@ -500,3 +500,16 @@ Test blobs:
 - `test/core/startup-signal-handling.test.ts` — `afb287ddc02a6ecf1c807a5cdfd6559a20cf5ecd`
 - `test/core/process-isolated-policy-engine-real-child.test.ts` — `9de2143dcc380c13f42c681dcb8115174374cf36`
 
+
+
+### 13.1 Follow-up source inspection (2026-12-03)
+
+A targeted read of the current PR head confirms several distinctions that must remain explicit in the acceptance matrix:
+
+- Case 17 is a missing direct assertion, not a missing registry: `ProtectedOperationExecutor` exposes `activeInvocationCount`, and its invocation map is deleted in the handler settlement path. The current CoreEngine tests do not assert the count transition or terminal bookkeeping directly.
+- Case 25 has internal blocker retention and deterministic primary-error precedence, but no immutable aggregate that exposes every simultaneous blocker.
+- Case 35 has constructor-side effective-duration derivation/capture; the missing evidence is dedicated interior-value preservation testing and diagnostics reporting.
+- Case 51 preserves the first cancellation reason; it does not retain a provenance history for later competing cancellation sources.
+- Case 49 has Handler and Policy child-activity registries. This does not establish a general capability broker, resource mediation, or ambient-API containment.
+
+These are source-inspection findings only. They do not change any NOT PROVEN disposition and are not substitutes for execution evidence or independent audit.
