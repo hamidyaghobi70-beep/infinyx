@@ -364,12 +364,15 @@ describe("ProtectedOperationExecutor", () => {
   });
 
 
-  it("keeps an already-admitted handler in flight during shutdown without claiming cancellation", async () => {
+  it("keeps an admitted handler in flight until it settles after shutdown cancellation", async () => {
     let release!: (value: string) => void;
     let signalHandlerStarted!: () => void;
     const handlerStarted = new Promise<void>((resolve) => { signalHandlerStarted = resolve; });
     let handlerSignal: AbortSignal | undefined;
-    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => allow },
+      protectedOperationShutdown: { drainDeadlineMs: 10 }
+    });
     const handler = vi.fn((_input: string, context: { operationId: string; signal: AbortSignal }) => {
       handlerSignal = context.signal;
       signalHandlerStarted();
@@ -386,11 +389,16 @@ describe("ProtectedOperationExecutor", () => {
     const pending = engine.protectedOperations.execute(operation, { actorId: "in-flight" }, "work");
     await handlerStarted;
     expect(handler).toHaveBeenCalledTimes(1);
+
     const stopping = engine.stop();
-    await stopping;
-    expect(handlerSignal?.aborted).toBe(false);
+    await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+    expect(handlerSignal?.aborted).toBe(true);
+    expect(handler).toHaveBeenCalledTimes(1);
+
     release("completed");
     expect(await pending).toEqual({ status: "executed", value: "completed" });
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
   });
 
   it("fails closed for non-cloneable context values before PolicyEngine", async () => {
