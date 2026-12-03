@@ -1,0 +1,120 @@
+import { generateKeyPairSync, sign } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { KeycloakAccessTokenVerifier } from "../../src/api/keycloak-auth.js";
+
+const issuer = "https://identity.example.test/realms/infinyx";
+const audience = "infinyx-api";
+const kid = "test-signing-key";
+
+function createFixture() {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const exported = publicKey.export({ format: "jwk" });
+  const jwk = { ...exported, kid, use: "sig", alg: "RS256", kty: "RSA" };
+  const fetcher = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url === `${issuer}/.well-known/openid-configuration`) {
+      return new Response(JSON.stringify({
+        issuer,
+        jwks_uri: `${issuer}/protocol/openid-connect/certs`
+      }), { status: 200 });
+    }
+    if (url === `${issuer}/protocol/openid-connect/certs`) {
+      return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 });
+    }
+    return new Response("Not found", { status: 404 });
+  }) as typeof fetch;
+
+  function token(claimOverrides: Record<string, unknown> = {}, signatureKey = privateKey): string {
+    const now = Math.floor(Date.now() / 1000);
+    const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid })).toString("base64url");
+    const claims = Buffer.from(JSON.stringify({
+      iss: issuer,
+      sub: "user-123",
+      aud: audience,
+      exp: now + 60,
+      iat: now,
+      scope: "openid profile diagnostics:read",
+      ...claimOverrides
+    })).toString("base64url");
+    const signingInput = `${header}.${claims}`;
+    const signature = sign("RSA-SHA256", Buffer.from(signingInput, "ascii"), signatureKey)
+      .toString("base64url");
+    return `${signingInput}.${signature}`;
+  }
+
+  return { fetcher, token, privateKey };
+}
+
+describe("Keycloak access token verifier", () => {
+  it("requires an HTTPS issuer", () => {
+    expect(() => new KeycloakAccessTokenVerifier(
+      "http://identity.example.test/realms/infinyx",
+      audience
+    )).toThrow(/HTTPS/);
+  });
+
+  it("rejects malformed tokens before making network requests", async () => {
+    const fetcher = (async () => {
+      throw new Error("Unexpected network request.");
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify("not-a-jwt")).rejects.toThrow(/Malformed JWT/);
+  });
+
+  it("rejects oversized tokens before making network requests", async () => {
+    const fetcher = (async () => {
+      throw new Error("Unexpected network request.");
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify("a".repeat(17 * 1024))).rejects.toThrow(/too large/);
+  });
+
+  it("accepts a correctly signed RS256 access token and returns a minimal immutable principal", async () => {
+    const fixture = createFixture();
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fixture.fetcher);
+    const principal = await verifier.verify(fixture.token());
+
+    expect(principal).toEqual({
+      issuer,
+      subject: "user-123",
+      scopes: ["openid", "profile", "diagnostics:read"]
+    });
+    expect(Object.isFrozen(principal)).toBe(true);
+    expect(Object.isFrozen(principal.scopes)).toBe(true);
+  });
+
+  it("rejects a token with an invalid signature", async () => {
+    const fixture = createFixture();
+    const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fixture.fetcher);
+    await expect(verifier.verify(fixture.token({}, other.privateKey)))
+      .rejects.toThrow(/signature/);
+  });
+
+  it.each([
+    ["issuer", { iss: "https://attacker.example.test/realms/infinyx" }],
+    ["audience", { aud: "another-api" }],
+    ["expiry", { exp: Math.floor(Date.now() / 1000) - 60 }],
+    ["not-before", { nbf: Math.floor(Date.now() / 1000) + 60 }],
+    ["issued-at", { iat: Math.floor(Date.now() / 1000) + 60 }],
+    ["subject", { sub: "   " }]
+  ])("rejects invalid %s claims", async (_name, claims) => {
+    const fixture = createFixture();
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fixture.fetcher);
+    await expect(verifier.verify(fixture.token(claims)))
+      .rejects.toThrow();
+  });
+
+  it("rejects non-RS256 JWT headers before making network requests", async () => {
+    const fixture = createFixture();
+    const token = fixture.token();
+    const [, payload, signature] = token.split(".");
+    const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT", kid })).toString("base64url");
+    const fetcher = (async () => {
+      throw new Error("Unexpected network request.");
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify(`${header}.${payload}.${signature}`))
+      .rejects.toThrow(/header/);
+  });
+});
