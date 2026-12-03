@@ -25,8 +25,9 @@ const MAX_CHILD_ACTIVITY_DEPTH = 64;
 // Shared by every executor instance in this process. JavaScript's synchronous
 // execution makes check-and-increment a single admission step.
 let globalPendingChildActivities = 0;
-// Process-wide cap for admitted protected handlers across all registered operations.
+// Process-wide cap shared by every ProtectedOperationExecutor instance.
 const MAX_ACTIVE_PROTECTED_OPERATIONS = 256;
+let globalActiveProtectedOperations = 0;
 
 interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
@@ -380,17 +381,18 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         return this.denied("Policy evaluation failed; protected operation denied.");
       }
 
-      // Recheck lifecycle and cancellation immediately before handler admission;
-      // there is no await between these checks and invoking the handler.
-      if (!this.isCoreReady() || this.admissionClosed) return this.denied("Core Engine is stopping; protected operation denied.");
-      if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
-      if (this.activeHandlers.size >= MAX_ACTIVE_PROTECTED_OPERATIONS) {
-        return this.denied("Protected operation concurrency limit exceeded.");
-      }
       const safeDecision = snapshotPolicyDecision(decision);
       if (!safeDecision) return this.denied("Policy returned an invalid decision; protected operation denied.");
       if (safeDecision.effect !== "allow") return this.denied(safeDecision.reason);
+
+      // Final admission checks happen only after a valid Allow decision.
+      // No await separates the process-wide capacity check and reservation.
       if (!this.isCoreReady() || this.admissionClosed) return this.denied("Core Engine is stopping; protected operation denied.");
+      if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
+      if (globalActiveProtectedOperations >= MAX_ACTIVE_PROTECTED_OPERATIONS) {
+        return this.denied("Protected operation concurrency limit exceeded.");
+      }
+      globalActiveProtectedOperations += 1;
 
       const operationId = randomUUID();
       let settle!: () => void;
@@ -434,6 +436,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         return { status: "executed", value: value as TOutput };
       } finally {
         this.activeHandlers.delete(operationId);
+        globalActiveProtectedOperations -= 1;
       }
     } catch {
       return { status: "failed", reason: "Protected operation handler failed." };
