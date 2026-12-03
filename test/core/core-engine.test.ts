@@ -430,12 +430,17 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await vi.waitFor(async () => {
       await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
     });
+    expect(engine.state).toBe("stopping");
+    await expect(engine.protectedOperations.execute(operation, { actorId: "after-stop" }, "y"))
+      .resolves.toMatchObject({ status: "denied" });
     expect(cleanupCalls).toBe(0);
     expect(handlerCalls).toBe(1);
 
     release();
     await execution;
-    await engine.stop();
+    const observation = engine.stop();
+    expect(observation).not.toBe(stopping);
+    await observation;
     expect(cleanupCalls).toBe(1);
     expect(handlerCalls).toBe(1);
     expect(engine.state).toBe("stopped");
