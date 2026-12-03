@@ -110,6 +110,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   ) {}
 
   get activeInvocationCount(): number { return this.activeInvocations.size; }
+  get activeChildActivityCount(): number { return this.activeChildActivities.size; }
 
   beginShutdown(): void {
     if (this.closing) return;
