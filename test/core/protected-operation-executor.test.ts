@@ -440,3 +440,29 @@ describe("ProtectedOperationExecutor", () => {
 
 
 });
+
+
+describe("ENG-002 invocation identity", () => {
+  it("creates a distinct UUID for each handler invocation, not the registration ID", async () => {
+    const seen: string[] = [];
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.read",
+      action: "record.read",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => { seen.push(context.operationId); return context.operationId; }
+    });
+    await ensureStarted(engine);
+    const first = await engine.protectedOperations.execute(operation, { actorId: "caller-a" }, "one");
+    const second = await engine.protectedOperations.execute(operation, { actorId: "caller-b" }, "two");
+    expect(first.status).toBe("executed");
+    expect(second.status).toBe("executed");
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).not.toBe("records.read");
+    expect(seen[1]).not.toBe("records.read");
+    expect(seen[0]).not.toBe(seen[1]);
+    await engine.stop();
+  });
+});
+
