@@ -101,7 +101,8 @@ export class KeycloakAccessTokenVerifier {
     const claims = decodeJsonSegment<JwtClaims>(parts[1]!);
     if (!isRecord(header) || header.alg !== "RS256" ||
         typeof header.kid !== "string" || header.kid.length < 1 ||
-        (header.typ !== undefined && header.typ !== "JWT")) {
+        (header.typ !== undefined && header.typ !== "JWT") ||
+        header.crit !== undefined || header.jku !== undefined || header.x5u !== undefined) {
       throw new Error("Unsupported JWT header.");
     }
 
@@ -152,12 +153,17 @@ export class KeycloakAccessTokenVerifier {
 
   private selectKey(jwks: JwkSet, kid: string): Record<string, unknown> | undefined {
     if (!Array.isArray(jwks.keys)) throw new Error("Invalid JWKS document.");
-    return jwks.keys.find((candidate): candidate is Record<string, unknown> =>
-      isRecord(candidate) && candidate.kid === kid && candidate.kty === "RSA" &&
-      candidate.use === "sig" && candidate.alg === "RS256" &&
-      typeof candidate.n === "string" && typeof candidate.e === "string" &&
-      this.hasStrongRsaKey(candidate.n, candidate.e)
+    const matchingIds = jwks.keys.filter((candidate) =>
+      isRecord(candidate) && candidate.kid === kid
     );
+    // A duplicated key ID is ambiguous and must never be resolved by array order.
+    if (matchingIds.length > 1) throw new Error("Duplicate signing key ID.");
+    const candidate = matchingIds[0];
+    if (!isRecord(candidate) || candidate.kty !== "RSA" ||
+        candidate.use !== "sig" || candidate.alg !== "RS256" ||
+        typeof candidate.n !== "string" || typeof candidate.e !== "string" ||
+        !this.hasStrongRsaKey(candidate.n, candidate.e)) return undefined;
+    return candidate;
   }
 
   private hasStrongRsaKey(modulus: string, exponent: string): boolean {
