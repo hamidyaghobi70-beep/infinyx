@@ -30,7 +30,7 @@ The test suite includes:
 - reopening in the owning process after `close()`;
 - rejecting a duplicate connection to the same resolved path within one process.
 
-The CI workflow builds the TypeScript source before running the unit/API test suite. The separate-process tests import the resulting `dist/sqlite-memory-store.js` build output.
+The CI workflow builds the TypeScript source before running the unit/API test suite. The separate-process tests import the resulting `dist/core/sqlite-memory-store.js` build output.
 
 ## Remaining limitations and gates
 
