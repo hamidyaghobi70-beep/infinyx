@@ -20,6 +20,8 @@ import { InMemoryEventBus } from "./event-bus.js";
 import { CoreError } from "./core-error.js";
 import { ModuleRegistry } from "./module-registry.js";
 import { ProtectedOperationExecutor } from "./protected-operation-executor.js";
+import { authorizeDiagnosticsRead, createShutdownDiagnosticsSnapshot } from "./shutdown-diagnostics.js";
+import type { DiagnosticsAuthorizationPort, ShutdownDiagnosticsRead } from "./shutdown-diagnostics.js";
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
@@ -48,6 +50,10 @@ export interface CoreEngineOptions {
   readonly protectedOperationDrainTimeoutMs?: number;
   /** Shared monotonic drain barrier; module cleanup remains outside this ENG-002 deadline. */
   readonly protectedOperationShutdown?: { readonly drainDeadlineMs?: number };
+  /** Host authentication/authorization boundary for read-only diagnostics. No default grants exist. */
+  readonly diagnosticsAuthorizer?: DiagnosticsAuthorizationPort;
+  /** Exact runtime/environment scope bound to diagnostics grants. */
+  readonly diagnosticsScope?: string;
 }
 
 export class CoreEngine {
@@ -65,6 +71,9 @@ export class CoreEngine {
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
   private readonly drainDeadlineMs: number;
+  private readonly deadlineSource: "default" | "explicit";
+  private lastShutdownCause: unknown;
+  private lastObservedBlockerCodes: CoreError["code"][] = [];
   private observationDeadlineAt: number | undefined;
   private shutdownInitiated = false;
   private drainCompleted = false;
@@ -97,6 +106,9 @@ export class CoreEngine {
       }
     }
     this.drainDeadlineMs = drainDeadlineMs;
+    this.deadlineSource = shutdownConfig !== undefined && typeof shutdownConfig === "object" && shutdownConfig !== null && Object.prototype.hasOwnProperty.call(shutdownConfig, "drainDeadlineMs") || options.policyShutdownTimeoutMs !== undefined || options.protectedOperationDrainTimeoutMs !== undefined
+      ? "explicit"
+      : "default";
     this.events = options.events ?? new InMemoryEventBus();
     this.policy = options.policy
       ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
