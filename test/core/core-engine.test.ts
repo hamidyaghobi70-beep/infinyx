@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+
+afterEach(() => vi.useRealTimers());
 
 describe("CoreEngine", () => {
   it("initializes and starts modules in dependency order, then stops in reverse", async () => {
