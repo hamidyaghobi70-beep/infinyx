@@ -59,6 +59,19 @@ const FIELDS: readonly ShutdownDiagnosticField[] = Object.freeze([
   "lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"
 ]);
 
+/**
+ * Explicit read-only role policy. Operators receive operational state but not
+ * cause metadata; security/quality reviewers may inspect the sanitized cause.
+ * This matrix grants no mutation capability.
+ */
+export const DIAGNOSTICS_ROLE_FIELD_MATRIX: Readonly<Record<DiagnosticsRole, readonly ShutdownDiagnosticField[]>> =
+  Object.freeze({
+    runtime_operator: Object.freeze([
+      "lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt"
+    ]),
+    security_quality_reviewer: Object.freeze([...FIELDS])
+  });
+
 const ERROR_NAMES = new Set([
   "Error", "AggregateError", "EvalError", "RangeError", "ReferenceError",
   "SyntaxError", "TypeError", "URIError"
@@ -213,13 +226,23 @@ export async function authorizeDiagnosticsRead(
         typeof expiry !== "number" || !Number.isFinite(expiry) ||
         expiry <= performance.now() ||
         !Array.isArray(grantedFields)) return undefined;
+    if (Object.getPrototypeOf(grantedFields) !== Array.prototype) return undefined;
+    const grantLengthDescriptor = Object.getOwnPropertyDescriptor(grantedFields, "length");
+    const grantLength = grantLengthDescriptor && "value" in grantLengthDescriptor
+      ? grantLengthDescriptor.value
+      : undefined;
+    if (typeof grantLength !== "number" || !Number.isSafeInteger(grantLength) ||
+        grantLength < 1 || grantLength > FIELDS.length) return undefined;
+    const roleFields = DIAGNOSTICS_ROLE_FIELD_MATRIX[role as DiagnosticsRole];
     const allowed = new Set<ShutdownDiagnosticField>();
-    for (let index = 0; index < grantedFields.length; index += 1) {
+    for (let index = 0; index < grantLength; index += 1) {
       const descriptor = Object.getOwnPropertyDescriptor(grantedFields, String(index));
       if (!descriptor || !("value" in descriptor) ||
           typeof descriptor.value !== "string" ||
           !FIELDS.includes(descriptor.value as ShutdownDiagnosticField)) return undefined;
-      allowed.add(descriptor.value as ShutdownDiagnosticField);
+      const field = descriptor.value as ShutdownDiagnosticField;
+      if (allowed.has(field) || !roleFields.includes(field)) return undefined;
+      allowed.add(field);
     }
     if (!fields.every((field) => allowed.has(field))) return undefined;
     return fields;
