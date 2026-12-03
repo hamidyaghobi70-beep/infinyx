@@ -1335,14 +1335,20 @@ describe("ProtectedOperationExecutor invocation identity", () => {
 
 
 describe("process-wide protected-operation admission bound", () => {
-  it("caps admitted handlers across multiple executor instances", async () => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+  it("caps admitted handlers across multiple executor instances and retains capacity until child work settles", async () => {
+    let releaseHandlers!: () => void;
+    const handlerGate = new Promise<void>((resolve) => { releaseHandlers = resolve; });
+    let releaseChild!: () => void;
+    const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
     let allStarted!: () => void;
     const started = new Promise<void>((resolve) => { allStarted = resolve; });
+    let childStarted!: () => void;
+    const childIsStarted = new Promise<void>((resolve) => { childStarted = resolve; });
+    let parentSettled!: () => void;
+    const parentHasSettled = new Promise<void>((resolve) => { parentSettled = resolve; });
     let startedCount = 0;
+    let firstExecutionCompleted = false;
     const pending: Promise<unknown>[] = [];
-    const executors: ProtectedOperationExecutor[] = [];
 
     try {
       for (let executorIndex = 0; executorIndex < 4; executorIndex += 1) {
@@ -1350,32 +1356,44 @@ describe("process-wide protected-operation admission bound", () => {
           { evaluate: async () => allow },
           () => true
         );
-        executors.push(executor);
-        const handler = async () => {
-          startedCount += 1;
-          if (startedCount === 256) allStarted();
-          await gate;
-          return "complete";
-        };
         const operation = executor.register({
           id: `records.process-wide-limit-${executorIndex}`,
           action: "record.write",
           resource: "record:process-wide",
           validateInput: (value: unknown): value is undefined => value === undefined,
-          handler
+          handler: async (_value, context) => {
+            startedCount += 1;
+            if (startedCount === 256) allStarted();
+            if (executorIndex === 0 && startedCount === 1) {
+              void context.runChild(async () => {
+                childStarted();
+                await childGate;
+              });
+              parentSettled();
+              return "parent-settled-before-child";
+            }
+            await handlerGate;
+            return "complete";
+          }
         });
 
         for (let operationIndex = 0; operationIndex < 64; operationIndex += 1) {
-          pending.push(executor.execute(
+          const execution = executor.execute(
             operation,
             { actorId: `process-wide-${executorIndex}-${operationIndex}` },
             undefined
-          ));
+          );
+          if (executorIndex === 0 && operationIndex === 0) {
+            void execution.then(() => { firstExecutionCompleted = true; });
+          }
+          pending.push(execution);
         }
       }
 
-      await allStarted;
+      await Promise.all([allStarted, childIsStarted, parentHasSettled]);
+      await Promise.resolve();
       expect(startedCount).toBe(256);
+      expect(firstExecutionCompleted).toBe(false);
 
       const overflowExecutor = new ProtectedOperationExecutor(
         { evaluate: async () => allow },
@@ -1399,10 +1417,12 @@ describe("process-wide protected-operation admission bound", () => {
       expect(overflowHandler).not.toHaveBeenCalled();
       expect(startedCount).toBe(256);
 
-      release();
+      releaseChild();
+      releaseHandlers();
       const results = await Promise.all(pending);
       expect(results).toHaveLength(256);
       expect(results.every((result) => result.status === "executed")).toBe(true);
+      expect(firstExecutionCompleted).toBe(true);
 
       const retry = await overflowExecutor.execute(
         overflowOperation,
@@ -1413,9 +1433,10 @@ describe("process-wide protected-operation admission bound", () => {
       expect(overflowHandler).toHaveBeenCalledTimes(1);
       expect(startedCount).toBe(256);
     } finally {
-      // Always release blocked handlers so a failed assertion cannot leak work
-      // into later tests.
-      release();
+      // Always release blocked handlers and child work so a failed assertion
+      // cannot leak reservations or affect later tests.
+      releaseChild();
+      releaseHandlers();
       await Promise.allSettled(pending);
     }
   });
