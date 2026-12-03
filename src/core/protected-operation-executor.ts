@@ -310,7 +310,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         handlerPromise = Promise.resolve(registration.handler(input, Object.freeze({
           operationId,
           signal: operationController.signal,
-          runChildActivity: <T>(activity: () => T | Promise<T>) =>
+          runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
             this.runChildActivity(operationId, operationController.signal, activity)
         })));
       } catch (error) {
