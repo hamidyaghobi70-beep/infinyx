@@ -20,6 +20,7 @@ export type {
   MemoryScope
 } from "./guarded-memory-port.js";
 export { InMemoryMemoryStore } from "./in-memory-memory-store.js";
+export { SQLiteVersionedMemoryStore } from "./sqlite-memory-store.js";
 export { MemoryAccessError } from "./memory-error.js";
 export type { MemoryErrorCode } from "./memory-error.js";
 export { ModuleRegistry } from "./module-registry.js";
@@ -33,6 +34,10 @@ export type {
   EventHandler,
   MemoryAddress,
   MemoryPort,
+  VersionedMemoryPort,
+  VersionedMemoryRead,
+  VersionedMemoryWriteResult,
+  VersionedMemoryDeleteResult,
   ModuleContext,
   ModuleLifecycleState,
   PolicyDecision,
