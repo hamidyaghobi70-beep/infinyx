@@ -111,7 +111,7 @@ describe("ProcessIsolatedPolicyEngine real child shutdown", () => {
       await observer.reached;
       const stop = engine.stop();
       await waitForEvent(closeHeld, 2_000);
-      await expect(stop).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+      await expect(stop).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
       await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
 
       expect(killSignals).toContain("SIGKILL");
@@ -120,14 +120,14 @@ describe("ProcessIsolatedPolicyEngine real child shutdown", () => {
       expect(cleanupCalls).toBe(0);
 
       await expect(engine.stop()).rejects.toMatchObject({
-        code: "POLICY_DELEGATE_SHUTDOWN_FAILED"
+        code: "POLICY_SHUTDOWN_FAILED"
       });
       expect(cleanupCalls).toBe(0);
 
       releaseClose();
       expect(runtime.activeExecutionCount).toBe(0);
       await expect(engine.stop()).rejects.toMatchObject({
-        code: "POLICY_DELEGATE_SHUTDOWN_FAILED"
+        code: "POLICY_SHUTDOWN_FAILED"
       });
       expect(engine.state).toBe("stopping");
       expect(cleanupCalls).toBe(0);
