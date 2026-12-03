@@ -13,6 +13,8 @@ export interface ServerRuntimeOptions {
   readonly port: number;
   readonly environment: string;
   readonly drainTimeoutMs?: number;
+  /** Host-owned resources (for example a database pool) close after CoreEngine.stop(). */
+  readonly afterCoreStop?: () => Promise<void>;
 }
 
 export interface ServerRuntime {
@@ -99,6 +101,13 @@ class ShutdownController {
     } catch (error) {
       this.finalExitCode = 1;
       this.options.logger.error({ err: error }, "Core Engine shutdown failed");
+    }
+
+    try {
+      await this.options.afterCoreStop?.();
+    } catch (error) {
+      this.finalExitCode = 1;
+      this.options.logger.error({ err: error }, "Host resource shutdown failed");
     }
 
     await this.exitOnce();
