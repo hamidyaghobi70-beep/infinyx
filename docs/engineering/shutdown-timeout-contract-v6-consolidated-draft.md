@@ -7,7 +7,7 @@
 **Document identity:** Consolidated shutdown contract draft; this is not a v7/v8 architecture release  
 **Source clarification:** No authoritative document named “Shutdown Timeout Contract v6.2” was created or designed. No text in this draft is represented as previously approved v6.2 wording.  
 **Purpose:** One consolidated, reviewable specification based on the v6 architecture baseline, INFINYX-ENG-002, the existing R0.1.0 resilience architecture, and observed Core Engine v1 code/tests.  
-**Implementation status:** ENG-002-scoped source and unit-test changes are present on PR #17. Exact-head GitHub Actions run `47154188458` on current PR head `bcad220ce49bfcdbfcaa0b95722b71710eeb2734` succeeded on Ubuntu, Windows, and macOS: dependency installation, typecheck, build, unit/API tests, runtime smoke tests, process lifecycle tests, and dependency security audit all passed. This is test-execution evidence, not full acceptance: 12 matrix cases remain NOT PROVEN and independent Haniyeh audit remains pending. This draft remains unapproved and authorizes no runtime activation, merge, release, tag, publication, or deployment.
+**Implementation status:** ENG-002-scoped source and unit-test changes are present on PR #17. Exact-head GitHub Actions run `47159140026` on PR head `36186056cf52505e40f557e8fa4c27706aa8db0a` succeeded on Ubuntu, Windows, and macOS: dependency installation, typecheck, build, unit/API tests, private-alpha runtime smoke tests, process lifecycle tests, and dependency security audit all passed. This is test-execution evidence, not full acceptance: 46 of 57 matrix cases have execution-verified test evidence; 11 remain NOT PROVEN and independent Haniyeh audit remains pending. This draft remains unapproved and authorizes no runtime activation, merge, release, tag, publication, or deployment.
 
 ---
 
@@ -308,63 +308,63 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 
 | ENG-002 | Acceptance objective | PR #17 source/test evidence | Disposition |
 |---:|---|---|---|
-| 01 | Distinct invocation IDs for repeated calls to one definition | UUID generated at admission; `test/core/protected-operation-executor.test.ts` — `creates a distinct UUID for each handler invocation, not the registration ID` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 01 | Distinct invocation IDs for repeated calls to one definition | UUID generated at admission; `test/core/protected-operation-executor.test.ts` — `creates a distinct UUID for each handler invocation, not the registration ID` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 02 | Stable invocation ID across cancellation/settlement/correlation | Handler context receives UUID; lifecycle-event and durable Audit Intent/Outcome/reconciliation correlation are not implemented in this PR | NOT PROVEN — audit/event correlation absent |
-| 03 | Shutdown cancellation reaches a blocked admitted handler | Executor `beginShutdown()` aborts active invocation controllers; `test/core/core-engine.test.ts` — `waits for an admitted handler to settle before module cleanup` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 04 | Stop remains pending and cleanup blocked while handler is unsettled | Executor drain barrier gates cleanup; same handler-drain test | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 05 | Cooperative handler settles before cleanup | Handler-drain test releases handler after shutdown signal and checks cleanup ordering | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 06 | Non-cooperative handler times out; cleanup remains blocked | Monotonic drain timeout and `PROTECTED_OPERATION_DRAIN_TIMEOUT`; `uses a bounded drain observation and later observes late handler settlement without replay` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 07 | Late settlement is tracked once; no handler replay | Retained invocation promise/map; late-settlement observation test | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 08 | Late Allow cannot cross closed admission | `waits for the underlying policy delegate after its wrapper has returned Deny` asserts the handler call count remains zero after late Allow | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 09 | Concurrent stop callers share one promise | Shared `stopPromise`; handler-drain test asserts Promise identity | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 10 | Every concurrent active handler is drained | `drains every concurrently admitted handler before cleanup` holds two handlers independently and asserts cleanup waits for both | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 11 | Handler rejection is recorded; safe cleanup may continue | Handler returns `{status: failed}`; error-classification test distinguishes it from `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 12 | Drain timeout does not trigger automatic replay/re-initiation | Observation-only later stop; late handler test asserts handler called once | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 13 | Handler cancellation begins without waiting for delegate shutdown | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` asserts handler signal is aborted before delegate shutdown executes | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 14 | Wrapper cancellation is not treated as underlying evaluator termination | `activeDelegates` retains underlying evaluation; policy unit test `does not treat wrapper cancellation as delegate settlement` and CoreEngine policy-drain test | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 15 | Zero-module fast path still drains active work | Zero-module path no longer bypasses drain; `drains the zero-module path instead of reporting premature success` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 16 | Policy shutdown failure/timeout blocks cleanup | Policy-wrapper initiation failure, delegate shutdown failure, and delegate-drain timeout have separate error codes and regression tests | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 17 | Registry removal occurs only after settlement and terminal bookkeeping | Executor exposes an active-invocation count, and map deletion follows settlement; current tests do not directly assert count transitions or terminal bookkeeping | NOT PROVEN — direct lifecycle assertion absent |
-| 18 | Handler drain timeout rejects with exact stable code | Handler timeout test asserts `PROTECTED_OPERATION_DRAIN_TIMEOUT` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 19 | Policy drain timeout and policy shutdown failure use distinct exact codes | Integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` separately | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 20 | Later observation after late settlement does not invoke handler again | Late-settlement observation test asserts handler call count remains one | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 21 | Handler failure is distinct from module cleanup failure | Error-classification test checks handler `{status: failed}` versus CoreError `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 22 | Timed-out stop can be observed later without stale rejected promise or reopened admission | Timeout observation test asserts lifecycle remains `stopping`, new admission is denied, and later stop returns a distinct observation Promise | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 23 | Handler and policy paths share one absolute monotonic deadline | `uses one shared monotonic budget for concurrent handler and policy-delegate drains` keeps both paths pending against one 10 ms barrier | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 24 | Wall-clock changes do not affect deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` changes wall time while the monotonic drain remains pending | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 03 | Shutdown cancellation reaches a blocked admitted handler | Executor `beginShutdown()` aborts active invocation controllers; `test/core/core-engine.test.ts` — `waits for an admitted handler to settle before module cleanup` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 04 | Stop remains pending and cleanup blocked while handler is unsettled | Executor drain barrier gates cleanup; same handler-drain test | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 05 | Cooperative handler settles before cleanup | Handler-drain test releases handler after shutdown signal and checks cleanup ordering | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 06 | Non-cooperative handler times out; cleanup remains blocked | Monotonic drain timeout and `PROTECTED_OPERATION_DRAIN_TIMEOUT`; `uses a bounded drain observation and later observes late handler settlement without replay` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 07 | Late settlement is tracked once; no handler replay | Retained invocation promise/map; late-settlement observation test | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 08 | Late Allow cannot cross closed admission | `waits for the underlying policy delegate after its wrapper has returned Deny` asserts the handler call count remains zero after late Allow | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 09 | Concurrent stop callers share one promise | Shared `stopPromise`; handler-drain test asserts Promise identity | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 10 | Every concurrent active handler is drained | `drains every concurrently admitted handler before cleanup` holds two handlers independently and asserts cleanup waits for both | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 11 | Handler rejection is recorded; safe cleanup may continue | Handler returns `{status: failed}`; error-classification test distinguishes it from `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 12 | Drain timeout does not trigger automatic replay/re-initiation | Observation-only later stop; late handler test asserts handler called once | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 13 | Handler cancellation begins without waiting for delegate shutdown | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` asserts handler signal is aborted before delegate shutdown executes | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 14 | Wrapper cancellation is not treated as underlying evaluator termination | `activeDelegates` retains underlying evaluation; policy unit test `does not treat wrapper cancellation as delegate settlement` and CoreEngine policy-drain test | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 15 | Zero-module fast path still drains active work | Zero-module path no longer bypasses drain; `drains the zero-module path instead of reporting premature success` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 16 | Policy shutdown failure/timeout blocks cleanup | Policy-wrapper initiation failure, delegate shutdown failure, and delegate-drain timeout have separate error codes and regression tests | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 17 | Registry removal occurs only after settlement and terminal bookkeeping | New concurrent-invocation regression asserts active count 0→2→1→0 while each handler is held pending and after its execution result settles | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 18 | Handler drain timeout rejects with exact stable code | Handler timeout test asserts `PROTECTED_OPERATION_DRAIN_TIMEOUT` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 19 | Policy drain timeout and policy shutdown failure use distinct exact codes | Integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` separately | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 20 | Later observation after late settlement does not invoke handler again | Late-settlement observation test asserts handler call count remains one | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 21 | Handler failure is distinct from module cleanup failure | Error-classification test checks handler `{status: failed}` versus CoreError `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 22 | Timed-out stop can be observed later without stale rejected promise or reopened admission | Timeout observation test asserts lifecycle remains `stopping`, new admission is denied, and later stop returns a distinct observation Promise | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 23 | Handler and policy paths share one absolute monotonic deadline | `uses one shared monotonic budget for concurrent handler and policy-delegate drains` keeps both paths pending against one 10 ms barrier | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 24 | Wall-clock changes do not affect deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` changes wall time while the monotonic drain remains pending | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 25 | Simultaneous blockers use precedence and retain all blocker details | Recovery blockers are retained internally and a primary error is selected by precedence; no immutable aggregate exposing every simultaneous blocker is implemented | NOT PROVEN — blocker detail aggregation absent |
-| 26 | Delegate shutdown rejection plus active handlers blocks cleanup and preserves records | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` keeps a handler active while delegate shutdown fails and cleanup remains blocked | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 27 | Delegate failure creates sticky RECOVERY_REQUIRED; no re-initiation | Sticky recovery list; `keeps policy delegate shutdown failure sticky and never re-initiates it` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 28 | Synchronous failure in either initiation path does not prevent the other path being attempted | `attempts policy shutdown after synchronous executor initiation failure and makes recovery sticky` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 29 | Executor initiation failure has exact code and sticky recovery gate | Same executor-initiation failure test asserts `PROTECTED_OPERATION_SHUTDOWN_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 30 | Partial executor side effects retain all records and keep admission closed | Partial-initiation test calls the real executor shutdown (closing admission and aborting active handler), then throws; retained handler is settled later while sticky recovery continues to block cleanup | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 31 | Later stop after partial initiation failure does not retry initiation | Executor-initiation failure test asserts one call after repeated stop | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 26 | Delegate shutdown rejection plus active handlers blocks cleanup and preserves records | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` keeps a handler active while delegate shutdown fails and cleanup remains blocked | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 27 | Delegate failure creates sticky RECOVERY_REQUIRED; no re-initiation | Sticky recovery list; `keeps policy delegate shutdown failure sticky and never re-initiates it` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 28 | Synchronous failure in either initiation path does not prevent the other path being attempted | `attempts policy shutdown after synchronous executor initiation failure and makes recovery sticky` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 29 | Executor initiation failure has exact code and sticky recovery gate | Same executor-initiation failure test asserts `PROTECTED_OPERATION_SHUTDOWN_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 30 | Partial executor side effects retain all records and keep admission closed | Partial-initiation test calls the real executor shutdown (closing admission and aborting active handler), then throws; retained handler is settled later while sticky recovery continues to block cleanup | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 31 | Later stop after partial initiation failure does not retry initiation | Executor-initiation failure test asserts one call after repeated stop | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 32 | Omitted deadline selects provisional default and reports source | 30,000 ms default implemented; effective-source diagnostics are not implemented | NOT PROVEN — diagnostics absent |
-| 33 | Minimum 1 ms override is accepted | Deadline config boundary test covers 1 | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 34 | Maximum 2,147,483,647 ms override is accepted without overflow | Deadline config boundary test covers maximum | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 35 | Interior override is preserved and reported unchanged | Constructor derives and retains the effective drain duration; no diagnostic reporting or dedicated interior-value preservation test is present | NOT PROVEN — reporting/test absent |
-| 36 | Zero is rejected before running | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 37 | Negative value is rejected before running | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 38 | Fractional value is rejected without coercion | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 39 | NaN is rejected | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 40 | Positive/negative Infinity are rejected | Invalid-config table test covers both infinities | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 41 | Explicit null is rejected, not treated as omission | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 42 | Below/above range values are rejected | Invalid-config table test covers both range violations | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 43 | Non-number values are rejected without coercion | Invalid-config table test covers string input | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 44 | Omission differs from explicitly invalid value | Test covers absent property default and own `undefined` rejection | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 45 | Invalid config returns exact code and keeps admission closed | Constructor throws exact code before an engine can enter running; no post-construction admission assertion possible | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 33 | Minimum 1 ms override is accepted | Deadline config boundary test covers 1 | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 34 | Maximum 2,147,483,647 ms override is accepted without overflow | Deadline config boundary test covers maximum | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 35 | Interior override is preserved and reported unchanged | New regression verifies an interior 137 ms override is retained without coercion; diagnostic reporting remains absent | NOT PROVEN — preservation test executed; reporting absent |
+| 36 | Zero is rejected before running | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 37 | Negative value is rejected before running | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 38 | Fractional value is rejected without coercion | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 39 | NaN is rejected | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 40 | Positive/negative Infinity are rejected | Invalid-config table test covers both infinities | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 41 | Explicit null is rejected, not treated as omission | Invalid-config table test asserts stable config code | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 42 | Below/above range values are rejected | Invalid-config table test covers both range violations | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 43 | Non-number values are rejected without coercion | Invalid-config table test covers string input | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 44 | Omission differs from explicitly invalid value | Test covers absent property default and own `undefined` rejection | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 45 | Invalid config returns exact code and keeps admission closed | Constructor throws exact code before an engine can enter running; no post-construction admission assertion possible | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 46 | Effective duration and source appear in sanitized diagnostics | No shutdown diagnostics surface/source fields implemented | NOT PROVEN — diagnostics absent |
-| 47 | Runtime reconfiguration cannot mutate an active deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` mutates the caller-owned config after running begins and verifies the captured deadline remains active | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
-| 48 | Own property set to undefined is invalid; absent property uses default | Configuration test distinguishes absent object from own undefined property | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 47 | Runtime reconfiguration cannot mutate an active deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` mutates the caller-owned config after running begins and verifies the captured deadline remains active | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
+| 48 | Own property set to undefined is invalid; absent property uses default | Configuration test distinguishes absent object from own undefined property | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 49 | Child registration-before-start, retained settlement, capability mediation, ambient-API limitation | Handler and policy-evaluator child-activity registries track child settlement and cooperative cancellation; complete Runtime-owned resource capability mediation and ambient-API containment are not implemented | NOT PROVEN — capability mediation/containment incomplete |
-| 50 | Delayed timer callback cannot bypass final monotonic deadline check | Final `performance.now() >= deadline` check exists; `blocks cleanup when the final monotonic check reaches the deadline exactly` asserts cleanup is blocked at equality | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 50 | Delayed timer callback cannot bypass final monotonic deadline check | Final `performance.now() >= deadline` check exists; `blocks cleanup when the final monotonic check reaches the deadline exactly` asserts cleanup is blocked at equality | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 51 | Competing cancellation sources preserve primary and later provenance | Policy evaluation records the first stop reason and AbortController preserves its first abort reason; subsequent competing causes are not separately recorded | NOT PROVEN — provenance incomplete |
-| 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Partial-initiation test simulates side effects before throw, then asserts sticky error and no cleanup/re-initiation after handler settlement | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Partial-initiation test simulates side effects before throw, then asserts sticky error and no cleanup/re-initiation after handler settlement | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 | 53 | Diagnostics allowlist, redaction, immutability, and access boundary | No diagnostics API/authorization boundary implemented | NOT PROVEN — implementation absent |
 | 54 | Deep immutability and no reference escape for diagnostic snapshots | Policy-request snapshots are separate; no shutdown diagnostics snapshot exists | NOT PROVEN — implementation absent |
 | 55 | Diagnostics authorization is deny-by-default | No diagnostics authorization endpoint or policy | NOT PROVEN — implementation absent |
 | 56 | Least-privilege role matrix and revocation boundary | No diagnostics role/scope enforcement implemented | NOT PROVEN — implementation absent |
-| 57 | Exact policy drain, policy-wrapper, and delegate-shutdown error spellings remain distinct | CoreError union adds exact literals; integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47154188458) |
+| 57 | Exact policy drain, policy-wrapper, and delegate-shutdown error spellings remain distinct | CoreError union adds exact literals; integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT`, `POLICY_SHUTDOWN_FAILED`, and `POLICY_DELEGATE_SHUTDOWN_FAILED` | TEST ADDED — EXECUTION VERIFIED (CI 47159140026) |
 
 ### 13.0 Traceability interpretation
 
@@ -492,7 +492,7 @@ Source blobs:
 - `src/core/protected-operation-executor.ts` — `fba536c97d88fdd43d91f1cea336b31205e0157e`
 
 Test blobs:
-- `test/core/core-engine.test.ts` — `cf730cfa483bdae44ce9637037806a3bc623024f`
+- `test/core/core-engine.test.ts` — `63eccefdc2e48755b468752bca63d62f76bdd949`
 - `test/core/core-engine-policy-runtime.test.ts` — `25b55ac879365991209298a6705270fea3cfb74a`
 - `test/core/fail-closed-policy-engine.test.ts` — `2382c62381d95d421e53352fc544f169f0abb03f`
 - `test/core/protected-operation-executor.test.ts` — `195b0c15b0cd6b7faea17bb846049e41664771ab`
@@ -506,10 +506,10 @@ Test blobs:
 
 A targeted read of the current PR head confirms several distinctions that must remain explicit in the acceptance matrix:
 
-- Case 17 is a missing direct assertion, not a missing registry: `ProtectedOperationExecutor` exposes `activeInvocationCount`, and its invocation map is deleted in the handler settlement path. The current CoreEngine tests do not assert the count transition or terminal bookkeeping directly.
+- Case 17 now has an execution-verified concurrent-invocation regression: active count transitions 0→2→1→0 as two held handlers settle. This verifies the externally exposed count lifecycle and settlement-linked removal.
 - Case 25 has internal blocker retention and deterministic primary-error precedence, but no immutable aggregate that exposes every simultaneous blocker.
-- Case 35 has constructor-side effective-duration derivation/capture; the missing evidence is dedicated interior-value preservation testing and diagnostics reporting.
+- Case 35 now has an execution-verified assertion that an interior 137 ms value is retained without coercion. Diagnostic reporting remains absent, so the complete criterion remains NOT PROVEN.
 - Case 51 preserves the first cancellation reason; it does not retain a provenance history for later competing cancellation sources.
 - Case 49 has Handler and Policy child-activity registries. This does not establish a general capability broker, resource mediation, or ambient-API containment.
 
-These are source-inspection findings only. They do not change any NOT PROVEN disposition and are not substitutes for execution evidence or independent audit.
+These findings combine source inspection with the explicitly identified regression evidence above. Case 17 is now execution-verified; case 35 remains NOT PROVEN because diagnostic reporting is still absent. The other open cases remain NOT PROVEN and none of this substitutes for independent audit.
