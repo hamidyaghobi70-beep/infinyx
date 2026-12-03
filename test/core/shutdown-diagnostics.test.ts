@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vitest";
+import { CoreEngine } from "../../src/core/core-engine.js";
+import type { DiagnosticsAuthorizationPort } from "../../src/core/shutdown-diagnostics.js";
+
+describe("ENG-002 sanitized shutdown diagnostics", () => {
+  it("denies diagnostics when no host authorization service is configured", async () => {
+    const engine = new CoreEngine({ diagnosticsScope: "runtime-a" });
+    await expect(engine.readShutdownDiagnostics("operator-1", "runtime-a"))
+      .resolves.toEqual({ status: "denied" });
+  });
+
+  it("authorizes a scoped read and returns only a deeply immutable allowlisted snapshot", async () => {
+    const authorize = vi.fn(async () => ({
+      role: "runtime_operator" as const,
+      runtimeScope: "runtime-a",
+      fields: [
+        "lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs",
+        "deadlineSource", "observedAt", "cause"
+      ] as const,
+      expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+    }));
+    const authorizer: DiagnosticsAuthorizationPort = { authorize };
+    const engine = new CoreEngine({
+      protectedOperationShutdown: { drainDeadlineMs: 137 },
+      diagnosticsAuthorizer: authorizer,
+      diagnosticsScope: "runtime-a"
+    });
+
+    const result = await engine.readShutdownDiagnostics("opaque-principal", "runtime-a");
+    expect(result.status).toBe("granted");
+    if (result.status !== "granted") return;
+    expect(authorize).toHaveBeenCalledWith(expect.objectContaining({
+      principalId: "opaque-principal",
+      runtimeScope: "runtime-a",
+      capability: "diagnostics:read"
+    }));
+    expect(result.snapshot).toMatchObject({
+      lifecycleState: "created",
+      blockerCodes: [],
+      effectiveDrainDeadlineMs: 137,
+      deadlineSource: "explicit"
+    });
+    expect(Object.keys(result.snapshot).sort()).toEqual([
+      "blockerCodes", "deadlineSource", "effectiveDrainDeadlineMs", "lifecycleState", "observedAt"
+    ]);
+    expect(Object.isFrozen(result.snapshot)).toBe(true);
+    expect(Object.isFrozen(result.snapshot.blockerCodes)).toBe(true);
+    expect(Reflect.set(result.snapshot as object, "lifecycleState", "running")).toBe(false);
+  });
+
+  it("fails closed for scope mismatch, stale grants, and authorization-service errors", async () => {
+    const stale: DiagnosticsAuthorizationPort = {
+      authorize: async () => ({
+        role: "security_quality_reviewer",
+        runtimeScope: "runtime-a",
+        fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"],
+        expiresAtMonotonic: 0
+      })
+    };
+    const staleEngine = new CoreEngine({
+      diagnosticsAuthorizer: stale,
+      diagnosticsScope: "runtime-a"
+    });
+    expect(await staleEngine.readShutdownDiagnostics("reviewer", "runtime-a"))
+      .toEqual({ status: "denied" });
+    expect(await staleEngine.readShutdownDiagnostics("reviewer", "runtime-b"))
+      .toEqual({ status: "denied" });
+
+    const broken: DiagnosticsAuthorizationPort = {
+      authorize: async () => { throw new Error("sensitive authorization backend detail"); }
+    };
+    const brokenEngine = new CoreEngine({
+      diagnosticsAuthorizer: broken,
+      diagnosticsScope: "runtime-a"
+    });
+    expect(await brokenEngine.readShutdownDiagnostics("reviewer", "runtime-a"))
+      .toEqual({ status: "denied" });
+  });
+
+  it("marks the omitted provisional deadline as default", async () => {
+    const engine = new CoreEngine({
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async () => ({
+          role: "security_quality_reviewer",
+          runtimeScope: "runtime-a",
+          fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"],
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    const result = await engine.readShutdownDiagnostics("reviewer", "runtime-a");
+    expect(result.status).toBe("granted");
+    if (result.status === "granted") {
+      expect(result.snapshot.effectiveDrainDeadlineMs).toBe(30_000);
+      expect(result.snapshot.deadlineSource).toBe("default");
+    }
+  });
+});
