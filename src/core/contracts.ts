@@ -59,6 +59,47 @@ export interface MemoryPort {
   delete(address: MemoryAddress): Promise<void>;
 }
 
+/**
+ * A versioned read distinguishes a missing entry from a stored null value.
+ * Versions are monotonically increasing per address and are retained after deletion.
+ */
+export type VersionedMemoryRead =
+  | { readonly exists: true; readonly value: unknown; readonly version: number }
+  | { readonly exists: false; readonly version: number };
+
+/** Result of an atomic compare-and-set write. A conflict never mutates the entry. */
+export type VersionedMemoryWriteResult =
+  | { readonly status: "written"; readonly version: number }
+  | { readonly status: "conflict"; readonly currentVersion: number };
+
+/**
+ * Opt-in extension for stores that can prevent lost updates.
+ *
+ * Contract:
+ * - A never-seen address has version 0.
+ * - readVersioned returns value/existence and version from one atomic snapshot.
+ * - writeIf compares expectedVersion and writes the new value as one atomic action.
+ * - A successful write increments the address version exactly once.
+ * - A successful delete of an existing value increments the version exactly once;
+ *   the revision is retained as a tombstone so a stale writer cannot recreate it.
+ * - Deleting a missing value is a no-op and does not change its version.
+ * - A conflict returns the current version and has no storage side effect.
+ * - Versions are non-negative safe integers; implementations must fail rather than
+ *   wrap or reuse a version if the next increment would exceed Number.MAX_SAFE_INTEGER.
+ *
+ * This is a contract only. Core Engine v1 does not yet provide a guarded implementation
+ * or persistent adapter for this capability. Callers must not emulate writeIf with
+ * separate read() and write() calls.
+ */
+export interface VersionedMemoryPort extends MemoryPort {
+  readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead>;
+  writeIf(
+    address: MemoryAddress,
+    value: unknown,
+    expectedVersion: number
+  ): Promise<VersionedMemoryWriteResult>;
+}
+
 export interface PolicyContext {
   readonly attributes?: Readonly<Record<string, unknown>>;
 }
