@@ -111,7 +111,7 @@ export class KeycloakAccessTokenVerifier {
          claims.iat > now + CLOCK_TOLERANCE_SECONDS)) throw new Error("Invalid token issued-at time.");
 
     const jwk = await this.findSigningKey(header.kid);
-    const key = createPublicKey({ key: jwk as Parameters<typeof createPublicKey>[0] extends {key: infer K} ? K : never, format: "jwk" });
+    const key = createPublicKey({ key: jwk as JsonWebKey, format: "jwk" });
     const valid = verifySignature(
       "RSA-SHA256",
       Buffer.from(`${parts[0]}.${parts[1]}`, "ascii"),
