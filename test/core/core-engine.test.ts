@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 
@@ -791,6 +792,26 @@ describe("ENG-002 drain deadline configuration", () => {
     });
     await expect(engine.stop()).resolves.toBeUndefined();
     expect(engine.state).toBe("stopped");
+  });
+
+
+  it("blocks cleanup when the final monotonic check reaches the deadline exactly", async () => {
+    const engine = new CoreEngine({ protectedOperationShutdown: { drainDeadlineMs: 10 } });
+    let cleanupCalls = 0;
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    await engine.initialize();
+    await engine.start();
+
+    const clock = vi.spyOn(performance, "now");
+    clock.mockReturnValueOnce(100).mockReturnValueOnce(100).mockReturnValueOnce(110);
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+    });
+    expect(cleanupCalls).toBe(0);
+    clock.mockRestore();
+
+    await engine.stop();
+    expect(cleanupCalls).toBe(1);
   });
 
   it("uses the default when the drainDeadlineMs property is absent", async () => {
