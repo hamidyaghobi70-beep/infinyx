@@ -130,6 +130,65 @@ describe("Keycloak access token verifier", () => {
       .rejects.toThrow(/Duplicate JSON object key/);
   });
 
+  it("refreshes JWKS once when a token references a rotated signing key", async () => {
+    const fixture = createFixture();
+    let jwksRequests = 0;
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        return new Response(JSON.stringify({ keys: [] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    const token = fixture.rawToken(
+      JSON.stringify({ alg: "RS256", typ: "JWT", kid: "rotated-signing-key" }),
+      JSON.stringify({
+        iss: issuer,
+        sub: "user-123",
+        aud: audience,
+        exp: Math.floor(Date.now() / 1000) + 60
+      })
+    );
+
+    await expect(verifier.verify(token)).rejects.toThrow(/Signing key not found/);
+    expect(jwksRequests).toBe(2);
+  });
+
+  it("rejects OIDC discovery metadata whose issuer does not exactly match configuration", async () => {
+    const fixture = createFixture();
+    const fetcher = (async () => new Response(JSON.stringify({
+      issuer: "https://attacker.example.test/realms/infinyx",
+      jwks_uri: `${issuer}/protocol/openid-connect/certs`
+    }), { status: 200 })) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/discovery issuer mismatch/);
+  });
+
+  it("rejects non-HTTPS JWKS endpoints before fetching keys", async () => {
+    const fixture = createFixture();
+    const requested: string[] = [];
+    const fetcher = (async (input: string | URL | Request) => {
+      requested.push(String(input));
+      return new Response(JSON.stringify({
+        issuer,
+        jwks_uri: "http://identity.example.test/keys"
+      }), { status: 200 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/HTTPS/);
+    expect(requested).toEqual([`${issuer}/.well-known/openid-configuration`]);
+  });
+
   it("rejects malformed audience arrays", async () => {
     const fixture = createFixture();
     const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fixture.fetcher);
