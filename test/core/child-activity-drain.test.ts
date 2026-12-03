@@ -71,4 +71,49 @@ describe("ENG-002 registered child activity drain", () => {
     await expect(childAdmission).rejects.toThrow("Child activity admission is closed.");
     expect(childCalls).toBe(0);
   });
+  it("includes policy-evaluator child activity in the shared shutdown drain", async () => {
+    let releaseChild!: () => void;
+    let childStarted!: () => void;
+    let cleanupCalls = 0;
+    const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
+    const childStart = new Promise<void>((resolve) => { childStarted = resolve; });
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async (_request, options) => {
+          void options?.runChildActivity(async () => {
+            childStarted();
+            await childGate;
+          });
+          await childStart;
+          return { effect: "allow", reason: "approved" };
+        }
+      }
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    await engine.initialize();
+    await engine.start();
+
+    const evaluation = engine.policy.evaluate({
+      actorId: "test",
+      action: "record.read",
+      resource: "record:1"
+    });
+    await childStart;
+    await expect(evaluation).resolves.toMatchObject({ effect: "allow" });
+
+    let stopSettled = false;
+    const stopping = engine.stop().then(
+      () => { stopSettled = true; },
+      () => { stopSettled = true; }
+    );
+    await Promise.resolve();
+    expect(stopSettled).toBe(false);
+    expect(cleanupCalls).toBe(0);
+
+    releaseChild();
+    await stopping;
+    expect(cleanupCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+  });
+
 });

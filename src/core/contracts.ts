@@ -163,7 +163,7 @@ export interface ProtectedOperationContext {
    * Register asynchronous dependent work before it starts. Core retains an
    * independent settlement record until the activity and bookkeeping complete.
    */
-  readonly runChildActivity: <T>(activity: () => T | Promise<T>) => Promise<T>;
+  readonly runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;
 }
 
 export interface ProtectedOperationDefinition<TInput, TOutput> {

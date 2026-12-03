@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import type {
   PolicyCancellationCause,
@@ -131,11 +132,42 @@ export class FailClosedPolicyEngine implements PolicyEngine {
   private shuttingDown = false;
   private readonly activeStops = new Set<(reason: PolicyStopReason) => void>();
   private readonly activeDelegates = new Set<Promise<unknown>>();
+  private readonly activeEvaluationIds = new Set<string>();
+  private readonly activeChildActivities = new Map<string, { readonly settled: Promise<void> }>();
   private shutdownPromise: Promise<void> | undefined;
   private shutdownSettled = false;
 
   get shutdownPending(): boolean { return this.shutdownPromise !== undefined && !this.shutdownSettled; }
   get pendingDelegateCount(): number { return this.activeDelegates.size; }
+  get pendingChildActivityCount(): number { return this.activeChildActivities.size; }
+
+  private runChildActivity<T>(
+    evaluationId: string,
+    signal: AbortSignal,
+    activity: (signal: AbortSignal) => T | Promise<T>
+  ): Promise<T> {
+    if (this.shuttingDown || signal.aborted || !this.activeEvaluationIds.has(evaluationId)) {
+      return Promise.reject(new Error("Policy child activity admission is closed."));
+    }
+    if (typeof activity !== "function") {
+      return Promise.reject(new TypeError("Policy child activity must be a function."));
+    }
+    const childActivityId = randomUUID();
+    let resolveSettled!: () => void;
+    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+    this.activeChildActivities.set(childActivityId, { settled });
+    const result = Promise.resolve().then(() => {
+      if (this.shuttingDown || signal.aborted) {
+        throw new Error("Policy child activity was cancelled before it started.");
+      }
+      return activity(signal);
+    });
+    void result.then(
+      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); },
+      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); }
+    );
+    return result;
+  }
 
   constructor(
     private readonly delegate: PolicyEngine,
@@ -194,6 +226,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     };
 
     this.activeStops.add(stop);
+    const evaluationId = randomUUID();
+    this.activeEvaluationIds.add(evaluationId);
 
     if (options?.signal) {
       callerAbort = () => stop(reasonFromSignal(options.signal!, "CALLER_CANCELLED"));
@@ -213,7 +247,9 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       const delegateOptions: PolicyEvaluationOptions = {
         signal: controller.signal,
         ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
-        ...(options?.deadlineAtMonotonic === undefined ? {} : { deadlineAtMonotonic: options.deadlineAtMonotonic })
+        ...(options?.deadlineAtMonotonic === undefined ? {} : { deadlineAtMonotonic: options.deadlineAtMonotonic }),
+        runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
+          this.runChildActivity(evaluationId, controller.signal, activity)
       };
       const evaluation = Promise.resolve()
         .then(() => {
@@ -231,7 +267,10 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       // underlying delegate until it actually settles.
       const trackedEvaluation = evaluation.then(() => undefined, () => undefined);
       this.activeDelegates.add(trackedEvaluation);
-      void trackedEvaluation.finally(() => this.activeDelegates.delete(trackedEvaluation));
+      void trackedEvaluation.finally(() => {
+        this.activeDelegates.delete(trackedEvaluation);
+        this.activeEvaluationIds.delete(evaluationId);
+      });
       const result = await Promise.race([evaluation, aborted]);
       if (stopReason !== undefined) return deny(cancellationMessage(stopReason));
       return result ?? deny("Policy evaluator returned an invalid decision; access denied.");
@@ -267,7 +306,8 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     const active = [...this.activeDelegates];
     this.shutdownPromise = Promise.all([
       delegateShutdown,
-      Promise.all(active)
+      Promise.all(active),
+      Promise.all([...this.activeChildActivities.values()].map((item) => item.settled))
     ]).then(() => {
       this.shutdownSettled = true;
     });

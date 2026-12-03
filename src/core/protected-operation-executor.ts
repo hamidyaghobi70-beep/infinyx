@@ -136,7 +136,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   private runChildActivity<T>(
     parentOperationId: string,
     parentSignal: AbortSignal,
-    activity: () => T | Promise<T>
+    activity: (signal: AbortSignal) => T | Promise<T>
   ): Promise<T> {
     if (this.closing || parentSignal.aborted || !this.activeInvocations.has(parentOperationId)) {
       return Promise.reject(new Error("Child activity admission is closed."));
@@ -155,7 +155,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       if (this.closing || parentSignal.aborted) {
         throw new Error("Child activity was cancelled before it started.");
       }
-      return activity();
+      return activity(parentSignal);
     });
     void result.then(
       () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); },
