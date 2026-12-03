@@ -15,7 +15,7 @@ import type {
   ProtectedOperationPort
 } from "./contracts.js";
 import { DefaultDenyPolicyEngine } from "./default-policy-engine.js";
-import { FailClosedPolicyEngine, PolicyDelegateShutdownError } from "./fail-closed-policy-engine.js";
+import { FailClosedPolicyEngine } from "./fail-closed-policy-engine.js";
 import { InMemoryEventBus } from "./event-bus.js";
 import { CoreError } from "./core-error.js";
 import { ModuleRegistry } from "./module-registry.js";
@@ -282,18 +282,14 @@ export class CoreEngine {
       policyShutdown = Promise.reject(error);
     }
     this.policyShutdownPromise = policyShutdown.catch((error: unknown) => {
-      const code = error instanceof PolicyDelegateShutdownError
-        ? "POLICY_DELEGATE_SHUTDOWN_FAILED"
-        : error instanceof CoreError && error.code === "POLICY_RUNTIME_UNRESOLVED"
-          ? "POLICY_RUNTIME_UNRESOLVED"
-          : "POLICY_SHUTDOWN_FAILED";
+      const code = error instanceof CoreError && error.code === "POLICY_RUNTIME_UNRESOLVED"
+        ? "POLICY_RUNTIME_UNRESOLVED"
+        : "POLICY_SHUTDOWN_FAILED";
       this.enterRecovery(new CoreError(
         code,
-        error instanceof PolicyDelegateShutdownError
-          ? "Policy delegate shutdown failed after initiation."
-          : code === "POLICY_RUNTIME_UNRESOLVED"
-            ? "Policy runtime shutdown remained unresolved after initiation."
-            : "Policy shutdown failed after initiation.",
+        code === "POLICY_RUNTIME_UNRESOLVED"
+          ? "Policy runtime shutdown remained unresolved after initiation."
+          : "Policy shutdown failed after initiation.",
         { cause: error }
       ));
       // Convert to a fulfilled observation promise; the sticky blocker is
@@ -306,7 +302,6 @@ export class CoreEngine {
   private primaryRecoveryError(): CoreError {
     const precedence: Partial<Record<CoreError["code"], number>> = {
       POLICY_SHUTDOWN_FAILED: 0,
-      POLICY_DELEGATE_SHUTDOWN_FAILED: 1,
       PROTECTED_OPERATION_SHUTDOWN_FAILED: 2,
       POLICY_EVALUATION_DRAIN_TIMEOUT: 3,
       PROTECTED_OPERATION_DRAIN_TIMEOUT: 4
