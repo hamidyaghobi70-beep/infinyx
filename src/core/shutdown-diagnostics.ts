@@ -19,6 +19,8 @@ export interface DiagnosticsAuthorizationRequest {
 }
 
 export interface DiagnosticsGrant {
+  /** Authenticated subject to which this grant is bound. */
+  readonly principalId: string;
   readonly role: DiagnosticsRole;
   readonly runtimeScope: string;
   readonly fields: readonly ShutdownDiagnosticField[];
@@ -190,19 +192,23 @@ export async function authorizeDiagnosticsRead(
     if (typeof grant !== "object" || grant === null || Array.isArray(grant)) return undefined;
     const prototype = Object.getPrototypeOf(grant);
     if (prototype !== Object.prototype && prototype !== null) return undefined;
+    const principalDescriptor = Object.getOwnPropertyDescriptor(grant, "principalId");
     const roleDescriptor = Object.getOwnPropertyDescriptor(grant, "role");
     const scopeDescriptor = Object.getOwnPropertyDescriptor(grant, "runtimeScope");
     const fieldsDescriptor = Object.getOwnPropertyDescriptor(grant, "fields");
     const expiryDescriptor = Object.getOwnPropertyDescriptor(grant, "expiresAtMonotonic");
-    if (!roleDescriptor || !("value" in roleDescriptor) ||
+    if (!principalDescriptor || !("value" in principalDescriptor) ||
+        !roleDescriptor || !("value" in roleDescriptor) ||
         !scopeDescriptor || !("value" in scopeDescriptor) ||
         !fieldsDescriptor || !("value" in fieldsDescriptor) ||
         !expiryDescriptor || !("value" in expiryDescriptor)) return undefined;
+    const boundPrincipal = principalDescriptor.value;
     const role = roleDescriptor.value;
     const scope = scopeDescriptor.value;
     const expiry = expiryDescriptor.value;
     const grantedFields: unknown = fieldsDescriptor.value;
-    if ((role !== "runtime_operator" && role !== "security_quality_reviewer") ||
+    if (boundPrincipal !== principalId ||
+        (role !== "runtime_operator" && role !== "security_quality_reviewer") ||
         scope !== configuredScope ||
         typeof expiry !== "number" || !Number.isFinite(expiry) ||
         expiry <= performance.now() ||
