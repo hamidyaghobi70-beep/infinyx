@@ -72,7 +72,7 @@ describe("PostgreSQL identity activation configuration", () => {
     const config = loadConfig({
       NODE_ENV: "test",
       POSTGRES_IDENTITY_ENABLED: "false",
-      POSTGRES_URL: "not-a-url"
+      POSTGRES_URL: "postgresql://app:secret@db.example.test/infinyx"
     });
     expect(config.POSTGRES_IDENTITY_ENABLED).toBe(false);
   });
