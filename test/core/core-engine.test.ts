@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
 
 describe("CoreEngine", () => {
@@ -464,6 +464,51 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await execution;
     await stopping;
     expect(engine.state).toBe("stopped");
+  });
+
+
+  it("waits for the underlying policy delegate after its wrapper has returned Deny", async () => {
+    vi.useFakeTimers();
+    let resolveDelegate!: (value: { effect: "allow"; reason: string }) => void;
+    let evaluatorStarted!: () => void;
+    let delegateShutdownCalls = 0;
+    let cleanupCalls = 0;
+    const started = new Promise<void>((resolve) => { evaluatorStarted = resolve; });
+    const engine = new CoreEngine({
+      protectedOperationShutdown: { drainDeadlineMs: 10 },
+      policy: {
+        evaluate: () => new Promise<{ effect: "allow"; reason: string }>((resolve) => {
+          resolveDelegate = resolve;
+          evaluatorStarted();
+        }),
+        shutdown: () => { delegateShutdownCalls += 1; }
+      }
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.read",
+      action: "record.read",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: () => "must-not-run"
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await started;
+    const stopping = engine.stop();
+    await expect(execution).resolves.toMatchObject({ status: "denied" });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(stopping).rejects.toMatchObject({ code: "POLICY_EVALUATION_DRAIN_TIMEOUT" });
+    expect(cleanupCalls).toBe(0);
+    expect(delegateShutdownCalls).toBe(1);
+
+    resolveDelegate({ effect: "allow", reason: "late allow" });
+    await engine.stop();
+    expect(cleanupCalls).toBe(1);
+    expect(delegateShutdownCalls).toBe(1);
+    expect(engine.state).toBe("stopped");
+    vi.useRealTimers();
   });
 
   it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {
