@@ -15,6 +15,8 @@ export interface ServerRuntimeOptions {
   readonly drainTimeoutMs?: number;
   /** Host-owned resources (for example a database pool) close after CoreEngine.stop(). */
   readonly afterCoreStop?: () => Promise<void>;
+  /** Independent host-resource close bound; does not alter the ENG-002 drain deadline. */
+  readonly hostResourceCloseTimeoutMs?: number;
 }
 
 export interface ServerRuntime {
@@ -104,13 +106,36 @@ class ShutdownController {
     }
 
     try {
-      await this.options.afterCoreStop?.();
+      await this.closeHostResources();
     } catch (error) {
       this.finalExitCode = 1;
       this.options.logger.error({ err: error }, "Host resource shutdown failed");
     }
 
     await this.exitOnce();
+  }
+
+  private async closeHostResources(): Promise<void> {
+    if (!this.options.afterCoreStop) return;
+    const timeoutMs = this.options.hostResourceCloseTimeoutMs ?? 5_000;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
+      throw new TypeError("hostResourceCloseTimeoutMs must be a positive safe integer.");
+    }
+
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.options.afterCoreStop(),
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(
+            () => reject(new Error("Host resource shutdown timed out.")),
+            timeoutMs
+          );
+        })
+      ]);
+    } finally {
+      if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+    }
   }
 
   private drainHttpServer(server: Server): Promise<void> {
