@@ -614,7 +614,7 @@ describe("ENG-002 invocation lifecycle correlation", () => {
       resolveOutcome();
     });
     const engine = new CoreEngine({
-      events,
+      protectedOperationLifecycleEvents: events,
       policy: { evaluate: async () => allow }
     });
     const operation = engine.registerProtectedOperation({
