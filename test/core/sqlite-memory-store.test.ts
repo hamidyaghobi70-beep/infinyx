@@ -1,0 +1,109 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { SQLiteVersionedMemoryStore } from "../../src/core/sqlite-memory-store.js";
+import type { MemoryAddress } from "../../src/core/contracts.js";
+
+const address: MemoryAddress = { namespace: "counter", key: "shared" };
+const directories: string[] = [];
+
+function createStore() {
+  const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-memory-"));
+  directories.push(directory);
+  return { directory, path: join(directory, "memory.sqlite"), store: new SQLiteVersionedMemoryStore(join(directory, "memory.sqlite")) };
+}
+
+afterEach(() => {
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+});
+
+describe("SQLiteVersionedMemoryStore", () => {
+  it("distinguishes missing from stored null and advances versions", async () => {
+    const { store } = createStore();
+    try {
+      await expect(store.readVersioned(address)).resolves.toEqual({ exists: false, version: 0 });
+      await expect(store.writeIf(address, null, 0)).resolves.toEqual({ status: "written", version: 1 });
+      await expect(store.readVersioned(address)).resolves.toEqual({ exists: true, value: null, version: 1 });
+    } finally { store.close(); }
+  });
+
+  it("preserves all 20 concurrent read-modify-write increments with CAS retries", async () => {
+    const { store } = createStore();
+    const writers = 20;
+    try {
+      await Promise.all(Array.from({ length: writers }, async () => {
+        for (let attempt = 0; attempt < 1_000; attempt += 1) {
+          const snapshot = await store.readVersioned(address);
+          const value = snapshot.exists ? snapshot.value : 0;
+          if (typeof value !== "number") throw new TypeError("Counter must be numeric.");
+          const result = await store.writeIf(address, value + 1, snapshot.version);
+          if (result.status === "written") return;
+        }
+        throw new Error("SQLite CAS retry budget exhausted.");
+      }));
+      await expect(store.readVersioned(address)).resolves.toEqual({ exists: true, value: writers, version: writers });
+    } finally { store.close(); }
+  });
+
+  it("retains a tombstone so stale writes cannot recreate a deleted value", async () => {
+    const { store } = createStore();
+    try {
+      await store.writeIf(address, "first", 0);
+      await store.deleteIf(address, 1);
+      await expect(store.writeIf(address, "stale", 1)).resolves.toEqual({ status: "conflict", currentVersion: 2 });
+      await expect(store.readVersioned(address)).resolves.toEqual({ exists: false, version: 2 });
+    } finally { store.close(); }
+  });
+
+  it("advances the same revision for legacy write and delete operations", async () => {
+    const { store } = createStore();
+    try {
+      const initial = await store.readVersioned(address);
+      await store.write(address, "legacy");
+      await expect(store.writeIf(address, "stale", initial.version)).resolves.toEqual({ status: "conflict", currentVersion: 1 });
+      const current = await store.readVersioned(address);
+      await store.delete(address);
+      await expect(store.writeIf(address, "stale-recreate", current.version)).resolves.toEqual({ status: "conflict", currentVersion: 2 });
+    } finally { store.close(); }
+  });
+
+  it("keeps revisions and values after closing and reopening the database", async () => {
+    const { path, store } = createStore();
+    await store.writeIf(address, { count: 7 }, 0);
+    store.close();
+
+    const reopened = new SQLiteVersionedMemoryStore(path);
+    try {
+      await expect(reopened.readVersioned(address)).resolves.toEqual({
+        exists: true,
+        value: { count: 7 },
+        version: 1
+      });
+    } finally { reopened.close(); }
+  });
+
+  it("rejects a second open connection to the same file in one process", () => {
+    const { path, store } = createStore();
+    try {
+      expect(() => new SQLiteVersionedMemoryStore(path)).toThrow(/already open/);
+    } finally { store.close(); }
+  });
+
+  it("does not advance the version for deleting a missing entry", async () => {
+    const { store } = createStore();
+    try {
+      await store.delete(address);
+      await expect(store.readVersioned(address)).resolves.toEqual({ exists: false, version: 0 });
+      await expect(store.deleteIf(address, 0)).resolves.toEqual({ status: "not_found", version: 0 });
+    } finally { store.close(); }
+  });
+
+  it("rejects invalid expected versions", async () => {
+    const { store } = createStore();
+    try {
+      await expect(store.writeIf(address, "x", -1)).rejects.toBeInstanceOf(RangeError);
+      await expect(store.deleteIf(address, Number.MAX_SAFE_INTEGER + 1)).rejects.toBeInstanceOf(RangeError);
+    } finally { store.close(); }
+  });
+});
