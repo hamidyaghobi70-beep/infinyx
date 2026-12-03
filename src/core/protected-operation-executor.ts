@@ -291,17 +291,36 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
     const operationController = new AbortController();
     const cancellationCauses: PolicyCancellationCause[] = [];
+    let activeOperationId: string | undefined;
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
-      callerAbortListener = () => {\n        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED")) {\n          this.publishLifecycleEvent("protected-operation.cancellation", { operationId, code: "CALLER_CANCELLED" });\n        }\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));\n      };
+      callerAbortListener = () => {
+        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED") && activeOperationId) {
+          this.publishLifecycleEvent("protected-operation.cancellation", {
+            operationId: activeOperationId, code: "CALLER_CANCELLED"
+          });
+        }
+        if (!operationController.signal.aborted) {
+          operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));
+        }
+      };
       callerSignal.addEventListener("abort", callerAbortListener, { once: true });
-      if (callerSignal.aborted) operationController.abort();
+      if (callerSignal.aborted) callerAbortListener();
     }
     if (parentSignal) {
-      parentAbortListener = () => {\n        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED")) {\n          this.publishLifecycleEvent("protected-operation.cancellation", { operationId, code: "PARENT_CANCELLED" });\n        }\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));\n      };
+      parentAbortListener = () => {
+        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED") && activeOperationId) {
+          this.publishLifecycleEvent("protected-operation.cancellation", {
+            operationId: activeOperationId, code: "PARENT_CANCELLED"
+          });
+        }
+        if (!operationController.signal.aborted) {
+          operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));
+        }
+      };
       parentSignal.addEventListener("abort", parentAbortListener, { once: true });
-      if (parentSignal.aborted) operationController.abort();
+      if (parentSignal.aborted) parentAbortListener();
     }
 
     try {
@@ -332,9 +351,14 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
 
       const operationId = randomUUID();
+      activeOperationId = operationId;
       let resolveSettled!: () => void;
       const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };\n      this.activeInvocations.set(operationId, invocation);\n      this.publishLifecycleEvent("protected-operation.intent", {\n        operationId, operationDefinitionId: registration.id, lifecycleState: "ADMITTED"\n      });
+      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };
+      this.activeInvocations.set(operationId, invocation);
+      this.publishLifecycleEvent("protected-operation.intent", {
+        operationId, operationDefinitionId: registration.id, lifecycleState: "ADMITTED"
+      });
 
       let handlerPromise: Promise<TOutput>;
       try {
@@ -352,8 +376,14 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       }
       try {
         const value = await handlerPromise;
+        this.publishLifecycleEvent("protected-operation.outcome", {
+          operationId, operationDefinitionId: registration.id, lifecycleState: "SETTLED_SUCCEEDED"
+        });
         return { status: "executed", value };
       } catch {
+        this.publishLifecycleEvent("protected-operation.outcome", {
+          operationId, operationDefinitionId: registration.id, lifecycleState: "SETTLED_FAILED"
+        });
         return { status: "failed", reason: "Protected operation handler failed." };
       } finally {
         this.activeInvocations.delete(operationId);
