@@ -452,7 +452,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
       action: "record.write",
       resource: "record:1",
       validateInput: (value: unknown): value is string => typeof value === "string",
-      handler: async () => { started(); await gate; }
+      handler: async (_input, context) => { handlerSignal = context.signal; started(); await gate; }
     });
     await engine.initialize();
     await engine.start();
@@ -522,6 +522,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     let cleanupCalls = 0;
     let release!: () => void;
     let started!: () => void;
+    let handlerSignal: AbortSignal | undefined;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
     const engine = new CoreEngine({
@@ -546,14 +547,17 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     const executor = (engine as unknown as {
       protectedOperationExecutor: { beginShutdown: () => void };
     }).protectedOperationExecutor;
+    const originalInitiation = executor.beginShutdown.bind(executor);
     const initiation = vi.spyOn(executor, "beginShutdown").mockImplementation(() => {
-      throw new Error("executor initiation failed after partial work");
+      originalInitiation();
+      throw new Error("executor initiation failed after partial side effects");
     });
 
     await expect(engine.stop()).rejects.toMatchObject({
       code: "PROTECTED_OPERATION_SHUTDOWN_FAILED"
     });
     expect(policyShutdownCalls).toBe(1);
+    expect(handlerSignal?.aborted).toBe(true);
     expect(cleanupCalls).toBe(0);
     release();
     await execution;
