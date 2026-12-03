@@ -1332,3 +1332,119 @@ describe("ProtectedOperationExecutor invocation identity", () => {
     await engine.stop();
   });
 });
+
+
+describe("process-wide protected-operation admission bound", () => {
+  it("caps admitted handlers across multiple executor instances", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let allStarted!: () => void;
+    const started = new Promise<void>((resolve) => { allStarted = resolve; });
+    let startedCount = 0;
+    const pending: Promise<unknown>[] = [];
+    const executors: ProtectedOperationExecutor[] = [];
+
+    try {
+      for (let executorIndex = 0; executorIndex < 4; executorIndex += 1) {
+        const executor = new ProtectedOperationExecutor(
+          { evaluate: async () => allow },
+          () => true
+        );
+        executors.push(executor);
+        const handler = async () => {
+          startedCount += 1;
+          if (startedCount === 256) allStarted();
+          await gate;
+          return "complete";
+        };
+        const operation = executor.register({
+          id: `records.process-wide-limit-${executorIndex}`,
+          action: "record.write",
+          resource: "record:process-wide",
+          validateInput: (value: unknown): value is undefined => value === undefined,
+          handler
+        });
+
+        for (let operationIndex = 0; operationIndex < 64; operationIndex += 1) {
+          pending.push(executor.execute(
+            operation,
+            { actorId: `process-wide-${executorIndex}-${operationIndex}` },
+            undefined
+          ));
+        }
+      }
+
+      await allStarted;
+      expect(startedCount).toBe(256);
+
+      const overflowExecutor = new ProtectedOperationExecutor(
+        { evaluate: async () => allow },
+        () => true
+      );
+      const overflowHandler = vi.fn(async () => "must-not-run");
+      const overflowOperation = overflowExecutor.register({
+        id: "records.process-wide-overflow",
+        action: "record.write",
+        resource: "record:process-wide",
+        validateInput: (value: unknown): value is undefined => value === undefined,
+        handler: overflowHandler
+      });
+
+      const overflow = await overflowExecutor.execute(
+        overflowOperation,
+        { actorId: "process-wide-257" },
+        undefined
+      );
+      expect(overflow).toMatchObject({ status: "denied" });
+      expect(overflowHandler).not.toHaveBeenCalled();
+      expect(startedCount).toBe(256);
+
+      release();
+      const results = await Promise.all(pending);
+      expect(results).toHaveLength(256);
+      expect(results.every((result) => result.status === "executed")).toBe(true);
+
+      const retry = await overflowExecutor.execute(
+        overflowOperation,
+        { actorId: "process-wide-after-release" },
+        undefined
+      );
+      expect(retry).toEqual({ status: "executed", value: "must-not-run" });
+      expect(overflowHandler).toHaveBeenCalledTimes(1);
+      expect(startedCount).toBe(256);
+    } finally {
+      // Always release blocked handlers so a failed assertion cannot leak work
+      // into later tests.
+      release();
+      await Promise.allSettled(pending);
+    }
+  });
+
+  it("releases the process-wide reservation after a handler failure", async () => {
+    const executor = new ProtectedOperationExecutor(
+      { evaluate: async () => allow },
+      () => true
+    );
+    const failing = executor.register({
+      id: "records.process-wide-handler-failure",
+      action: "record.write",
+      resource: "record:process-wide-failure",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: () => { throw new Error("handler failed"); }
+    });
+    await expect(executor.execute(
+      failing, { actorId: "process-wide-handler-failure" }, undefined
+    )).resolves.toMatchObject({ status: "failed" });
+
+    const recovery = executor.register({
+      id: "records.process-wide-handler-recovery",
+      action: "record.write",
+      resource: "record:process-wide-recovery",
+      validateInput: (value: unknown): value is undefined => value === undefined,
+      handler: async () => "capacity-recovered"
+    });
+    await expect(executor.execute(
+      recovery, { actorId: "process-wide-handler-recovery" }, undefined
+    )).resolves.toEqual({ status: "executed", value: "capacity-recovered" });
+  });
+});
