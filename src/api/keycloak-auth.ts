@@ -140,8 +140,7 @@ async function readBoundedJson(
   documentName: string
 ): Promise<unknown> {
   const contentLength = response.headers.get("content-length");
-  if (contentLength && /^\\d+$/.test(contentLength) &&
-      Number(contentLength) > maximumBytes) {
+  if (contentLength !== null && Number(contentLength) > maximumBytes) {
     throw new Error(`${documentName} response is too large.`);
   }
 
