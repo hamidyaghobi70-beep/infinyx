@@ -314,12 +314,12 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 05 | Cooperative handler settles before cleanup | Handler-drain test releases handler after shutdown signal and checks cleanup ordering | TEST ADDED — EXECUTION PENDING |
 | 06 | Non-cooperative handler times out; cleanup remains blocked | Monotonic drain timeout and `PROTECTED_OPERATION_DRAIN_TIMEOUT`; `uses a bounded drain observation and later observes late handler settlement without replay` | TEST ADDED — EXECUTION PENDING |
 | 07 | Late settlement is tracked once; no handler replay | Retained invocation promise/map; late-settlement observation test | TEST ADDED — EXECUTION PENDING |
-| 08 | Late Allow cannot cross closed admission | Final lifecycle/closing checks remain in executor; dedicated exact late-Allow assertion is incomplete | NOT PROVEN — dedicated assertion absent |
+| 08 | Late Allow cannot cross closed admission | `waits for the underlying policy delegate after its wrapper has returned Deny` asserts the handler call count remains zero after late Allow | TEST ADDED — EXECUTION PENDING |
 | 09 | Concurrent stop callers share one promise | Shared `stopPromise`; handler-drain test asserts Promise identity | TEST ADDED — EXECUTION PENDING |
-| 10 | Every concurrent active handler is drained | Registry supports multiple invocations; no deterministic multi-handler drain test added | NOT PROVEN — multi-handler test absent |
+| 10 | Every concurrent active handler is drained | `drains every concurrently admitted handler before cleanup` holds two handlers independently and asserts cleanup waits for both | TEST ADDED — EXECUTION PENDING |
 | 11 | Handler rejection is recorded; safe cleanup may continue | Handler returns `{status: failed}`; error-classification test distinguishes it from `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION PENDING |
 | 12 | Drain timeout does not trigger automatic replay/re-initiation | Observation-only later stop; late handler test asserts handler called once | TEST ADDED — EXECUTION PENDING |
-| 13 | Handler cancellation begins without waiting for delegate shutdown | Both initiation methods are called synchronously; no gated test proves ordering against a blocked delegate shutdown | NOT PROVEN — ordering test absent |
+| 13 | Handler cancellation begins without waiting for delegate shutdown | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` asserts handler signal is aborted before delegate shutdown executes | TEST ADDED — EXECUTION PENDING |
 | 14 | Wrapper cancellation is not treated as underlying evaluator termination | `activeDelegates` retains underlying evaluation; policy unit test `does not treat wrapper cancellation as delegate settlement` and CoreEngine policy-drain test | TEST ADDED — EXECUTION PENDING |
 | 15 | Zero-module fast path still drains active work | Zero-module path no longer bypasses drain; `drains the zero-module path instead of reporting premature success` | TEST ADDED — EXECUTION PENDING |
 | 16 | Policy shutdown failure/timeout blocks cleanup | Sticky policy failure and delegate drain timeout integration tests | TEST ADDED — EXECUTION PENDING |
@@ -328,15 +328,15 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 19 | Policy drain timeout and policy shutdown failure use distinct exact codes | Integration tests assert `POLICY_EVALUATION_DRAIN_TIMEOUT` and `POLICY_SHUTDOWN_FAILED` separately | TEST ADDED — EXECUTION PENDING |
 | 20 | Later observation after late settlement does not invoke handler again | Late-settlement observation test asserts handler call count remains one | TEST ADDED — EXECUTION PENDING |
 | 21 | Handler failure is distinct from module cleanup failure | Error-classification test checks handler `{status: failed}` versus CoreError `MODULE_STOP_FAILED` | TEST ADDED — EXECUTION PENDING |
-| 22 | Timed-out stop can be observed later without stale rejected promise or reopened admission | Later stop observation is implemented; lifecycle-stopping and stale-promise assertions are incomplete | NOT PROVEN — partial source evidence only |
-| 23 | Handler and policy paths share one absolute monotonic deadline | CoreEngine captures `performance.now() + drainDeadlineMs`; policy/delegate shutdown receives same deadline; no deterministic shared-budget race test | NOT PROVEN — execution test absent |
-| 24 | Wall-clock changes do not affect deadline | Shutdown barrier uses `performance.now()`; no deterministic Date.now-jump regression test | NOT PROVEN — test absent |
+| 22 | Timed-out stop can be observed later without stale rejected promise or reopened admission | Timeout observation test asserts lifecycle remains `stopping`, new admission is denied, and later stop returns a distinct observation Promise | TEST ADDED — EXECUTION PENDING |
+| 23 | Handler and policy paths share one absolute monotonic deadline | `uses one shared monotonic budget for concurrent handler and policy-delegate drains` keeps both paths pending against one 10 ms barrier | TEST ADDED — EXECUTION PENDING |
+| 24 | Wall-clock changes do not affect deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` changes wall time while the monotonic drain remains pending | TEST ADDED — EXECUTION PENDING |
 | 25 | Simultaneous blockers use precedence and retain all blocker details | Policy precedence is selected before handler timeout, but immutable multi-blocker detail aggregation is not implemented | NOT PROVEN — blocker detail aggregation absent |
-| 26 | Delegate shutdown rejection plus active handlers blocks cleanup and preserves records | Delegate failure test has no simultaneously active handler; combined case absent | NOT PROVEN — combined test absent |
+| 26 | Delegate shutdown rejection plus active handlers blocks cleanup and preserves records | `aborts handlers before delegate shutdown and keeps delegate failure sticky with active work` keeps a handler active while delegate shutdown fails and cleanup remains blocked | TEST ADDED — EXECUTION PENDING |
 | 27 | Delegate failure creates sticky RECOVERY_REQUIRED; no re-initiation | Sticky recovery list; `keeps policy delegate shutdown failure sticky and never re-initiates it` | TEST ADDED — EXECUTION PENDING |
 | 28 | Synchronous failure in either initiation path does not prevent the other path being attempted | `attempts policy shutdown after synchronous executor initiation failure and makes recovery sticky` | TEST ADDED — EXECUTION PENDING |
 | 29 | Executor initiation failure has exact code and sticky recovery gate | Same executor-initiation failure test asserts `PROTECTED_OPERATION_SHUTDOWN_FAILED` | TEST ADDED — EXECUTION PENDING |
-| 30 | Partial executor side effects retain all records and keep admission closed | No executor partial-side-effect injection/retained-record assertion | NOT PROVEN — partial-side-effect case absent |
+| 30 | Partial executor side effects retain all records and keep admission closed | Partial-initiation test calls the real executor shutdown (closing admission and aborting active handler), then throws; retained handler is settled later while sticky recovery continues to block cleanup | TEST ADDED — EXECUTION PENDING |
 | 31 | Later stop after partial initiation failure does not retry initiation | Executor-initiation failure test asserts one call after repeated stop | TEST ADDED — EXECUTION PENDING |
 | 32 | Omitted deadline selects provisional default and reports source | 30,000 ms default implemented; effective-source diagnostics are not implemented | NOT PROVEN — diagnostics absent |
 | 33 | Minimum 1 ms override is accepted | Deadline config boundary test covers 1 | TEST ADDED — EXECUTION PENDING |
@@ -353,12 +353,12 @@ The following matrix accounts for all 57 ENG-002 cases against the actual PR #17
 | 44 | Omission differs from explicitly invalid value | Test covers absent property default and own `undefined` rejection | TEST ADDED — EXECUTION PENDING |
 | 45 | Invalid config returns exact code and keeps admission closed | Constructor throws exact code before an engine can enter running; no post-construction admission assertion possible | TEST ADDED — EXECUTION PENDING |
 | 46 | Effective duration and source appear in sanitized diagnostics | No shutdown diagnostics surface/source fields implemented | NOT PROVEN — diagnostics absent |
-| 47 | Runtime reconfiguration cannot mutate an active deadline | Validated duration copied into private readonly field; no mutation-after-running test | NOT PROVEN — deterministic test absent |
+| 47 | Runtime reconfiguration cannot mutate an active deadline | `captures the configured deadline and ignores later config mutation and wall-clock jumps` mutates the caller-owned config after running begins and verifies the captured deadline remains active | TEST ADDED — EXECUTION PENDING |
 | 48 | Own property set to undefined is invalid; absent property uses default | Configuration test distinguishes absent object from own undefined property | TEST ADDED — EXECUTION PENDING |
 | 49 | Child registration-before-start, retained settlement, capability mediation, ambient-API limitation | No Runtime-owned child-activity registry or scoped capability broker implemented in PR #17 | NOT PROVEN — implementation absent |
 | 50 | Delayed timer callback cannot bypass final monotonic deadline check | Final `performance.now()` check exists immediately before cleanup eligibility; delayed-timer test absent | NOT PROVEN — deterministic test absent |
 | 51 | Competing cancellation sources preserve primary and later provenance | First abort cause is retained by AbortController; later cancellation provenance is not separately recorded | NOT PROVEN — provenance incomplete |
-| 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Executor initiation failure test covers throw/no retry; partial side effects are not simulated | NOT PROVEN — partial-side-effect coverage absent |
+| 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Partial-initiation test simulates side effects before throw, then asserts sticky error and no cleanup/re-initiation after handler settlement | TEST ADDED — EXECUTION PENDING |
 | 53 | Diagnostics allowlist, redaction, immutability, and access boundary | No diagnostics API/authorization boundary implemented | NOT PROVEN — implementation absent |
 | 54 | Deep immutability and no reference escape for diagnostic snapshots | Policy-request snapshots are separate; no shutdown diagnostics snapshot exists | NOT PROVEN — implementation absent |
 | 55 | Diagnostics authorization is deny-by-default | No diagnostics authorization endpoint or policy | NOT PROVEN — implementation absent |
@@ -383,14 +383,14 @@ Evidence is separated by PR and exact ref:
 - `test/core/protected-operation-executor.test.ts`: `edb591b2dcb089badfabb51998848de2a562e24f`
 - `test/core/fail-closed-policy-engine.test.ts`: `f2fe803a15e17346dc65e28accc91a7687e8f5dc`
 
-**PR #17 current implementation snapshot before this document refresh**
-- Code commit: `0c0ca340b1f80e2fe7e4ce31a000ff51f0f6afb8`
-- `src/core/core-engine.ts`: `1ee77ce8d05f0f68a47e4f132bd324623b122314`
+**PR #17 implementation snapshot before this document refresh**
+- Code/test commit: `2214e9292647066cf63d2dea9804b94f15ad0c6a`
+- `src/core/core-engine.ts`: `9d013546e42f662c015c5c296ea05c2d927bcc12`
 - `src/core/protected-operation-executor.ts`: `257dc142ea4e7dde3d7f807d15de24ec7dabe774`
-- `src/core/fail-closed-policy-engine.ts`: `91f6461a15222c6cb4117822d2c8f5030605b4e9`
+- `src/core/fail-closed-policy-engine.ts`: `af716bf178a6996cec95e57b29dbac16072c97ba`
 - `src/core/core-error.ts`: `92ce199f4573ac424dbe6652a8caa1714810dbd4`
 - `src/core/contracts.ts`: `eee217cc427ca1e74847e4580cb0a5a58ac52940`
-- `test/core/core-engine.test.ts`: `50f5fdeaf8c54c8dec4020b513e5885cbd98fe95`
+- `test/core/core-engine.test.ts`: `7bfc58b42a5073a39b218dc46550ef27c3531a36`
 - `test/core/protected-operation-executor.test.ts`: `d6f35a729a32a4569902e06ce1ffb64cf7b6f31f`
 - `test/core/fail-closed-policy-engine.test.ts`: `c978b4d72c285a9c2513348e1b25b732d75e9cb5`
 
