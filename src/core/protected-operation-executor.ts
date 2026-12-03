@@ -385,15 +385,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       if (!safeDecision) return this.denied("Policy returned an invalid decision; protected operation denied.");
       if (safeDecision.effect !== "allow") return this.denied(safeDecision.reason);
 
-      // Final admission checks happen only after a valid Allow decision.
-      // No await separates the process-wide capacity check and reservation.
-      if (!this.isCoreReady() || this.admissionClosed) return this.denied("Core Engine is stopping; protected operation denied.");
-      if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
-      if (globalActiveProtectedOperations >= MAX_ACTIVE_PROTECTED_OPERATIONS) {
-        return this.denied("Protected operation concurrency limit exceeded.");
-      }
-      globalActiveProtectedOperations += 1;
-
+      // Prepare tracking state before the final admission gate. These steps do
+      // not reserve capacity or invoke user code.
       const operationId = randomUUID();
       let settle!: () => void;
       const settled = new Promise<void>((resolve) => { settle = resolve; });
@@ -405,10 +398,19 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         handlerSettled: false,
         childFailed: false
       };
-      this.activeHandlers.set(operationId, active);
       const rootScope: ChildActivityScope = { open: true, depth: 0 };
       let value: TOutput | undefined;
       let handlerFailed = false;
+
+      // Final admission checks happen only after a valid Allow decision.
+      // No await separates the process-wide capacity check and reservation.
+      if (!this.isCoreReady() || this.admissionClosed) return this.denied("Core Engine is stopping; protected operation denied.");
+      if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
+      if (globalActiveProtectedOperations >= MAX_ACTIVE_PROTECTED_OPERATIONS) {
+        return this.denied("Protected operation concurrency limit exceeded.");
+      }
+      globalActiveProtectedOperations += 1;
+      this.activeHandlers.set(operationId, active);
       try {
         // Register before invoking user code; no await separates the final gate,
         // registry insertion, and handler invocation.
