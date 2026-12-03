@@ -133,7 +133,7 @@ export class FailClosedPolicyEngine implements PolicyEngine {
   private readonly activeStops = new Set<(reason: PolicyStopReason) => void>();
   private readonly activeDelegates = new Set<Promise<unknown>>();
   private readonly activeEvaluationIds = new Set<string>();
-  private readonly activeChildActivities = new Map<string, { readonly settled: Promise<void> }>();
+  private readonly activeChildActivities = new Map<string, { readonly settled: Promise<void>; readonly controller: AbortController }>();
   private shutdownPromise: Promise<void> | undefined;
   private shutdownSettled = false;
 
@@ -153,19 +153,28 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       return Promise.reject(new TypeError("Policy child activity must be a function."));
     }
     const childActivityId = randomUUID();
+    const childController = new AbortController();
+    const abortChild = (): void => {
+      if (!childController.signal.aborted) childController.abort(signal.reason);
+    };
+    signal.addEventListener("abort", abortChild, { once: true });
+    if (signal.aborted) abortChild();
+
     let resolveSettled!: () => void;
     const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-    this.activeChildActivities.set(childActivityId, { settled });
+    this.activeChildActivities.set(childActivityId, { settled, controller: childController });
     const result = Promise.resolve().then(() => {
-      if (this.shuttingDown || signal.aborted) {
+      if (this.shuttingDown || childController.signal.aborted) {
         throw new Error("Policy child activity was cancelled before it started.");
       }
-      return activity(signal);
+      return activity(childController.signal);
     });
-    void result.then(
-      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); },
-      () => { this.activeChildActivities.delete(childActivityId); resolveSettled(); }
-    );
+    const finish = (): void => {
+      signal.removeEventListener("abort", abortChild);
+      this.activeChildActivities.delete(childActivityId);
+      resolveSettled();
+    };
+    void result.then(finish, finish);
     return result;
   }
 
@@ -294,6 +303,16 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     if (this.shutdownPromise) return this.shutdownPromise;
     this.shuttingDown = true;
     for (const stop of [...this.activeStops]) stop("RUNTIME_SHUTDOWN");
+    // Evaluator wrappers may already have returned while registered child work
+    // remains pending. Keep cancellation reachable until each child settles.
+    for (const child of this.activeChildActivities.values()) {
+      if (!child.controller.signal.aborted) {
+        child.controller.abort(Object.freeze({
+          code: "RUNTIME_SHUTDOWN",
+          message: cancellationMessage("RUNTIME_SHUTDOWN")
+        }));
+      }
+    }
 
     let delegateShutdown: Promise<void>;
     try {
