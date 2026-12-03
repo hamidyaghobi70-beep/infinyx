@@ -105,6 +105,41 @@ describe("Keycloak access token verifier", () => {
       .rejects.toThrow();
   });
 
+  it("rejects malformed base64url segments before making network requests", async () => {
+    const fetcher = (async () => {
+      throw new Error("Unexpected network request.");
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify("a*.e30.signature")).rejects.toThrow();
+  });
+
+  it("rejects signing keys below the 2048-bit RSA minimum", async () => {
+    const { publicKey } = generateKeyPairSync("rsa", { modulusLength: 1024 });
+    const weakJwk = {
+      ...publicKey.export({ format: "jwk" }),
+      kid,
+      use: "sig",
+      alg: "RS256",
+      kty: "RSA"
+    };
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        return new Response(JSON.stringify({ keys: [weakJwk] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const fixture = createFixture();
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/Signing key not found/);
+  });
+
   it("rejects non-RS256 JWT headers before making network requests", async () => {
     const fixture = createFixture();
     const token = fixture.token();
