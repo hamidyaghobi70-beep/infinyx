@@ -89,12 +89,16 @@ app.get("/api/identity", (request, response, next) => {
   }
   next();
 }, async (request, response) => {
-  if (!request.auth || !hostIdentityResolver) {
+  if (!request.auth) {
     response.status(401).json({ error: "Unauthorized" });
     return;
   }
+  if (!hostIdentityResolver) {
+    response.status(503).json({ error: "Host identity resolution is not configured" });
+    return;
+  }
   try {
-    const principal = await hostIdentityResolver!(request.auth);
+    const principal = await hostIdentityResolver(request.auth);
     if (!principal ||
         typeof principal.principalId !== "string" ||
         !principal.principalId.trim() ||
