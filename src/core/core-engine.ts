@@ -343,7 +343,7 @@ export class CoreEngine {
           "Protected-operation shutdown drain deadline elapsed; module cleanup was not started."
         );
       }
-      if (performance.now() > deadline) {
+      if (performance.now() >= deadline) {
         this.drainPending = true;
         const policyPending = this.policy instanceof FailClosedPolicyEngine &&
           this.policy.shutdownPending;
