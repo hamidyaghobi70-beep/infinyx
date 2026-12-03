@@ -158,7 +158,7 @@ describe("Keycloak access token verifier", () => {
       })
     );
 
-    await expect(verifier.verify(token)).rejects.toThrow(/Signing key not found/);
+    await expect(verifier.verify(token)).rejects.toThrow(/Invalid or oversized JWKS/);
     expect(jwksRequests).toBe(2);
   });
 
@@ -228,7 +228,7 @@ describe("Keycloak access token verifier", () => {
     }) as typeof fetch;
     const fixture = createFixture();
     const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
-    await expect(verifier.verify(fixture.token())).rejects.toThrow(/Signing key not found/);
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/Invalid RS256 signing key/);
   });
 
   it.each([
