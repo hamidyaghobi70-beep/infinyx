@@ -196,12 +196,22 @@ export interface PolicyEvaluationOptions {
   readonly parentSignal?: AbortSignal;
   /** Absolute monotonic deadline in milliseconds from performance.now()'s time origin. */
   readonly deadlineAt?: number;
+  /** Runtime-owned monotonic deadline; if both monotonic deadline fields are supplied, the earlier one wins. */
+  readonly deadlineAtMonotonic?: number;
+  /** Runtime-owned registration boundary for asynchronous evaluator child work. This tracks settlement; it is not a same-process sandbox or a general resource broker. */
+  readonly runChildActivity?: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;
+  /** Immutable first-cause and subsequent-cause history for the current evaluation. */
+  readonly getCancellationProvenance?: () => readonly PolicyCancellationCause[];
+}
+
+export interface PolicyShutdownOptions {
+  readonly deadlineAtMonotonic: number;
 }
 
 export interface PolicyEngine {
   evaluate(request: PolicyRequest, options?: PolicyEvaluationOptions): Promise<PolicyDecision>;
   /** Stop accepting work and request termination of active policy evaluations. */
-  shutdown?(): Promise<void>;
+  shutdown?(options?: PolicyShutdownOptions): Promise<void>;
 }
 
 /** Caller-supplied authorization attributes. actorId is not authenticated by Core. */
@@ -217,11 +227,18 @@ export interface ProtectedOperationHandle<TInput = unknown, TOutput = unknown> {
 
 export interface ProtectedOperationContext {
   /** Unique correlation identifier for this invocation, not the registered operation definition. */
-  /** Unique identifier for this execution. */
   readonly operationId: string;
   /** Stable identifier of the registered operation definition. */
   readonly operationDefinitionId: string;
   readonly signal: AbortSignal;
+  /**
+   * Register asynchronous dependent work before it starts. Core retains an
+   * independent settlement record until the activity and bookkeeping complete.
+   * This tracking capability does not sandbox ambient APIs or grant resource handles.
+   */
+  readonly runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;
+  /** Immutable first-cause and subsequent-cause history for this invocation. */
+  readonly getCancellationProvenance: () => readonly PolicyCancellationCause[];
 }
 
 export interface ProtectedOperationDefinition<TInput, TOutput> {

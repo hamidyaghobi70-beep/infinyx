@@ -75,17 +75,17 @@ describe("CoreEngine policy runtime shutdown", () => {
     });
     await engine.initialize();
 
-    await expect(engine.stop()).rejects.toThrow(/module cleanup was not started/i);
+    await expect(engine.stop()).rejects.toThrow(/Policy shutdown failed after initiation/i);
     expect(cleanupCalls).toBe(0);
-    expect(engine.state).toBe("failed");
+    expect(engine.state).toBe("stopping");
 
-    await engine.stop();
-    expect(shutdownAttempts).toBe(2);
-    expect(cleanupCalls).toBe(1);
-    expect(engine.state).toBe("stopped");
+    await expect(engine.stop()).rejects.toThrow(/Policy shutdown failed after initiation/i);
+    expect(shutdownAttempts).toBe(1);
+    expect(cleanupCalls).toBe(0);
+    expect(engine.state).toBe("stopping");
   });
 
-  it("marks CoreEngine unresolved and blocks cleanup until an evaluator really settles", async () => {
+  it("keeps CoreEngine stopping and blocks cleanup until an evaluator really settles", async () => {
     let release!: (decision: { effect: "allow"; reason: string }) => void;
     let evaluatorStarted!: () => void;
     const started = new Promise<void>((resolve) => { evaluatorStarted = resolve; });
@@ -109,20 +109,20 @@ describe("CoreEngine policy runtime shutdown", () => {
     const evaluation = engine.policy.evaluate(request);
     await started;
     await expect(engine.stop()).rejects.toMatchObject({
-      code: "POLICY_SHUTDOWN_TIMEOUT"
+      code: "POLICY_EVALUATION_DRAIN_TIMEOUT"
     });
     await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
-    expect(engine.state).toBe("unresolved");
+    expect(engine.state).toBe("stopping");
     expect(cleanupCalls).toBe(0);
 
-    // Retry is safe only after the original delegate promise settles.
+    // A later bounded observation is safe only after the original delegate promise settles.
     release({ effect: "allow", reason: "late result must not authorize" });
     await engine.stop();
     expect(cleanupCalls).toBe(1);
     expect(engine.state).toBe("stopped");
   });
 
-  it("maps a structured unresolved child-process shutdown to unresolved and permits retry", async () => {
+  it("keeps structured unresolved child-process shutdown sticky without retrying initiation", async () => {
     let shutdownAttempts = 0;
     let cleanupCalls = 0;
     const policy = {
@@ -142,14 +142,15 @@ describe("CoreEngine policy runtime shutdown", () => {
     });
     await engine.initialize();
 
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_RUNTIME_UNRESOLVED" });
-    expect(engine.state).toBe("unresolved");
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    expect(engine.state).toBe("stopping");
     expect(cleanupCalls).toBe(0);
 
-    await engine.stop();
-    expect(shutdownAttempts).toBe(2);
-    expect(cleanupCalls).toBe(1);
-    expect(engine.state).toBe("stopped");
+    // Delegate shutdown failure is sticky: observation must not invoke shutdown again.
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
+    expect(shutdownAttempts).toBe(1);
+    expect(cleanupCalls).toBe(0);
+    expect(engine.state).toBe("stopping");
   });
 
   it("rejects shutdown timer values outside the supported Node.js timer range", () => {

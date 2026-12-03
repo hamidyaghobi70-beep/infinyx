@@ -355,7 +355,8 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
       reason: "Runtime shutdown cancelled policy evaluation; access denied."
     });
     expect(observedSignal?.aborted).toBe(true);
-    expect(delegateShutdownCalls).toBe(0);
+    // Shutdown initiation is concurrent with evaluator settlement.
+    expect(delegateShutdownCalls).toBe(1);
     await Promise.resolve();
     expect(shutdownSettled).toBe(false);
 
@@ -393,4 +394,85 @@ describe("FailClosedPolicyEngine caller and parent cancellation", () => {
     });
   });
 
+});
+
+
+describe("ENG-002 policy delegate settlement drain", () => {
+  it("does not treat wrapper cancellation as delegate settlement", async () => {
+    let resolveDelegate!: (value: { effect: "allow"; reason: string }) => void;
+    let started!: () => void;
+    let shutdownCalls = 0;
+    const delegateStarted = new Promise<void>((resolve) => { started = resolve; });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: () => {
+        started();
+        return new Promise<{ effect: "allow"; reason: string }>((resolve) => { resolveDelegate = resolve; });
+      },
+      shutdown: () => { shutdownCalls += 1; }
+    });
+    const evaluation = policy.evaluate(request);
+    await delegateStarted;
+    const shutdown = policy.shutdown();
+    await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
+    expect(policy.pendingDelegateCount).toBe(1);
+    let shutdownSettled = false;
+    void shutdown.then(() => { shutdownSettled = true; });
+    await Promise.resolve();
+    expect(shutdownSettled).toBe(false);
+    resolveDelegate({ effect: "allow", reason: "late allow" });
+    await shutdown;
+    expect(policy.pendingDelegateCount).toBe(0);
+    expect(shutdownCalls).toBe(1);
+  });
+});
+
+
+
+describe("ENG-002 policy cancellation provenance", () => {
+  it("retains competing caller, parent, and runtime causes until delegate settlement", async () => {
+    const caller = new AbortController();
+    const parent = new AbortController();
+    let delegateStarted!: () => void;
+    let resolveDelegate!: (value: { effect: "allow"; reason: string }) => void;
+    let readProvenance!: () => readonly { readonly code: string }[];
+    const started = new Promise<void>((resolve) => { delegateStarted = resolve; });
+    const policy = new FailClosedPolicyEngine({
+      evaluate: (_request, options) => {
+        readProvenance = options!.getCancellationProvenance!;
+        delegateStarted();
+        return new Promise((resolve) => { resolveDelegate = resolve; });
+      }
+    });
+    const evaluation = policy.evaluate(request, {
+      signal: caller.signal,
+      parentSignal: parent.signal
+    });
+    await started;
+
+    caller.abort();
+    await expect(evaluation).resolves.toMatchObject({ effect: "deny" });
+    parent.abort();
+    const shutdown = policy.shutdown();
+    expect(readProvenance().map((cause) => cause.code)).toEqual([
+      "CALLER_CANCELLED", "PARENT_CANCELLED", "RUNTIME_SHUTDOWN"
+    ]);
+
+    resolveDelegate({ effect: "allow", reason: "late allow" });
+    await shutdown;
+  });
+});
+
+
+describe("ENG-002 policy child capability boundary", () => {
+  it("provides registered-child tracking without raw Runtime resource handles", async () => {
+    let optionKeys: string[] = [];
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async (_request, options) => {
+        optionKeys = Object.keys(options ?? {}).sort();
+        return { effect: "allow", reason: "test allow" };
+      }
+    });
+    await policy.evaluate(request);
+    expect(optionKeys).toEqual(["getCancellationProvenance", "runChildActivity", "signal"]);
+  });
 });

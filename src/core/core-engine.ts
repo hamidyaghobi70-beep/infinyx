@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { performance } from "node:perf_hooks";
 import { GuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
   CoreLifecycleState,
@@ -19,6 +20,8 @@ import { InMemoryEventBus } from "./event-bus.js";
 import { CoreError } from "./core-error.js";
 import { ModuleRegistry } from "./module-registry.js";
 import { ProtectedOperationExecutor } from "./protected-operation-executor.js";
+import { authorizeDiagnosticsRead, createShutdownDiagnosticsSnapshot } from "./shutdown-diagnostics.js";
+import type { DiagnosticsAuthorizationPort, ShutdownDiagnosticField, ShutdownDiagnosticsRead } from "./shutdown-diagnostics.js";
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
@@ -36,20 +39,29 @@ interface CleanupExecutionContext {
 
 export interface CoreEngineOptions {
   readonly events?: EventBusPort;
+  /** Private host-only correlation sink; never exposed through ModuleContext.events. */
+  readonly protectedOperationLifecycleEvents?: EventBusPort;
   readonly policy?: PolicyEngine;
-  /** Creates a module-specific guarded memory capability with versioned CAS operations; raw MemoryPort values are rejected. */
+  /** Creates a module-specific guarded memory capability; raw MemoryPort values are rejected. */
   readonly memory?: (moduleId: string) => GuardedMemoryPort;
   /** Maximum time allowed for an injected policy evaluation. Defaults to 5 seconds. */
   readonly policyTimeoutMs?: number;
-  /** Policy shutdown upper bound; the smaller of this and protectedOperationDrainTimeoutMs is the shared stop deadline. Defaults to 30 seconds. */
+  /** @deprecated Compatibility alias; participates in the single shared ENG-002 drain budget. */
   readonly policyShutdownTimeoutMs?: number;
-  /** Handler-drain upper bound; the smaller of this and policyShutdownTimeoutMs is the shared stop deadline. Defaults to 30 seconds. */
+  /** @deprecated Compatibility alias; participates in the single shared ENG-002 drain budget. */
   readonly protectedOperationDrainTimeoutMs?: number;
+  /** Shared monotonic drain barrier; module cleanup remains outside this ENG-002 deadline. */
+  readonly protectedOperationShutdown?: { readonly drainDeadlineMs?: number };
+  /** Host authentication/authorization boundary for read-only diagnostics. No default grants exist. */
+  readonly diagnosticsAuthorizer?: DiagnosticsAuthorizationPort;
+  /** Exact runtime/environment scope bound to diagnostics grants. */
+  readonly diagnosticsScope?: string;
 }
 
 export class CoreEngine {
   readonly events: EventBusPort;
   readonly policy: PolicyEngine;
+  private readonly protectedOperationLifecycleEvents: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
 
   private readonly protectedOperationExecutor: ProtectedOperationExecutor;
@@ -61,18 +73,54 @@ export class CoreEngine {
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
+  private readonly drainDeadlineMs: number;
+  private readonly deadlineSource: "default" | "explicit";
+  private lastShutdownCause: unknown;
+  private lastObservedBlockerCodes: CoreError["code"][] = [];
+  private observationDeadlineAt: number | undefined;
+  private shutdownInitiated = false;
+  private drainCompleted = false;
+  private drainPending = false;
+  private policyShutdownPromise: Promise<void> | undefined;
+  private readonly recoveryBlockers: CoreError[] = [];
+  private readonly recoverySignal: Promise<void>;
+  private resolveRecoverySignal!: () => void;
   private readonly moduleMemory = new Map<string, GuardedMemoryPort>();
 
   constructor(private readonly options: CoreEngineOptions = {}) {
     assertTimerDelay("policyShutdownTimeoutMs", options.policyShutdownTimeoutMs);
     assertTimerDelay("protectedOperationDrainTimeoutMs", options.protectedOperationDrainTimeoutMs);
+    this.recoverySignal = new Promise<void>((resolve) => { this.resolveRecoverySignal = resolve; });
+    const shutdownConfig: unknown = options.protectedOperationShutdown;
+    let drainDeadlineMs = Math.min(
+      options.policyShutdownTimeoutMs ?? 30_000,
+      options.protectedOperationDrainTimeoutMs ?? 30_000
+    );
+    if (shutdownConfig !== undefined) {
+      if (typeof shutdownConfig !== "object" || shutdownConfig === null || Array.isArray(shutdownConfig)) {
+        throw new CoreError("PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID", "Protected-operation shutdown configuration is invalid.");
+      }
+      if (Object.prototype.hasOwnProperty.call(shutdownConfig, "drainDeadlineMs")) {
+        const value = (shutdownConfig as { drainDeadlineMs?: unknown }).drainDeadlineMs;
+        if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) {
+          throw new CoreError("PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID", "Protected-operation drainDeadlineMs must be a safe integer from 1 through 2147483647.");
+        }
+        drainDeadlineMs = value;
+      }
+    }
+    this.drainDeadlineMs = drainDeadlineMs;
+    this.deadlineSource = shutdownConfig !== undefined && typeof shutdownConfig === "object" && shutdownConfig !== null && Object.prototype.hasOwnProperty.call(shutdownConfig, "drainDeadlineMs") || options.policyShutdownTimeoutMs !== undefined || options.protectedOperationDrainTimeoutMs !== undefined
+      ? "explicit"
+      : "default";
     this.events = options.events ?? new InMemoryEventBus();
+    this.protectedOperationLifecycleEvents = options.protectedOperationLifecycleEvents ?? new InMemoryEventBus();
     this.policy = options.policy
       ? new FailClosedPolicyEngine(options.policy, options.policyTimeoutMs)
       : new DefaultDenyPolicyEngine();
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
-      () => this.lifecycle === "running"
+      () => this.lifecycle === "running",
+      this.protectedOperationLifecycleEvents
     );
     this.protectedOperations = Object.freeze({
       execute: <TInput, TOutput>(
@@ -86,6 +134,38 @@ export class CoreEngine {
 
   get state(): CoreLifecycleState {
     return this.lifecycle;
+  }
+
+  /**
+   * Read-only diagnostics are available only through the host-supplied authorization
+   * service. Authorization is rechecked on every call; modules never receive this API.
+   */
+  async readShutdownDiagnostics(
+    principalId: string,
+    runtimeScope: string,
+    requestedFields?: readonly ShutdownDiagnosticField[]
+  ): Promise<ShutdownDiagnosticsRead> {
+    const authorizedFields = await authorizeDiagnosticsRead(
+      this.options.diagnosticsAuthorizer, principalId, runtimeScope,
+      this.options.diagnosticsScope, requestedFields
+    );
+    if (!authorizedFields) return Object.freeze({ status: "denied" as const });
+    const input: {
+      lifecycleState?: string;
+      blockerCodes?: readonly CoreError["code"][];
+      effectiveDrainDeadlineMs?: number;
+      deadlineSource?: "default" | "explicit";
+      observedAt?: string;
+      cause?: unknown;
+    } = {};
+    if (authorizedFields.includes("lifecycleState")) input.lifecycleState = this.lifecycle;
+    if (authorizedFields.includes("blockerCodes")) input.blockerCodes = this.lastObservedBlockerCodes;
+    if (authorizedFields.includes("effectiveDrainDeadlineMs")) input.effectiveDrainDeadlineMs = this.drainDeadlineMs;
+    if (authorizedFields.includes("deadlineSource")) input.deadlineSource = this.deadlineSource;
+    if (authorizedFields.includes("observedAt")) input.observedAt = new Date().toISOString();
+    if (authorizedFields.includes("cause")) input.cause = this.lastShutdownCause;
+    const snapshot = createShutdownDiagnosticsSnapshot(input);
+    return Object.freeze({ status: "granted" as const, snapshot });
   }
 
   getModules(): readonly CoreModule[] {
@@ -194,27 +274,131 @@ export class CoreEngine {
     }
     if (this.stopPromise) return this.stopPromise;
     if (this.lifecycle === "stopped") return Promise.resolve();
-    if (!["created", "initialized", "running", "failed", "unresolved"].includes(this.lifecycle)) {
+    if (this.recoveryBlockers.length > 0) return Promise.reject(this.primaryRecoveryError());
+    if (!this.shutdownInitiated) {
+      if (!["created", "initialized", "running", "failed", "unresolved"].includes(this.lifecycle)) {
+        return Promise.reject(new CoreError(
+          "INVALID_LIFECYCLE_TRANSITION",
+          'Cannot stop Core Engine while it is "' + this.lifecycle + '".'
+        ));
+      }
+      this.lifecycle = "stopping";
+      this.observationDeadlineAt = performance.now() + this.drainDeadlineMs;
+    } else if (this.lifecycle === "stopping" && this.drainPending && !this.drainCompleted) {
+      // A new bounded observation only. No shutdown initiation is repeated.
+      this.observationDeadlineAt = performance.now() + this.drainDeadlineMs;
+    } else if (this.lifecycle !== "failed" && this.lifecycle !== "stopping") {
       return Promise.reject(new CoreError(
         "INVALID_LIFECYCLE_TRANSITION",
-        'Cannot stop Core Engine while it is "' + this.lifecycle + '".'
+        'Cannot observe Core Engine shutdown while it is "' + this.lifecycle + '".'
+      ));
+    }
+    return this.installStopPromise(() => {
+      // Install the shared stop promise before notifying listeners; a re-entrant
+      // stop() call from a shutdown-signal listener must observe the same promise.
+      if (!this.shutdownController.signal.aborted) this.shutdownController.abort("core_shutdown");
+      this.initiateShutdownOnce();
+      return this.performStop();
+    });
+  }
+
+  private initiateShutdownOnce(): void {
+    if (this.shutdownInitiated) return;
+    this.shutdownInitiated = true;
+    const deadlineAtMonotonic = this.observationDeadlineAt!;
+
+    try {
+      this.protectedOperationExecutor.beginShutdown();
+    } catch (error) {
+      this.enterRecovery(new CoreError(
+        "PROTECTED_OPERATION_SHUTDOWN_FAILED",
+        "Protected-operation shutdown initiation failed.",
+        { cause: error }
       ));
     }
 
-    this.lifecycle = "stopping";
-    const policyTimeoutMs = this.options.policyShutdownTimeoutMs ?? 30_000;
-    const drainTimeoutMs = this.options.protectedOperationDrainTimeoutMs ?? 30_000;
-    const shutdownDeadlineAt = performance.now() + Math.min(policyTimeoutMs, drainTimeoutMs);
-    // Signal modules and close protected-handler admission synchronously.
-    this.shutdownController.abort("core_shutdown");
-    const protectedOperationDrain = this.protectedOperationExecutor.closeAdmissionAndDrain();
-    // Install the shared promise before invoking shutdown hooks. Module cleanup
-    // cannot begin until policy shutdown and admitted handlers have settled.
-    const stopPromise = this.installStopPromise(() => {
-      const policyShutdown = this.beginPolicyShutdown();
-      return this.performStop(policyShutdown, protectedOperationDrain, shutdownDeadlineAt);
+    let policyShutdown: Promise<void>;
+    try {
+      policyShutdown = Promise.resolve(
+        this.policy.shutdown?.({ deadlineAtMonotonic }) ?? undefined
+      );
+    } catch (error) {
+      this.enterRecovery(new CoreError(
+        "POLICY_SHUTDOWN_FAILED",
+        "Policy shutdown initiation failed.",
+        { cause: error }
+      ));
+      policyShutdown = Promise.reject(error);
+    }
+    this.policyShutdownPromise = policyShutdown.catch((error: unknown) => {
+      const code = error instanceof CoreError && error.code === "POLICY_RUNTIME_UNRESOLVED"
+        ? "POLICY_RUNTIME_UNRESOLVED"
+        : "POLICY_SHUTDOWN_FAILED";
+      this.enterRecovery(new CoreError(
+        code,
+        code === "POLICY_RUNTIME_UNRESOLVED"
+          ? "Policy runtime shutdown remained unresolved after initiation."
+          : "Policy shutdown failed after initiation.",
+        { cause: error }
+      ));
+      // Convert to a fulfilled observation promise; the sticky blocker is
+      // checked before cleanup, avoiding an unobserved rejection on recovery.
     });
-    return stopPromise;
+    // Ensure a synchronous initiation failure is sticky even if the other
+    // initiation path subsequently settles successfully.
+  }
+
+  private primaryRecoveryError(observedBlockers: readonly CoreError[] = this.recoveryBlockers): CoreError {
+    const precedence: Partial<Record<CoreError["code"], number>> = {
+      POLICY_SHUTDOWN_FAILED: 0,
+      PROTECTED_OPERATION_SHUTDOWN_FAILED: 2,
+      POLICY_EVALUATION_DRAIN_TIMEOUT: 3,
+      PROTECTED_OPERATION_DRAIN_TIMEOUT: 4
+    };
+    // Keep one entry per stable code. Transient drain blockers are supplied
+    // by the current observation attempt and are never persisted as recovery state.
+    const uniqueBlockers = new Map<CoreError["code"], CoreError>();
+    for (const blocker of observedBlockers) uniqueBlockers.set(blocker.code, blocker);
+    const blockers = [...uniqueBlockers.values()].sort(
+      (left, right) => (precedence[left.code] ?? Number.MAX_SAFE_INTEGER)
+        - (precedence[right.code] ?? Number.MAX_SAFE_INTEGER)
+    );
+    const primary = blockers[0]!;
+    this.lastObservedBlockerCodes = blockers.map((blocker) => blocker.code);
+    this.lastShutdownCause = primary;
+    return new CoreError(primary.code, primary.message, undefined, {
+      blockerCodes: blockers.map((blocker) => blocker.code)
+    });
+  }
+
+  private collectObservedDrainBlockers(): CoreError[] {
+    const blockers = [...this.recoveryBlockers];
+    if (this.policy instanceof FailClosedPolicyEngine && (
+      this.policy.shutdownPending ||
+      this.policy.pendingDelegateCount > 0 ||
+      this.policy.pendingChildActivityCount > 0
+    )) {
+      blockers.push(new CoreError(
+        "POLICY_EVALUATION_DRAIN_TIMEOUT",
+        "Underlying policy evaluation or delegate work remained unsettled at the shared drain deadline."
+      ));
+    }
+    if (
+      this.protectedOperationExecutor.activeInvocationCount > 0 ||
+      this.protectedOperationExecutor.activeChildActivityCount > 0
+    ) {
+      blockers.push(new CoreError(
+        "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+        "Protected-operation handler or child activity remained unsettled at the shared drain deadline."
+      ));
+    }
+    return blockers;
+  }
+
+  private enterRecovery(error: CoreError): void {
+    this.lastShutdownCause = error;
+    this.recoveryBlockers.push(error);
+    this.resolveRecoverySignal();
   }
 
   private installStopPromise(start: () => Promise<void>): Promise<void> {
@@ -243,71 +427,68 @@ export class CoreEngine {
     return stopPromise;
   }
 
-  private beginPolicyShutdown(): Promise<void> {
-    try {
-      return this.policy.shutdown?.() ?? Promise.resolve();
-    } catch (error) {
-      return Promise.reject(error);
-    }
-  }
+  private async performStop(): Promise<void> {
+    if (this.recoveryBlockers.length > 0) throw this.primaryRecoveryError();
 
-  private async performStop(
-    policyShutdown: Promise<void>,
-    protectedOperationDrain: Promise<void>,
-    deadlineAt: number
-  ): Promise<void> {
-    let policySettled = false;
-    let drainSettled = false;
-    const policyWork = policyShutdown.then(
-      () => { policySettled = true; },
-      (error: unknown) => { policySettled = true; throw error; }
-    );
-    const drainWork = protectedOperationDrain.then(
-      () => { drainSettled = true; },
-      (error: unknown) => { drainSettled = true; throw error; }
-    );
-    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        Promise.all([policyWork, drainWork]),
-        new Promise<never>((_resolve, reject) => {
-          deadlineTimer = setTimeout(() => {
-            const policyPending = !policySettled;
-            const drainPending = !drainSettled;
-            const policyTimedOut = policyPending;
-            reject(new CoreError(
-              policyTimedOut ? "POLICY_SHUTDOWN_TIMEOUT" : "PROTECTED_OPERATION_DRAIN_TIMEOUT",
-              policyTimedOut
-                ? "Policy evaluations did not settle before the shared shutdown deadline; module cleanup was not started."
-                : drainPending
-                  ? "Protected-operation handlers did not settle before the shared shutdown deadline; module cleanup was not started."
-                  : "Shutdown work did not settle before the shared deadline; module cleanup was not started."
-            ));
-          }, Math.max(0, deadlineAt - performance.now()));
-        })
-      ]);
-    } catch (error) {
-      const drainTimedOut = error instanceof CoreError &&
-        error.code === "PROTECTED_OPERATION_DRAIN_TIMEOUT";
-      const policyShutdownTimedOut = error instanceof CoreError &&
-        error.code === "POLICY_SHUTDOWN_TIMEOUT";
-      const policyRuntimeUnresolved = error instanceof CoreError &&
-        error.code === "POLICY_RUNTIME_UNRESOLVED";
-      const unresolved = drainTimedOut || policyShutdownTimedOut || policyRuntimeUnresolved;
-      this.lifecycle = unresolved ? "unresolved" : "failed";
-      if (unresolved) throw error;
-      throw new CoreError(
-        "MODULE_STOP_FAILED",
-        "Policy runtime shutdown or protected-operation drain failed; module cleanup was not started.",
-        { cause: error }
-      );
-    } finally {
-      if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
+    if (!this.drainCompleted) {
+      const deadline = this.observationDeadlineAt ?? performance.now();
+      const remaining = Math.max(0, deadline - performance.now());
+      const drain = Promise.all([
+        this.protectedOperationExecutor.drain(),
+        this.policyShutdownPromise ?? Promise.resolve()
+      ]).then(() => "drained" as const);
+      const recovery = this.recoverySignal.then(() => "recovery" as const);
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<"timeout">((resolve) => {
+        timeoutHandle = setTimeout(() => resolve("timeout"), remaining);
+      });
+      let outcome: "drained" | "recovery" | "timeout";
+      try {
+        outcome = await Promise.race([drain, recovery, timeout]);
+      } catch (error) {
+        if (this.recoveryBlockers.length > 0) throw this.primaryRecoveryError();
+        throw new CoreError("POLICY_SHUTDOWN_FAILED", "Policy shutdown failed; module cleanup was not started.", { cause: error });
+      } finally {
+        if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+      }
+
+      if (outcome === "recovery" || this.recoveryBlockers.length > 0) {
+        throw this.primaryRecoveryError();
+      }
+      if (outcome === "timeout") {
+        this.drainPending = true;
+        const blockers = this.collectObservedDrainBlockers();
+        if (blockers.length === 0) {
+          blockers.push(new CoreError(
+            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+            "The drain deadline elapsed before cleanup eligibility could be established."
+          ));
+        }
+        throw this.primaryRecoveryError(blockers);
+      }
+      if (performance.now() >= deadline) {
+        this.drainPending = true;
+        const blockers = this.collectObservedDrainBlockers();
+        if (blockers.length === 0) {
+          blockers.push(new CoreError(
+            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+            "The monotonic drain deadline expired before the cleanup eligibility check."
+          ));
+        }
+        throw this.primaryRecoveryError(blockers);
+      }
+      this.drainCompleted = true;
+      this.drainPending = false;
     }
 
+    // ENG-002 §7 explicitly limits this deadline to the concurrent drain
+    // barrier; module cleanup has no accepted timeout/recovery contract.
     const errors = await this.cleanupInitializedModules();
     this.lifecycle = errors.length ? "failed" : "stopped";
-
+    if (errors.length === 0) {
+      this.lastObservedBlockerCodes = [];
+      this.lastShutdownCause = undefined;
+    }
     if (errors.length) {
       throw new CoreError(
         "MODULE_STOP_FAILED",

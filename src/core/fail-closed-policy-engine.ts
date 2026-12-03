@@ -1,11 +1,33 @@
+import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
 import type {
   PolicyCancellationCause,
   PolicyDecision,
   PolicyEngine,
   PolicyEvaluationOptions,
   PolicyRequest,
-  PolicyStopReason
+  PolicyStopReason,
+  PolicyShutdownOptions
 } from "./contracts.js";
+
+interface ActivePolicyChildActivity {
+  readonly childActivityId: string;
+  readonly parentEvaluationId: string;
+  readonly capabilityId: "policy.runChildActivity";
+  readonly controller: AbortController;
+  readonly settled: Promise<void>;
+  readonly cancellationCauses: PolicyCancellationCause[];
+  settlementState: "REGISTERED" | "RUNNING" | "SETTLED";
+}
+
+export class PolicyDelegateShutdownError extends Error {
+  readonly code = "POLICY_DELEGATE_SHUTDOWN_FAILED";
+
+  constructor(cause: unknown) {
+    super("Policy delegate shutdown failed.", { cause });
+    this.name = "PolicyDelegateShutdownError";
+  }
+}
 
 const DEFAULT_POLICY_TIMEOUT_MS = 5_000;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
@@ -120,9 +142,68 @@ function reasonFromSignal(signal: AbortSignal, fallback: PolicyStopReason): Poli
 export class FailClosedPolicyEngine implements PolicyEngine {
   private shuttingDown = false;
   private readonly activeStops = new Set<(reason: PolicyStopReason) => void>();
-  /** Tracks delegate settlement independently from the caller-facing fail-closed result. */
-  private readonly activeEvaluations = new Set<Promise<unknown>>();
-  private delegateShutdownPromise: Promise<void> | undefined;
+  private readonly activeDelegates = new Set<Promise<unknown>>();
+  private readonly activeEvaluationIds = new Set<string>();
+  private readonly activeChildActivities = new Map<string, ActivePolicyChildActivity>();
+  private shutdownPromise: Promise<void> | undefined;
+  private shutdownSettled = false;
+
+  get shutdownPending(): boolean { return this.shutdownPromise !== undefined && !this.shutdownSettled; }
+  get pendingDelegateCount(): number { return this.activeDelegates.size; }
+  get pendingChildActivityCount(): number { return this.activeChildActivities.size; }
+
+  private runChildActivity<T>(
+    evaluationId: string,
+    signal: AbortSignal,
+    activity: (signal: AbortSignal) => T | Promise<T>
+  ): Promise<T> {
+    if (this.shuttingDown || signal.aborted || !this.activeEvaluationIds.has(evaluationId)) {
+      return Promise.reject(new Error("Policy child activity admission is closed."));
+    }
+    if (typeof activity !== "function") {
+      return Promise.reject(new TypeError("Policy child activity must be a function."));
+    }
+    const childActivityId = randomUUID();
+    const childController = new AbortController();
+    const cancellationCauses: PolicyCancellationCause[] = [];
+    let resolveSettled!: () => void;
+    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+    const child: ActivePolicyChildActivity = {
+      childActivityId,
+      parentEvaluationId: evaluationId,
+      capabilityId: "policy.runChildActivity",
+      controller: childController,
+      settled,
+      cancellationCauses,
+      settlementState: "REGISTERED"
+    };
+    this.activeChildActivities.set(childActivityId, child);
+    const abortChild = (): void => {
+      const code = reasonFromSignal(signal, "PARENT_CANCELLED");
+      if (!cancellationCauses.some((cause) => cause.code === code)) {
+        cancellationCauses.push(Object.freeze({ code, message: cancellationMessage(code) }));
+      }
+      if (!childController.signal.aborted) childController.abort(signal.reason);
+    };
+    signal.addEventListener("abort", abortChild, { once: true });
+    if (signal.aborted) abortChild();
+
+    const result = Promise.resolve().then(() => {
+      if (this.shuttingDown || childController.signal.aborted) {
+        throw new Error("Policy child activity was cancelled before it started.");
+      }
+      child.settlementState = "RUNNING";
+      return activity(childController.signal);
+    });
+    const finish = (): void => {
+      child.settlementState = "SETTLED";
+      signal.removeEventListener("abort", abortChild);
+      this.activeChildActivities.delete(childActivityId);
+      resolveSettled();
+    };
+    void result.then(finish, finish);
+    return result;
+  }
 
   constructor(
     private readonly delegate: PolicyEngine,
@@ -149,14 +230,25 @@ export class FailClosedPolicyEngine implements PolicyEngine {
       return deny(cancellationMessage("PARENT_CANCELLED"));
     }
 
-    const remainingDeadlineMs = options?.deadlineAt === undefined
+    // Both public deadline fields are monotonic compatibility forms. Never mix
+    // wall-clock time with performance.now(); the earliest supplied absolute
+    // deadline is the single effective budget.
+    const deadlineCandidates = [
+      options?.deadlineAt,
+      options?.deadlineAtMonotonic
+    ].filter((value): value is number => value !== undefined);
+    const deadlineAtMonotonic = deadlineCandidates.length > 0
+      ? Math.min(...deadlineCandidates)
+      : undefined;
+    const remainingDeadlineMs = deadlineAtMonotonic === undefined
       ? this.timeoutMs
-      : options.deadlineAt - performance.now();
+      : deadlineAtMonotonic - performance.now();
     if (remainingDeadlineMs <= 0) return deny(cancellationMessage("POLICY_TIMEOUT"));
 
     const effectiveTimeoutMs = Math.min(this.timeoutMs, remainingDeadlineMs);
     const controller = new AbortController();
     let stopReason: PolicyStopReason | undefined;
+    const cancellationCauses: PolicyCancellationCause[] = [];
     let candidateFrozen = false;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let callerAbort: (() => void) | undefined;
@@ -168,18 +260,23 @@ export class FailClosedPolicyEngine implements PolicyEngine {
     });
 
     const stop = (reason: PolicyStopReason): void => {
+      if (!cancellationCauses.some((cause) => cause.code === reason)) {
+        cancellationCauses.push(Object.freeze({ code: reason, message: cancellationMessage(reason) }));
+      }
       if (controller.signal.aborted || candidateFrozen) return;
       candidateFrozen = true;
       stopReason = reason;
-      const cause: PolicyCancellationCause = {
+      const cause: PolicyCancellationCause = Object.freeze({
         code: reason,
         message: cancellationMessage(reason)
-      };
+      });
       controller.abort(cause);
       resolveAbort(deny(cause.message));
     };
 
     this.activeStops.add(stop);
+    const evaluationId = randomUUID();
+    this.activeEvaluationIds.add(evaluationId);
 
     if (options?.signal) {
       callerAbort = () => stop(reasonFromSignal(options.signal!, "CALLER_CANCELLED"));
@@ -198,7 +295,13 @@ export class FailClosedPolicyEngine implements PolicyEngine {
 
       const delegateOptions: PolicyEvaluationOptions = {
         signal: controller.signal,
-        ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt })
+        ...(deadlineAtMonotonic === undefined ? {} : {
+          deadlineAt: deadlineAtMonotonic,
+          deadlineAtMonotonic
+        }),
+        runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
+          this.runChildActivity(evaluationId, controller.signal, activity),
+        getCancellationProvenance: () => Object.freeze(cancellationCauses.map((cause) => Object.freeze({ ...cause })))
       };
       const evaluation = Promise.resolve()
         .then(() => {
@@ -212,11 +315,17 @@ export class FailClosedPolicyEngine implements PolicyEngine {
           candidateFrozen = true;
           return decision;
         });
-      this.activeEvaluations.add(evaluation);
-      void evaluation.then(
-        () => this.activeEvaluations.delete(evaluation),
-        () => this.activeEvaluations.delete(evaluation)
-      );
+      // The wrapper may return Deny on abort, but this promise tracks the
+      // underlying delegate until it actually settles.
+      const trackedEvaluation = evaluation.then(() => undefined, () => undefined);
+      this.activeDelegates.add(trackedEvaluation);
+      void trackedEvaluation.finally(() => {
+        this.activeDelegates.delete(trackedEvaluation);
+        this.activeEvaluationIds.delete(evaluationId);
+        this.activeStops.delete(stop);
+        if (callerAbort && options?.signal) options.signal.removeEventListener("abort", callerAbort);
+        if (parentAbort && options?.parentSignal) options.parentSignal.removeEventListener("abort", parentAbort);
+      });
       const result = await Promise.race([evaluation, aborted]);
       if (stopReason !== undefined) return deny(cancellationMessage(stopReason));
       return result ?? deny("Policy evaluator returned an invalid decision; access denied.");
@@ -225,31 +334,50 @@ export class FailClosedPolicyEngine implements PolicyEngine {
         ? deny(cancellationMessage(stopReason))
         : deny("Policy evaluation failed; access denied.");
     } finally {
-      this.activeStops.delete(stop);
       if (timeout !== undefined) clearTimeout(timeout);
-      if (callerAbort && options?.signal) {
-        options.signal.removeEventListener("abort", callerAbort);
-      }
-      if (parentAbort && options?.parentSignal) {
-        options.parentSignal.removeEventListener("abort", parentAbort);
-      }
+      // Keep cancellation listeners until the underlying delegate settles. The
+      // wrapper may already have returned Deny while delegate work remains active.
     }
   }
 
-  async shutdown(): Promise<void> {
+  shutdown(options?: PolicyShutdownOptions): Promise<void> {
+    if (this.shutdownPromise) return this.shutdownPromise;
     this.shuttingDown = true;
     for (const stop of [...this.activeStops]) stop("RUNTIME_SHUTDOWN");
-    // Cancellation is requested first, but delegate-owned resources must remain
-    // available until every evaluator has actually settled.
-    await Promise.allSettled([...this.activeEvaluations]);
-    if (!this.delegateShutdownPromise) {
-      const attempt = Promise.resolve().then(async () => { await this.delegate.shutdown?.(); });
-      this.delegateShutdownPromise = attempt;
-      // A rejected hook may be retried; an in-flight or successful hook is never duplicated.
-      void attempt.catch(() => {
-        if (this.delegateShutdownPromise === attempt) this.delegateShutdownPromise = undefined;
-      });
+    // Evaluator wrappers may already have returned while registered child work
+    // remains pending. Keep cancellation reachable until each child settles.
+    for (const child of this.activeChildActivities.values()) {
+      if (!child.cancellationCauses.some((cause) => cause.code === "RUNTIME_SHUTDOWN")) {
+        child.cancellationCauses.push(Object.freeze({
+          code: "RUNTIME_SHUTDOWN",
+          message: cancellationMessage("RUNTIME_SHUTDOWN")
+        }));
+      }
+      if (!child.controller.signal.aborted) {
+        child.controller.abort(Object.freeze({
+          code: "RUNTIME_SHUTDOWN",
+          message: cancellationMessage("RUNTIME_SHUTDOWN")
+        }));
+      }
     }
-    await this.delegateShutdownPromise;
+
+    let delegateShutdown: Promise<void>;
+    try {
+      delegateShutdown = Promise.resolve(this.delegate.shutdown?.(options)).catch((error: unknown) => {
+        throw new PolicyDelegateShutdownError(error);
+      });
+    } catch (error) {
+      delegateShutdown = Promise.reject(new PolicyDelegateShutdownError(error));
+    }
+    const active = [...this.activeDelegates];
+    this.shutdownPromise = Promise.all([
+      delegateShutdown,
+      Promise.all(active),
+      Promise.all([...this.activeChildActivities.values()].map((item) => item.settled))
+    ]).then(() => {
+      this.shutdownSettled = true;
+    });
+    void this.shutdownPromise.catch(() => { this.shutdownSettled = true; });
+    return this.shutdownPromise;
   }
 }

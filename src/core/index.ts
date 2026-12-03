@@ -46,6 +46,7 @@ export type {
   PolicyExecutionRecord,
   PolicyExecutionLifecycleState,
   PolicyStopReason,
+  PolicyCancellationCause,
   PolicyTerminalOutcome,
   PolicyCleanupStatus,
   PolicyRuntimeStatus,
@@ -57,3 +58,13 @@ export type {
   ProtectedOperationPort,
   ProtectedOperationResult
 } from "./contracts.js";
+
+export type {
+  DiagnosticsAuthorizationPort,
+  DiagnosticsAuthorizationRequest,
+  DiagnosticsGrant,
+  DiagnosticsRole,
+  ShutdownDiagnosticField,
+  ShutdownDiagnosticsRead,
+  ShutdownDiagnosticsSnapshot
+} from "./shutdown-diagnostics.js";

@@ -8,7 +8,10 @@ import type {
   ProtectedOperationDefinition,
   ProtectedOperationHandle,
   ProtectedOperationPort,
-  ProtectedOperationResult
+  ProtectedOperationResult,
+  PolicyCancellationCause,
+  PolicyStopReason,
+  EventBusPort
 } from "./contracts.js";
 import { isValidPolicyDecision, isValidPolicyRequest } from "./fail-closed-policy-engine.js";
 
@@ -16,6 +19,23 @@ const handleBrand: unique symbol = Symbol("ProtectedOperationHandle");
 
 interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
+}
+
+interface ActiveInvocation {
+  readonly operationId: string;
+  readonly controller: AbortController;
+  readonly settled: Promise<void>;
+  readonly cancellationCauses: PolicyCancellationCause[];
+}
+
+interface ActiveChildActivity {
+  readonly childActivityId: string;
+  readonly parentOperationId: string;
+  readonly capabilityId: "protected-operation.runChildActivity";
+  readonly controller: AbortController;
+  readonly settled: Promise<void>;
+  readonly cancellationCauses: PolicyCancellationCause[];
+  settlementState: "REGISTERED" | "RUNNING" | "SETTLED";
 }
 
 interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
@@ -87,31 +107,137 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   // This is in-memory, per-process object-identity duplicate suppression only.
   // It is not durable replay protection and does not provide exactly-once semantics.
   private readonly usedRequests = new WeakMap<object, WeakSet<object>>();
-  private accepting = true;
-  private readonly activeHandlers = new Map<string, {
-    readonly controller: AbortController;
-    readonly settled: Promise<void>;
-  }>();
+  private readonly activeInvocations = new Map<string, ActiveInvocation>();
+  private readonly activeChildActivities = new Map<string, ActiveChildActivity>();
+  private closing = false;
 
   constructor(
     private readonly policy: PolicyEngine,
-    private readonly isCoreReady: () => boolean
+    private readonly isCoreReady: () => boolean,
+    private readonly events?: EventBusPort
   ) {}
 
-  /**
-   * Close handler admission synchronously, request cooperative cancellation,
-   * and wait until every admitted handler has settled before module cleanup.
-   */
-  closeAdmissionAndDrain(): Promise<void> {
-    this.accepting = false;
-    for (const active of this.activeHandlers.values()) active.controller.abort("core_shutdown");
-    return this.drainActiveHandlers();
+  get activeInvocationCount(): number { return this.activeInvocations.size; }
+  get activeChildActivityCount(): number { return this.activeChildActivities.size; }
+
+  beginShutdown(): void {
+    if (this.closing) return;
+    this.closing = true;
+    for (const invocation of this.activeInvocations.values()) {
+      if (this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN")) {
+        this.publishLifecycleEvent("protected-operation.cancellation", {
+          operationId: invocation.operationId, code: "RUNTIME_SHUTDOWN"
+        });
+      }
+      if (!invocation.controller.signal.aborted) {
+        invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
+      }
+    }
+    // Child work can outlive its parent handler. Keep its cancellation handle
+    // independently reachable until the child settles.
+    for (const child of this.activeChildActivities.values()) {
+      this.recordCancellation(child.cancellationCauses, "RUNTIME_SHUTDOWN");
+      if (!child.controller.signal.aborted) {
+        child.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
+      }
+    }
   }
 
-  private async drainActiveHandlers(): Promise<void> {
-    while (this.activeHandlers.size > 0) {
-      await Promise.all([...this.activeHandlers.values()].map((active) => active.settled));
+  async drain(): Promise<void> {
+    // Re-snapshot after every settlement wave. A handler can register a child
+    // while the initial drain is already waiting for that handler to settle.
+    while (this.activeInvocations.size > 0 || this.activeChildActivities.size > 0) {
+      const pending = [
+        ...[...this.activeInvocations.values()].map((item) => item.settled),
+        ...[...this.activeChildActivities.values()].map((item) => item.settled)
+      ];
+      if (pending.length === 0) continue;
+      await Promise.all(pending);
     }
+  }
+
+  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): boolean {
+    if (causes.some((cause) => cause.code === code)) return false;
+    const messages: Record<PolicyStopReason, string> = {
+      CALLER_CANCELLED: "Caller cancellation requested.",
+      PARENT_CANCELLED: "Parent cancellation requested.",
+      POLICY_TIMEOUT: "Policy evaluation timed out.",
+      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."
+    };
+    causes.push(Object.freeze({ code, message: messages[code] }));
+    return true;
+  }
+
+  private publishLifecycleEvent(type: string, payload: Readonly<Record<string, string>>): void {
+    if (!this.events) return;
+    void this.events.publish(type, Object.freeze({ ...payload })).catch(() => undefined);
+  }
+
+  private cancellationReason(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
+    try {
+      const reason: unknown = signal.reason;
+      if (typeof reason !== "object" || reason === null) return fallback;
+      const descriptor = Object.getOwnPropertyDescriptor(reason, "code");
+      const code = descriptor && "value" in descriptor ? descriptor.value : undefined;
+      return code === "CALLER_CANCELLED" || code === "PARENT_CANCELLED" ||
+        code === "POLICY_TIMEOUT" || code === "RUNTIME_SHUTDOWN" ? code : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private runChildActivity<T>(
+    parentOperationId: string,
+    parentSignal: AbortSignal,
+    activity: (signal: AbortSignal) => T | Promise<T>
+  ): Promise<T> {
+    if (this.closing || parentSignal.aborted || !this.activeInvocations.has(parentOperationId)) {
+      return Promise.reject(new Error("Child activity admission is closed."));
+    }
+    if (typeof activity !== "function") {
+      return Promise.reject(new TypeError("Child activity must be a function."));
+    }
+
+    const childActivityId = randomUUID();
+    const controller = new AbortController();
+    const cancellationCauses: PolicyCancellationCause[] = [];
+    let resolveSettled!: () => void;
+    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+    const child: ActiveChildActivity = {
+      childActivityId,
+      parentOperationId,
+      capabilityId: "protected-operation.runChildActivity",
+      controller,
+      settled,
+      cancellationCauses,
+      settlementState: "REGISTERED"
+    };
+    // Publish the child record before installing listeners or scheduling user code.
+    this.activeChildActivities.set(childActivityId, child);
+    const parentAbort = () => {
+      this.recordCancellation(cancellationCauses, this.cancellationReason(parentSignal, "PARENT_CANCELLED"));
+      if (!controller.signal.aborted) {
+        controller.abort(parentSignal.reason ?? Object.freeze({ code: "PARENT_CANCELLED" }));
+      }
+    };
+    parentSignal.addEventListener("abort", parentAbort, { once: true });
+    if (parentSignal.aborted) parentAbort();
+
+    const result = Promise.resolve().then(() => {
+      if (this.closing || controller.signal.aborted) {
+        throw new Error("Child activity was cancelled before it started.");
+      }
+      child.settlementState = "RUNNING";
+      return activity(controller.signal);
+    });
+    const finish = (): void => {
+      child.settlementState = "SETTLED";
+      parentSignal.removeEventListener("abort", parentAbort);
+      this.activeChildActivities.delete(childActivityId);
+      resolveSettled();
+    };
+    void result.then(finish, finish);
+    return result;
   }
 
   register<TInput, TOutput>(definition: ProtectedOperationDefinition<TInput, TOutput>): ProtectedOperationHandle<TInput, TOutput> {
@@ -138,7 +264,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     input: TInput,
     options?: PolicyEvaluationOptions
   ): Promise<ProtectedOperationResult<TOutput>> {
-    if (!this.accepting || !this.isCoreReady()) return this.denied("Core Engine is not running; protected operation denied.");
+    if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is not running; protected operation denied.");
     const registration = operation && typeof operation === "object"
       ? this.registrations.get(operation as object) as RegisteredOperation<TInput, TOutput> | undefined
       : undefined;
@@ -185,28 +311,51 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     used.add(caller as object);
 
     const operationController = new AbortController();
+    const cancellationCauses: PolicyCancellationCause[] = [];
+    let activeOperationId: string | undefined;
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
-      callerAbortListener = () => operationController.abort();
+      callerAbortListener = () => {
+        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED") && activeOperationId) {
+          this.publishLifecycleEvent("protected-operation.cancellation", {
+            operationId: activeOperationId, code: "CALLER_CANCELLED"
+          });
+        }
+        if (!operationController.signal.aborted) {
+          operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));
+        }
+      };
       callerSignal.addEventListener("abort", callerAbortListener, { once: true });
-      if (callerSignal.aborted) operationController.abort();
+      if (callerSignal.aborted) callerAbortListener();
     }
     if (parentSignal) {
-      parentAbortListener = () => operationController.abort();
+      parentAbortListener = () => {
+        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED") && activeOperationId) {
+          this.publishLifecycleEvent("protected-operation.cancellation", {
+            operationId: activeOperationId, code: "PARENT_CANCELLED"
+          });
+        }
+        if (!operationController.signal.aborted) {
+          operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));
+        }
+      };
       parentSignal.addEventListener("abort", parentAbortListener, { once: true });
-      if (parentSignal.aborted) operationController.abort();
+      if (parentSignal.aborted) parentAbortListener();
     }
 
     try {
-      if (!this.isCoreReady()) return this.denied("Core Engine is stopping or not running; protected operation denied.");
+      if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping or not running; protected operation denied.");
       if (operationController.signal.aborted) return this.denied("Protected operation was cancelled before authorization.");
 
       let decision: unknown;
       try {
         decision = await this.policy.evaluate(policyRequestCandidate, {
           signal: operationController.signal,
-          ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt })
+          ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
+          ...(options?.deadlineAtMonotonic === undefined ? {} : {
+            deadlineAtMonotonic: options.deadlineAtMonotonic
+          })
         });
       } catch {
         return this.denied("Policy evaluation failed; protected operation denied.");
@@ -214,30 +363,55 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
       // Recheck lifecycle and cancellation immediately before handler admission;
       // there is no await between these checks and invoking the handler.
-      if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
+      if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
       if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
       if (!isValidPolicyDecision(decision)) return this.denied("Policy returned an invalid decision; protected operation denied.");
       if (decision.effect !== "allow") return this.denied(decision.reason);
-      if (!this.accepting || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
+      if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
 
-      // Admission and registration are synchronous with respect to stop().
-      const invocationId = randomUUID();
-      let settleInvocation!: () => void;
-      const settled = new Promise<void>((resolve) => { settleInvocation = resolve; });
-      this.activeHandlers.set(invocationId, { controller: operationController, settled });
+      if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
+
+      const operationId = randomUUID();
+      activeOperationId = operationId;
+      let resolveSettled!: () => void;
+      const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };
+      this.activeInvocations.set(operationId, invocation);
+      this.publishLifecycleEvent("protected-operation.intent", {
+        operationId, operationDefinitionId: registration.id, lifecycleState: "ADMITTED"
+      });
+
+      let handlerPromise: Promise<TOutput>;
       try {
-        const value = await registration.handler(input, Object.freeze({
-          operationId: invocationId,
+        // Registration precedes invocation in the same synchronous turn.
+        handlerPromise = Promise.resolve(registration.handler(input, Object.freeze({
+          operationId,
           operationDefinitionId: registration.id,
-          signal: operationController.signal
-        }));
+          signal: operationController.signal,
+          getCancellationProvenance: () => Object.freeze(invocation.cancellationCauses.map((cause) => Object.freeze({ ...cause }))),
+          runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
+            this.runChildActivity(operationId, operationController.signal, activity)
+        })));
+      } catch (error) {
+        handlerPromise = Promise.reject(error);
+      }
+      try {
+        const value = await handlerPromise;
+        this.publishLifecycleEvent("protected-operation.outcome", {
+          operationId, operationDefinitionId: registration.id, lifecycleState: "SETTLED_SUCCEEDED"
+        });
         return { status: "executed", value };
+      } catch {
+        this.publishLifecycleEvent("protected-operation.outcome", {
+          operationId, operationDefinitionId: registration.id, lifecycleState: "SETTLED_FAILED"
+        });
+        return { status: "failed", reason: "Protected operation handler failed." };
       } finally {
-        this.activeHandlers.delete(invocationId);
-        settleInvocation();
+        this.activeInvocations.delete(operationId);
+        resolveSettled();
       }
     } catch {
-      return { status: "failed", reason: "Protected operation handler failed." };
+      return { status: "failed", reason: "Protected operation execution failed." };
     } finally {
       if (callerSignal && callerAbortListener) callerSignal.removeEventListener("abort", callerAbortListener);
       if (parentSignal && parentAbortListener) parentSignal.removeEventListener("abort", parentAbortListener);

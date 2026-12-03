@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoreEngine } from "../../src/core/core-engine.js";
+import { InMemoryEventBus } from "../../src/core/event-bus.js";
 import type {
   PolicyDecision,
   PolicyRequest,
@@ -409,7 +410,10 @@ describe("ProtectedOperationExecutor", () => {
     let signalHandlerStarted!: () => void;
     const handlerStarted = new Promise<void>((resolve) => { signalHandlerStarted = resolve; });
     let handlerSignal: AbortSignal | undefined;
-    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => allow },
+      protectedOperationShutdown: { drainDeadlineMs: 10 }
+    });
     const handler = vi.fn((_input: string, context: { operationId: string; signal: AbortSignal }) => {
       handlerSignal = context.signal;
       signalHandlerStarted();
@@ -423,26 +427,23 @@ describe("ProtectedOperationExecutor", () => {
       handler
     });
     const moduleStop = vi.fn(async () => undefined);
-    engine.register({
-      id: "cleanup-probe",
-      version: "1.0.0",
-      stop: moduleStop
-    });
+    engine.register({ id: "cleanup-probe", version: "1.0.0", stop: moduleStop });
     await ensureStarted(engine);
     const pending = engine.protectedOperations.execute(operation, { actorId: "in-flight" }, "work");
     await handlerStarted;
     expect(handler).toHaveBeenCalledTimes(1);
-    let stopSettled = false;
-    const stopping = engine.stop().then(() => { stopSettled = true; });
-    await Promise.resolve();
+
+    const stopping = engine.stop();
+    await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
     expect(handlerSignal?.aborted).toBe(true);
-    expect(stopSettled).toBe(false);
+    expect(handler).toHaveBeenCalledTimes(1);
     expect(moduleStop).not.toHaveBeenCalled();
+
     release("completed");
-    await stopping;
-    expect(stopSettled).toBe(true);
     expect(await pending).toEqual({ status: "executed", value: "completed" });
+    await engine.stop();
     expect(moduleStop).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
   });
 
   it("fails closed for non-cloneable context values before PolicyEngine", async () => {
@@ -491,4 +492,184 @@ describe("ProtectedOperationExecutor", () => {
   });
 
 
+});
+
+
+
+describe("ENG-002 error classification", () => {
+  it("keeps handler failure as an operation result and module cleanup failure as a CoreError", async () => {
+    let cleanupCalls = 0;
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.fail",
+      action: "record.write",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { throw new Error("handler failure"); }
+    });
+    await ensureStarted(engine);
+    const result = await engine.protectedOperations.execute(operation, { actorId: "handler-failure" }, "x");
+    expect(result).toMatchObject({ status: "failed" });
+    await expect(engine.stop()).resolves.toBeUndefined();
+
+    const cleanupEngine = new CoreEngine();
+    cleanupEngine.register({ id: "cleanup-worker", version: "1.0.0", stop: () => {
+      cleanupCalls += 1;
+      throw new Error("module cleanup failure");
+    }});
+    await cleanupEngine.initialize();
+    await expect(cleanupEngine.stop()).rejects.toMatchObject({ code: "MODULE_STOP_FAILED" });
+    expect(cleanupCalls).toBe(1);
+  });
+});
+
+describe("ENG-002 invocation identity", () => {
+  it("creates a distinct UUID for each handler invocation, not the registration ID", async () => {
+    const seen: string[] = [];
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.read",
+      action: "record.read",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async (_input, context) => { seen.push(context.operationId); return context.operationId; }
+    });
+    await ensureStarted(engine);
+    const first = await engine.protectedOperations.execute(operation, { actorId: "caller-a" }, "one");
+    const second = await engine.protectedOperations.execute(operation, { actorId: "caller-b" }, "two");
+    expect(first.status).toBe("executed");
+    expect(second.status).toBe("executed");
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).not.toBe("records.read");
+    expect(seen[1]).not.toBe("records.read");
+    expect(seen[0]).not.toBe(seen[1]);
+    await engine.stop();
+  });
+});
+
+
+
+describe("ENG-002 cancellation provenance", () => {
+  it("preserves first and subsequent cancellation causes through runtime shutdown", async () => {
+    vi.useFakeTimers();
+    let handlerStarted!: () => void;
+    let release!: () => void;
+    let readProvenance!: () => readonly { readonly code: string }[];
+    const started = new Promise<void>((resolve) => { handlerStarted = resolve; });
+    const callerSignal = new AbortController();
+    const parentSignal = new AbortController();
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => allow },
+      protectedOperationShutdown: { drainDeadlineMs: 5 }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.cancel-provenance",
+      action: "record.write",
+      resource: "record:cancel",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        readProvenance = context.getCancellationProvenance;
+        handlerStarted();
+        return new Promise<void>((resolve) => { release = resolve; });
+      }
+    });
+    await ensureStarted(engine);
+    const execution = engine.protectedOperations.execute(
+      operation, { actorId: "cancel-provenance" }, "x",
+      { signal: callerSignal.signal, parentSignal: parentSignal.signal }
+    );
+    await started;
+
+    callerSignal.abort();
+    parentSignal.abort();
+    const stopping = engine.stop();
+    await vi.advanceTimersByTimeAsync(5);
+    await expect(stopping).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+    expect(readProvenance().map((cause) => cause.code)).toEqual([
+      "CALLER_CANCELLED", "PARENT_CANCELLED", "RUNTIME_SHUTDOWN"
+    ]);
+
+    release();
+    await execution;
+    await engine.stop();
+  });
+});
+
+
+describe("ENG-002 invocation lifecycle correlation", () => {
+  it("emits correlated intent and terminal outcome lifecycle events", async () => {
+    const events = new InMemoryEventBus();
+    const moduleEvents = new InMemoryEventBus();
+    let moduleObservedPrivateEvent = false;
+    let resolveIntent!: () => void;
+    let resolveOutcome!: () => void;
+    const intentSeen = new Promise<void>((resolve) => { resolveIntent = resolve; });
+    const outcomeSeen = new Promise<void>((resolve) => { resolveOutcome = resolve; });
+    let intentPayload: Record<string, unknown> | undefined;
+    let outcomePayload: Record<string, unknown> | undefined;
+    events.subscribe("protected-operation.intent", (event) => {
+      intentPayload = event.payload as Record<string, unknown>;
+      resolveIntent();
+    });
+    events.subscribe("protected-operation.outcome", (event) => {
+      outcomePayload = event.payload as Record<string, unknown>;
+      resolveOutcome();
+    });
+    const engine = new CoreEngine({
+      events: moduleEvents,
+      protectedOperationLifecycleEvents: events,
+      policy: { evaluate: async () => allow }
+    });
+    engine.register({
+      id: "lifecycle-event-isolation",
+      version: "1.0.0",
+      initialize: (context) => {
+        context.events.subscribe("protected-operation.intent", () => { moduleObservedPrivateEvent = true; });
+      }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.event-correlation",
+      action: "record.write",
+      resource: "record:event",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => "ok"
+    });
+    await ensureStarted(engine);
+    await engine.protectedOperations.execute(operation, { actorId: "event-correlation" }, "x");
+    await Promise.all([intentSeen, outcomeSeen]);
+    expect(intentPayload).toMatchObject({
+      operationDefinitionId: operation.id,
+      lifecycleState: "ADMITTED"
+    });
+    expect(outcomePayload).toMatchObject({
+      operationDefinitionId: operation.id,
+      lifecycleState: "SETTLED_SUCCEEDED"
+    });
+    expect(intentPayload?.operationId).toBe(outcomePayload?.operationId);
+    expect(moduleObservedPrivateEvent).toBe(false);
+  });
+});
+
+
+describe("ENG-002 child capability boundary", () => {
+  it("provides only invocation and registered-child tracking capabilities, not raw Runtime resources", async () => {
+    let contextKeys: string[] = [];
+    const engine = new CoreEngine({ policy: { evaluate: async () => allow } });
+    const operation = engine.registerProtectedOperation({
+      id: "records.capability-boundary",
+      action: "record.read",
+      resource: "record:capability",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        contextKeys = Object.keys(context).sort();
+        return "ok";
+      }
+    });
+    await ensureStarted(engine);
+    await engine.protectedOperations.execute(operation, { actorId: "capability-boundary" }, "x");
+    expect(contextKeys).toEqual([
+      "getCancellationProvenance", "operationDefinitionId", "operationId", "runChildActivity", "signal"
+    ]);
+    await engine.stop();
+  });
 });
