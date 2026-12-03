@@ -13,7 +13,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
 
   it("authorizes a scoped read and returns only a deeply immutable allowlisted snapshot", async () => {
     const authorize = vi.fn(async () => ({
-      role: "runtime_operator" as const,
+      role: "security_quality_reviewer" as const,
       principalId: "opaque-principal",
       runtimeScope: "runtime-a",
       fields: [
@@ -254,3 +254,57 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     expect(await engine.readShutdownDiagnostics("operator-1", "runtime-a", ["lifecycleState"]))
       .toEqual({ status: "denied" });
   });
+
+
+describe("ENG-002 diagnostics role field matrix", () => {
+  it("allows runtime operators operational fields but denies sanitized cause metadata", async () => {
+    const engine = new CoreEngine({
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async () => ({
+          role: "runtime_operator",
+          principalId: "operator-1",
+          runtimeScope: "runtime-a",
+          fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt"],
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    const allowed = await engine.readShutdownDiagnostics("operator-1", "runtime-a", ["lifecycleState"]);
+    expect(allowed.status).toBe("granted");
+    const denied = await engine.readShutdownDiagnostics("operator-1", "runtime-a", ["cause"]);
+    expect(denied).toEqual({ status: "denied" });
+  });
+
+  it("rejects duplicate grant fields and role-escalated fields", async () => {
+    const duplicate = new CoreEngine({
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async () => ({
+          role: "runtime_operator",
+          principalId: "operator-1",
+          runtimeScope: "runtime-a",
+          fields: ["lifecycleState", "lifecycleState"],
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    expect(await duplicate.readShutdownDiagnostics("operator-1", "runtime-a", ["lifecycleState"]))
+      .toEqual({ status: "denied" });
+
+    const escalated = new CoreEngine({
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async () => ({
+          role: "runtime_operator",
+          principalId: "operator-1",
+          runtimeScope: "runtime-a",
+          fields: ["cause"],
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    expect(await escalated.readShutdownDiagnostics("operator-1", "runtime-a", ["cause"]))
+      .toEqual({ status: "denied" });
+  });
+});
