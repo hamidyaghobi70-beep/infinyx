@@ -338,7 +338,11 @@ export class CoreEngine {
       memory = candidate;
       this.moduleMemory.set(moduleId, memory);
     }
-    return Object.freeze({ ...base, memory });
+    return Object.freeze({
+      ...base,
+      memory,
+      ...(memory.supportsVersioned ? { versionedMemory: memory } : {})
+    });
   }
 
   private async cleanupInitializedModules(
