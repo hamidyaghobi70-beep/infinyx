@@ -308,3 +308,72 @@ describe("ENG-002 diagnostics role field matrix", () => {
       .toEqual({ status: "denied" });
   });
 });
+
+describe("ENG-002 diagnostics cleanup regression", () => {
+  it("clears blocker and cause diagnostics after a timed-out drain later succeeds", async () => {
+    const engine = new CoreEngine({
+      protectedOperationShutdown: { drainDeadlineMs: 5 },
+      policy: { evaluate: async () => ({ effect: "allow" as const, reason: "test allow" }) },
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async (request) => ({
+          role: "security_quality_reviewer",
+          principalId: request.principalId,
+          runtimeScope: request.runtimeScope,
+          fields: request.requestedFields,
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    let release!: () => void;
+    let handlerStarted!: () => void;
+    const started = new Promise<void>((resolve) => { handlerStarted = resolve; });
+    const operation = engine.registerProtectedOperation({
+      id: "diagnostics-cleanup-probe",
+      action: "record.write",
+      resource: "record:diagnostics-cleanup",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => {
+        handlerStarted();
+        await new Promise<void>((resolve) => { release = resolve; });
+        return "done";
+      }
+    });
+
+    await engine.initialize();
+    await engine.start();
+    const pending = engine.protectedOperations.execute(
+      operation, { actorId: "diagnostics-cleanup-test" }, "input"
+    );
+    await started;
+
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+    });
+    const timedOut = await engine.readShutdownDiagnostics(
+      "reviewer", "runtime-a", ["lifecycleState", "blockerCodes", "cause"]
+    );
+    expect(timedOut).toMatchObject({
+      status: "granted",
+      snapshot: {
+        lifecycleState: "stopping",
+        blockerCodes: ["PROTECTED_OPERATION_DRAIN_TIMEOUT"]
+      }
+    });
+
+    release();
+    await expect(pending).resolves.toMatchObject({ status: "executed", value: "done" });
+    await engine.stop();
+
+    const recovered = await engine.readShutdownDiagnostics(
+      "reviewer", "runtime-a", ["lifecycleState", "blockerCodes", "cause"]
+    );
+    expect(recovered).toEqual({
+      status: "granted",
+      snapshot: {
+        lifecycleState: "stopped",
+        blockerCodes: []
+      }
+    });
+  });
+});
