@@ -49,9 +49,9 @@ export interface MemoryAddress {
 }
 
 /**
- * Storage boundary only. No persistence adapter is provided by Core Engine v1.
- * Implementations must define encryption, retention, tenant isolation and access
- * control before they are connected to production workloads.
+ * Storage boundary. The opt-in SQLite adapter is local, single-process and stores
+ * plaintext JSON. Encryption, key management, retention, backup and production
+ * security controls remain separate approval and implementation gates.
  */
 export interface MemoryPort {
   read(address: MemoryAddress): Promise<unknown | null>;
@@ -105,9 +105,9 @@ export type VersionedMemoryDeleteResult =
  * - Versions are non-negative safe integers; implementations must fail rather than
  *   wrap or reuse a version if the next increment would exceed Number.MAX_SAFE_INTEGER.
  *
- * This is a contract only. Core Engine v1 does not yet provide a guarded implementation
- * or persistent adapter for this capability. Callers must not emulate writeIf/deleteIf
- * with separate read() and write()/delete() calls.
+ * SQLiteVersionedMemoryStore provides an opt-in local implementation. GuardedMemoryPort
+ * exposes the same operations through policy and audit checks. Callers must not emulate
+ * writeIf/deleteIf with separate read() and write()/delete() calls.
  */
 export interface VersionedMemoryPort extends MemoryPort {
   readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead>;
