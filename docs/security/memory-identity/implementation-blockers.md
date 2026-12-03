@@ -15,7 +15,8 @@ Before enabling new encryption, the implementation must demonstrate:
 - Environment identity and restore generation are independently verifiable.
 - Restore/clone enters encryption quarantine; stale local state cannot reactivate encryption.
 - Ambiguous ownership outcomes fail closed and require authoritative lookup/reconciliation.
-- Key usage ceilings, data limits, and rotation conditions are approved in the Crypto Profile before key activation.
+- Each ownership-allocation request is bound to a fresh, unpredictable nonce or challenge; the authority rejects reused, stale, or previously consumed nonces and any replayed allocation request.
+- Key usage ceilings, including both operation/count limits and maximum permitted data volume per key, plus rotation conditions, are approved in the Crypto Profile before key activation.
 - If any required guarantee or profile value is absent, new encryption remains disabled.
 
 ## 2. Trusted Time & Anti-Rollback
@@ -41,3 +42,7 @@ For each blocker, retain the authority contract, configuration/profile approval,
 ## 5. Governance
 
 This document grants no authorization for code changes, GitHub writes beyond this documentation change, Runtime connection, Agent/Provider activation, release, or deployment. Architecture approval does not constitute implementation or operational approval.
+
+## 6. MIG invariance
+
+MIG-01 through MIG-12 remain in force without modification. This supporting document neither removes, replaces, weakens, nor supersedes any MIG requirement. Any implementation evidence must demonstrate continued compliance with all twelve requirements alongside the v6 decisions.
