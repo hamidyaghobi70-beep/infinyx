@@ -219,8 +219,9 @@ export class FailClosedPolicyEngine implements PolicyEngine {
         });
       // The wrapper may return Deny on abort, but this promise tracks the
       // underlying delegate until it actually settles.
-      this.activeDelegates.add(evaluation);
-      void evaluation.finally(() => this.activeDelegates.delete(evaluation)).catch(() => undefined);
+      const trackedEvaluation = evaluation.then(() => undefined, () => undefined);
+      this.activeDelegates.add(trackedEvaluation);
+      void trackedEvaluation.finally(() => this.activeDelegates.delete(trackedEvaluation));
       const result = await Promise.race([evaluation, aborted]);
       if (stopReason !== undefined) return deny(cancellationMessage(stopReason));
       return result ?? deny("Policy evaluator returned an invalid decision; access denied.");
