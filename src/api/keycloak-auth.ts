@@ -326,8 +326,9 @@ export class KeycloakAccessTokenVerifier {
     let keys = await this.getJwks();
     let match = this.selectKey(keys, kid);
     if (!match) {
-      this.jwksCache = undefined;
-      keys = await this.getJwks();
+      // Fetch into a new document without discarding the last known-good cache.
+      // fetchJwks replaces the cache only after the response is fully bounded and valid.
+      keys = await this.fetchJwks();
       match = this.selectKey(keys, kid);
     }
     if (!match) throw new Error("Signing key not found.");
