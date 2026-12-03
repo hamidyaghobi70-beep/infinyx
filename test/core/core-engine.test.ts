@@ -513,6 +513,37 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     vi.useRealTimers();
   });
 
+
+  it("attempts policy shutdown after synchronous executor initiation failure and makes recovery sticky", async () => {
+    let policyShutdownCalls = 0;
+    let cleanupCalls = 0;
+    const engine = new CoreEngine({
+      policy: {
+        evaluate: async () => ({ effect: "allow", reason: "ok" }),
+        shutdown: () => { policyShutdownCalls += 1; }
+      }
+    });
+    const executor = (engine as unknown as {
+      protectedOperationExecutor: { beginShutdown: () => void };
+    }).protectedOperationExecutor;
+    const initiation = vi.spyOn(executor, "beginShutdown").mockImplementation(() => {
+      throw new Error("executor initiation failed");
+    });
+    engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
+    await engine.initialize();
+    await engine.start();
+
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "PROTECTED_OPERATION_SHUTDOWN_FAILED"
+    });
+    await expect(engine.stop()).rejects.toMatchObject({
+      code: "PROTECTED_OPERATION_SHUTDOWN_FAILED"
+    });
+    expect(initiation).toHaveBeenCalledTimes(1);
+    expect(policyShutdownCalls).toBe(1);
+    expect(cleanupCalls).toBe(0);
+  });
+
   it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {
     let shutdownCalls = 0;
     let cleanupCalls = 0;
