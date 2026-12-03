@@ -548,11 +548,13 @@ describe("ENG-002 drain deadline configuration", () => {
     ["explicit undefined", undefined]
   ])("rejects %s before an engine can run", (_label, value) => {
     const config = { drainDeadlineMs: value };
-    expect(() => new CoreEngine({
-      protectedOperationShutdown: config as never
-    })).toThrow(expect.objectContaining({
-      code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID"
-    }));
+    let observed: unknown;
+    try {
+      new CoreEngine({ protectedOperationShutdown: config as never });
+    } catch (error) {
+      observed = error;
+    }
+    expect(observed).toMatchObject({ code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID" });
   });
 
   it.each([1, 2_147_483_647])("accepts the inclusive boundary %i", async (value) => {
