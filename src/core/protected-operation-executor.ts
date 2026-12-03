@@ -31,8 +31,11 @@ interface ActiveInvocation {
 interface ActiveChildActivity {
   readonly childActivityId: string;
   readonly parentOperationId: string;
+  readonly capabilityId: "protected-operation.runChildActivity";
   readonly controller: AbortController;
   readonly settled: Promise<void>;
+  readonly cancellationCauses: PolicyCancellationCause[];
+  settlementState: "REGISTERED" | "RUNNING" | "SETTLED";
 }
 
 interface RegisteredOperation<TInput = unknown, TOutput = unknown> {
@@ -133,6 +136,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     // Child work can outlive its parent handler. Keep its cancellation handle
     // independently reachable until the child settles.
     for (const child of this.activeChildActivities.values()) {
+      this.recordCancellation(child.cancellationCauses, "RUNTIME_SHUTDOWN");
       if (!child.controller.signal.aborted) {
         child.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
       }
@@ -169,6 +173,19 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     void this.events.publish(type, Object.freeze({ ...payload })).catch(() => undefined);
   }
 
+  private cancellationReason(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
+    try {
+      const reason: unknown = signal.reason;
+      if (typeof reason !== "object" || reason === null) return fallback;
+      const descriptor = Object.getOwnPropertyDescriptor(reason, "code");
+      const code = descriptor && "value" in descriptor ? descriptor.value : undefined;
+      return code === "CALLER_CANCELLED" || code === "PARENT_CANCELLED" ||
+        code === "POLICY_TIMEOUT" || code === "RUNTIME_SHUTDOWN" ? code : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   private runChildActivity<T>(
     parentOperationId: string,
     parentSignal: AbortSignal,
@@ -183,7 +200,22 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
     const childActivityId = randomUUID();
     const controller = new AbortController();
+    const cancellationCauses: PolicyCancellationCause[] = [];
+    let resolveSettled!: () => void;
+    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
+    const child: ActiveChildActivity = {
+      childActivityId,
+      parentOperationId,
+      capabilityId: "protected-operation.runChildActivity",
+      controller,
+      settled,
+      cancellationCauses,
+      settlementState: "REGISTERED"
+    };
+    // Publish the child record before installing listeners or scheduling user code.
+    this.activeChildActivities.set(childActivityId, child);
     const parentAbort = () => {
+      this.recordCancellation(cancellationCauses, this.cancellationReason(parentSignal, "PARENT_CANCELLED"));
       if (!controller.signal.aborted) {
         controller.abort(parentSignal.reason ?? Object.freeze({ code: "PARENT_CANCELLED" }));
       }
@@ -191,31 +223,20 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     parentSignal.addEventListener("abort", parentAbort, { once: true });
     if (parentSignal.aborted) parentAbort();
 
-    let resolveSettled!: () => void;
-    const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-    // Publish the record and its cancellation handle before scheduling user code.
-    this.activeChildActivities.set(childActivityId, {
-      childActivityId, parentOperationId, controller, settled
-    });
-
     const result = Promise.resolve().then(() => {
       if (this.closing || controller.signal.aborted) {
         throw new Error("Child activity was cancelled before it started.");
       }
+      child.settlementState = "RUNNING";
       return activity(controller.signal);
     });
-    void result.then(
-      () => {
-        parentSignal.removeEventListener("abort", parentAbort);
-        this.activeChildActivities.delete(childActivityId);
-        resolveSettled();
-      },
-      () => {
-        parentSignal.removeEventListener("abort", parentAbort);
-        this.activeChildActivities.delete(childActivityId);
-        resolveSettled();
-      }
-    );
+    const finish = (): void => {
+      child.settlementState = "SETTLED";
+      parentSignal.removeEventListener("abort", parentAbort);
+      this.activeChildActivities.delete(childActivityId);
+      resolveSettled();
+    };
+    void result.then(finish, finish);
     return result;
   }
 
