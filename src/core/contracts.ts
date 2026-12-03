@@ -131,12 +131,18 @@ export interface PolicyEvaluationOptions {
   readonly signal?: AbortSignal;
   readonly parentSignal?: AbortSignal;
   readonly deadlineAt?: number;
+  /** Runtime-owned monotonic deadline; wall-clock deadlineAt is not a substitute. */
+  readonly deadlineAtMonotonic?: number;
+}
+
+export interface PolicyShutdownOptions {
+  readonly deadlineAtMonotonic: number;
 }
 
 export interface PolicyEngine {
   evaluate(request: PolicyRequest, options?: PolicyEvaluationOptions): Promise<PolicyDecision>;
   /** Stop accepting work and request termination of active policy evaluations. */
-  shutdown?(): Promise<void>;
+  shutdown?(options?: PolicyShutdownOptions): Promise<void>;
 }
 
 /** Caller-supplied authorization attributes. actorId is not authenticated by Core. */
