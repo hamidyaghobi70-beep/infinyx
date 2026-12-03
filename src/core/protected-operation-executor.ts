@@ -8,7 +8,9 @@ import type {
   ProtectedOperationDefinition,
   ProtectedOperationHandle,
   ProtectedOperationPort,
-  ProtectedOperationResult
+  ProtectedOperationResult,
+  PolicyCancellationCause,
+  PolicyStopReason
 } from "./contracts.js";
 import { isValidPolicyDecision, isValidPolicyRequest } from "./fail-closed-policy-engine.js";
 
@@ -22,6 +24,7 @@ interface ActiveInvocation {
   readonly operationId: string;
   readonly controller: AbortController;
   readonly settled: Promise<void>;
+  readonly cancellationCauses: PolicyCancellationCause[];
 }
 
 interface ActiveChildActivity {
@@ -116,6 +119,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     if (this.closing) return;
     this.closing = true;
     for (const invocation of this.activeInvocations.values()) {
+      this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN");
       if (!invocation.controller.signal.aborted) {
         invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
       }
@@ -142,7 +146,18 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
   }
 
-  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {\n    if (causes.some((cause) => cause.code === code)) return;\n    const messages: Record<PolicyStopReason, string> = {\n      CALLER_CANCELLED: "Caller cancellation requested.",\n      PARENT_CANCELLED: "Parent cancellation requested.",\n      POLICY_TIMEOUT: "Policy evaluation timed out.",\n      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."\n    };\n    causes.push(Object.freeze({ code, message: messages[code] }));\n  }\n\n  private runChildActivity<T>(
+  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {\n    if (causes.some((cause) => cause.code === code)) return;\n    const messages: Record<PolicyStopReason, string> = {\n      CALLER_CANCELLED: "Caller cancellation requested.",\n      PARENT_CANCELLED: "Parent cancellation requested.",\n      POLICY_TIMEOUT: "Policy evaluation timed out.",\n      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."\n    };\n    causes.push(Object.freeze({ code, message: messages[code] }));\n  }\n\n  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {
+    if (causes.some((cause) => cause.code === code)) return;
+    const messages: Record<PolicyStopReason, string> = {
+      CALLER_CANCELLED: "Caller cancellation requested.",
+      PARENT_CANCELLED: "Parent cancellation requested.",
+      POLICY_TIMEOUT: "Policy evaluation timed out.",
+      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."
+    };
+    causes.push(Object.freeze({ code, message: messages[code] }));
+  }
+
+  private runChildActivity<T>(
     parentOperationId: string,
     parentSignal: AbortSignal,
     activity: (signal: AbortSignal) => T | Promise<T>
@@ -263,6 +278,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     used.add(caller as object);
 
     const operationController = new AbortController();
+    const cancellationCauses: PolicyCancellationCause[] = [];
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
@@ -315,6 +331,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
           operationId,
           operationDefinitionId: registration.id,
           signal: operationController.signal,
+          getCancellationProvenance: () => Object.freeze(invocation.cancellationCauses.map((cause) => Object.freeze({ ...cause }))),
           runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
             this.runChildActivity(operationId, operationController.signal, activity)
         })));
