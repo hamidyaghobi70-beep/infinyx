@@ -15,7 +15,7 @@ describe("ENG-002 registered child activity drain", () => {
     const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
     const childStart = new Promise<void>((resolve) => { childStarted = resolve; });
     const parentReturned = new Promise<void>((resolve) => { handlerReturned = resolve; });
-    const engine = new CoreEngine();
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
     const operation = engine.registerProtectedOperation({
       id: "records.write", action: "record.write", resource: "record:1",
@@ -48,7 +48,7 @@ describe("ENG-002 registered child activity drain", () => {
     let childAbortCode: unknown;
     let cleanupCalls = 0;
     const childStart = new Promise<void>((resolve) => { childStarted = resolve; });
-    const engine = new CoreEngine();
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     engine.register({ id: "worker", version: "1.0.0", stop: () => { cleanupCalls += 1; } });
     const operation = engine.registerProtectedOperation({
       id: "records.write.child-abort", action: "record.write", resource: "record:1",
@@ -85,7 +85,7 @@ describe("ENG-002 registered child activity drain", () => {
     let childCalls = 0;
     const parentGate = new Promise<void>((resolve) => { releaseParent = resolve; });
     const started = new Promise<void>((resolve) => { handlerStarted = resolve; });
-    const engine = new CoreEngine();
+    const engine = new CoreEngine({ policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) } });
     const operation = engine.registerProtectedOperation({
       id: "records.read", action: "record.read", resource: "record:1",
       validateInput: (value: unknown): value is string => typeof value === "string",
