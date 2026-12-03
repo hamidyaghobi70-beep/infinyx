@@ -12,7 +12,7 @@ import type {
 interface EntryRow {
   readonly value_json: string | null;
   readonly version: number;
-  readonly exists: number;
+  readonly is_present: number;
 }
 
 const openDatabasePaths = new Set<string>();
@@ -56,7 +56,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
           key TEXT NOT NULL,
           value_json TEXT,
           version INTEGER NOT NULL CHECK (version >= 0),
-          exists INTEGER NOT NULL CHECK (exists IN (0, 1)),
+          is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
           PRIMARY KEY (namespace, key)
         );
       `);
@@ -73,7 +73,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
   async read(address: MemoryAddress): Promise<unknown | null> {
     this.#assertOpen();
     const row = this.#getRow(address);
-    if (!row || row.exists !== 1) return null;
+    if (!row || row.is_present !== 1) return null;
     if (typeof row.value_json !== "string") throw new TypeError("SQLite memory row has no JSON value.");
     return JSON.parse(row.value_json) as unknown;
   }
@@ -92,7 +92,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
     this.#assertOpen();
     this.#transaction(() => {
       const row = this.#getRow(address);
-      if (!row || row.exists !== 1) return;
+      if (!row || row.is_present !== 1) return;
       this.#put(address, null, nextVersion(row.version), false);
     });
   }
@@ -100,11 +100,11 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
   async readVersioned(address: MemoryAddress): Promise<VersionedMemoryRead> {
     this.#assertOpen();
     const row = this.#getRow(address);
-    if (!row) return { exists: false, version: 0 };
-    if (row.exists !== 1) return { exists: false, version: row.version };
+    if (!row) return { is_present: false, version: 0 };
+    if (row.is_present !== 1) return { is_present: false, version: row.version };
     if (typeof row.value_json !== "string") throw new TypeError("SQLite memory row has no JSON value.");
     return {
-      exists: true,
+      is_present: true,
       value: JSON.parse(row.value_json) as unknown,
       version: row.version
     };
@@ -141,7 +141,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
       if (currentVersion !== expectedVersion) {
         return { status: "conflict", currentVersion } as const;
       }
-      if (!row || row.exists !== 1) {
+      if (!row || row.is_present !== 1) {
         return { status: "not_found", version: currentVersion } as const;
       }
       const version = nextVersion(currentVersion);
@@ -161,19 +161,19 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
 
   #getRow(address: MemoryAddress): EntryRow | undefined {
     return this.#db.prepare(
-      "SELECT value_json, version, exists FROM memory_entries WHERE namespace = ? AND key = ?"
+      "SELECT value_json, version, is_present FROM memory_entries WHERE namespace = ? AND key = ?"
     ).get(address.namespace, address.key) as EntryRow | undefined;
   }
 
-  #put(address: MemoryAddress, valueJson: string | null, version: number, exists: boolean): void {
+  #put(address: MemoryAddress, valueJson: string | null, version: number, is_present: boolean): void {
     this.#db.prepare(`
-      INSERT INTO memory_entries (namespace, key, value_json, version, exists)
+      INSERT INTO memory_entries (namespace, key, value_json, version, is_present)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(namespace, key) DO UPDATE SET
         value_json = excluded.value_json,
         version = excluded.version,
-        exists = excluded.exists
-    `).run(address.namespace, address.key, valueJson, version, exists ? 1 : 0);
+        is_present = excluded.is_present
+    `).run(address.namespace, address.key, valueJson, version, is_present ? 1 : 0);
   }
 
   #transaction<T>(work: () => T): T {
