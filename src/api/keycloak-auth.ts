@@ -38,8 +38,12 @@ interface CachedDocument<T> {
 }
 
 const MAX_TOKEN_BYTES = 16 * 1024;
+const MAX_METADATA_RESPONSE_BYTES = 32 * 1024;
+const MAX_JWKS_RESPONSE_BYTES = 256 * 1024;
+const MAX_JWKS_KEYS = 100;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const CLOCK_TOLERANCE_SECONDS = 5;
+const JWKS_SIGNATURE_REFRESH_COOLDOWN_MS = 5_000;
 
 function decodeBase64UrlSegment(segment: string): Buffer {
   if (!segment || !/^[A-Za-z0-9_-]+$/.test(segment)) {
@@ -130,6 +134,49 @@ function decodeJsonSegment<T>(segment: string): T {
   return JSON.parse(decoded) as T;
 }
 
+async function readBoundedJson(
+  response: Response,
+  maximumBytes: number,
+  documentName: string
+): Promise<unknown> {
+  const contentLength = response.headers.get("content-length");
+  if (contentLength && /^\\d+$/.test(contentLength) &&
+      Number(contentLength) > maximumBytes) {
+    throw new Error(`${documentName} response is too large.`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error(`Invalid ${documentName} response body.`);
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      totalBytes += result.value.byteLength;
+      if (totalBytes > maximumBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error(`${documentName} response is too large.`);
+      }
+      chunks.push(result.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+  } catch {
+    throw new Error(`Invalid ${documentName} JSON response.`);
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -151,6 +198,8 @@ function bearerToken(request: Request): string | undefined {
 export class KeycloakAccessTokenVerifier {
   private metadataCache: CachedDocument<OidcMetadata> | undefined;
   private jwksCache: CachedDocument<JwkSet> | undefined;
+  private forcedJwksRefresh: Promise<JwkSet> | undefined;
+  private lastForcedJwksRefreshAt = 0;
 
   constructor(
     private readonly issuer: string,
@@ -201,28 +250,72 @@ export class KeycloakAccessTokenVerifier {
          claims.iat > now + CLOCK_TOLERANCE_SECONDS)) throw new Error("Invalid token issued-at time.");
 
     const jwk = await this.findSigningKey(header.kid);
-    const localJwks = createLocalJWKSet(
-      { keys: [jwk] } as Parameters<typeof createLocalJWKSet>[0]
-    );
     try {
-      await jwtVerify(token, localJwks, {
-        algorithms: ["RS256"],
-        issuer: this.issuer,
-        audience: this.audience,
-        clockTolerance: CLOCK_TOLERANCE_SECONDS,
-        requiredClaims: ["exp", "sub"]
-      });
+      await this.verifyWithSigningKey(token, jwk);
     } catch (error) {
-      if (error instanceof Error && /signature/i.test(error.message)) {
+      if (!this.isSignatureVerificationError(error)) throw error;
+
+      // A provider may replace key material without changing kid. Refresh once,
+      // with a cooldown, before rejecting the token; never accept on refresh alone.
+      const refreshedKeys = await this.refreshJwksAfterSignatureFailure();
+      const refreshedJwk = this.selectKey(refreshedKeys, header.kid);
+      if (!refreshedJwk ||
+          (refreshedJwk.n === jwk.n && refreshedJwk.e === jwk.e)) {
         throw new Error("Invalid token signature.");
       }
-      throw error;
+      try {
+        await this.verifyWithSigningKey(token, refreshedJwk);
+      } catch (retryError) {
+        if (this.isSignatureVerificationError(retryError)) {
+          throw new Error("Invalid token signature.");
+        }
+        throw retryError;
+      }
     }
 
     const scopes = typeof claims.scope === "string"
       ? Object.freeze([...new Set(claims.scope.split(/\s+/).filter(Boolean))])
       : Object.freeze([] as string[]);
     return Object.freeze({ issuer: this.issuer, subject: claims.sub, scopes });
+  }
+
+  private async verifyWithSigningKey(
+    token: string,
+    jwk: Record<string, unknown>
+  ): Promise<void> {
+    const localJwks = createLocalJWKSet(
+      { keys: [jwk] } as Parameters<typeof createLocalJWKSet>[0]
+    );
+    await jwtVerify(token, localJwks, {
+      algorithms: ["RS256"],
+      issuer: this.issuer,
+      audience: this.audience,
+      clockTolerance: CLOCK_TOLERANCE_SECONDS,
+      requiredClaims: ["exp", "sub"]
+    });
+  }
+
+  private isSignatureVerificationError(error: unknown): boolean {
+    return error instanceof Error && /signature/i.test(error.message);
+  }
+
+  private async refreshJwksAfterSignatureFailure(): Promise<JwkSet> {
+    if (this.forcedJwksRefresh) return this.forcedJwksRefresh;
+
+    const now = Date.now();
+    if (now - this.lastForcedJwksRefreshAt < JWKS_SIGNATURE_REFRESH_COOLDOWN_MS) {
+      return this.jwksCache?.value ?? this.getJwks();
+    }
+
+    this.lastForcedJwksRefreshAt = now;
+    this.jwksCache = undefined;
+    const refresh = this.fetchJwks();
+    this.forcedJwksRefresh = refresh;
+    try {
+      return await refresh;
+    } finally {
+      if (this.forcedJwksRefresh === refresh) this.forcedJwksRefresh = undefined;
+    }
   }
 
   private async findSigningKey(kid: string): Promise<Record<string, unknown>> {
@@ -269,7 +362,11 @@ export class KeycloakAccessTokenVerifier {
     const discoveryUrl = `${this.issuer.replace(/\/$/, "")}/.well-known/openid-configuration`;
     const response = await this.fetcher(discoveryUrl, { signal: AbortSignal.timeout(5_000) });
     if (!response.ok) throw new Error("OIDC discovery request failed.");
-    const metadata: unknown = await response.json();
+    const metadata = await readBoundedJson(
+      response,
+      MAX_METADATA_RESPONSE_BYTES,
+      "OIDC discovery"
+    );
     if (!isRecord(metadata) || metadata.issuer !== this.issuer) throw new Error("OIDC discovery issuer mismatch.");
     secureUrl(metadata.jwks_uri, "JWKS URL");
     this.metadataCache = { value: metadata as OidcMetadata, expiresAt: Date.now() + CACHE_TTL_MS };
@@ -278,14 +375,26 @@ export class KeycloakAccessTokenVerifier {
 
   private async getJwks(): Promise<JwkSet> {
     if (this.jwksCache && this.jwksCache.expiresAt > Date.now()) return this.jwksCache.value;
+    return this.fetchJwks();
+  }
+
+  private async fetchJwks(): Promise<JwkSet> {
     const metadata = await this.getMetadata();
     const jwksUrl = secureUrl(metadata.jwks_uri, "JWKS URL");
     const response = await this.fetcher(jwksUrl, { signal: AbortSignal.timeout(5_000) });
     if (!response.ok) throw new Error("JWKS request failed.");
-    const jwks: unknown = await response.json();
-    if (!isRecord(jwks) || !Array.isArray(jwks.keys)) throw new Error("Invalid JWKS document.");
-    this.jwksCache = { value: jwks as JwkSet, expiresAt: Date.now() + CACHE_TTL_MS };
-    return this.jwksCache.value;
+    const jwks = await readBoundedJson(
+      response,
+      MAX_JWKS_RESPONSE_BYTES,
+      "JWKS"
+    );
+    if (!isRecord(jwks) || !Array.isArray(jwks.keys) ||
+        jwks.keys.length > MAX_JWKS_KEYS) {
+      throw new Error("Invalid or oversized JWKS document.");
+    }
+    const cached = { value: jwks as JwkSet, expiresAt: Date.now() + CACHE_TTL_MS };
+    this.jwksCache = cached;
+    return cached.value;
   }
 }
 
