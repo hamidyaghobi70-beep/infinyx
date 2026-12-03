@@ -147,3 +147,38 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     }));
     expect(result).toEqual({ status: "granted", snapshot: { lifecycleState: "created" } });
   });
+
+
+  it("denies unknown roles and rechecks revocation on every read", async () => {
+    let granted = true;
+    const authorize = vi.fn(async () => granted ? ({
+      role: "runtime_operator" as const,
+      runtimeScope: "runtime-a",
+      fields: ["lifecycleState"] as const,
+      expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+    }) : undefined);
+    const engine = new CoreEngine({
+      diagnosticsAuthorizer: { authorize },
+      diagnosticsScope: "runtime-a"
+    });
+    expect(await engine.readShutdownDiagnostics("operator-1", "runtime-a", ["lifecycleState"]))
+      .toMatchObject({ status: "granted" });
+    granted = false;
+    expect(await engine.readShutdownDiagnostics("operator-1", "runtime-a", ["lifecycleState"]))
+      .toEqual({ status: "denied" });
+    expect(authorize).toHaveBeenCalledTimes(2);
+
+    const unknownRole = new CoreEngine({
+      diagnosticsScope: "runtime-a",
+      diagnosticsAuthorizer: {
+        authorize: async () => ({
+          role: "unknown" as never,
+          runtimeScope: "runtime-a",
+          fields: ["lifecycleState"],
+          expiresAtMonotonic: Number.MAX_SAFE_INTEGER
+        })
+      }
+    });
+    expect(await unknownRole.readShutdownDiagnostics("unknown", "runtime-a", ["lifecycleState"]))
+      .toEqual({ status: "denied" });
+  });
