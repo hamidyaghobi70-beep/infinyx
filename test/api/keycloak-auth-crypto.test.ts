@@ -373,8 +373,50 @@ describe("Keycloak access token verifier", () => {
       .rejects.toThrow(/Invalid or oversized JWKS/);
   });
 
-  it("rejects JWKS responses that exceed the configured byte limit", async () => {
+  it.each([256 * 1024, 256 * 1024 + 1])(
+    "enforces the JWKS byte limit at %i bytes",
+    async (targetBytes) => {
+      const fixture = createFixture();
+      const document = { keys: [fixture.jwk], padding: "" };
+      const baseBytes = Buffer.byteLength(JSON.stringify(document));
+      document.padding = "x".repeat(targetBytes - baseBytes);
+      const body = JSON.stringify(document);
+      expect(Buffer.byteLength(body)).toBe(targetBytes);
+
+      const fetcher = (async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url === `${issuer}/.well-known/openid-configuration`) {
+          return new Response(JSON.stringify({
+            issuer,
+            jwks_uri: `${issuer}/protocol/openid-connect/certs`
+          }), { status: 200 });
+        }
+        if (url === `${issuer}/protocol/openid-connect/certs`) {
+          return new Response(body, { status: 200 });
+        }
+        return new Response("Not found", { status: 404 });
+      }) as typeof fetch;
+      const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+
+      if (targetBytes === 256 * 1024) {
+        await expect(verifier.verify(fixture.token())).resolves.toMatchObject({ subject: "user-123" });
+      } else {
+        await expect(verifier.verify(fixture.token())).rejects.toThrow(/JWKS response is too large/);
+      }
+    }
+  );
+
+  it("cancels the JWKS response stream immediately after the byte limit is exceeded", async () => {
     const fixture = createFixture();
+    let cancelled = false;
+    const oversizedStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(256 * 1024 + 1));
+      },
+      cancel() {
+        cancelled = true;
+      }
+    });
     const fetcher = (async (input: string | URL | Request) => {
       const url = String(input);
       if (url === `${issuer}/.well-known/openid-configuration`) {
@@ -384,17 +426,14 @@ describe("Keycloak access token verifier", () => {
         }), { status: 200 });
       }
       if (url === `${issuer}/protocol/openid-connect/certs`) {
-        return new Response(JSON.stringify({
-          keys: [fixture.jwk],
-          padding: "x".repeat(256 * 1024)
-        }), { status: 200 });
+        return new Response(oversizedStream, { status: 200 });
       }
       return new Response("Not found", { status: 404 });
     }) as typeof fetch;
     const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
 
-    await expect(verifier.verify(fixture.token()))
-      .rejects.toThrow(/JWKS response is too large/);
+    await expect(verifier.verify(fixture.token())).rejects.toThrow(/JWKS response is too large/);
+    expect(cancelled).toBe(true);
   });
 
   it("rejects non-RS256 JWT headers before making network requests", async () => {
@@ -488,6 +527,75 @@ describe("Keycloak access token verifier", () => {
     expect(jwksRequests).toBe(2);
   });
 
+  it("shares one in-flight refresh between signature rotation and unknown-kid lookup", async () => {
+    const fixture = createFixture();
+    const rotated = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const additional = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const rotatedJwk = {
+      ...rotated.publicKey.export({ format: "jwk" }),
+      kid,
+      use: "sig",
+      alg: "RS256",
+      kty: "RSA"
+    };
+    const additionalKid = "new-signing-key";
+    const additionalJwk = {
+      ...additional.publicKey.export({ format: "jwk" }),
+      kid: additionalKid,
+      use: "sig",
+      alg: "RS256",
+      kty: "RSA"
+    };
+    let jwksRequests = 0;
+    let releaseRefresh!: () => void;
+    let signalRefreshStarted!: () => void;
+    const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+    const refreshStarted = new Promise<void>((resolve) => { signalRefreshStarted = resolve; });
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        if (jwksRequests === 1) return new Response(JSON.stringify({ keys: [fixture.jwk] }), { status: 200 });
+        if (jwksRequests === 2) {
+          signalRefreshStarted();
+          await refreshGate;
+          return new Response(JSON.stringify({ keys: [rotatedJwk, additionalJwk] }), { status: 200 });
+        }
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await verifier.verify(fixture.token());
+
+    const rotatedToken = fixture.token({}, rotated.privateKey);
+    const rotationVerification = verifier.verify(rotatedToken);
+    await refreshStarted;
+    const unknownKidToken = fixture.rawToken(
+      JSON.stringify({ alg: "RS256", typ: "JWT", kid: additionalKid }),
+      JSON.stringify({
+        iss: issuer,
+        sub: "user-123",
+        aud: audience,
+        exp: Math.floor(Date.now() / 1000) + 60
+      }),
+      additional.privateKey
+    );
+    const unknownKidVerification = verifier.verify(unknownKidToken);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(jwksRequests).toBe(2);
+
+    releaseRefresh();
+    const principals = await Promise.all([rotationVerification, unknownKidVerification]);
+    expect(principals.map((principal) => principal.subject)).toEqual(["user-123", "user-123"]);
+    expect(jwksRequests).toBe(2);
+  });
+
   it("enforces the five-second signature refresh cooldown boundary", async () => {
     const fixture = createFixture();
     const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -521,6 +629,44 @@ describe("Keycloak access token verifier", () => {
 
       clock.mockReturnValue(initialTime + 5_000);
       await expect(verifier.verify(invalidToken)).rejects.toThrow(/JWKS request failed/);
+      expect(jwksRequests).toBe(3);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("expires JWKS at the configured TTL and never serves an expired cache after refresh failure", async () => {
+    const fixture = createFixture();
+    let jwksRequests = 0;
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        if (jwksRequests === 2) return new Response("temporarily unavailable", { status: 503 });
+        return new Response(JSON.stringify({ keys: [fixture.jwk] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    const initialTime = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(initialTime);
+    try {
+      await verifier.verify(fixture.token());
+      clock.mockReturnValue(initialTime + 5 * 60 * 1000 - 1);
+      await verifier.verify(fixture.token());
+      expect(jwksRequests).toBe(1);
+
+      clock.mockReturnValue(initialTime + 5 * 60 * 1000);
+      await expect(verifier.verify(fixture.token())).rejects.toThrow(/JWKS request failed/);
+      expect(jwksRequests).toBe(2);
+
+      await expect(verifier.verify(fixture.token())).resolves.toMatchObject({ subject: "user-123" });
       expect(jwksRequests).toBe(3);
     } finally {
       clock.mockRestore();
