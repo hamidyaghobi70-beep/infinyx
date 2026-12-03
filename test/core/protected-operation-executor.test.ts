@@ -1448,3 +1448,87 @@ describe("process-wide protected-operation admission bound", () => {
     )).resolves.toEqual({ status: "executed", value: "capacity-recovered" });
   });
 });
+
+describe("process-wide protected-operation admission across executor instances", () => {
+  it("caps admitted handlers across multiple executor instances and releases capacity after settlement", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let signalAllStarted!: () => void;
+    const allStarted = new Promise<void>((resolve) => { signalAllStarted = resolve; });
+    let startedCount = 0;
+    const pending: Promise<unknown>[] = [];
+    const executors: ProtectedOperationExecutor[] = [];
+
+    const releaseGateAndSettle = async (): Promise<void> => {
+      release();
+      await Promise.allSettled(pending);
+    };
+
+    try {
+      for (let executorIndex = 0; executorIndex < 4; executorIndex += 1) {
+        const executor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+        executors.push(executor);
+        const operation = executor.register({
+          id: `multi-executor-global-limit-${executorIndex}`,
+          action: "record.write",
+          resource: "record:multi-executor-global-limit",
+          validateInput: (value: unknown): value is undefined => value === undefined,
+          handler: async () => {
+            startedCount += 1;
+            if (startedCount === 256) signalAllStarted();
+            await gate;
+            return "complete";
+          }
+        });
+
+        for (let operationIndex = 0; operationIndex < 64; operationIndex += 1) {
+          pending.push(executor.execute(
+            operation,
+            { actorId: `multi-executor-${executorIndex}-${operationIndex}` },
+            undefined
+          ));
+        }
+      }
+
+      await allStarted;
+      expect(startedCount).toBe(256);
+      expect(executors.reduce((total, executor) => total + executor.activeHandlerCount, 0)).toBe(256);
+
+      const fifthExecutor = new ProtectedOperationExecutor({ evaluate: async () => allow }, () => true);
+      const overflowHandler = vi.fn(async () => "must-not-run");
+      const overflowOperation = fifthExecutor.register({
+        id: "multi-executor-global-limit-overflow",
+        action: "record.write",
+        resource: "record:multi-executor-global-limit",
+        validateInput: (value: unknown): value is undefined => value === undefined,
+        handler: overflowHandler
+      });
+
+      const overflow = await fifthExecutor.execute(
+        overflowOperation,
+        { actorId: "multi-executor-overflow" },
+        undefined
+      );
+      expect(overflow).toMatchObject({ status: "denied" });
+      expect(overflowHandler).not.toHaveBeenCalled();
+      expect(startedCount).toBe(256);
+
+      await releaseGateAndSettle();
+      expect(pending).toHaveLength(256);
+      expect((await Promise.all(pending)).every(
+        (result) => (result as { status?: string }).status === "executed"
+      )).toBe(true);
+      expect(executors.reduce((total, executor) => total + executor.activeHandlerCount, 0)).toBe(0);
+
+      const recovery = await fifthExecutor.execute(
+        overflowOperation,
+        { actorId: "multi-executor-after-release" },
+        undefined
+      );
+      expect(recovery).toEqual({ status: "executed", value: "must-not-run" });
+      expect(overflowHandler).toHaveBeenCalledTimes(1);
+    } finally {
+      await releaseGateAndSettle();
+    }
+  });
+});
