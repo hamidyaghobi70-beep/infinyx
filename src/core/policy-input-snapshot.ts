@@ -1,9 +1,11 @@
+import { types } from "node:util";
+
 /**
  * Creates a bounded, detached, deeply immutable snapshot of structured data.
  *
- * This helper rejects accessors without invoking them. Reflective operations can
- * still trigger Proxy traps; callers must use a controlled data/serialization
- * boundary when input may contain hostile in-process Proxy objects.
+ * Proxy objects are rejected before reflection. Node's util.types.isProxy()
+ * identifies ordinary, nested, and revoked Proxies without invoking their traps.
+ * Accessors are also rejected without invoking getters.
  */
 
 const MAX_DEPTH = 32;
