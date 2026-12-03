@@ -142,7 +142,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
   }
 
-  private runChildActivity<T>(
+  private recordCancellation(causes: PolicyCancellationCause[], code: PolicyStopReason): void {\n    if (causes.some((cause) => cause.code === code)) return;\n    const messages: Record<PolicyStopReason, string> = {\n      CALLER_CANCELLED: "Caller cancellation requested.",\n      PARENT_CANCELLED: "Parent cancellation requested.",\n      POLICY_TIMEOUT: "Policy evaluation timed out.",\n      RUNTIME_SHUTDOWN: "Runtime shutdown requested cancellation."\n    };\n    causes.push(Object.freeze({ code, message: messages[code] }));\n  }\n\n  private runChildActivity<T>(
     parentOperationId: string,
     parentSignal: AbortSignal,
     activity: (signal: AbortSignal) => T | Promise<T>
@@ -266,12 +266,12 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
-      callerAbortListener = () => { if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" })); };
+      callerAbortListener = () => {\n        this.recordCancellation(cancellationCauses, "CALLER_CANCELLED");\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));\n      };
       callerSignal.addEventListener("abort", callerAbortListener, { once: true });
       if (callerSignal.aborted) operationController.abort();
     }
     if (parentSignal) {
-      parentAbortListener = () => { if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" })); };
+      parentAbortListener = () => {\n        this.recordCancellation(cancellationCauses, "PARENT_CANCELLED");\n        if (!operationController.signal.aborted) operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));\n      };
       parentSignal.addEventListener("abort", parentAbortListener, { once: true });
       if (parentSignal.aborted) operationController.abort();
     }
@@ -306,7 +306,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       const operationId = randomUUID();
       let resolveSettled!: () => void;
       const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-      this.activeInvocations.set(operationId, { operationId, controller: operationController, settled });
+      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };\n      this.activeInvocations.set(operationId, invocation);
 
       let handlerPromise: Promise<TOutput>;
       try {
