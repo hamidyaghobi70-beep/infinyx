@@ -89,19 +89,22 @@ describe("HTTP foundation", () => {
     expect(response.body).toEqual({ error: "Unauthorized" });
   });
 
-  it("denies /api/identity without identity:read and does not call the host resolver", async () => {
-    configuredVerifier(["profile:read"]);
-    const resolver = vi.fn(async () => ({
-      principalId: "principal-internal-123",
-      issuer: "https://identity.example.test/realms/infinyx",
-      subject: "subject-123"
-    }));
-    configureApiHostIdentityResolver(resolver);
-    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
-    expect(response.status).toBe(403);
-    expect(response.body).toEqual({ error: "Forbidden" });
-    expect(resolver).not.toHaveBeenCalled();
-  });
+  it.each([[], ["profile:read"]])(
+    "denies /api/identity without the exact identity:read scope (%j) and skips host resolution",
+    async (scopes) => {
+      configuredVerifier(scopes);
+      const resolver = vi.fn(async () => ({
+        principalId: "principal-internal-123",
+        issuer: "https://identity.example.test/realms/infinyx",
+        subject: "subject-123"
+      }));
+      configureApiHostIdentityResolver(resolver);
+      const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ error: "Forbidden" });
+      expect(resolver).not.toHaveBeenCalled();
+    }
+  );
 
   it("returns 401 for invalid /api/identity tokens before host resolver configuration", async () => {
     const verifier = configuredVerifier([]);
