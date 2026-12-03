@@ -21,7 +21,7 @@ import { CoreError } from "./core-error.js";
 import { ModuleRegistry } from "./module-registry.js";
 import { ProtectedOperationExecutor } from "./protected-operation-executor.js";
 import { authorizeDiagnosticsRead, createShutdownDiagnosticsSnapshot } from "./shutdown-diagnostics.js";
-import type { DiagnosticsAuthorizationPort, ShutdownDiagnosticsRead } from "./shutdown-diagnostics.js";
+import type { DiagnosticsAuthorizationPort, ShutdownDiagnosticField, ShutdownDiagnosticsInput, ShutdownDiagnosticsRead } from "./shutdown-diagnostics.js";
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
@@ -135,19 +135,31 @@ export class CoreEngine {
    * Read-only diagnostics are available only through the host-supplied authorization
    * service. Authorization is rechecked on every call; modules never receive this API.
    */
-  async readShutdownDiagnostics(principalId: string, runtimeScope: string): Promise<ShutdownDiagnosticsRead> {
-    const authorized = await authorizeDiagnosticsRead(
-      this.options.diagnosticsAuthorizer, principalId, runtimeScope, this.options.diagnosticsScope
+  async readShutdownDiagnostics(
+    principalId: string,
+    runtimeScope: string,
+    requestedFields?: readonly ShutdownDiagnosticField[]
+  ): Promise<ShutdownDiagnosticsRead> {
+    const authorizedFields = await authorizeDiagnosticsRead(
+      this.options.diagnosticsAuthorizer, principalId, runtimeScope,
+      this.options.diagnosticsScope, requestedFields
     );
-    if (!authorized) return Object.freeze({ status: "denied" as const });
-    const snapshot = createShutdownDiagnosticsSnapshot({
-      lifecycleState: this.lifecycle,
-      blockerCodes: this.lastObservedBlockerCodes,
-      effectiveDrainDeadlineMs: this.drainDeadlineMs,
-      deadlineSource: this.deadlineSource,
-      observedAt: new Date().toISOString(),
-      cause: this.lastShutdownCause
-    });
+    if (!authorizedFields) return Object.freeze({ status: "denied" as const });
+    const input: {
+      lifecycleState?: string;
+      blockerCodes?: readonly CoreError["code"][];
+      effectiveDrainDeadlineMs?: number;
+      deadlineSource?: "default" | "explicit";
+      observedAt?: string;
+      cause?: unknown;
+    } = {};
+    if (authorizedFields.includes("lifecycleState")) input.lifecycleState = this.lifecycle;
+    if (authorizedFields.includes("blockerCodes")) input.blockerCodes = this.lastObservedBlockerCodes;
+    if (authorizedFields.includes("effectiveDrainDeadlineMs")) input.effectiveDrainDeadlineMs = this.drainDeadlineMs;
+    if (authorizedFields.includes("deadlineSource")) input.deadlineSource = this.deadlineSource;
+    if (authorizedFields.includes("observedAt")) input.observedAt = new Date().toISOString();
+    if (authorizedFields.includes("cause")) input.cause = this.lastShutdownCause;
+    const snapshot = createShutdownDiagnosticsSnapshot(input);
     return Object.freeze({ status: "granted" as const, snapshot });
   }
 
