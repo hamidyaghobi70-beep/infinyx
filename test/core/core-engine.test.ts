@@ -537,7 +537,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
       action: "record.write",
       resource: "record:1",
       validateInput: (value: unknown): value is string => typeof value === "string",
-      handler: async () => { started(); await gate; }
+      handler: async (_input, context) => { handlerSignal = context.signal; started(); await gate; }
     });
     await engine.initialize();
     await engine.start();
