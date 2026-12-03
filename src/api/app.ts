@@ -1,7 +1,8 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
-import { createKeycloakBearerAuth, type KeycloakAccessTokenVerifier } from "./keycloak-auth.js";
+import { createKeycloakBearerAuth, type AuthenticatedPrincipal, type KeycloakAccessTokenVerifier } from "./keycloak-auth.js";
+import type { HostPrincipal } from "./host-identity.js";
 
 export const app = express();
 
@@ -14,18 +15,27 @@ app.use(rateLimit({
   legacyHeaders: false
 }));
 
+type HostIdentityResolver = (
+  authenticated: AuthenticatedPrincipal
+) => Promise<HostPrincipal | undefined>;
+
 let identityAuth: ReturnType<typeof createKeycloakBearerAuth> | undefined;
+let hostIdentityResolver: HostIdentityResolver | undefined;
 
 export function configureApiAuthentication(verifier?: KeycloakAccessTokenVerifier): void {
   identityAuth = verifier ? createKeycloakBearerAuth(verifier) : undefined;
+}
+
+export function configureApiHostIdentityResolver(resolver?: HostIdentityResolver): void {
+  hostIdentityResolver = resolver;
 }
 
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-// This endpoint is deliberately unavailable until a complete OIDC issuer/audience
-// pair is configured. No caller-supplied identity is trusted.
+// This endpoint reports only the externally authenticated identity. No caller-supplied
+// identity is trusted, and it does not imply internal authorization.
 app.get("/api/me", (request, response, next) => {
   if (!identityAuth) {
     response.status(503).json({ error: "Authentication is not configured" });
@@ -42,6 +52,39 @@ app.get("/api/me", (request, response, next) => {
     subject: request.auth.subject,
     scopes: request.auth.scopes
   });
+});
+
+// This endpoint proves that the verified external identity has an internal host-owned
+// principal mapping. It intentionally never returns the internal principal identifier.
+app.get("/api/identity", (request, response, next) => {
+  if (!identityAuth) {
+    response.status(503).json({ error: "Authentication is not configured" });
+    return;
+  }
+  if (!hostIdentityResolver) {
+    response.status(503).json({ error: "Host identity resolution is not configured" });
+    return;
+  }
+  identityAuth(request, response, next);
+}, async (request, response) => {
+  if (!request.auth) {
+    response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const principal = await hostIdentityResolver!(request.auth);
+    if (!principal) {
+      response.status(403).json({ error: "Forbidden" });
+      return;
+    }
+    response.status(200).json({
+      authenticated: true,
+      scopes: request.auth.scopes
+    });
+  } catch {
+    // A host identity directory failure must never fall back to the external subject.
+    response.status(403).json({ error: "Forbidden" });
+  }
 });
 
 app.use((_req, res) => {
