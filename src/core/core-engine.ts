@@ -37,7 +37,7 @@ interface CleanupExecutionContext {
 export interface CoreEngineOptions {
   readonly events?: EventBusPort;
   readonly policy?: PolicyEngine;
-  /** Creates a module-specific guarded memory capability; raw MemoryPort values are rejected. */
+  /** Creates a module-specific guarded memory capability with versioned CAS operations; raw MemoryPort values are rejected. */
   readonly memory?: (moduleId: string) => GuardedMemoryPort;
   /** Maximum time allowed for an injected policy evaluation. Defaults to 5 seconds. */
   readonly policyTimeoutMs?: number;
