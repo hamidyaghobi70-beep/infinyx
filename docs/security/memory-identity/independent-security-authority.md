@@ -17,6 +17,8 @@ The design requires two logically distinct authority functions. They may share i
 - Enforces key status, usage ceilings, and rotation policy.
 - Supports durable idempotency and authoritative lookup after ambiguous outcomes.
 - Rejects stale generations and duplicate ownership claims.
+- Requires every key-ownership allocation request to be bound to a fresh, unpredictable nonce or challenge.
+- Accepts each nonce at most once; rejects invalid, stale, reused, previously consumed, or replayed nonces and allocation requests. Rejected requests must not create or reactivate key ownership.
 
 ### B. Time Authority
 
