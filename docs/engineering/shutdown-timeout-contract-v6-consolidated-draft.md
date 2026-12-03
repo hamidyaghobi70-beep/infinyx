@@ -44,6 +44,12 @@ This contract does not define or authorize:
 - a general recovery action after partial shutdown-initiation failure;
 - a globally bounded duration for the entire stop() call, including module cleanup.
 
+
+
+## 2.1 Process-level ServerRuntime boundary
+
+The CoreEngine contract does not replace the existing v6 process-level ServerRuntime sequence. The inspected v6 source awaits an in-flight startup promise if a signal arrives during initialize/start; drains the HTTP server first; uses a default HTTP drain timeout of 10,000 ms; closes remaining HTTP connections if that timeout expires; then invokes core.stop(); and invokes process exit once. The HTTP timeout is a separate process-level connection-drain timeout. It MUST NOT be conflated with protectedOperationShutdown.drainDeadlineMs or used as evidence that protected-operation drain or module cleanup is bounded. This records the existing interface boundary and does not authorize changing ServerRuntime.
+
 ## 3. Normative terms
 
 - **MUST / MUST NOT:** required / prohibited for conformance.
@@ -62,9 +68,9 @@ CoreEngine lifecycle states and shutdown-coordinator states are distinct.
 
 ### 4.1 CoreEngine lifecycle
 
-The existing lifecycle vocabulary includes created, initializing, initialized, starting, running, stopping, unresolved, stopped, and failed. The accepted v1 behavior remains: stop() during initializing or starting rejects with INVALID_LIFECYCLE_TRANSITION; the caller may call stop() after the active transition completes. Queued shutdown intent is not required for this compatibility stage.
+The v6 CoreEngine lifecycle vocabulary is exactly: created, initializing, initialized, starting, running, stopping, stopped, and failed. 'unresolved' is not a CoreEngine lifecycle state. The accepted v1 behavior remains: stop() during initializing or starting rejects with INVALID_LIFECYCLE_TRANSITION; the caller may call stop() after the active transition completes. Queued shutdown intent is not required for this compatibility stage. Drain-pending and recovery conditions belong exclusively to the internal shutdown coordinator.
 
-The proposed shutdown coordinator MUST keep admission closed once shutdown starts. A drain timeout MUST NOT reopen the engine.
+The proposed shutdown coordinator MUST keep admission closed once shutdown starts. A drain timeout MUST NOT reopen the engine. Per ENG-002, the public CoreEngine lifecycle remains 'stopping' during drain timeout and sticky recovery; only successful cleanup may transition it to 'stopped'.
 
 ### 4.2 Shutdown-coordinator states
 
@@ -76,7 +82,7 @@ The proposed shutdown coordinator MUST keep admission closed once shutdown start
 | RECOVERY_REQUIRED | Sticky blocker caused by failed/partial shutdown initiation | Observation and diagnostics only; no cleanup or implicit retry |
 | CLEANUP_ELIGIBLE | Drain completed, no sticky recovery blocker, and final monotonic deadline check passed | Begin dependent-safe cleanup |
 | CLEANUP_IN_PROGRESS | Module cleanup is executing in dependency-safe order | Join in-flight cleanup; do not invoke duplicate hooks |
-| CLEANUP_FAILED | A module cleanup hook or module-owned resource drain failed after cleanup became eligible | Preserve dependencies and failed records; explicit cleanup retry only under `10 |
+| CLEANUP_FAILED | A module cleanup hook or module-owned resource drain failed after cleanup became eligible | Preserve dependencies and failed records; explicit cleanup retry only under §10 |
 | STOPPED | All required cleanup completed successfully | Terminal success |
 
 DRAIN_PENDING, RECOVERY_REQUIRED, and CLEANUP_FAILED are not synonyms:
@@ -107,7 +113,7 @@ The proposed configuration key is protectedOperationShutdown.drainDeadlineMs.
    - underlying policy-evaluation settlement;
    - delegate-shutdown completion, unless an independently documented termination guarantee is accepted.
 3. Handler drain and policy drain MUST begin in the same synchronous shutdown-start turn. One path MUST NOT wait for the other before starting.
-4. The deadline MUST NOT be restarted when one path settles. A single attempt has one budget, not sequential timeout windows.
+4. The deadline MUST NOT be restarted when one path settles. A single attempt has one budget, not sequential timeout windows. Runtime configuration changes after lifecycle enters running MUST NOT mutate the active attempt's captured absolute deadline.
 5. Wall-clock changes MUST NOT affect the monotonic deadline.
 6. Immediately before cleanup eligibility, compare the monotonic clock to the absolute deadline. Timer delivery alone is insufficient. If the deadline has elapsed, cleanup MUST NOT begin in that attempt even if the timer callback was delayed.
 7. A drain timeout ends the caller's bounded wait; it does not terminate a handler, evaluator, child task, or delegate.
@@ -120,6 +126,8 @@ The drain deadline bounds only the protected-operation/policy/child drain barrie
 The current implementation passes its shared deadline into module cleanup as well as drain. That is an observed implementation behavior and is not the proposed scope of this contract. This difference is a conformance gap to resolve only after approval; this draft does not authorize code changes.
 
 ## 6. Deterministic shutdown order
+
+Every concurrent caller while one shutdown attempt is in progress MUST receive the exact same Promise object. After a drain-only attempt rejects and settles, a later observation may create a new stop Promise but MUST reuse retained operation/evaluation/child records and MUST NOT re-initiate shutdown. This rule also applies when the initialized-module set is empty: the zero-module path MUST execute the full admission-close, initiation, drain, and blocker-evaluation protocol.
 
 Shutdown MUST follow this order:
 
@@ -144,7 +152,7 @@ If module B depends on module A:
 - A successful dependent cleanup removes that dependent from the pending cleanup set. A failed dependent keeps its dependencies protected.
 - When multiple independent modules are eligible, deterministic ordering MUST be retained and documented; no dependency edge may be violated.
 
-The current ModuleRegistry resolves dependencies before dependents for startup, and CoreEngine walks the initialized-module list in reverse while blocking cleanup of dependencies with unresolved dependents. This is code evidence of the current ordering mechanism, not proof of all proposed shutdown invariants.
+The current ModuleRegistry resolves dependencies before dependents for startup, and CoreEngine walks the initialized-module list in reverse while blocking cleanup of dependencies with unresolved dependents. This is code evidence of the current ordering mechanism, not proof of all proposed shutdown invariants. The additional dependent-cleanup guard observed on PR #128 is PR-specific and MUST NOT be attributed to the v6 baseline without exact-v6 source evidence.
 
 ## 7. In-flight operation contract
 
@@ -153,7 +161,7 @@ The current ModuleRegistry resolves dependencies before dependents for startup, 
 1. An operation is admitted only after an Allow decision and a final lifecycle/cancellation check.
 2. The final check, active-registry insertion, and handler invocation MUST occur without an intervening await.
 3. Register the invocation before calling handler code.
-4. Each admitted invocation receives one unique operationId. The stable registered definition uses operationDefinitionId. They MUST NOT be conflated.
+4. Each admitted invocation receives one unique operationId. The stable registered definition uses operationDefinitionId. They MUST NOT be conflated. The same operationId MUST be carried through handler context, lifecycle events, Audit Intent, Audit Outcome, and reconciliation lookup for that invocation. Durable audit storage may remain a separate subsystem, but correlation is mandatory.
 5. Keep operationId stable across cancellation, timeout, late settlement, and reconciliation.
 6. A separately authorized new operation invocation receives a new operationId. A later stop() observation is not a new invocation.
 7. A late Allow result after admission closes MUST be denied; it MUST NOT start a handler.
@@ -170,7 +178,7 @@ The current ModuleRegistry resolves dependencies before dependents for startup, 
 
 ### 7.3 Child activities and detached work
 
-1. Work that can use Runtime-owned resources or affect an operation's outcome MUST be awaited by the handler or registered with a Runtime-owned child-activity registry before it can outlive handler control flow.
+1. Work that can use Runtime-owned resources or affect an operation's outcome MUST be awaited by the handler or registered with a Runtime-owned child-activity registry before it can outlive handler control flow. Every asynchronous capability that can outlive the current call MUST register with its owning Runtime before it starts or schedules work; registration failure MUST deny the start. Capability handles MUST be scoped to the owning operation/tenant/runtime and closed when that scope ends. The same register-before-start, scope, revocation, and drain rules apply to policy evaluators and delegates.
 2. Child registration MUST happen before scheduling/invoking the child.
 3. A child record remains until actual settlement and terminal bookkeeping.
 4. Parent handler completion does not prove child completion.
@@ -231,7 +239,7 @@ Module cleanup has a separate explicit-retry rule:
 4. Do not clean up a dependency while an unresolved dependent remains.
 5. Report rollback failures alongside the original initialization/startup failure; do not silently replace the original cause.
 6. A rollback failure enters CLEANUP_FAILED. The runtime MUST NOT claim a clean rollback.
-7. A later explicit cleanup attempt may retry only failed/pending hooks under `9.3; it must not repeat successful hooks.
+7. A later explicit cleanup attempt may retry only failed/pending hooks under §9.3; it must not repeat successful hooks.
 
 ### 10.2 CLEANUP_FAILED
 
@@ -268,7 +276,7 @@ Public stop() remains Promise<void> for compatibility. Success resolves void. An
 | MODULE_MEMORY_DRAIN_TIMEOUT | Module-owned memory/resource drain failed | Cleanup remains unresolved |
 | MODULE_DEPENDENCY_CLEANUP_BLOCKED | A dependency cannot be cleaned while a dependent remains unresolved | Dependency cleanup prohibited |
 
-The first five codes are proposed shutdown-contract codes. Their presence in this document does not mean they exist in the current CoreErrorCode union or runtime.
+PROTECTED_OPERATION_DRAIN_TIMEOUT already exists in the inspected CoreErrorCode/runtime baseline. The other codes in this table are proposed unless a separately cited exact source proves otherwise. Presence here does not imply runtime conformance. CLEANUP_FAILED is an internal coordinator classification proposed by this draft, not a CoreEngine lifecycle state, ModuleLifecycleState value, or public CoreErrorCode unless separately approved and implemented.
 
 ### 11.2 Primary-code precedence
 
@@ -287,9 +295,9 @@ Cleanup failures occur only after CLEANUP_ELIGIBLE and are reported separately; 
 1. Diagnostics and durable audit records are separate products. Diagnostics are not a durable audit ledger.
 2. Expose only allowlisted, immutable, privacy-minimized snapshots: coordinator state, stable blocker codes, effective drain duration/source, counts, bounded opaque invocation references when authorized, and allowlisted cause name/code.
 3. Do not expose mutable maps, controllers, signals, resource handles, live invocation objects, raw caller context, operation payloads/results, secrets, credentials, private keys, arbitrary exception messages, or stack traces.
-4. Snapshots MUST be deeply immutable and must not retain aliases to caller-owned or internal mutable objects.
-5. Diagnostics access is deny-by-default. Authentication alone is not authorization. A valid, current, explicit principal/capability/scope grant is required.
-6. Runtime operator and security/quality reviewer access is read-only and limited to explicit scope. Application modules, handlers, evaluators, ordinary callers, and unknown principals receive no diagnostics-registry access.
+4. Snapshots MUST be deeply immutable and must not retain aliases to caller-owned or internal mutable objects. The allowed value graph is limited to primitives, plain records, and arrays composed recursively of allowed values. Reject functions, symbols, accessors/getters, class instances, non-plain prototypes, mutable collection types, cycles, and shared mutable aliases. Construct fresh data-only copies and recursively freeze every reachable record/array; shallow freezing is insufficient.
+5. Diagnostics access is deny-by-default. Authentication alone is not authorization. A valid, current, explicit principal/capability/scope grant is required. Authorization MUST occur before reading or enumerating protected diagnostic data; no fallback to broader access is permitted, and denied responses MUST NOT disclose whether an out-of-scope target, invocation, tenant, or record exists.
+6. Runtime Operator and Security/Quality Reviewer access is read-only and limited to explicitly assigned runtime/environment/tenant/target scope. Application Modules, Handlers, Policy Evaluators, ordinary callers, and unknown principals are denied. Expired, revoked, malformed, or unknown roles are denied. No wildcard scope, implicit inheritance, cross-tenant access, or diagnostics-to-audit permission escalation is allowed.
 7. No diagnostics role gains permission to mutate runtime state, clear recovery blockers, trigger cleanup, or read durable audit records.
 8. Durable audit schema, persistence guarantees, retention, reconciliation, and audit-reader permissions remain outside this contract and require a separate approved contract.
 
@@ -351,11 +359,16 @@ The following matrix accounts for all 57 ENG-002 cases. “Existing evidence” 
 | 50 | Delayed timer callback cannot bypass final monotonic deadline check | Gap: final pre-cleanup clock check not proven |
 | 51 | Competing cancellation sources preserve primary and later provenance | Partial cancellation exists; complete provenance/single bookkeeping test gap |
 | 52 | Partial initiation failure enters sticky recovery and blocks cleanup/retry | Gap |
-| 53 | Diagnostics allowlist, redaction, immutability, and access boundary | Gap: no complete diagnostics contract/runtime evidence located |
+| 53 | Diagnostics allowlist, redaction, immutability, and access boundary | Specification exists in ENG-002 diagnostics sections; runtime enforcement/evidence remains unverified |
 | 54 | Deep immutability and no reference escape for diagnostic snapshots | Gap |
 | 55 | Diagnostics authorization is deny-by-default | Gap |
 | 56 | Least-privilege role matrix and revocation boundary | Gap |
 | 57 | Exact POLICY_EVALUATION_DRAIN_TIMEOUT spelling and distinction from POLICY_SHUTDOWN_FAILED | Gap: current runtime uses a different policy timeout code |
+
+
+### 13.0 Traceability interpretation
+
+The 57-row matrix is a requirement inventory, not a complete bidirectional traceability matrix. A row is not test-proven merely because a related test file exists. Full closure requires, for each ENG-002 case, the exact source section/paragraph, contract section, exact test file and test name, source/test Blob SHA, tested commit SHA, and successful CI Run ID. If any element is absent, the row remains TRACEABILITY INCOMPLETE or EXECUTION BLOCKED. Text coverage, source alignment, test coverage, and exact-commit execution evidence are separate statuses and MUST NOT be collapsed into one PASS.
 
 ### 13.1 Evidence references
 
@@ -398,7 +411,7 @@ Before the provisional 30,000 ms default can be accepted as a final operational 
 
 **Requested disposition:** APPROVE, REQUEST CHANGES, or INCONCLUSIVE.
 
-Haniyeh is asked to independently review this exact document revision and the cited repository evidence, without relying on Parvaneh's conclusions as proof. The report must include:
+Haniyeh is asked to independently review this exact document revision and cited repository evidence without relying on Parvaneh's conclusions as proof. Parvaneh cannot issue, simulate, or self-attribute Haniyeh's independent disposition. Until a report authored/submitted by Haniyeh is available with exact revision and evidence, the independent-audit gate remains PENDING. The report must include:
 1. exact document revision/hash and code SHA reviewed;
 2. disposition and scope;
 3. findings with severity, section/case number, rationale, and required correction;
@@ -411,6 +424,24 @@ Haniyeh is asked to independently review this exact document revision and the ci
 10. conflict/independence disclosure.
 
 A generic approval without exact revision and case-level reasoning is insufficient. No Haniyeh review is claimed to have been submitted or received by this document. This is a review-ready package, not an audit result.
+
+
+## 15.1 Consolidated correction record
+
+| Audit finding | Correction in this same v6 draft | Remaining status |
+|---|---|---|
+| F-02 operation/audit correlation | operationId to Audit Intent, Audit Outcome, and reconciliation correlation is normative in §7.1 | Runtime proof blocked |
+| F-09 exact shared stop Promise | Exact Promise identity and later observation semantics are explicit in §4/§6 | Exact-head test/CI proof blocked |
+| F-15 zero-module drain bypass | Zero-module path is explicitly subject to full drain protocol in §6 | Dedicated test/CI proof blocked |
+| F-22 lifecycle mismatch | v6 lifecycle excludes unresolved; stopping is retained through drain/recovery | Exact-head implementation proof blocked |
+| F-47 active deadline reconfiguration | Active absolute deadline is immutable after running begins in §5.2 | Runtime/test proof blocked |
+| F-49 capability mediation | Register-before-start, scoped closure, and policy/delegate parity are explicit in §7.3 | Runtime/test proof blocked |
+| F-53 diagnostics contract | Specification is distinguished from unverified runtime enforcement | Runtime proof blocked |
+| F-54 deep immutability | Allowed graph, accessors, cycles, aliases, and recursive freezing are specified in §12 | Runtime/test proof blocked |
+| F-55 deny-by-default | Authorization-before-read, no fallback, and non-disclosure are specified in §12 | Runtime/test proof blocked |
+| F-56 least privilege | Explicit role/scope matrix, no wildcard, revocation, and audit separation are specified in §12 | Runtime/test proof blocked |
+
+Additional corrections: §2.1 records the v6 ServerRuntime boundary and separate HTTP timeout; §5.2 clarifies monotonic deadline precedence; §6.1 distinguishes v6 behavior from PR-specific enhancements; §11 corrects existing-versus-proposed error-code classification and labels CLEANUP_FAILED as internal/proposed; §13 narrows traceability claims. This correction record does not claim implementation or test closure.
 
 ## 16. Approval gates and final disposition
 
