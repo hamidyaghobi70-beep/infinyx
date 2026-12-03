@@ -14,6 +14,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
   it("authorizes a scoped read and returns only a deeply immutable allowlisted snapshot", async () => {
     const authorize = vi.fn(async () => ({
       role: "runtime_operator" as const,
+      principalId: "opaque-principal",
       runtimeScope: "runtime-a",
       fields: [
         "lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs",
@@ -54,6 +55,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
     const stale: DiagnosticsAuthorizationPort = {
       authorize: async () => ({
         role: "security_quality_reviewer",
+        principalId: "reviewer",
         runtimeScope: "runtime-a",
         fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"],
         expiresAtMonotonic: 0
@@ -85,6 +87,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
       diagnosticsAuthorizer: {
         authorize: async () => ({
           role: "security_quality_reviewer",
+          principalId: "reviewer",
           runtimeScope: "runtime-a",
           fields: ["lifecycleState", "blockerCodes", "effectiveDrainDeadlineMs", "deadlineSource", "observedAt", "cause"],
           expiresAtMonotonic: Number.MAX_SAFE_INTEGER
@@ -132,6 +135,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
   it("returns only fields explicitly requested and granted", async () => {
     const authorize = vi.fn(async () => ({
       role: "runtime_operator" as const,
+      principalId: "operator-1",
       runtimeScope: "runtime-a",
       fields: ["lifecycleState"] as const,
       expiresAtMonotonic: Number.MAX_SAFE_INTEGER
@@ -174,6 +178,7 @@ describe("ENG-002 sanitized shutdown diagnostics", () => {
       diagnosticsAuthorizer: {
         authorize: async () => ({
           role: "unknown" as never,
+          principalId: "unknown",
           runtimeScope: "runtime-a",
           fields: ["lifecycleState"],
           expiresAtMonotonic: Number.MAX_SAFE_INTEGER
