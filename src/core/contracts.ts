@@ -196,7 +196,7 @@ export interface PolicyEvaluationOptions {
   readonly parentSignal?: AbortSignal;
   /** Absolute monotonic deadline in milliseconds from performance.now()'s time origin. */
   readonly deadlineAt?: number;
-  /** Runtime-owned monotonic deadline; wall-clock deadlineAt is not a substitute. */
+  /** Runtime-owned monotonic deadline; if both monotonic deadline fields are supplied, the earlier one wins. */
   readonly deadlineAtMonotonic?: number;
   /** Runtime-owned registration boundary for asynchronous evaluator child work. */
   readonly runChildActivity?: <T>(activity: (signal: AbortSignal) => T | Promise<T>) => Promise<T>;

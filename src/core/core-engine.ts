@@ -235,7 +235,6 @@ export class CoreEngine {
       }
       this.lifecycle = "stopping";
       this.observationDeadlineAt = performance.now() + this.drainDeadlineMs;
-      if (!this.shutdownController.signal.aborted) this.shutdownController.abort("core_shutdown");
     } else if (this.lifecycle === "stopping" && this.drainPending && !this.drainCompleted) {
       // A new bounded observation only. No shutdown initiation is repeated.
       this.observationDeadlineAt = performance.now() + this.drainDeadlineMs;
@@ -246,6 +245,9 @@ export class CoreEngine {
       ));
     }
     return this.installStopPromise(() => {
+      // Install the shared stop promise before notifying listeners; a re-entrant
+      // stop() call from a shutdown-signal listener must observe the same promise.
+      if (!this.shutdownController.signal.aborted) this.shutdownController.abort("core_shutdown");
       this.initiateShutdownOnce();
       return this.performStop();
     });
