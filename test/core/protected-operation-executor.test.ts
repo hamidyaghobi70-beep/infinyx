@@ -599,6 +599,8 @@ describe("ENG-002 cancellation provenance", () => {
 describe("ENG-002 invocation lifecycle correlation", () => {
   it("emits correlated intent and terminal outcome lifecycle events", async () => {
     const events = new InMemoryEventBus();
+    const moduleEvents = new InMemoryEventBus();
+    let moduleObservedPrivateEvent = false;
     let resolveIntent!: () => void;
     let resolveOutcome!: () => void;
     const intentSeen = new Promise<void>((resolve) => { resolveIntent = resolve; });
@@ -614,8 +616,16 @@ describe("ENG-002 invocation lifecycle correlation", () => {
       resolveOutcome();
     });
     const engine = new CoreEngine({
+      events: moduleEvents,
       protectedOperationLifecycleEvents: events,
       policy: { evaluate: async () => allow }
+    });
+    engine.register({
+      id: "lifecycle-event-isolation",
+      version: "1.0.0",
+      initialize: (context) => {
+        context.events.subscribe("protected-operation.intent", () => { moduleObservedPrivateEvent = true; });
+      }
     });
     const operation = engine.registerProtectedOperation({
       id: "records.event-correlation",
@@ -636,6 +646,7 @@ describe("ENG-002 invocation lifecycle correlation", () => {
       lifecycleState: "SETTLED_SUCCEEDED"
     });
     expect(intentPayload?.operationId).toBe(outcomePayload?.operationId);
+    expect(moduleObservedPrivateEvent).toBe(false);
   });
 });
 
