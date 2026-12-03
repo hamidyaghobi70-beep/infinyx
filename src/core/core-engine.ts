@@ -485,6 +485,10 @@ export class CoreEngine {
     // barrier; module cleanup has no accepted timeout/recovery contract.
     const errors = await this.cleanupInitializedModules();
     this.lifecycle = errors.length ? "failed" : "stopped";
+    if (errors.length === 0) {
+      this.lastObservedBlockerCodes = [];
+      this.lastShutdownCause = undefined;
+    }
     if (errors.length) {
       throw new CoreError(
         "MODULE_STOP_FAILED",
