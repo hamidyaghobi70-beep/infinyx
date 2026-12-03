@@ -75,7 +75,7 @@ describe("CoreEngine policy runtime shutdown", () => {
     });
     await engine.initialize();
 
-    await expect(engine.stop()).rejects.toThrow(/Policy delegate shutdown failed after initiation/i);
+    await expect(engine.stop()).rejects.toThrow(/Policy shutdown failed after initiation/i);
     expect(cleanupCalls).toBe(0);
     expect(engine.state).toBe("stopping");
 
@@ -142,12 +142,12 @@ describe("CoreEngine policy runtime shutdown", () => {
     });
     await engine.initialize();
 
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
     expect(engine.state).toBe("stopping");
     expect(cleanupCalls).toBe(0);
 
     // Delegate shutdown failure is sticky: observation must not invoke shutdown again.
-    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_DELEGATE_SHUTDOWN_FAILED" });
+    await expect(engine.stop()).rejects.toMatchObject({ code: "POLICY_SHUTDOWN_FAILED" });
     expect(shutdownAttempts).toBe(1);
     expect(cleanupCalls).toBe(0);
     expect(engine.state).toBe("stopping");
