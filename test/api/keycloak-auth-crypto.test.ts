@@ -319,6 +319,34 @@ describe("Keycloak access token verifier", () => {
     expect(jwksRequests).toBe(2);
   });
 
+  it("does not repeatedly fetch JWKS when a signature-triggered refresh fails", async () => {
+    const fixture = createFixture();
+    const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    let jwksRequests = 0;
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return new Response(JSON.stringify({
+          issuer,
+          jwks_uri: `${issuer}/protocol/openid-connect/certs`
+        }), { status: 200 });
+      }
+      if (url === `${issuer}/protocol/openid-connect/certs`) {
+        jwksRequests += 1;
+        if (jwksRequests > 1) return new Response("temporarily unavailable", { status: 503 });
+        return new Response(JSON.stringify({ keys: [fixture.jwk] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const verifier = new KeycloakAccessTokenVerifier(issuer, audience, fetcher);
+    await verifier.verify(fixture.token());
+    const invalidSignatureToken = fixture.token({}, other.privateKey);
+
+    await expect(verifier.verify(invalidSignatureToken)).rejects.toThrow(/JWKS request failed/);
+    await expect(verifier.verify(invalidSignatureToken)).rejects.toThrow(/signature/);
+    expect(jwksRequests).toBe(2);
+  });
+
   it("rejects JWKS documents containing more than the configured key limit", async () => {
     const fixture = createFixture();
     const tooManyKeys = Array.from({ length: 101 }, (_, index) => ({
