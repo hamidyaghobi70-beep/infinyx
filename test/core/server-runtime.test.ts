@@ -23,6 +23,7 @@ function fixture(options?: {
   readonly close?: (callback: (error?: Error) => void) => void;
   readonly drainTimeoutMs?: number;
   readonly afterCoreStop?: () => Promise<void>;
+  readonly hostResourceCloseTimeoutMs?: number;
 }) {
   const fakeProcess = new FakeProcess();
   const close = vi.fn(options?.close ?? ((callback) => callback()));
@@ -63,7 +64,8 @@ function fixture(options?: {
       port: 3000,
       environment: "test",
       drainTimeoutMs: options?.drainTimeoutMs,
-      afterCoreStop: options?.afterCoreStop
+      afterCoreStop: options?.afterCoreStop,
+      hostResourceCloseTimeoutMs: options?.hostResourceCloseTimeoutMs
     })
   };
 }
@@ -245,6 +247,27 @@ describe("server shutdown runtime", () => {
     const runtime = await setup.start();
 
     await runtime.shutdown("manual");
+
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error) }),
+      "Host resource shutdown failed"
+    );
+    expect(setup.exit).toHaveBeenCalledWith(1);
+  });
+
+
+  it("bounds host resource cleanup independently after CoreEngine.stop", async () => {
+    vi.useFakeTimers();
+    const setup = fixture({
+      afterCoreStop: () => new Promise<void>(() => undefined),
+      hostResourceCloseTimeoutMs: 20
+    });
+    const runtime = await setup.start();
+
+    const shutdown = runtime.shutdown("manual");
+    await vi.advanceTimersByTimeAsync(20);
+    await shutdown;
 
     expect(setup.core.stop).toHaveBeenCalledOnce();
     expect(setup.logger.error).toHaveBeenCalledWith(
