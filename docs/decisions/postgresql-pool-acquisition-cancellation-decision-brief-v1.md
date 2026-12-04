@@ -5,7 +5,7 @@
 > The Founder selected Option A on 2026-12-04. Approval is limited to pool-acquisition cancellation semantics; it does not select a driver or authorize production implementation.
 
 - Document ID: `DEC-PG-POOL-ABORT-001`
-- Version: 1.2
+- Version: 1.3
 - Status: `FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED`
 - Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `RPT-PG-CANCEL-CANDIDATES-001`
 
@@ -77,9 +77,20 @@ The existing Stage 4 CI test already provides a first, version-specific check ag
 
 This assessment is limited to the exact versions and CI fixture. A separate supported adapter-level acquisition queue could be evaluated only under a separately scoped test/design authorization. Do not use undocumented internals or unsafe queue manipulation. No candidate is selected by this assessment.
 
+
+
+### 5.1 Stage 6 distinction — query isolation is not acquisition-wait cancellation
+
+Stage 6 tested PostgreJS 3.17.1 through its documented `Pool.query()` API. It passed result-before-abort (8/8 in P1 and P4) and completion-boundary isolation (18/18 in P1 and P4). In P4, a signal-bearing Pool query was observed on a different backend PID from the ordinary pipelined query; in P1, the second query waited until the first settled.
+
+This does not change the Option A assessment. Stage 6 did not demonstrate that a signal can promptly withdraw/reject a request waiting in the Pool acquisition queue. The Stage 4 acquisition-wait test remains the applicable evidence: PostgreJS's queued operation rejected only after Pool capacity was released. PostgreJS therefore remains **FAIL** for Option A unless a supported, separately reviewed mechanism demonstrates prompt waiter cancellation without undocumented internals or unsafe queue manipulation.
+
 ## 6. Evidence references
 
 - Candidate comparison report: `docs/architecture/postgresql-cancellation-candidate-comparison-report-draft-v1.md`
 - Stage 4 test matrix and evidence: `docs/architecture/postgresql-query-cancellation-stage4-test-matrix-draft-v1.md`
 - Stage 4 CI Run #2326: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753
+- Stage 6 PostgreJS Pool query boundary matrix: `docs/architecture/postgrejs-pool-query-cancellation-boundary-test-matrix-draft-v1.md`
+- Stage 6 CI Run #2399: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47318702158
+- Stage 6 evidence artifact ID: `15832592395`
 - Exact tested candidates: `postgres@4.2.0`, `postgrejs@3.17.1`
