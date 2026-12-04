@@ -193,7 +193,11 @@ node test/postgres/postgrejs-pipeline-cancellation-race.integration.mjs || stage
 stage7_status=0
 node test/postgres/postgresjs-reserve-signal.integration.mjs || stage7_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status" >&2
+# Stage 8 verifies active-query isolation across two independent reserved leases.
+stage8_status=0
+node test/postgres/postgresjs-reserved-lease-isolation.integration.mjs || stage8_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status" >&2
   exit 1
 fi
