@@ -17,7 +17,8 @@ export interface HostPrincipal {
 
 /**
  * Resolves a verified external identity to an internal immutable principal.
- * Unknown identities, malformed directory results, and directory failures deny.
+ * Unknown identities and malformed directory results return undefined (403).
+ * Operational directory failures propagate to the API boundary (503).
  *
  * This adapter is intentionally not wired by default: a deployment must supply
  * its real, trusted identity directory before it can establish internal identity.
