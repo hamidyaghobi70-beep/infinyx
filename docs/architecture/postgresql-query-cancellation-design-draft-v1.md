@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.6
+- Version: 1.7
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -280,6 +280,32 @@ The exact current `PostgresQueryable` interface does not expose a transaction-st
 
 
 
+### 2.16 Repository interface assessment and adapter boundary
+
+Exact implementation inspection on the current implementation branch establishes:
+
+- `PostgresQueryable.query(text, values?)` returns only a Promise of rows. It does not expose a checked-out Pool client, a driver Query/Submittable object, cancellation dispatch, query settlement events, transaction status, or release/destroy operations.
+- `PostgresHostPrincipalDirectory.resolvePrincipalId(..., signal?)` checks the signal before starting work and after the Promise resolves. Its own comment correctly records that the injected query interface cannot cancel an in-flight database operation.
+- `HostPrincipalDirectory` accepts an AbortSignal, but that is only a propagation contract; it does not guarantee that the implementation can interrupt the underlying operation.
+- The storage contract says to use node-postgres `pg`, but the application package manifest and lockfile do not declare the runtime driver, and the adapter is not wired into the server. No production driver/pool behavior can be inferred from the current structural interface.
+
+**Recommended boundary (design proposal, not implementation):**
+
+1. Keep `PostgresQueryable` as the minimal query-only port for operations that do not require explicit cancellation ownership. Do not falsely imply that its optional AbortSignal cancels a running query.
+2. Introduce a separate cancellation-capable operation port only if the product requires active database cancellation. It should own the checked-out client for the full operation and expose distinct lifecycle concepts: start/submit, request cancellation, await original-query settlement, inspect/establish transaction cleanup, and release-or-destroy exactly once.
+3. Keep driver-specific objects and callbacks inside the infrastructure adapter. Do not leak a `pg` Query object, PID, secret key, or driver-specific cancellation method into core authorization or HTTP route code.
+4. The operation port must not allow the caller to release a client while a query is pending. A cancellation request is a signal only; the adapter remains the owner until the original query settles and the transaction/connection disposition is known.
+5. The adapter should accept a cancellation signal from the HTTP/Resolver boundary, but must internally handle races, cancellation dispatch failures, late results, query queue state, transaction state, and exactly-once Pool disposition.
+6. If the selected driver cannot expose all required lifecycle signals with a supported and TLS-safe API, do not emulate cancellation by timing out the Promise and returning the connection to the Pool. Keep the existing documented limitation or select another explicitly approved driver integration.
+
+**Why not widen `PostgresQueryable`?** Adding `signal?: AbortSignal` to `query()` without a concrete driver contract would create a misleading abstraction: implementations could ignore the signal, and callers could mistake caller-side Promise abandonment for server-side cancellation. It would also blur a simple query port with Pool checkout, transaction ownership, and driver-specific state management.
+
+**Why not make the Resolver own Pool clients?** The Resolver should express identity lookup intent and propagate caller cancellation. It should not know about Pool checkout/release, SQL transaction state, native Query objects, backend PIDs, or libpq. Those are infrastructure responsibilities.
+
+**Current recommendation:** preserve the existing `PostgresQueryable` contract and document its non-canceling behavior. If active cancellation becomes a requirement, design and review a separate infrastructure-owned cancellable operation adapter, with exact driver/version selected before implementation. This recommendation does not approve a new interface, driver dependency, transaction policy, or code change.
+
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -383,6 +409,9 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-035 | Cancel/completion/next-query race | A controlled integration test proves that a cancellation racing with query completion cannot cancel a subsequent statement; otherwise the client is discarded |
 | PG-CAN-036 | Transaction status after cancellation | Integration tests distinguish connection status from transaction status; a canceled statement inside an explicit transaction is rolled back or the client is discarded before Pool reuse |
 | PG-CAN-037 | Transaction cleanup ownership | Rollback/cleanup begins only after the original query settles and while the operation exclusively owns the checked-out client; no implicit transaction policy is added to the current query-only interface |
+| PG-CAN-038 | Query-only port does not claim cancellation | `PostgresQueryable` implementations and callers cannot interpret AbortSignal propagation or Promise abandonment as in-flight database cancellation |
+| PG-CAN-039 | Cancellable adapter owns Pool lifecycle | Driver-specific adapter retains checked-out client and query handle through settlement, transaction disposition, and exactly-once release/destroy; core and HTTP layers never own driver objects |
+| PG-CAN-040 | Supported driver lifecycle contract | Exact selected driver/version exposes a supported, TLS-safe cancellation path and observable query settlement/error lifecycle; unsupported or undocumented methods are not used as production contract |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -425,6 +454,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Protocol CancelRequest is the preferred conceptual baseline over a privileged SQL control connection, but exact driver TLS, dispatch-error visibility, query-settlement ordering, race safety, and Pool reuse remain unverified.
 - A successful `pg_cancel_backend(pid)` return confirms signal dispatch only; it does not prove statement termination or transaction/connection reusability. The protocol CancelRequest path provides no direct cancellation acknowledgement at all. The original query's terminal response remains mandatory evidence.
 - Connection health and transaction health are separate. A canceled statement inside an explicit transaction can leave the transaction failed even when the transport remains usable; safe Pool reuse requires a verified rollback/transaction cleanup policy or discarding the client.
+- Repository inspection confirms `PostgresQueryable` is a query-only Promise interface and cannot perform in-flight cancellation. Preserve it for ordinary queries; any future cancellation capability belongs in a separate infrastructure-owned adapter that retains Pool/query/transaction lifecycle ownership.
 - `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
 
 
@@ -435,6 +465,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Exact `pg@8.16.3` package metadata at upstream commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `pg-pool` dependency range is `^3.10.1`; the source snapshot's `packages/pg-pool/package.json` says `3.10.1`. This does not prove the version resolved by the repository's ephemeral CI install.
 - Repository PostgreSQL Identity Integration CI run `47236304175`, job `144716232113`, checked out SHA `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`: retained job log confirms `npm install --prefix "$driver_dir" --no-save pg@8.16.3` and reports 14 packages added, but does not record the resolved dependency tree or exact `pg-pool` version.
 - Repository workflow file `.github/workflows/ci.yml` at the inspected branch snapshot (Blob `98ba7e8fd53f5b5063154e63a7caf6fbad600809`), root `package.json` (Blob `8e1fef9110f6d6e2b5ffee70c33182dc658c7f3e`), and root `package-lock.json` (Blob `990f1034d83ea72b321a066a6e9835494a7d69b2`): the PostgreSQL driver install is isolated under `$RUNNER_TEMP/pg-driver`; root lockfile does not declare or lock `pg`.
+- Repository source at the inspected implementation branch: `src/api/postgres-identity-authorization.ts` defines `PostgresQueryable` as Promise-only `query(text, values?)`; `PostgresHostPrincipalDirectory` checks AbortSignal before and after the awaited query and explicitly documents that it cannot interrupt in-flight database work. `src/api/host-identity.ts` passes the signal to the directory but does not add driver cancellation semantics. These exact source facts establish the current abstraction boundary, not a future implementation.
 - node-postgres, **Callback Support** (documents callback-style Pool checkout and Client query usage): https://node-postgres.com/features/callbacks
 - node-postgres, **Pool API** (documents checked-out client release and pool lifecycle): https://node-postgres.com/apis/pool
 - pg-native package documentation (documents `Client#cancel(callback)` and the callback's dispatch-error semantics): https://www.npmjs.com/package/pg-native
