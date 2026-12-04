@@ -32,6 +32,7 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 - [Audit Evidence Registry](audits/README.md)
 - [Project Decision Registry](decisions/README.md)
+- [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.0-draft, **DECISION DRAFT — NOT APPROVED**
 
 ## Registration rules
 
