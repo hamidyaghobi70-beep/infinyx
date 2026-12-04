@@ -5,7 +5,7 @@
 > Evidence-based comparison of isolated CI candidates only. This report does not select a driver, approve production readiness, authorize application dependency changes, production adapter implementation, runtime configuration, merge, release, deployment, publication, tagging, or protected-route activation.
 
 - Document ID: `RPT-PG-CANCEL-CANDIDATES-001`
-- Version: 1.4
+- Version: 1.5
 - Status: `EVIDENCE RECORDED — DECISION PENDING`
 - Branch: `implementation/eng-002-audit-identity-capabilities`
 - Related documents: `ARC-PG-CANCEL-001`; `TST-PG-CANCEL-STAGE4-001`; `TST-PGJS-PIPELINE-RACE-001`
@@ -84,6 +84,9 @@ The evidence does not establish:
 - production operational characteristics, performance, memory behavior, or long-duration reliability;
 - Resolver timeout enforcement. The approved numeric timeout budget remains unresolved;
 - independent audit approval or production readiness.
+
+
+Pinned-source observation: in Postgres.js v4.2.0, `src/connection.js` Blob SHA `b212fcf3240900e19508294b486c0a15b7efed31` lines 658–692 routes cancellation of the currently active sent query through `cancelling(x)`, which delegates to `ready.cancel()` at lines 736–739. This source observation is consistent with the Stage 5 cross-query cancellation finding, but the behavioral CI evidence—not source inspection alone—is the basis for the candidate-gate failure.
 
 Stage 3's proxy evidence records PostgreSQL's TLS-acceptance response `S` to SSLRequest; it is not a standalone packet-level proof of every aspect of TLS handshake internals. The successful cancellation over the hostssl-only endpoint with strict CA verification is corroborating evidence.
 
