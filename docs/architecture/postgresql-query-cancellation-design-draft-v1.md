@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.0
+- Version: 1.1
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -151,6 +151,24 @@ The exact source inspection at the Git commit associated with `pg@8.16.3` (`8f8e
 **Revised assessment:** `pg.native.Pool` does have a conversion path for ordinary connection fields, unlike the direct standalone `pg-native` Client route. However, the exact source does not establish that the repository's existing TLS configuration is preserved, that certificate verification remains enabled, or that plaintext fallback is impossible. The native route remains blocked until exact-version integration tests demonstrate connection-field propagation and strict TLS behavior end to end.
 
 
+
+### 2.10 Native connection-string override — possible configuration route, not approved
+
+The exact `pg@8.16.3` Native Client source exposes a `nativeConnectionString` configuration property. During connection setup, the wrapper first builds a connection string from `ConnectionParameters`, then replaces it with `nativeConnectionString` when that property is present, and passes the replacement directly to the underlying libpq binding.
+
+This establishes a possible source-level route for supplying libpq-native connection parameters (including explicit libpq SSL parameters) without relying on the incomplete Node TLS-object serialization described in §2.9. It does **not** establish that this route is a safe or acceptable project solution:
+
+- It bypasses the wrapper's generated connection string, so ordinary Pool fields such as host, port, user, database, and password must be deliberately represented in the override; accidental omission can change connection targets or authentication behavior.
+- The override is not established here as a documented, stable public API contract. Its presence in the pinned source is evidence of implementation behavior only.
+- Secret handling, escaping, environment-variable precedence, certificate file paths, certificate rotation, and logging/redaction behavior require explicit tests and operational design.
+- libpq SSL mode semantics must be selected explicitly. The project must not accept a mode that permits plaintext fallback or disables server identity verification unless separately approved by the security owner.
+- No production TLS mode, CA path, client certificate, connection string, or timeout is inferred or invented by this draft.
+
+**Required verification before considering this route:** exact-version tests must inspect the effective connection behavior against a controlled PostgreSQL endpoint, prove certificate and hostname verification, reject an untrusted certificate and hostname mismatch, prove no plaintext fallback, validate secrets are not logged, and confirm the override is used consistently in CI and production packaging.
+
+**Assessment:** `nativeConnectionString` is a possible configuration escape hatch in the exact source, not a resolution of the TLS blocker. Keep the native route unselected until those tests and an explicit security/configuration decision exist.
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -242,6 +260,9 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-023 | Native Pool ordinary connection configuration | Exact pinned `pg.native.Pool` receives the intended host, port, user, database, and credential values; deliberately conflicting environment variables prove no silent fallback |
 | PG-CAN-024 | Native Pool TLS option serialization | Exact pinned native wrapper preserves the approved CA/client certificate and hostname-verification policy; plaintext fallback is rejected |
 | PG-CAN-025 | Native connection-string SSL semantics | URL and object forms for the approved SSL policy produce equivalent, verified libpq settings; invalid or dropped SSL options fail closed |
+| PG-CAN-026 | Native connection-string override completeness | Exact override includes the intended endpoint and authentication fields; no silent fallback to environment/default connection targets |
+| PG-CAN-027 | Native connection-string TLS verification | Untrusted CA, hostname mismatch, and plaintext fallback are rejected; approved libpq SSL mode is demonstrated |
+| PG-CAN-028 | Native connection-string secret redaction | Credentials and certificate material are absent from logs, errors, traces, and test artifacts |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
