@@ -128,13 +128,13 @@ try {
   const cancelA = new AbortController();
   const activeA = isolationAdapter.query("SELECT pg_sleep(8), pg_backend_pid() AS pid, 'stage13-active-A' AS marker", [], cancelA.signal);
   const activeB = isolationAdapter.query("SELECT pg_sleep(0.7), pg_backend_pid() AS pid, 'stage13-independent-B' AS marker");
-  await waitActive(observer,"stage13-active-A");
+  const activeARow=await waitActive(observer,"stage13-active-A");
   await waitActive(observer,"stage13-independent-B");
   cancelA.abort();
   await assert.rejects(timeout(activeA,3000,"active query A cancellation"));
   const resultB = await timeout(activeB,3000,"independent query B");
   assert.equal(resultB.rows[0].marker,"stage13-independent-B");
-  assert.notEqual(Number((await observer.query("SELECT pid FROM pg_stat_activity WHERE query LIKE '%stage13-active-A%'")).rows[0]?.pid), Number(resultB.rows[0].pid));
+  assert.notEqual(Number(activeARow.pid), Number(resultB.rows[0].pid));
   const isolationMetrics = isolationAdapter.metrics();
   assert.equal(isolationMetrics.active,0);
   assert.equal(isolationMetrics.acquired,isolationMetrics.released);
