@@ -22,6 +22,10 @@ Technical implementation, independent audit, Founder approval, and operational a
 | --- | --- | --- | --- |
 | ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.6 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
 | TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.4 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
+| ARC-PGJS-ADAPTER-001 | [Postgres.js Host Directory Adapter Proposal](architecture/postgresjs-host-directory-adapter-proposal-draft-v1.md) | 1.2 | PROPOSAL — TECHNICAL VALIDATION REQUIRED |
+| TST-PGJS-PIPELINE-RACE-001 | [Postgres.js Pipeline Cancellation Race Test Matrix](architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md) | 1.0 | TEST DESIGN — EXECUTION NOT AUTHORIZED |
+| ARC-PGJS-REPO-ASSESS-001 | [Postgres.js Repository Integration Assessment](architecture/postgresjs-repository-integration-assessment-draft-v1.md) | 1.1 | REPOSITORY INSPECTED — ADAPTER DESIGN REQUIRED |
+| ARC-PG-QUERY-SIGNAL-001 | [PostgreSQL Query Port Cancellation Signal Design](architecture/postgres-queryable-cancellation-port-design-draft-v1.md) | 1.4 | INTERFACE DESIGN — LIMITED SIGNAL-FORWARDING SLICE IMPLEMENTED; DRIVER CANCELLATION NOT VERIFIED |
 
 ## API contracts and policies
 
@@ -34,18 +38,16 @@ Technical implementation, independent audit, Founder approval, and operational a
 - [Audit Evidence Registry](audits/README.md)
 - [Project Decision Registry](decisions/README.md)
 - [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.2, **APPROVED — OPTION B**
+- [DEC-PG-POOL-ABORT-001 — PostgreSQL Pool Acquisition Cancellation](decisions/postgresql-pool-acquisition-cancellation-decision-brief-v1.md) — 1.2, **FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED**
 
 ## Current verification evidence
 
+- PostgreSQL query-port signal-forwarding slice: exact implementation/test head `96bbc640413b433b5d2da21834ae22b9514f526d`; CI run [47306721105](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47306721105) completed successfully, 5/5 jobs (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit). This proves optional third-argument type compatibility and exact AbortSignal forwarding to the query-port test double. It does **not** prove cancellation of active or queued SQL through a production driver adapter; no such adapter or runtime wiring was added.
 - Earlier baseline code snapshot: `eb7421a6447f12b493e2f905741fb4bd29c6aedd`; CI run [47234511852](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47234511852) completed successfully, 5/5 jobs.
 - Cancellation code/test snapshot: `98843c42652bc0d442258e14f2f25d5f226e61b4`; CI run [47235743079](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235743079) completed successfully, 5/5 jobs (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit).
 - A real TCP client-disconnect integration test passed CI run [47236137011](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236137011), 5/5 jobs, for exact code snapshot `4173b8e35b05835aa77379b4685e42101245fc9f`. It proves HTTP disconnect-to-Resolver AbortSignal propagation, not cancellation inside a concrete database/client driver.
-- PostgreSQL host identity lookup was corrected to propagate operational database failures (so the API can map them to 503) and to check caller cancellation before query start/after query completion. Exact code/test snapshot: `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`. CI run [47236304175](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236304175) completed successfully, 5/5 jobs (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit).
-- Intermediate source snapshot `35d3071064626e24e1db2f4ede91e2b679306b28`, CI run [47236285333](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236285333), failed on Ubuntu and Windows because the pre-existing test still expected database failures to resolve as `undefined`. That obsolete assertion was replaced in the next test commit; the corrected snapshot's CI is the successful run above.
-- The PostgreSQL CI job installs `pg@8.16.3` ephemerally and runs the compiled TypeScript adapter against a live PostgreSQL service. This verifies normal lookup, authorization, and revocation behavior, not cancellation of an in-flight query. The driver remains undeclared as an application dependency and the adapter is not wired into server composition.
-- Documentation CI run [47235797511](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235797511), for documentation snapshot `a608c98b6d7b477ca23d056a5b42fc080c2239dd`, remains pending its macOS job; later documentation commits are not covered by that run.
-- Documentation-triggered CI run [47236380776](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236380776) completed successfully, 5/5 jobs, for exact snapshot `dac176caaecb57777569eeccd72843c4d02b7eea`.
-- Branch snapshot `c995363892daf1c413b0d49bfd291e144b056683` was verified by CI run [47236752422](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236752422), completed successfully, 5/5 jobs (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit). Later documentation-only corrections are not covered by that run; CI evidence for their exact commits is **NOT VERIFIED**.
+- PostgreSQL host identity lookup was corrected to propagate operational database failures (so the API can map them to 503) and to check caller cancellation before query start/after query completion. Exact code/test snapshot: `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`. CI run [47236304175](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236304175) completed successfully, 5/5 jobs.
+- The PostgreSQL CI job's earlier ephemeral `pg@8.16.3` integration verifies normal lookup, authorization, and revocation behavior, not cancellation of an in-flight query. That observer dependency is not the selected production driver.
 - Timeout budget remains **TBD**; no numeric timeout has been approved. Typed Resolver outcomes and finite timeout enforcement remain unimplemented.
 
 ## Registration rules
