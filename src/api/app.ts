@@ -115,8 +115,8 @@ app.get("/api/identity", (request, response, next) => {
       scopes: request.auth.scopes
     });
   } catch {
-    // A host identity directory failure must never fall back to the external subject.
-    response.status(403).json({ error: "Forbidden" });
+    // Resolver operational failure is not an identity denial; never fall back to the external subject.
+    response.status(503).json({ error: "Host identity resolution is unavailable" });
   }
 });
 
