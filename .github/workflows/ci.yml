@@ -48,6 +48,8 @@ jobs:
         run: npm ci
       - name: Type check
         run: npm run typecheck
+      - name: Type-check test compatibility fixtures
+        run: npm run typecheck:tests
       - name: Build
         run: npm run build
       - name: Unit and API tests
