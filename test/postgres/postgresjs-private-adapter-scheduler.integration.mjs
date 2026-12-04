@@ -116,6 +116,62 @@ try {
   await Promise.all(queuedRequests);
   record("bounded FIFO queue rejected overflow at its test-only bound");
 
+
+  // Stage 13 — active-query cancellation through this exact private adapter wrapper.
+  const stage13Dir = ".stage13-private-adapter-active-cancellation-evidence";
+  fs.mkdirSync(stage13Dir, { recursive: true });
+  const stage13File = stage13Dir + "/results.txt";
+  fs.writeFileSync(stage13File, "Stage 13 — active cancellation through private adapter\\n");
+  const stage13Pass = message => { fs.appendFileSync(stage13File, "PASS: " + message + "\\n"); console.log("PASS: " + message); };
+
+  const isolationAdapter = createPrivateAdapter({maxActive:2,maxQueue:4,applicationName:"infinyx-stage13-active-isolation"});
+  const cancelA = new AbortController();
+  const activeA = isolationAdapter.query("SELECT pg_sleep(8), pg_backend_pid() AS pid, 'stage13-active-A' AS marker", [], cancelA.signal);
+  const activeB = isolationAdapter.query("SELECT pg_sleep(0.7), pg_backend_pid() AS pid, 'stage13-independent-B' AS marker");
+  await waitActive(observer,"stage13-active-A");
+  await waitActive(observer,"stage13-independent-B");
+  cancelA.abort();
+  await assert.rejects(timeout(activeA,3000,"active query A cancellation"));
+  const resultB = await timeout(activeB,3000,"independent query B");
+  assert.equal(resultB.rows[0].marker,"stage13-independent-B");
+  assert.notEqual(Number((await observer.query("SELECT pid FROM pg_stat_activity WHERE query LIKE '%stage13-active-A%'")).rows[0]?.pid), Number(resultB.rows[0].pid));
+  const isolationMetrics = isolationAdapter.metrics();
+  assert.equal(isolationMetrics.active,0);
+  assert.equal(isolationMetrics.acquired,isolationMetrics.released);
+  assert.equal(isolationMetrics.cancelled,1);
+  stage13Pass("active query A cancelled through the private adapter; independent lease B completed on a separate backend; both leases settled and capacity recovered");
+
+  const raceAdapter = createPrivateAdapter({maxActive:1,maxQueue:2,applicationName:"infinyx-stage13-completion-races"});
+  let raceFulfilled=0, raceCancelled=0;
+  for(let i=0;i<25;i++){
+    const controller=new AbortController();
+    const pending=raceAdapter.query("SELECT pg_sleep(0.015), 'stage13-race-" + i + "' AS marker",[],controller.signal);
+    setTimeout(()=>controller.abort(), i%2===0?1:20);
+    try { await timeout(pending,2000,"completion/abort race "+i); raceFulfilled++; }
+    catch(error){ if(controller.signal.aborted) raceCancelled++; else throw error; }
+  }
+  const raceMetrics=raceAdapter.metrics();
+  assert.equal(raceMetrics.acquired,raceMetrics.released);
+  assert.equal(raceMetrics.active,0);
+  assert.equal(raceFulfilled+raceCancelled,25);
+  await raceAdapter.end();
+  stage13Pass("25 completion/abort boundary races settled exactly once with no permit or lease leak ("+raceFulfilled+" fulfilled, "+raceCancelled+" cancelled)");
+
+  const closingAdapter=createPrivateAdapter({maxActive:1,maxQueue:2,applicationName:"infinyx-stage13-close-active"});
+  const closingQuery=closingAdapter.query("SELECT pg_sleep(0.35), 'stage13-close-active' AS marker");
+  await waitActive(observer,"stage13-close-active");
+  const closing=closingAdapter.end();
+  const closingResult=await timeout(closingQuery,2000,"query during adapter close");
+  assert.equal(closingResult.rows[0].marker,"stage13-close-active");
+  await timeout(closing,3000,"adapter drain and close");
+  const closingMetrics=closingAdapter.metrics();
+  assert.equal(closingMetrics.active,0);
+  assert.equal(closingMetrics.acquired,closingMetrics.released);
+  await assert.rejects(closingAdapter.query("SELECT 1"));
+  stage13Pass("adapter close drained active work, released its lease exactly once, closed the Pool, and rejected later work");
+  fs.appendFileSync(stage13File,"SUMMARY: "+JSON.stringify({isolation: isolationMetrics, races:{iterations:25,fulfilled:raceFulfilled,cancelled:raceCancelled,acquired:raceMetrics.acquired,released:raceMetrics.released}, close:{acquired:closingMetrics.acquired,released:closingMetrics.released,active:closingMetrics.active}})+"\\n");
+  fs.appendFileSync(stage13File,"RESULT: Stage 13 private adapter active cancellation checks passed\\n");
+
   const metrics=adapter.metrics();
   assert.equal(metrics.active,0);assert.equal(metrics.waiting,0);assert.equal(metrics.acquired,metrics.released);assert.equal(metrics.tlsVerified,metrics.acquired);
   record("all adapter leases settled exactly once and every acquired lease reported strict TLS");
