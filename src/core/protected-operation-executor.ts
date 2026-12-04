@@ -38,6 +38,7 @@ interface ActiveInvocation {
   readonly cancellationCauses: PolicyCancellationCause[];
   readonly auditFailures: AuditFailure[];
   auditTail: Promise<void>;
+  handlerSettled: boolean;
 }
 
 interface ActiveChildActivity {
@@ -137,7 +138,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     if (this.closing) return;
     this.closing = true;
     for (const invocation of this.activeInvocations.values()) {
-      if (this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN")) {
+      if (!invocation.handlerSettled && this.recordCancellation(invocation.cancellationCauses, "RUNTIME_SHUTDOWN")) {
         this.publishLifecycleEvent("protected-operation.cancellation", {
           operationId: invocation.operationId, code: "RUNTIME_SHUTDOWN"
         });
@@ -397,7 +398,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
       callerAbortListener = () => {
-        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED") && activeInvocation) {
+        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED") && activeInvocation && !activeInvocation.handlerSettled) {
           this.publishLifecycleEvent("protected-operation.cancellation", {
             operationId: activeInvocation.operationId, code: "CALLER_CANCELLED"
           });
@@ -412,7 +413,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
     if (parentSignal) {
       parentAbortListener = () => {
-        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED") && activeInvocation) {
+        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED") && activeInvocation && !activeInvocation.handlerSettled) {
           this.publishLifecycleEvent("protected-operation.cancellation", {
             operationId: activeInvocation.operationId, code: "PARENT_CANCELLED"
           });
@@ -464,7 +465,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         settled,
         cancellationCauses,
         auditFailures: [],
-        auditTail: Promise.resolve()
+        auditTail: Promise.resolve(),
+        handlerSettled: false
       };
       activeInvocation = invocation;
       this.activeInvocations.set(operationId, invocation);
@@ -503,6 +505,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         handlerOutcome = "failed";
         handlerResult = { status: "failed", reason: "Protected operation handler failed." };
       }
+      invocation.handlerSettled = true;
 
       try {
         await this.appendAuditEvent(invocation, "protected-operation.outcome", "outcome");
