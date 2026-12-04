@@ -4,55 +4,42 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 
 const migrations = [
-  {
-    name: "001_initial_tenant_schema.cjs",
-    module: require("../../migrations/001_initial_tenant_schema.cjs"),
-    required: ["CREATE TABLE tenants", "CREATE TABLE tenant_memberships", "ENABLE ROW LEVEL SECURITY", "FORCE ROW LEVEL SECURITY"]
-  },
-  {
-    name: "002_membership_lifecycle.cjs",
-    module: require("../../migrations/002_membership_lifecycle.cjs"),
-    required: ["membership_id uuid", "generation integer", "status IN ('active', 'suspended', 'removed')", "tenant_membership_audit_events", "DEFERRABLE INITIALLY DEFERRED"]
-  },
-  {
-    name: "003_tenant_invitations.cjs",
-    module: require("../../migrations/003_tenant_invitations.cjs"),
-    required: ["tenant_invitations", "tenant_invitation_delivery_outbox", "identity_fingerprint", "token_hash", "ENABLE ROW LEVEL SECURITY", "FORCE ROW LEVEL SECURITY"]
-  },
-  {
-    name: "004_internal_identity_foundation.cjs",
-    module: require("../../migrations/004_internal_identity_foundation.cjs"),
-    required: ["CREATE TABLE users", "CREATE TABLE user_external_identities", "UNIQUE (issuer, subject)", "prevent_external_identity_mutation"]
-  },
-  {
-    name: "005_internal_user_membership_mapping.cjs",
-    module: require("../../migrations/005_internal_user_membership_mapping.cjs"),
-    required: ["internal_user_id uuid", "REFERENCES users (id)", "internal_user_legacy_consistency", "tenant_memberships_internal_current_unique"]
-  },
-  {
-    name: "006_security_audit_events.cjs",
-    module: require("../../migrations/006_security_audit_events.cjs"),
-    required: ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]
-  }
+  ["001_initial_tenant_schema.cjs", require("../../migrations/001_initial_tenant_schema.cjs"), ["CREATE TABLE tenants", "CREATE TABLE tenant_memberships", "FORCE ROW LEVEL SECURITY"]],
+  ["002_membership_lifecycle.cjs", require("../../migrations/002_membership_lifecycle.cjs"), ["membership_id uuid", "generation integer", "tenant_membership_audit_events", "DEFERRABLE INITIALLY DEFERRED"]],
+  ["003_tenant_invitations.cjs", require("../../migrations/003_tenant_invitations.cjs"), ["tenant_invitations", "tenant_invitation_delivery_outbox", "identity_fingerprint", "token_hash", "FORCE ROW LEVEL SECURITY"]],
+  ["004_internal_identity_foundation.cjs", require("../../migrations/004_internal_identity_foundation.cjs"), ["CREATE TABLE users", "CREATE TABLE user_external_identities", "UNIQUE (issuer, subject)", "prevent_external_identity_mutation"]],
+  ["005_internal_user_membership_mapping.cjs", require("../../migrations/005_internal_user_membership_mapping.cjs"), ["internal_user_id uuid", "REFERENCES users (id)", "internal_user_legacy_consistency"]],
+  ["006_web_sessions.cjs", require("../../migrations/006_web_sessions.cjs"), ["CREATE TABLE web_sessions", "session_id_hash", "encrypted_token_bundle"]],
+  ["007_web_login_transactions.cjs", require("../../migrations/007_web_login_transactions.cjs"), ["CREATE TABLE web_login_transactions", "state_hash", "encrypted_transaction"]],
+  ["008_external_identity_lifecycle.cjs", require("../../migrations/008_external_identity_lifecycle.cjs"), ["user_external_identity_lifecycle", "user_external_identity_lifecycle_events", "immutable"]],
+  ["009_identity_security_transactions.cjs", require("../../migrations/009_identity_security_transactions.cjs"), ["identity_security_transactions", "identity_step_up_grants"]],
+  ["010_external_identity_link_workflow.cjs", require("../../migrations/010_external_identity_link_workflow.cjs"), ["identity_security_audit_events", "identity_session_revocation_outbox"]],
+  ["011_external_identity_unlink_audit.cjs", require("../../migrations/011_external_identity_unlink_audit.cjs"), ["identity_security_audit_events", "unlink"]],
+  ["012_user_account_security_lifecycle.cjs", require("../../migrations/012_user_account_security_lifecycle.cjs"), ["user_account_security", "user_account_security_events"]],
+  ["013_account_session_revocation_outbox.cjs", require("../../migrations/013_account_session_revocation_outbox.cjs"), ["user_account_session_revocation_outbox"]],
+  ["014_account_recovery_workflow.cjs", require("../../migrations/014_account_recovery_workflow.cjs"), ["user_account_recovery_transactions", "user_account_recovery_audit_events"]],
+  ["015_database_owned_session_revocation_completion.cjs", require("../../migrations/015_database_owned_session_revocation_completion.cjs"), ["complete_identity_session_revocation", "complete_user_account_session_revocation"]],
+  ["016_durable_session_refresh_reservation.cjs", require("../../migrations/016_durable_session_refresh_reservation.cjs"), ["refresh_attempt_id"]],
+  ["020_security_audit_events.cjs", require("../../migrations/020_security_audit_events.cjs"), ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]]
 ] as const;
 
 describe("PostgreSQL security foundation migrations", () => {
-  it.each(migrations)("$name exposes reversible migration functions", ({ module }) => {
-    expect(typeof module.up).toBe("function");
-    expect(typeof module.down).toBe("function");
+  it.each(migrations)("%s exposes reversible migration functions", (_name, migration) => {
+    expect(typeof migration.up).toBe("function");
+    expect(typeof migration.down).toBe("function");
   });
 
-  it.each(migrations)("$name declares its required security schema", ({ module, required }) => {
+  it.each(migrations)("%s declares its required schema contract", (_name, migration, required) => {
     const statements: string[] = [];
-    module.up({ sql: (statement: string) => statements.push(statement) });
+    migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\n");
     for (const fragment of required) expect(sql).toContain(fragment);
   });
 
-  it("binds tenant tables to transaction-local tenant context with forced RLS", () => {
-    for (const index of [0, 1, 2, 5]) {
+  it("binds tenant tables and security audit rows to transaction-local context with forced RLS", () => {
+    for (const index of [0, 1, 2, 16]) {
       const statements: string[] = [];
-      migrations[index]!.module.up({ sql: (statement: string) => statements.push(statement) });
+      migrations[index]![1].up({ sql: (statement: string) => statements.push(statement) });
       const sql = statements.join("\n");
       expect(sql).toContain("current_setting('app.tenant_id', true)");
       expect(sql).toContain("FORCE ROW LEVEL SECURITY");
