@@ -558,6 +558,15 @@ export class CoreEngine {
       }
       if (outcome === "timeout") {
         this.drainPending = true;
+        if (this.allowLateCleanupAfterDeadline) {
+          // The host may have already exited at the hard deadline. If required
+          // work settles later, one shared cleanup owner may safely finish
+          // cleanup without replaying lifecycle hooks.
+          void drain.then(
+            () => this.cleanupAfterLateDrain(),
+            () => undefined
+          );
+        }
         const blockers = this.collectObservedDrainBlockers();
         if (blockers.length === 0) {
           blockers.push(new CoreError(
@@ -602,6 +611,33 @@ export class CoreEngine {
         "One or more modules failed to stop.",
         { cause: new AggregateError(errors) }
       );
+    }
+  }
+
+  private async cleanupAfterLateDrain(): Promise<void> {
+    if (!this.drainPending || this.recoveryBlockers.length > 0) return;
+    this.drainPending = false;
+    this.drainCompleted = true;
+    try {
+      const cleanupOwner = this.cleanupOwnerForShutdown && this.cleanupOwnerPromise
+        ? this.cleanupOwnerPromise
+        : this.runCleanupOwner();
+      const errors = await cleanupOwner;
+      this.releaseCleanupOwner(cleanupOwner);
+      this.lifecycle = errors.length ? "failed" : "stopped";
+      if (errors.length) {
+        this.lastShutdownCause = new CoreError(
+          "MODULE_STOP_FAILED",
+          "One or more modules failed to stop after late drain settlement.",
+          { cause: new AggregateError(errors) }
+        );
+      } else {
+        this.lastObservedBlockerCodes = [];
+        this.lastShutdownCause = undefined;
+      }
+    } catch (error) {
+      this.lifecycle = "failed";
+      this.lastShutdownCause = error;
     }
   }
 

@@ -319,6 +319,57 @@ describe("CoreEngine", () => {
     expect(engine.state).toBe("stopped");
   });
 
+  it("finishes safe module cleanup after a late required-operation drain settles", async () => {
+    const engine = new CoreEngine({
+      protectedOperationDrainTimeoutMs: 5,
+      policy: { evaluate: async () => ({ effect: "allow" as const, reason: "test" }) }
+    });
+    let releaseHandler!: () => void;
+    let handlerStarted!: () => void;
+    const handlerGate = new Promise<void>((resolve) => { releaseHandler = resolve; });
+    const started = new Promise<void>((resolve) => { handlerStarted = resolve; });
+    let cleanupStarted!: () => void;
+    const cleanupDone = new Promise<void>((resolve) => { cleanupStarted = resolve; });
+    engine.register({
+      id: "late-drain-worker",
+      version: "1.0.0",
+      stop: () => { cleanupStarted(); }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "late-drain-operation",
+      action: "record.write",
+      resource: "record:late-drain",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => {
+        handlerStarted();
+        await handlerGate;
+        return "done";
+      }
+    });
+
+    await engine.initialize();
+    await engine.start();
+    const pending = engine.protectedOperations.execute(
+      operation,
+      { actorId: "late-drain-test" },
+      "input"
+    );
+    await started;
+
+    const deadlineAtMonotonic = performance.now() + 5;
+    engine.requestShutdown("late_drain_test", deadlineAtMonotonic);
+    await expect(engine.stop({
+      deadlineAtMonotonic,
+      allowCleanupAfterDeadline: true
+    })).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+
+    releaseHandler();
+    await pending;
+    await cleanupDone;
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+
   it("keeps shutdown stopping on handler drain timeout and retries observation after settlement", async () => {
     const engine = new CoreEngine({ protectedOperationDrainTimeoutMs: 5, policy: { evaluate: async () => ({ effect: "allow" as const, reason: "test" }) } });
     let release!: () => void;
