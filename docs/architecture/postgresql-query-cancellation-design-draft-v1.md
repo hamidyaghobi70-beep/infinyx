@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.14
+- Version: 1.15
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -563,6 +563,64 @@ This plan turns PG-CAN-048 through PG-CAN-050 into an executable acceptance sequ
 **Acceptance rule**
 
 A candidate remains NOT VALIDATED if any required TLS, cancellation, race, transaction, Pool, or secrecy case is missing, skipped without an approved rationale, or lacks retained evidence. Passing upstream tests alone is insufficient. Driver selection requires a separate explicit decision after the complete matrix is run against the repository adapter and exact CI environment.
+
+### 6.5 Candidate fit against the same PostgreSQL 16 fixture — source-based assessment
+
+This is a read-only compatibility assessment of the two previously researched pinned candidates against the repository's existing PostgreSQL 16 CI service. It is not a live execution, driver selection, dependency approval, or claim that either candidate has passed the repository test matrix.
+
+**Common PostgreSQL 16 protocol fit**
+
+Both candidates use PostgreSQL's protocol-level CancelRequest mechanism for an active backend query. PostgreSQL 16 supports this protocol: the cancellation request is sent on a separate connection and identifies the target backend using its process ID and secret key. The server closes the cancellation connection and does not send a direct success acknowledgement. Therefore, for either driver:
+
+- the same PostgreSQL 16 server can be used as the target for a candidate-specific cancellation test;
+- the test must retain and await the original query's result independently of cancellation dispatch;
+- a cancellation socket closing, a dispatch Promise resolving, or an HTTP AbortError is not proof that the server stopped the target statement;
+- if the original statement wins the race and finishes first, the CancelRequest may have no effect;
+- server-side observation and original-query terminal outcome are both required.
+
+This establishes wire-protocol compatibility, not driver lifecycle correctness. Run candidates in isolated test processes or isolated databases/roles so a candidate's pool, credentials, or outstanding work cannot contaminate the other's test.
+
+**Postgres.js v4.2.0**
+
+- Repository runtime fit: package is ESM and requires Node.js >=18; INFINYX is ESM and declares Node.js >=22.12.0, so the declared engine ranges overlap.
+- Cancellation API: the exact tagged source exposes query-level `.signal(AbortSignal)` and `.cancel()`. The driver's cancellation path opens a separate socket to the selected host/port, negotiates TLS using the same options, sends the CancelRequest, closes the cancellation socket, and settles the cancellation-dispatch operation independently from the original query Promise.
+- Pool/pipeline qualification: the driver supports pipelining. Its documentation and source history identify races where a CancelRequest can reach a backend after the target statement has finished and affect another query that is then current on the same connection. The project harness must explicitly exercise same-connection queued/pipelined work and prove another caller's statement cannot be canceled. Do not infer safety from a simple single-query test.
+- Timeout qualification: `cancel_timeout` bounds how long the driver waits for a canceled query's response; if the server does not answer, the driver destroys the connection and reports an unknown cancellation outcome. This is a driver-level safety setting, not an approved Resolver timeout budget. No value is selected here.
+- Upstream evidence: the v4.2.0 upstream suite includes a cancellation-over-TLS test and checks SSLRequest negotiation on both the primary and cancellation sockets, but configures `ssl: 'require'`. That proves TLS transport negotiation in that fixture, not CA trust or hostname verification. INFINYX must still run TLS-01 through TLS-05 with strict verification.
+- Integration shape: the driver's tagged Query object is Promise-like and can be retained while attaching a signal. A future adapter can keep the original Promise as the settlement authority, but it must own the connection/pool concurrency boundary and transaction cleanup.
+
+**PostgreJS v3.17.1**
+
+- Repository runtime fit: package requires Node.js >=22.0; INFINYX's declared Node.js >=22.12.0 satisfies that minimum. The package is ESM. Its inspected package metadata lists eight runtime dependencies, so a separate exact test-only lockfile and dependency audit are required.
+- Cancellation API: the exact tagged implementation accepts an AbortSignal and routes active-query cancellation through an out-of-band CancelRequest connection. Its wrapper waits for the original query Promise to settle before reporting the abort outcome; cancellation-dispatch failure does not replace the original query's terminal result.
+- Pool/pipeline qualification: the exact source makes signal-bearing Pool operations use an exclusive connection path rather than the shared pipelined path. Its upstream tests cover active query cancellation, already-aborted signals, listener cleanup, connection reuse, and Pool cancellation with pipelining requested. This is useful upstream evidence, but the INFINYX adapter must still verify caller isolation, exact-once release, transaction cleanup, and behavior with its own Pool lifecycle.
+- TLS qualification: the exact upstream cancellation test suite does not configure TLS. TLS negotiation is covered in a separate suite, not combined with cancellation. The tagged socket implementation uses the same configured socket/TLS path for the cancellation connection, and the package offers a fail-closed `requireSSL: true` option. Nevertheless, cancellation-over-TLS, CA validation, hostname/IP SAN behavior, and no-plaintext-fallback must be proven in the INFINYX fixture; they are not established by separate upstream tests.
+- Integration shape: the AbortSignal interface is closer to the current adapter's signal propagation than the Postgres.js query-level method, but the Pool's exclusive cancellation path and dependency graph still need exact pinned integration tests.
+
+**Comparison for the proposed PostgreSQL 16 harness**
+
+| Requirement | Postgres.js 4.2.0 | PostgreJS 3.17.1 |
+|---|---|---|
+| Node.js >=22.12 compatibility by declared engine | Yes | Yes |
+| PostgreSQL protocol CancelRequest | Yes, separate socket | Yes, separate socket |
+| AbortSignal surface | Query-level `.signal(signal)` | Driver operation / Pool AbortSignal integration |
+| Original query settlement must be awaited | Yes | Yes, wrapper explicitly awaits it |
+| Upstream cancellation tests | Yes | Yes |
+| Upstream cancellation + TLS test | Yes; transport-only `ssl: 'require'` coverage | No combined cancellation/TLS test found |
+| Upstream Pool cancellation / concurrency evidence | Pipeline race remains a required project test | Exclusive signal-bearing Pool path and regression tests |
+| TLS trust + hostname verification proven by cancellation tests | No | No |
+| Full INFINYX adapter and transaction lifecycle proven | No | No |
+| Runtime dependency graph | Zero runtime dependencies reported for pinned package | Eight runtime dependencies reported for pinned package |
+
+**Recommended order of evaluation, not driver selection**
+
+1. Use the same PostgreSQL 16 TLS fixture and the same test data/observer role for each candidate, but run each in a separate process with its own exact lockfile and isolated database role.
+2. Run the transport/TLS cases first. A candidate that cannot demonstrate strict TLS and no plaintext fallback on both sockets is disqualified before query-cancellation lifecycle testing.
+3. Run active cancellation, completion race, concurrent caller isolation, transaction rollback, healthy connection reuse, broken connection destruction, and secrecy tests.
+4. Compare retained evidence, not feature descriptions. Prefer no driver if either candidate cannot meet every mandatory gate.
+5. Keep the existing `pg@8.16.3` adapter baseline unchanged; it is not silently replaced by either candidate.
+
+**Decision:** PostgreSQL 16 is a viable common test-server target for both candidates at the protocol level. Postgres.js has stronger upstream cancellation-over-TLS transport evidence but still lacks proof of strict certificate verification and has a pipeline-race gate. PostgreJS has stronger AbortSignal/Pool lifecycle evidence but lacks an upstream combined cancellation-over-TLS test and has a larger dependency graph. Neither candidate currently wins; both remain NOT VALIDATED for INFINYX.
 
 ### 6.4 Minimum CI extension proposal — design only, not authorized
 
