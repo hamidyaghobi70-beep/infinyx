@@ -1,7 +1,7 @@
 # Resolver Operational Failure HTTP Mapping — Decision Brief
 
 **Decision ID:** DEC-RESOLVER-001  
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** APPROVED — OPTION B  
 **Decision-maker:** Founder (final authority)  
 **Decision date:** 2026-12-04  
@@ -9,20 +9,22 @@
 
 ## 1. Purpose
 
-Record the Founder’s explicit selection of Option B on 2026-12-04. This approval is limited to the HTTP status mapping stated below. It does not authorize merge, release, deployment, runtime activation, or protected-route activation.
+Record the Founder's explicit selection of Option B on 2026-12-04. This approval is limited to the HTTP status mapping stated below. It does not authorize merge, release, deployment, runtime activation, or protected-route activation.
 
 ## 2. Evidence and current state
 
-- `ARC-ACCESS-001` v1.3 records the Founder-approved HTTP mapping.
-- `TST-RESOLVER-001` v1.1 records the approved expected behavior and outstanding gaps.
-- The prior test expected 403 for a thrown Resolver error; the implementation and test expectation have now been changed to generic 503.
-- CI for the resulting code commit has not yet been verified; no independent audit is asserted.
+- `ARC-ACCESS-001` v1.4 records the Founder-approved HTTP mapping and the unresolved Timeout Budget.
+- `TST-RESOLVER-001` v1.2 records the expected behavior, exact CI evidence, and outstanding gaps.
+- The implementation and test for a thrown Resolver error return/assert a generic 503 response.
+- CI run `47234511852` completed successfully for code commit `eb7421a6447f12b493e2f905741fb4bd29c6aedd`; all five jobs succeeded: Ubuntu, macOS, Windows, PostgreSQL Identity Integration, and Dependency Security Audit.
+- The CI result applies to that code commit only. It does not verify later documentation-only commits or any future timeout/cancellation implementation.
+- No independent audit is asserted.
 
 ## 3. Founder decision
 
 **Approved: Option B.** Resolver operational failures, including unavailable service, timeout, missing configuration, or thrown operational errors, map to **503 Service Unavailable**. An explicit unmapped identity or authorization denial maps to **403 Forbidden**. Invalid or missing authentication remains **401 Unauthorized**.
 
-The Founder’s instruction was the unambiguous selection “B” in response to the DEC-RESOLVER-001 options. This is the approval evidence recorded for this scoped decision.
+The Founder's instruction was the unambiguous selection “B” in response to the DEC-RESOLVER-001 options. This is the approval evidence recorded for this scoped decision.
 
 ## 4. Alternatives considered
 
@@ -82,18 +84,20 @@ A malformed or ambiguous resolver result should fail closed as an operational fa
 
 ## 8. Implementation and verification follow-up
 
-The route implementation and thrown-error test have been updated to return/assert 503. CI remains unverified for the resulting commit. Timeout enforcement, typed resolver outcomes, and cancellation behavior remain follow-up gaps. Any further code/test work must remain scoped to this approved mapping and must not be interpreted as operational activation. An independent audit request requires separate explicit authorization.
+The route implementation and thrown-error test return/assert 503. The exact code snapshot `eb7421a6447f12b493e2f905741fb4bd29c6aedd` passed CI run `47234511852` with all five jobs successful. This is not a claim that timeout, cancellation, typed resolver outcomes, or later code changes are implemented or verified.
+
+Timeout Budget is **TBD**: no service latency budget or numeric timeout value has been supplied. Do not guess or hard-code a timeout duration. Timeout enforcement, typed resolver outcomes, and cancellation behavior remain follow-up gaps. Any further code/test work must remain scoped to the approved mapping and must not be interpreted as operational activation. An independent audit request requires separate explicit authorization.
 
 ## 9. Governance boundary
 
 - **Decision status:** Option B APPROVED by the Founder on 2026-12-04.
 - Approval scope: Resolver HTTP status mapping only.
-- Implementation and CI verification are separate; CI is not yet verified.
+- Implementation and CI verification are separate; CI evidence is limited to the exact code SHA and run recorded above.
 - No merge, release, deployment, publication, runtime activation, or protected-route activation is authorized.
 - Independent audit status must not be inferred.
 
 ## 10. Related records
 
-- [Access Decision Contract](../architecture/access-decision-contract-v1.md) — `ARC-ACCESS-001`, v1.3
-- [Resolver Test Matrix](../architecture/resolver-test-matrix-v1.md) — `TST-RESOLVER-001`, v1.1
+- [Access Decision Contract](../architecture/access-decision-contract-v1.md) — `ARC-ACCESS-001`, v1.4
+- [Resolver Test Matrix](../architecture/resolver-test-matrix-v1.md) — `TST-RESOLVER-001`, v1.2
 - [API Scope Enforcement Policy](../contracts/api-scope-enforcement-policy-v1.md) — `API-SCOPE-001`
