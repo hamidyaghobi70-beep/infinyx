@@ -354,6 +354,7 @@ jobs:
           retention-days: 30
 
       # Stage 5 SQL markers are embedded in query text so pg_stat_activity can observe active sessions.
+# Stage 5 pipeline race evidence is recorded with its pinned candidate configuration.
       - name: Upload Stage 5 pipeline cancellation race evidence
         if: always()
         uses: actions/upload-artifact@v4
