@@ -5,7 +5,7 @@
 > Design only. No source, tests, dependencies, lockfiles, runtime configuration, or CI workflows were changed.
 
 - Document ID: `ARC-PG-QUERY-SIGNAL-001`
-- Version: 1.2
+- Version: 1.3
 - Status: `INTERFACE DESIGN — IMPLEMENTATION NOT AUTHORIZED`
 - Repository branch: `implementation/eng-002-audit-identity-capabilities`
 - Inspected branch HEAD: `e326f61ba41b86677bd5a64138958852df2ef53`
@@ -49,6 +49,53 @@ A targeted inspection of the production composition, adapter, activation, API, a
 | `test/api/postgres-activation.test.ts` | Pool factory test doubles | No direct query invocation found in the inspected test. |
 
 This is a targeted inventory of the PostgreSQL identity/diagnostics path, not a proof that no other structural query-like interfaces or database calls exist elsewhere in the repository. A repository-wide search remains an acceptance gate. No compiler or test command was run during this documentation-only step.
+
+## 2.2 TypeScript compatibility proof — design
+
+The current production tsconfig has `strict: true` and `exactOptionalPropertyTypes: true`, but includes only `src/**/*.ts` and explicitly excludes `test`. The package's `typecheck` script runs only `tsc --noEmit -p tsconfig.json`. Vitest is the test runner; no test typecheck script is declared. Therefore, a green `npm run typecheck` alone would not prove compatibility of test doubles.
+
+A future, separately authorized test-only change should add a dedicated type fixture and a dedicated tsconfig for it. The fixture should use no casts and should assert all of these shapes:
+
+```ts
+import type {
+  PostgresQueryable,
+  PostgresQueryResult
+} from "../../src/api/postgres-identity-authorization.js";
+import type {
+  PostgresApplicationPool
+} from "../../src/api/postgres-server-composition.js";
+
+const legacyTwoArgumentQuery = async <
+  Row extends Record<string, unknown>
+>(
+  _text: string,
+  _values?: unknown[]
+): Promise<PostgresQueryResult<Row>> => ({ rows: [] });
+
+const legacyQueryable: PostgresQueryable = {
+  query: legacyTwoArgumentQuery
+};
+
+const pool: PostgresApplicationPool = {
+  query: legacyTwoArgumentQuery,
+  end: async () => undefined
+};
+
+void legacyQueryable;
+void pool;
+```
+
+This is a proposed compile-only fixture, not a verified passing test. It should be compiled under the repository's exact strict compiler options, with test files included in a dedicated config (or an equivalent explicit command). It must not be added to the production build output.
+
+A second fixture should declare a three-argument implementation and verify that the third argument is typed as `AbortSignal | undefined`. Runtime forwarding belongs in Vitest and is a separate assertion; compile-time assignability does not prove that the identity adapter forwards the exact signal instance.
+
+Acceptance evidence must include:
+- the exact test typecheck command and its successful exit status;
+- no `as unknown as` or other casts in the compatibility fixture;
+- the two-argument pool mock still assigned structurally to `PostgresApplicationPool`;
+- the three-argument signal-aware implementation typechecks;
+- the production `npm run typecheck` remains green;
+- diagnostics runtime tests still prove no signal argument is passed.
 
 ## 3. Candidate interface
 
@@ -157,7 +204,7 @@ Future server wiring requires separate evidence for default-off startup, explici
 
 Before implementation:
 - complete the repository-wide inventory beyond the targeted identity/diagnostics path recorded above;
-- add a compile-time compatibility proof for two-argument implementations under the actual project compiler settings (strict mode and exactOptionalPropertyTypes are enabled; production tsconfig excludes tests);
+- add and run the dedicated compile-only fixture described in Section 2.2; the production typecheck alone excludes tests and is insufficient;
 - review whether the shared port remains the narrowest safe abstraction;
 - verify exact Postgres.js v4.2.0 public types and behavior;
 - obtain separate authorization for pipeline matrix execution and any source/test/CI work;
