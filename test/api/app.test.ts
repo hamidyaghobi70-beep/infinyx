@@ -7,6 +7,7 @@ import {
 } from "../../src/api/app.js";
 import { KeycloakAccessTokenVerifier } from "../../src/api/keycloak-auth.js";
 import type { HostPrincipal } from "../../src/api/host-identity.js";
+import type { AuthenticatedPrincipal } from "../../src/api/keycloak-auth.js";
 
 afterEach(() => {
   configureApiAuthentication();
@@ -145,7 +146,7 @@ describe("HTTP foundation", () => {
 
   it("provides an AbortSignal to the host resolver for each authorized request", async () => {
     configuredVerifier();
-    const resolver = vi.fn(async (_principal, signal?: AbortSignal) => {
+    const resolver = vi.fn(async (_principal: AuthenticatedPrincipal, signal?: AbortSignal) => {
       expect(signal).toBeInstanceOf(AbortSignal);
       expect(signal?.aborted).toBe(false);
       return {
