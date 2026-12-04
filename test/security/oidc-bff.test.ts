@@ -296,7 +296,7 @@ describe("OIDC-backed Node BFF handlers", () => {
 
   it("refreshes access tokens only through the server-side session store", async () => {
     const f = setup();
-    const accessToken = await (await import("./oidc-bff.js")).getSessionAccessToken(
+    const accessToken = await (await import("../../src/web/oidc-bff.js")).getSessionAccessToken(
       createOpaqueSessionId(),
       f.dependencies
     );
