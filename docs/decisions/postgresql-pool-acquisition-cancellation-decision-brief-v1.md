@@ -1,12 +1,12 @@
 # Decision Brief — Cancellation While Waiting for a Pool Connection
 
-> **ARCHITECTURE DRAFT — NOT APPROVED**
+> **FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED**
 >
-> This brief requests a narrow Founder decision about pool-acquisition cancellation semantics. It does not select a driver or authorize production implementation.
+> The Founder selected Option A on 2026-12-04. Approval is limited to pool-acquisition cancellation semantics; it does not select a driver or authorize production implementation.
 
 - Document ID: `DEC-PG-POOL-ABORT-001`
-- Version: 1.0
-- Status: `DECISION REQUIRED`
+- Version: 1.1
+- Status: `FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED`
 - Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `RPT-PG-CANCEL-CANDIDATES-001`
 
 ## 1. Why this decision is separate
@@ -57,12 +57,16 @@ The existing architecture does not yet contain a numeric pool-acquisition deadli
 
 ## 4. Founder decision record
 
-Select one:
+<badge>OPTION A — APPROVED</badge>
 
-- `OPTION A — IMMEDIATE ACQUISITION CANCELLATION REQUIRED`
-- `OPTION B — NO-EXECUTION SAFETY REQUIRED; PROMPT SETTLEMENT DESIRABLE`
+- Decision: `OPTION A — IMMEDIATE ACQUISITION CANCELLATION REQUIRED`
+- Decision date: 2026-12-04
+- Approval evidence: explicit Founder response `A` in the project conversation.
+- Required policy: an AbortSignal must promptly remove or reject a request waiting for a Pool connection; queued SQL must never execute after cancellation.
+- Disallowed shortcut: undocumented driver internals or unsafe queue manipulation may not be used to simulate cancellation.
+- Eligibility gate: a candidate must demonstrate prompt acquisition-wait cancellation through a supported, verified API or a separately reviewed and tested adapter-level queue mechanism.
 
-Decision status remains pending until the Founder explicitly selects A or B. This decision is limited to pool-acquisition cancellation semantics. It does not select a driver, approve implementation, set a timeout, approve production readiness, or authorize merge, release, deployment, or activation.
+This approval is limited to the pool-acquisition cancellation policy. It does not select a driver, approve implementation, set a timeout, approve production readiness, or authorize merge, release, deployment, or activation.
 
 ## 5. Evidence references
 
