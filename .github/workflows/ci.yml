@@ -426,7 +426,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Stage 13 extends the private-adapter prototype with active cancellation and close-drain checks.
+      # Stage 13 requires an explicit cancellation outcome, not merely any rejection.
       # Re-run the private-adapter prototype after correcting the PostgreSQL runtime-scope assertion matcher.
       - name: Upload Stage 12 private adapter scheduler prototype evidence
         if: always()
