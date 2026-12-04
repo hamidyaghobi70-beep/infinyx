@@ -61,7 +61,7 @@ A grant is active only when the principal is active, `revoked_at IS NULL`, and `
 4. For every diagnostics read, query the current role grant(s) for the exact principal and configured runtime scope. Do not cache authorization decisions across requests.
 5. Apply the existing role-to-field allowlist in `src/core/shutdown-diagnostics.ts`. Operators do not receive cause metadata; security/quality reviewers may receive only the already-sanitized cause fields.
 6. Grant only `diagnostics:read`; no write or mutation capability is introduced here.
-7. Database errors, timeouts, missing rows, ambiguous identity mappings, and malformed records deny access.
+7. Missing rows, ambiguous identity mappings, and malformed records deny access. Operational failures in host identity lookup must propagate to the API boundary as `503 Service Unavailable`; they must never be converted into an unmapped identity (`403`). Diagnostics grant lookup remains fail-closed under its separately defined authorization contract.
 8. Do not return SQL errors, connection details, tokens, or secrets to callers or logs.
 
 ## Time and revocation
@@ -107,13 +107,14 @@ This document is an architecture contract, not evidence that these gates have pa
 The implementation branch now contains:
 
 - `migrations/0001_identity_authorization.sql` for principals, exact external identity mappings, and scoped role grants.
-- `PostgresHostPrincipalDirectory` and `PostgresDiagnosticsAuthorizer` in `src/api/postgres-identity-authorization.ts`, using parameterized SQL and fail-closed behavior.
+- `PostgresHostPrincipalDirectory` and `PostgresDiagnosticsAuthorizer` in `src/api/postgres-identity-authorization.ts`, using parameterized SQL. Host identity lookup returns `undefined` only for an absent/ambiguous mapping and propagates database failures for the API boundary to map to 503.
 - Unit tests using a mocked `PostgresQueryable` contract.
 - A PostgreSQL 16 CI job that applies the migration and checks schema constraints and representative identity/grant filtering.
 
 **Still not complete:**
 
 - The `pg` driver is not declared in `package.json` / `package-lock.json`.
+- `PostgresQueryable` does not expose a driver-level cancellation API. The host directory adapter checks an AbortSignal before starting the query and after it resolves, but cannot interrupt an in-flight database query; late results are rejected, while the database operation itself may continue.
 - The adapter is not constructed or wired in `src/server.ts`.
 - The current PostgreSQL CI job does not execute the TypeScript adapter against a live PostgreSQL server; it validates SQL schema and database constraints only.
 - Database URL/credential configuration, TLS policy, pool limits, and connection/statement timeouts are not yet implemented.
