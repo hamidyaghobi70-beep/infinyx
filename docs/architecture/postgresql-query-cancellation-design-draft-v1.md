@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.6
+- Version: 0.7
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -86,6 +86,19 @@ The documentation does not specify that a cancellation call on a client acquired
 - exact production build, OS matrix, libpq version, certificate policy, and TLS configuration: **NOT VERIFIED FOR THIS REPOSITORY**.
 
 Because `pg-native` delegates PostgreSQL protocol work to libpq, it is a more plausible TLS-capable candidate than the pure-JavaScript `Client#cancel` method that bypasses the normal SSL negotiation path. That is a reason to test it, not evidence that the exact pinned package, libpq build, connection options, and production certificates already satisfy this project's TLS policy. No plaintext fallback is acceptable.
+
+
+### 2.5 Exact repository dependency and adapter compatibility check
+
+The implementation branch's `package.json` and lockfile do not declare `pg`, `pg-native`, or `pg-pool` as application dependencies. The PostgreSQL CI workflow installs `pg@8.16.3` into a temporary runner directory and symlinks it only for the live adapter integration test. Therefore the exact driver used by a production runtime is currently **NOT DECLARED / NOT SELECTED**. The test driver installation is not evidence that the application has a reproducible runtime driver dependency.
+
+The inspected `pg@8.16.3` package source builds `pg.native` as a `PG` namespace with a Pool class bound to the native Client constructor. The native Client wrapper has a Promise-returning `connect()` when no callback is supplied and a Promise-returning `query()` for ordinary string/config queries when no callback is supplied. Its lower-level cancellation method is `client.cancel(query)`, where `query` must be the exact active NativeQuery object; this differs from the pure-JavaScript driver's two-argument `cancel(client, query)` method.
+
+The native wrapper's `query(config, ...)` implementation returns the supplied object itself when it is a Submittable/Query object, rather than a Promise. The native Client's cancellation method compares that exact object with its active query and invokes libpq cancellation. This suggests a possible adapter shape in which a checked-out native Pool client is given an explicit Query object and the adapter separately observes its callback settlement while passing the same object to `cancel`. It does **not** make the current `PostgresQueryable` interface directly compatible: that interface promises a Promise result from `query(text, values)`, while the cancellation-capable Submittable path returns a Query object and requires explicit callback/lifecycle coordination.
+
+The exact Pool source calls `client.connect(callback)` and later installs a `release` function on the checked-out client. The native Client supports callback-style `connect`, and the documented native Pool constructor binds that Client. This establishes source-level construction compatibility, not end-to-end cancellation correctness. The following still require a pinned, executable prototype and PostgreSQL 16 integration tests: callback ordering, cancellation of the exact Query object, original-query settlement, SQLSTATE 57014 handling, release exactly once, client destruction on connection failure, and subsequent Pool borrower health.
+
+**Repository consequence:** before any implementation, the owner must explicitly select and declare the runtime driver and its exact versions. Adding a dependency or changing the adapter contract is a separate architecture/dependency decision; this research draft does not authorize either change.
 
 ## 3. Design principles
 
