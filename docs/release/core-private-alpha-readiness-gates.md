@@ -19,7 +19,7 @@ PR #17 remains OPEN / DRAFT / HOLD and must remain untouched unless the Founder 
 
 | Finding | Current status | Evidence required to change status |
 |---|---|---|
-| F-01 — Durable Audit Persistence | OPEN — NOT PROVEN; isolated adapter implemented, not integrated | Dedicated Audit port and SQLite adapter; exact payload allowlist; awaited commit/ack Runtime integration under separate authorization; restart/idempotency/uncertain-commit/fault tests; backup/restore, retention, access and recovery profile; exact-head CI; independent audit |
+| F-01 — Durable Audit Persistence | RUNTIME INTEGRATION CANDIDATE IMPLEMENTED; CI PENDING; OPERATOR PROFILE OPEN; NOT PROVEN | Exact-head CI; startup failure and awaited intent/outcome/cancellation tests; operator path/filesystem/identity/permissions; backup/restore, retention, access and recovery profile; restart reconciliation workflow; independent audit |
 | F-02 — Resource Capability / trust boundary | SCOPED, NOT CLOSED | Verify Private Alpha trust profile is explicit in operator/release materials; prove only trusted reviewed code can register; show no public/config/ops path for unknown code; inspect exact-head claims and docs; independent audit |
 | F-03 — Drain deadline evidence | OPEN — NOT PROVEN | Product/operations owner defines shutdown-latency objective and timeout/error budget; freeze reproducible benchmark protocol and sample-size rationale; run representative profiles; retain raw measurements and analysis; review evidence |
 | F-04 — Error precedence | IMPLEMENTATION CANDIDATE; REVIEW PENDING | Verify exact four-code precedence and cause preservation at exact candidate SHA; deterministic regression tests; exact-head CI; independent review |
@@ -47,7 +47,9 @@ Required implementation evidence:
 10. Restart, concurrency, lock, commit-acknowledgment-loss reconciliation, disk/write failure, rollback, backup/restore and retention evidence. The current test set covers restart/reopen, concurrency, lock ownership, insert rollback, and a simulated lost COMMIT acknowledgment; it does not yet prove disk-full behavior, backup/restore, or retention.
 11. Documented local persistent filesystem, ownership, permissions, backup/restore owner, retention and access policy.
 
-The Founder has separately authorized and the branch now contains an isolated Audit port, SQLite adapter, and independent tests. This does not authorize or perform Runtime wiring. The adapter now enforces an intentionally empty optional-payload allowlist: only the typed event envelope is accepted until a reviewed per-event field list is approved. This is a conservative data-minimization control, not a completed business-event payload design. Backup/restore, retention, disk-full behavior, and operator ownership are not yet proven. The independent implementation is therefore a candidate, not an accepted or closed F-01 control.
+The Founder has authorized Runtime integration. The remediation branch now contains a candidate host-only Audit port injection, direct awaited intent/outcome/cancellation persistence, a dedicated SQLite composition root, required absolute `AUDIT_DB_PATH`, and a shutdown close hook after the protected-operation drain. The executor returns a sanitized `audit_unresolved` result when an append cannot be confirmed and does not automatically replay a Handler after an outcome failure. The optional-payload allowlist remains intentionally empty: only the typed event envelope is persisted.
+
+The exact-head CI run is pending and must not be represented as green. The operator path/filesystem, service identity, permissions, backup/restore operations, retention, access roles, recovery owner, and restart reconciliation workflow remain unresolved. The isolated adapter's offline backup fixture is not proof of a live backup process. F-01 therefore remains OPEN / NOT PROVEN; this is a runtime integration candidate, not an accepted or closed control.
 
 ## 4. F-02 Private Alpha trust boundary
 
@@ -130,7 +132,7 @@ Until then, disposition remains **NO-GO / HOLD**.
 
 ## 10. Governance
 
-This document and the SQLite contract are documentation-only. They do not change production code, add dependencies, wire SQLite into Runtime, close any audit finding, or authorize merge, tag, release, publication, deployment, Runtime activation, or Production use. PR #17 remains OPEN / DRAFT / HOLD and untouched.
+The remediation branch now includes an authorized Runtime integration candidate for F-01. It is not approved for release or operational activation. No merge, tag, release, publication, deployment, Runtime activation, or Production use is authorized. PR #17 remains OPEN / DRAFT / HOLD and untouched.
 
 
 ## F-01 operator readiness reference
