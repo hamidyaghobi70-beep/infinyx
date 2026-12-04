@@ -168,20 +168,23 @@ describe("server shutdown runtime", () => {
       }
     });
     const runtime = await setup.start();
+    const clock = vi.spyOn(performance, "now");
+    clock.mockReturnValueOnce(100).mockReturnValueOnce(120);
 
     const shuttingDown = runtime.shutdown("SIGTERM");
     await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(20);
+    await vi.advanceTimersByTimeAsync(10);
 
     expect(setup.core.stop).toHaveBeenCalledOnce();
+    expect(setup.closeAllConnections).toHaveBeenCalledOnce();
     const [stopOptions] = setup.stop.mock.calls[0] as [
       { readonly deadlineAtMonotonic?: number } | undefined
     ];
-    expect(stopOptions?.deadlineAtMonotonic).toBeTypeOf("number");
-    expect(stopOptions!.deadlineAtMonotonic! - performance.now()).toBeCloseTo(10, 0);
+    expect(stopOptions?.deadlineAtMonotonic).toBe(130);
 
     await shuttingDown;
     expect(setup.exit).toHaveBeenCalledOnce();
+    clock.mockRestore();
   });
 
   it("forces remaining HTTP connections closed after the configured drain timeout", async () => {
