@@ -219,7 +219,15 @@ node test/postgres/postgresjs-host-directory-adapter.integration.mjs || stage11_
 stage12_status=0
 node test/postgres/postgresjs-private-adapter-scheduler.integration.mjs || stage12_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 || "$stage11_status" -ne 0 || "$stage12_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status; Stage 11 exit=$stage11_status; Stage 12 exit=$stage12_status" >&2
+# Stage 13 directly tests active-query cancellation, independent lease isolation, races, and close drain.
+stage13_status=0
+if [[ "$stage12_status" -eq 0 ]]; then
+  node test/postgres/postgresjs-private-adapter-scheduler.integration.mjs || stage13_status=$?
+else
+  stage13_status=1
+fi
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 || "$stage11_status" -ne 0 || "$stage12_status" -ne 0 || "$stage13_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status; Stage 11 exit=$stage11_status; Stage 12 exit=$stage12_status; Stage 13 exit=$stage13_status" >&2
   exit 1
 fi
