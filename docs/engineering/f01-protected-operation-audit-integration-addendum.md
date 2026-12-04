@@ -3,7 +3,7 @@
 **Status: RUNTIME INTEGRATION CANDIDATE IMPLEMENTED — CI VERIFICATION PENDING; NOT APPROVED**  
 **Scope:** Private Alpha; trusted, reviewed in-process Handler and Policy Delegate code only  
 **Parent contract:** `docs/engineering/f01-sqlite-audit-persistence-contract.md`  
-**Implementation candidate:** branch `remediation/core-release-hold-findings`, candidate head at integration snapshot `87080d2fdd80859080b97d297c478eca353a3243`
+**Implementation candidate:** branch `remediation/core-release-hold-findings`, candidate head at integration snapshot `e7bfaf4af2cc28495ee1f1e28166bac599c2e86f`
 
 This addendum records the Audit integration design and the authorized implementation candidate. It does not constitute independent approval or authorize merge, release, deployment, or activation.
 
@@ -144,8 +144,8 @@ PR #17 must remain OPEN / DRAFT / HOLD and untouched. No Haniyeh request is sent
 
 ## 10. Runtime integration implementation snapshot
 
-**Candidate head:** `87080d2fdd80859080b97d297c478eca353a3243`  
-**Verification:** CI run `47382525887` was queued when this snapshot was recorded; no test-pass claim is made.
+**Candidate head:** `e7bfaf4af2cc28495ee1f1e28166bac599c2e86f`  
+**Verification:** CI run `47383283685` was queued when this snapshot was recorded; no test-pass claim is made.
 
 The following candidate changes are present on the remediation branch:
 
