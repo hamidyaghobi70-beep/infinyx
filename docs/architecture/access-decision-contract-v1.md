@@ -7,7 +7,7 @@
 **Implementation status:** Not authorized by this document  
 **Operational status:** Not authorized
 
- > The Resolver HTTP status mapping in section 5.3 was explicitly approved by the Founder on 2026-12-04. This approval is limited to that mapping; it is not an independent security audit or authorization to activate protected routes.
+> The Resolver HTTP status mapping in section 5.3 was explicitly approved by the Founder on 2026-12-04. This approval is limited to that mapping; it is not an independent security audit or authorization to activate protected routes.
 
 ## 1. Purpose
 
@@ -34,7 +34,7 @@ Authentication must precede scope evaluation. Scope denial must precede any prot
 | Scope is sufficient and dependencies are available | Continue route processing |
 | A dependency denies an authorized request | Apply that dependency's separately documented denial contract |
 
-The Resolver outcomes and their proposed HTTP mapping are specified below. These semantics remain draft until separately reviewed and approved.
+The Resolver outcomes and their HTTP mapping are specified below. The HTTP mapping in section 5.3 is Founder-approved; other Resolver interface and operational details remain proposals.
 
 ## 4. Current route policy reference
 
@@ -45,7 +45,7 @@ The Resolver outcomes and their proposed HTTP mapping are specified below. These
 
 See [API Scope Enforcement Policy v1](../contracts/api-scope-enforcement-policy-v1.md). This reference does not independently certify implementation or authorize activation.
 
-## 5. Resolver contract — proposed
+## 5. Resolver contract
 
 ### 5.1 Boundary and trusted input
 
@@ -76,7 +76,7 @@ The result must not contain credentials or unnecessary profile attributes. A res
 
 ### 5.3 Founder-approved HTTP mapping
 
-| Resolver outcome | Proposed HTTP result | Rationale |
+| Resolver outcome | Approved HTTP result | Rationale |
 | --- | --- | --- |
 | `resolved` | Continue route processing | Mapping exists |
 | `unmapped` | `403 Forbidden` | Authenticated subject is not authorized by host identity mapping |
@@ -93,7 +93,7 @@ The Founder approved Option B: reserve `403` for an explicit unmapped identity o
 - Automatic retries are not part of this proposal. Any future retry policy must be bounded, explicitly specified, and shown not to amplify load or change authorization semantics.
 - A partial, malformed, or ambiguous Resolver response must fail closed as an operational failure; it must never be treated as a successful mapping.
 
-The operational defaults proposed for the next design iteration are listed in section 5.6. They remain unapproved and must not be implemented as approved policy.
+The operational defaults in section 5.6 remain proposals except where explicitly approved in a separate decision.
 
 ### 5.5 Logging and data minimization
 
@@ -121,7 +121,7 @@ To make behavior deterministic without inventing service-specific performance ta
 | Retention | Apply the repository owner's formally approved log-retention policy | No retention duration is invented by this draft; if no policy exists, that is a blocking governance gap |
 | Public errors | Return stable generic error responses; keep internal failure details in protected logs | Exact response body schema belongs in a separate API error contract |
 
-These operational defaults are not all approved by the decision in section 5.3. In particular, a finite timeout cannot be considered implementation-ready until the service latency budget and chosen numeric value are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
+The decision in section 5.3 approves only HTTP status mapping. Other operational defaults are not approved by that decision. In particular, a finite timeout cannot be considered implementation-ready until the service latency budget and chosen numeric value are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
 
 ## 6. Security invariants
 
@@ -150,7 +150,7 @@ These operational defaults are not all approved by the decision in section 5.3. 
 
 ## 8. Governance and approval
 
-Design review, implementation authorization, technical verification, independent audit, Founder approval, and operational authorization are separate gates. This draft grants none of these approvals. It does not authorize merge, release, tag, deployment, runtime activation, or protected-route rollout.
+The HTTP mapping approval recorded in section 5.3 is limited to that policy decision. Implementation verification, independent audit, and operational authorization remain separate gates. This document does not authorize merge, release, tag, deployment, runtime activation, or protected-route rollout.
 
 ## 9. Change history
 
