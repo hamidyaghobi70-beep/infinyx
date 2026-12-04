@@ -279,6 +279,12 @@ export class CoreEngine {
     if (this.stopPromise) return this.stopPromise;
     if (this.lifecycle === "stopped") return Promise.resolve();
     if (this.recoveryBlockers.length > 0) return Promise.reject(this.primaryRecoveryError());
+    if (options.deadlineAtMonotonic !== undefined && !Number.isFinite(options.deadlineAtMonotonic)) {
+      return Promise.reject(new CoreError(
+        "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
+        "External shutdown deadline must be a finite monotonic timestamp."
+      ));
+    }
     if (!this.shutdownInitiated) {
       if (!["created", "initialized", "running", "failed", "unresolved"].includes(this.lifecycle)) {
         return Promise.reject(new CoreError(
@@ -289,12 +295,6 @@ export class CoreEngine {
       this.lifecycle = "stopping";
       const localDeadline = performance.now() + this.drainDeadlineMs;
       const externalDeadline = options.deadlineAtMonotonic;
-      if (externalDeadline !== undefined && !Number.isFinite(externalDeadline)) {
-        return Promise.reject(new CoreError(
-          "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
-          "External shutdown deadline must be a finite monotonic timestamp."
-        ));
-      }
       this.observationDeadlineAt = externalDeadline === undefined
         ? localDeadline
         : Math.min(localDeadline, externalDeadline);
@@ -302,12 +302,6 @@ export class CoreEngine {
       // A new bounded observation only. No shutdown initiation is repeated.
       const localDeadline = performance.now() + this.drainDeadlineMs;
       const externalDeadline = options.deadlineAtMonotonic;
-      if (externalDeadline !== undefined && !Number.isFinite(externalDeadline)) {
-        return Promise.reject(new CoreError(
-          "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
-          "External shutdown deadline must be a finite monotonic timestamp."
-        ));
-      }
       this.observationDeadlineAt = externalDeadline === undefined
         ? localDeadline
         : Math.min(localDeadline, externalDeadline);
