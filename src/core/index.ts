@@ -21,6 +21,17 @@ export type {
 } from "./guarded-memory-port.js";
 export { InMemoryMemoryStore } from "./in-memory-memory-store.js";
 export { SQLiteVersionedMemoryStore } from "./sqlite-memory-store.js";
+export { SQLiteAuditPersistence } from "./sqlite-audit-persistence.js";
+export { AuditPersistenceError, AUDIT_EVENT_TYPES } from "./audit-persistence.js";
+export type {
+  AuditAppendReceipt,
+  AuditEvent,
+  AuditEventType,
+  AuditPayloadValue,
+  AuditPersistenceErrorCode,
+  AuditPersistencePort,
+  AuditRecord
+} from "./audit-persistence.js";
 export { MemoryAccessError } from "./memory-error.js";
 export type { MemoryErrorCode } from "./memory-error.js";
 export { ModuleRegistry } from "./module-registry.js";
