@@ -61,18 +61,22 @@ const observer = new ObserverPool({
 
 async function waitForActive(pid, label, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
+  let lastState = "no row";
+  let lastQueryMatched = false;
   while (Date.now() < deadline) {
     const result = await observer.query(
       "SELECT a.state, a.query, s.ssl FROM pg_stat_activity AS a LEFT JOIN pg_stat_ssl AS s USING (pid) WHERE a.pid = $1",
       [pid]
     );
     const row = result.rows[0];
-    if (row?.state === "active" && /pg_sleep\\(30\\)/i.test(row.query) && row.ssl === true) {
+    lastState = row?.state ?? "no row";
+    lastQueryMatched = Boolean(row && /pg_sleep\\(30\\)/i.test(row.query));
+    if (row?.state === "active" && lastQueryMatched && row.ssl === true) {
       return row;
     }
     await delay(40);
   }
-  throw new Error(label + ": observer did not see the target query active over TLS");
+  throw new Error(label + ": observer did not see target query active over TLS (last state=" + lastState + ", query matched=" + lastQueryMatched + ")");
 }
 
 async function verifyObserverTls() {
@@ -109,7 +113,7 @@ async function runPostgresJs() {
     record("Postgres.js 4.2.0 strict-TLS reserved connections are distinct");
 
     const controller = new AbortController();
-    const pending = first.unsafe("SELECT pg_sleep(30)").signal(controller.signal);
+    const pending = first.unsafe("SELECT pg_sleep(30)").signal(controller.signal).then(value => value);
     await waitForActive(pidA, "Postgres.js active cancellation");
     controller.abort();
     await expect57014(pending, "Postgres.js active cancellation", false);
@@ -119,8 +123,8 @@ async function runPostgresJs() {
 
     const controllerA = new AbortController();
     const controllerB = new AbortController();
-    const pendingA = first.unsafe("SELECT pg_sleep(30)").signal(controllerA.signal);
-    const pendingB = second.unsafe("SELECT pg_sleep(30)").signal(controllerB.signal);
+    const pendingA = first.unsafe("SELECT pg_sleep(30)").signal(controllerA.signal).then(value => value);
+    const pendingB = second.unsafe("SELECT pg_sleep(30)").signal(controllerB.signal).then(value => value);
     await Promise.all([
       waitForActive(pidA, "Postgres.js concurrent operation A"),
       waitForActive(pidB, "Postgres.js concurrent operation B")
@@ -139,7 +143,7 @@ async function runPostgresJs() {
 
     await first.unsafe("BEGIN");
     const txController = new AbortController();
-    const txPending = first.unsafe("SELECT pg_sleep(30)").signal(txController.signal);
+    const txPending = first.unsafe("SELECT pg_sleep(30)").signal(txController.signal).then(value => value);
     await waitForActive(pidA, "Postgres.js transaction cancellation");
     txController.abort();
     await expect57014(txPending, "Postgres.js transaction cancellation", false);
