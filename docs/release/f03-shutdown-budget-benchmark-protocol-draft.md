@@ -153,7 +153,19 @@ The final package must include:
 9. Independent reviewer report tied to exact protocol and candidate SHAs.
 10. Founder decision: ACCEPT, REVISE, or INCONCLUSIVE.
 
-## 10. Current disposition
+## 10. Founder-selected shutdown behavior (2026-12-04)
+
+The Founder confirmed the following interpretation for the selected 30,000 ms shared HTTP+Core drain budget:
+
+- The budget is one shared deadline measured from the first accepted shutdown request; HTTP drain and Core drain do not receive separate fresh 30-second windows.
+- If required work remains unresolved when the shared deadline expires, shutdown must report a bounded timeout/blocker outcome explicitly.
+- Unresolved work must remain tracked; timeout must not be treated as proof of cancellation, settlement, or permission to discard the work.
+- Module cleanup must not begin while required work remains unresolved.
+- Module cleanup remains outside the 30,000 ms shared HTTP+Core budget. The budget is not a guarantee of total process termination time.
+
+This records the Founder-selected behavior and acceptance intent. It does not establish that the behavior has passed benchmark validation, does not authorize a benchmark run, and does not approve release or Runtime activation. The implementation and tests must be checked against these assertions during the evidence phase.
+
+## 11. Current disposition
 
 **F-03 remains OPEN / NOT PROVEN.**
 
