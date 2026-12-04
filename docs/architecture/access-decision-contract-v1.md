@@ -1,7 +1,7 @@
 # INFINYX — Access Decision Contract v1
 
 **Document ID:** ARC-ACCESS-001  
-**Version:** 1.1-draft  
+**Version:** 1.2-draft  
 **Status:** ARCHITECTURE DRAFT — NOT APPROVED  
 **Created:** 2026-12-04  
 **Implementation status:** Not authorized by this document  
@@ -93,7 +93,7 @@ This preserves the existing API policy distinction between an unmapped subject a
 - Automatic retries are not part of this proposal. Any future retry policy must be bounded, explicitly specified, and shown not to amplify load or change authorization semantics.
 - A partial, malformed, or ambiguous Resolver response must fail closed as an operational failure; it must never be treated as a successful mapping.
 
-The actual timeout value and any future retry policy require a separately recorded decision before implementation.
+The operational defaults proposed for the next design iteration are listed in section 5.6. They remain unapproved and must not be implemented as approved policy.
 
 ### 5.5 Logging and data minimization
 
@@ -103,7 +103,25 @@ The actual timeout value and any future retry policy require a separately record
 - Do not expose internal principal references, host configuration, network details, or raw dependency errors in public responses.
 - Keep operational logs access-controlled and subject to the project's retention policy.
 
-The exact logging mechanism, retention period, and any pseudonymous identifier scheme remain to be decided.
+The proposed logging defaults and unresolved operational dependencies are listed in section 5.6.
+
+
+### 5.6 Proposed operational defaults and unresolved parameters
+
+To make behavior deterministic without inventing service-specific performance targets, this draft proposes the following defaults:
+
+| Area | Proposed default | Boundary / unresolved item |
+| --- | --- | --- |
+| Timeout | A finite timeout is mandatory; timeout maps to `unavailable` | Numeric duration must be derived from an approved service latency budget before implementation |
+| Retry | Zero automatic retries for Resolver calls | Any later retry change requires a documented decision, bounded attempt count, and load/failure analysis |
+| Cancellation | Propagate caller cancellation; stop waiting when the request is cancelled | Exact cancellation mechanism depends on the runtime interface |
+| Correlation | Accept a validated opaque request correlation ID or generate one at the trusted API boundary | Define format and validation rules in the implementation design |
+| Identity logging | Do not log raw issuer, subject, token, or internal principal reference | If cross-event identity correlation is needed, a separate privacy/security decision is required |
+| Operational event | Record outcome category, elapsed time, correlation ID, and stable non-sensitive error code | Logging backend and field schema must be specified before implementation |
+| Retention | Apply the repository owner's formally approved log-retention policy | No retention duration is invented by this draft; if no policy exists, that is a blocking governance gap |
+| Public errors | Return stable generic error responses; keep internal failure details in protected logs | Exact response body schema belongs in a separate API error contract |
+
+These defaults are proposals, not Founder decisions. In particular, a finite timeout cannot be considered implementation-ready until the service latency budget and chosen numeric value are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
 
 ## 6. Security invariants
 
@@ -139,4 +157,4 @@ Design review, implementation authorization, technical verification, independent
 | Version | Status | Change |
 | --- | --- | --- |
 | 1.0-draft | DRAFT — NOT APPROVED | Initial decision contract proposal |
-| 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |
+| 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |\n| 1.2-draft | DRAFT — NOT APPROVED | Added operational defaults for timeout, retries, cancellation, correlation, logging, retention, and public errors |
