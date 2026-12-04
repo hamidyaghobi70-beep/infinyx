@@ -20,33 +20,35 @@ const codeOf = e => e?.code ?? e?.cause?.code;
 const ca = fs.readFileSync(process.env.INFINYX_STAGE2_TLS_CA);
 const common = {host:"127.0.0.1",port:55432,database:"infinyx_tls_test",username:"infinyx_tls_test",password:"stage1-test-only",ssl:{ca,rejectUnauthorized:true},connect_timeout:5,idle_timeout:5};
 const observer = new ObserverPool({host:common.host,port:55432,database:common.database,user:"infinyx_tls_test",password:common.password,max:2,ssl:{ca,rejectUnauthorized:true},application_name:"infinyx-stage5-observer"});
-async function waitActive(applicationName, marker, timeoutMs=10000) {
+async function waitActive(pid, marker, timeoutMs=10000) {
  const until=Date.now()+timeoutMs;
  while(Date.now()<until){
-  const r=await observer.query("SELECT pid,state,application_name,query FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1 AND state='active'", [applicationName]);
-  if(r.rows.length) {
-   fs.appendFileSync(file, JSON.stringify({observed_marker:marker,session:r.rows[0]})+"\\n");
+  const r=await observer.query("SELECT pid,state,query FROM pg_stat_activity WHERE pid=$1 AND state='active'", [pid]);
+  if(r.rows.length && r.rows[0].query.includes(marker)) {
+   fs.appendFileSync(file, JSON.stringify({observed_marker:marker,pid:r.rows[0].pid,query:r.rows[0].query})+"\\n");
    return r.rows[0];
   }
   await sleep(20);
  }
- const snapshot=await observer.query("SELECT pid,state,application_name,query FROM pg_stat_activity WHERE datname=current_database() AND state='active'");
- fs.appendFileSync(file, JSON.stringify({wait_timeout_marker:marker,active:snapshot.rows})+"\\n");
- throw new Error("observer did not see active candidate session for " + marker);
+ const snapshot=await observer.query("SELECT pid,state,query FROM pg_stat_activity WHERE pid=$1", [pid]);
+ fs.appendFileSync(file, JSON.stringify({wait_timeout_marker:marker,backend:snapshot.rows})+"\\n");
+ throw new Error("observer did not see active query marker " + marker + " on backend " + pid);
 }
 async function runConfig(maxPipeline, iterations=12) {
  const label="max_pipeline="+maxPipeline;
  const sql=postgres({...common,max:1,max_pipeline:maxPipeline,application_name:"infinyx-stage5-pipeline-"+maxPipeline});
+ const reserved=await sql.reserve();
  try {
-  await sql.unsafe("CREATE TABLE IF NOT EXISTS public.stage5_pipeline_markers (marker text PRIMARY KEY)");
-  await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  await reserved.unsafe("CREATE TABLE IF NOT EXISTS public.stage5_pipeline_markers (marker text PRIMARY KEY)");
+  await reserved.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  const pid=Number((await reserved.unsafe("SELECT pg_backend_pid() AS pid"))[0].pid);
   let fulfilled=0, cancelled=0, other=0;
   for(let i=0;i<iterations;i++){
    const marker="stage5-"+maxPipeline+"-"+i;
    const ctl=new AbortController();
-   const a=sql.unsafe("SELECT pg_sleep(2), '"+marker+"-A' AS marker").signal(ctl.signal);
-   const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker /* "+marker+"-B */");
-   await waitActive("infinyx-stage5-pipeline-"+maxPipeline,marker+"-A");
+   const a=reserved.unsafe("SELECT pg_sleep(2), '"+marker+"-A' AS marker").signal(ctl.signal);
+   const b=reserved.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(undefined);
+   await waitActive(pid,marker+"-A");
    await sleep(100);
    ctl.abort();
    const [ao,bo]=await Promise.all([settle(a,marker+" A"),settle(b,marker+" B")]);
@@ -55,32 +57,34 @@ async function runConfig(maxPipeline, iterations=12) {
    if(bo.kind==="fulfilled"){ fulfilled++; assert.equal(bo.value[0]?.marker,marker); }
    else if(codeOf(bo.error)==="57014"){ cancelled++; }
    else { other++; throw bo.error; }
-   const health=await sql.unsafe("SELECT 1 AS ok"); assert.equal(Number(health[0].ok),1,label+" connection health");
+   const health=await reserved.unsafe("SELECT 1 AS ok"); assert.equal(Number(health[0].ok),1,label+" connection health");
   }
-  const row=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers");
+  const row=await reserved.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers");
   const result={max_pipeline:maxPipeline,iterations,second_query_fulfilled:fulfilled,second_query_cancelled:cancelled,other_rejections:other,marker_rows:Number(row[0].n)};
   fs.appendFileSync(file,JSON.stringify(result)+"\n");
   if(maxPipeline===1) assert.equal(cancelled,0,label+" queued B must not be canceled by A");
   else if(cancelled>0) failRecord(label+" observed unrelated pipelined B cancellation in "+cancelled+"/"+iterations+" trials");
   else record(label+" second query fulfilled in all "+iterations+" bounded trials; this is evidence for tested schedule, not a proof race is impossible");
   if(maxPipeline===1) record(label+" queued second query survived cancellation of A in all "+iterations+" trials");
- } finally { await sql.end({timeout:5}); }
+ } finally { await reserved.release(); await sql.end({timeout:5}); }
 }
 async function queuedAbort(){
  const sql=postgres({...common,max:1,max_pipeline:1,application_name:"infinyx-stage5-queued-abort"});
+ const reserved=await sql.reserve();
  try {
-  await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  await reserved.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  const pid=Number((await reserved.unsafe("SELECT pg_backend_pid() AS pid"))[0].pid);
   const marker="stage5-queued-abort";
   const aCtl=new AbortController(), bCtl=new AbortController();
-  const a=sql.unsafe("SELECT pg_sleep(3), 'stage5-queued-abort-A' AS marker").signal(aCtl.signal);
-  const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(bCtl.signal);
-  await waitActive("infinyx-stage5-queued-abort","stage5-queued-abort-A"); await sleep(100); bCtl.abort();
+  const a=reserved.unsafe("SELECT pg_sleep(3), 'stage5-queued-abort-A' AS marker").signal(aCtl.signal);
+  const b=reserved.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(bCtl.signal);
+  await waitActive(pid,"stage5-queued-abort-A"); await sleep(100); bCtl.abort();
   const bo=await settle(b,"queued B abort"); assert.equal(bo.kind,"rejected"); assert.equal(codeOf(bo.error),"57014");
   aCtl.abort(); const ao=await settle(a,"active A abort"); assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
-  const rows=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
+  const rows=await reserved.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
   assert.equal(Number(rows[0].n),0,"aborted queued SQL must never execute");
   record("P1 queued B abort rejected with 57014 and marker proves SQL never executed after capacity became available");
- } finally { await sql.end({timeout:5}); }
+ } finally { await reserved.release(); await sql.end({timeout:5}); }
 }
 try {
  const tls=await observer.query("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"); assert.equal(tls.rows[0]?.ssl,true); record("independent observer uses strict verified TLS");
