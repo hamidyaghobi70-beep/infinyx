@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.21
+- Version: 1.22
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -1170,3 +1170,21 @@ Repeat the clean-directory `npm ci` check and verify the installed top-level pac
 - PG-CAN-054 — Repository/application dependency isolation remains unchanged.
 
 All four rows remain NOT RUN until retained runner evidence exists.
+
+
+### 6.11 Stage 0 runner probe — network-blocked, no package install (version 1.22)
+
+A bounded environment probe was attempted after §6.10 was added. The runner reported:
+- Node.js: `v22.16.0`
+- npm: `10.9.2`
+- Command attempted: `npm view postgres@4.2.0 version` followed in the same shell command by `npm view postgrejs@3.17.1 version`.
+- The first registry metadata request did not complete before the 30-second command timeout. Because the command chain used `&&`, the second metadata request did not execute.
+- No `npm install`, `npm ci`, package extraction, or dependency-tree capture was completed.
+
+**Interpretation:** this is an environment/registry connectivity BLOCKER, not evidence that either package is incompatible or uninstallable. Both candidates remain NOT RUN for Stage 0. The Node/npm versions are a runner observation only and do not establish an approved CI runner image.
+
+**Next valid execution:** repeat §6.10 on a GitHub Actions runner with registry access, using isolated candidate directories and retained lockfiles/dependency trees. Do not weaken TLS, switch to an unreviewed registry, alter package versions, or add repository dependencies to work around the timeout.
+
+Evidence row update:
+- PG-CAN-051 through PG-CAN-054: NOT RUN.
+- Stage 0 environment probe: BLOCKED by registry metadata request timeout; no package compatibility conclusion.
