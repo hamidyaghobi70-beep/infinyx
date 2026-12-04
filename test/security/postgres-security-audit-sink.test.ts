@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createSecurityAuditEvent, recordSecurityAuditEvent } from "../../src/security/security-audit.js";
 import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-audit-sink.js";
 import type { PostgresPoolLike } from "../../src/persistence/postgres-pool-adapter.js";
-import { createTenantSqlPool, withTenantTransaction } from "../../src/persistence/tenant-transaction.js";
+import { createTenantSqlPool } from "../../src/persistence/postgres-pool-adapter.js";
+import { withTenantTransaction } from "../../src/persistence/tenant-transaction.js";
 import { createTestPrincipal } from "./test-principal.js";
 
 const correlationId = "20000000-0000-4000-8000-000000000001";
