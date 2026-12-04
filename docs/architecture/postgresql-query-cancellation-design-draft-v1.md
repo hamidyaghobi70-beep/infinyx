@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.17
+- Version: 1.18
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -663,6 +663,85 @@ The observer must use a separate connection and issue each poll outside a long-l
 A successful query over TLS on the primary connection does not by itself prove the short-lived CancelRequest connection also negotiated TLS. For Postgres.js, upstream v4.2.0 tests inspect SSLRequest negotiation on both sockets but use `ssl: 'require'`, not strict certificate verification. For PostgreJS, upstream cancellation tests and TLS negotiation tests are separate. The INFINYX fixture must therefore retain independent evidence for the primary and cancellation socket paths and must reject any plaintext fallback. Where the ephemeral cancellation socket cannot be directly inspected through server-side statistics, use a controlled protocol-observing proxy/fixture and document precisely what it proves.
 
 **Readiness update:** the API call shapes and same-role `pg_stat_activity` observer approach are now grounded in upstream documentation. The TLS fixture, live cancellation, cancellation-socket instrumentation, completion race, transaction cleanup, Pool reuse, and CI execution remain NOT RUN / NOT VALIDATED. No source code, dependency manifest, lockfile, workflow, application runtime setting, or production adapter has been changed by this section.
+
+### 6.8 Driver-neutral TypeScript port proposal — design only, not implementation
+
+This section proposes a narrow contract between the identity directory and an infrastructure-owned cancellable database adapter. It is not approved implementation code and does not change repository source.
+
+**Design goals**
+
+- The caller supplies only the trusted issuer, subject, and optional AbortSignal.
+- The adapter owns Pool acquisition, driver Query handles, cancellation dispatch, original-query settlement, transaction cleanup, and release/destroy.
+- The caller receives only a mapped principal identifier or an explicit unmapped result.
+- Cancellation is not represented as an identity denial or an operational outage.
+- Driver-specific types never appear in the API, Resolver, or core layers.
+
+**Proposed port shape**
+
+```ts
+export type PrincipalLookupResult =
+  | { readonly kind: "mapped"; readonly principalId: string }
+  | { readonly kind: "unmapped" };
+
+export interface CancellableHostPrincipalDirectory {
+  resolvePrincipalId(
+    issuer: string,
+    subject: string,
+    options?: { readonly signal?: AbortSignal }
+  ): Promise<PrincipalLookupResult>;
+}
+```
+
+The discriminated result makes an absent mapping explicit. Operational failures should reject the Promise and be translated to the already-approved HTTP 503 behavior at the API boundary. Caller cancellation should reject with the caller's abort reason (or a normalized cancellation error) and must not be translated to 403 or 503 when the request has disconnected.
+
+**Infrastructure-only execution seam**
+
+The driver-specific implementation may use a private internal operation record. The following is conceptual pseudocode, not a public port:
+
+```ts
+interface ActiveDatabaseOperation {
+  readonly backendPid: number;
+  readonly queryHandle: unknown; // exact driver-specific object, private to adapter
+  readonly settled: Promise<unknown>;
+}
+
+interface OwnedConnection {
+  readonly query: (operation: unknown) => Promise<unknown>;
+  readonly cancel: (operation: ActiveDatabaseOperation) => Promise<void>;
+  readonly rollbackIfNeeded: () => Promise<void>;
+  readonly release: () => void;
+  readonly destroy: (error?: Error) => void;
+}
+```
+
+The actual adapter must not treat `cancel()` resolving as proof that PostgreSQL stopped the query. It must always await `settled`. It must not expose `unknown`, Pool clients, Query handles, or release methods through the public directory port. A candidate whose cancellation API cannot report dispatch failure may still be usable only if the original query outcome and connection health can be established independently.
+
+**Error and cancellation semantics**
+
+| Condition | Port behavior | HTTP boundary |
+|---|---|---|
+| Exactly one active mapping | `{ kind: "mapped", principalId }` | Continue identity response |
+| No mapping / invalid directory row | `{ kind: "unmapped" }` | 403 |
+| Resolver/database unavailable or operational failure | Reject with operational error | 503 |
+| Caller abort before acquire or before query starts | Reject as cancellation; start no SQL | No response after disconnect |
+| Caller abort during active query | Request cancellation, await original settlement and cleanup, then reject as cancellation | No response after disconnect |
+| Cancellation/cleanup leaves connection state uncertain | Destroy connection; reject | No response after disconnect if caller aborted |
+
+Do not use a generic `undefined` result for both unmapped identity and cancellation. Do not silently convert driver errors into an unmapped result. Do not return a connection to the Pool while the original query is pending or transaction state is uncertain.
+
+**Open design decisions before implementation**
+
+1. Whether the public port returns the discriminated result above or retains `string | undefined` and uses a dedicated cancellation error. The discriminated result is preferred for clarity, but requires coordinated updates to existing tests and adapter callers.
+2. The exact cancellation error shape and whether the caller's original `signal.reason` is preserved as the rejection value or as `cause`.
+3. Whether a canceled statement always triggers explicit rollback when inside a transaction, or whether the adapter destroys the connection whenever transaction state cannot be proven.
+4. The selected driver, exact pinned version, complete test-only dependency graph, and TLS policy.
+5. The production timeout budget. No numeric value is proposed here.
+
+**Compatibility constraint**
+
+The existing `HostPrincipalDirectory` contract currently returns `Promise<string | undefined>`. This proposal must not silently replace it. A future implementation must either introduce the new port as a separate interface and adapt it at a narrow boundary, or explicitly version and migrate the existing contract with matching tests. No production wiring is authorized by this document.
+
+**Readiness:** proposed contract only. No TypeScript source, tests, dependencies, lockfiles, CI workflows, runtime configuration, or production adapter were changed. No driver selected; no cancellation or TLS acceptance test executed.
 
 ### 6.7 Exact INFINYX adapter seam and executable test ordering — repository-source review
 
