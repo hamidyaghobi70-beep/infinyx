@@ -5,7 +5,7 @@
 > The Founder selected Option A on 2026-12-04. Approval is limited to pool-acquisition cancellation semantics; it does not select a driver or authorize production implementation.
 
 - Document ID: `DEC-PG-POOL-ABORT-001`
-- Version: 1.1
+- Version: 1.2
 - Status: `FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED`
 - Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `RPT-PG-CANCEL-CANDIDATES-001`
 
@@ -68,7 +68,16 @@ The existing architecture does not yet contain a numeric pool-acquisition deadli
 
 This approval is limited to the pool-acquisition cancellation policy. It does not select a driver, approve implementation, set a timeout, approve production readiness, or authorize merge, release, deployment, or activation.
 
-## 5. Evidence references
+## 5. Initial candidate-gate assessment
+
+The existing Stage 4 CI test already provides a first, version-specific check against the newly approved Option A policy:
+
+- **Postgres.js 4.2.0 — PASS on the tested queue case:** the test holds a reserved Pool connection, queues a signal-bearing query, aborts it, and awaits its rejection with SQLSTATE `57014` *before releasing the reserved connection*. This demonstrates prompt removal/rejection of that queued query in the tested configuration. It is a candidate-gate pass for this case only, not a driver selection.
+- **PostgreJS 3.17.1 — FAIL on the tested queue case:** while a connection is held, the aborted query remains pending during the bounded pre-release observation; it rejects only after the held connection is closed/released. Its documented acquisition API does not expose a direct AbortSignal for that wait. It does not meet Option A on the tested API path.
+
+This assessment is limited to the exact versions and CI fixture. A separate supported adapter-level acquisition queue could be evaluated only under a separately scoped test/design authorization. Do not use undocumented internals or unsafe queue manipulation. No candidate is selected by this assessment.
+
+## 6. Evidence references
 
 - Candidate comparison report: `docs/architecture/postgresql-cancellation-candidate-comparison-report-draft-v1.md`
 - Stage 4 test matrix and evidence: `docs/architecture/postgresql-query-cancellation-stage4-test-matrix-draft-v1.md`
