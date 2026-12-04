@@ -1,4 +1,5 @@
 import { CoreEngine } from "./core-engine.js";
+import type { CoreEngineOptions } from "./core-engine.js";
 import { SQLiteAuditPersistence } from "./sqlite-audit-persistence.js";
 
 /**
@@ -6,9 +7,12 @@ import { SQLiteAuditPersistence } from "./sqlite-audit-persistence.js";
  * never exposed through ModuleContext, the protected-operation port, or handlers.
  * Construction fails closed when the configured durable store cannot be opened.
  */
-export function createPrivateAlphaCore(auditDatabasePath: string): CoreEngine {
+export function createPrivateAlphaCore(
+  auditDatabasePath: string,
+  options: Omit<CoreEngineOptions, "auditPersistence"> = {}
+): CoreEngine {
   const auditPersistence = new SQLiteAuditPersistence(auditDatabasePath);
-  const core = new CoreEngine({ auditPersistence });
+  const core = new CoreEngine({ ...options, auditPersistence });
   try {
     core.register({
       id: "audit-persistence",
