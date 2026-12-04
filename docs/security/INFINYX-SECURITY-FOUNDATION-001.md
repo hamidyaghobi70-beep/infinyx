@@ -1,0 +1,152 @@
+# INFINYX Security Foundation V1.0 — Integration Record
+
+- Document ID: INFINYX-SECURITY-FOUNDATION-001
+- Status: INTEGRATION DESIGN / NOT MERGE-READY
+- Target: release/core-engine-b01-baseline
+- Baseline: b51ddb532cf8a8ad7a1b0d44caaa796a6302b49b
+- Scope: Identity, Authorization, Tenant Isolation, Data Protection, Security Audit
+
+## Executive decision
+
+Security Foundation is the first platform capability to integrate before Store, Customer, Product, Order, Marketing, Commission, or Agent modules.
+
+The repository already contains substantial prior implementation work in PRs #68 and #70–#76. The correct strategy is selective, evidence-based porting, not rewriting the security system and not merging historical feature branches wholesale. Historical code and CI evidence are not active product capabilities until selectively ported, re-tested and wired into the current Core runtime.
+
+## Verified current baseline
+
+The current release branch is based on b51ddb532cf8a8ad7a1b0d44caaa796a6302b49b.
+
+The root package requires Node.js >=22.12.0, uses Express 5, Zod, Pino, TypeScript, Vitest and SQLite-backed Core audit persistence. src/server.ts starts the Private Alpha Core Engine. The API exposes the private dashboard and GET /health. It does not currently wire OIDC, web sessions, user authentication, tenant membership or PostgreSQL RLS into the running API.
+
+## Historical implementation inventory
+
+PR #68 contains source and design work for:
+- trusted external identity and internal-user mapping;
+- OIDC/JWKS token verification;
+- PostgreSQL tenant-scoped transactions and RLS;
+- membership lifecycle and invitations;
+- Web BFF with Authorization Code + PKCE;
+- server-side PostgreSQL sessions and encrypted token bundles;
+- CSRF, secure cookies, logout and session revocation;
+- account lifecycle, identity linking/unlinking and recovery;
+- security migrations and unit/integration tests.
+
+PR #70–#76 contain additional staged work and refresh-token concurrency/observability refinements. These PRs remain open drafts and are candidates for review, not approved release components.
+
+A direct comparison of release/core-engine-b01-baseline with feat/adr-platform-foundation reports divergent history: 480 commits ahead and 498 commits behind, with a distant common ancestor. Therefore, do not merge or rebase the historical branch wholesale. Port files selectively and re-verify them on the current baseline.
+
+The historical package declares Node >=22 <23, while the current baseline and user's Termux installation use Node 24. Compatibility must be verified; do not silently claim Node 24 support.
+
+## Target request architecture
+
+1. Receive an untrusted HTTP request.
+2. Validate OIDC issuer, audience, signature, token-use and time claims.
+3. Map the exact (issuer, subject) pair to an INFINYX-owned internal UserId.
+4. Validate server-side session state, expiry, revocation and CSRF where browser cookies are used.
+5. Treat the requested TenantId only as a selector.
+6. Prove active membership for the internal user and requested tenant.
+7. Authorize the requested action and resource; default deny.
+8. Set transaction-local tenant context; PostgreSQL RLS enforces row isolation.
+9. Execute the domain operation only inside the authorized transaction.
+10. Record the security decision without credentials, bearer tokens, raw session identifiers or secrets.
+
+A tenant identifier supplied by a client is never proof of membership or permission.
+
+## Canonical contracts
+
+### Identity
+- UserId is a stable internal UUID.
+- VerifiedExternalIdentity contains provider-verified issuer, opaque subject, audience and expiry.
+- AuthenticatedPrincipal is created only after exact identity-directory mapping.
+- Email, phone, display name, provider role claims, tenant claims and group claims are not authorization evidence.
+- No implicit account linking or legacy membership backfill by email/phone matching.
+
+### Session
+- Browser sessions are server-side, opaque, host-only, Secure, HttpOnly and SameSite cookies.
+- Session identifiers are stored as hashes; OIDC token bundles are encrypted at rest.
+- Idle and absolute expiry are enforced.
+- Logout, suspension, identity unlink and compromise response revoke sessions.
+- CSRF protection applies to cookie-authenticated state-changing requests.
+- Refresh-token rotation is serialized and fails closed on ambiguous persistence outcomes.
+
+### Authorization
+- Authentication and authorization are separate.
+- Role names do not replace operation-level permissions.
+- Every protected operation supplies action and resource context.
+- Default decision is deny.
+- Membership and role changes are governed, versioned and audited.
+- Privileged operations may require step-up authentication.
+
+### Tenant isolation
+- Membership is keyed by internal UserId.
+- Tenant context is bound to one database transaction.
+- PostgreSQL RLS is enabled and forced on tenant-owned tables.
+- Application DB role does not own protected tables and has no BYPASSRLS.
+- Composite foreign keys prevent cross-tenant references.
+- Missing, suspended, removed, malformed or stale membership fails closed.
+- Legacy memberships without exact internal-user mapping remain unauthorized pending review.
+
+### Data protection
+- Secrets come from a deployment secret facility; none are committed.
+- Encryption keys are purpose-separated, versioned and rotatable.
+- Session/token material uses authenticated encryption.
+- Database TLS verifies certificate and hostname.
+- Logs redact credentials, authorization headers, cookies, tokens, recovery codes and invitation secrets.
+- Retention, backup, restore, key rotation and incident response are prerequisites for sensitive workloads.
+
+### Security audit
+Events include authentication success/failure, invalid token, session creation/revocation, CSRF rejection, account state change, identity link/unlink, recovery, membership change, authorization denial, cross-tenant attempt and privileged action. Audit payloads use fixed event codes and correlation identifiers and exclude secrets and raw provider errors.
+
+## Work packages and acceptance gates
+
+| Package | Scope | Acceptance gate |
+|---|---|---|
+| SF-00 | Inventory historical PRs, files, migrations, tests and CI | Provenance and conflict classification for every candidate |
+| SF-01 | OIDC/JWKS, exact identity mapping, trusted principal | Invalid issuer/audience/signature/token-use and unknown identity fail closed |
+| SF-02 | BFF, PKCE, state/nonce, server session, CSRF, logout, refresh | Replay, fixation, CSRF, revoked/expired session and refresh races rejected |
+| SF-03 | Central permission contract and resource/action checks | No implicit allow, privilege escalation or stale-membership access |
+| SF-04 | Transaction-bound tenant context, RLS, least-privilege DB role | Two-tenant PostgreSQL tests prove no cross-tenant read/write/reference |
+| SF-05 | TLS, secret boundaries, encryption/key versions, redaction | No secrets in repo/logs; key and backup procedures reviewed |
+| SF-06 | Security event schema and append-only controls | Security decisions audited without secret-bearing fields |
+| SF-07 | Wire principal and authorization into current Core/API | Protected routes cannot bypass security; Core lifecycle regressions pass |
+| SF-08 | Unit, API, PostgreSQL/RLS, OIDC/Keycloak, concurrency, migration and dependency tests | CI passes on exact integrated head and supported Node matrix |
+| SF-09 | Keycloak, DB role, TLS, backups, restore, retention, monitoring, incident response | Separate controlled private-environment review |
+
+## Integration rules
+
+1. Preserve current Core Engine lifecycle and B-01 shutdown guarantees.
+2. Do not replace the root package manifest or lockfile with historical versions.
+3. Port source and migrations selectively; preserve migration ordering and rollback safeguards.
+4. A standalone BFF process is not considered integrated until its trust boundary is explicitly wired to Core/API.
+5. Do not activate authentication with placeholder issuer/client credentials.
+6. Do not automatically infer legacy identities.
+7. Keep local validation loopback-only.
+8. Unit tests alone do not prove tenant isolation; PostgreSQL RLS tests must use a non-owner, non-BYPASSRLS role.
+9. Do not claim production readiness or independent security approval without evidence.
+
+## Open integration gates
+
+- Historical security branches diverged substantially from the current Core release.
+- Current Core uses SQLite audit persistence; historical security foundation requires PostgreSQL. Data ownership and a controlled transition must be decided.
+- Current API has no protected business routes for end-to-end authorization.
+- Live Keycloak configuration, production secret store, operational key rotation, backup/restore and incident response are not configured.
+- Node 24 compatibility of the historical package is unverified.
+- No live provider, staging database, credentials or deployment target is authorized or available in this task.
+
+## Status
+
+- [x] Historical source/PR inventory initiated.
+- [x] Current release baseline and runtime inspected.
+- [x] Branch divergence measured.
+- [x] Integration boundary and security contracts documented.
+- [ ] Selective source port into current Core repository.
+- [ ] Core adapter and protected-route integration.
+- [ ] PostgreSQL RLS tests on integrated branch.
+- [ ] OIDC/Keycloak ephemeral CI on integrated branch.
+- [ ] Node 22 and Node 24 compatibility verification.
+- [ ] Independent security review of exact integrated commit.
+- [ ] Founder review of final implementation PR.
+
+This is an isolated integration work area. No historical PR is merged or modified. No credentials, live provider, staging database, public endpoint or Termux runtime is changed.
+
+**Release status: NOT APPROVED.**
