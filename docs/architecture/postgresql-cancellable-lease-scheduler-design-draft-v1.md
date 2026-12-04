@@ -5,8 +5,8 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.4
-- Status: STAGE 12 TEST-ONLY PROTOTYPE PASSED — ACTIVE-QUERY CANCELLATION THROUGH THIS ADAPTER AND SERVER WIRING NOT VERIFIED; PRODUCTION NOT APPROVED
+- Version: 1.5
+- Status: STAGES 12–13 TEST-ONLY PRIVATE ADAPTER PROTOTYPE PASSED; SERVER WIRING AND PRODUCTION READINESS NOT VERIFIED; PRODUCTION NOT APPROVED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
 
@@ -225,3 +225,26 @@ The prototype must include a contention test where diagnostics requests arrive a
 | SCH-024 | Default-off server integration | Disabled activation creates no Pool and installs no host resolver |
 
 These additions remain design-only. Option A is a prototype recommendation, not Founder approval or production policy.
+
+
+## 12. Stage 13 — active-query cancellation through the exact private adapter
+
+Stage 13 extended the test-only private adapter fixture to exercise active SQL cancellation through the exact wrapper created in Stage 12. No production source, application dependency, root lockfile, runtime wiring, driver selection, Pool settings, merge, release, deployment, or activation was changed.
+
+- CI run: [47357781725](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47357781725) (Run #2460)
+- Tested head SHA: `d0fd0299e5f74e757ef2e9c8f47641dba2567454`
+- Stage 13 artifact ID: `15852948236` (`postgres-cancellation-stage13-private-adapter-active`)
+- Artifact SHA-256: `571c4b9dd9c1c9077443fe9dcdf09c8e20eb4aefb00974b5b8fc45ed9f6fcea2`
+- Artifact result: `RESULT: Stage 13 private adapter active cancellation checks passed`.
+
+Verified artifact assertions:
+
+1. Active query A was canceled through the private adapter; independent query B fulfilled on a distinct backend PID. Both leases settled, both TLS sessions were verified, and capacity recovered.
+2. Twenty-five completion/abort boundary races settled exactly once: 12 fulfilled and 13 canceled; 24 leases acquired and 24 released.
+3. Closing the adapter during active work drained the operation, released its lease exactly once, closed the Pool, and rejected later work.
+
+The isolation counters report acquired=2, released=2, tlsVerified=2, waiting=0, active=0. The close counters report acquired=1, released=1, active=0.
+
+**CI qualification:** Run #2460 completed with overall conclusion `failure`. Windows, macOS, Ubuntu, and Dependency Security Audit jobs succeeded; PostgreSQL Identity Integration failed in its combined Stage 1/2 fixture step. The Stage 13 artifact nevertheless exists for this exact head SHA and records all Stage 13 assertions as passing. This does not clear the separate known Stage 5 Postgres.js shared-Pool PIPE-RACE-003 failure, which remains a blocking candidate gate. Do not describe the overall CI run as green.
+
+Stage 13 closes the specific Stage 12 coverage gap for active SQL cancellation through the private adapter wrapper. It does not establish server-entry wiring, production exclusive Pool ownership, a selected driver, production readiness, or authorization to implement or activate the adapter. The proposal remains **ARCHITECTURE DRAFT — NOT APPROVED**.
