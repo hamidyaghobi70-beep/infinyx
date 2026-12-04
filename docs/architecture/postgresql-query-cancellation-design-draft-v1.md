@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.5
+- Version: 1.6
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -262,6 +262,24 @@ Additional required race and state tests:
 
 
 
+### 2.15 Transaction state is distinct from connection health
+
+PostgreSQL exposes transaction status separately from connection status. The libpq API distinguishes idle, active, valid-transaction, and failed-transaction states (`PQTRANS_IDLE`, `PQTRANS_ACTIVE`, `PQTRANS_INTRANS`, and `PQTRANS_INERROR`). A transport-healthy connection is therefore not necessarily ready for another application query.
+
+When a statement is canceled inside an explicit transaction block, the application must not assume the transaction can continue normally. A canceled statement is an error outcome; unless the application has deliberately established and tested a savepoint-based recovery policy, the conservative transaction policy is to roll back the transaction before returning the client to general Pool use. The adapter must not issue that rollback concurrently with the still-pending original query; it first awaits the original query's terminal response, then performs transaction cleanup under exclusive ownership of the checked-out client.
+
+Required distinctions:
+
+- **Connection health:** whether the PostgreSQL protocol/transport session remains usable.
+- **Transaction health:** whether the backend is idle, in a valid transaction, or in a failed transaction block.
+- **Operation settlement:** whether the original query has delivered its terminal result/error and the driver has completed its own queue/lifecycle bookkeeping.
+
+A client may be transport-healthy but in a failed transaction. Conversely, an error outcome may coincide with a broken transport. Pool release policy must account for both dimensions, not infer one from the other.
+
+The exact current `PostgresQueryable` interface does not expose a transaction-status query or a dedicated rollback lifecycle. Any future cancellation adapter must either own and track transaction boundaries explicitly or conservatively discard clients whose transaction state cannot be proven safe. Do not silently add an automatic `ROLLBACK` to an interface that does not own transaction semantics.
+
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -363,6 +381,8 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-033 | Cancellation dispatch versus query settlement | Tests distinguish dispatch result from original-query terminal response; no client release or reuse occurs before settlement |
 | PG-CAN-034 | Transaction state after canceled statement | Exact PostgreSQL transaction state is observed after cancellation; adapter does not assume a canceled statement leaves the transaction or connection reusable |
 | PG-CAN-035 | Cancel/completion/next-query race | A controlled integration test proves that a cancellation racing with query completion cannot cancel a subsequent statement; otherwise the client is discarded |
+| PG-CAN-036 | Transaction status after cancellation | Integration tests distinguish connection status from transaction status; a canceled statement inside an explicit transaction is rolled back or the client is discarded before Pool reuse |
+| PG-CAN-037 | Transaction cleanup ownership | Rollback/cleanup begins only after the original query settles and while the operation exclusively owns the checked-out client; no implicit transaction policy is added to the current query-only interface |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -404,6 +424,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - A test-only driver manifest/lockfile plus `npm ci` and a retained `npm ls --all --json` report is the preferred reproducibility design, but it has not been implemented or approved.
 - Protocol CancelRequest is the preferred conceptual baseline over a privileged SQL control connection, but exact driver TLS, dispatch-error visibility, query-settlement ordering, race safety, and Pool reuse remain unverified.
 - A successful `pg_cancel_backend(pid)` return confirms signal dispatch only; it does not prove statement termination or transaction/connection reusability. The protocol CancelRequest path provides no direct cancellation acknowledgement at all. The original query's terminal response remains mandatory evidence.
+- Connection health and transaction health are separate. A canceled statement inside an explicit transaction can leave the transaction failed even when the transport remains usable; safe Pool reuse requires a verified rollback/transaction cleanup policy or discarding the client.
 - `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
 
 
