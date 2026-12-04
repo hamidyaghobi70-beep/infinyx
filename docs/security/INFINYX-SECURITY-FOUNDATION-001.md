@@ -124,10 +124,20 @@ Events include authentication success/failure, invalid token, session creation/r
 8. Unit tests alone do not prove tenant isolation; PostgreSQL RLS tests must use a non-owner, non-BYPASSRLS role.
 9. Do not claim production readiness or independent security approval without evidence.
 
+## Approved persistence boundary
+
+The Founder explicitly approved this split on 2026-12-05:
+
+- PostgreSQL is authoritative for identities, web sessions, login transactions, memberships, tenant data, authorization state and tenant-scoped security records.
+- SQLite remains the local Core Engine operational audit store for the Private Alpha runtime during migration.
+- No implicit replication, shared transaction, or dual-write is assumed between PostgreSQL and SQLite. If security events must be correlated across stores, use an explicit outbox/export contract with idempotency, bounded retries, redaction and observable failure handling.
+- PostgreSQL must use a least-privilege application role, verified TLS outside local development/test, migration ownership separated from runtime access, and tested backup/restore.
+- SQLite remains loopback/local-only and its existing operational limitations remain in force.
+
 ## Open integration gates
 
 - Historical security branches diverged substantially from the current Core release.
-- Current Core uses SQLite audit persistence; historical security foundation requires PostgreSQL. Data ownership and a controlled transition must be decided.
+- Founder approved a dual-store boundary: PostgreSQL is the system of record for identity, sessions, memberships, tenant-owned business data and tenant-scoped security state; the existing SQLite store remains dedicated to local Core Engine operational audit during the transition. These stores must not be treated as interchangeable or silently dual-written. A documented event/export bridge, retention model and failure policy are required before cross-store reporting.
 - Current API has no protected business routes for end-to-end authorization.
 - Live Keycloak configuration, production secret store, operational key rotation, backup/restore and incident response are not configured.
 - Node 24 compatibility of the historical package is unverified.
@@ -139,6 +149,7 @@ Events include authentication success/failure, invalid token, session creation/r
 - [x] Current release baseline and runtime inspected.
 - [x] Branch divergence measured.
 - [x] Integration boundary and security contracts documented.
+- [x] Founder decision recorded: PostgreSQL owns identity/session/tenant data; SQLite remains local Core operational audit during transition.
 - [ ] Selective source port into current Core repository.
 - [ ] Core adapter and protected-route integration.
 - [ ] PostgreSQL RLS tests on integrated branch.
