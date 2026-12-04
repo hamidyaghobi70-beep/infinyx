@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.12
+- Version: 1.13
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -563,6 +563,56 @@ This plan turns PG-CAN-048 through PG-CAN-050 into an executable acceptance sequ
 **Acceptance rule**
 
 A candidate remains NOT VALIDATED if any required TLS, cancellation, race, transaction, Pool, or secrecy case is missing, skipped without an approved rationale, or lacks retained evidence. Passing upstream tests alone is insufficient. Driver selection requires a separate explicit decision after the complete matrix is run against the repository adapter and exact CI environment.
+
+### 6.3 Existing CI infrastructure fit — read-only assessment (v1.13)
+
+This section records what the current repository workflow can and cannot execute for section 6.2. It is based on the implementation-branch snapshot inspected for this revision. It is not a test run and does not change CI.
+
+**Observed infrastructure**
+
+- The PostgreSQL integration job runs on `ubuntu-latest` with service image `postgres:16`, exposes port `5432`, and configures database/user/password as `infinyx_test`. The service health check is `pg_isready`.
+- The same job installs Node.js 22, runs `npm ci` and `npm run build`, then installs `pg@8.16.3` ephemerally under `$RUNNER_TEMP/pg-driver` and symlinks that package into root `node_modules`. The root application manifest and lockfile do not declare this driver.
+- The migration and SQL integration script run using a `DATABASE_URL` whose host is `localhost:5432` and which contains no TLS parameters. The workflow does not configure a CA, server certificate, DNS name, IP SAN, TLS-refusal endpoint, or TLS-required PostgreSQL service.
+- The live adapter test creates a `pg.Pool` with `max: 2` and 5-second `connectionTimeoutMillis`, `idleTimeoutMillis`, `statement_timeout`, and `query_timeout` values. These are test-fixture settings for this existing adapter test only; they are not an approved Resolver timeout budget.
+- The live test seeds and removes one principal, external identity, and grant. It verifies exact issuer/subject resolution, case-sensitive and issuer mismatch denial, diagnostics authorization, and revocation visibility on the next read. It does not issue a deliberately long-running query, inspect `pg_stat_activity`, capture a backend PID for cancellation, issue CancelRequest, or assert server-side query termination.
+- The existing adapter boundary remains `PostgresQueryable.query(text, values?) => Promise`. The test passes a Pool into that query-only interface; it does not check out a PoolClient, retain a driver Query object, call a cancellation API, observe query settlement events, inspect transaction state, or test release/destroy behavior.
+- The generic `verify` job runs Node.js 22 on Ubuntu, macOS, and Windows, but the PostgreSQL service is defined only for the separate Ubuntu PostgreSQL job. Therefore the current CI does not establish PostgreSQL adapter behavior across the three-OS matrix.
+
+**Readiness against section 6.2**
+
+| Capability / test group | Existing CI evidence | Readiness |
+|---|---|---|
+| PostgreSQL live service and schema setup | PostgreSQL 16 service; migration and SQL constraints script | Available |
+| Existing adapter lookup / authorization / revocation | Two live TypeScript adapter tests execute against PostgreSQL | Available |
+| Node.js runtime evidence | Node.js 22 in PostgreSQL job; generic runtime summary records Node/npm | Available, exact patch version is runner-resolved |
+| Three-OS PostgreSQL cancellation matrix | PostgreSQL service is only in Ubuntu job | Not available |
+| TLS-01 trusted CA + DNS SAN | Current service and URL have no TLS fixture or certificate setup | Not available |
+| TLS-02 untrusted CA; TLS-03 hostname mismatch; TLS-05 IP SAN | No CA generation, certificate fixtures, SAN endpoints, or TLS assertions | Not available |
+| TLS-04 TLS refusal / no plaintext fallback | No TLS-refusal or plain-only test endpoint; current URL is plaintext | Not available |
+| Cancellation socket TLS evidence | No cancellation socket is created or instrumented | Not available |
+| CANCEL-01 active query and server-side termination evidence | No long-running cancellation test, backend PID capture, or server-side observation | Not available |
+| CANCEL-02 completion/cancel race | No cancellation dispatch or race harness | Not available |
+| CANCEL-03 Pool exclusivity / cross-caller isolation | Pool max is 2, but existing tests are sequential and do not test cancellation concurrency | Not available |
+| CANCEL-04 release, reuse, and destroy semantics | Pool is closed in teardown; no explicit checked-out-client lifecycle assertions | Not available |
+| CANCEL-05 transaction rollback after cancellation | No explicit transaction or cancellation cleanup test | Not available |
+| CANCEL-06 log/artifact secrecy for cancellation material | No cancellation credentials, backend keys, TLS fixture, or cancellation artifact path exists in this job | Not exercised |
+
+**What can be reused without changing the workflow**
+
+The existing PostgreSQL service, migration, compiled adapter, and ephemeral test-driver installation are useful starting points for a future integration suite. The existing job can host ordinary PostgreSQL adapter tests, but none of the section 6.2 cancellation/TLS acceptance cases can be marked executable or passed from the current workflow as written. The current two live tests are not evidence of cancellation support.
+
+A future test harness may be able to observe backend activity using PostgreSQL system views, but the current repository tests do not do so and this assessment does not assume or claim that such observation has been validated. Any future observation query must be designed with explicit role privileges and must avoid exposing backend secret material.
+
+**Evidence snapshot**
+
+- Workflow `.github/workflows/ci.yml`: Blob `98ba7e8fd53f5b5063154e63a7caf6fbad600809`.
+- Live adapter test `test/postgres/adapter-live.integration.mjs`: Blob `7043031bf90df17ec7fbe48972f24538929d704b`.
+- Migration `migrations/0001_identity_authorization.sql`: Blob `35303890e29181b2a4494812a99245396771b081`.
+- SQL integration checks `test/postgres/identity-authorization.integration.sql`: Blob `3cfb00c5d4ae01c9df4d12afc103d3e14ad4b82d`.
+- Root `package.json`: Blob `8e1fef9110f6d6e2b5ffee70c33182dc658c7f3e`; root `package-lock.json`: Blob `990f1034d83ea72b321a066a6e9835494a7d69b2`.
+- Adapter query-only interface `src/api/postgres-identity-authorization.ts`: Blob `2a542681c232cc442aa595afd1f166b35bc7f1b2`.
+
+This assessment is limited to repository configuration and source inspection. It does not claim that TLS, cancellation, Pool lifecycle, transaction cleanup, or cross-platform PostgreSQL behavior has been tested. Driver selection and implementation remain separate decisions.
 
 ### 6.1 Pool release semantics — required distinction
 
