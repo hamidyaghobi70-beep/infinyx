@@ -1,7 +1,7 @@
 # INFINYX — Access Decision Contract v1
 
 **Document ID:** ARC-ACCESS-001  
-**Version:** 1.5  
+**Version:** 1.6  
 **Status:** FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS  
 **Created:** 2026-12-04  
 **Implementation status:** Not authorized by this document  
@@ -117,14 +117,14 @@ To make behavior deterministic without inventing service-specific performance ta
 | --- | --- | --- |
 | Timeout | A finite timeout is mandatory; timeout maps to `unavailable` | **TBD:** numeric duration requires an approved service latency budget; no value is currently authorized |
 | Retry | Zero automatic retries for Resolver calls | Any later retry change requires a documented decision, bounded attempt count, and load/failure analysis |
-| Cancellation | API request/response lifecycle creates an AbortSignal; Resolver passes it to host directory and ignores late completion after abort | Code path and boundary tests added; concrete driver cancellation and client-disconnect integration remain unverified |
+| Cancellation | API request/response lifecycle creates an AbortSignal; Resolver passes it to host directory and ignores late completion after abort | Code path and boundary tests added; real TCP client-disconnect integration test added and CI pending on SHA `4173b8e35b05835aa77379b4685e42101245fc9f`; concrete driver cancellation remains unverified |
 | Correlation | Accept a validated opaque request correlation ID or generate one at the trusted API boundary | Define format and validation rules in the implementation design |
 | Identity logging | Do not log raw issuer, subject, token, or internal principal reference | If cross-event identity correlation is needed, a separate privacy/security decision is required |
 | Operational event | Record outcome category, elapsed time, correlation ID, and stable non-sensitive error code | Logging backend and field schema must be specified before implementation |
 | Retention | Apply the repository owner's formally approved log-retention policy | No retention duration is invented by this draft; if no policy exists, that is a blocking governance gap |
 | Public errors | Return stable generic error responses; keep internal failure details in protected logs | Exact response body schema belongs in a separate API error contract |
 
-The decision in section 5.3 approves only HTTP status mapping. Other operational defaults are not approved by that decision. API-to-Resolver AbortSignal propagation is implemented, but actual cancellation by a concrete host directory/driver remains unverified. In particular, finite timeout implementation is blocked until a service latency budget and numeric duration are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
+The decision in section 5.3 approves only HTTP status mapping. Other operational defaults are not approved by that decision. API-to-Resolver AbortSignal propagation is implemented. A real TCP client-disconnect integration test has been added to verify that an HTTP disconnect aborts the Resolver signal; that test is pending CI on SHA `4173b8e35b05835aa77379b4685e42101245fc9f`. Actual cancellation by a concrete host directory/driver remains unverified. In particular, finite timeout implementation is blocked until a service latency budget and numeric duration are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
 
 ## 6. Security invariants
 
@@ -148,7 +148,7 @@ The decision in section 5.3 approves only HTTP status mapping. Other operational
 - An unmapped identity returns the separately specified denial and does not create a mapping.
 - Missing Resolver configuration is distinguishable from operational failure.
 - Timeout, cancellation, malformed response, and dependency failure paths are tested.
-- Cancellation tests must use a controllable pending dependency and prove that the signal reaches the dependency boundary; a client disconnect alone is not sufficient evidence of cancellation.
+- Cancellation tests must use a controllable pending dependency and prove that the signal reaches the dependency boundary. The added TCP client-disconnect test checks the HTTP-to-Resolver boundary; it does not prove cancellation inside a concrete database/client driver.
 - No test or log contains raw bearer credentials.
 - Tests are tied to the exact commit SHA and CI run IDs.
 
@@ -166,3 +166,4 @@ The HTTP mapping approval recorded in section 5.3 is limited to that policy deci
 | 1.3 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Founder approved Option B for Resolver HTTP mapping only; implementation and verification tracked separately |
 | 1.4 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Recorded Timeout Budget as TBD and specified cooperative cancellation design expectations |
 | 1.5 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Implemented HTTP request AbortSignal propagation through Resolver and host-directory adapter; concrete driver cancellation and finite timeout remain unverified/unimplemented |
+| 1.6 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Added a real TCP client-disconnect integration test for HTTP lifecycle-to-Resolver cancellation; CI pending; concrete driver cancellation and finite timeout remain unverified |
