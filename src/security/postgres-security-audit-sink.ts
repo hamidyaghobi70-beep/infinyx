@@ -5,7 +5,7 @@ export class PostgresSecurityAuditSink implements SecurityAuditSink {
   constructor(private readonly pool: PostgresPoolLike) {}
 
   async append(event: SecurityAuditEvent): Promise<void> {
-    let client;
+    let client: Awaited<ReturnType<PostgresPoolLike["connect"]>>;
     try {
       client = await this.pool.connect();
     } catch {
