@@ -20,8 +20,8 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 | ID | Document | Version | Status |
 | --- | --- | --- | --- |
-| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.5 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
-| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.3 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
+| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.6 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
+| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.4 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
 
 ## API contracts and policies
 
@@ -39,9 +39,9 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 - Earlier baseline code snapshot: `eb7421a6447f12b493e2f905741fb4bd29c6aedd`; CI run [47234511852](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47234511852) completed successfully, 5/5 jobs.
 - Cancellation code/test snapshot: `98843c42652bc0d442258e14f2f25d5f226e61b4`; CI run [47235743079](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235743079) completed successfully, 5/5 jobs (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit).
-- The successful cancellation CI run verifies that exact code snapshot only; it does not prove real client-disconnect behavior or cancellation by a concrete database/client driver.
-- Documentation snapshot that triggered CI run [47235797511](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235797511) is still pending its macOS job as of this registry update; do not describe that run as complete.
-- API-to-Resolver and Resolver-to-directory AbortSignal propagation is implemented and unit-tested. HTTP client-disconnect behavior and concrete driver cancellation remain unverified.
+- A real TCP client-disconnect integration test was added in code snapshot `4173b8e35b05835aa77379b4685e42101245fc9f`; CI run [47236137011](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236137011) is pending completion. This test is intended to prove HTTP disconnect-to-Resolver AbortSignal behavior, not cancellation inside a concrete database/client driver.
+- Documentation CI run [47235797511](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235797511), for documentation snapshot `a608c98b6d7b477ca23d056a5b42fc080c2239dd`, remains pending its macOS job; later documentation commits are not covered by that run.
+- API-to-Resolver and Resolver-to-directory AbortSignal propagation is implemented and unit-tested. HTTP client-disconnect integration test is added but pending CI; concrete driver cancellation remains unverified.
 - Typed Resolver outcomes and finite Timeout remain unimplemented. Timeout Budget: **TBD**; no numeric timeout has been approved.
 
 ## Registration rules
