@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -147,6 +148,33 @@ describe("SQLiteAuditPersistence", () => {
     } finally {
       await store.close();
     }
+  });
+
+
+  it("can be reopened and read by a separate Node process", async () => {
+    const { path, store } = createStore();
+    await store.append(event);
+    await store.close();
+
+    const moduleUrl = new URL("../../dist/core/sqlite-audit-persistence.js", import.meta.url).href;
+    const script = `
+      import { SQLiteAuditPersistence } from ${JSON.stringify(moduleUrl)};
+      const store = new SQLiteAuditPersistence(process.argv[1]);
+      const record = await store.readByEventId("evt-001");
+      console.log(JSON.stringify(record));
+      await store.close();
+    `;
+    const child = spawnSync(process.execPath, ["--input-type=module", "-e", script, path], {
+      encoding: "utf8",
+      timeout: 10_000
+    });
+    expect(child.error).toBeUndefined();
+    expect(child.status).toBe(0);
+    expect(JSON.parse(child.stdout.trim())).toMatchObject({
+      eventId: event.eventId,
+      operationId: event.operationId,
+      sequence: 1
+    });
   });
 
   it("serializes concurrent appends without losing unique events", async () => {
