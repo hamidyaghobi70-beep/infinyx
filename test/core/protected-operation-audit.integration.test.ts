@@ -87,7 +87,9 @@ afterEach(() => {
 describe("Private Alpha protected-operation Audit integration", () => {
   it("commits intent before handler admission and outcome before returning success", async () => {
     const path = temporaryDatabasePath();
-    const core = createPrivateAlphaCore(path);
+    const core = createPrivateAlphaCore(path, {
+      policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) }
+    });
     const operation = core.registerProtectedOperation({
       id: "records.write",
       action: "record.write",
