@@ -12,9 +12,9 @@ const { Pool: ObserverPool } = require("pg");
 const stage3EvidenceDir = ".stage3-cancel-tls-evidence";
 fs.mkdirSync(stage3EvidenceDir, { recursive: true });
 const stage3EvidenceFile = stage3EvidenceDir + "/results.txt";
-fs.writeFileSync(stage3EvidenceFile, "Stage 3 — TLS prelude observation on PostgreSQL primary and CancelRequest sockets\\n");
+fs.writeFileSync(stage3EvidenceFile, "Stage 3 — TLS prelude observation on PostgreSQL primary and CancelRequest sockets\n");
 function recordStage3(message) {
-  fs.appendFileSync(stage3EvidenceFile, "PASS: " + message + "\\n");
+  fs.appendFileSync(stage3EvidenceFile, "PASS: " + message + "\n");
   console.log("PASS: " + message);
 }
 async function startTlsObservingProxy() {
@@ -338,6 +338,7 @@ async function main() {
     assert.ok(proxy.connections.every(connection => connection.sslRequest), "every candidate socket must begin with SSLRequest");
     assert.ok(proxy.connections.every(connection => connection.sslResponse), "PostgreSQL must accept TLS on every candidate socket");
     recordStage3("all observed primary and cancellation-triggered sockets sent SSLRequest, received PostgreSQL TLS acceptance S, and completed cancellation with SQLSTATE 57014 through the hostssl-only endpoint using strict CA verification");
+    recordStage3("Stage 3 TLS prelude checks completed; observed candidate socket count: " + proxy.connections.length);
     record("Stage 2 candidate cancellation checks completed");
   } finally { await proxy.close(); }
 }
