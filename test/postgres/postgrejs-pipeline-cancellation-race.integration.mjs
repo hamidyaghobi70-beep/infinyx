@@ -70,7 +70,7 @@ function poolFor(maxPipeline, maxConnections) {
     ...common,
     max: maxConnections,
     pipeline: maxPipeline > 1,
-    autoCommit: maxPipeline > 1,
+    autoCommit: true,
     pipelineMaxQueries: 4,
     pipelineMaxConnections: maxConnections,
     applicationName: "infinyx-stage6-postgrejs-p" + maxPipeline,
