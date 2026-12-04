@@ -230,4 +230,60 @@ describe("SQLiteAuditPersistence", () => {
       await store.close();
     }
   });
+
+  it("fails closed on a deterministic SQLITE_FULL write-failure fixture", async () => {
+    const { path, store } = createStore();
+    await store.close();
+    const setup = new DatabaseSync(path);
+    setup.exec(`
+      CREATE TRIGGER simulate_sqlite_full
+      BEFORE INSERT ON audit_events
+      BEGIN
+        SELECT RAISE(ABORT, 'database or disk is full');
+      END;
+    `);
+    setup.close();
+    const failing = new SQLiteAuditPersistence(path);
+    try {
+      await expect(failing.append({ ...event, eventId: "evt-full" }))
+        .rejects.toMatchObject({ code: "AUDIT_STORAGE_UNAVAILABLE" });
+      await expect(failing.readByEventId("evt-full")).resolves.toBeNull();
+    } finally {
+      await failing.close();
+    }
+  });
+
+  it("restores a closed-database backup and verifies integrity and event contents", async () => {
+    const { directory, path, store } = createStore();
+    await store.append(event);
+    await store.close();
+    const backupPath = join(directory, "audit.backup.sqlite");
+    const restoredPath = join(directory, "restored.sqlite");
+    // Offline copy only: the source connection is closed before backup.
+    copyFileSync(path, backupPath);
+    copyFileSync(backupPath, restoredPath);
+    const restoredDb = new DatabaseSync(restoredPath);
+    try {
+      expect(restoredDb.prepare("PRAGMA integrity_check;").all())
+        .toEqual([{ integrity_check: "ok" }]);
+      expect(restoredDb.prepare(
+        "SELECT event_id, operation_id, event_type FROM audit_events ORDER BY sequence;"
+      ).all()).toEqual([{
+        event_id: event.eventId,
+        operation_id: event.operationId,
+        event_type: event.eventType
+      }]);
+    } finally {
+      restoredDb.close();
+    }
+    const restoredStore = new SQLiteAuditPersistence(restoredPath);
+    try {
+      await expect(restoredStore.readByEventId(event.eventId)).resolves.toMatchObject({
+        eventId: event.eventId, operationId: event.operationId, sequence: 1
+      });
+    } finally {
+      await restoredStore.close();
+    }
+  });
+
 });
