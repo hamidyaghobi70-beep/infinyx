@@ -5,10 +5,10 @@
 > Evidence-based comparison of isolated CI candidates only. This report does not select a driver, approve production readiness, authorize application dependency changes, production adapter implementation, runtime configuration, merge, release, deployment, publication, tagging, or protected-route activation.
 
 - Document ID: `RPT-PG-CANCEL-CANDIDATES-001`
-- Version: 1.1
+- Version: 1.2
 - Status: `EVIDENCE RECORDED — DECISION PENDING`
 - Branch: `implementation/eng-002-audit-identity-capabilities`
-- Related documents: `ARC-PG-CANCEL-001`; `TST-PG-CANCEL-STAGE4-001`
+- Related documents: `ARC-PG-CANCEL-001`; `TST-PG-CANCEL-STAGE4-001`; `TST-PGJS-PIPELINE-RACE-001`
 
 ## 1. Decision boundary
 
@@ -28,6 +28,7 @@ Neither package was added to the application's root dependencies. Neither candid
 | Stage 2 — live query cancellation | CI Run #2310; artifact ID `15794702609`; SHA-256 `a4e74c4bf142fcf97f71e48ee89d3b5c79e67357154c8e899344dd446a756874` | Both candidates canceled active queries with SQLSTATE `57014`; same-session reuse, concurrent isolation, and explicit transaction rollback checks passed |
 | Stage 3 — CancelRequest TLS observation | CI Run #2316; artifact ID `15794188987` | Proxy observed SSLRequest and PostgreSQL TLS-acceptance response `S` on candidate sockets; 12 candidate sockets observed; cancellation completed through hostssl-only endpoint with strict CA verification |
 | Stage 4 — race, queue, broken connection | CI Run #2326; artifact ID `15824907172`; SHA-256 `5f003f8c09f40046aff95192b11c0d383d0c3abddd26af6ba5873c353e3fe962` | All Stage 4 cases passed for both candidates; all five required CI jobs succeeded |
+| Stage 5 — Postgres.js pipeline/queue cases | CI Run #2370; [run](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47308948799); artifact ID `15828531604`; SHA-256 `e98da885d311ab2bb75521654d513237035517cbf3cfcfa612f5d25ce9af6b34` | P1 (`max_pipeline:1`): 12/12 B queries fulfilled after A cancellation. P1 queued-B abort rejected with `57014` before A released capacity and marker stayed absent. Pn (`max_pipeline:4`): 20/20 B queries fulfilled; actual pre-completion dispatch of B was not independently observed, so the intended Pn pipeline race remains INCONCLUSIVE. All five required CI jobs passed. |
 
 Stage 4 workflow: [CI Run #2326](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753)
 
@@ -47,6 +48,9 @@ Exact Stage 4 implementation commit: `b10f71ea58feeb2b10072e6191a55243be4169f6`.
 | Immediate cancellation of pool-acquisition wait | PASS in tested queue case | FAIL in tested documented API path | Postgres.js query rejected with SQLSTATE `57014` while the reserved connection was still held. PostgreJS query remained pending during the bounded pre-release observation and rejected only after the held connection was released; its documented `Pool.acquire()` API exposes no direct AbortSignal for that wait. |
 | Active backend termination | PASS | PASS | Active operation rejected; subsequent pooled query obtained a healthy session |
 | Connection loss during cancellation | PASS | PASS | Original operation rejected; subsequent pooled query used a healthy session |
+| Stage 5 P1 queue isolation | PASS in bounded fixture | NOT TESTED in Stage 5 | 12/12 B queries fulfilled after A cancellation with `max_pipeline:1`; this is limited to the exact one-connection Pool schedule |
+| Stage 5 P1 queued-B abort | PASS in bounded fixture | NOT TESTED in Stage 5 | B rejected with `57014` before A released Pool capacity; SQL marker remained absent |
+| Stage 5 Pn same-connection pipeline race | INCONCLUSIVE | NOT TESTED in Stage 5 | 20/20 B queries fulfilled with `max_pipeline:4`, but the harness did not independently prove B was dispatched before A completed |
 
 ## 4. Findings and limitations
 
@@ -58,13 +62,18 @@ For these exact pinned versions and this CI fixture, both candidates demonstrate
 - TLS negotiation prelude observed on cancellation-triggered sockets, with successful cancellation through a TLS-required endpoint;
 - cancellation isolation across concurrent sessions;
 - safe observed recovery after transaction cancellation, completion races, backend termination, and connection loss;
-- no execution of the aborted queued SQL in the tested pool-saturation scenario.
+- no execution of the aborted queued SQL in the tested pool-saturation scenario;
+- Stage 5 Postgres.js P1 queue case: 12 bounded trials in which B fulfilled after A was canceled;
+- Stage 5 P1 queued-B abort: rejection with SQLSTATE `57014` before A released Pool capacity, with no marker execution;
+- Stage 5 Pn (`max_pipeline:4`): 20 bounded trials in which B fulfilled after A cancellation, but no independent observation proved B had been dispatched before A completed.
 
 ### 4.2 What the evidence does not establish
 
 The evidence does not establish:
 - suitability for the application's production adapter or its complete lifecycle;
 - behavior across every supported platform, PostgreSQL version, network topology, proxy, or pool configuration;
+- a definitive result for the Pn same-connection pipeline race: the Stage 5 harness submitted B while A was active but did not independently capture B's dispatch to PostgreSQL before A completed;
+- completion-boundary Pn race cases PIPE-RACE-002/003, which were not executed in Stage 5;
 - a documented and stable public cancellation contract beyond the exact package versions and APIs exercised;
 - immediate interruption of PostgreJS's pool acquisition wait;
 - production operational characteristics, performance, memory behavior, or long-duration reliability;
@@ -84,11 +93,12 @@ This is a narrow candidate-gate result, not a selection. Postgres.js must still 
 
 ## 6. Neutral comparison — no driver selected
 
-The test evidence does not justify declaring one candidate the overall winner.
+The test evidence does not justify declaring one candidate the overall winner. Stage 5 adds bounded Postgres.js queue evidence but does not close the Pn pipeline race.
 
 - Postgres.js 4.2.0 passed every exercised scenario, including the queued-abort scenario. Its Stage 4 test awaited the queued query's rejection before releasing the held reserved connection, providing a positive observation for Option A in that exact case.
 - PostgreJS 3.17.1 passed the tested no-execution safety scenario, but failed the newly Founder-approved Option A responsiveness gate on the documented API path: its queued operation remained pending until pool capacity was released. The tested queued SQL did not execute.
 - This is a meaningful API/operational distinction. Whether it is disqualifying depends on the application's required cancellation semantics and approved adapter contract; this report does not make that product decision.
+- Stage 5 is limited to Postgres.js 4.2.0. P1 queue cases passed in the tested schedule; Pn same-connection pipeline dispatch remains unverified. No production `max_pipeline` value is selected.
 
 ## 7. Required decision gates before production work
 
