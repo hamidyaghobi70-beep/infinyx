@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.7
+- Version: 1.8
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -306,6 +306,42 @@ Exact implementation inspection on the current implementation branch establishes
 
 
 
+### 2.17 Driver alternatives — documented cancellation and TLS surface
+
+A documentation-level comparison identifies two alternative JavaScript drivers worth evaluating against the current `pg@8.16.3` baseline. This is a shortlist for exact-version validation, not a driver selection.
+
+**A. Existing `pg@8.16.3` (node-postgres)**
+
+- Preserves the project's already inspected driver family and existing `PostgresQueryable` adapter shape.
+- The exact 8.16.3 source has the low-level `Client#cancel(client, query)` method described above, but the public API documentation does not document it as a supported cancellation API.
+- The method's cancellation-connection behavior and TLS compatibility remain problematic in the exact source analysis already recorded in sections 2.2 and 2.10. It does not expose a straightforward AbortSignal-aware query operation.
+- node-postgres documents TLS configuration, including certificate verification controls and PostgreSQL 17 direct TLS negotiation. This does not resolve the undocumented cancellation method's TLS behavior.
+- Assessment: lowest migration cost, but does not currently meet the required supported, observable cancellation contract without additional design or a different approved mechanism.
+
+**B. `postgres` (Postgres.js, upstream v4 documentation)**
+
+- Its current upstream documentation describes per-query `.signal(AbortSignal)`, explicit `.cancel()`, and waiting for the original query outcome rather than treating dispatch as settlement.
+- The docs describe queue cancellation before a query is sent, server-side cancellation for a running query, SQLSTATE `57014`, a `cancel_timeout` after which an unanswered connection is closed, and distinct `CANCEL_UNANSWERED` / `CONNECTION_DESTROYED` outcomes.
+- The same documentation explicitly warns about cancellation races with pipelined queries: a cancellation can affect another query already pipelined behind the target. It documents safeguards around sending later work after a cancellation request, but already-pipelined work remains a risk. This requires an exact-version test with the project's concurrency model; do not assume setting or disabling pipelining is safe without transaction tests.
+- TLS configuration is documented, including `ssl: 'verify-full'`, certificate-authority support through TLS options, and SCRAM channel binding. Modes such as `require` and `prefer` do not verify the server certificate; production policy must not use them as a substitute for verified identity.
+- Assessment: strongest documented high-level cancellation API in this shortlist, but exact version pin, query scheduling/pipeline race tests, transaction rollback behavior, error mapping, TLS verification, and integration with the project's narrow repository port remain unverified.
+
+**C. `postgrejs` (PostgreJS; a separate package, not Postgres.js)**
+
+- The package's current documentation describes AbortSignal support for query/execute operations, out-of-band PostgreSQL cancellation, and waiting for the original operation to settle before rejecting. It explicitly notes that cancellation is a request and may lose a race with normal query completion.
+- Its documentation exposes explicit TLS options based on Node.js `tls.ConnectionOptions`, including CA material and `rejectUnauthorized`, plus `requireSSL` to fail if the server refuses TLS. It also documents SCRAM channel binding and direct TLS negotiation for PostgreSQL 17+.
+- The npm package metadata observed during this review reports a recent 3.17.x release and Node.js 22+ compatibility. Its own feature-comparison page is package-authored and compares older pinned versions; it is not independent validation of current behavior.
+- Assessment: promising documented cancellation and explicit TLS surface, but it is a newer and distinct driver family. Exact package tarball/source, Node runtime compatibility, API stability, pool/transaction lifecycle, SQL/type behavior, security posture, and real PostgreSQL integration all require independent validation before it can be considered a candidate.
+
+**Comparison conclusion**
+
+- Keep `pg@8.16.3` as the existing CI-only baseline; do not silently replace the storage contract's selected driver.
+- Add `postgres` v4 and `postgrejs` as research candidates only. No package is selected by this comparison.
+- A candidate passes only after its exact pinned package and transitive graph are captured, its cancellation API is supported/documented for that version, and tests prove queue-vs-active cancellation, original-query settlement, pipeline/concurrency race safety, transaction cleanup, Pool reuse or connection destruction, cancellation-dispatch failure handling, TLS certificate/hostname verification, no plaintext fallback, and secret redaction.
+- Driver selection is a separate architecture decision requiring explicit Founder approval. Until then, no application dependency, lockfile, workflow, runtime configuration, or adapter code changes are authorized by this draft.
+
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -412,6 +448,9 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-038 | Query-only port does not claim cancellation | `PostgresQueryable` implementations and callers cannot interpret AbortSignal propagation or Promise abandonment as in-flight database cancellation |
 | PG-CAN-039 | Cancellable adapter owns Pool lifecycle | Driver-specific adapter retains checked-out client and query handle through settlement, transaction disposition, and exactly-once release/destroy; core and HTTP layers never own driver objects |
 | PG-CAN-040 | Supported driver lifecycle contract | Exact selected driver/version exposes a supported, TLS-safe cancellation path and observable query settlement/error lifecycle; unsupported or undocumented methods are not used as production contract |
+| PG-CAN-041 | Postgres.js v4 cancellation race | Exact pinned Postgres.js version proves queue cancellation, active-query cancellation, pipelined-query race behavior, original-query settlement, and connection disposition under concurrent load |
+| PG-CAN-042 | PostgreJS cancellation and TLS | Exact pinned `postgrejs` version proves AbortSignal cancellation, settlement, transaction/Pool lifecycle, CA and hostname verification, and no plaintext fallback |
+| PG-CAN-043 | Driver selection evidence | Candidate dependency graph, runtime compatibility, license/security review, API stability, migration tests, and CI evidence are captured before any driver-selection decision |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -456,10 +495,16 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Connection health and transaction health are separate. A canceled statement inside an explicit transaction can leave the transaction failed even when the transport remains usable; safe Pool reuse requires a verified rollback/transaction cleanup policy or discarding the client.
 - Repository inspection confirms `PostgresQueryable` is a query-only Promise interface and cannot perform in-flight cancellation. Preserve it for ordinary queries; any future cancellation capability belongs in a separate infrastructure-owned adapter that retains Pool/query/transaction lifecycle ownership.
 - `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
+- Driver documentation review identifies Postgres.js v4 and the separate `postgrejs` package as research candidates with documented AbortSignal cancellation and TLS configuration; neither has been exact-version validated for this repository or selected. Postgres.js explicitly documents a pipelined-query cancellation race, while PostgreJS package claims require independent exact-source and runtime validation.
 
 
 ## 10. Research references
 
+- Postgres.js upstream README, **Canceling Queries in Progress** and connection/TLS configuration: https://github.com/porsager/postgres (reviewed lines 754–776 and 1213–1318; upstream v4 documentation). Documents AbortSignal support, queue and active cancellation, cancellation timeout/connection destruction, pipelining race caveats, TLS modes, certificate configuration, and channel binding.
+- PostgreJS official documentation, **Cancellation & Timeouts**: https://www.postgrejs.com/docs/guides/cancellation. Documents AbortSignal cancellation and waiting for the original query's completion; cancellation remains a best-effort request.
+- PostgreJS official documentation, **SSL/TLS & Authentication**: https://www.postgrejs.com/docs/guides/ssl-tls. Documents Node TLS options, CA validation, `requireSSL`, channel binding, and PostgreSQL 17 direct TLS negotiation.
+- PostgreJS npm package metadata: https://www.npmjs.com/package/postgrejs. Package identity, published version metadata, engine requirements, and package-authored feature comparison; not independent evidence of repository compatibility.
+- node-postgres, **SSL**: https://node-postgres.com/features/ssl. Documents TLS options, direct TLS negotiation, and channel binding for the existing driver family.
 - node-postgres, **Native Bindings** (documents `pg.native.Client` and `pg.native.Pool`, native build prerequisites, and behavioral-difference caveat): https://node-postgres.com/features/native
 - Exact `pg@8.16.3` source at Git commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `packages/pg/lib/connection-parameters.js`, `packages/pg/lib/native/client.js`, `packages/pg-pool/index.js`, and `packages/pg-connection-string/index.js` (connection-field and SSL serialization behavior).
 - Exact `pg@8.16.3` package metadata at upstream commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `pg-pool` dependency range is `^3.10.1`; the source snapshot's `packages/pg-pool/package.json` says `3.10.1`. This does not prove the version resolved by the repository's ephemeral CI install.
