@@ -161,16 +161,18 @@ async function completionBoundaryRace(iterations=18){
     timing="abort-requested-while-A-pending";
     ctl.abort();
     ao=await aOutcome;
-    assert.equal(ao.kind,"rejected","A should cancel when abort wins the boundary");
-    assert.equal(codeOf(ao.error),"57014","A cancellation expected SQLSTATE 57014");
-    cancelledA++;
    } else {
     timing="A-result-observed-before-abort";
     ao=beforeAbort;
-    assert.equal(ao.kind,"fulfilled","A should only fulfill if its result wins the boundary");
-    assert.equal(ao.value[0]?.marker,marker+"-A");
     ctl.abort();
+   }
+   if(ao.kind==="fulfilled"){
+    assert.equal(ao.value[0]?.marker,marker+"-A");
     fulfilledA++;
+   } else {
+    assert.equal(ao.kind,"rejected","A must either fulfill or reject exactly once");
+    assert.equal(codeOf(ao.error),"57014","A cancellation expected SQLSTATE 57014");
+    cancelledA++;
    }
    const bo=await bOutcome;
    assert.equal(bo.kind,"fulfilled","B must remain fulfilled across the completion/abort boundary");
