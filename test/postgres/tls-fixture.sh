@@ -137,7 +137,7 @@ assert_tls_connection() {
     --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 \
     --command "SELECT ssl::text || '|' || version || '|' || cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid();")" \
     || fail "$label: trusted TLS connection failed"
-  [[ "$output" == t\|* ]] || fail "$label: server did not report an encrypted TLS session"
+  [[ "$output" == true\|* ]] || fail "$label: server did not report an encrypted TLS session"
   record_pass "$label (server reports TLS: ${output%%|*})"
 }
 
