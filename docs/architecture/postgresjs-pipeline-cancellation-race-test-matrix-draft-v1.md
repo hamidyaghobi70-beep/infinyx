@@ -5,8 +5,8 @@
 > Test design and bounded Stage 5 execution record only. This document does not authorize production code, runtime configuration, application dependency changes, driver selection, merge, release, deployment, or activation.
 
 - Document ID: `TST-PGJS-PIPELINE-RACE-001`
-- Version: 1.2
-- Status: `PARTIAL EXECUTION — PIPE-RACE-001/004/005/006 PASS IN BOUNDED FIXTURE; REMAINING CASES OPEN — ARCHITECTURE DRAFT — NOT APPROVED`
+- Version: 1.3
+- Status: `PARTIAL EXECUTION — PIPE-RACE-003 FAILS FOR P1 AND Pn; POSTGRES.JS CANCELLATION ISOLATION GATE BLOCKED — ARCHITECTURE DRAFT — NOT APPROVED`
 - Candidate under examination: `postgres@4.2.0`
 - Upstream tag commit: `757b6c2be80c32674ed649225e282d86d4fca076`
 - Related: `ARC-PGJS-ADAPTER-001`; `ARC-PG-CANCEL-001`; `DEC-PG-POOL-ABORT-001`
@@ -80,20 +80,20 @@ Keep all other options identical between the paired configurations. Do not infer
 
 **ARCHITECTURE DRAFT — NOT APPROVED.** This section records test evidence only; it is not a driver-selection or production-configuration decision.
 
-- CI run: [#2378 — 47309985846](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47309985846)
-- Exact tested head SHA: `5b87cfe721b50ffeb5fe55212a2ca98bb5759d27`
+- CI run: [#2385 — 47311059984](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47311059984)
+- Exact tested head SHA: `d7ad03daeab940d96c0a780ce51b2c98ca81783b`
 - Test file: `test/postgres/pipeline-cancellation-race.integration.mjs`
-- Test-file Blob SHA: `683a3d4d1a678151fc75016d33e5b31535cf68f4`
+- Test-file Blob SHA: `a22d5b9052a3d19d9255caecc74d1df7f86a51b6`
 - Candidate: `postgres@4.2.0`; upstream tag commit `757b6c2be80c32674ed649225e282d86d4fca076`
 - Environment: Node.js `v22.23.5`; PostgreSQL `16.16`; strict TLS hostssl fixture; independent observer using verified TLS.
-- Required CI jobs: 5/5 SUCCESS (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit).
-- Evidence artifact: [postgres-cancellation-stage5-pipeline-race](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47309985846/artifacts/15828181652)
-- Artifact ID: `15828181652`
-- Artifact ZIP SHA-256: `ecf2eb3cf089935f9a7828bdfbd0b965c99dac616b6d95b420f78dd06c8db387`
+- CI outcome: 4/5 jobs SUCCESS. PostgreSQL Identity Integration failed because the Stage 5 test detected cross-query cancellation in PIPE-RACE-003. The preceding Stage 1–4 checks in that job passed.
+- Evidence artifact: [postgres-cancellation-stage5-pipeline-race](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47311059984/artifacts/15828657033)
+- Artifact ID: `15828657033`
+- Artifact ZIP SHA-256: `81cc3c7fc144ea049719726780b7500b33c88e08a1aaeef85236bf9fb353625f`
 
 ### Dispatch instrumentation
 
-The harness configured Postgres.js's documented `debug(connectionId, query, ...)` callback and persisted each A/B dispatch event. A preflight query mapped the driver's connection ID to the backend PID observed independently through `pg_stat_activity`. The assertions then required A and B to share that connection ID and, for Pn, required B's dispatch event to precede A's abort while A remained active. For P1, B's dispatch event had to occur only after A's cancellation released the single Pool slot.
+The harness configured Postgres.js's documented `debug(connectionId, query, ...)` callback and persisted each A/B dispatch event. A preflight query mapped the driver's connection ID to the backend PID observed independently through `pg_stat_activity`. The assertions required A and B to share that connection ID. For Pn, B's dispatch event was recorded before A's abort. For P1, B remained queued while A was active and was dispatched only after the Pool slot was released.
 
 This is supported driver-level dispatch evidence from the exact pinned source path. It is not a decrypted packet capture or a standalone observation of PostgreSQL receiving the bytes.
 
@@ -101,13 +101,18 @@ This is supported driver-level dispatch evidence from the exact pinned source pa
 
 | Configuration / case | Bounded result | Evidence-qualified status |
 | --- | --- | --- |
-| P1 — `max_pipeline: 1`, 12 trials | A canceled with SQLSTATE `57014`; B fulfilled in all 12 trials; B dispatch was not observed before A abort and occurred afterward on the same connection; 12 marker rows | PASS for PIPE-RACE-004/006 in the tested one-connection Pool schedule |
-| Pn — `max_pipeline: 4`, 20 trials | A canceled with SQLSTATE `57014`; B dispatch was observed before A abort on the same driver connection; B fulfilled in all 20 trials; 20 marker rows | PASS for PIPE-RACE-001 in the bounded fixture; does not prove the race is impossible at other timing boundaries |
-| P1 — queued B abort | B rejected with SQLSTATE `57014` before A released Pool capacity; B was absent from the debug dispatch events; marker row remained absent | PASS for PIPE-RACE-005 in the tested Pool-capacity wait |
+| P1 — `max_pipeline: 1`, 12 trials | A canceled with SQLSTATE `57014`; B fulfilled in all 12 trials; B dispatch occurred only after A cancellation released the single Pool slot | PASS for PIPE-RACE-004/006 in the tested schedule |
+| Pn — `max_pipeline: 4`, 20 trials | A canceled with SQLSTATE `57014`; B dispatch was recorded on A's same connection before A abort; B fulfilled in all 20 trials | PASS for PIPE-RACE-001 in the bounded schedule |
+| Pn — completion observed before abort, 8 trials | A's result was observed before abort; B had already been dispatched on the same connection and fulfilled in all 8 trials | PASS for PIPE-RACE-002 |
+| P1 — completion-boundary race, 18 trials | A: 6 fulfilled / 12 canceled. B: 14 fulfilled / **4 canceled** with SQLSTATE `57014` | **FAIL — PIPE-RACE-003** |
+| Pn — completion-boundary race, 18 trials | A: 6 fulfilled / 12 canceled. B: 13 fulfilled / **5 canceled** with SQLSTATE `57014` | **FAIL — PIPE-RACE-003** |
+| P1 — queued B abort | B rejected with SQLSTATE `57014` before A released Pool capacity; B had no dispatch event and the marker row remained absent | PASS for PIPE-RACE-005 |
 
-PIPE-RACE-002 and PIPE-RACE-003 (completion observed before abort and controlled completion-boundary races) were not executed in Stage 5. PIPE-RACE-007 through PIPE-RACE-012 were not executed as part of this Stage 5 run; related scenarios have separate Stage 2/Stage 4 evidence where identified in the candidate comparison report. The complete matrix is therefore still open.
+The critical finding is that the next query B was canceled with SQLSTATE `57014` in the controlled completion-boundary schedule under **both** P1 and Pn. In P1, B had not yet reached the driver's dispatch hook at the time the abort was requested, but it was dispatched after A's outcome while the cancellation request was still able to affect the backend's current statement. In Pn, B had already been dispatched on the same connection before A's abort. This demonstrates that `max_pipeline: 1` alone does not close the cross-query cancellation race in the tested Pool lifecycle.
 
-The Stage 5 run does not approve `max_pipeline: 1` or `max_pipeline: 4` as a production setting, and does not select Postgres.js as the production driver.
+PIPE-RACE-007 through PIPE-RACE-012 were not executed as part of this Stage 5 run; related scenarios have separate Stage 2/Stage 4 evidence where identified in the candidate comparison report. The complete matrix remains open, and the Postgres.js cancellation-isolation gate is BLOCKED by PIPE-RACE-003.
+
+No production Pool setting, driver selection, dependency change, or runtime activation is approved by these results.
 
 
 ## 7. Required evidence per test
@@ -129,13 +134,13 @@ A test is not PASS if it merely observes the caller's Promise rejecting. The obs
 
 ## 8. Decision criteria
 
-### 7.1 Pn configuration
+### 8.1 Pn configuration
 
-PIPE-RACE-001 passed in 20 bounded trials using the documented driver-dispatch callback to confirm B was dispatched on the same connection before A's abort. PIPE-RACE-002/003 remain unexecuted, so the Pn isolation gate is OPEN. Pn fails the isolation gate if any controlled test shows that aborting A cancels B, leaves B unsettled, corrupts result attribution, or contaminates a later borrower. Do not waive such a result because it is an acknowledged protocol race.
+PIPE-RACE-001 and PIPE-RACE-002 passed in their bounded schedules. PIPE-RACE-003 failed: B was canceled in 5/18 Pn boundary trials with SQLSTATE `57014`. The Pn isolation gate is BLOCKED. Do not waive this result because it is an acknowledged protocol race.
 
-### 7.2 P1 configuration
+### 8.2 P1 configuration
 
-The bounded Stage 5 queue cases PIPE-RACE-004/005/006 passed. The full P1 gate remains OPEN until the remaining required cases, including redaction and the complete matrix, are executed and reviewed. P1 passes the full test gate only if:
+The bounded Stage 5 queue cases PIPE-RACE-004/005/006 passed, but PIPE-RACE-003 failed: B was canceled in 4/18 P1 boundary trials with SQLSTATE `57014`. The P1 isolation gate is BLOCKED; `max_pipeline: 1` is not sufficient. P1 passes the full test gate only if:
 
 - no second query is sent on the same connection while one is in flight;
 - an independently queued B is not affected by A's CancelRequest;
@@ -145,10 +150,10 @@ The bounded Stage 5 queue cases PIPE-RACE-004/005/006 passed. The full P1 gate r
 
 A P1 pass does not by itself approve production configuration. Pool capacity, latency, throughput, queue behavior, and the repository's actual composition root still require review.
 
-### 7.3 Candidate outcome
+### 8.3 Candidate outcome
 
-- If P1 passes and Pn fails, record P1 as the only configuration that passed this isolation test; do not silently convert that into a production setting.
-- If P1 fails, Postgres.js does not satisfy this adapter's pipeline-isolation gate under the tested supported API/configuration.
+- P1 and Pn both failed PIPE-RACE-003 in the tested supported API/configurations. Postgres.js does not currently satisfy this adapter's query-isolation gate on the evidence available.
+- Any future mitigation must prevent a CancelRequest for A from reaching a subsequent B on the same backend. A production fix, adapter workaround, or driver change is not authorized by this test result.
 - If evidence is incomplete or ambiguous, mark INCONCLUSIVE and do not advance the candidate.
 - No outcome selects Postgres.js as the production driver.
 
