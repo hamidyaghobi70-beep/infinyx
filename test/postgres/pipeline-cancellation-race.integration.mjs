@@ -56,6 +56,7 @@ async function runConfig(maxPipeline, iterations=12) {
    const bOutcome=settle(b,marker+" B");
    await waitActive(marker+"-A");
    await sleep(100);
+   await waitActive(marker+"-A");
    const aDispatch=dispatches.find(d=>d.query.includes(marker+"-A"));
    const bDispatchBeforeAbort=dispatches.find(d=>d.query.includes(marker) && !d.query.includes(marker+"-A"));
    assert.ok(aDispatch,"debug hook did not observe A dispatch");
@@ -71,6 +72,7 @@ async function runConfig(maxPipeline, iterations=12) {
    const bDispatch=dispatches.find(d=>d.query.includes(marker) && !d.query.includes(marker+"-A"));
    assert.ok(bDispatch,"debug hook did not observe B dispatch");
    if(maxPipeline===1) assert.ok(bDispatch.at>=abortAt,"P1 B dispatched before A cancellation released the connection");
+   fs.appendFileSync(file,JSON.stringify({dispatch_case:marker,configuration:label,a:{connection_id:aDispatch.connectionId,at:aDispatch.at,query:aDispatch.query},b:{connection_id:bDispatch.connectionId,at:bDispatch.at,query:bDispatch.query},b_dispatched_before_abort:Boolean(bDispatchBeforeAbort),same_connection:aDispatch.connectionId===bDispatch.connectionId})+"\n");
    assert.equal(ao.kind,"rejected",label+" A should be canceled");
    assert.equal(codeOf(ao.error),"57014",label+" A expected SQLSTATE 57014");
    if(bo.kind==="fulfilled"){ fulfilled++; assert.equal(bo.value[0]?.marker,marker); }
@@ -106,6 +108,8 @@ async function queuedAbort(){
   assert.equal(codeOf(beforeRelease.error),"57014","queued B abort expected SQLSTATE 57014");
   aCtl.abort(); const ao=await aOutcome; assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
   assert.equal(dispatches.some(d=>d.query.includes("INSERT INTO public.stage5_pipeline_markers") && d.query.includes(marker)),false,"aborted queued B was dispatched after cancellation");
+  const aDispatch=dispatches.find(d=>d.query.includes("stage5-queued-abort-A"));
+  fs.appendFileSync(file,JSON.stringify({queued_abort:{a_dispatch_connection_id:aDispatch?.connectionId,b_dispatch_observed:false,aborted_before_pool_release:true}})+"\n");
   const rows=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
   assert.equal(Number(rows[0].n),0,"aborted queued SQL must never execute");
   record("P1 queued B abort rejected before A released pool capacity; marker proves SQL never executed");
