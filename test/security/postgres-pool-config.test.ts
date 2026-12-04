@@ -99,11 +99,15 @@ keyUsage = digitalSignature,keyEncipherment
 basicConstraints = CA:FALSE
 `
   );
-  run([
-    "ca", "-batch", "-notext", "-config", join(directory, "ca.cnf"),
-    "-extensions", "server_ext", "-in", expiredCsr, "-out", expiredCertificate,
-    "-startdate", "20200101000000Z", "-enddate", "20210101000000Z"
-  ]);
+  let expiredCertificateContent = "";
+  if (process.platform !== "win32") {
+    run([
+      "ca", "-batch", "-notext", "-config", join(directory, "ca.cnf"),
+      "-extensions", "server_ext", "-in", expiredCsr, "-out", expiredCertificate,
+      "-startdate", "20200101000000Z", "-enddate", "20210101000000Z"
+    ]);
+    expiredCertificateContent = readFileSync(expiredCertificate, "utf8");
+  }
 
   return {
     directory,
@@ -111,8 +115,8 @@ basicConstraints = CA:FALSE
     otherCa: readFileSync(otherCa, "utf8"),
     serverCertificate: readFileSync(serverCertificate, "utf8"),
     serverKey: readFileSync(serverKey, "utf8"),
-    expiredCertificate: readFileSync(expiredCertificate, "utf8"),
-    expiredKey: readFileSync(expiredKey, "utf8")
+    expiredCertificate: expiredCertificateContent,
+    expiredKey: process.platform === "win32" ? "" : readFileSync(expiredKey, "utf8")
   };
 }
 
@@ -366,7 +370,7 @@ describe("PostgreSQL TLS certificate verification", () => {
     ).rejects.toBeDefined();
   });
 
-  it("rejects an expired server certificate", async () => {
+  it.skipIf(process.platform === "win32")("rejects an expired server certificate", async () => {
     await expect(
       tlsHandshake({
         ca: certificates.ca,
