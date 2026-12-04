@@ -28,6 +28,11 @@ const migrations = [
     name: "005_internal_user_membership_mapping.cjs",
     module: require("../../migrations/005_internal_user_membership_mapping.cjs"),
     required: ["internal_user_id uuid", "REFERENCES users (id)", "internal_user_legacy_consistency", "tenant_memberships_internal_current_unique"]
+  },
+  {
+    name: "006_security_audit_events.cjs",
+    module: require("../../migrations/006_security_audit_events.cjs"),
+    required: ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]
   }
 ] as const;
 
@@ -45,7 +50,7 @@ describe("PostgreSQL security foundation migrations", () => {
   });
 
   it("binds tenant tables to transaction-local tenant context with forced RLS", () => {
-    for (const index of [0, 1, 2]) {
+    for (const index of [0, 1, 2, 5]) {
       const statements: string[] = [];
       migrations[index]!.module.up({ sql: (statement: string) => statements.push(statement) });
       const sql = statements.join("\n");
