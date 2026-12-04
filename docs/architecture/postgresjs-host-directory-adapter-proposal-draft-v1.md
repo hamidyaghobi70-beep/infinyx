@@ -5,10 +5,10 @@
 > Design proposal only. This document does not select Postgres.js as the production driver and does not authorize implementation, dependency changes, runtime wiring, CI changes, merge, release, deployment, or activation.
 
 - Document ID: `ARC-PGJS-ADAPTER-001`
-- Version: 1.1
+- Version: 1.2
 - Status: `PROPOSAL — TECHNICAL VALIDATION REQUIRED`
 - Candidate: `postgres@4.2.0`
-- Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `DEC-PG-POOL-ABORT-001`; `RPT-PG-CANCEL-CANDIDATES-001`
+- Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `DEC-PG-POOL-ABORT-001`; `RPT-PG-CANCEL-CANDIDATES-001`; `TST-PGJS-PIPELINE-RACE-001`
 
 ## 1. Purpose and decision boundary
 
@@ -163,8 +163,9 @@ Every result must be tied to the exact source SHA, package lock/graph, CI Run ID
 2. The exact transitive dependency graph must be pinned and reviewed in the context of a separately authorized prototype.
 3. Pipeline isolation strategy must be grounded in exact-version API/configuration evidence and tests; the already-pipelined-query cancellation race is not closed by the existing queue-abort test.
 4. The repository's current host-directory port and composition root must be inspected before proposing any interface adaptation.
-5. Resolver numeric timeout remains TBD. No timeout value may be guessed or copied from driver defaults.
-6. Independent audit and Founder approval remain required before any protected-route activation.
+5. The dedicated pipeline-race test matrix is documented in `docs/architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md`; execution remains unauthorized. The documented `max_pipeline: 1` setting is a test candidate only, not a production decision.
+6. Resolver numeric timeout remains TBD. No timeout value may be guessed or copied from driver defaults.
+7. Independent audit and Founder approval remain required before any protected-route activation.
 
 ## 10. Governance
 
