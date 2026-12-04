@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.16
+- Version: 1.17
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -663,6 +663,62 @@ The observer must use a separate connection and issue each poll outside a long-l
 A successful query over TLS on the primary connection does not by itself prove the short-lived CancelRequest connection also negotiated TLS. For Postgres.js, upstream v4.2.0 tests inspect SSLRequest negotiation on both sockets but use `ssl: 'require'`, not strict certificate verification. For PostgreJS, upstream cancellation tests and TLS negotiation tests are separate. The INFINYX fixture must therefore retain independent evidence for the primary and cancellation socket paths and must reject any plaintext fallback. Where the ephemeral cancellation socket cannot be directly inspected through server-side statistics, use a controlled protocol-observing proxy/fixture and document precisely what it proves.
 
 **Readiness update:** the API call shapes and same-role `pg_stat_activity` observer approach are now grounded in upstream documentation. The TLS fixture, live cancellation, cancellation-socket instrumentation, completion race, transaction cleanup, Pool reuse, and CI execution remain NOT RUN / NOT VALIDATED. No source code, dependency manifest, lockfile, workflow, application runtime setting, or production adapter has been changed by this section.
+
+### 6.7 Exact INFINYX adapter seam and executable test ordering — repository-source review
+
+This section is based on the exact implementation-branch source read at this review. It does not change or authorize changes to that source.
+
+**Current repository seam**
+
+- `PostgresQueryable.query(text, values?)` returns only a Promise of rows. It does not expose a checked-out Pool client, backend PID, driver Query object, cancellation operation, transaction state, or release/destroy lifecycle.
+- `PostgresHostPrincipalDirectory.resolvePrincipalId(issuer, subject, signal?)` checks the signal before and after the database Promise. The comment in the implementation explicitly records that the signal cannot interrupt an in-flight query through the current port.
+- `createHostIdentityResolver` passes the signal through to the directory and rejects a late result.
+- `/api/identity` creates an AbortController for the HTTP request/response lifecycle and passes its signal to the resolver. It suppresses a response after disconnect and maps a non-cancellation resolver failure to 503.
+- The current live PostgreSQL test constructs a node-postgres Pool with max 2 and verifies identity lookup, exact issuer/subject matching, diagnostics grant and revocation. It does not obtain a checked-out client or inspect backend activity.
+- `PostgresDiagnosticsAuthorizer` also uses the query-only port, but its catch currently returns an authorization denial on database errors. This is a separate error-mapping behavior and must not be changed incidentally as part of identity-query cancellation work.
+
+**Architectural consequence**
+
+Do not widen `PostgresQueryable` to pretend that its Promise-only `query()` can cancel active work. Keep it as the simple query port for existing ordinary queries. If active cancellation is approved later, add a separate infrastructure-owned cancellable identity-directory adapter/port whose operation owns all of the following as one lifecycle:
+
+1. Acquire one exclusive physical Pool connection.
+2. Record the target backend PID on that exact connection.
+3. Submit the target Query through that same connection and retain the driver's exact Query/operation handle.
+4. Register the caller AbortSignal before the operation can become active; handle already-aborted and abort-during-acquire cases without starting SQL.
+5. On abort, request cancellation for only the retained operation; do not treat dispatch as query completion.
+6. Await the original query's terminal outcome, including SQLSTATE `57014` when PostgreSQL processes cancellation.
+7. Establish transaction state and either rollback under exclusive ownership or destroy the connection when safe state cannot be proven.
+8. Release or destroy the checked-out connection exactly once.
+9. Remove AbortSignal listeners and redact all driver/backend secrets from logs.
+
+The driver-specific Query object and Pool client must remain inside this infrastructure adapter. They must not leak into `HostPrincipalResolver`, the HTTP layer, or core authorization contracts.
+
+**Deterministic test order for either candidate**
+
+| Order | Test | Required observable assertion |
+|---|---|---|
+| 1 | Already-aborted signal | No backend query starts; no connection leaks |
+| 2 | Abort while waiting for Pool acquisition | Once acquired, no target SQL starts; connection is returned or discarded exactly once |
+| 3 | Active query cancellation | Observer sees exact PID + unique marker active before abort; original query settles; server no longer reports marker active |
+| 4 | Completion-before-cancel race | Original successful result is preserved; cancellation is not misreported as a guaranteed server stop |
+| 5 | Concurrent callers | Aborting caller A never cancels caller B's query, including with Pool capacity 1 and capacity >1 |
+| 6 | Cancellation in explicit transaction | Original query settles first; transaction is rolled back or connection destroyed before release |
+| 7 | Reuse after cancellation | Next borrower runs a distinct query successfully and observes no residual transaction/work |
+| 8 | Connection/protocol failure | Client is destroyed, not returned as healthy; release/destroy happens once |
+| 9 | Signal listener cleanup | Repeated operations do not accumulate listeners or trigger later cancellation |
+| 10 | Secret redaction | Logs and CI artifacts contain no password, connection URI, TLS private key, CancelRequest secret key, or bearer token |
+
+The active-query test must use a unique SQL marker, not rely on timing alone. The observer should confirm both the backend PID and marker before aborting. Use a test-side bounded wait only to prevent a hung CI job; it is not a production Resolver timeout policy. Polling should be on a separate observer connection and outside a long-lived transaction.
+
+**Non-goals and boundaries**
+
+- This work does not change `PostgresDiagnosticsAuthorizer` error mapping.
+- It does not wire a production Pool into `src/server.ts`.
+- It does not choose Postgres.js or PostgreJS, add a package, change the lockfile, or edit CI.
+- It does not set a production query/Resolver timeout.
+- It does not enable any protected route or runtime identity capability.
+
+**Readiness:** the current adapter seam and exact code limitation are confirmed from repository source. The separate cancellable adapter is a proposed design only. Every test in the ordering table remains NOT RUN for both candidate drivers in INFINYX.
 
 ### 6.4 Minimum CI extension proposal — design only, not authorized
 
