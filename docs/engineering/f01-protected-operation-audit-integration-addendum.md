@@ -1,11 +1,11 @@
 # F-01 — Protected Operation Executor Integration Addendum
 
-**Status: ARCHITECTURE DRAFT — NOT APPROVED**  
+**Status: RUNTIME INTEGRATION CANDIDATE IMPLEMENTED — CI VERIFICATION PENDING; NOT APPROVED**  
 **Scope:** Private Alpha; trusted, reviewed in-process Handler and Policy Delegate code only  
 **Parent contract:** `docs/engineering/f01-sqlite-audit-persistence-contract.md`  
-**Design baseline:** branch `remediation/core-release-hold-findings`, last verified head `0f6308804c67e2bb8ae4cdfc1c11315cf0a1a482`
+**Implementation candidate:** branch `remediation/core-release-hold-findings`, candidate head at integration snapshot `87080d2fdd80859080b97d297c478eca353a3243`
 
-This addendum maps the proposed Audit contract to the current executor and composition root. It is documentation only. It does not authorize implementation, Runtime wiring, merge, release, deployment, or activation.
+This addendum records the Audit integration design and the authorized implementation candidate. It does not constitute independent approval or authorize merge, release, deployment, or activation.
 
 ## 1. Verified current code path
 
@@ -140,3 +140,32 @@ This addendum is a design proposal only. It does not authorize implementation or
 F-02 remains scoped to trusted, reviewed in-process Private Alpha code; no sandbox or arbitrary-code isolation claim is permitted. F-03 remains open pending an explicit latency objective and representative benchmark. F-04 implementation remains pending independent review of its exact candidate SHA.
 
 PR #17 must remain OPEN / DRAFT / HOLD and untouched. No Haniyeh request is sent. No merge, release, tag, publication, deployment, Runtime activation, or Production use is authorized.
+
+
+## 10. Runtime integration implementation snapshot
+
+**Candidate head:** `87080d2fdd80859080b97d297c478eca353a3243`  
+**Verification:** CI run `47382525887` was queued when this snapshot was recorded; no test-pass claim is made.
+
+The following candidate changes are present on the remediation branch:
+
+- `src/core/contracts.ts`: adds the sanitized `audit_unresolved` protected-operation result with operation ID, event ID, phase, failure state/code, and optional handler outcome.
+- `src/core/core-engine.ts`: accepts a host-only `AuditPersistencePort` and passes it directly to the executor. It is not exposed through module context or handler capabilities.
+- `src/core/protected-operation-executor.ts`: persists intent before Handler admission; persists terminal outcome before returning; serializes cancellation appends ahead of terminal outcome; retains active invocation until queued Audit work settles. An intent failure prevents Handler invocation. An outcome/cancellation failure returns `audit_unresolved`; the Handler is never automatically replayed.
+- `src/core/private-alpha-core.ts`: creates the dedicated SQLite writer and registers its close hook with Core shutdown, after the protected-operation drain.
+- `src/server.ts` and `src/core/config.ts`: the active server composition now requires an absolute `AUDIT_DB_PATH`; SQLite opens before HTTP startup, and there is no in-memory fallback.
+- `test/core/protected-operation-audit.integration.test.ts`: adds end-to-end SQLite composition, delayed intent acknowledgement, intent failure, uncertain outcome, and cancellation persistence-failure tests.
+- `.github/workflows/ci.yml`: supplies a runner-local temporary Audit database path to the Private Alpha runtime smoke test.
+
+The ordinary EventBus remains best-effort notification only. It is not used as the durable Audit acknowledgement boundary. Audit records currently contain only the typed envelope and an empty payload, consistent with the intentionally empty optional-payload allowlist.
+
+### Remaining F-01 gaps
+
+- CI for the exact candidate must complete successfully; the queued run is not evidence of success.
+- The absolute database path is now required by configuration, but the Founder/operator must still select the actual persistent filesystem, service identity, permissions, free-space alert, backup/restore profile, retention, access roles, and recovery owner.
+- Existing backup evidence is an offline closed-database copy fixture only. It does not prove a live backup procedure or scheduled operations.
+- The adapter's host-only read method exists, but no operator-facing restart reconciliation workflow or recovery procedure is approved.
+- Audit close is performed during module cleanup after the existing drain barrier; bounded close-timeout behavior has not been independently specified or measured.
+- Independent review of this exact candidate SHA remains pending.
+
+F-01 therefore remains **OPEN / NOT PROVEN**. This implementation snapshot is not a release approval. The repository remains **NO-GO / HOLD** until all applicable gates, exact-head CI, operational decisions, and independent review are complete.
