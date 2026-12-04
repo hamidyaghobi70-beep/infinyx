@@ -20,8 +20,8 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 | ID | Document | Version | Status |
 | --- | --- | --- | --- |
-| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.4 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
-| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.2 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
+| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.5 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
+| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.3 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
 
 ## API contracts and policies
 
@@ -41,7 +41,9 @@ Technical implementation, independent audit, Founder approval, and operational a
 - CI run: [47234511852](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47234511852) — completed successfully, 5/5 jobs successful.
 - This evidence applies only to the listed code snapshot. It does not certify later changes or unresolved timeout/cancellation work.
 - Timeout Budget: **TBD**; no numeric timeout has been approved.
-- Cancellation propagation and typed Resolver outcomes remain unimplemented verification gaps.
+- API-to-Resolver AbortSignal propagation is implemented; concrete database/client cancellation remains unverified.
+- Typed Resolver outcomes and finite Timeout remain unimplemented; Timeout Budget is TBD.
+- Latest cancellation code/test head `98843c42652bc0d442258e14f2f25d5f226e61b4` has no CI run visible yet; treat its verification as NOT VERIFIED.
 
 ## Registration rules
 
