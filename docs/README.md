@@ -20,8 +20,8 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 | ID | Document | Version | Status |
 | --- | --- | --- | --- |
-| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.2-draft | DRAFT — NOT APPROVED |
-| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.0-draft | DRAFT — NOT APPROVED |
+| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.3 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
+| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.1 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
 
 ## API contracts and policies
 
@@ -33,7 +33,7 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 - [Audit Evidence Registry](audits/README.md)
 - [Project Decision Registry](decisions/README.md)
-- [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.0-draft, **DECISION DRAFT — NOT APPROVED**
+- [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.1, **APPROVED — OPTION B**
 
 ## Registration rules
 
