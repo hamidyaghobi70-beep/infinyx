@@ -17,6 +17,6 @@ Do not treat discussion, a draft, technical success, or an independent audit as 
 
 ## Decision briefs
 
-- [Resolver Operational Failure HTTP Mapping](resolver-operational-failure-mapping-v1.md) — `DEC-RESOLVER-001`, v1.0-draft, **DECISION DRAFT — NOT APPROVED**.
+- [Resolver Operational Failure HTTP Mapping](resolver-operational-failure-mapping-v1.md) — `DEC-RESOLVER-001`, v1.1, **APPROVED — OPTION B**.
 
 See the [Documentation Registry](../README.md).
