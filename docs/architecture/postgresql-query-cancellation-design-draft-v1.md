@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.15
+- Version: 1.16
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -621,6 +621,48 @@ This establishes wire-protocol compatibility, not driver lifecycle correctness. 
 5. Keep the existing `pg@8.16.3` adapter baseline unchanged; it is not silently replaced by either candidate.
 
 **Decision:** PostgreSQL 16 is a viable common test-server target for both candidates at the protocol level. Postgres.js has stronger upstream cancellation-over-TLS transport evidence but still lacks proof of strict certificate verification and has a pipeline-race gate. PostgreJS has stronger AbortSignal/Pool lifecycle evidence but lacks an upstream combined cancellation-over-TLS test and has a larger dependency graph. Neither candidate currently wins; both remain NOT VALIDATED for INFINYX.
+
+### 6.6 Exact candidate API shape and PostgreSQL observer permissions — source/docs cross-check
+
+This section narrows the proposed test harness to the public API shapes documented for the pinned candidates. It does not execute the harness or select a driver.
+
+**Postgres.js v4.2.0 — reserved physical connection**
+
+The upstream documentation describes `await sql.reserve()` as obtaining a client bound to one physical connection, and `reserved.release()` as returning that connection to the pool. The tagged v4.2.0 query source exposes `.signal(signal)` on a Query object. The test should therefore:
+
+1. Create a client with strict certificate verification and pool size constrained for deterministic ownership.
+2. Reserve one connection and issue `SELECT pg_backend_pid()` through that reserved client.
+3. Start the marked long-running query through the same reserved client and attach the caller's AbortSignal to that Query.
+4. Trigger abort only after the observer confirms the marked backend query is active.
+5. Await the original Query Promise to its terminal outcome before calling `reserved.release()`.
+6. Run a subsequent query through the same reserved client or pool and verify that the connection is healthy and not carrying a prior caller's work.
+
+The harness must not infer that the cancellation operation itself settled the SQL query. The original Query Promise is the settlement authority. Any cancellation dispatch result is supporting evidence only.
+
+**PostgreJS v3.17.1 — explicitly acquired Pool connection**
+
+The official API documents `new Pool(config)`, `pool.acquire()`, and `pool.release(connection)`; the connection API documents `connection.query(sql, { signal })`. The test should therefore:
+
+1. Create a Pool with strict TLS verification and deterministic capacity.
+2. Acquire one connection and issue `SELECT pg_backend_pid()` on that connection.
+3. Start the marked long-running query on the same connection with the AbortSignal in QueryOptions.
+4. Trigger abort only after the observer confirms the marked backend query is active.
+5. Await the original `connection.query()` Promise to settle, inspect its abort reason and database-error cause where present, and only then return the connection with `pool.release(connection)` or the documented equivalent `connection.close()`.
+6. Acquire again and prove connection reuse is safe; separately prove an unhealthy connection is discarded rather than returned as reusable.
+
+The explicit acquire/release API gives the test a clear ownership boundary. It does not remove the need to test cancellation races, transaction cleanup, and concurrent callers.
+
+**PostgreSQL 16 observer permissions**
+
+The PostgreSQL 16 monitoring documentation states that ordinary roles can see detailed activity for sessions belonging to their own role membership; superusers and members of `pg_read_all_stats` can see details for all sessions. The fixture should use the same dedicated test role for the target connection and observer connection, then verify that the observer can read the target's `pid`, `state`, `query`, and application marker without granting broad monitoring privileges. Do not make the CI test role a superuser merely to simplify observation.
+
+The observer must use a separate connection and issue each poll outside a long-lived transaction so it does not reuse a stale statistics snapshot. The test should confirm that the target backend is active with the expected marker before abort, then observe the target statement leave the active state and independently await the original query's terminal result. SQLSTATE `57014` is expected only when the server actually processes the cancellation; if the query wins the completion race, the test must record that race rather than falsely count it as a cancellation pass.
+
+**TLS evidence boundary**
+
+A successful query over TLS on the primary connection does not by itself prove the short-lived CancelRequest connection also negotiated TLS. For Postgres.js, upstream v4.2.0 tests inspect SSLRequest negotiation on both sockets but use `ssl: 'require'`, not strict certificate verification. For PostgreJS, upstream cancellation tests and TLS negotiation tests are separate. The INFINYX fixture must therefore retain independent evidence for the primary and cancellation socket paths and must reject any plaintext fallback. Where the ephemeral cancellation socket cannot be directly inspected through server-side statistics, use a controlled protocol-observing proxy/fixture and document precisely what it proves.
+
+**Readiness update:** the API call shapes and same-role `pg_stat_activity` observer approach are now grounded in upstream documentation. The TLS fixture, live cancellation, cancellation-socket instrumentation, completion race, transaction cleanup, Pool reuse, and CI execution remain NOT RUN / NOT VALIDATED. No source code, dependency manifest, lockfile, workflow, application runtime setting, or production adapter has been changed by this section.
 
 ### 6.4 Minimum CI extension proposal — design only, not authorized
 
