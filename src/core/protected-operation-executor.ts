@@ -32,6 +32,7 @@ interface AuditFailure {
 
 interface ActiveInvocation {
   readonly operationId: string;
+  readonly operationDefinitionId: string;
   readonly controller: AbortController;
   readonly settled: Promise<void>;
   readonly cancellationCauses: PolicyCancellationCause[];
@@ -389,7 +390,6 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
 
     const operationController = new AbortController();
     const cancellationCauses: PolicyCancellationCause[] = [];
-    let activeOperationId: string | undefined;
     let activeInvocation: ActiveInvocation | undefined;
     let resolveActiveSettled: (() => void) | undefined;
     let callerAbortListener: (() => void) | undefined;
@@ -453,11 +453,10 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       if (this.closing || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
 
       const operationId = randomUUID();
-      activeOperationId = operationId;
       let resolveSettled!: () => void;
       const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
       resolveActiveSettled = resolveSettled;
-      const invocation: ActiveInvocation & { readonly operationDefinitionId: string } = {
+      const invocation: ActiveInvocation = {
         operationId,
         operationDefinitionId: registration.id,
         controller: operationController,
