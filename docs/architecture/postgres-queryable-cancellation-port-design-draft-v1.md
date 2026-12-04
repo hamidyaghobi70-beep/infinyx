@@ -5,7 +5,7 @@
 > Design only. No source, tests, dependencies, lockfiles, runtime configuration, or CI workflows were changed.
 
 - Document ID: `ARC-PG-QUERY-SIGNAL-001`
-- Version: 1.1
+- Version: 1.2
 - Status: `INTERFACE DESIGN — IMPLEMENTATION NOT AUTHORIZED`
 - Repository branch: `implementation/eng-002-audit-identity-capabilities`
 - Inspected branch HEAD: `e326f61ba41b86677bd5a64138958852df2ef53`
@@ -33,6 +33,22 @@ The following files were inspected on the branch named above:
 | `tsconfig.json` | `8a92cefbb4fc78d7c6508a6c3d13f594c9127e14` | Strict TypeScript; `exactOptionalPropertyTypes: true`; tests excluded from production tsconfig. |
 
 The repository evidence identifies the shared port, its two consumers, the injected pool boundary, and current test doubles. This is not a complete repository-wide call-site inventory and no compiler run was performed for a proposed signature.
+
+## 2.1 Query-port call-site inventory (inspected subset)
+
+A targeted inspection of the production composition, adapter, activation, API, and relevant tests identified:
+
+| Location | Use | Signal impact |
+| --- | --- | --- |
+| `src/api/postgres-identity-authorization.ts` — `PostgresHostPrincipalDirectory` | One identity lookup call | The only current production call that should receive the request signal. |
+| `src/api/postgres-identity-authorization.ts` — `PostgresDiagnosticsAuthorizer` | One diagnostics grant call | Remains two-argument; no request signal added. |
+| `src/api/postgres-server-composition.ts` | `PostgresApplicationPool extends PostgresQueryable` | Injected pool must support the new optional argument for the identity path. |
+| `src/api/postgres-activation.ts` | Pool factory returns `PostgresApplicationPool` | No direct query call; factory contract inherits the port. |
+| `test/api/postgres-identity-authorization.test.ts` | Query mocks for both adapters | Existing mocks are typed through casts in several cases; these casts must not be treated as compatibility proof. |
+| `test/api/postgres-server-composition.test.ts` | One injected pool mock used by both paths | Existing mock function declares fewer parameters; add a compile-time compatibility assertion without changing runtime behavior. |
+| `test/api/postgres-activation.test.ts` | Pool factory test doubles | No direct query invocation found in the inspected test. |
+
+This is a targeted inventory of the PostgreSQL identity/diagnostics path, not a proof that no other structural query-like interfaces or database calls exist elsewhere in the repository. A repository-wide search remains an acceptance gate. No compiler or test command was run during this documentation-only step.
 
 ## 3. Candidate interface
 
@@ -140,8 +156,8 @@ Future server wiring requires separate evidence for default-off startup, explici
 ## 9. Acceptance gates
 
 Before implementation:
-- complete the repository-wide inventory of every query-port implementation and call site;
-- add a compile-time compatibility proof for two-argument implementations under the actual project compiler settings;
+- complete the repository-wide inventory beyond the targeted identity/diagnostics path recorded above;
+- add a compile-time compatibility proof for two-argument implementations under the actual project compiler settings (strict mode and exactOptionalPropertyTypes are enabled; production tsconfig excludes tests);
 - review whether the shared port remains the narrowest safe abstraction;
 - verify exact Postgres.js v4.2.0 public types and behavior;
 - obtain separate authorization for pipeline matrix execution and any source/test/CI work;
