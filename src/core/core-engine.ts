@@ -80,6 +80,7 @@ export class CoreEngine {
   private cleanupOwnerForShutdown = false;
   private stopPromise: Promise<void> | undefined;
   private shutdownRequested = false;
+  private allowLateCleanupAfterDeadline = false;
   private readonly drainDeadlineMs: number;
   private readonly deadlineSource: "default" | "explicit";
   private lastShutdownCause: unknown;
@@ -334,7 +335,11 @@ export class CoreEngine {
     }
   }
 
-  stop(options: { readonly deadlineAtMonotonic?: number } = {}): Promise<void> {
+  stop(options: {
+    readonly deadlineAtMonotonic?: number;
+    /** Internal host signal: permit safe cleanup after a startup hook settles late. */
+    readonly allowCleanupAfterDeadline?: boolean;
+  } = {}): Promise<void> {
     const cleanupContext = this.cleanupContext.getStore();
     if (cleanupContext?.engine === this && cleanupContext.active) {
       return Promise.reject(new CoreError(
@@ -384,6 +389,9 @@ export class CoreEngine {
         "INVALID_LIFECYCLE_TRANSITION",
         'Cannot observe Core Engine shutdown while it is "' + this.lifecycle + '".'
       ));
+    }
+    if (options.allowCleanupAfterDeadline) {
+      this.allowLateCleanupAfterDeadline = true;
     }
     return this.installStopPromise(() => {
       // The cancellation and required-work shutdown were already initiated at
@@ -559,9 +567,19 @@ export class CoreEngine {
         }
         throw this.primaryRecoveryError(blockers);
       }
-      // The deadline bounds how long Core waits. If every required operation
-      // has in fact settled, cleanup remains safe even when a late startup hook
-      // made this observation occur after the deadline.
+      if (performance.now() >= deadline && !this.allowLateCleanupAfterDeadline) {
+        this.drainPending = true;
+        const blockers = this.collectObservedDrainBlockers();
+        if (blockers.length === 0) {
+          blockers.push(new CoreError(
+            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
+            "The monotonic drain deadline expired before the cleanup eligibility check."
+          ));
+        }
+        throw this.primaryRecoveryError(blockers);
+      }
+      // A late startup hook may settle after the hard deadline. In that case
+      // cleanup is permitted only after this required-work drain has settled.
       this.drainCompleted = true;
       this.drainPending = false;
     }

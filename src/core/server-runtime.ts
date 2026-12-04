@@ -163,7 +163,10 @@ class ShutdownController {
     try {
       // The original absolute deadline is preserved. Core may clean up after
       // it only when its required-operation drain has actually settled.
-      await this.options.core.stop({ deadlineAtMonotonic: this.shutdownDeadlineAt! });
+      await this.options.core.stop({
+        deadlineAtMonotonic: this.shutdownDeadlineAt!,
+        allowCleanupAfterDeadline: true
+      });
     } catch (error) {
       this.finalExitCode = 1;
       this.options.logger.error({ err: error }, "Late Core Engine cleanup failed");
