@@ -21,7 +21,7 @@ async function startTlsObservingProxy() {
   const connections = [];
   const errors = [];
   const server = net.createServer(client => {
-    const entry = { id: connections.length + 1, sslRequest: false };
+    const entry = { id: connections.length + 1, sslRequest: false, sslResponse: false };
     connections.push(entry);
     const upstream = net.connect({ host: "127.0.0.1", port: 55432 });
     let buffered = Buffer.alloc(0);
@@ -37,8 +37,17 @@ async function startTlsObservingProxy() {
       upstream.write(buffered);
       client.pipe(upstream); upstream.pipe(client);
     };
+    const inspectServerPrelude = chunk => {
+      if (entry.sslResponse) return;
+      entry.sslResponse = chunk.length > 0 && chunk[0] === 0x53;
+      if (!entry.sslResponse) {
+        errors.push("connection " + entry.id + " did not receive PostgreSQL TLS acceptance byte S");
+        client.destroy(); upstream.destroy();
+      }
+    };
     client.on("data", inspectPrelude);
     client.on("error", () => {});
+    upstream.on("data", inspectServerPrelude);
     upstream.on("error", error => { errors.push("upstream connection " + entry.id + " failed: " + error.code); client.destroy(); });
     client.on("close", () => upstream.destroy());
     upstream.on("close", () => client.destroy());
@@ -54,8 +63,10 @@ async function waitForProxyTls(proxy, expectedCount, label, timeoutMs = 5000) {
   while (Date.now() < deadline && proxy.connections.length < expectedCount) await delay(20);
   assert.equal(proxy.errors.length, 0, label + ": " + proxy.errors.join("; "));
   assert.ok(proxy.connections.length >= expectedCount, label + ": expected a new CancelRequest socket");
-  assert.ok(proxy.connections.slice(0, expectedCount).every(connection => connection.sslRequest), label + ": a socket did not begin with SSLRequest");
-  recordStage3(label + ": distinct socket began with PostgreSQL SSLRequest");
+  const observed = proxy.connections.slice(0, expectedCount);
+  assert.ok(observed.every(connection => connection.sslRequest), label + ": a socket did not begin with SSLRequest");
+  assert.ok(observed.every(connection => connection.sslResponse), label + ": PostgreSQL did not accept TLS on every observed socket");
+  recordStage3(label + ": new socket sent SSLRequest and PostgreSQL accepted TLS with response S");
 }
 
 const evidenceDir = ".stage2-cancellation-evidence";
@@ -321,7 +332,8 @@ async function main() {
     assert.equal(proxy.errors.length, 0, proxy.errors.join("; "));
     assert.ok(proxy.connections.length >= 10, "expected primary and cancellation sockets for both candidates");
     assert.ok(proxy.connections.every(connection => connection.sslRequest), "every candidate socket must begin with SSLRequest");
-    recordStage3("all observed primary and CancelRequest sockets began with SSLRequest; successful 57014 settlements prove TLS handshakes and cancellation completed through the strict-verification endpoint");
+    assert.ok(proxy.connections.every(connection => connection.sslResponse), "PostgreSQL must accept TLS on every candidate socket");
+    recordStage3("all observed primary and cancellation-triggered sockets sent SSLRequest, received PostgreSQL TLS acceptance S, and completed cancellation with SQLSTATE 57014 through the hostssl-only endpoint using strict CA verification");
     record("Stage 2 candidate cancellation checks completed");
   } finally { await proxy.close(); }
 }
