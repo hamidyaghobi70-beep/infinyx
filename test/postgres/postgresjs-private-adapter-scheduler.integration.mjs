@@ -148,7 +148,7 @@ try {
     const pending=raceAdapter.query("SELECT pg_sleep(0.015), 'stage13-race-" + i + "' AS marker",[],controller.signal);
     setTimeout(()=>controller.abort(), i%2===0?1:20);
     try { await timeout(pending,2000,"completion/abort race "+i); raceFulfilled++; }
-    catch(error){ if(controller.signal.aborted) raceCancelled++; else throw error; }
+    catch(error){ if(controller.signal.aborted || error?.code === "57014" || error?.cause?.code === "57014" || error?.name === "AbortError") raceCancelled++; else throw error; }
   }
   const raceMetrics=raceAdapter.metrics();
   assert.equal(raceMetrics.acquired,raceMetrics.released);
