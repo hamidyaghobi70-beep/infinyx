@@ -171,6 +171,12 @@ assert_rejected "plaintext connection rejected by hostnossl policy" \
   "$(connection_string "localhost" "" disable)"
 
 unset PGPASSWORD
+
+# Stage 11 uses the repository's real identity schema through the same strict-TLS fixture.
+psql "host=127.0.0.1 port=55432 dbname=infinyx_tls_test user=infinyx_tls_test sslmode=verify-full sslrootcert=$mount_dir/ca.crt connect_timeout=5" \
+  --no-psqlrc --quiet --set ON_ERROR_STOP=1 --file "$GITHUB_WORKSPACE/migrations/0001_identity_authorization.sql"
+record_pass "repository identity schema migration applied over strict CA-verified TLS"
+
 echo "RESULT: all Stage 1 strict TLS fixture checks passed" | tee -a "$result_file" | tee -a "$GITHUB_STEP_SUMMARY"
 
 # Stage 2 runs while the TLS fixture and its public CA certificate still exist.
@@ -205,7 +211,11 @@ node test/postgres/postgresjs-reserved-lease-stress.integration.mjs || stage9_st
 stage10_status=0
 node test/postgres/postgresjs-request-lifecycle.integration.mjs || stage10_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status" >&2
+# Stage 11 exercises the actual INFINYX HostPrincipalDirectory and HTTP disconnect path.
+stage11_status=0
+node test/postgres/postgresjs-host-directory-adapter.integration.mjs || stage11_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 || "$stage11_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status; Stage 11 exit=$stage11_status" >&2
   exit 1
 fi
