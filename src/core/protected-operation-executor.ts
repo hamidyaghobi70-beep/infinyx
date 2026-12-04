@@ -141,6 +141,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
         this.publishLifecycleEvent("protected-operation.cancellation", {
           operationId: invocation.operationId, code: "RUNTIME_SHUTDOWN"
         });
+        void this.appendAuditEvent(invocation, "protected-operation.cancellation", "cancellation").catch(() => undefined);
       }
       if (!invocation.controller.signal.aborted) {
         invocation.controller.abort(Object.freeze({ code: "RUNTIME_SHUTDOWN" }));
