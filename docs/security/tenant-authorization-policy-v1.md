@@ -1,0 +1,65 @@
+# INFINYX Tenant Authorization Policy V1.0
+
+- Status: IMPLEMENTED IN ISOLATED DRAFT BRANCH / NOT MERGE-APPROVED
+- PR: #143
+- Scope: operation-level authorization inside an already authorized tenant transaction
+
+## Contract
+
+Authentication establishes a trusted internal principal. Tenant transaction setup proves active membership and binds the tenant context. Authorization then evaluates a specific permission for a specific resource tenant. These are separate checks.
+
+The client-selected tenant identifier is only a selector. It is not proof of membership, and it cannot override the tenant bound to the transaction.
+
+## Permission vocabulary
+
+The initial permission contract is explicit and closed:
+
+- Tenant: `tenant.read`, `tenant.settings.manage`
+- Membership: `tenant.members.read`, `tenant.members.manage`
+- Customer: `customer.read`, `customer.create`, `customer.update`, `customer.delete`
+- Product: `product.read`, `product.create`, `product.update`, `product.delete`
+- Order: `order.read`, `order.create`, `order.update`, `order.cancel`
+- Marketing: `marketing.read`, `marketing.manage`
+- Commission: `commission.read`, `commission.manage`
+- Reporting: `report.read`
+- Security: `security.audit.read`
+- Integrations: `integration.manage`
+
+Unknown permission strings are denied. There are no wildcard grants.
+
+## Initial role matrix
+
+| Role | Scope |
+|---|---|
+| owner | All declared permissions, including security audit access |
+| admin | All declared permissions except security audit access |
+| manager | Operational customer, product, order, marketing, commission-read and reporting permissions; no membership or tenant administration |
+| editor | Customer/product editing, order create/update, marketing management and read access; no tenant administration or order cancellation |
+| viewer | Read-only tenant, membership, customer, product, order, marketing, commission and report access |
+
+This matrix is an initial conservative policy, not a substitute for resource-specific business rules. In particular, owner governance, financial approvals, refunds, payout execution, support access and step-up authentication require separate policy design before those operations are exposed.
+
+## Runtime API
+
+- `evaluateTenantPermission(role, permission)` is a pure, default-deny role policy.
+- `authorizeTenantPermission(transaction, principal, permission, resourceTenantId)` resolves the active membership inside the transaction and returns a structured allow/deny decision.
+- `requireTenantPermission(...)` is the throwing guard for domain services.
+- The guard rejects unknown permissions, missing/inactive membership, role gaps and resource-tenant mismatch.
+- The transaction itself is created by the existing tenant transaction boundary; callers cannot manufacture a trusted transaction context.
+
+## Tests added
+
+- Role matrix checks for owner, admin, manager, editor and viewer.
+- Default-deny behavior for unknown permissions.
+- Active manager allowed for a declared order action.
+- Manager denied membership administration.
+- Owner still denied when the resource tenant differs from the transaction tenant.
+- Missing membership denied before protected work executes.
+
+## Integration boundary and remaining gates
+
+This policy module is added to the isolated PR #143 branch. It is not yet wired into the live Express API or current Core domain routes because the baseline has no protected business routes to guard. Each future domain service/route must call the permission guard before performing its operation, and sensitive operations need narrower action-specific rules and audit recording.
+
+The initial role matrix needs Founder/domain-owner review before it becomes a product-wide authorization contract. The exact integrated commit must pass CI and a security review. No live identity provider, production secrets, staging database, public endpoint or deployment is configured or authorized here.
+
+**Release/security status: NOT APPROVED.**
