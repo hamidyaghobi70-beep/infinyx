@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { AuditPersistenceError } from "./audit-persistence.js";
+import type { AuditEventType, AuditPersistenceErrorCode, AuditPersistencePort } from "./audit-persistence.js";
 import type {
   PolicyEngine,
   PolicyEvaluationOptions,
@@ -21,11 +23,20 @@ interface InternalHandle extends ProtectedOperationHandle {
   readonly [handleBrand]: true;
 }
 
+interface AuditFailure {
+  readonly eventId: string;
+  readonly phase: "intent" | "cancellation" | "outcome";
+  readonly auditState: "failed" | "unknown";
+  readonly failureCode: AuditPersistenceErrorCode;
+}
+
 interface ActiveInvocation {
   readonly operationId: string;
   readonly controller: AbortController;
   readonly settled: Promise<void>;
   readonly cancellationCauses: PolicyCancellationCause[];
+  readonly auditFailures: AuditFailure[];
+  auditTail: Promise<void>;
 }
 
 interface ActiveChildActivity {
@@ -114,7 +125,8 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   constructor(
     private readonly policy: PolicyEngine,
     private readonly isCoreReady: () => boolean,
-    private readonly events?: EventBusPort
+    private readonly events?: EventBusPort,
+    private readonly auditPersistence?: AuditPersistencePort
   ) {}
 
   get activeInvocationCount(): number { return this.activeInvocations.size; }
@@ -171,6 +183,71 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   private publishLifecycleEvent(type: string, payload: Readonly<Record<string, string>>): void {
     if (!this.events) return;
     void this.events.publish(type, Object.freeze({ ...payload })).catch(() => undefined);
+  }
+
+  private appendAuditEvent(
+    invocation: ActiveInvocation,
+    eventType: AuditEventType,
+    phase: AuditFailure["phase"]
+  ): Promise<void> {
+    if (!this.auditPersistence) return Promise.resolve();
+    const eventId = randomUUID();
+    const append = invocation.auditTail.catch(() => undefined).then(async () => {
+      try {
+        const receipt = await this.auditPersistence!.append({
+          eventId,
+          schemaVersion: 1,
+          eventType,
+          operationId: invocation.operationId,
+          operationDefinitionId: invocation.operationDefinitionId,
+          occurredAt: new Date().toISOString(),
+          payload: {}
+        });
+        if (receipt.eventId !== eventId ||
+          (receipt.status !== "committed" && receipt.status !== "already_committed")) {
+          throw new AuditPersistenceError(
+            "AUDIT_COMMIT_UNKNOWN",
+            "Audit append returned an invalid commit receipt.",
+            eventId
+          );
+        }
+      } catch (error) {
+        const auditError = error instanceof AuditPersistenceError
+          ? error
+          : new AuditPersistenceError(
+              "AUDIT_STORAGE_UNAVAILABLE",
+              "Audit persistence could not confirm the lifecycle event.",
+              eventId,
+              { cause: error }
+            );
+        invocation.auditFailures.push({
+          eventId,
+          phase,
+          auditState: auditError.code === "AUDIT_COMMIT_UNKNOWN" ? "unknown" : "failed",
+          failureCode: auditError.code
+        });
+        throw auditError;
+      }
+    });
+    invocation.auditTail = append;
+    return append;
+  }
+
+  private unresolvedAuditResult<TOutput>(
+    invocation: ActiveInvocation,
+    handlerOutcome?: "succeeded" | "failed"
+  ): ProtectedOperationResult<TOutput> | undefined {
+    const failure = invocation.auditFailures[0];
+    if (!failure) return undefined;
+    return {
+      status: "audit_unresolved",
+      operationId: invocation.operationId,
+      eventId: failure.eventId,
+      phase: failure.phase,
+      auditState: failure.auditState,
+      failureCode: failure.failureCode,
+      ...(handlerOutcome === undefined ? {} : { handlerOutcome })
+    };
   }
 
   private cancellationReason(signal: AbortSignal, fallback: PolicyStopReason): PolicyStopReason {
@@ -313,14 +390,17 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     const operationController = new AbortController();
     const cancellationCauses: PolicyCancellationCause[] = [];
     let activeOperationId: string | undefined;
+    let activeInvocation: ActiveInvocation | undefined;
+    let resolveActiveSettled: (() => void) | undefined;
     let callerAbortListener: (() => void) | undefined;
     let parentAbortListener: (() => void) | undefined;
     if (callerSignal) {
       callerAbortListener = () => {
-        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED") && activeOperationId) {
+        if (this.recordCancellation(cancellationCauses, "CALLER_CANCELLED") && activeInvocation) {
           this.publishLifecycleEvent("protected-operation.cancellation", {
-            operationId: activeOperationId, code: "CALLER_CANCELLED"
+            operationId: activeInvocation.operationId, code: "CALLER_CANCELLED"
           });
+          void this.appendAuditEvent(activeInvocation, "protected-operation.cancellation", "cancellation").catch(() => undefined);
         }
         if (!operationController.signal.aborted) {
           operationController.abort(Object.freeze({ code: "CALLER_CANCELLED" }));
@@ -331,10 +411,11 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     }
     if (parentSignal) {
       parentAbortListener = () => {
-        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED") && activeOperationId) {
+        if (this.recordCancellation(cancellationCauses, "PARENT_CANCELLED") && activeInvocation) {
           this.publishLifecycleEvent("protected-operation.cancellation", {
-            operationId: activeOperationId, code: "PARENT_CANCELLED"
+            operationId: activeInvocation.operationId, code: "PARENT_CANCELLED"
           });
+          void this.appendAuditEvent(activeInvocation, "protected-operation.cancellation", "cancellation").catch(() => undefined);
         }
         if (!operationController.signal.aborted) {
           operationController.abort(Object.freeze({ code: "PARENT_CANCELLED" }));
@@ -375,16 +456,40 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       activeOperationId = operationId;
       let resolveSettled!: () => void;
       const settled = new Promise<void>((resolve) => { resolveSettled = resolve; });
-      const invocation: ActiveInvocation = { operationId, controller: operationController, settled, cancellationCauses };
+      resolveActiveSettled = resolveSettled;
+      const invocation: ActiveInvocation & { readonly operationDefinitionId: string } = {
+        operationId,
+        operationDefinitionId: registration.id,
+        controller: operationController,
+        settled,
+        cancellationCauses,
+        auditFailures: [],
+        auditTail: Promise.resolve()
+      };
+      activeInvocation = invocation;
       this.activeInvocations.set(operationId, invocation);
+
+      try {
+        await this.appendAuditEvent(invocation, "protected-operation.intent", "intent");
+      } catch {
+        await invocation.auditTail.catch(() => undefined);
+        return this.unresolvedAuditResult<TOutput>(invocation)!;
+      }
       this.publishLifecycleEvent("protected-operation.intent", {
         operationId, operationDefinitionId: registration.id, lifecycleState: "ADMITTED"
       });
 
-      let handlerPromise: Promise<TOutput>;
+      if (operationController.signal.aborted || this.closing || !this.isCoreReady()) {
+        await invocation.auditTail.catch(() => undefined);
+        return this.unresolvedAuditResult<TOutput>(invocation) ??
+          this.denied("Protected operation was cancelled before handler admission.");
+      }
+
+      let handlerOutcome: "succeeded" | "failed";
+      let handlerResult: ProtectedOperationResult<TOutput>;
       try {
-        // Registration precedes invocation in the same synchronous turn.
-        handlerPromise = Promise.resolve(registration.handler(input, Object.freeze({
+        // Handler admission follows the confirmed durable intent receipt.
+        const value = await Promise.resolve(registration.handler(input, Object.freeze({
           operationId,
           operationDefinitionId: registration.id,
           signal: operationController.signal,
@@ -392,27 +497,36 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
           runChildActivity: <T>(activity: (signal: AbortSignal) => T | Promise<T>) =>
             this.runChildActivity(operationId, operationController.signal, activity)
         })));
-      } catch (error) {
-        handlerPromise = Promise.reject(error);
-      }
-      try {
-        const value = await handlerPromise;
-        this.publishLifecycleEvent("protected-operation.outcome", {
-          operationId, operationDefinitionId: registration.id, lifecycleState: "SETTLED_SUCCEEDED"
-        });
-        return { status: "executed", value };
+        handlerOutcome = "succeeded";
+        handlerResult = { status: "executed", value };
       } catch {
-        this.publishLifecycleEvent("protected-operation.outcome", {
-          operationId, operationDefinitionId: registration.id, lifecycleState: "SETTLED_FAILED"
-        });
-        return { status: "failed", reason: "Protected operation handler failed." };
-      } finally {
-        this.activeInvocations.delete(operationId);
-        resolveSettled();
+        handlerOutcome = "failed";
+        handlerResult = { status: "failed", reason: "Protected operation handler failed." };
       }
+
+      try {
+        await this.appendAuditEvent(invocation, "protected-operation.outcome", "outcome");
+      } catch {
+        // The handler may already have performed a side effect. Never replay it.
+      }
+      await invocation.auditTail.catch(() => undefined);
+      const unresolved = this.unresolvedAuditResult<TOutput>(invocation, handlerOutcome);
+      if (unresolved) return unresolved;
+
+      this.publishLifecycleEvent("protected-operation.outcome", {
+        operationId,
+        operationDefinitionId: registration.id,
+        lifecycleState: handlerOutcome === "succeeded" ? "SETTLED_SUCCEEDED" : "SETTLED_FAILED"
+      });
+      return handlerResult;
     } catch {
       return { status: "failed", reason: "Protected operation execution failed." };
     } finally {
+      if (activeInvocation) {
+        await activeInvocation.auditTail.catch(() => undefined);
+        this.activeInvocations.delete(activeInvocation.operationId);
+        resolveActiveSettled?.();
+      }
       if (callerSignal && callerAbortListener) callerSignal.removeEventListener("abort", callerAbortListener);
       if (parentSignal && parentAbortListener) parentSignal.removeEventListener("abort", parentAbortListener);
     }
