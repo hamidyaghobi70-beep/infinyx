@@ -26,15 +26,25 @@ PostgreSQL 16 documents `pg_cancel_backend(pid)`, which sends a cancellation sig
 
 This establishes a server-side cancellation capability, not a complete application design. A PID-only cancellation design would need careful handling of permissions, target-session identity, and races. It is **not selected** by this draft.
 
-### 2.2 node-postgres driver status
+### 2.2 node-postgres driver status — exact 8.16.3 source inspected
 
-The CI currently installs `pg@8.16.3` ephemerally. The package metadata confirms this is the pure-JavaScript-capable node-postgres package, with optional native bindings. The public material reviewed so far does not establish a stable, documented AbortSignal contract for `PoolClient.query()` in this exact version.
+The CI currently installs `pg@8.16.3` ephemerally. The exact published package metadata identifies the package and its dependency set.
 
-Historical node-postgres maintainer discussion explains why cancellation of a running query requires an out-of-band cancellation connection: the backend does not process ordinary messages on the query's busy connection while executing that query. Historical examples and API descriptions are not sufficient evidence for the exact `8.16.3` API contract.
+The exact published `lib/client.js` contains an instance method with the effective signature `Client#cancel(client, query)`. Its implementation:
+- checks whether the supplied query object is the target client's active query;
+- opens a separate connection using the cancel-client instance's connection settings;
+- sends a PostgreSQL CancelRequest using the target client's `processID` and `secretKey`;
+- removes the query from the target client's queue if it has not started yet.
 
-**Unverified:** exact exported cancellation API and behavior in the installed `pg@8.16.3` JavaScript implementation; whether the implementation safely handles a query that completes concurrently with cancellation; and how its cancellation lifecycle interacts with a checked-out `PoolClient`.
+The target `Client` receives `processID` and `secretKey` from PostgreSQL BackendKeyData. The exact published `lib/connection.js` serializes and writes the CancelRequest message.
 
-Do not infer that a newer release's behavior or a historical API example applies to `8.16.3`.
+**Important API qualification:** this method is present in the shipped JavaScript source, but it is not described in the current node-postgres public Client API documentation located during this review. It is a low-level method with a non-obvious two-object/query signature, not an AbortSignal-aware `PoolClient.query()` API. The promise form of `client.query()` returns a Promise rather than exposing the internal Query object needed by `cancel(client, query)`; the callback/query-object path therefore needs separate investigation. Do not treat this method as a stable supported public API without maintainer documentation or a pinned-version integration contract.
+
+The implementation has no Promise/callback result indicating that the server canceled the target query. PostgreSQL's protocol intentionally provides no direct response to a CancelRequest. The original query must still be awaited, and a cancellation request may have no effect if it arrives after the query has completed.
+
+**Still unverified:** behavior of this low-level method when called with a real pooled client/query object in the project's exact Node/runtime configuration; cancellation-connection error handling and lifecycle; race behavior; and safe pool reuse after cancellation. No project integration test currently proves these properties.
+
+Do not infer that a newer release's behavior or an undocumented low-level method is a supported AbortSignal contract.
 
 ## 3. Design principles
 
@@ -54,17 +64,22 @@ The candidate is to use the driver's own out-of-band query-cancellation facility
 
 Before implementation, inspect the exact package source shipped by `pg@8.16.3` and establish:
 
-- the supported public API, not a private field or undocumented internal helper;
-- whether cancellation uses the PostgreSQL CancelRequest protocol and the driver's backend key data;
-- whether cancellation opens a separate short-lived connection and how it authenticates;
+- whether maintainers document `Client#cancel(client, query)` as supported for this exact version, or whether a maintained public alternative exists;
+- whether the internal Query object can be obtained safely while preserving the promise-based adapter contract;
+- whether cancellation uses the PostgreSQL CancelRequest protocol and the target client's PID plus secret key;
+- whether the cancellation connection is closed by the server as expected and how client-side socket errors are handled;
 - whether cancellation can be issued only for the query currently associated with the checked-out client;
-- how a race between query completion and cancellation is reported;
-- whether the original query promise/callback settles exactly once;
-- whether the connection remains safe to return to the pool after a cancellation response.
+- how a race between query completion and cancellation is represented (the protocol gives no direct acknowledgement);
+- whether the original query promise/callback settles exactly once with the expected SQLSTATE;
+- whether the connection remains safe to return to the pool after cancellation.
 
 If no supported API can be established, stop and compare a narrowly scoped adapter around the PostgreSQL CancelRequest protocol with the permissioned `pg_cancel_backend` alternative. Do not implement either alternative until its security and race behavior are independently reviewed.
 
-### 4.1 Why PID-only SQL cancellation is not the default
+### 4.1 Driver method is a candidate, not yet an approved integration
+
+The source-level `Client#cancel(client, query)` is closer to the desired protocol behavior than a PID-only SQL command because it uses the target client's backend PID plus secret key and opens the separate CancelRequest connection. However, the method is not documented in the current public Client API reference, has no cancellation acknowledgement, and requires the actual Query object. It must not be used in production until its callback/promise integration, cancellation connection lifecycle, and pool behavior are verified for the pinned package version.
+
+### 4.2 Why PID-only SQL cancellation is not the default
 
 Calling `pg_cancel_backend(pid)` from a second connection is server-supported, but it introduces additional requirements: the application role needs the relevant signaling permission; the target PID must be tied to the exact active operation; and cancellation must not race with release/reuse of that backend. Granting `pg_signal_backend` expands the database role's authority and needs explicit least-privilege review.
 
@@ -77,8 +92,8 @@ The following is a behavioral outline, not implementation instructions or an app
 1. Acquire one dedicated checked-out client for the identity lookup.
 2. Associate the request's AbortSignal with that one in-flight query operation.
 3. If already aborted, do not submit the query.
-4. If the signal aborts while the query is active, invoke only the verified driver cancellation facility for that query.
-5. Await settlement of both the query and cancellation attempt according to the verified driver contract.
+4. If the signal aborts while the query is active, invoke only the verified cancellation facility for that exact query.
+5. Await settlement of the original query. The CancelRequest sender cannot confirm success directly; cancellation is best-effort and must be inferred from the original query's result/error and controlled database-side test evidence.
 6. Treat SQLSTATE `57014` as caller cancellation only when the caller's signal is actually aborted; otherwise retain normal operational-error handling.
 7. Ensure the client is either known-safe for pool reuse or is discarded using a documented driver-supported path.
 8. Remove listeners and release resources exactly once.
@@ -109,7 +124,7 @@ Tests must use a controlled long-running test query and observable database-side
 
 ## 7. Error mapping and governance
 
-- Caller disconnect/cancellation: do not send a response to a disconnected caller; do not return a late identity result.
+- Caller disconnect/cancellation: do not send a response to a disconnected caller; do not return a late identity result. A CancelRequest is best-effort; do not claim server-side cancellation merely because the request was dispatched.
 - Explicitly unmapped identity: retain 403 behavior.
 - Resolver/database operational failure: retain 503 behavior.
 - Invalid/missing authentication: retain 401 behavior.
@@ -119,10 +134,10 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 
 ## 8. Open questions / blockers
 
-- Exact public cancellation API in `pg@8.16.3` is not yet verified.
-- Whether that API supports the exact checked-out client/query lifecycle safely is not yet verified.
-- Required network/TLS behavior for any out-of-band cancellation connection is not yet verified.
-- Cancellation failure and pool-client disposal semantics are not yet verified.
+- Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but its status as a supported public API is not established by the current API docs.
+- The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not yet established.
+- Cancellation-connection error handling and lifecycle in the exact project runtime are not yet verified.
+- PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
 
