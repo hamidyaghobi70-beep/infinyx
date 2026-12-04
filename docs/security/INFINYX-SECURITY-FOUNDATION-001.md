@@ -189,3 +189,12 @@ Not yet ported or proven:
 - Security audit bridge between PostgreSQL and the existing SQLite operational audit store.
 
 The source added so far is not mounted into the live API. It does not activate authentication or tenant-scoped business routes. The current server remains unchanged and loopback-only.
+
+
+### PostgreSQL schema-port update
+
+- Historical migrations 001–005 have been selectively copied into this branch: tenant base schema, membership lifecycle/audit, tenant invitations/outbox, internal users/external identities, and internal-user membership mapping.
+- Static migration-contract tests now check the presence of the tenant context/RLS declarations, membership lifecycle constraints, invitation storage boundaries and immutable external identity schema.
+- These migration files are not yet executable from the current root package: the PostgreSQL driver and migration runner are not installed in the current package manifest/lockfile.
+- No migration has been run against any database. No PostgreSQL role, schema, RLS policy or live data has been changed.
+- Static tests do not substitute for applying migrations to PostgreSQL and testing with a non-owner, non-BYPASSRLS application role.
