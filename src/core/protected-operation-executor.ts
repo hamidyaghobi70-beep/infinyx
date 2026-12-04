@@ -195,6 +195,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
   ): Promise<void> {
     if (!this.auditPersistence) return Promise.resolve();
     const eventId = randomUUID();
+    const occurredAt = new Date().toISOString();
     const append = invocation.auditTail.catch(() => undefined).then(async () => {
       try {
         const receipt = await this.auditPersistence!.append({
@@ -203,11 +204,13 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
           eventType,
           operationId: invocation.operationId,
           operationDefinitionId: invocation.operationDefinitionId,
-          occurredAt: new Date().toISOString(),
+          occurredAt,
           payload: {}
         });
         if (receipt.eventId !== eventId ||
-          (receipt.status !== "committed" && receipt.status !== "already_committed")) {
+          (receipt.status !== "committed" && receipt.status !== "already_committed") ||
+          !Number.isSafeInteger(receipt.sequence) || receipt.sequence < 1 ||
+          !Number.isFinite(Date.parse(receipt.committedAt))) {
           throw new AuditPersistenceError(
             "AUDIT_COMMIT_UNKNOWN",
             "Audit append returned an invalid commit receipt.",
