@@ -1,28 +1,28 @@
 # F-01 — SQLite Audit Persistence Contract
 
-**Status: ARCHITECTURE DRAFT — NOT APPROVED**  
+**Status: FOUNDER-SELECTED DESIGN; ISOLATED ADAPTER IMPLEMENTED AS CANDIDATE — NOT APPROVED**  
 **Decision owner:** Founder  
 **Scope:** Private Alpha, trusted in-process handlers and policy delegates  
 **Basis:** Founder selected file-backed SQLite for F-01 on 2026-12-04.  
 **Branch:** `remediation/core-release-hold-findings`  
 **Design baseline:** `f5df9c9dc113a3c452ba8e1c4dd94a801eab9a63`
 
-This document specifies a reviewable design and acceptance plan only. It does not implement, wire, or activate an Audit store. It does not close F-01 or authorize Merge, Release, deployment, Runtime activation, or Production use.
+This document records the Founder-selected design and acceptance plan. The isolated Audit port and SQLite adapter are implemented on the remediation branch, but are not wired into Runtime and are not independently approved. This does not close F-01 or authorize Merge, Release, deployment, Runtime activation, or Production use.
 
 ## 1. Existing implementation facts
 
-The baseline contains `SQLiteVersionedMemoryStore` using Node's `node:sqlite`, synchronous SQLite transactions, `synchronous=FULL`, and exclusive locking. Its contract is a local, single-owning-process Memory adapter. It stores JSON in plaintext and is not wired into the server composition root.
+The historical design baseline contained `SQLiteVersionedMemoryStore` using Node's `node:sqlite`, synchronous SQLite transactions, `synchronous=FULL`, and exclusive locking. Its contract is a local, single-owning-process Memory adapter. It stores JSON in plaintext and is not wired into the server composition root.
 
 The existing adapter is **not** an Audit Persistence implementation:
 - it exposes Memory read/write/CAS semantics, not an append-only Audit API;
 - it does not define Audit event identity, commit receipts, retention, access, or reconciliation;
 - it must not be treated as proof that lifecycle events are durable.
 
-The current protected-operation lifecycle publication is asynchronous and best-effort; a rejected publication is swallowed. That path cannot satisfy F-01.
+The existing protected-operation lifecycle publication remains asynchronous and best-effort; a rejected publication is swallowed. The new isolated adapter does not replace or intercept that Runtime path and therefore cannot yet satisfy end-to-end F-01.
 
 ## 2. Proposed storage boundary
 
-Introduce a dedicated `AuditPersistencePort` and a SQLite implementation behind it. Keep Audit records separate from Memory records and their lifecycle/API. For the Private Alpha single-process profile, use a dedicated local SQLite file (proposed default name: `audit.sqlite`) and one owning writer connection. Do not share the existing Memory adapter's connection or assume multi-process access.
+The implemented isolated boundary consists of a dedicated `AuditPersistencePort` and a separate SQLite implementation. Keep Audit records separate from Memory records and their lifecycle/API. For the Private Alpha single-process profile, use a dedicated local SQLite file (proposed default name: `audit.sqlite`) and one owning writer connection. Do not share the existing Memory adapter's connection or assume multi-process access.
 
 The storage path, ownership, permissions, backup location, and startup failure behavior must be explicit configuration. The file must reside on a supported local persistent filesystem, not an ephemeral container layer, network filesystem, or shared multi-host volume. A missing/unwritable path or failed database open is a startup/storage failure; there is no in-memory fallback.
 
@@ -48,7 +48,7 @@ Each persisted record contains only the minimum fields needed to reconstruct the
 
 Do not persist credentials, tokens, cookies, secrets, raw request bodies, arbitrary handler inputs/outputs, or unbounded exception objects. The current allowlist is intentionally empty: no payload key, including actor identifiers, action names, result messages, or error messages, is accepted. A future non-empty per-event allowlist requires explicit data classification and review before implementation.
 
-### 2.3 SQLite table (proposed)
+### 2.3 SQLite table (implemented candidate schema)
 
 A dedicated `audit_events` table should include:
 - `sequence INTEGER PRIMARY KEY AUTOINCREMENT`;
@@ -61,11 +61,11 @@ A dedicated `audit_events` table should include:
 - `recorded_at TEXT NOT NULL`;
 - `payload_json TEXT NOT NULL`.
 
-The database API is append-only. Runtime code must not update or delete existing records. Any retention/deletion process is a separate, explicitly authorized maintenance capability and must be specified before Alpha data is accumulated. Do not claim tamper-proof storage: a local SQLite file is not protected against a privileged host/process owner.
+The adapter API is append-only and exposes no update/delete methods. Runtime integration has not been performed. The database file itself is not tamper-proof against privileged local access. Any retention/deletion process is a separate, explicitly authorized maintenance capability and must be specified before Alpha data is accumulated. Do not claim tamper-proof storage: a local SQLite file is not protected against a privileged host/process owner.
 
 ## 3. Commit and acknowledgement contract
 
-1. Validate the event envelope, allowlisted type, field bounds, and JSON serialization before opening the transaction.
+1. Validate the event envelope, allowlisted type, field bounds, and JSON serialization before opening the transaction. The current optional payload-key allowlist is empty, so only an empty payload is accepted.
 2. Start a SQLite write transaction (`BEGIN IMMEDIATE`).
 3. Insert exactly one row using the stable `eventId`.
 4. Commit the transaction.
@@ -161,7 +161,7 @@ No retention, backup, access-control, or recovery guarantee is implied until it 
 
 Tests A06, A07, A15, and A16 require deliberate fault-injection/operational fixtures; a unit test alone is insufficient. Test evidence must record exact commit SHA, Node version, SQLite version, test command, and result.
 
-## 9. Implementation sequence (not authorized by this document)
+## 9. Implementation and remaining sequence
 
 1. Review and approve this contract and the operator profile.
 2. Finalize error/result semantics and event field allowlist.
@@ -176,6 +176,6 @@ Tests A06, A07, A15, and A16 require deliberate fault-injection/operational fixt
 - No PostgreSQL selection or dependency.
 - No new third-party dependency is proposed; compatibility of built-in `node:sqlite` must still be verified against the pinned runtime.
 - No claim of tamper-proof audit, encryption at rest, distributed durability, multi-process support, or production readiness.
-- No code, dependency, runtime wiring, environment configuration, or tests are changed by this design note.
+- This document does not itself change code, dependencies, Runtime wiring, or environment configuration. The separately implemented adapter and tests remain isolated from Runtime.
 - PR #17 remains OPEN / DRAFT / HOLD and untouched.
 - This draft does not close F-01 and does not authorize implementation, Merge, Release, tag, publication, deployment, Runtime activation, or Production use.
