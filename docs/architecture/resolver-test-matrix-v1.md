@@ -18,7 +18,6 @@ The current repository test file is `test/api/app.test.ts`. The matrix was prepa
 ### Coverage labels
 
 - **EXISTING TEST:** a corresponding test is present in the inspected test file; execution status is not implied.
-- **GAP:** no corresponding test was found in the inspected test file.
 - **FOUNDER-APPROVED:** expected behavior explicitly approved by the Founder; implementation/CI evidence must still be recorded.
 - **GAP:** required behavior is not yet implemented or tested.
 
