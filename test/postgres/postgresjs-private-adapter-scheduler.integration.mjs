@@ -131,7 +131,7 @@ try {
   const activeARow=await waitActive(observer,"stage13-active-A");
   await waitActive(observer,"stage13-independent-B");
   cancelA.abort();
-  await assert.rejects(timeout(activeA,3000,"active query A cancellation"));
+  await assert.rejects(timeout(activeA,3000,"active query A cancellation"), error => error?.name === "AbortError" || error?.code === "57014" || error?.cause?.code === "57014");
   const resultB = await timeout(activeB,3000,"independent query B");
   assert.equal(resultB.rows[0].marker,"stage13-independent-B");
   assert.notEqual(Number(activeARow.pid), Number(resultB.rows[0].pid));
