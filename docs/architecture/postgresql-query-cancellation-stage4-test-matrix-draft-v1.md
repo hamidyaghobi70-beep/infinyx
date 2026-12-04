@@ -1,9 +1,9 @@
 # PostgreSQL Query Cancellation — Stage 4 Test Matrix
 
 **ID:** TST-PG-CANCEL-STAGE4-001  
-**Version:** 1.0  
-**Status:** ARCHITECTURE DRAFT — NOT APPROVED / TEST DESIGN ONLY  
-**Base implementation commit:** `9197bdcd4acb428f82decf7b9ca4eec3a0c41604`
+**Version:** 1.1  
+**Status:** TEST MATRIX EXECUTED — CI PASS / ARCHITECTURE DRAFT — NOT APPROVED  
+**Test implementation commit:** `b10f71ea58feeb2b10072e6191a55243be4169f6`
 
 ## Scope
 
@@ -59,6 +59,35 @@ This stage does not:
 - claim production driver cancellation readiness;
 - change runtime configuration;
 - merge, release, deploy, publish, tag, or activate any protected route.
+
+
+## Execution evidence — CI Run #2326
+
+**Result:** PASS for the Stage 4 candidate matrix and all five required CI jobs.
+
+- Commit: `b10f71ea58feeb2b10072e6191a55243be4169f6`
+- Workflow run: [CI #2326](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753)
+- Run ID: `47303710753`
+- PostgreSQL Identity Integration job: SUCCESS
+- Other required jobs: Ubuntu SUCCESS, Windows SUCCESS, macOS SUCCESS, Dependency Security Audit SUCCESS.
+- Stage 4 evidence artifact: `postgres-cancellation-stage4`
+- Artifact ID: `15824907172`
+- Artifact SHA-256: `5f003f8c09f40046aff95192b11c0d383d0c3abddd26af6ba5873c353e3fe962`
+
+Observed results for both pinned candidates:
+
+| Test | Postgres.js 4.2.0 | PostgreJS 3.17.1 | Evidence detail |
+|---|---|---|---|
+| S4-RACE-01/02 | PASS | PASS | 20 bounded races per driver; fulfilled=6, cancelled=14; a health query succeeded after every settlement |
+| S4-QUEUE-01/02 | PASS | PASS | Aborted queued SQL did not execute after pool capacity was released |
+| S4-BROKEN-01 | PASS | PASS | Terminated active backend rejected; subsequent pooled query used a healthy session |
+| S4-BROKEN-02 | PASS | PASS | Connection loss during cancellation rejected the original operation; subsequent pooled query used a healthy session |
+
+**Driver-specific queue limitation:** PostgreJS 3.17.1's documented `Pool.acquire()` API does not expose a direct AbortSignal for acquisition-queue cancellation. In this test, the queued query's signal was aborted while capacity was held; the promise rejected after capacity was released, and the marker proved the SQL never executed. This is a verified safety outcome, not proof that the pool acquisition wait itself is immediately cancellable.
+
+Stage 1 strict-TLS checks and Stage 2/3 live cancellation and CancelRequest TLS-observation checks also passed in the same PostgreSQL job. The Stage 3 proxy observed PostgreSQL's TLS-acceptance response on all 12 candidate sockets, and the candidate cancellation operations completed with SQLSTATE 57014 through the hostssl-only endpoint using strict CA verification.
+
+This evidence records successful CI validation only. It does not constitute independent audit approval, candidate-driver selection, production-readiness approval, or authorization to change production code, application dependencies, runtime configuration, merge, release, deploy, publish, tag, or activate protected routes.
 
 ## Exit criteria
 
