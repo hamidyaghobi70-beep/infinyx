@@ -10,7 +10,7 @@ import {
   getAuthenticatedPrincipal,
   isAuthenticatedPrincipal,
   isVerifiedExternalIdentity
-} from "./authenticated-principal.js";
+} from "../../src/core/authenticated-principal.js";
 
 const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const rotatedPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
