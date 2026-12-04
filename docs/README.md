@@ -20,7 +20,8 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 | ID | Document | Version | Status |
 | --- | --- | --- | --- |
-| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.2-draft | DRAFT — NOT APPROVED |\n| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.0-draft | DRAFT — NOT APPROVED |
+| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.2-draft | DRAFT — NOT APPROVED |
+| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.0-draft | DRAFT — NOT APPROVED |
 
 ## API contracts and policies
 
