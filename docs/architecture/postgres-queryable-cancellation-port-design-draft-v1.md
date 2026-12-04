@@ -2,27 +2,28 @@
 
 > **ARCHITECTURE DRAFT — NOT APPROVED**
 >
-> Design only. No source, tests, dependencies, lockfiles, runtime configuration, or CI workflows were changed.
+> Limited interface/call-site implementation recorded below. Driver adapter, runtime wiring, and active/queued database cancellation remain unimplemented and unverified.
 
 - Document ID: `ARC-PG-QUERY-SIGNAL-001`
-- Version: 1.3
-- Status: `INTERFACE DESIGN — IMPLEMENTATION NOT AUTHORIZED`
+- Version: 1.4
+- Status: `INTERFACE DESIGN — LIMITED SIGNAL-FORWARDING SLICE IMPLEMENTED; DRIVER CANCELLATION NOT VERIFIED`
 - Repository branch: `implementation/eng-002-audit-identity-capabilities`
-- Inspected branch HEAD: `e326f61ba41b86677bd5a64138958852df2ef53`
+- Verified implementation HEAD: `96bbc640413b433b5d2da21834ae22b9514f526d`
+- CI Run: `47306721105` — all five required jobs passed
 - Related: `ARC-PGJS-REPO-ASSESS-001`, `ARC-PGJS-ADAPTER-001`, `TST-PGJS-PIPELINE-RACE-001`
 - Candidate driver: `postgres@4.2.0` — not selected
 
 ## 1. Purpose and decision
 
-The HostPrincipalDirectory and Resolver already carry an optional `AbortSignal`, but the database query port does not. This proposal selects a **candidate interface shape** for review: an optional third positional `AbortSignal` on `PostgresQueryable.query`.
+The HostPrincipalDirectory and Resolver already carry an optional `AbortSignal`. This document proposed an optional third positional `AbortSignal` on `PostgresQueryable.query`. That narrow interface/call-site slice has now been implemented on the exact commits listed in Section 2.3. The concrete database driver adapter and runtime wiring remain absent.
 
 The signal is needed only on the host identity lookup path. Diagnostics authorization retains its existing two-argument query call and current behavior.
 
-This document does not approve implementation.
+The implementation record below is limited to the approved interface and forwarding slice. It does not select a driver or authorize adapter implementation, runtime wiring, or activation.
 
 ## 2. Verified repository surface
 
-The following files were inspected on the branch named above:
+The following files were inspected as the pre-change baseline on the branch named above:
 
 | File | Blob SHA | Finding |
 | --- | --- | --- |
@@ -48,13 +49,13 @@ A targeted inspection of the production composition, adapter, activation, API, a
 | `test/api/postgres-server-composition.test.ts` | One injected pool mock used by both paths | Existing mock function declares fewer parameters; add a compile-time compatibility assertion without changing runtime behavior. |
 | `test/api/postgres-activation.test.ts` | Pool factory test doubles | No direct query invocation found in the inspected test. |
 
-This is a targeted inventory of the PostgreSQL identity/diagnostics path, not a proof that no other structural query-like interfaces or database calls exist elsewhere in the repository. A repository-wide search remains an acceptance gate. No compiler or test command was run during this documentation-only step.
+This is a targeted inventory of the PostgreSQL identity/diagnostics path, not a proof that no other structural query-like interfaces or database calls exist elsewhere in the repository. A repository-wide search remains an acceptance gate.
 
 ## 2.2 TypeScript compatibility proof — design
 
 The current production tsconfig has `strict: true` and `exactOptionalPropertyTypes: true`, but includes only `src/**/*.ts` and explicitly excludes `test`. The package's `typecheck` script runs only `tsc --noEmit -p tsconfig.json`. Vitest is the test runner; no test typecheck script is declared. Therefore, a green `npm run typecheck` alone would not prove compatibility of test doubles.
 
-A future, separately authorized test-only change should add a dedicated type fixture and a dedicated tsconfig for it. The fixture should use no casts and should assert all of these shapes:
+A dedicated test-only type fixture and tsconfig have since been added and executed. The fixture uses no casts for its compatibility assertions and covers these shapes:
 
 ```ts
 import type {
@@ -85,17 +86,33 @@ void legacyQueryable;
 void pool;
 ```
 
-This is a proposed compile-only fixture, not a verified passing test. It should be compiled under the repository's exact strict compiler options, with test files included in a dedicated config (or an equivalent explicit command). It must not be added to the production build output.
+The checked-in fixture is `test/types/postgres-queryable-compatibility.ts`, compiled with `tsconfig.type-tests.json` using the `typecheck:tests` package script. It remains excluded from production build output. The exact CI evidence is recorded in Section 2.3.
 
-A second fixture should declare a three-argument implementation and verify that the third argument is typed as `AbortSignal | undefined`. Runtime forwarding belongs in Vitest and is a separate assertion; compile-time assignability does not prove that the identity adapter forwards the exact signal instance.
+The fixture also declares a three-argument signal-aware implementation and verifies the optional third parameter's type. A separate Vitest assertion verifies exact runtime forwarding; compile-time assignability alone does not prove forwarding.
 
 Acceptance evidence must include:
-- the exact test typecheck command and its successful exit status;
+- the exact `npm run typecheck:tests` command and successful exit status;
 - no `as unknown as` or other casts in the compatibility fixture;
 - the two-argument pool mock still assigned structurally to `PostgresApplicationPool`;
 - the three-argument signal-aware implementation typechecks;
 - the production `npm run typecheck` remains green;
 - diagnostics runtime tests still prove no signal argument is passed.
+
+## 2.3 Implemented interface/call-site slice and CI evidence
+
+The following limited implementation is present on the branch:
+
+| Commit | File | Change |
+| --- | --- | --- |
+| `03264ccd9863aa8392cce8e83d1a126e225e4560` | `src/api/postgres-identity-authorization.ts` | `PostgresQueryable.query` accepts optional third `signal?: AbortSignal`; `PostgresHostPrincipalDirectory` forwards the exact caller signal as argument three. |
+| `96bbc640413b433b5d2da21834ae22b9514f526d` | `test/api/postgres-identity-authorization.test.ts` | Adds a test asserting that the exact `AbortSignal` instance reaches the query port. |
+| `c525cea29d7f89ca8161c6c174fe7a70bcead60d`, `a2887df708c69869e9153a52d673b7aec9057fd9`, `b477bdc5dd2213ed6d3f5be031bdbe995bd79e57`, `f0780a8b037ca4ae6205bc9d5dcfdda2207e8f7d`, `297703ef6593122d3f3679dfe3ad585fb7022ff8` | `test/types/postgres-queryable-compatibility.ts`, `tsconfig.type-tests.json`, `package.json`, `.github/workflows/ci.yml` | Adds a strict compile-only compatibility fixture, dedicated tsconfig/script, CI step, and explicit type annotation for the signal-aware queryable. |
+
+**CI evidence:** Run `47306721105`, head SHA `96bbc640413b433b5d2da21834ae22b9514f526d`, conclusion `success`. All five required jobs passed: Ubuntu, Windows, macOS, PostgreSQL Identity Integration, and Dependency Security Audit. The compatibility fixture passed on all three OS verification jobs. The identity adapter integration test against live PostgreSQL passed in the PostgreSQL job.
+
+**What this proves:** the optional interface extension compiles across the CI OS matrix; two-argument compatibility fixture and three-argument signal-aware fixture typecheck; the identity directory forwards the exact caller signal to its query-port mock; the existing PostgreSQL integration job passed.
+
+**What this does not prove:** no concrete production Postgres.js adapter exists in this slice; no runtime pool wiring or driver selection was added; the signal is not yet proven to cancel active SQL or promptly withdraw queued SQL through the production adapter; no pipeline-isolation claim is made. The exact-signal test uses a test double. Resolver timeout remains unset pending an approved latency budget.
 
 ## 3. Candidate interface
 
@@ -121,7 +138,7 @@ const result = await this.database.query<IdentityRow>(
 );
 ```
 
-The optional third parameter preserves the existing call shape for diagnostics and existing two-argument callers. TypeScript generally permits an implementation with fewer parameters to satisfy a method signature that accepts more parameters, but this exact generic interface change must be proven with a dedicated typecheck and all actual adapters before acceptance. The existing test file uses casts for some mocks, so those casts alone do not prove compatibility.
+The optional third parameter preserves the existing call shape for diagnostics and existing two-argument callers. The dedicated strict test typecheck now proves the declared two-argument compatibility fixture and three-argument signal-aware fixture. It does not prove compatibility of every uninspected adapter or runtime driver behavior.
 
 ### Required semantics
 
@@ -145,7 +162,7 @@ The optional third parameter preserves the existing call shape for diagnostics a
 
 ### Pool and test doubles
 
-`PostgresApplicationPool` extends the query port, so the selected adapter must implement the optional signal behavior for identity queries. Existing two-argument mocks in the two inspected test files are expected to remain source-compatible, but this is not yet verified by a clean typecheck. Remove no casts and weaken no assertions merely to make the new signature pass.
+`PostgresApplicationPool` extends the query port, so the selected adapter must implement the optional signal behavior for identity queries. Existing two-argument implementations remain source-compatible in the dedicated compile-only fixture. This does not substitute for a complete repository-wide call-site inventory. Remove no casts and weaken no assertions merely to make the new signature pass.
 
 ### Alternative kept in reserve
 
@@ -202,9 +219,9 @@ Future server wiring requires separate evidence for default-off startup, explici
 
 ## 9. Acceptance gates
 
-Before implementation:
+Before any driver adapter implementation:
 - complete the repository-wide inventory beyond the targeted identity/diagnostics path recorded above;
-- add and run the dedicated compile-only fixture described in Section 2.2; the production typecheck alone excludes tests and is insufficient;
+- retain the dedicated compile-only fixture and CI check; the production typecheck alone excludes tests and is insufficient;
 - review whether the shared port remains the narrowest safe abstraction;
 - verify exact Postgres.js v4.2.0 public types and behavior;
 - obtain separate authorization for pipeline matrix execution and any source/test/CI work;
@@ -213,6 +230,6 @@ Before implementation:
 
 ## 10. Governance
 
-Design only. This document does not authorize source or test changes, package installation, dependency selection, lockfile changes, CI changes, runtime configuration, server activation, merge, release, tag, publication, deployment, or protected-route activation.
+This record documents only the previously authorized interface/call-site implementation slice and its CI verification. It does not authorize additional source/test changes, package installation, driver selection, lockfile changes, runtime configuration, server activation, merge, release, tag, publication, deployment, or protected-route activation.
 
 PR #17 remains untouched and unrelated. No request is to be sent to Haniyeh. Independent audit and explicit Founder approval remain required before protected-route activation.
