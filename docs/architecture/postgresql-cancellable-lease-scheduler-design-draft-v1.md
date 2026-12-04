@@ -5,8 +5,8 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.3
-- Status: STAGE 12 TEST-ONLY PROTOTYPE EXECUTED — PASS IN BOUNDED FIXTURE; PRODUCTION ADAPTER NOT APPROVED
+- Version: 1.4
+- Status: STAGE 12 TEST-ONLY PROTOTYPE PASSED — ACTIVE-QUERY CANCELLATION THROUGH THIS ADAPTER AND SERVER WIRING NOT VERIFIED; PRODUCTION NOT APPROVED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
 
@@ -100,7 +100,7 @@ Stage 12 was executed as a test-only CI prototype on exact Postgres.js 4.2.0 usi
 - Verified in the artifact: no raw Pool/reserve/lease handle escaped; real CoreEngine diagnostics and HostPrincipalDirectory identity calls used one bounded FIFO queue; a waiting request was removed before lease acquisition or SQL execution; overflow was bounded; all 12 acquired leases were released exactly once and reported strict TLS; failed composition closed the private Pool and repeated close was safe; successful close was idempotent and rejected later work.
 - The Stage 12 test itself exited 0. The PostgreSQL CI job and overall run remained failed because the separate Stage 5 Postgres.js shared-Pool PIPE-RACE-003 test still reproduced cross-query cancellation (2/18 P1 and 5/18 P4 boundary trials in this run). Stage 6–12 reported exit 0.
 
-This is bounded fixture evidence for the prototype, not proof of production readiness, not a driver selection, and not approval to wire the adapter into the server.
+This is bounded fixture evidence for the prototype, not proof of production readiness, not a driver selection, and not approval to wire the adapter into the server. Important coverage boundary: the Stage 12 artifact reports `cancelled: 0`; it exercises cancellation while WAITING, but does not exercise an active SQL cancellation through this exact private adapter wrapper. Active reserved-lease isolation and HTTP disconnect behavior passed in separate Stages 8–11, but those results do not replace a direct Stage 12 adapter-level active-cancellation test.
 
 | ID | Scenario | Required assertion |
 |---|---|---|
@@ -143,7 +143,7 @@ This document records a design direction and bounded test-only prototype evidenc
 - establish production readiness;
 - authorize merge, release, tag, publication, deployment, or Protected Route activation.
 
-Next eligible step: review the exact Stage 12 test harness and close the remaining prototype gaps. Production implementation, dependency changes, runtime wiring, driver selection, and activation each require separate explicit authorization.
+Next eligible step: a separately authorized test-only extension should verify active-query cancellation through this exact private adapter, including a concurrent independent lease, completion/abort races, and close while work is active. Production implementation, dependency changes, runtime wiring, driver selection, and activation each require separate explicit authorization.
 
 
 ## 10. Repository composition-root inspection — exact branch evidence
