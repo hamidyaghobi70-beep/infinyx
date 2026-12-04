@@ -85,7 +85,7 @@ References:
 - Postgres.js cancellation documentation: https://github.com/porsager/postgres#canceling-queries-in-progress
 - Postgres.js v4.2.0 release notes: https://whatsnew.fyi/product/postgres-js/releases/v4.2.0
 - Stage 4 CI Run #2326: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753
-- Stage 7–10 CI Run #2410: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47324763948
+- Stage 7–10 CI Run `47324763948`: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47324763948
 
 ## 4. Active-query lifecycle
 
