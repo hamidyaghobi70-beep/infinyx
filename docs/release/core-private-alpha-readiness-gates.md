@@ -19,9 +19,9 @@ PR #17 remains OPEN / DRAFT / HOLD and must remain untouched unless the Founder 
 
 | Finding | Current status | Evidence required to change status |
 |---|---|---|
-| F-01 — Durable Audit Persistence | RUNTIME INTEGRATION CANDIDATE IMPLEMENTED; CI PENDING; OPERATOR PROFILE OPEN; NOT PROVEN | Exact-head CI; startup failure and awaited intent/outcome/cancellation tests; operator path/filesystem/identity/permissions; backup/restore, retention, access and recovery profile; restart reconciliation workflow; independent audit |
+| F-01 — Durable Audit Persistence | RUNTIME INTEGRATION CANDIDATE IMPLEMENTED; FOUNDER-SELECTED PATH RECORDED; HOST PROFILE OPEN; NOT PROVEN | Exact-head CI; startup failure and awaited intent/outcome/cancellation tests; verify selected path on persistent host volume plus filesystem/identity/permissions; backup/restore, retention, access and recovery profile; restart reconciliation workflow; independent audit |
 | F-02 — Resource Capability / trust boundary | SCOPED — OPERATOR PROFILE DRAFT AND CODE-PATH EVIDENCE CANDIDATE; INDEPENDENT REVIEW PENDING | Review `docs/release/private-alpha-operator-trust-profile.md` against the exact release artifact; independently verify the host-only registration path and all transitive loading/configuration paths; retain the no-sandbox limitation; independent audit |
-| F-03 — Drain deadline evidence | OPEN — NOT PROVEN | Product/operations owner defines shutdown-latency objective and timeout/error budget; freeze reproducible benchmark protocol and sample-size rationale; run representative profiles; retain raw measurements and analysis; review evidence |
+| F-03 — Drain deadline evidence | FOUNDER-SELECTED INITIAL BUDGET: 30,000 ms; BENCHMARK VALIDATION OPEN — NOT PROVEN | Benchmark the selected 30,000 ms shared shutdown budget against representative profiles; freeze reproducible protocol and sample-size rationale; retain raw measurements and analysis; review evidence |
 | F-04 — Error precedence | IMPLEMENTATION CANDIDATE; REVIEW PENDING | Verify exact four-code precedence and cause preservation at exact candidate SHA; deterministic regression tests; exact-head CI; independent review |
 
 The Private Alpha trust-boundary decision narrows F-02's target. It does not itself close F-02.
@@ -66,7 +66,9 @@ The operator-facing trust profile draft is recorded at `docs/release/private-alp
 
 ## 5. F-03 benchmark gate
 
-Do not call 30,000 ms a validated operational default without evidence.
+**Founder decision (2026-12-04):** the initial Private Alpha shutdown budget is **30,000 ms (30 seconds)**, applied as one shared deadline across the controlled shutdown/drain sequence. This is a selected target, not a benchmark-validated SLO or proof that every workload will complete within the budget. Runtime enforcement, timeout behavior, and representative benchmark evidence must be verified before F-03 can close.
+
+Do not describe the selected 30,000 ms budget as a validated operational default until the evidence below is complete.
 
 Before measurement, the responsible product/operations owner must define:
 - shutdown-latency objective for each supported profile;
@@ -139,4 +141,4 @@ The remediation branch now includes an authorized Runtime integration candidate 
 
 ## F-01 operator readiness reference
 
-The unresolved operational decisions and evidence checklist are tracked in `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`. This is a draft checklist, not an approved operator profile. Backup cadence, retention, access roles, owner identity, filesystem, and recovery criteria remain Founder decisions.
+The F-01 operator checklist is tracked in `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`. The Founder selected `/var/lib/infinyx/private-alpha/audit.sqlite` as the target Audit DB path on 2026-12-04. The directory, persistent volume/mount, owner identity, permissions, backup cadence, retention, access roles, and recovery criteria still require deployment verification and operational decisions.
