@@ -969,6 +969,47 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 });
 
+  it("honors an earlier host-supplied monotonic shutdown deadline", async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    let started!: () => void;
+    let cleanupCalls = 0;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const handlerStarted = new Promise<void>((resolve) => { started = resolve; });
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => ({ effect: "allow", reason: "test allow" }) }
+    });
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      stop: () => { cleanupCalls += 1; }
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.read",
+      action: "record.read",
+      resource: "record:1",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: async () => { started(); await gate; }
+    });
+    await engine.initialize();
+    await engine.start();
+    const execution = engine.protectedOperations.execute(operation, { actorId: "a" }, "x");
+    await handlerStarted;
+
+    const deadlineAtMonotonic = performance.now() + 10;
+    const stopping = engine.stop({ deadlineAtMonotonic });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(stopping).rejects.toMatchObject({
+      code: "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+    });
+    expect(cleanupCalls).toBe(0);
+
+    release();
+    await execution;
+    await engine.stop();
+    expect(cleanupCalls).toBe(1);
+  });
+
 describe("ENG-002 drain deadline configuration", () => {
   it.each([
     ["zero", 0],
