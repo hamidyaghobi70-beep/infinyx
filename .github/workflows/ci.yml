@@ -436,3 +436,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 13 private adapter active cancellation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage13-private-adapter-active
+          path: .stage13-private-adapter-active-cancellation-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
