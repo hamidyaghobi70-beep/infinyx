@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.19
+- Version: 1.20
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -663,6 +663,90 @@ The observer must use a separate connection and issue each poll outside a long-l
 A successful query over TLS on the primary connection does not by itself prove the short-lived CancelRequest connection also negotiated TLS. For Postgres.js, upstream v4.2.0 tests inspect SSLRequest negotiation on both sockets but use `ssl: 'require'`, not strict certificate verification. For PostgreJS, upstream cancellation tests and TLS negotiation tests are separate. The INFINYX fixture must therefore retain independent evidence for the primary and cancellation socket paths and must reject any plaintext fallback. Where the ephemeral cancellation socket cannot be directly inspected through server-side statistics, use a controlled protocol-observing proxy/fixture and document precisely what it proves.
 
 **Readiness update:** the API call shapes and same-role `pg_stat_activity` observer approach are now grounded in upstream documentation. The TLS fixture, live cancellation, cancellation-socket instrumentation, completion race, transaction cleanup, Pool reuse, and CI execution remain NOT RUN / NOT VALIDATED. No source code, dependency manifest, lockfile, workflow, application runtime setting, or production adapter has been changed by this section.
+
+### 6.10 Staged candidate experiment plan — execution gates and evidence
+
+This section turns the candidate comparison into a bounded experiment sequence. It is a test plan only; it does not authorize dependency, source, or CI changes.
+
+**Stage 0 — reproducible test-only installation**
+
+Run each candidate in a separate isolated test directory with its own manifest and lockfile:
+
+- Candidate A: exact `postgres@4.2.0`.
+- Candidate B: exact `postgrejs@3.17.1`.
+- Pin the Node version to the repository's supported Node 22 line and record the exact patch version.
+- Generate and commit only the test-only lockfiles if a later implementation step is explicitly authorized.
+- Retain the full resolved dependency tree as CI evidence; do not install either package into application runtime dependencies.
+- Verify package import, Pool construction, exclusive connection acquisition, and clean shutdown before attempting cancellation.
+
+**Stage 1 — minimal live PostgreSQL 16 smoke test**
+
+Use the existing PostgreSQL 16 service and a dedicated test role. For each candidate:
+
+1. Acquire one exclusive connection using the documented candidate API.
+2. Execute `SELECT pg_backend_pid()` and retain the PID.
+3. Execute a short marked query and verify its result.
+4. Release the connection exactly once.
+5. Acquire again and verify the Pool remains usable.
+
+This stage validates the basic adapter shape only. It does not test TLS, cancellation, transaction recovery, or strict security acceptance.
+
+**Stage 2 — active cancellation and caller isolation**
+
+Use a unique marker in a deliberately long-running test query. A separate observer connection, using the same dedicated test role, polls `pg_stat_activity` until the target PID and marker are visible as active. Only then abort the caller's signal.
+
+Required evidence:
+
+- The observer confirms the target query was active before abort.
+- The cancellation request is attempted for the exact operation/connection.
+- The original query Promise reaches a terminal result before the connection is released.
+- The observer confirms the marked operation is no longer active.
+- If PostgreSQL processed cancellation, record SQLSTATE `57014`; do not require that code for a completion-before-cancel race.
+- A second concurrent caller's query remains unaffected.
+- The connection is either proven reusable after cleanup or explicitly destroyed.
+
+Do not infer success solely from an AbortError, a resolved cancellation-dispatch callback, elapsed time, or a successful subsequent query on a different connection.
+
+**Stage 3 — transaction and race safety**
+
+Test cancellation:
+- before Pool acquisition completes;
+- after acquisition but before query submission;
+- while the marked query is active;
+- immediately after the original query completes;
+- inside an explicit transaction;
+- while another caller is executing concurrently.
+
+For an explicit transaction, await the original query terminal result, then rollback under exclusive ownership. If transaction or connection state cannot be established, destroy the connection rather than returning it to the Pool.
+
+**Stage 4 — strict TLS and cancellation socket**
+
+Use the isolated TLS PostgreSQL fixture described in Section 6.4. Verify:
+- trusted CA + matching DNS SAN succeeds;
+- untrusted CA fails closed;
+- trusted certificate with wrong DNS SAN fails;
+- server refusing TLS does not cause plaintext fallback;
+- matching IP SAN works, and mismatching IP SAN fails if IP-literal hosts are supported;
+- both primary and cancellation socket paths negotiate TLS and preserve certificate verification.
+
+A successful primary TLS query is not evidence that the separate cancellation socket is also protected. If the harness cannot directly observe the cancellation socket, use a protocol-observing proxy/fixture or leave this acceptance item NOT VALIDATED.
+
+**Stage 5 — decision record**
+
+A candidate can be recommended only if all required stages pass on the exact pinned version and complete dependency graph, with retained logs and test artifacts that contain no secrets. Compare:
+- cancellation correctness and caller isolation;
+- TLS verification on both sockets;
+- transaction recovery;
+- connection reuse/destroy behavior;
+- dependency footprint and maintenance surface;
+- API clarity and adapter complexity;
+- reproducibility across supported CI environments.
+
+A failure or missing evidence in a mandatory stage means NOT VALIDATED, not a conditional pass. If both candidates pass, select only through a separate explicit decision. If neither passes, retain the current non-cancellable query adapter and keep the cancellation design unimplemented.
+
+**Execution boundary**
+
+No stage in this section has been run. No dependency manifest/lockfile, fixture, test script, CI workflow, production source, or runtime setting was changed. No numeric production timeout was introduced. No driver is selected.
 
 ### 6.9 Candidate-driver fit against the proposed port — design comparison
 
