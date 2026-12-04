@@ -366,7 +366,8 @@ export class CoreEngine {
     if (this.startupHookPending) {
       return Promise.reject(new CoreError(
         "INVALID_LIFECYCLE_TRANSITION",
-        "Cannot stop Core Engine while a startup lifecycle hook remains unresolved."
+        'Cannot stop Core Engine while it is "' + this.lifecycle +
+          '"; a startup lifecycle hook remains unresolved.'
       ));
     }
     if (this.recoveryBlockers.length > 0) return Promise.reject(this.primaryRecoveryError());
