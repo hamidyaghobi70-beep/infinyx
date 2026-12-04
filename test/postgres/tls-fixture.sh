@@ -215,7 +215,11 @@ node test/postgres/postgresjs-request-lifecycle.integration.mjs || stage10_statu
 stage11_status=0
 node test/postgres/postgresjs-host-directory-adapter.integration.mjs || stage11_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 || "$stage11_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status; Stage 11 exit=$stage11_status" >&2
+# Stage 12 prototypes private Pool ownership and one bounded FIFO scheduler shared by identity and diagnostics.
+stage12_status=0
+node test/postgres/postgresjs-private-adapter-scheduler.integration.mjs || stage12_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 || "$stage11_status" -ne 0 || "$stage12_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status; Stage 11 exit=$stage11_status; Stage 12 exit=$stage12_status" >&2
   exit 1
 fi
