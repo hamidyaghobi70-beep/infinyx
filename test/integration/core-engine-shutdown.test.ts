@@ -274,7 +274,9 @@ describe("Core Engine shutdown integration and regression (Revision v5)", () => 
     await new Promise<void>((resolve) => setTimeout(resolve, 35));
     expect(setup.exit).toHaveBeenCalledOnce();
     expect(setup.exit).toHaveBeenCalledWith(1);
+    expect(engine.state).toBe("unresolved");
     expect(engine.getModuleStates().get("slow-startup")).toBe("initializing");
+    await expect(engine.stop()).rejects.toThrow(/startup lifecycle hook remains unresolved/i);
 
     initGate.resolve();
     const runtime = await starting;

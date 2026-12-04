@@ -120,6 +120,7 @@ class ShutdownController {
 
       if (startupOutcome === "timeout") {
         this.finalExitCode = 1;
+        this.options.core.markStartupHookUnresolved?.();
         this.options.logger.error(
           { deadlineAtMonotonic: this.shutdownDeadlineAt },
           "Startup hook remained unresolved at the shutdown deadline"

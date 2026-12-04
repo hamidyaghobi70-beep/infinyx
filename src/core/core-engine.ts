@@ -80,6 +80,7 @@ export class CoreEngine {
   private cleanupOwnerForShutdown = false;
   private stopPromise: Promise<void> | undefined;
   private shutdownRequested = false;
+  private startupHookPending = false;
   private allowLateCleanupAfterDeadline = false;
   private readonly drainDeadlineMs: number;
   private readonly deadlineSource: "default" | "explicit";
@@ -149,6 +150,13 @@ export class CoreEngine {
    * Request lifecycle cancellation synchronously. In-flight hooks remain
    * cooperative: their settlement is still required before module cleanup.
    */
+  markStartupHookUnresolved(): void {
+    if (!this.startupHookPending) return;
+    if (this.lifecycle === "initializing" || this.lifecycle === "starting") {
+      this.lifecycle = "unresolved";
+    }
+  }
+
   requestShutdown(
     reason: unknown = "core_shutdown",
     deadlineAtMonotonic?: number
@@ -253,7 +261,9 @@ export class CoreEngine {
         // Track before invoking the hook so rollback also cleans up a module
         // whose initialization failed after partially allocating resources.
         this.initializedModules.push(module);
+        this.startupHookPending = true;
         await module.initialize?.(this.createContext(module.id));
+        this.startupHookPending = false;
         if (this.shutdownRequested) {
           this.moduleStates.set(module.id, "stopping");
           this.lifecycle = "unresolved";
@@ -263,6 +273,7 @@ export class CoreEngine {
       }
       this.lifecycle = this.shutdownRequested ? "unresolved" : "initialized";
     } catch (error) {
+      this.startupHookPending = false;
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "initializing")?.[0];
       const failure = new CoreError(
@@ -300,7 +311,9 @@ export class CoreEngine {
           return;
         }
         this.moduleStates.set(module.id, "starting");
+        this.startupHookPending = true;
         await module.start?.(this.createContext(module.id));
+        this.startupHookPending = false;
         if (this.shutdownRequested) {
           // A late successful start is eligible for cleanup, never Running.
           this.moduleStates.set(module.id, "stopping");
@@ -311,6 +324,7 @@ export class CoreEngine {
       }
       this.lifecycle = this.shutdownRequested ? "unresolved" : "running";
     } catch (error) {
+      this.startupHookPending = false;
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "starting")?.[0];
       const failure = new CoreError(
@@ -349,6 +363,12 @@ export class CoreEngine {
     }
     if (this.stopPromise) return this.stopPromise;
     if (this.lifecycle === "stopped") return Promise.resolve();
+    if (this.startupHookPending) {
+      return Promise.reject(new CoreError(
+        "INVALID_LIFECYCLE_TRANSITION",
+        "Cannot stop Core Engine while a startup lifecycle hook remains unresolved."
+      ));
+    }
     if (this.recoveryBlockers.length > 0) return Promise.reject(this.primaryRecoveryError());
     if (options.deadlineAtMonotonic !== undefined && !Number.isFinite(options.deadlineAtMonotonic)) {
       return Promise.reject(new CoreError(
