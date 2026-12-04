@@ -4,11 +4,11 @@ import { createTenantSqlPool, type PostgresPoolLike } from "../../src/persistenc
 describe("createTenantSqlPool", () => {
   it("adapts query results and copies readonly parameters", async () => {
     const values: unknown[] = ["tenant-a"];
-    const query = vi.fn(async (_sql: string, _values?: unknown[]) => ({
-      rows: [{ id: "row-1" }],
+    const query = vi.fn(async <Row>(_sql: string, _values?: unknown[]) => ({
+      rows: [{ id: "row-1" } as Row],
       rowCount: 1
     }));
-    const release = vi.fn();
+    const release = vi.fn((_error?: Error) => undefined);
     const pool: PostgresPoolLike = {
       async connect() { return { query, release }; }
     };
@@ -20,7 +20,7 @@ describe("createTenantSqlPool", () => {
   });
 
   it("releases a healthy client without destroying it", async () => {
-    const release = vi.fn();
+    const release = vi.fn((_error?: Error) => undefined);
     const pool: PostgresPoolLike = {
       async connect() {
         return {
@@ -35,7 +35,7 @@ describe("createTenantSqlPool", () => {
   });
 
   it("discards an uncertain client with a generic non-secret error", async () => {
-    const release = vi.fn();
+    const release = vi.fn((_error?: Error) => undefined);
     const pool: PostgresPoolLike = {
       async connect() {
         return {
