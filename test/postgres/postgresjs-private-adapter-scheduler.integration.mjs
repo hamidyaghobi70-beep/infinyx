@@ -121,7 +121,7 @@ try {
   record("all adapter leases settled exactly once and every acquired lease reported strict TLS");
 
   const failedAdapter=createPrivateAdapter({maxActive:1,maxQueue:1,applicationName:"infinyx-stage12-failed-composition"});
-  assert.throws(()=>createPostgresServerComposition({pool:failedAdapter,runtimeScope:" "}),/non-empty runtime scope/);
+  assert.throws(()=>createPostgresServerComposition({pool:failedAdapter,runtimeScope:" "}),/non-empty PostgreSQL runtime scope/);
   await timeout(failedAdapter.end(),3000,"failed composition cleanup");await failedAdapter.end();await assert.rejects(failedAdapter.query("SELECT 1"));
   record("composition failure closed the privately owned Pool; repeated close was safe");
 
