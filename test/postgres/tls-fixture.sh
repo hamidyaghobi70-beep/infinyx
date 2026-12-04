@@ -189,7 +189,11 @@ node test/postgres/pipeline-cancellation-race.integration.mjs || stage5_status=$
 stage6_status=0
 node test/postgres/postgrejs-pipeline-cancellation-race.integration.mjs || stage6_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status" >&2
+# Stage 7 tests the official Postgres.js reserve().signal() acquisition-wait API.
+stage7_status=0
+node test/postgres/postgresjs-reserve-signal.integration.mjs || stage7_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status" >&2
   exit 1
 fi
