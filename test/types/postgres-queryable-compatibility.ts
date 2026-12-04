@@ -34,9 +34,9 @@ const signalAwareQuery = async <Row extends Record<string, unknown>>(
   return { rows: [] };
 };
 
-const signalAwareQueryable = {
+const signalAwareQueryable: PostgresQueryable = {
   query: signalAwareQuery
-} satisfies PostgresQueryable;
+};
 
 // Diagnostics-style call remains valid with two arguments.
 const diagnosticsCall: Promise<PostgresQueryResult<FixtureRow>> =
