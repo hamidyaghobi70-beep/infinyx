@@ -35,7 +35,7 @@ async function runConfig(maxPipeline, iterations=12) {
   for(let i=0;i<iterations;i++){
    const marker="stage5-"+maxPipeline+"-"+i;
    const ctl=new AbortController();
-   const a=sql.unsafe("SELECT pg_sleep(2) /* "+marker+"-A */").signal(ctl.signal);
+   const a=sql.unsafe("SELECT pg_sleep(2), '"+marker+"-A' AS marker").signal(ctl.signal);
    const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker /* "+marker+"-B */");
    await waitActive(marker+"-A");
    await sleep(100);
@@ -63,7 +63,7 @@ async function queuedAbort(){
   await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
   const marker="stage5-queued-abort";
   const aCtl=new AbortController(), bCtl=new AbortController();
-  const a=sql.unsafe("SELECT pg_sleep(3) /* stage5-queued-abort-A */").signal(aCtl.signal);
+  const a=sql.unsafe("SELECT pg_sleep(3), 'stage5-queued-abort-A' AS marker").signal(aCtl.signal);
   const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(bCtl.signal);
   await waitActive("stage5-queued-abort-A"); await sleep(100); bCtl.abort();
   const bo=await settle(b,"queued B abort"); assert.equal(bo.kind,"rejected"); assert.equal(codeOf(bo.error),"57014");
