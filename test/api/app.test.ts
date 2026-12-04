@@ -168,10 +168,12 @@ describe("HTTP foundation", () => {
     let resolverStarted!: () => void;
     const started = new Promise<void>((resolve) => { resolverStarted = resolve; });
     let signalAborted!: Promise<void>;
+    let resolverSignal: AbortSignal | undefined;
     let releaseResolver!: (principal: HostPrincipal) => void;
 
     configureApiHostIdentityResolver(async (_principal, signal) => {
       if (!signal) throw new Error("Expected caller AbortSignal");
+      resolverSignal = signal;
       signalAborted = new Promise<void>((resolve) => {
         if (signal.aborted) {
           resolve();
@@ -211,7 +213,7 @@ describe("HTTP foundation", () => {
       expect(clientError).toHaveProperty("name", "AbortError");
 
       await signalAborted;
-      expect(signalAborted).toBeDefined();
+      expect(resolverSignal?.aborted).toBe(true);
     } finally {
       releaseResolver?.({
         principalId: "principal-internal-123",
