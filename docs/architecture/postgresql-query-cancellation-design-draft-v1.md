@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.22
+- Version: 1.23
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -1188,3 +1188,26 @@ A bounded environment probe was attempted after §6.10 was added. The runner rep
 Evidence row update:
 - PG-CAN-051 through PG-CAN-054: NOT RUN.
 - Stage 0 environment probe: BLOCKED by registry metadata request timeout; no package compatibility conclusion.
+
+
+### 6.12 Existing GitHub Actions runner has demonstrated npm registry access (version 1.23)
+
+A read-only review of the existing PostgreSQL Identity Integration workflow and its retained historical run provides a better execution route than the local runner probe:
+
+- Workflow: `.github/workflows/ci.yml`; PostgreSQL job runs on `ubuntu-latest`, sets up Node.js 22, and already installs an ephemeral PostgreSQL driver under `$RUNNER_TEMP/pg-driver`.
+- Historical run: `47236304175`; PostgreSQL job: `144716232113`; checkout SHA: `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`.
+- Retained job log shows the exact command `npm install --prefix "$driver_dir" --no-save pg@8.16.3` completed with `added 14 packages in 665ms`.
+- The same job subsequently completed its PostgreSQL adapter test successfully. This is direct historical evidence that this GitHub-hosted runner could reach npm and install the existing `pg@8.16.3` test driver at that time.
+
+**What this proves and does not prove**
+- Proven: the existing GitHub Actions PostgreSQL runner had working npm package installation for `pg@8.16.3` in that historical run.
+- Not proven: that the registry is reachable now, that either candidate package installs, that their dependency graphs are reproducible, or that candidate TLS/cancellation behavior works.
+- The local 30-second metadata timeout recorded in §6.11 is specific to that local execution environment and must not be generalized to GitHub Actions.
+
+**Most direct future route:** extend the existing PostgreSQL integration job with two isolated Stage 0 candidate directories and the §6.10 clean-lockfile checks. Keep the existing ephemeral `pg@8.16.3` adapter setup separate and unchanged. Because the current workflow has no manual dispatch input and its source must be changed to add these steps, this route requires a separate explicit authorization to modify `.github/workflows/ci.yml`. No workflow edit or run was performed as part of this documentation update.
+
+Evidence:
+- Historical successful driver install: run `47236304175`, job `144716232113`, log timestamp 2026-12-04 00:27:36 UTC.
+- Workflow source Blob at inspected branch snapshot: `98ba7e8fd53f5b5063154e63a7caf6fbad600809`.
+
+Status of PG-CAN-051..054 remains NOT RUN. The next step is not to change candidate versions or weaken registry/TLS policy; it is to obtain explicit authorization for the narrowly scoped test-only CI extension.
