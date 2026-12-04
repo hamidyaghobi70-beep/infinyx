@@ -12,8 +12,8 @@ export function createPrivateAlphaCore(
   options: Omit<CoreEngineOptions, "auditPersistence"> = {}
 ): CoreEngine {
   const auditPersistence = new SQLiteAuditPersistence(auditDatabasePath);
-  const core = new CoreEngine({ ...options, auditPersistence });
   try {
+    const core = new CoreEngine({ ...options, auditPersistence });
     core.register({
       id: "audit-persistence",
       version: "1.0.0",
