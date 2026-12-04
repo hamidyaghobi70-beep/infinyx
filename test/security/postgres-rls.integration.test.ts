@@ -69,7 +69,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           [[tenantA, tenantB]]
         );
       }
-      if (userId) await adminPool.query("DELETE FROM users WHERE id = $1", [userId]);
       if (roleName) {
         await adminPool.query("DROP OWNED BY " + roleName);
         await adminPool.query("DROP ROLE " + roleName);
