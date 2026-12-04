@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   AUDIT_EVENT_TYPES,
@@ -44,8 +44,8 @@ export class SQLiteAuditPersistence implements AuditPersistencePort {
   #closed = false;
 
   constructor(databasePath: string) {
-    if (typeof databasePath !== "string" || databasePath.trim() === "" || databasePath === ":memory:") {
-      throw new AuditPersistenceError("AUDIT_VALIDATION_FAILED", "A persistent SQLite file path is required.");
+    if (typeof databasePath !== "string" || databasePath.trim() === "" || databasePath === ":memory:" || !isAbsolute(databasePath)) {
+      throw new AuditPersistenceError("AUDIT_VALIDATION_FAILED", "An absolute persistent SQLite file path is required.");
     }
     const path = resolve(databasePath);
     if (openPaths.has(path)) {
