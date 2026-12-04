@@ -111,8 +111,8 @@ export class CoreEngine {
       }
       if (Object.prototype.hasOwnProperty.call(shutdownConfig, "drainDeadlineMs")) {
         const value = (shutdownConfig as { drainDeadlineMs?: unknown }).drainDeadlineMs;
-        if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) {
-          throw new CoreError("PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID", "Protected-operation drainDeadlineMs must be a safe integer from 1 through 2147483647.");
+        if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > 30_000) {
+          throw new CoreError("PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID", "Protected-operation drainDeadlineMs must be a safe integer from 1 through 30000.");
         }
         drainDeadlineMs = value;
       }
@@ -172,8 +172,10 @@ export class CoreEngine {
       );
     }
     this.shutdownRequested = true;
-    this.observationDeadlineAt = deadlineAtMonotonic
-      ?? performance.now() + this.drainDeadlineMs;
+    const localDeadline = performance.now() + this.drainDeadlineMs;
+    this.observationDeadlineAt = deadlineAtMonotonic === undefined
+      ? localDeadline
+      : Math.min(localDeadline, deadlineAtMonotonic);
     if (!this.shutdownController.signal.aborted) {
       this.shutdownController.abort(reason);
     }
@@ -390,13 +392,6 @@ export class CoreEngine {
       this.observationDeadlineAt = externalDeadline === undefined
         ? localDeadline
         : Math.min(localDeadline, externalDeadline);
-    } else if (this.lifecycle === "stopping" && this.drainPending && !this.drainCompleted) {
-      // A new bounded observation only. No shutdown initiation is repeated.
-      const localDeadline = performance.now() + this.drainDeadlineMs;
-      const externalDeadline = options.deadlineAtMonotonic;
-      this.observationDeadlineAt = externalDeadline === undefined
-        ? localDeadline
-        : Math.min(localDeadline, externalDeadline);
     } else if (["created", "initialized", "running", "failed", "unresolved"].includes(this.lifecycle)) {
       // Shutdown may already have been initiated by requestShutdown() while a
       // startup hook was active. It is now safe to enter the drain/cleanup phase.
@@ -553,6 +548,7 @@ export class CoreEngine {
     if (this.recoveryBlockers.length > 0) throw this.primaryRecoveryError();
 
     if (!this.drainCompleted) {
+      const hadPendingDrain = this.drainPending;
       const deadline = this.observationDeadlineAt ?? performance.now();
       const remaining = Math.max(0, deadline - performance.now());
       const drain = Promise.all([
@@ -597,7 +593,7 @@ export class CoreEngine {
         }
         throw this.primaryRecoveryError(blockers);
       }
-      if (performance.now() >= deadline && !this.allowLateCleanupAfterDeadline) {
+      if (performance.now() >= deadline && !this.allowLateCleanupAfterDeadline && !hadPendingDrain) {
         this.drainPending = true;
         const blockers = this.collectObservedDrainBlockers();
         if (blockers.length === 0) {
