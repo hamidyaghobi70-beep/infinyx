@@ -218,6 +218,36 @@ describe("Core Engine shutdown integration and regression (Revision v5)", () => 
     expect(setup.fakeProcess.exitCode).toBe(1);
   });
 
+  it("I07: shutdown joins an in-flight rollback cleanup instead of retrying it automatically", async () => {
+    const engine = new CoreEngine();
+    const cleanupStarted = deferred();
+    const cleanupGate = deferred();
+    let cleanupAttempts = 0;
+    engine.register({
+      id: "rollback-owner",
+      version: "1.0.0",
+      initialize: () => { throw new Error("initialize failed"); },
+      stop: async () => {
+        cleanupAttempts += 1;
+        cleanupStarted.resolve();
+        await cleanupGate.promise;
+        throw new Error("rollback cleanup failed");
+      }
+    });
+    const setup = runtimeFixture(engine);
+    const starting = setup.start();
+
+    await cleanupStarted.promise;
+    setup.fakeProcess.emit("SIGTERM");
+    cleanupGate.resolve();
+
+    await expect(starting).rejects.toThrow(/initialization and rollback failed/i);
+    expect(cleanupAttempts).toBe(1);
+    expect(engine.state).toBe("failed");
+    expect(setup.exit).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledWith(1);
+  });
+
   it("I06: requests cancellation immediately and cleans up only after a late startup hook settles", async () => {
     const engine = new CoreEngine();
     const initStarted = deferred();

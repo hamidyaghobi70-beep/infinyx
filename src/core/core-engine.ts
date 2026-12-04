@@ -75,6 +75,9 @@ export class CoreEngine {
   private initializedModules: CoreModule[] = [];
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
+  private cleanupOwnerPromise: Promise<unknown[]> | undefined;
+  private cleanupOwnerSettled = false;
+  private cleanupOwnerForShutdown = false;
   private stopPromise: Promise<void> | undefined;
   private shutdownRequested = false;
   private readonly drainDeadlineMs: number;
@@ -150,6 +153,9 @@ export class CoreEngine {
     deadlineAtMonotonic?: number
   ): void {
     if (this.shutdownRequested) return;
+    if (this.cleanupOwnerPromise && !this.cleanupOwnerSettled) {
+      this.cleanupOwnerForShutdown = true;
+    }
     if (deadlineAtMonotonic !== undefined && !Number.isFinite(deadlineAtMonotonic)) {
       throw new CoreError(
         "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
@@ -270,9 +276,11 @@ export class CoreEngine {
         throw failure;
       }
       this.lifecycle = "failed";
-      const cleanupErrors = await this.cleanupInitializedModules(
+      const cleanupOwner = this.runCleanupOwner(
         failedModule ? new Set([failedModule]) : new Set()
       );
+      const cleanupErrors = await cleanupOwner;
+      if (!this.cleanupOwnerForShutdown) this.releaseCleanupOwner(cleanupOwner);
       if (cleanupErrors.length) {
         throw new AggregateError([failure, ...cleanupErrors], "Initialization and rollback failed.");
       }
@@ -314,9 +322,11 @@ export class CoreEngine {
         throw failure;
       }
       this.lifecycle = "failed";
-      const cleanupErrors = await this.cleanupInitializedModules(
+      const cleanupOwner = this.runCleanupOwner(
         failedModule ? new Set([failedModule]) : new Set()
       );
+      const cleanupErrors = await cleanupOwner;
+      if (!this.cleanupOwnerForShutdown) this.releaseCleanupOwner(cleanupOwner);
       if (cleanupErrors.length) {
         throw new AggregateError([failure, ...cleanupErrors], "Startup and rollback failed.");
       }
@@ -558,7 +568,11 @@ export class CoreEngine {
 
     // ENG-002 §7 explicitly limits this deadline to the concurrent drain
     // barrier; module cleanup has no accepted timeout/recovery contract.
-    const errors = await this.cleanupInitializedModules();
+    const cleanupOwner = this.cleanupOwnerForShutdown && this.cleanupOwnerPromise
+      ? this.cleanupOwnerPromise
+      : this.runCleanupOwner();
+    const errors = await cleanupOwner;
+    this.releaseCleanupOwner(cleanupOwner);
     this.lifecycle = errors.length ? "failed" : "stopped";
     if (errors.length === 0) {
       this.lastObservedBlockerCodes = [];
@@ -599,6 +613,31 @@ export class CoreEngine {
       memory,
       ...(memory.supportsVersioned ? { versionedMemory: memory } : {})
     });
+  }
+
+  private runCleanupOwner(
+    preserveFailureIds: ReadonlySet<string> = new Set()
+  ): Promise<unknown[]> {
+    if (this.cleanupOwnerPromise) return this.cleanupOwnerPromise;
+    const owner = this.cleanupInitializedModules(preserveFailureIds);
+    this.cleanupOwnerPromise = owner;
+    this.cleanupOwnerSettled = false;
+    void owner.then(
+      () => {
+        if (this.cleanupOwnerPromise === owner) this.cleanupOwnerSettled = true;
+      },
+      () => {
+        if (this.cleanupOwnerPromise === owner) this.cleanupOwnerSettled = true;
+      }
+    );
+    return owner;
+  }
+
+  private releaseCleanupOwner(owner: Promise<unknown[]>): void {
+    if (this.cleanupOwnerPromise !== owner) return;
+    this.cleanupOwnerPromise = undefined;
+    this.cleanupOwnerSettled = false;
+    this.cleanupOwnerForShutdown = false;
   }
 
   private async cleanupInitializedModules(
