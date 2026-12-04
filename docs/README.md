@@ -20,8 +20,8 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 | ID | Document | Version | Status |
 | --- | --- | --- | --- |
-| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.3 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
-| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.1 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
+| ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.4 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
+| TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.2 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
 
 ## API contracts and policies
 
@@ -33,7 +33,15 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 - [Audit Evidence Registry](audits/README.md)
 - [Project Decision Registry](decisions/README.md)
-- [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.1, **APPROVED — OPTION B**
+- [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.2, **APPROVED — OPTION B**
+
+## Current verification evidence
+
+- Code snapshot: `eb7421a6447f12b493e2f905741fb4bd29c6aedd`
+- CI run: [47234511852](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47234511852) — completed successfully, 5/5 jobs successful.
+- This evidence applies only to the listed code snapshot. It does not certify later changes or unresolved timeout/cancellation work.
+- Timeout Budget: **TBD**; no numeric timeout has been approved.
+- Cancellation propagation and typed Resolver outcomes remain unimplemented verification gaps.
 
 ## Registration rules
 
