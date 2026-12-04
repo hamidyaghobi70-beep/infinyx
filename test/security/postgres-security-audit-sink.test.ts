@@ -12,7 +12,7 @@ function fakePool(failOn?: string, failRollback = false) {
   const client = {
     async query<Row = Record<string, unknown>>(sql: string, values?: unknown[]) {
       calls.push({ sql, values });
-      if (sql === failOn || (failRollback && sql === "ROLLBACK")) {
+      if ((failOn !== undefined && sql.includes(failOn)) || (failRollback && sql === "ROLLBACK")) {
         throw new Error("database password must not escape");
       }
       return { rows: [] as Row[], rowCount: 1 };
