@@ -217,7 +217,7 @@ The source added so far is not mounted into the live API. It does not activate a
 - Ported migrations 006–016 for web sessions, login transactions, external-identity lifecycle/security workflows, account-security/recovery/outbox handling and durable refresh reservations. The append-only security-audit schema is migration 020 so the historical migration order remains intact.
 - Tenant audit events now require the existing trusted tenant transaction. The sink verifies the transaction-bound tenant and actor and writes inside that transaction; it never sets tenant RLS context from an event-supplied tenant ID. Global events use an empty tenant context in a separate transaction.
 - CI applies all migrations to a disposable PostgreSQL 16 service and runs real-database integration tests using a non-owner, `NOSUPERUSER`, `NOBYPASSRLS` application role. Verified cases include cross-tenant read/write isolation, active-membership denial, tenant-scoped audit visibility/insertion, one-time refresh reservation, concurrent refresh rejection and recovery after app-pool disconnect.
-- The PostgreSQL integration job passed on the latest completed check. Ubuntu Node 22 full tests and Ubuntu Node 24 security-focused tests also passed; the remaining Windows/macOS matrix jobs were still running at this update.
+- The latest completed CI run passed all 8 jobs: PostgreSQL 16 integration; full Node 22 verification on Ubuntu, macOS and Windows; security-focused Node 24 verification on Ubuntu, macOS and Windows; and dependency audit.
 
 ### Remaining security gates
 
