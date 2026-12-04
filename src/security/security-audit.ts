@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { TenantTransaction } from "../persistence/tenant-transaction.js";
 
 export const SECURITY_AUDIT_EVENT_TYPES = [
   "authentication.succeeded",
@@ -79,7 +80,7 @@ export class SecurityAuditWriteError extends Error {
 }
 
 export interface SecurityAuditSink {
-  append(event: SecurityAuditEvent): Promise<void>;
+  append(event: SecurityAuditEvent, transaction?: TenantTransaction): Promise<void>;
 }
 
 /**
@@ -131,11 +132,12 @@ export function createSecurityAuditEvent(
 /** Persistence errors are sanitized and propagate so callers can fail closed. */
 export async function recordSecurityAuditEvent(
   sink: SecurityAuditSink,
-  input: SecurityAuditEventInput
+  input: SecurityAuditEventInput,
+  transaction?: TenantTransaction
 ): Promise<SecurityAuditEvent> {
   const event = createSecurityAuditEvent(input);
   try {
-    await sink.append(event);
+    await sink.append(event, transaction);
     return event;
   } catch {
     throw new SecurityAuditWriteError();
