@@ -51,6 +51,8 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Validate PostgreSQL migration sources
+        run: npm run db:migrate:check
       - name: Unit and API tests
         run: npm test
       - name: Private Alpha runtime smoke test
