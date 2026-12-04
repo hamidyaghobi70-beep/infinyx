@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.11
+- Version: 1.12
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -528,6 +528,42 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
 
+### 6.2 Candidate TLS + cancellation integration plan — proposed, not executed
+
+This plan turns PG-CAN-048 through PG-CAN-050 into an executable acceptance sequence. It is a test-design artifact only. It does not select a driver, add fixtures, change CI, or authorize dependency/code changes.
+
+**Fixture and evidence requirements**
+
+1. Use an isolated PostgreSQL test service and a test-only certificate authority. Create server certificates with separate DNS-name and IP-address subjectAltName cases. Retain the CA, server certificate, and key only as ephemeral test fixtures; never commit private keys or production credentials.
+2. Provide endpoints for: (a) TLS enabled with the trusted test CA, (b) TLS enabled with an untrusted CA, (c) a trusted certificate whose SAN does not match the requested DNS name, (d) a certificate with the matching IP SAN, and (e) a server/socket that refuses PostgreSQL TLS negotiation. Keep a plain-only endpoint solely to prove fail-closed behavior.
+3. Record the exact driver version, full resolved dependency graph, Node.js version, PostgreSQL version, operating system, connection options with secrets redacted, and test result. Pin the driver and lock the complete test-only dependency graph before treating a run as reproducible.
+4. For every cancellation case, retain evidence for both sockets: primary connection TLS negotiation and the separate CancelRequest connection TLS negotiation. A successful TLS handshake on the primary socket alone is not enough.
+5. For active-query cases, run a controlled long-duration query and capture the backend PID plus server-side evidence that the target statement ended (for example, the original query's terminal SQLSTATE and a follow-up observation that the backend is no longer executing that statement). Client-side AbortError alone is not proof of server-side cancellation.
+
+**Required test sequence for each candidate**
+
+- **TLS-01 — trusted CA / matching DNS SAN:** connect using strict certificate and hostname verification; run a controlled query; cancel it; prove the cancellation socket also negotiated TLS and the original query settled with the expected cancellation outcome.
+- **TLS-02 — untrusted CA:** the primary connection must fail closed. Separately exercise cancellation-socket certificate validation using a controlled harness where the primary session is established under a trusted configuration and the cancellation endpoint's presented certificate is deliberately untrusted; cancellation must not silently proceed over plaintext or accept the untrusted certificate. If the harness cannot vary the two sockets safely, document that limitation and test the shared TLS path at the socket layer.
+- **TLS-03 — DNS hostname mismatch:** strict verification must reject a certificate whose chain is trusted but whose DNS SAN does not match the configured host. Repeat at the cancellation-socket layer; no rejectUnauthorized=false workaround is permitted.
+- **TLS-04 — TLS refusal / plaintext fallback:** the endpoint that refuses TLS must cause connection or cancellation failure. Assert that no PostgreSQL StartupMessage or CancelRequest is sent over plaintext after TLS refusal. For Postgres.js, use a verified mode such as ssl: 'verify-full'; do not treat require as certificate verification. For PostgreJS, set requireSSL: true together with verification-preserving Node TLS options.
+- **TLS-05 — IP SAN:** when connecting by IP literal, the certificate must contain the matching IP subjectAltName and verification must succeed; a different IP SAN must fail. If the exact driver/runtime combination cannot demonstrate this for both primary and cancellation sockets, the approved endpoint policy must prohibit IP-literal database hosts.
+- **CANCEL-01 — active query:** abort after the backend has begun the query; observe cancellation dispatch separately from original-query settlement; assert server-side cancellation evidence.
+- **CANCEL-02 — completion race:** allow the original query to finish immediately before cancellation dispatch; ensure the adapter still awaits the original terminal result and does not misclassify a late/no-effect CancelRequest as proof of cancellation.
+- **CANCEL-03 — Pool exclusivity:** run a cancellation-bearing query with concurrent work requested; prove that the target cancellation cannot affect another caller's statement. For PostgreJS, retain its existing Pool/pipelining regression as baseline; add the equivalent INFINYX adapter concurrency test.
+- **CANCEL-04 — release and reuse:** do not release the checked-out client until the original query has settled and any required transaction cleanup has completed. Verify a subsequent query succeeds on a healthy client; deliberately inject transport/protocol failure and verify the client is destroyed rather than returned idle.
+- **CANCEL-05 — transaction cleanup:** cancel inside an explicit transaction, await the terminal query result, then verify the transaction is rolled back or the client is discarded before Pool release. Do not infer connection health from transaction state.
+- **CANCEL-06 — observability and secrecy:** ensure connection strings, passwords, private-key material, certificate contents, backend secret keys, and raw tokens are absent from logs and retained CI artifacts.
+
+**Candidate-specific configuration gates**
+
+- Postgres.js v4.2.0: the upstream cancellation-over-TLS test using ssl: 'require' is a transport-negotiation baseline only. INFINYX acceptance requires a verified mode such as ssl: 'verify-full', trusted CA configuration, hostname validation, and explicit proof that TLS refusal cannot trigger plaintext fallback.
+- PostgreJS v3.17.1: its upstream cancellation tests do not configure TLS. Acceptance requires a new combined cancellation-over-TLS test, requireSSL: true, trusted CA and hostname verification, and proof that a TLS refusal cannot trigger plaintext fallback.
+- Both candidates: reject caller-supplied rejectUnauthorized: false in the production configuration policy. Test the exact pinned release and resolved transitive graph; do not rely on mutable latest documentation or source from another version.
+
+**Acceptance rule**
+
+A candidate remains NOT VALIDATED if any required TLS, cancellation, race, transaction, Pool, or secrecy case is missing, skipped without an approved rationale, or lacks retained evidence. Passing upstream tests alone is insufficient. Driver selection requires a separate explicit decision after the complete matrix is run against the repository adapter and exact CI environment.
+
 ### 6.1 Pool release semantics — required distinction
 
 Upstream node-postgres Pool documentation requires a checked-out client to be released after its work settles. The documented release callback accepts an optional error; supplying a truthy error instructs the Pool to destroy the client rather than return it to the idle set. This creates two distinct decisions that must not be conflated:
@@ -569,6 +605,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Repository inspection confirms `PostgresQueryable` is a query-only Promise interface and cannot perform in-flight cancellation. Preserve it for ordinary queries; any future cancellation capability belongs in a separate infrastructure-owned adapter that retains Pool/query/transaction lifecycle ownership.
 - `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
 - Exact-tag inspection covers `postgres@4.2.0` and `postgrejs@3.17.1`. Both have Node engine ranges compatible on paper with INFINYX `>=22.12.0`; Postgres.js has zero declared runtime dependencies, while PostgreJS declares eight. Exact source/tests show materially different cancellation and Pool exclusivity models. Neither is selected. The source-level TLS audit is recorded in section 2.19; candidate-specific TLS/cancellation integration tests remain unverified.
+- The proposed executable TLS/cancellation acceptance sequence is recorded in section 6.2. No candidate has run this repository-specific matrix; no test fixture, test-driver lockfile, workflow, dependency, or runtime code has been added.
 
 
 ## 10. Research references
