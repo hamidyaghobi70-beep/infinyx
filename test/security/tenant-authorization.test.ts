@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { evaluateTenantPermission } from "../../src/security/tenant-authorization.js";
+
+describe("central tenant permission policy", () => {
+  it("grants owner the declared tenant permission set", () => {
+    expect(evaluateTenantPermission("owner", "security.audit.read")).toBe(true);
+    expect(evaluateTenantPermission("owner", "tenant.members.manage")).toBe(true);
+  });
+
+  it("keeps administrator access broad but separates security audit access", () => {
+    expect(evaluateTenantPermission("admin", "tenant.members.manage")).toBe(true);
+    expect(evaluateTenantPermission("admin", "security.audit.read")).toBe(false);
+  });
+
+  it("limits managers to operational permissions", () => {
+    expect(evaluateTenantPermission("manager", "order.cancel")).toBe(true);
+    expect(evaluateTenantPermission("manager", "tenant.members.manage")).toBe(false);
+    expect(evaluateTenantPermission("manager", "integration.manage")).toBe(false);
+  });
+
+  it("limits editors to business editing without tenant administration", () => {
+    expect(evaluateTenantPermission("editor", "product.update")).toBe(true);
+    expect(evaluateTenantPermission("editor", "order.cancel")).toBe(false);
+    expect(evaluateTenantPermission("editor", "tenant.settings.manage")).toBe(false);
+  });
+
+  it("keeps viewers read-only and denies unknown permissions by default", () => {
+    expect(evaluateTenantPermission("viewer", "customer.read")).toBe(true);
+    expect(evaluateTenantPermission("viewer", "customer.update")).toBe(false);
+    expect(evaluateTenantPermission("viewer", "unknown.superuser")).toBe(false);
+  });
+});
