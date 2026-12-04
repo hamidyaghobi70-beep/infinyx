@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.2
+- Version: 1.3
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -186,6 +186,24 @@ Before relying on any `pg-pool` lifecycle behavior for a cancellation design, th
 **Assessment:** `pg@8.16.3` is pinned in the current ephemeral test command; its transitive Pool implementation is not shown to be pinned or recorded. Native cancellation and Pool lifecycle conclusions must remain version-qualified until the exact resolved graph is captured.
 
 
+### 2.12 Reproducible test-driver installation — preferred design, not implemented
+
+The repository has two distinct dependency graphs:
+
+- The root `package-lock.json` locks the application and its development dependencies. It does not contain `pg`, `pg-pool`, or `pg-native`.
+- The PostgreSQL integration workflow installs `pg@8.16.3` into `$RUNNER_TEMP/pg-driver` with `npm install --prefix ... --no-save`, then symlinks only the resulting `pg` package into the repository's `node_modules`.
+
+The workflow therefore does not use the root lockfile to resolve the temporary driver graph. Merely printing `npm ls` after this installation would improve observability, but would not make a future installation reproduce the same transitive versions.
+
+**Preferred future design (requires separate authorization):** maintain a test-only manifest and lockfile under a dedicated PostgreSQL test-driver directory, with `pg@8.16.3` declared there and the complete resolved graph committed. In CI, copy those two files into the temporary driver directory and run `npm ci --prefix "$driver_dir"`. Then record the npm and Node versions and capture `npm ls --prefix "$driver_dir" --all --json` as a retained artifact or job-summary evidence. Continue to load the driver from that isolated directory; do not add `pg` to the application's runtime dependencies merely to make the test work.
+
+The lockfile is the reproducibility control; the `npm ls` output is the evidence that the runner installed the expected graph. Both are needed. A version report without a lockfile is observational only; a lockfile without a retained resolved-tree report is less auditable. The test-only manifest must not be conflated with production driver selection or deployment packaging.
+
+Before adopting this design, verify that the chosen npm version supports the committed lockfile format, that `npm ci` succeeds on the target CI runner, that the symlink resolves all package dependencies from the isolated installation, and that the artifact contains no credentials or environment values. This section proposes a reproducibility pattern only; no manifest, lockfile, workflow, application dependency, or runtime configuration has been changed.
+
+**Assessment:** the current workflow proves it asked npm for `pg@8.16.3`; it does not preserve a lock for the temporary dependency graph or evidence of its exact resolved transitive versions. A test-only lockfile plus `npm ci` and a retained dependency-tree report is the clearest path to deterministic, reviewable driver provenance.
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -281,6 +299,7 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-027 | Native connection-string TLS verification | Untrusted CA, hostname mismatch, and plaintext fallback are rejected; approved libpq SSL mode is demonstrated |
 | PG-CAN-028 | Native connection-string secret redaction | Credentials and certificate material are absent from logs, errors, traces, and test artifacts |
 | PG-CAN-029 | Ephemeral driver dependency graph reproducibility | Exact resolved versions of `pg`, `pg-pool`, and all transitive driver dependencies are captured and reproducible from the same lockfile across CI and production-like validation |
+| PG-CAN-030 | Test-only driver lockfile installation | A dedicated test-driver manifest and lockfile install successfully with `npm ci`; the resolved dependency tree is retained and matches the committed lockfile without adding the driver to application runtime dependencies |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -319,6 +338,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
 - The ephemeral CI install pins `pg@8.16.3` but does not retain evidence of the resolved `pg-pool` version under the declared `^3.10.1` range; do not attribute exact Pool-source behavior to the CI run until its dependency graph is captured.
+- A test-only driver manifest/lockfile plus `npm ci` and a retained `npm ls --all --json` report is the preferred reproducibility design, but it has not been implemented or approved.
 
 
 ## 10. Research references
@@ -327,6 +347,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Exact `pg@8.16.3` source at Git commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `packages/pg/lib/connection-parameters.js`, `packages/pg/lib/native/client.js`, `packages/pg-pool/index.js`, and `packages/pg-connection-string/index.js` (connection-field and SSL serialization behavior).
 - Exact `pg@8.16.3` package metadata at upstream commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `pg-pool` dependency range is `^3.10.1`; the source snapshot's `packages/pg-pool/package.json` says `3.10.1`. This does not prove the version resolved by the repository's ephemeral CI install.
 - Repository PostgreSQL Identity Integration CI run `47236304175`, job `144716232113`, checked out SHA `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`: retained job log confirms `npm install --prefix "$driver_dir" --no-save pg@8.16.3` and reports 14 packages added, but does not record the resolved dependency tree or exact `pg-pool` version.
+- Repository workflow file `.github/workflows/ci.yml` at the inspected branch snapshot (Blob `98ba7e8fd53f5b5063154e63a7caf6fbad600809`), root `package.json` (Blob `8e1fef9110f6d6e2b5ffee70c33182dc658c7f3e`), and root `package-lock.json` (Blob `990f1034d83ea72b321a066a6e9835494a7d69b2`): the PostgreSQL driver install is isolated under `$RUNNER_TEMP/pg-driver`; root lockfile does not declare or lock `pg`.
 - node-postgres, **Callback Support** (documents callback-style Pool checkout and Client query usage): https://node-postgres.com/features/callbacks
 - node-postgres, **Pool API** (documents checked-out client release and pool lifecycle): https://node-postgres.com/apis/pool
 - pg-native package documentation (documents `Client#cancel(callback)` and the callback's dispatch-error semantics): https://www.npmjs.com/package/pg-native
