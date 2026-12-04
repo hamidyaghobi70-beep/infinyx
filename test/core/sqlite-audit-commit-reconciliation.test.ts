@@ -45,7 +45,7 @@ describe("SQLiteAuditPersistence commit reconciliation", () => {
       operationId: "op-commit-ambiguous",
       operationDefinitionId: "test.v1",
       occurredAt: "2026-12-04T12:00:00.000Z",
-      payload: { action: "test", allowed: true }
+      payload: {}
     };
 
     try {
