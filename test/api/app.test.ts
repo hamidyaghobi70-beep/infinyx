@@ -143,6 +143,23 @@ describe("HTTP foundation", () => {
     expect(JSON.stringify(response.body)).not.toContain("principal-internal-123");
   });
 
+  it("provides an AbortSignal to the host resolver for each authorized request", async () => {
+    configuredVerifier();
+    const resolver = vi.fn(async (_principal, signal?: AbortSignal) => {
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal?.aborted).toBe(false);
+      return {
+        principalId: "principal-internal-123",
+        issuer: "https://identity.example.test/realms/infinyx",
+        subject: "subject-123"
+      };
+    });
+    configureApiHostIdentityResolver(resolver);
+    const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
+    expect(response.status).toBe(200);
+    expect(resolver).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects a host mapping that does not match the verified issuer and subject", async () => {
     configuredVerifier();
     configureApiHostIdentityResolver(async () => ({
