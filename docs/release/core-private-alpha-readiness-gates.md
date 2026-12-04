@@ -19,7 +19,7 @@ PR #17 remains OPEN / DRAFT / HOLD and must remain untouched unless the Founder 
 
 | Finding | Current status | Evidence required to change status |
 |---|---|---|
-| F-01 — Durable Audit Persistence | OPEN — NOT PROVEN | Approved Audit contract; dedicated SQLite Audit port/schema; awaited commit/ack integration; restart/idempotency/uncertain-commit/fault tests; operator backup, retention, access and recovery profile; exact-head CI; independent audit |
+| F-01 — Durable Audit Persistence | OPEN — NOT PROVEN; isolated adapter implemented, not integrated | Dedicated Audit port and SQLite adapter; exact payload allowlist; awaited commit/ack Runtime integration under separate authorization; restart/idempotency/uncertain-commit/fault tests; backup/restore, retention, access and recovery profile; exact-head CI; independent audit |
 | F-02 — Resource Capability / trust boundary | SCOPED, NOT CLOSED | Verify Private Alpha trust profile is explicit in operator/release materials; prove only trusted reviewed code can register; show no public/config/ops path for unknown code; inspect exact-head claims and docs; independent audit |
 | F-03 — Drain deadline evidence | OPEN — NOT PROVEN | Product/operations owner defines shutdown-latency objective and timeout/error budget; freeze reproducible benchmark protocol and sample-size rationale; run representative profiles; retain raw measurements and analysis; review evidence |
 | F-04 — Error precedence | IMPLEMENTATION CANDIDATE; REVIEW PENDING | Verify exact four-code precedence and cause preservation at exact candidate SHA; deterministic regression tests; exact-head CI; independent review |
@@ -44,10 +44,10 @@ Required implementation evidence:
 7. No automatic handler replay when outcome persistence is uncertain.
 8. Fail-closed admission when Audit storage is unavailable; no memory-only fallback.
 9. Explicit error mapping preserving primary and Audit failures.
-10. Restart, concurrency, lock, disk/write failure, rollback, backup/restore and retention tests.
+10. Restart, concurrency, lock, commit-acknowledgment-loss reconciliation, disk/write failure, rollback, backup/restore and retention evidence. The current test set covers restart/reopen, concurrency, lock ownership, insert rollback, and a simulated lost COMMIT acknowledgment; it does not yet prove disk-full behavior, backup/restore, or retention.
 11. Documented local persistent filesystem, ownership, permissions, backup/restore owner, retention and access policy.
 
-The design contract does not authorize implementation or Runtime wiring. Those remain separate approval gates.
+The Founder has separately authorized and the branch now contains an isolated Audit port, SQLite adapter, and independent tests. This does not authorize or perform Runtime wiring. The current adapter has a prohibited-field-name blocklist, not a finalized per-event payload allowlist; do not describe that control as an allowlist. Backup/restore, retention, disk-full behavior, and operator ownership are not yet proven. The independent implementation is therefore a candidate, not an accepted or closed F-01 control.
 
 ## 4. F-02 Private Alpha trust boundary
 
