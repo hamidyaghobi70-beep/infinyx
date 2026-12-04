@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.7
+- Version: 0.8
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -99,6 +99,17 @@ The native wrapper's `query(config, ...)` implementation returns the supplied ob
 The exact Pool source calls `client.connect(callback)` and later installs a `release` function on the checked-out client. The native Client supports callback-style `connect`, and the documented native Pool constructor binds that Client. This establishes source-level construction compatibility, not end-to-end cancellation correctness. The following still require a pinned, executable prototype and PostgreSQL 16 integration tests: callback ordering, cancellation of the exact Query object, original-query settlement, SQLSTATE 57014 handling, release exactly once, client destruction on connection failure, and subsequent Pool borrower health.
 
 **Repository consequence:** before any implementation, the owner must explicitly select and declare the runtime driver and its exact versions. Adding a dependency or changing the adapter contract is a separate architecture/dependency decision; this research draft does not authorize either change.
+
+
+### 2.6 Native cancellation error visibility and Query object lifecycle — exact source finding
+
+A further exact-source check narrows the native candidate materially. The `pg-native` package's own `Client#cancel(callback)` invokes `this.pq.cancel()` and reports the immediate libpq dispatch result to its callback. However, the `pg@8.16.3` wrapper's `pg/lib/native/client.js` implements its public-facing `Client#cancel(query)` by calling `this.native.cancel(function () {})`: it supplies a no-op callback, returns no result, and therefore discards the native cancellation-dispatch error. A caller using `pg.native.Pool`'s checked-out Client cannot observe that error through this wrapper method. The native package's standalone callback behavior must not be attributed to the wrapper API.
+
+The exact `pg/lib/native/query.js` source adds another lifecycle detail. `NativeQuery` is an EventEmitter and is also thenable (`then`/`catch` lazily create a Promise observing its `end` and `error` events). Its `submit()` method marks it `running`, and on completion emits `_done` asynchronously before delivering the result/error through its callback or events. The native Client's `cancel(query)` checks object identity against `_activeQuery`; if the exact object is queued, it removes that object from the queue. Thus any proposed adapter must preserve the exact `NativeQuery` instance from submission through cancellation and completion. Reconstructing an equivalent query object, retaining only SQL text, or invoking cancellation with a different object will not target the active operation.
+
+The wrapper's `query(config, ...)` recognizes a Submittable object by its `submit` method and returns that same object. Ordinary string/config queries without a callback are wrapped in a Promise and do not expose the internal NativeQuery object. The cancellation-capable route therefore requires explicit Query-object construction/retention and a separately verified settlement observer. Although the NativeQuery is thenable, its event/callback completion, `_done` pool-queue progression, and cancellation callback are distinct signals; do not treat any one of them as proof that the Pool client is safe to release until exact integration tests establish ordering.
+
+**Updated native-candidate assessment:** native Pool construction is documented; checked-out-client cancellation exists in exact source; but the `pg` wrapper suppresses cancellation dispatch errors, and exact pooled lifecycle/reuse remains unverified. A future adapter would need either an independently observable libpq cancellation path or a reviewed wrapper/API that preserves dispatch errors. This is a material limitation, not a cosmetic implementation detail.
 
 ## 3. Design principles
 
