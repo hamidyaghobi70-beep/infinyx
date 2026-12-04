@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.4
+- Version: 0.5
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -63,8 +63,29 @@ The pure-JavaScript driver's `query_timeout` handling is also not server-side ca
 
 The separate `pg-native@3.5.2` source has a `Client#cancel(callback)` method that calls `this.pq.cancel()` and reports the native call's immediate result through a callback. Its package declares `libpq` as a dependency. In the corresponding `node-libpq` native binding source, this delegates to `PQgetCancel`, `PQcancel`, and `PQfreeCancel`; the binding returns true when libpq reports the cancel request was sent, not when PostgreSQL confirms the target statement stopped. The upstream cancellation test covers an active `pg_sleep` query, cancellation with no active query, and cancellation before connection. This is stronger package-specific evidence than exists for the pure-JS method, but it remains only a native binding test: it does not prove this repository's deployment can build/load the native dependency, preserve the current Pool abstraction, satisfy TLS policy, or handle request-disconnect races.
 
-The native binding's installation documentation requires system `libpq`, `pg_config` on PATH, and `node-gyp`; its build is therefore materially different from the current ephemeral pure-JS `pg@8.16.3` CI install. The `pg@8.16.3` package exposes a lazy `pg.native` constructor, but the inspected upstream native test tree contains no Pool-specific cancellation test. In addition, the native Client's `connect(params, callback)` wrapper and `pg-pool`'s `client.connect(callback)` contract need explicit compatibility testing before assuming `pg.native.Pool` is usable. Treat native Pool integration as unverified, not as a drop-in replacement.
+The native binding's installation documentation requires system `libpq`, `pg_config` on PATH, and native build tooling (`node-gyp`, compiler toolchain); its build is therefore materially different from the current ephemeral pure-JS `pg@8.16.3` CI install. **Correction from the previous draft:** current official node-postgres documentation explicitly demonstrates `pg.native` exporting both `Client` and `Pool`, so generic `pg.native.Pool` construction is an officially documented integration surface. The same documentation warns that native and pure-JavaScript implementations can still differ subtly and recommends choosing one consistently across development and production. This resolves the earlier blanket uncertainty about whether a native Pool exists, but it does **not** establish that cancellation works correctly through a checked-out pooled client, that the pool remains safe after cancellation, or that this repository's deployment can build and load the native module. The exact `pg-native@3.5.2` cancellation test is Client-level; no Pool-specific cancellation test was found in the inspected upstream test tree. Treat native Pool availability as documented, but pooled cancellation semantics and this project's runtime compatibility as unverified.
 
+
+
+### 2.4 Native Pool API and deployment qualification
+
+The current official node-postgres Native Bindings guide documents this usage shape:
+
+- install both `pg` and `pg-native`;
+- access `pg.native`;
+- obtain both `native.Client` and `native.Pool` from that namespace.
+
+This is direct evidence that a native Pool constructor is part of the documented integration, correcting the earlier concern that `pg.native.Pool` might not be supported at all. The Pool API is therefore a credible candidate for a controlled prototype; it is not merely an assumed constructor.
+
+The same official guide warns that native bindings may have subtle behavioral differences from the pure-JavaScript driver and recommends using one implementation consistently in development and production. It also documents platform-level prerequisites: PostgreSQL client libraries/tools and `pg_config`; examples include `libpq-dev` plus compiler/build tooling on Debian-based systems and PostgreSQL client binaries/DLLs on Windows.
+
+The documentation does not specify that a cancellation call on a client acquired from `native.Pool` is fully supported, nor does it promise AbortSignal integration, cancellation acknowledgement, exact-once release, or safe reuse after a cancellation race. The upstream `pg-native@3.5.2` cancellation test remains Client-focused. Consequently:
+- documented native Pool construction: **SUPPORTED BY UPSTREAM DOCUMENTATION**;
+- `Client#cancel(callback)` on a checked-out native Pool client: **NOT ESTABLISHED BY THE DOCUMENTATION**;
+- cancellation lifecycle and pool reuse under races: **REQUIRES PROJECT-SPECIFIC LIVE TESTS**;
+- exact production build, OS matrix, libpq version, certificate policy, and TLS configuration: **NOT VERIFIED FOR THIS REPOSITORY**.
+
+Because `pg-native` delegates PostgreSQL protocol work to libpq, it is a more plausible TLS-capable candidate than the pure-JavaScript `Client#cancel` method that bypasses the normal SSL negotiation path. That is a reason to test it, not evidence that the exact pinned package, libpq build, connection options, and production certificates already satisfy this project's TLS policy. No plaintext fallback is acceptable.
 
 ## 3. Design principles
 
@@ -100,6 +121,17 @@ The source-level `Client#cancel(client, query)` uses the target client's backend
 Calling `pg_cancel_backend(pid)` from a second connection is server-supported, but it introduces additional requirements: the application role needs the relevant signaling permission; the target PID must be tied to the exact active operation; and cancellation must not race with release/reuse of that backend. Granting `pg_signal_backend` expands the database role's authority and needs explicit least-privilege review.
 
 A PID-only mechanism must not be added as a convenience fallback when driver cancellation fails. Failure to cancel must be surfaced as an operational limitation, not silently redirected to a broader privilege path.
+
+
+### 4.3 Native pg.native.Pool — documented constructor, cancellation still unproven
+
+The official node-postgres Native Bindings guide explicitly documents `const { Client, Pool } = pg.native`. Therefore, native Pool construction is an upstream-supported integration shape and should be treated as a viable research candidate rather than rejected for lack of a Pool API.
+
+The remaining gap is narrower and more important: upstream documentation does not establish that `Client#cancel(callback)` is a supported operation on a client checked out from that Pool, or define how a canceled query affects the Pool's release/reuse lifecycle. The published `pg-native@3.5.2` cancellation test exercises a Client, not the repository's intended Pool checkout path. The callback reports an error if sending the cancel request fails; success means libpq reported dispatch, not that PostgreSQL confirmed the statement stopped.
+
+A prototype, if separately authorized later, must use the exact same native implementation in tests and production-like runtime, and must verify at minimum: Pool checkout; active query cancellation; original query settlement; SQLSTATE/error precedence; one-time release or client discard; subsequent borrower health; concurrent-client isolation; TLS certificate verification; and build/runtime support for each deployment image and OS. It must not be introduced as a silent replacement for the existing pure-JavaScript Pool.
+
+No driver selection or implementation is approved by this draft.
 
 ## 5. Proposed lifecycle
 
@@ -154,13 +186,24 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 ## 8. Open questions / blockers
 
 - Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but is undocumented, untyped in the inspected DefinitelyTyped declaration, lacks pure-JS upstream cancellation tests, and is not safe for TLS as written.
+- Official node-postgres documentation supports constructing `pg.native.Pool`; this establishes Pool API availability, but not cancellation semantics for checked-out Pool clients or safe reuse after cancellation.
 - The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not established.
 - The current low-level method does not manage cancellation-connection error/close lifecycle.
-- The separate `pg-native@3.5.2` API is a research alternative backed by libpq and has a small upstream cancellation test; its native build requirements, request-versus-success semantics, TLS, and Pool integration are unverified for this project.
+- The separate `pg-native@3.5.2` API is a research alternative backed by libpq and has a small upstream Client cancellation test. Upstream documents `pg.native.Pool`, correcting the earlier Pool-constructor uncertainty; cancellation through a checked-out pooled client, safe release/reuse, exact TLS configuration, and this repository's native build/runtime matrix remain unverified.
 - `query_timeout` does not send a server CancelRequest; `statement_timeout` is a separate server-side execution policy.
 - PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
+
+
+## 10. Research references
+
+- node-postgres, **Native Bindings** (documents `pg.native.Client` and `pg.native.Pool`, native build prerequisites, and behavioral-difference caveat): https://node-postgres.com/features/native
+- node-postgres, **Callback Support** (documents callback-style Pool checkout and Client query usage): https://node-postgres.com/features/callbacks
+- node-postgres, **Pool API** (documents checked-out client release and pool lifecycle): https://node-postgres.com/apis/pool
+- pg-native package documentation (documents `Client#cancel(callback)` and the callback's dispatch-error semantics): https://www.npmjs.com/package/pg-native
+
+These references establish upstream API/documentation claims only. They do not replace exact-version source inspection, repository-specific integration tests, CI evidence, or independent review.
 
 ## 9. Approval boundary
 
