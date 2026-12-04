@@ -207,3 +207,22 @@ The source added so far is not mounted into the live API. It does not activate a
 - Added exact-origin validation and synchronizer-token CSRF checks for mutating requests.
 - Added tests for authenticated-encryption tampering, malformed secrets, cookie attributes/duplicate handling, safe methods, same-origin enforcement and invalid CSRF tokens.
 - These are standalone primitives only. No cookie is issued by the live server, no session store is active, and no OIDC login flow is mounted.
+
+
+### PostgreSQL, OIDC BFF and real-database verification update
+
+- Added the PostgreSQL driver, migration runner, OIDC client library and type declarations with a regenerated/verified lockfile. `npm ci` and dependency audit passed in CI.
+- Added a strict-TLS PostgreSQL pool factory and a restricted tenant transaction adapter. The pool factory does not connect until a caller uses it.
+- Ported PostgreSQL web-session persistence, durable refresh reservation/observer logic, OIDC login transaction persistence, OIDC BFF handlers and a private OIDC-only HTTP server assembly. The assembly returns an unlistened server; it does not bind or expose a port.
+- Ported migrations 006–016 for web sessions, login transactions, external-identity lifecycle/security workflows, account-security/recovery/outbox handling and durable refresh reservations. The append-only security-audit schema is migration 020 so the historical migration order remains intact.
+- Tenant audit events now require the existing trusted tenant transaction. The sink verifies the transaction-bound tenant and actor and writes inside that transaction; it never sets tenant RLS context from an event-supplied tenant ID. Global events use an empty tenant context in a separate transaction.
+- CI applies all migrations to a disposable PostgreSQL 16 service and runs real-database integration tests using a non-owner, `NOSUPERUSER`, `NOBYPASSRLS` application role. Verified cases include cross-tenant read/write isolation, active-membership denial, tenant-scoped audit visibility/insertion, one-time refresh reservation, concurrent refresh rejection and recovery after app-pool disconnect.
+- The PostgreSQL integration job passed on the latest completed check. Ubuntu Node 22 full tests and Ubuntu Node 24 security-focused tests also passed; the remaining Windows/macOS matrix jobs were still running at this update.
+
+### Remaining security gates
+
+- Node 24 full Core test suite is not claimed as green: an existing unrelated `ProcessIsolatedPolicyEngine` heap-limit test fails under Node 24. Node 24 currently runs the security-focused suite, typecheck, build, migration checks, runtime smoke test and process lifecycle tests; Node 22 runs the full suite.
+- No real OIDC provider credentials or issuer configuration have been supplied; the BFF is not mounted into the Core API and no BFF server is listening.
+- A product-approved role-to-permission matrix and operation/resource-level authorization integration are still required; tenant membership roles alone are not treated as sufficient authorization.
+- Multi-key encryption-key rotation/key-version registry, external secret-manager integration and production key provisioning are not implemented. Existing encryption primitives use authenticated encryption and separate purpose keys in the BFF assembly, but this is not a complete key-management system.
+- No staging deployment, public bind, production database mutation or release merge has occurred.
