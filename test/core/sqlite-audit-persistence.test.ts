@@ -15,7 +15,7 @@ const event: AuditEvent = {
   operationId: "op-001",
   operationDefinitionId: "transfer.v1",
   occurredAt: "2026-12-04T12:00:00.000Z",
-  payload: { actorId: "alpha-user", action: "transfer", allowed: true }
+  payload: {}
 };
 
 function createStore() {
@@ -72,7 +72,7 @@ describe("SQLiteAuditPersistence", () => {
     const { store } = createStore();
     try {
       const first = await store.append(event);
-      const second = await store.append({ ...event, payload: { allowed: true, action: "transfer", actorId: "alpha-user" } });
+      const second = await store.append({ ...event, payload: {} });
       expect(second).toEqual({
         status: "already_committed",
         eventId: event.eventId,
@@ -88,7 +88,7 @@ describe("SQLiteAuditPersistence", () => {
     const { store } = createStore();
     try {
       await store.append(event);
-      await expect(store.append({ ...event, payload: { action: "different" } }))
+      await expect(store.append({ ...event, operationDefinitionId: "transfer.v2" }))
         .rejects.toMatchObject({ code: "AUDIT_EVENT_ID_CONFLICT" });
       await expect(store.readByEventId(event.eventId)).resolves.toMatchObject({
         payload: event.payload,
@@ -123,7 +123,7 @@ describe("SQLiteAuditPersistence", () => {
     }
   });
 
-  it("rejects sensitive field names and oversized payloads before persistence", async () => {
+  it("rejects all unapproved payload fields before persistence", async () => {
     const { store } = createStore();
     try {
       await expect(store.append({
@@ -132,8 +132,8 @@ describe("SQLiteAuditPersistence", () => {
       })).rejects.toMatchObject({ code: "AUDIT_VALIDATION_FAILED" });
       await expect(store.append({
         ...event,
-        eventId: "evt-large",
-        payload: { detail: "x".repeat(1025) }
+        eventId: "evt-unapproved",
+        payload: { actorId: "alpha-user" }
       })).rejects.toMatchObject({ code: "AUDIT_VALIDATION_FAILED" });
       await expect(store.readByEventId(event.eventId)).resolves.toBeNull();
     } finally {
