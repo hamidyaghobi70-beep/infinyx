@@ -42,7 +42,14 @@ The target `Client` receives `processID` and `secretKey` from PostgreSQL Backend
 
 The implementation has no Promise/callback result indicating that the server canceled the target query. PostgreSQL's protocol intentionally provides no direct response to a CancelRequest. The original query must still be awaited, and a cancellation request may have no effect if it arrives after the query has completed.
 
-**Still unverified:** behavior of this low-level method when called with a real pooled client/query object in the project's exact Node/runtime configuration; cancellation-connection error handling and lifecycle; race behavior; and safe pool reuse after cancellation. No project integration test currently proves these properties.
+The exact tagged source also exposes important lifecycle concerns:
+- `Client#cancel(client, query)` is invoked on a separate Client instance (`this` supplies the cancellation connection), while `client` is the target connection. The source method opens the separate connection and sends the CancelRequest on its `connect` event.
+- The method itself does not install an explicit `error` listener on the cancellation connection, does not return a completion promise/callback, and does not explicitly close the cancellation connection after dispatch. The PostgreSQL server is expected to close the CancelRequest connection, but the client-side error/close lifecycle is not managed by this method.
+- In the pinned source, the method sends on the raw `connect` event. The normal TLS path in `Connection#connect` performs SSL negotiation and emits `sslconnect` after the TLS stream is established. The cancellation method does not wait for `sslconnect` or perform the normal startup/TLS flow. Therefore TLS cancellation must be treated as unsupported/unverified by this method; do not assume production TLS works.
+- The active-query path compares the target client's active Query object by identity. The queued-query path removes the object from the queue. The method does not provide an explicit result to distinguish successful server cancellation from a race or a dispatch failure.
+- The documented `Submittable`/Query-object form of `client.query(query)` can retain a Query object, but that does not make the undocumented cancellation method a supported public contract.
+
+**Still unverified:** behavior with real pooled clients, error/close handling, TLS, race behavior, cancellation connection cleanup, and safe pool reuse. No project integration test proves these properties.
 
 Do not infer that a newer release's behavior or an undocumented low-level method is a supported AbortSignal contract.
 
@@ -67,7 +74,8 @@ Before implementation, inspect the exact package source shipped by `pg@8.16.3` a
 - whether maintainers document `Client#cancel(client, query)` as supported for this exact version, or whether a maintained public alternative exists;
 - whether the internal Query object can be obtained safely while preserving the promise-based adapter contract;
 - whether cancellation uses the PostgreSQL CancelRequest protocol and the target client's PID plus secret key;
-- whether the cancellation connection is closed by the server as expected and how client-side socket errors are handled;
+- whether the cancellation connection is closed by the server as expected and how client-side socket errors are handled (the current method installs no explicit error listener or close lifecycle); 
+- whether the cancellation transport correctly negotiates TLS (the current method sends on raw `connect`, whereas normal TLS setup proceeds through `sslconnect`);
 - whether cancellation can be issued only for the query currently associated with the checked-out client;
 - how a race between query completion and cancellation is represented (the protocol gives no direct acknowledgement);
 - whether the original query promise/callback settles exactly once with the expected SQLSTATE;
@@ -77,7 +85,7 @@ If no supported API can be established, stop and compare a narrowly scoped adapt
 
 ### 4.1 Driver method is a candidate, not yet an approved integration
 
-The source-level `Client#cancel(client, query)` is closer to the desired protocol behavior than a PID-only SQL command because it uses the target client's backend PID plus secret key and opens the separate CancelRequest connection. However, the method is not documented in the current public Client API reference, has no cancellation acknowledgement, and requires the actual Query object. It must not be used in production until its callback/promise integration, cancellation connection lifecycle, and pool behavior are verified for the pinned package version.
+The source-level `Client#cancel(client, query)` is closer to the desired protocol behavior than a PID-only SQL command because it uses the target client's backend PID plus secret key and opens the separate CancelRequest connection. However, the method is not documented in the current public Client API reference, has no cancellation acknowledgement, and requires the actual Query object. The pinned implementation does not manage cancellation-connection error/close lifecycle in the method and appears not to follow the normal TLS handshake path. It must not be used in production until these limitations are resolved by a supported driver API or a separately maintained and reviewed implementation, with real TLS and pool integration tests.
 
 ### 4.2 Why PID-only SQL cancellation is not the default
 
@@ -136,7 +144,8 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 
 - Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but its status as a supported public API is not established by the current API docs.
 - The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not yet established.
-- Cancellation-connection error handling and lifecycle in the exact project runtime are not yet verified.
+- Cancellation-connection error/close lifecycle is not managed by the low-level method and is not yet verified in the project runtime.
+- TLS cancellation is not demonstrated; the method's raw `connect` handling does not follow the normal client's `sslconnect` path.
 - PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
