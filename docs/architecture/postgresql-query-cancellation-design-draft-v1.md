@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.8
+- Version: 1.9
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -342,6 +342,38 @@ A documentation-level comparison identifies two alternative JavaScript drivers w
 
 
 
+### 2.18 Exact tagged-source validation and repository runtime fit
+
+The prior candidate shortlist has now been checked against exact release tags rather than only rolling documentation.
+
+**Postgres.js `postgres@4.2.0`**
+- Exact npm package metadata at upstream tag `v4.2.0` identifies package `postgres`, version `4.2.0`, ESM entry `src/index.js`, TypeScript declarations, and Node.js engine `>=18`; package metadata declares no runtime dependencies.
+- The annotated tag resolves to upstream commit `757b6c2be80c32674ed649225e282d86d4fca076`. Tag object `c14ce1c8b5702d3df9767177db7cb0ee9353cb16` is unsigned; do not treat tag signature verification as provenance evidence.
+- Exact tagged `src/query.js` exposes `.signal(signal)` and `.cancel()`; exact tagged `src/connection.js` owns cancellation, tracks cancellation state, blocks subsequent writes while cancellation is pending, and destroys the connection if `cancel_timeout` expires without a server response. The default `cancel_timeout` is 5 seconds in source; it is a driver cancellation-response bound, not an approved INFINYX Resolver timeout.
+- Exact tagged README documents that cancellation is best-effort, that a query still queued for a connection is withdrawn without being sent, and that an active query receives a PostgreSQL CancelRequest. It also documents that a query already pipelined behind the target can still be affected by the server's cancel race. The source and changelog show cancellation serialization/connection-close handling; this is stronger evidence than a generic AbortSignal claim but does not replace repository integration tests.
+- Exact tagged type declarations accept Node TLS `ConnectionOptions`; README documents `ssl: 'verify-full'`, certificate options, channel binding, and PostgreSQL 17 direct TLS negotiation. Production must explicitly configure and test CA/hostname verification; no mode is selected here.
+- License is Unlicense. ESM-only package metadata is relevant to integration; INFINYX is already `type: module`.
+
+**PostgreJS `postgrejs@3.17.1`**
+- Exact npm package metadata at upstream tag `v3.17.1` identifies package `postgrejs`, version `3.17.1`, BSD-3-Clause, ESM package entry, and Node.js engine `>=22.0`. INFINYX declares Node.js `>=22.12.0`, so the declared engine ranges overlap; actual CI/runtime compatibility still requires tests.
+- The annotated tag resolves to upstream commit `f83bbe0d7ed11c5e70f83a4c4974918a21851aaa`. Tag object `5f998f7c371c0fd5969eb832c35664572589c2bb` is unsigned.
+- Exact tagged `withAbortSignal` implementation attaches an abort listener, requests cancellation, awaits the original query promise, then reports the signal's reason with the database error (including SQLSTATE 57014) as `cause`. Cancellation-dispatch failure is swallowed so it does not replace the original query outcome.
+- Exact tagged tests cover active query cancellation, script execution, prepared statement execution, timeout reason, already-aborted signals, connection reuse after cancellation, listener cleanup, and Pool cancellation with pipelining requested. The test specifically asserts that signal-bearing Pool operations take an exclusive connection; Pool source also excludes signal-bearing operations from its shared pipelined path.
+- Exact tagged Pool/Connection source exposes connection acquisition/release/destroy lifecycle and routes AbortSignal operations through an exclusive connection. This is a more directly testable Pool ownership model than a bare promise-only query port, but integration into INFINYX still needs an adapter and its own tests.
+- The package has eight runtime dependencies, including `lightning-pool`; its transitive graph must be locked and reviewed. Exact package source metadata lists `pg`, `postgres`, and test tooling as dev dependencies only; those are not runtime requirements of the published package.
+- Exact `postgrejs` QueryOptions source documents that an AbortSignal-bearing Pool operation is not shared/pipelined. Exact cancellation tests are source evidence, not proof of our database, network, TLS, or deployment behavior.
+- Exact package TLS configuration and certificate/hostname verification have not yet been audited at source level in this document. Therefore PostgreJS does not pass the TLS gate yet.
+
+**Repository fit and revised ranking**
+- INFINYX `package.json` declares Node.js `>=22.12.0`, ESM, and does not currently declare a PostgreSQL runtime driver. Both exact candidate engine ranges are compatible on paper.
+- Postgres.js 4.2.0 has the smaller runtime dependency surface (zero declared dependencies) and a documented cancellation lifecycle, but requires careful integration around its tagged-template/Promise-like query API and its pipeline semantics.
+- PostgreJS 3.17.1 has explicit AbortSignal and Pool exclusivity behavior, and source-level cancellation tests, but adds eight runtime dependencies and still lacks a completed TLS audit here.
+- No candidate is selected. If a candidate advances first to a controlled proof of concept, Postgres.js 4.2.0 and PostgreJS 3.17.1 are both eligible for the same test harness; the evidence currently favors neither as production-ready.
+- Required next validation is symmetrical: exact lockfile, TLS CA/hostname verification, no plaintext fallback, server-side cancellation observed in PostgreSQL, cancellation dispatch race, original query settlement, transaction state/rollback, connection reuse or destroy, concurrent callers, error redaction, and the repository's supported Node/OS/PostgreSQL CI matrix.
+- Driver selection and dependency addition remain separate Founder decisions. This research adds no code, dependencies, lockfiles, CI workflow changes, or runtime configuration.
+
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -451,6 +483,10 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-041 | Postgres.js v4 cancellation race | Exact pinned Postgres.js version proves queue cancellation, active-query cancellation, pipelined-query race behavior, original-query settlement, and connection disposition under concurrent load |
 | PG-CAN-042 | PostgreJS cancellation and TLS | Exact pinned `postgrejs` version proves AbortSignal cancellation, settlement, transaction/Pool lifecycle, CA and hostname verification, and no plaintext fallback |
 | PG-CAN-043 | Driver selection evidence | Candidate dependency graph, runtime compatibility, license/security review, API stability, migration tests, and CI evidence are captured before any driver-selection decision |
+| PG-CAN-044 | Postgres.js 4.2.0 cancellation lifecycle | Exact tag proves signal/cancel API, queued withdrawal, active CancelRequest, serialization of subsequent writes, cancellation timeout, and connection destruction on unanswered cancellation |
+| PG-CAN-045 | PostgreJS 3.17.1 cancellation lifecycle | Exact tag proves AbortSignal listener and original-query settlement behavior, signal-bearing Pool exclusivity, connection reuse test, and cancellation error-cause handling |
+| PG-CAN-046 | Exact candidate runtime and dependency graph | Exact package tags, Node engine ranges, module format, license, runtime dependency graph, and INFINYX engine compatibility are recorded before proof-of-concept selection |
+| PG-CAN-047 | Candidate TLS source audit | Exact selected candidate version proves CA trust, hostname verification, explicit TLS requirement, and rejection of plaintext fallback in controlled integration tests |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -495,12 +531,16 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Connection health and transaction health are separate. A canceled statement inside an explicit transaction can leave the transaction failed even when the transport remains usable; safe Pool reuse requires a verified rollback/transaction cleanup policy or discarding the client.
 - Repository inspection confirms `PostgresQueryable` is a query-only Promise interface and cannot perform in-flight cancellation. Preserve it for ordinary queries; any future cancellation capability belongs in a separate infrastructure-owned adapter that retains Pool/query/transaction lifecycle ownership.
 - `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
-- Driver documentation review identifies Postgres.js v4 and the separate `postgrejs` package as research candidates with documented AbortSignal cancellation and TLS configuration; neither has been exact-version validated for this repository or selected. Postgres.js explicitly documents a pipelined-query cancellation race, while PostgreJS package claims require independent exact-source and runtime validation.
+- Exact-tag inspection now covers `postgres@4.2.0` and `postgrejs@3.17.1`. Both have Node engine ranges compatible on paper with INFINYX `>=22.12.0`; Postgres.js has zero declared runtime dependencies, while PostgreJS declares eight. Exact source/tests show materially different cancellation and Pool exclusivity models. Neither is selected, and PostgreJS TLS verification remains unaudited here.
 
 
 ## 10. Research references
 
-- Postgres.js upstream README, **Canceling Queries in Progress** and connection/TLS configuration: https://github.com/porsager/postgres (reviewed lines 754–776 and 1213–1318; upstream v4 documentation). Documents AbortSignal support, queue and active cancellation, cancellation timeout/connection destruction, pipelining race caveats, TLS modes, certificate configuration, and channel binding.
+- Exact Postgres.js v4.2.0 package metadata: https://api.github.com/repos/porsager/postgres/contents/package.json?ref=v4.2.0; exact tag object `c14ce1c8b5702d3df9767177db7cb0ee9353cb16` resolves to commit `757b6c2be80c32674ed649225e282d86d4fca076`.
+- Exact Postgres.js v4.2.0 sources: `src/query.js`, `src/connection.js`, `src/index.js`, `types/index.d.ts`, and `README.md` at tag `v4.2.0`: https://github.com/porsager/postgres/tree/v4.2.0. Establishes cancellation, connection serialization, timeout/destroy behavior, TLS option types, and ESM/runtime metadata.
+- Exact PostgreJS v3.17.1 package metadata: https://api.github.com/repos/panates/postgrejs/contents/packages/postgrejs/package.json?ref=v3.17.1; exact tag object `5f998f7c371c0fd5969eb832c35664572589c2bb` resolves to commit `f83bbe0d7ed11c5e70f83a4c4974918a21851aaa`.
+- Exact PostgreJS v3.17.1 sources/tests: `packages/postgrejs/src/util/abort-signal.ts`, `src/connection/connection.ts`, `src/connection/pool.ts`, `src/interfaces/query-options.ts`, and `test/B-connection/09-cancel.spec.ts` at tag `v3.17.1`: https://github.com/panates/postgrejs/tree/v3.17.1. Establishes AbortSignal semantics, Pool exclusivity, cancellation tests, runtime engine and dependency metadata.
+- INFINYX `package.json` at inspected implementation branch: Node.js engine `>=22.12.0`, ESM package; no PostgreSQL runtime driver declared.
 - PostgreJS official documentation, **Cancellation & Timeouts**: https://www.postgrejs.com/docs/guides/cancellation. Documents AbortSignal cancellation and waiting for the original query's completion; cancellation remains a best-effort request.
 - PostgreJS official documentation, **SSL/TLS & Authentication**: https://www.postgrejs.com/docs/guides/ssl-tls. Documents Node TLS options, CA validation, `requireSSL`, channel binding, and PostgreSQL 17 direct TLS negotiation.
 - PostgreJS npm package metadata: https://www.npmjs.com/package/postgrejs. Package identity, published version metadata, engine requirements, and package-authored feature comparison; not independent evidence of repository compatibility.
