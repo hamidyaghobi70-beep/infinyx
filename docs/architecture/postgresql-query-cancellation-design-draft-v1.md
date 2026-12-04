@@ -44,8 +44,8 @@ The implementation has no Promise/callback result indicating that the server can
 
 The exact tagged source also exposes important lifecycle concerns:
 - `Client#cancel(client, query)` is invoked on a separate Client instance (`this` supplies the cancellation connection), while `client` is the target connection. The source method opens the separate connection and sends the CancelRequest on its `connect` event.
-- The method itself does not install an explicit `error` listener on the cancellation connection, does not return a completion promise/callback, and does not explicitly close the cancellation connection after dispatch. The PostgreSQL server is expected to close the CancelRequest connection, but the client-side error/close lifecycle is not managed by this method.
-- In the pinned source, the method sends on the raw `connect` event. The normal TLS path in `Connection#connect` performs SSL negotiation and emits `sslconnect` after the TLS stream is established. The cancellation method does not wait for `sslconnect` or perform the normal startup/TLS flow. Therefore TLS cancellation must be treated as unsupported/unverified by this method; do not assume production TLS works.
+- The method itself does not install an explicit `error` listener on the cancellation connection, does not return a completion promise/callback, and does not explicitly close the cancellation connection after dispatch. The normal client connection setup attaches the Client's error and end handlers; the cancellation method does not call that setup path. The PostgreSQL server is expected to close the CancelRequest connection, but client-side errors and lifecycle are not managed by this method.
+- In the pinned source, the method sends the CancelRequest immediately on the raw TCP `connect` event. The normal client connection path explicitly sends an SSLRequest on `connect`, waits for `sslconnect`, and only then sends its startup message. The cancellation method does none of those steps: it neither requests SSL nor waits for TLS establishment. Therefore this method does not correctly implement the normal TLS path and must not be used for TLS-enabled production connections.
 - The active-query path compares the target client's active Query object by identity. The queued-query path removes the object from the queue. The method does not provide an explicit result to distinguish successful server cancellation from a race or a dispatch failure.
 - The documented `Submittable`/Query-object form of `client.query(query)` can retain a Query object, but that does not make the undocumented cancellation method a supported public contract.
 
@@ -75,7 +75,7 @@ Before implementation, inspect the exact package source shipped by `pg@8.16.3` a
 - whether the internal Query object can be obtained safely while preserving the promise-based adapter contract;
 - whether cancellation uses the PostgreSQL CancelRequest protocol and the target client's PID plus secret key;
 - whether the cancellation connection is closed by the server as expected and how client-side socket errors are handled (the current method installs no explicit error listener or close lifecycle); 
-- whether the cancellation transport correctly negotiates TLS (the current method sends on raw `connect`, whereas normal TLS setup proceeds through `sslconnect`);
+- TLS is a hard blocker for this method as written: it sends CancelRequest on raw TCP `connect` without first issuing SSLRequest or waiting for `sslconnect`;
 - whether cancellation can be issued only for the query currently associated with the checked-out client;
 - how a race between query completion and cancellation is represented (the protocol gives no direct acknowledgement);
 - whether the original query promise/callback settles exactly once with the expected SQLSTATE;
@@ -145,7 +145,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but its status as a supported public API is not established by the current API docs.
 - The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not yet established.
 - Cancellation-connection error/close lifecycle is not managed by the low-level method and is not yet verified in the project runtime.
-- TLS cancellation is not demonstrated; the method's raw `connect` handling does not follow the normal client's `sslconnect` path.
+- TLS cancellation is not supported by this method as written: it sends CancelRequest immediately on raw TCP `connect` and omits the normal SSLRequest / `sslconnect` handshake.
 - PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
