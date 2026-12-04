@@ -13,6 +13,10 @@ app.use(rateLimit({
   legacyHeaders: false
 }));
 
+app.get("/", (_req, res) => {
+  res.sendFile("public/index.html", { root: process.cwd() });
+});
+
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });

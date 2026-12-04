@@ -3,6 +3,15 @@ import request from "supertest";
 import { app } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
+  it("serves the private alpha dashboard at the root path", async () => {
+    const response = await request(app).get("/");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.text).toContain("INFINYX");
+    expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
   it("returns a minimal liveness response", async () => {
     const response = await request(app).get("/health");
 
