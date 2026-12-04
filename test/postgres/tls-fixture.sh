@@ -176,3 +176,6 @@ echo "RESULT: all Stage 1 strict TLS fixture checks passed" | tee -a "$result_fi
 # Stage 2 runs while the TLS fixture and its public CA certificate still exist.
 export INFINYX_STAGE2_TLS_CA="$mount_dir/ca.crt"
 node test/postgres/cancellation-candidates.integration.mjs
+
+# Stage 4 runs against the same disposable PostgreSQL 16 strict-TLS fixture.
+node test/postgres/cancellation-stage4.integration.mjs
