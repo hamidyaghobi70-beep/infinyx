@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.9
+- Version: 1.0
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -135,6 +135,22 @@ The native route now has a more precise status:
 
 The direct `pg-native` plus `pg-pool` route may preserve the package-level cancellation callback, but it does not automatically solve configuration adaptation, connection lifecycle, or the current Promise-based `PostgresQueryable` contract. It remains a prototype candidate only; no dependency or implementation is selected.
 
+
+### 2.9 Exact native wrapper configuration and TLS serialization — source-level blocker
+
+The exact source inspection at the Git commit associated with `pg@8.16.3` (`8f8e7315e8f7c1bb01e98fdb41c8c92585510782`) resolves part of the configuration question and exposes a separate TLS risk:
+
+- `pg-pool@3.10.1` constructs a configured Client with `new Client(poolOptions)`, then invokes `client.connect(callback)`.
+- The standalone `pg-native` Client constructor only uses its constructor object for native type/array options. Its `connect(params, callback)` forwards the first argument as libpq connection parameters. It does not itself translate the ordinary `{ host, user, password, database, ssl }` Pool options into a libpq connection string. The direct `pg-native` custom-Client route therefore retains the documented connection-configuration mismatch risk in §2.7.
+- This is distinct from `pg.native.Client`: the `pg@8.16.3` wrapper constructs `ConnectionParameters` from the Pool options and its callback-style `connect` calls `getLibpqConnectionString()` before invoking the underlying native Client. Thus ordinary host/user/database/port/password settings have a conversion path in the wrapper. This does **not** establish correct TLS conversion.
+- The exact `ConnectionParameters.getLibpqConnectionString()` implementation copies only the nested SSL keys `sslmode`, `sslca`, `sslkey`, `sslcert`, and `sslrootcert` into the libpq string. It does not translate the standard node-postgres TLS object keys `ca`, `cert`, `key`, or `rejectUnauthorized`. Passing a conventional Node TLS object through `pg.native.Pool` therefore does not prove that the intended CA/client certificate or verification policy reaches libpq.
+- The exact `pg-connection-string` parser also transforms URL SSL parameters into a Node-style `ssl` object (for example, loading `sslrootcert` into `ssl.ca`) while retaining some parsed values at the top level. The native wrapper's `ConnectionParameters` serializer then reads the nested libpq-style keys listed above. This creates a source-level risk that connection-string SSL settings are not preserved as intended by the native serialization path. It must be tested against the exact package versions rather than assumed to work.
+- When `this.ssl` is a boolean, the native serializer treats a truthy value as an `sslmode` value rather than mapping it to a valid libpq mode. Do not infer that `ssl: true` or `PGSSLMODE=verify-full` is correctly represented by this path merely because the normal JavaScript driver accepts those forms.
+- The wrapper source contains a `nativeConnectionString` override, but its support/stability and the security of feeding it a raw libpq connection string are not established as a public project contract. It is not selected here.
+
+**Revised assessment:** `pg.native.Pool` does have a conversion path for ordinary connection fields, unlike the direct standalone `pg-native` Client route. However, the exact source does not establish that the repository's existing TLS configuration is preserved, that certificate verification remains enabled, or that plaintext fallback is impossible. The native route remains blocked until exact-version integration tests demonstrate connection-field propagation and strict TLS behavior end to end.
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -223,6 +239,9 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-020 | Cancellation dispatch failure | Native cancel callback reports dispatch error; original query remains awaited; no premature release or late result; final client disposition is evidenced |
 | PG-CAN-021 | Cancellation SQL error versus connection failure | Distinguish query-level cancellation (`57014`) from transport/protocol failure; test whether the client is reusable or must be destroyed |
 | PG-CAN-022 | Native Pool consistency across environments | Same native implementation and compatible libpq configuration are used in development, CI, and production-like images; no silent JS/native mix |
+| PG-CAN-023 | Native Pool ordinary connection configuration | Exact pinned `pg.native.Pool` receives the intended host, port, user, database, and credential values; deliberately conflicting environment variables prove no silent fallback |
+| PG-CAN-024 | Native Pool TLS option serialization | Exact pinned native wrapper preserves the approved CA/client certificate and hostname-verification policy; plaintext fallback is rejected |
+| PG-CAN-025 | Native connection-string SSL semantics | URL and object forms for the approved SSL policy produce equivalent, verified libpq settings; invalid or dropped SSL options fail closed |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -254,7 +273,8 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Official node-postgres documentation supports constructing `pg.native.Pool` and documents checked-out-client release semantics. Supplying an error to the release callback destroys the client; it remains unverified whether a native Pool client that receives SQLSTATE `57014` after `Client#cancel` is safe for ordinary release or must be discarded.
 - The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not established.
 - The current low-level method does not manage cancellation-connection error/close lifecycle.
-- The separate `pg-native@3.5.2` API is a research alternative backed by libpq and has an upstream Client cancellation test. Upstream documents `pg.native.Pool`; however, cancellation through a checked-out Pool client, callback ordering against original query settlement, `57014` client reusability, destruction on transport failure, exact TLS configuration, and this repository's native build/runtime matrix remain unverified.
+- The separate `pg-native@3.5.2` API is a research alternative backed by libpq and has an upstream Client cancellation test.
+- The exact `pg.native.Client` wrapper converts ordinary connection fields to a libpq connection string, but its SSL serializer does not directly map the standard Node TLS object shape; TLS mode/certificate preservation and no-plaintext-fallback behavior are unresolved. Upstream documents `pg.native.Pool`; however, cancellation through a checked-out Pool client, callback ordering against original query settlement, `57014` client reusability, destruction on transport failure, exact TLS configuration, and this repository's native build/runtime matrix remain unverified.
 - `query_timeout` does not send a server CancelRequest; `statement_timeout` is a separate server-side execution policy.
 - PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence. Pool release with an error destroys the client; exact policy for a canceled-but-otherwise-healthy native client is unresolved.
 - Production database role and least-privilege grants are not defined.
@@ -264,6 +284,8 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 ## 10. Research references
 
 - node-postgres, **Native Bindings** (documents `pg.native.Client` and `pg.native.Pool`, native build prerequisites, and behavioral-difference caveat): https://node-postgres.com/features/native
+- Exact `pg@8.16.3` source at Git commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `packages/pg/lib/connection-parameters.js`, `packages/pg/lib/native/client.js`, `packages/pg-pool/index.js`, and `packages/pg-connection-string/index.js` (connection-field and SSL serialization behavior).
+- Exact `pg@8.16.3` package metadata: `pg-pool` dependency range is `^3.10.1`; the source commit's bundled `pg-pool` package is version `3.10.1`. A range is not an exact transitive pin; record the actually resolved CI version.
 - node-postgres, **Callback Support** (documents callback-style Pool checkout and Client query usage): https://node-postgres.com/features/callbacks
 - node-postgres, **Pool API** (documents checked-out client release and pool lifecycle): https://node-postgres.com/apis/pool
 - pg-native package documentation (documents `Client#cancel(callback)` and the callback's dispatch-error semantics): https://www.npmjs.com/package/pg-native
