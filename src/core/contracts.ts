@@ -1,3 +1,5 @@
+import type { AuditPersistenceErrorCode } from "./audit-persistence.js";
+
 export type CoreLifecycleState =
   | "created"
   | "initializing"
@@ -255,7 +257,16 @@ export interface ProtectedOperationDefinition<TInput, TOutput> {
 export type ProtectedOperationResult<TOutput> =
   | { readonly status: "executed"; readonly value: TOutput }
   | { readonly status: "denied"; readonly reason: string }
-  | { readonly status: "failed"; readonly reason: string };
+  | { readonly status: "failed"; readonly reason: string }
+  | {
+      readonly status: "audit_unresolved";
+      readonly operationId: string;
+      readonly eventId: string;
+      readonly phase: "intent" | "cancellation" | "outcome";
+      readonly auditState: "failed" | "unknown";
+      readonly failureCode: AuditPersistenceErrorCode;
+      readonly handlerOutcome?: "succeeded" | "failed";
+    };
 
 /** Execute-only capability supplied to modules; registration is not exposed. */
 export interface ProtectedOperationPort {
