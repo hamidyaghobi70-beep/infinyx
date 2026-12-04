@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.1
+- Version: 1.2
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -169,6 +169,23 @@ This establishes a possible source-level route for supplying libpq-native connec
 **Assessment:** `nativeConnectionString` is a possible configuration escape hatch in the exact source, not a resolution of the TLS blocker. Keep the native route unselected until those tests and an explicit security/configuration decision exist.
 
 
+### 2.11 Ephemeral CI dependency graph — transitive version not evidenced
+
+The repository workflow installs the PostgreSQL test driver with:
+
+`npm install --prefix "$driver_dir" --no-save pg@8.16.3`
+
+The exact `pg@8.16.3` package metadata declares `pg-pool` as `^3.10.1`. The upstream source commit inspected for the package contains `pg-pool@3.10.1`, but that source-tree version is not proof of the version resolved by the repository's ephemeral npm installation. The caret range permits later compatible `3.x` releases.
+
+The retained PostgreSQL CI job log for run `47236304175` (job `144716232113`, checked-out repository SHA `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`) confirms the ephemeral install command and reports only that 14 packages were added. It does not print the resolved dependency tree, preserve the temporary install's lockfile as an artifact, or record the exact `pg-pool` version. The application's own lockfile does not lock this separate temporary installation.
+
+**Evidence correction:** the research may accurately say that `pg@8.16.3` declares a `^3.10.1` dependency range and that the corresponding upstream source snapshot contains `pg-pool@3.10.1`. It must **not** claim that CI actually exercised `pg-pool@3.10.1` unless the resolved version is captured from that run. The precise transitive version used by the retained CI run is **NOT RECOVERABLE FROM ITS RETAINED LOG**.
+
+Before relying on any `pg-pool` lifecycle behavior for a cancellation design, the test setup must pin or lock the complete driver dependency graph and record the resolved tree (for example, an `npm ls --all --json` artifact or equivalent) alongside the run. The same graph must be used by the relevant prototype and production-like validation. This is a reproducibility requirement, not authorization to add dependencies or alter CI.
+
+**Assessment:** `pg@8.16.3` is pinned in the current ephemeral test command; its transitive Pool implementation is not shown to be pinned or recorded. Native cancellation and Pool lifecycle conclusions must remain version-qualified until the exact resolved graph is captured.
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -263,6 +280,7 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-026 | Native connection-string override completeness | Exact override includes the intended endpoint and authentication fields; no silent fallback to environment/default connection targets |
 | PG-CAN-027 | Native connection-string TLS verification | Untrusted CA, hostname mismatch, and plaintext fallback are rejected; approved libpq SSL mode is demonstrated |
 | PG-CAN-028 | Native connection-string secret redaction | Credentials and certificate material are absent from logs, errors, traces, and test artifacts |
+| PG-CAN-029 | Ephemeral driver dependency graph reproducibility | Exact resolved versions of `pg`, `pg-pool`, and all transitive driver dependencies are captured and reproducible from the same lockfile across CI and production-like validation |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -300,13 +318,15 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence. Pool release with an error destroys the client; exact policy for a canceled-but-otherwise-healthy native client is unresolved.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
+- The ephemeral CI install pins `pg@8.16.3` but does not retain evidence of the resolved `pg-pool` version under the declared `^3.10.1` range; do not attribute exact Pool-source behavior to the CI run until its dependency graph is captured.
 
 
 ## 10. Research references
 
 - node-postgres, **Native Bindings** (documents `pg.native.Client` and `pg.native.Pool`, native build prerequisites, and behavioral-difference caveat): https://node-postgres.com/features/native
 - Exact `pg@8.16.3` source at Git commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `packages/pg/lib/connection-parameters.js`, `packages/pg/lib/native/client.js`, `packages/pg-pool/index.js`, and `packages/pg-connection-string/index.js` (connection-field and SSL serialization behavior).
-- Exact `pg@8.16.3` package metadata: `pg-pool` dependency range is `^3.10.1`; the source commit's bundled `pg-pool` package is version `3.10.1`. A range is not an exact transitive pin; record the actually resolved CI version.
+- Exact `pg@8.16.3` package metadata at upstream commit `8f8e7315e8f7c1bb01e98fdb41c8c92585510782`: `pg-pool` dependency range is `^3.10.1`; the source snapshot's `packages/pg-pool/package.json` says `3.10.1`. This does not prove the version resolved by the repository's ephemeral CI install.
+- Repository PostgreSQL Identity Integration CI run `47236304175`, job `144716232113`, checked out SHA `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`: retained job log confirms `npm install --prefix "$driver_dir" --no-save pg@8.16.3` and reports 14 packages added, but does not record the resolved dependency tree or exact `pg-pool` version.
 - node-postgres, **Callback Support** (documents callback-style Pool checkout and Client query usage): https://node-postgres.com/features/callbacks
 - node-postgres, **Pool API** (documents checked-out client release and pool lifecycle): https://node-postgres.com/apis/pool
 - pg-native package documentation (documents `Client#cancel(callback)` and the callback's dispatch-error semantics): https://www.npmjs.com/package/pg-native
