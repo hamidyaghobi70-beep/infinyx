@@ -113,7 +113,7 @@ export class SQLiteAuditPersistence implements AuditPersistencePort {
           status: "already_committed",
           eventId: normalized.eventId,
           sequence: existing.sequence,
-          committedAt: existing.recordedAt
+          committedAt: existing.recorded_at
         };
       }
 
@@ -147,7 +147,7 @@ export class SQLiteAuditPersistence implements AuditPersistencePort {
         status: "committed",
         eventId: normalized.eventId,
         sequence: committed.sequence,
-        committedAt: committed.recordedAt
+        committedAt: committed.recorded_at
       };
     } catch (error) {
       try { this.#db.exec("ROLLBACK;"); } catch { /* transaction may already be closed */ }
@@ -161,7 +161,7 @@ export class SQLiteAuditPersistence implements AuditPersistencePort {
               status: "already_committed",
               eventId: normalized.eventId,
               sequence: reconciled.sequence,
-              committedAt: reconciled.recordedAt
+              committedAt: reconciled.recorded_at
             };
           }
           if (reconciled) {
