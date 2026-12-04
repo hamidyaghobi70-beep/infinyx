@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.8
+- Version: 0.9
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -110,6 +110,30 @@ The exact `pg/lib/native/query.js` source adds another lifecycle detail. `Native
 The wrapper's `query(config, ...)` recognizes a Submittable object by its `submit` method and returns that same object. Ordinary string/config queries without a callback are wrapped in a Promise and do not expose the internal NativeQuery object. The cancellation-capable route therefore requires explicit Query-object construction/retention and a separately verified settlement observer. Although the NativeQuery is thenable, its event/callback completion, `_done` pool-queue progression, and cancellation callback are distinct signals; do not treat any one of them as proof that the Pool client is safe to release until exact integration tests establish ordering.
 
 **Updated native-candidate assessment:** native Pool construction is documented; checked-out-client cancellation exists in exact source; but the `pg` wrapper suppresses cancellation dispatch errors, and exact pooled lifecycle/reuse remains unverified. A future adapter would need either an independently observable libpq cancellation path or a reviewed wrapper/API that preserves dispatch errors. This is a material limitation, not a cosmetic implementation detail.
+
+
+### 2.7 Direct pg-native with pg-pool — constructor support is not connection-config compatibility
+
+A further compatibility check distinguishes two claims that should not be collapsed:
+
+- Upstream `pg-pool` documentation explicitly shows both `new Pool({ Client: require('pg').native.Client })` and `new Pool({ Client: require('pg-native') })`. This is evidence that the Pool package intends to support a custom native Client constructor.
+- The standalone `pg-native` API documents `client.connect(params, callback)`, where `params` is a libpq connection string (or omitted to use environment variables). In contrast, `pg-pool`'s generic checkout flow constructs the Client with the Pool config object and calls `client.connect(callback)`; it does not, by that generic call shape alone, translate a JavaScript `{ host, user, password, database, ssl }` object into a libpq connection string.
+
+An archived upstream issue documents this exact integration hazard: a caller supplied ordinary object-style connection settings with `Client: require('pg-native')`, but the native client expected a libpq-format connection string at `connect` time and consequently fell back to environment-based connection settings. This issue is historical evidence of a real interface mismatch, not proof that every current `pg-pool`/ `pg-native` combination fails. It means the README's custom-constructor example must not be interpreted as proof that the repository's existing object-based database configuration will be honored unchanged.
+
+**Required compatibility gate:** any future native-Pool prototype must prove, using the exact pinned `pg-pool` and `pg-native` versions, that the intended connection parameters (including TLS and certificate verification) reach libpq correctly. A reviewed adapter/configuration bridge may be required. Do not silently rely on environment variables, and do not infer TLS behavior from the presence of an `ssl` property on a JavaScript config object.
+
+### 2.8 Revised native candidate status
+
+The native route now has a more precise status:
+
+- Native Pool construction with a custom Client constructor: **DOCUMENTED UPSTREAM**.
+- Direct `pg-native` cancellation callback: **DOCUMENTED PACKAGE API**, with dispatch result rather than server acknowledgement.
+- `pg.native.Client#cancel(query)` wrapper: **DISPATCH ERROR HIDDEN** by the no-op callback behavior already recorded in §2.6.
+- Existing object-style Pool connection configuration passed through to standalone `pg-native`: **NOT ESTABLISHED; KNOWN INTERFACE MISMATCH RISK**.
+- Exact pinned-version Pool checkout, parameter delivery, TLS, cancellation, query settlement, release/discard, and reuse: **REQUIRES PROJECT-SPECIFIC LIVE TESTS**.
+
+The direct `pg-native` plus `pg-pool` route may preserve the package-level cancellation callback, but it does not automatically solve configuration adaptation, connection lifecycle, or the current Promise-based `PostgresQueryable` contract. It remains a prototype candidate only; no dependency or implementation is selected.
 
 ## 3. Design principles
 
