@@ -394,3 +394,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 9 reserved-lease stress evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage9-reserved-lease-stress
+          path: .stage9-postgresjs-reserved-lease-stress-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
