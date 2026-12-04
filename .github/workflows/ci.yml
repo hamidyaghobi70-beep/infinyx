@@ -301,7 +301,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Stage 1 — verify PostgreSQL 16 strict TLS fixture
+      - name: Stage 2 — expose isolated candidate modules to the test harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e node_modules/postgres
+          test ! -e node_modules/postgrejs
+          ln -s "$GITHUB_WORKSPACE/.stage0-candidates/postgresjs/node_modules/postgres" node_modules/postgres
+          ln -s "$GITHUB_WORKSPACE/.stage0-candidates/postgrejs/node_modules/postgrejs" node_modules/postgrejs
+      - name: Stage 1 and 2 — strict TLS fixture and live cancellation tests
         shell: bash
         run: bash test/postgres/tls-fixture.sh
       - name: Upload Stage 1 TLS fixture evidence
@@ -310,6 +318,15 @@ jobs:
         with:
           name: postgres-cancellation-stage1-tls
           path: .stage1-tls-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload Stage 2 query cancellation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage2
+          path: .stage2-cancellation-evidence/**
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

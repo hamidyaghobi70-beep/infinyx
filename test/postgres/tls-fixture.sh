@@ -172,3 +172,7 @@ assert_rejected "plaintext connection rejected by hostnossl policy" \
 
 unset PGPASSWORD
 echo "RESULT: all Stage 1 strict TLS fixture checks passed" | tee -a "$result_file" | tee -a "$GITHUB_STEP_SUMMARY"
+
+# Stage 2 runs while the TLS fixture and its public CA certificate still exist.
+export INFINYX_STAGE2_TLS_CA="$mount_dir/ca.crt"
+node test/postgres/cancellation-candidates.integration.mjs
