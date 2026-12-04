@@ -425,3 +425,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 12 private adapter scheduler prototype evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage12-private-adapter-scheduler
+          path: .stage12-private-adapter-prototype-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
