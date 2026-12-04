@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { performance } from "node:perf_hooks";
 import express from "express";
 import type { Server } from "node:http";
 import type { Express } from "express";
@@ -21,7 +22,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 function fixture(options?: {
   readonly stop?: () => Promise<void>;
   readonly close?: (callback: (error?: Error) => void) => void;
-  readonly drainTimeoutMs?: number;
+  readonly shutdownBudgetMs?: number;
 }) {
   const fakeProcess = new FakeProcess();
   const close = vi.fn(options?.close ?? ((callback) => callback()));
@@ -61,7 +62,7 @@ function fixture(options?: {
       host: "127.0.0.1",
       port: 3000,
       environment: "test",
-      drainTimeoutMs: options?.drainTimeoutMs
+      shutdownBudgetMs: options?.shutdownBudgetMs
     })
   };
 }
@@ -145,11 +146,35 @@ describe("server shutdown runtime", () => {
     expect(setup.fakeProcess.exitCode).toBe(1);
   });
 
+  it("uses one shutdown deadline across HTTP and Core drain", async () => {
+    vi.useFakeTimers();
+    const setup = fixture({
+      shutdownBudgetMs: 30,
+      close: (callback) => {
+        setTimeout(() => callback(), 20);
+      }
+    });
+    const runtime = await setup.start();
+
+    const shuttingDown = runtime.shutdown("SIGTERM");
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(20);
+
+    expect(setup.core.stop).toHaveBeenCalledOnce();
+    const [stopOptions] = setup.core.stop.mock.calls[0] as unknown as [
+      { readonly deadlineAtMonotonic: number }
+    ];
+    expect(stopOptions.deadlineAtMonotonic - performance.now()).toBeCloseTo(10, 0);
+
+    await shuttingDown;
+    expect(setup.exit).toHaveBeenCalledOnce();
+  });
+
   it("forces remaining HTTP connections closed after the configured drain timeout", async () => {
     vi.useFakeTimers();
     const setup = fixture({
       close: () => undefined,
-      drainTimeoutMs: 25
+      shutdownBudgetMs: 25
     });
     const runtime = await setup.start();
 
@@ -187,7 +212,7 @@ describe("server shutdown runtime", () => {
       host: "127.0.0.1",
       port: 0,
       environment: "test",
-      drainTimeoutMs: 1_000
+      shutdownBudgetMs: 1_000
     });
 
     await new Promise<void>((resolve) => {
