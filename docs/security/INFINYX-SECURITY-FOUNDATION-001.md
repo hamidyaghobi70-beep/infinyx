@@ -198,3 +198,12 @@ The source added so far is not mounted into the live API. It does not activate a
 - These migration files are not yet executable from the current root package: the PostgreSQL driver and migration runner are not installed in the current package manifest/lockfile.
 - No migration has been run against any database. No PostgreSQL role, schema, RLS policy or live data has been changed.
 - Static tests do not substitute for applying migrations to PostgreSQL and testing with a non-owner, non-BYPASSRLS application role.
+
+
+### Session protection primitives update
+
+- Ported opaque session-ID and CSRF-token generation, strict base64url validation, SHA-256 secret hashing, timing-safe CSRF comparison, and AES-256-GCM encryption/decryption for token bundles and OIDC transaction payloads.
+- Ported host-only `__Host-` Secure/HttpOnly/SameSite=Lax cookies for session and login/recovery transaction bindings.
+- Added exact-origin validation and synchronizer-token CSRF checks for mutating requests.
+- Added tests for authenticated-encryption tampering, malformed secrets, cookie attributes/duplicate handling, safe methods, same-origin enforcement and invalid CSRF tokens.
+- These are standalone primitives only. No cookie is issued by the live server, no session store is active, and no OIDC login flow is mounted.
