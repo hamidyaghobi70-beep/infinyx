@@ -5,8 +5,8 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.2
-- Status: DESIGN PROPOSAL — EXCLUSIVE POOL OWNERSHIP NOT ESTABLISHED; PROTOTYPE NOT AUTHORIZED
+- Version: 1.3
+- Status: STAGE 12 TEST-ONLY PROTOTYPE EXECUTED — PASS IN BOUNDED FIXTURE; PRODUCTION ADAPTER NOT APPROVED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
 
@@ -89,7 +89,18 @@ The scheduler does not cancel an in-progress TCP/TLS connection creation unless 
 - Public error mapping remains governed by the approved Resolver policy; driver-specific errors must not leak through the API.
 - Queue metrics may include wait duration, queue depth, state counts, and opaque operation IDs, subject to approved retention and privacy policy.
 
-## 7. Required prototype test matrix (not yet executed)
+## 7. Prototype test matrix and Stage 12 execution evidence
+
+Stage 12 was executed as a test-only CI prototype on exact Postgres.js 4.2.0 using an ephemeral candidate installation. No root dependency, lockfile, production source, runtime wiring, driver selection, or production Pool configuration was changed.
+
+- CI run: [47354480172](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47354480172)
+- Tested head SHA: `c289c8aca60b6edf8723b4bfd6d173390602f1e3`
+- Stage 12 artifact ID: `15850964557` (`postgres-cancellation-stage12-private-adapter-scheduler`)
+- Artifact result: `RESULT: Stage 12 private Pool adapter and shared FIFO scheduler prototype passed`.
+- Verified in the artifact: no raw Pool/reserve/lease handle escaped; real CoreEngine diagnostics and HostPrincipalDirectory identity calls used one bounded FIFO queue; a waiting request was removed before lease acquisition or SQL execution; overflow was bounded; all 12 acquired leases were released exactly once and reported strict TLS; failed composition closed the private Pool and repeated close was safe; successful close was idempotent and rejected later work.
+- The Stage 12 test itself exited 0. The PostgreSQL CI job and overall run remained failed because the separate Stage 5 Postgres.js shared-Pool PIPE-RACE-003 test still reproduced cross-query cancellation (2/18 P1 and 5/18 P4 boundary trials in this run). Stage 6–12 reported exit 0.
+
+This is bounded fixture evidence for the prototype, not proof of production readiness, not a driver selection, and not approval to wire the adapter into the server.
 
 | ID | Scenario | Required assertion |
 |---|---|---|
@@ -124,7 +135,7 @@ A passing bounded fixture is necessary but not sufficient. A later independent a
 
 ## 9. Decision boundary
 
-This document records a design direction for review only. It does not:
+This document records a design direction and bounded test-only prototype evidence for review only. It does not:
 - select Postgres.js or any other driver;
 - approve a production scheduler or adapter;
 - authorize source-code changes, application dependencies, lockfiles, CI changes, or runtime wiring;
@@ -132,7 +143,7 @@ This document records a design direction for review only. It does not:
 - establish production readiness;
 - authorize merge, release, tag, publication, deployment, or Protected Route activation.
 
-Next eligible step, if separately authorized: a docs/design review against the actual composition root and a test-only scheduler prototype plan. Any executable prototype scope must be approved separately before code or CI changes.
+Next eligible step: review the exact Stage 12 test harness and close the remaining prototype gaps. Production implementation, dependency changes, runtime wiring, driver selection, and activation each require separate explicit authorization.
 
 
 ## 10. Repository composition-root inspection — exact branch evidence
