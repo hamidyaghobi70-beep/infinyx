@@ -20,7 +20,7 @@ PR #17 remains OPEN / DRAFT / HOLD and must remain untouched unless the Founder 
 | Finding | Current status | Evidence required to change status |
 |---|---|---|
 | F-01 — Durable Audit Persistence | RUNTIME INTEGRATION CANDIDATE IMPLEMENTED; CI PENDING; OPERATOR PROFILE OPEN; NOT PROVEN | Exact-head CI; startup failure and awaited intent/outcome/cancellation tests; operator path/filesystem/identity/permissions; backup/restore, retention, access and recovery profile; restart reconciliation workflow; independent audit |
-| F-02 — Resource Capability / trust boundary | SCOPED, NOT CLOSED | Verify Private Alpha trust profile is explicit in operator/release materials; prove only trusted reviewed code can register; show no public/config/ops path for unknown code; inspect exact-head claims and docs; independent audit |
+| F-02 — Resource Capability / trust boundary | SCOPED — OPERATOR PROFILE DRAFT AND CODE-PATH EVIDENCE CANDIDATE; INDEPENDENT REVIEW PENDING | Review `docs/release/private-alpha-operator-trust-profile.md` against the exact release artifact; independently verify the host-only registration path and all transitive loading/configuration paths; retain the no-sandbox limitation; independent audit |
 | F-03 — Drain deadline evidence | OPEN — NOT PROVEN | Product/operations owner defines shutdown-latency objective and timeout/error budget; freeze reproducible benchmark protocol and sample-size rationale; run representative profiles; retain raw measurements and analysis; review evidence |
 | F-04 — Error precedence | IMPLEMENTATION CANDIDATE; REVIEW PENDING | Verify exact four-code precedence and cause preservation at exact candidate SHA; deterministic regression tests; exact-head CI; independent review |
 
@@ -61,6 +61,8 @@ Acceptance evidence must demonstrate:
 - Documentation and diagnostics do not claim a same-process sandbox, arbitrary-code containment, or complete isolation.
 
 If untrusted execution becomes a requirement, it is outside this Private Alpha scope and requires a separately reviewed process/container boundary and restricted IPC design.
+
+The operator-facing trust profile draft is recorded at `docs/release/private-alpha-operator-trust-profile.md`. Read-only source inspection found host-side pre-initialization registration, an execute-only module-facing port, no registration endpoint in the current HTTP app, and no evaluator-module selection in ordinary server configuration. These observations are candidate evidence only; they do not prove containment of arbitrary same-process code or close F-02. Independent exact-head review remains required.
 
 ## 5. F-03 benchmark gate
 
