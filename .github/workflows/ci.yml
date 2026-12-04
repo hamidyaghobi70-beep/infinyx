@@ -118,7 +118,30 @@ jobs:
         run: npm ci
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
-      - name: Run real PostgreSQL RLS integration tests
+      - name: Provision isolated least-privilege session test role
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import { Pool } from 'pg';
+
+          const role = 'infinyx_session_test';
+          const password = randomBytes(32).toString('hex');
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`);
+            await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
+            await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
+            await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
+            const appUrl = new URL(process.env.DATABASE_URL);
+            appUrl.username = role;
+            appUrl.password = password;
+            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\\n`);
+          } finally {
+            await admin.end();
+          }
+          NODE
+      - name: Run real PostgreSQL RLS and session integration tests
         run: npm run test:postgres
 
   dependency-security-audit:
