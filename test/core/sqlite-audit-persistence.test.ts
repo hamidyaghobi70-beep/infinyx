@@ -186,6 +186,33 @@ describe("SQLiteAuditPersistence", () => {
     });
   });
 
+  it("prevents a second process from opening the owned Audit database", async () => {
+    const { path, store } = createStore();
+    const moduleUrl = new URL("../../dist/core/sqlite-audit-persistence.js", import.meta.url).href;
+    const script = `
+      import { SQLiteAuditPersistence } from ${JSON.stringify(moduleUrl)};
+      try {
+        const second = new SQLiteAuditPersistence(process.argv[1]);
+        await second.close();
+        console.log("unexpected-open");
+      } catch (error) {
+        console.log(error?.code ?? error?.name ?? "open-failed");
+        process.exitCode = 2;
+      }
+    `;
+    try {
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", script, path], {
+        encoding: "utf8",
+        timeout: 15_000
+      });
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(2);
+      expect(child.stdout.trim()).not.toBe("unexpected-open");
+    } finally {
+      await store.close();
+    }
+  });
+
   it("serializes concurrent appends without losing unique events", async () => {
     const { store } = createStore();
     try {
