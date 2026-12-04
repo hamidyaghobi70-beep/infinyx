@@ -84,7 +84,7 @@ class PostgresJsReservedLeaseQueryable {
     if (signal?.aborted) throw signal.reason ?? new Error("Caller aborted before Pool acquisition");
     const lease = signal
       ? await sql.reserve().signal(signal)
-      : await sql.reserve().execute?.() ?? await sql.reserve();
+      : await sql.reserve();
 
     let countedActive = false;
     let released = false;
@@ -221,13 +221,11 @@ try {
   // Start two real HTTP requests. Both execute the actual directory SQL on distinct
   // reserved backend sessions. Disconnect A while active; B must finish normally.
   const requestA = startIdentityRequest(serverPort);
-  const requestB = startIdentityRequest(serverPort);
   const markerA = "stage11-host-directory-1";
+  const activeA = await waitForActive(markerA);
+  const requestB = startIdentityRequest(serverPort);
   const markerB = "stage11-host-directory-2";
-  const [activeA, activeB] = await Promise.all([
-    waitForActive(markerA),
-    waitForActive(markerB)
-  ]);
+  const activeB = await waitForActive(markerB);
   const pidA = Number(activeA.pid);
   const pidB = Number(activeB.pid);
   assert.ok(pidA > 0 && pidB > 0);
