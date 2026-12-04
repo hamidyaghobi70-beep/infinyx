@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.1
+- Version: 0.2
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -53,6 +53,15 @@ The exact tagged source also exposes important lifecycle concerns:
 
 Do not infer that a newer release's behavior or an undocumented low-level method is a supported AbortSignal contract.
 
+### 2.3 Type declarations, query timeout semantics, and upstream tests
+
+The current DefinitelyTyped `types/pg/index.d.ts` declaration inspected during this review exposes `ClientBase`, `Client`, `PoolClient`, and the `Submittable` query-object overload, but contains no `cancel` member. This is a type-surface cross-check, not proof of the exact `@types/pg` version used by this repository; the project must pin and inspect its own declaration dependency before relying on any internal member.
+
+The exact upstream source tree at the Git commit associated with the published `pg@8.16.3` package contains no cancellation test under the pure-JavaScript `packages/pg/test` tree. The only test path matching cancellation is `packages/pg-native/test/cancel.js`. That test exercises the separate `pg-native` implementation, whose `Client#cancel(callback)` is a different API backed by the native libpq binding. It is not evidence that the pure-JavaScript `pg@8.16.3` `Client#cancel(client, query)` path is supported or verified.
+
+The pure-JavaScript driver's `query_timeout` handling is also not server-side cancellation: the inspected implementation reports a client-side "Query read timeout", calls the query error handler, and removes a queued query if present. It does not send a PostgreSQL CancelRequest for an already active query. The server-side `statement_timeout` setting can bound statement execution when configured by the database/session, but it is a separate server policy and is not an AbortSignal-linked cancellation mechanism. Neither setting may be substituted for a production Resolver timeout budget without explicit policy approval.
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -67,21 +76,16 @@ Do not infer that a newer release's behavior or an undocumented low-level method
 
 ## 4. Candidate approach — pending driver verification
 
-The candidate is to use the driver's own out-of-band query-cancellation facility, if the exact `pg@8.16.3` implementation exposes one with a verifiable contract.
+No acceptable production cancellation API has been established for the current pure-JavaScript `pg@8.16.3` driver. The source-level method is not suitable as written: it lacks managed cancellation-connection lifecycle, omits TLS negotiation, has no acknowledgement, and is absent from the inspected type declaration and pure-JavaScript upstream cancellation tests.
 
-Before implementation, inspect the exact package source shipped by `pg@8.16.3` and establish:
+The next research phase should compare these distinct options without implementing any of them:
 
-- whether maintainers document `Client#cancel(client, query)` as supported for this exact version, or whether a maintained public alternative exists;
-- whether the internal Query object can be obtained safely while preserving the promise-based adapter contract;
-- whether cancellation uses the PostgreSQL CancelRequest protocol and the target client's PID plus secret key;
-- whether the cancellation connection is closed by the server as expected and how client-side socket errors are handled (the current method installs no explicit error listener or close lifecycle); 
-- TLS is a hard blocker for this method as written: it sends CancelRequest on raw TCP `connect` without first issuing SSLRequest or waiting for `sslconnect`;
-- whether cancellation can be issued only for the query currently associated with the checked-out client;
-- how a race between query completion and cancellation is represented (the protocol gives no direct acknowledgement);
-- whether the original query promise/callback settles exactly once with the expected SQLSTATE;
-- whether the connection remains safe to return to the pool after cancellation.
+1. **A separately maintained PostgreSQL CancelRequest transport.** It would need to own the complete protocol and TLS handshake, obtain the backend PID/secret only from the exact checked-out target client, manage a dedicated cancellation socket with bounded connection establishment and complete error/close handling, and still await the original query. The current driver's internals are not a supported stable interface, so extracting its PID/secret may itself require a reviewed adapter boundary or upstream driver support.
+2. **A maintained driver/API that exposes cancellation.** Evaluate whether a supported driver provides an AbortSignal-aware query API and verified pool semantics. A switch of driver is a dependency and architecture decision, not a local patch.
+3. **The separate `pg-native` implementation.** Upstream has a distinct `Client#cancel(callback)` test for `pg-native`; this is not the pure-JS `pg` API. It would require explicit dependency, platform/build, TLS, deployment, and security evaluation before it could be considered.
+4. **Permissioned `pg_cancel_backend(pid)`.** This remains a separate SQL-based alternative requiring least-privilege review, exact session binding, and race controls. It is not an automatic fallback.
 
-If no supported API can be established, stop and compare a narrowly scoped adapter around the PostgreSQL CancelRequest protocol with the permissioned `pg_cancel_backend` alternative. Do not implement either alternative until its security and race behavior are independently reviewed.
+Do not treat `query_timeout` as server cancellation. `statement_timeout` may be considered separately as a database execution ceiling only after an approved policy value exists; it does not replace caller-disconnect cancellation or the Resolver timeout decision.
 
 ### 4.1 Driver method is a candidate, not yet an approved integration
 
@@ -142,10 +146,11 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 
 ## 8. Open questions / blockers
 
-- Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but its status as a supported public API is not established by the current API docs.
-- The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not yet established.
-- Cancellation-connection error/close lifecycle is not managed by the low-level method and is not yet verified in the project runtime.
-- TLS cancellation is not supported by this method as written: it sends CancelRequest immediately on raw TCP `connect` and omits the normal SSLRequest / `sslconnect` handshake.
+- Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but is undocumented, untyped in the inspected DefinitelyTyped declaration, lacks pure-JS upstream cancellation tests, and is not safe for TLS as written.
+- The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not established.
+- The current low-level method does not manage cancellation-connection error/close lifecycle.
+- The separate `pg-native` cancellation API belongs to a different optional native driver and is not evidence for the pure-JS package.
+- `query_timeout` does not send a server CancelRequest; `statement_timeout` is a separate server-side execution policy.
 - PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
