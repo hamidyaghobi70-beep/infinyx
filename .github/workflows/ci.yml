@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          HOST=127.0.0.1 PORT=43123 NODE_ENV=test npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
+          AUDIT_DB_PATH="$RUNNER_TEMP/infinyx-audit.sqlite" HOST=127.0.0.1 PORT=43123 NODE_ENV=test npm start > /tmp/infinyx-alpha-runtime.log 2>&1 &
           server_pid=$!
           cleanup() {
             kill -TERM "$server_pid" 2>/dev/null || true
