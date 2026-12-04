@@ -28,6 +28,7 @@ Technical implementation, independent audit, Founder approval, and operational a
 | RPT-PG-CANCEL-CANDIDATES-001 | [PostgreSQL Query Cancellation Candidate Comparison Report](architecture/postgresql-cancellation-candidate-comparison-report-draft-v1.md) | 1.6 | EVIDENCE RECORDED — BOTH CANDIDATES BLOCKED BY DISTINCT MANDATORY GATES — NO DRIVER SELECTED |
 | ARC-PGJS-REPO-ASSESS-001 | [Postgres.js Repository Integration Assessment](architecture/postgresjs-repository-integration-assessment-draft-v1.md) | 1.1 | REPOSITORY INSPECTED — ADAPTER DESIGN REQUIRED |
 | ARC-PG-QUERY-SIGNAL-001 | [PostgreSQL Query Port Cancellation Signal Design](architecture/postgres-queryable-cancellation-port-design-draft-v1.md) | 1.4 | INTERFACE DESIGN — LIMITED SIGNAL-FORWARDING SLICE IMPLEMENTED; DRIVER CANCELLATION NOT VERIFIED |
+| ARC-PG-LEASE-SCHEDULER-001 | [PostgreSQL Cancellable Lease Scheduler Design Proposal](architecture/postgresql-cancellable-lease-scheduler-design-draft-v1.md) | 1.3 | STAGE 12 TEST-ONLY PROTOTYPE PASSED IN BOUNDED FIXTURE; PRODUCTION ADAPTER NOT APPROVED |
 
 ## API contracts and policies
 
@@ -65,3 +66,6 @@ Technical implementation, independent audit, Founder approval, and operational a
 4. Link implementation claims to exact commit SHAs and CI run IDs.
 5. If evidence is unavailable, state **NOT VERIFIED**; never invent provenance.
 6. Documentation changes do not authorize merge, release, deployment, runtime activation, or protected-route rollout.
+
+
+- Stage 12 private Pool adapter/shared FIFO scheduler prototype: CI run [47354480172](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47354480172), tested head `c289c8aca60b6edf8723b4bfd6d173390602f1e3`, artifact ID `15850964557`. Artifact confirms that the adapter exposed no raw Pool/reserve/lease handle; actual CoreEngine diagnostics and HostPrincipalDirectory identity calls shared one bounded FIFO queue; a waiting request was removed before lease acquisition or SQL execution; overflow was bounded; all 12 acquired leases were released exactly once and reported strict TLS; failed-composition cleanup and successful close were idempotent. Stage 12 exited 0. The PostgreSQL CI job remains failed because Stage 5 PIPE-RACE-003 reproduced cross-query cancellation (2/18 P1 and 5/18 P4 boundary trials in this run). This is test-only fixture evidence, not production readiness, driver selection, or authorization for runtime wiring.
