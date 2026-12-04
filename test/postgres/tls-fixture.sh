@@ -173,7 +173,7 @@ assert_rejected "plaintext connection rejected by hostnossl policy" \
 unset PGPASSWORD
 
 # Stage 11 uses the repository's real identity schema through the same strict-TLS fixture.
-psql "host=127.0.0.1 port=55432 dbname=infinyx_tls_test user=infinyx_tls_test sslmode=verify-full sslrootcert=$mount_dir/ca.crt connect_timeout=5" \
+PGPASSWORD=stage1-test-only psql "host=127.0.0.1 port=55432 dbname=infinyx_tls_test user=infinyx_tls_test sslmode=verify-full sslrootcert=$mount_dir/ca.crt connect_timeout=5" \
   --no-psqlrc --quiet --set ON_ERROR_STOP=1 --file "$GITHUB_WORKSPACE/migrations/0001_identity_authorization.sql"
 record_pass "repository identity schema migration applied over strict CA-verified TLS"
 
