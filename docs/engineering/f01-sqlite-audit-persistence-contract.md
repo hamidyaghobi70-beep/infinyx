@@ -1,13 +1,13 @@
 # F-01 — SQLite Audit Persistence Contract
 
-**Status: FOUNDER-SELECTED DESIGN; ISOLATED ADAPTER IMPLEMENTED AS CANDIDATE — NOT APPROVED**  
+**Status: FOUNDER-SELECTED DESIGN; RUNTIME INTEGRATION CANDIDATE IMPLEMENTED — CI PENDING; NOT APPROVED**  
 **Decision owner:** Founder  
 **Scope:** Private Alpha, trusted in-process handlers and policy delegates  
 **Basis:** Founder selected file-backed SQLite for F-01 on 2026-12-04.  
 **Branch:** `remediation/core-release-hold-findings`  
 **Design baseline:** `f5df9c9dc113a3c452ba8e1c4dd94a801eab9a63`
 
-This document records the Founder-selected design and acceptance plan. The isolated Audit port and SQLite adapter are implemented on the remediation branch, but are not wired into Runtime and are not independently approved. This does not close F-01 or authorize Merge, Release, deployment, Runtime activation, or Production use.
+This document records the Founder-selected design and acceptance plan. The isolated Audit port, SQLite adapter, direct executor injection, and Private Alpha composition root are present on the remediation branch. Exact-head CI and independent review remain pending. This does not close F-01 or authorize Merge, Release, deployment, Runtime activation, or Production use.
 
 ## 1. Existing implementation facts
 
@@ -18,11 +18,11 @@ The existing adapter is **not** an Audit Persistence implementation:
 - it does not define Audit event identity, commit receipts, retention, access, or reconciliation;
 - it must not be treated as proof that lifecycle events are durable.
 
-The existing protected-operation lifecycle publication remains asynchronous and best-effort; a rejected publication is swallowed. The new isolated adapter does not replace or intercept that Runtime path and therefore cannot yet satisfy end-to-end F-01.
+The ordinary EventBus remains asynchronous and best-effort for notifications only. It is no longer the authoritative Audit acknowledgement boundary in the Private Alpha composition: the executor receives the Audit port directly and awaits durable appends for intent, cancellation, and outcome events.
 
 ## 2. Proposed storage boundary
 
-The implemented isolated boundary consists of a dedicated `AuditPersistencePort` and a separate SQLite implementation. Keep Audit records separate from Memory records and their lifecycle/API. For the Private Alpha single-process profile, use a dedicated local SQLite file (proposed default name: `audit.sqlite`) and one owning writer connection. Do not share the existing Memory adapter's connection or assume multi-process access.
+The implemented isolated boundary consists of a dedicated `AuditPersistencePort` and a separate SQLite implementation. Keep Audit records separate from Memory records and their lifecycle/API. For the Private Alpha single-process profile, use a dedicated local SQLite file at the explicitly configured absolute `AUDIT_DB_PATH` and one owning writer connection. No default deployment path is selected. Do not share the existing Memory adapter's connection or assume multi-process access.
 
 The storage path, ownership, permissions, backup location, and startup failure behavior must be explicit configuration. The file must reside on a supported local persistent filesystem, not an ephemeral container layer, network filesystem, or shared multi-host volume. A missing/unwritable path or failed database open is a startup/storage failure; there is no in-memory fallback.
 
@@ -61,7 +61,7 @@ A dedicated `audit_events` table should include:
 - `recorded_at TEXT NOT NULL`;
 - `payload_json TEXT NOT NULL`.
 
-The adapter API is append-only and exposes no update/delete methods. Runtime integration has not been performed. The database file itself is not tamper-proof against privileged local access. Any retention/deletion process is a separate, explicitly authorized maintenance capability and must be specified before Alpha data is accumulated. Do not claim tamper-proof storage: a local SQLite file is not protected against a privileged host/process owner.
+The adapter API is append-only and exposes no update/delete methods. The database file itself is not tamper-proof against privileged local access. Any retention/deletion process is a separate, explicitly authorized maintenance capability and must be specified before Alpha data is accumulated. Do not claim tamper-proof storage: a local SQLite file is not protected against a privileged host/process owner.
 
 ## 3. Commit and acknowledgement contract
 
@@ -82,7 +82,7 @@ A successful receipt means the transaction committed according to the configured
 
 ## 4. Protected-operation integration semantics
 
-Audit writes for security-relevant lifecycle transitions must be awaited directly through the Audit port; they must not rely on fire-and-forget EventBus delivery.
+Audit writes for security-relevant lifecycle transitions are awaited directly through the host-only Audit port; they do not rely on fire-and-forget EventBus delivery.
 
 - **Intent:** persist and confirm the intent event before invoking the protected handler. If this append fails or remains unknown, do not start the handler.
 - **Outcome:** persist and confirm the terminal outcome before returning a successful protected-operation result to the caller.
@@ -90,7 +90,7 @@ Audit writes for security-relevant lifecycle transitions must be awaited directl
 - **Post-side-effect audit failure:** a handler may already have performed an external side effect before outcome persistence fails. Return a distinct `AUDIT_PERSISTENCE_UNRESOLVED` result/error carrying the existing `operationId`; do not automatically rerun the handler. Reconciliation must determine whether the outcome event committed before any retry is considered.
 - **Fail-closed behavior:** while Audit storage is unavailable, reject admission of new protected operations. Existing in-flight operations must retain their operation IDs and expose unresolved audit state; do not claim that a failed outcome write undid their side effects.
 
-The exact public error-code mapping and caller-facing result shape must be aligned with the existing Core error precedence contract before any Runtime integration. Runtime integration remains separately unauthorized.
+The caller-facing result shape is implemented as a discriminated `audit_unresolved` result; it is an operation result, not a shutdown blocker. The four F-04 shutdown blocker codes and precedence are unchanged.
 
 ## 5. Ordering and concurrency
 
@@ -179,3 +179,17 @@ Tests A06, A07, A15, and A16 require deliberate fault-injection/operational fixt
 - This document does not itself change code, dependencies, Runtime wiring, or environment configuration. The separately implemented adapter and tests remain isolated from Runtime.
 - PR #17 remains OPEN / DRAFT / HOLD and untouched.
 - This draft does not close F-01 and does not authorize implementation, Merge, Release, tag, publication, deployment, Runtime activation, or Production use.
+
+
+## 9. Runtime integration candidate snapshot
+
+Candidate branch head when recorded: `6661d9772c3ff5b08dc90fdcb4ede46bf69d9c24`. CI run `47382525887` was queued at the time of the integration snapshot; no pass claim is made.
+
+- The active server uses `createPrivateAlphaCore()`, which opens the dedicated SQLite writer before HTTP startup and registers its close hook for Core module cleanup after protected-operation drain.
+- Configuration requires an absolute `AUDIT_DB_PATH`; the CI runtime smoke test supplies a runner-local temporary path.
+- The executor persists intent before Handler invocation, queues each distinct cancellation cause, and persists outcome before returning the Handler result.
+- An intent failure returns `audit_unresolved` and prevents Handler invocation. A cancellation or outcome append failure returns `audit_unresolved` with the original operation ID and failed event ID. A post-side-effect outcome failure never triggers Handler replay.
+- The result records `phase`, `auditState`, `failureCode`, and, where applicable, `handlerOutcome`; raw storage errors, payloads, and Handler inputs/outputs are not exposed.
+- The payload remains `{}`; no optional fields have been added to the allowlist.
+
+This candidate does not yet provide a restart reconciliation workflow for operators, bounded Audit close behavior, live backup, retention, access controls, or an approved persistent-volume/service-identity profile. Exact-head CI and independent review remain pending. F-01 remains OPEN / NOT PROVEN.
