@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { AuditPersistencePort } from "./audit-persistence.js";
 import { performance } from "node:perf_hooks";
 import { GuardedMemoryPort } from "./guarded-memory-port.js";
 import type {
@@ -56,6 +57,8 @@ export interface CoreEngineOptions {
   readonly diagnosticsAuthorizer?: DiagnosticsAuthorizationPort;
   /** Exact runtime/environment scope bound to diagnostics grants. */
   readonly diagnosticsScope?: string;
+  /** Host-only durable Audit writer; never exposed through ModuleContext. */
+  readonly auditPersistence?: AuditPersistencePort;
 }
 
 export class CoreEngine {
@@ -120,7 +123,8 @@ export class CoreEngine {
     this.protectedOperationExecutor = new ProtectedOperationExecutor(
       this.policy,
       () => this.lifecycle === "running",
-      this.protectedOperationLifecycleEvents
+      this.protectedOperationLifecycleEvents,
+      options.auditPersistence
     );
     this.protectedOperations = Object.freeze({
       execute: <TInput, TOutput>(
