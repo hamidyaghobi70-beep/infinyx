@@ -1,4 +1,6 @@
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer } from "node:net";
 import { execFileSync, spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
@@ -33,7 +35,8 @@ describe("Built INFINYX server runtime", () => {
           ...process.env,
           HOST: "127.0.0.1",
           PORT: String(port),
-          NODE_ENV: "test"
+          NODE_ENV: "test",
+          AUDIT_DB_PATH: join(tmpdir(), `infinyx-audit-smoke-${process.pid}-${Date.now()}.sqlite`)
         },
         stdio: ["ignore", "pipe", "pipe"]
       });
