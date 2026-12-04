@@ -340,3 +340,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 4 completion, queue, and broken-session evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage4
+          path: .stage4-cancellation-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
