@@ -1,7 +1,7 @@
 # INFINYX — Access Decision Contract v1
 
 **Document ID:** ARC-ACCESS-001  
-**Version:** 1.4  
+**Version:** 1.5  
 **Status:** FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS  
 **Created:** 2026-12-04  
 **Implementation status:** Not authorized by this document  
@@ -90,10 +90,10 @@ The Founder approved Option B: reserve `403` for an explicit unmapped identity o
 - The caller must apply a finite Resolver timeout; an unbounded wait is not permitted.
 - **Timeout budget: TBD.** The Founder has no approved service latency budget or numeric timeout value available at this stage.
 - No numeric timeout value may be guessed, hard-coded, or presented as approved. Timeout implementation remains blocked until a service latency budget is supplied and the resulting duration is explicitly approved.
-- Request cancellation should be propagated through the API, Resolver adapter, host directory, and underlying client/driver where supported.
+- Caller cancellation is now propagated from the HTTP request/response lifecycle into an `AbortSignal` passed to the Resolver and host-directory adapter. The directory implementation must pass it to the underlying client/driver where supported; this repository does not yet include a concrete host directory driver.
 - Caller cancellation and service timeout are distinct events. Caller cancellation must stop work where possible and must not be mislabeled as an identity denial. A service timeout maps to the approved `unavailable` outcome and HTTP `503`.
 - A timeout or transport failure must produce the `unavailable` outcome, never `unmapped`; the timeout mechanism remains to be implemented and tested.
-- A `Promise.race` alone is insufficient if it merely stops waiting while the underlying directory operation continues. The implementation should use cooperative cancellation (for example, an `AbortSignal`) and verify propagation to the actual dependency.
+- A `Promise.race` alone is insufficient if it merely stops waiting while the underlying directory operation continues. The current code passes an `AbortSignal` to the host-directory boundary and prevents a late result from being used after cancellation. End-to-end cancellation at a concrete database/client driver remains unverified because no production host directory is wired.
 - Automatic retries are not part of this proposal. Any future retry policy must be bounded, explicitly specified, and shown not to amplify load or change authorization semantics.
 - A partial, malformed, or ambiguous Resolver response must fail closed as an operational failure; it must never be treated as a successful mapping.
 
@@ -117,14 +117,14 @@ To make behavior deterministic without inventing service-specific performance ta
 | --- | --- | --- |
 | Timeout | A finite timeout is mandatory; timeout maps to `unavailable` | **TBD:** numeric duration requires an approved service latency budget; no value is currently authorized |
 | Retry | Zero automatic retries for Resolver calls | Any later retry change requires a documented decision, bounded attempt count, and load/failure analysis |
-| Cancellation | Propagate caller cancellation and stop dependency work where supported | Exact signal path and driver support must be implemented and tested |
+| Cancellation | API request/response lifecycle creates an AbortSignal; Resolver passes it to host directory and ignores late completion after abort | Code path and boundary tests added; concrete driver cancellation and client-disconnect integration remain unverified |
 | Correlation | Accept a validated opaque request correlation ID or generate one at the trusted API boundary | Define format and validation rules in the implementation design |
 | Identity logging | Do not log raw issuer, subject, token, or internal principal reference | If cross-event identity correlation is needed, a separate privacy/security decision is required |
 | Operational event | Record outcome category, elapsed time, correlation ID, and stable non-sensitive error code | Logging backend and field schema must be specified before implementation |
 | Retention | Apply the repository owner's formally approved log-retention policy | No retention duration is invented by this draft; if no policy exists, that is a blocking governance gap |
 | Public errors | Return stable generic error responses; keep internal failure details in protected logs | Exact response body schema belongs in a separate API error contract |
 
-The decision in section 5.3 approves only HTTP status mapping. Other operational defaults are not approved by that decision. In particular, finite timeout implementation is blocked until a service latency budget and numeric duration are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
+The decision in section 5.3 approves only HTTP status mapping. Other operational defaults are not approved by that decision. API-to-Resolver AbortSignal propagation is implemented, but actual cancellation by a concrete host directory/driver remains unverified. In particular, finite timeout implementation is blocked until a service latency budget and numeric duration are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
 
 ## 6. Security invariants
 
@@ -164,4 +164,5 @@ The HTTP mapping approval recorded in section 5.3 is limited to that policy deci
 | 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |
 | 1.2-draft | DRAFT — NOT APPROVED | Added operational defaults for timeout, retries, cancellation, correlation, logging, retention, and public errors |
 | 1.3 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Founder approved Option B for Resolver HTTP mapping only; implementation and verification tracked separately |
-| 1.4 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Recorded Timeout Budget as TBD, prohibited guessing a numeric timeout, distinguished caller cancellation from service timeout, and specified cooperative cancellation design expectations |
+| 1.4 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Recorded Timeout Budget as TBD and specified cooperative cancellation design expectations |
+| 1.5 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Implemented HTTP request AbortSignal propagation through Resolver and host-directory adapter; concrete driver cancellation and finite timeout remain unverified/unimplemented |
