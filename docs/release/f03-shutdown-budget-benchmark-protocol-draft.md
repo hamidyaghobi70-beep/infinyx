@@ -23,7 +23,7 @@ The benchmark owner must complete and approve this section before collecting dec
 
 | Parameter | Required declaration | Current status |
 |---|---|---|
-| Shutdown-latency objective | Whether the 30,000 ms deadline is a hard cutoff, a target, or both; define the measured start/end events | OPEN |
+| Shutdown-latency objective | One hard 30,000 ms deadline from the first accepted shutdown request for the combined HTTP+Core drain attempt; at expiry, return an explicit bounded timeout/blocker outcome if required work remains unresolved. Module cleanup is excluded. | FOUNDER-SELECTED — benchmark verification OPEN |
 | Timeout/error budget | Acceptable frequency of drain deadline expiry for each workload profile | OPEN |
 | Supported host profile | Ubuntu Server 24.04 LTS; one Linux VM; 2 vCPU; 4 GiB RAM; SSD-backed persistent storage; Node.js 24 LTS; one Runtime instance; no autoscaling. Founder-selected benchmark target; actual deployment/host support must be verified before operational claims. | FOUNDER-SELECTED BENCHMARK TARGET — HOST VERIFICATION OPEN |
 | Workload capacity | 50 concurrent HTTP requests; 10 concurrent Policy evaluations; 10 active Protected Handlers; 10 active child activities. Founder-selected benchmark load points, not yet proven supported capacity. | FOUNDER-SELECTED BENCHMARK TARGET — CAPACITY VALIDATION OPEN |
@@ -168,6 +168,7 @@ The final package must include:
 The Founder confirmed the following interpretation for the selected 30,000 ms shared HTTP+Core drain budget:
 
 - The budget is one shared deadline measured from the first accepted shutdown request; HTTP drain and Core drain do not receive separate fresh 30-second windows.
+- **Hard-deadline meaning:** 30,000 ms is the hard elapsed-time limit for the combined HTTP+Core drain attempt, measured from the first accepted shutdown request. It is not merely a target or percentile objective. At expiry, if required work remains unresolved, the attempt must produce an explicit, bounded timeout/blocker result; it must not wait indefinitely for that work.
 - If required work remains unresolved when the shared deadline expires, shutdown must report a bounded timeout/blocker outcome explicitly.
 - Unresolved work must remain tracked; timeout must not be treated as proof of cancellation, settlement, or permission to discard the work.
 - Module cleanup must not begin while required work remains unresolved.
