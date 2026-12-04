@@ -48,10 +48,12 @@ async function runConfig(maxPipeline, iterations=12) {
    const ctl=new AbortController();
    const a=reserved.unsafe("SELECT pg_sleep(2), '"+marker+"-A' AS marker").signal(ctl.signal);
    const b=reserved.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker");
+   const aOutcome=settle(a,marker+" A");
+   const bOutcome=settle(b,marker+" B");
    await waitActive(pid,marker+"-A");
    await sleep(100);
    ctl.abort();
-   const [ao,bo]=await Promise.all([settle(a,marker+" A"),settle(b,marker+" B")]);
+   const [ao,bo]=await Promise.all([aOutcome,bOutcome]);
    assert.equal(ao.kind,"rejected",label+" A should be canceled");
    assert.equal(codeOf(ao.error),"57014",label+" A expected SQLSTATE 57014");
    if(bo.kind==="fulfilled"){ fulfilled++; assert.equal(bo.value[0]?.marker,marker); }
@@ -78,9 +80,11 @@ async function queuedAbort(){
   const aCtl=new AbortController(), bCtl=new AbortController();
   const a=reserved.unsafe("SELECT pg_sleep(3), 'stage5-queued-abort-A' AS marker").signal(aCtl.signal);
   const b=reserved.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(bCtl.signal);
+  const aOutcome=settle(a,"active A abort");
+  const bOutcome=settle(b,"queued B abort");
   await waitActive(pid,"stage5-queued-abort-A"); await sleep(100); bCtl.abort();
-  const bo=await settle(b,"queued B abort"); assert.equal(bo.kind,"rejected"); assert.equal(codeOf(bo.error),"57014");
-  aCtl.abort(); const ao=await settle(a,"active A abort"); assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
+  const bo=await bOutcome; assert.equal(bo.kind,"rejected"); assert.equal(codeOf(bo.error),"57014");
+  aCtl.abort(); const ao=await aOutcome; assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
   const rows=await reserved.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
   assert.equal(Number(rows[0].n),0,"aborted queued SQL must never execute");
   record("P1 queued B abort rejected with 57014 and marker proves SQL never executed after capacity became available");
