@@ -160,7 +160,7 @@ describe("SQLiteAuditPersistence", () => {
       const receipts = await Promise.all(events.map(item => store.append(item)));
       expect(new Set(receipts.map(item => item.sequence)).size).toBe(events.length);
       for (const item of events) {
-        await expect(store.readByEventId(item.eventId)).resolvesnot.toBeNull();
+        await expect(store.readByEventId(item.eventId)).resolves.not.toBeNull();
       }
     } finally {
       await store.close();
