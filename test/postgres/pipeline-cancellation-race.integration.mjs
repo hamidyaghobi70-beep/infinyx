@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import postgres from "postgres";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { Pool: ObserverPool } = require("pg");
+const dir = ".stage5-pipeline-evidence";
+fs.mkdirSync(dir, { recursive: true });
+const file = dir + "/results.txt";
+fs.writeFileSync(file, "Stage 5 — Postgres.js pipeline cancellation race matrix\\n");
+const record = (s) => { fs.appendFileSync(file, "PASS: " + s + "\\n"); console.log("PASS: " + s); };
+const failRecord = (s) => { fs.appendFileSync(file, "FAIL: " + s + "\\n"); console.error("FAIL: " + s); };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const settle = async (p, label, ms = 12000) => {
+ let timer;
+ try { return await Promise.race([p.then(value => ({kind:"fulfilled",value}), error => ({kind:"rejected",error})), new Promise((_,reject) => { timer=setTimeout(()=>reject(new Error(label + " did not settle")),ms); })]); }
+ finally { clearTimeout(timer); }
+};
+const codeOf = e => e?.code ?? e?.cause?.code;
+const ca = fs.readFileSync(process.env.INFINYX_STAGE2_TLS_CA);
+const common = {host:"127.0.0.1",port:55432,database:"infinyx_tls_test",username:"infinyx_tls_test",password:"stage1-test-only",ssl:{ca,rejectUnauthorized:true},connect_timeout:5,idle_timeout:5};
+const observer = new ObserverPool({host:common.host,port:55432,database:common.database,user:"infinyx_tls_test",password:common.password,max:2,ssl:{ca,rejectUnauthorized:true},application_name:"infinyx-stage5-observer"});
+async function waitActive(marker, timeoutMs=10000) {
+ const until=Date.now()+timeoutMs;
+ while(Date.now()<until){ const r=await observer.query("SELECT pid,state,query FROM pg_stat_activity WHERE datname=current_database() AND query LIKE $1 AND state = 'active'", ["%"+marker+"%"]); if(r.rows.length) return r.rows[0]; await sleep(20); }
+ throw new Error("observer did not see active query marker " + marker);
+}
+async function runConfig(maxPipeline, iterations=12) {
+ const label="max_pipeline="+maxPipeline;
+ const sql=postgres({...common,max:1,max_pipeline:maxPipeline,application_name:"infinyx-stage5-pipeline-"+maxPipeline});
+ try {
+  await sql.unsafe("CREATE TABLE IF NOT EXISTS public.stage5_pipeline_markers (marker text PRIMARY KEY)");
+  await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  let fulfilled=0, cancelled=0, other=0;
+  for(let i=0;i<iterations;i++){
+   const marker="stage5-"+maxPipeline+"-"+i;
+   const ctl=new AbortController();
+   const a=sql.unsafe("SELECT pg_sleep(2) /* "+marker+"-A */").signal(ctl.signal);
+   const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker /* "+marker+"-B */");
+   await waitActive(marker+"-A");
+   await sleep(100);
+   ctl.abort();
+   const [ao,bo]=await Promise.all([settle(a,marker+" A"),settle(b,marker+" B")]);
+   assert.equal(ao.kind,"rejected",label+" A should be canceled");
+   assert.equal(codeOf(ao.error),"57014",label+" A expected SQLSTATE 57014");
+   if(bo.kind==="fulfilled"){ fulfilled++; assert.equal(bo.value[0]?.marker,marker); }
+   else if(codeOf(bo.error)==="57014"){ cancelled++; }
+   else { other++; throw bo.error; }
+   const health=await sql.unsafe("SELECT 1 AS ok"); assert.equal(Number(health[0].ok),1,label+" connection health");
+  }
+  const row=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers");
+  const result={max_pipeline:maxPipeline,iterations,second_query_fulfilled:fulfilled,second_query_cancelled:cancelled,other_rejections:other,marker_rows:Number(row[0].n)};
+  fs.appendFileSync(file,JSON.stringify(result)+"\\n");
+  if(maxPipeline===1) assert.equal(cancelled,0,label+" queued B must not be canceled by A");
+  else if(cancelled>0) failRecord(label+" observed unrelated pipelined B cancellation in "+cancelled+"/"+iterations+" trials");
+  else record(label+" second query fulfilled in all "+iterations+" bounded trials; this is evidence for tested schedule, not a proof race is impossible");
+  if(maxPipeline===1) record(label+" queued second query survived cancellation of A in all "+iterations+" trials");
+ } finally { await sql.end({timeout:5}); }
+}
+async function queuedAbort(){
+ const sql=postgres({...common,max:1,max_pipeline:1,application_name:"infinyx-stage5-queued-abort"});
+ try {
+  await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  const marker="stage5-queued-abort";
+  const aCtl=new AbortController(), bCtl=new AbortController();
+  const a=sql.unsafe("SELECT pg_sleep(3) /* stage5-queued-abort-A */").signal(aCtl.signal);
+  const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(bCtl.signal);
+  await waitActive("stage5-queued-abort-A"); await sleep(100); bCtl.abort();
+  const bo=await settle(b,"queued B abort"); assert.equal(bo.kind,"rejected"); assert.equal(codeOf(bo.error),"57014");
+  aCtl.abort(); const ao=await settle(a,"active A abort"); assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
+  const rows=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
+  assert.equal(Number(rows[0].n),0,"aborted queued SQL must never execute");
+  record("P1 queued B abort rejected with 57014 and marker proves SQL never executed after capacity became available");
+ } finally { await sql.end({timeout:5}); }
+}
+try {
+ const tls=await observer.query("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"); assert.equal(tls.rows[0]?.ssl,true); record("independent observer uses strict verified TLS");
+ fs.appendFileSync(dir+"/runtime.txt",["Node.js: "+process.version,"Candidate: postgres@4.2.0","PostgreSQL: 16 strict TLS hostssl fixture","Configurations: max_pipeline=1 and max_pipeline=4","No application dependency, production source, or runtime configuration changed."].join("\\n")+"\\n");
+ await runConfig(1,12);
+ await runConfig(4,20);
+ await queuedAbort();
+ record("Stage 5 matrix completed");
+} catch(e) { failRecord((e?.code??e?.cause?.code??e?.name??"Error")+": "+String(e?.message??"").slice(0,240)); process.exitCode=1; }
+finally { await observer.end(); }
