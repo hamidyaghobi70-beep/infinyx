@@ -182,3 +182,6 @@ node test/postgres/cancellation-stage4.integration.mjs
 
 # Stage 5 executes the authorized Postgres.js pipeline-cancellation race matrix.
 node test/postgres/pipeline-cancellation-race.integration.mjs
+
+# Stage 6 executes the authorized PostgreJS 3.17.1 completion-boundary comparison.
+node test/postgres/postgrejs-pipeline-cancellation-race.integration.mjs
