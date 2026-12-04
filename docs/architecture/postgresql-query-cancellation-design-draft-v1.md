@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.18
+- Version: 1.19
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -663,6 +663,47 @@ The observer must use a separate connection and issue each poll outside a long-l
 A successful query over TLS on the primary connection does not by itself prove the short-lived CancelRequest connection also negotiated TLS. For Postgres.js, upstream v4.2.0 tests inspect SSLRequest negotiation on both sockets but use `ssl: 'require'`, not strict certificate verification. For PostgreJS, upstream cancellation tests and TLS negotiation tests are separate. The INFINYX fixture must therefore retain independent evidence for the primary and cancellation socket paths and must reject any plaintext fallback. Where the ephemeral cancellation socket cannot be directly inspected through server-side statistics, use a controlled protocol-observing proxy/fixture and document precisely what it proves.
 
 **Readiness update:** the API call shapes and same-role `pg_stat_activity` observer approach are now grounded in upstream documentation. The TLS fixture, live cancellation, cancellation-socket instrumentation, completion race, transaction cleanup, Pool reuse, and CI execution remain NOT RUN / NOT VALIDATED. No source code, dependency manifest, lockfile, workflow, application runtime setting, or production adapter has been changed by this section.
+
+### 6.9 Candidate-driver fit against the proposed port — design comparison
+
+This comparison maps the proposed driver-neutral port to the exact candidate API shapes reviewed in Sections 2.18–2.19 and 6.5–6.6. It is not a driver selection or implementation authorization.
+
+**Port-to-driver mapping**
+
+| Port responsibility | Postgres.js 4.2.0 | PostgreJS 3.17.1 |
+|---|---|---|
+| Acquire an exclusive physical connection | `await sql.reserve()` | `await pool.acquire()` |
+| Execute on that connection | Reserved SQL client/tag | Acquired connection's `query()` |
+| Supply caller cancellation | Query builder's `.signal(signal)` | Query options `{ signal }` |
+| Retain original operation outcome | Await the returned query Promise | Await the returned query Promise; cancellation error may carry server error as cause |
+| Release after settlement | `reserved.release()` | `pool.release(connection)` |
+| Isolate signal-bearing work from shared Pool pipeline | Reserved connection provides an exclusive connection; project-specific race tests still required | Source/docs describe exclusive connection handling for signal-bearing Pool operations; project-specific race tests still required |
+| Prove cancellation dispatch succeeded | Driver cancellation lifecycle does not make dispatch equivalent to settlement; inspect exact version behavior and original Promise | AbortSignal helper requests out-of-band cancellation and awaits original query; dispatch failure must still be distinguished from query settlement |
+| Strict TLS on primary and cancel sockets | Node TLS options and `verify-full` path; upstream cancel TLS test only used `ssl: 'require'` | Node TLS options plus `requireSSL: true`; upstream cancellation and TLS suites are separate |
+
+**Assessment**
+
+- Both candidate APIs can be wrapped behind the proposed public port without exposing driver types to the Resolver or HTTP layer.
+- Both can bind a single operation to an exclusive connection, which is essential to prevent cancellation from affecting another caller's query.
+- Postgres.js has the smaller runtime dependency footprint and a documented reserve/query-signal/release shape. Its cancellation behavior with this repository's transaction and Pool lifecycle remains unverified.
+- PostgreJS has an AbortSignal-oriented query API and upstream tests for cancellation and connection reuse, with source-level exclusive handling for signal-bearing Pool work. Its larger runtime dependency graph and combined strict-TLS/cancellation behavior remain unverified.
+- Neither candidate has passed the repository-specific strict certificate validation, cancellation-socket instrumentation, completion-race, transaction cleanup, or full Pool reuse matrix.
+- The existing application runtime does not declare either driver. Candidate fit does not authorize adding either to application dependencies.
+
+**Preferred contract refinement**
+
+Keep the public port driver-neutral and minimal:
+
+- Accept `issuer`, `subject`, and an optional `AbortSignal`.
+- Return only a mapped principal or explicit unmapped result.
+- Reject on caller cancellation and operational failure; use distinct internal error types so the API boundary can distinguish caller abort from service failure.
+- Keep acquire, query handle, cancel dispatch, settlement, transaction state, and release/destroy private to the infrastructure adapter.
+
+Do not put driver-shaped `cancel()`, Query handles, backend PID, Pool connection, or release methods on the public port. Those are implementation details and would couple the host identity boundary to one driver.
+
+**Decision:** no winner. The two candidates are interface-compatible at the conceptual level, but not yet evidence-equivalent. Driver selection remains blocked on the executable test plan in Section 6.2 and the repository-specific CI extension in Section 6.4.
+
+**Readiness:** comparison only. No package, source, tests, lockfile, CI workflow, runtime configuration, or production adapter changed. No candidate selected; no acceptance test executed.
 
 ### 6.8 Driver-neutral TypeScript port proposal — design only, not implementation
 
