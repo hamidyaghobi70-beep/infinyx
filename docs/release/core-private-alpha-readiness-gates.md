@@ -66,6 +66,8 @@ The operator-facing trust profile draft is recorded at `docs/release/private-alp
 
 ## 5. F-03 benchmark gate
 
+The execution protocol draft is recorded at `docs/release/f03-shutdown-budget-benchmark-protocol-draft.md` (Document ID `F03-BENCH-001`). It separates HTTP+Core drain from Module cleanup, defines workload profiles and measurement events, and leaves host capacity, workload rates, latency objective, timeout/error budget, and sample-size rationale explicitly OPEN for owner declaration before any decision-grade run. No benchmark is claimed to have run under this protocol.
+
 **Founder decision (2026-12-04):** the initial Private Alpha shutdown budget is **30,000 ms (30 seconds)**, applied as one shared deadline across HTTP drain and Core drain. The candidate implementation captures one monotonic deadline when shutdown is first requested, gives HTTP drain only the remaining budget, and passes the same absolute deadline to `CoreEngine.stop()`; Module cleanup remains outside this deadline under the existing ENG-002 contract. The exact candidate `df405102e212424300a24cbbac1a6e37b4db8a06` passed CI run `47392755910` (run #2544): Ubuntu, Windows, macOS, and Dependency Security Audit all succeeded, including type-check, build, unit/API tests, Private Alpha smoke, and process lifecycle tests. This verifies the implementation candidate and its CI test matrix, not a benchmark-validated SLO or proof that every workload will complete within the budget. Representative benchmark evidence and independent review remain open; F-03 is NOT CLOSED.
 
 Do not describe the selected 30,000 ms budget as a validated operational default until the evidence below is complete.
