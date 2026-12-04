@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.20
+- Version: 1.21
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -1110,3 +1110,63 @@ These references establish upstream API/documentation claims only. They do not r
 ## 9. Approval boundary
 
 This is a research draft only. It must not be represented as approved architecture, implemented behavior, passing tests, or operational readiness. Implementation requires a separately approved design, exact pinned-driver evidence, real PostgreSQL cancellation tests, CI evidence for the resulting exact commit, and independent security review. No merge, release, tag, deployment, or runtime activation is authorized by this document.
+
+
+### 6.10 Stage 0 — isolated runner installation and reproducibility gate (version 1.21)
+
+**Purpose:** establish whether each candidate can be installed reproducibly on a clean Node.js runner before building PostgreSQL/TLS fixtures. This stage does not test cancellation, TLS correctness, Pool safety, or production suitability.
+
+**Execution status:** PLAN ONLY — NOT RUN. The earlier local attempt did not produce a completed installation result. No successful npm installation is claimed.
+
+**Isolation rules**
+- Use two separate temporary directories, one per candidate. Do not share a package manifest, lockfile, `node_modules`, or npm install prefix.
+- Do not install either candidate into the repository root or modify the application manifest/lockfile.
+- Pin exact direct versions: `postgres@4.2.0` and `postgrejs@3.17.1`.
+- Record the runner image/OS, architecture, exact Node.js and npm versions, registry URL, and install exit code. Do not record credentials or authenticated registry URLs.
+- Preserve each candidate's generated `package.json`, `package-lock.json`, and redacted `npm ls --all --json` output as test evidence. Review the dependency graph before any later stage.
+- Run `npm ci` in a fresh directory copied from each candidate's manifest and lockfile. A successful first `npm install` without a successful clean `npm ci` is not a reproducibility pass.
+- Apply a bounded runner-level job timeout only as infrastructure protection. It is not a production Resolver timeout budget and must not be copied into application configuration.
+
+**Candidate A — Postgres.js**
+```sh
+mkdir -p "$RUNNER_TEMP/infinyx-pg-candidate-a"
+cd "$RUNNER_TEMP/infinyx-pg-candidate-a"
+npm init -y
+npm install --save-exact postgres@4.2.0
+npm ls --all --json > dependency-tree.json
+```
+Then copy only `package.json` and `package-lock.json` to a new clean temporary directory and run `npm ci` followed by `npm ls --all --json`. Verify the installed top-level package is exactly `postgres@4.2.0`.
+
+**Candidate B — PostgreJS**
+```sh
+mkdir -p "$RUNNER_TEMP/infinyx-pg-candidate-b"
+cd "$RUNNER_TEMP/infinyx-pg-candidate-b"
+npm init -y
+npm install --save-exact postgrejs@3.17.1
+npm ls --all --json > dependency-tree.json
+```
+Repeat the clean-directory `npm ci` check and verify the installed top-level package is exactly `postgrejs@3.17.1`.
+
+**Acceptance criteria**
+1. Both isolated installs finish with exit code zero on the designated clean runner.
+2. Each exact direct version is confirmed from the installed package metadata.
+3. Each dependency tree is complete, parseable, and retained without secrets.
+4. Each lockfile reproduces the install in a fresh directory using `npm ci`.
+5. Node/npm/OS/architecture and any warnings or native build activity are recorded.
+6. No repository root files, application dependencies, production configuration, or runtime adapter are modified.
+
+**Failure handling**
+- Network/registry timeout, DNS failure, rate limiting, or runner interruption means BLOCKED/NOT RUN, not package incompatibility.
+- A deterministic package resolution, engine, install-script, or clean-install failure is recorded separately with its exact log excerpt and environment metadata.
+- Do not retry indefinitely or silently change versions, registry, npm flags, or TLS settings to force a pass.
+- Do not continue to TLS/cancellation integration tests until both candidate installation records are reproducible, or explicitly record one candidate as blocked with evidence.
+
+**Authorization boundary:** this section is a manual execution recipe only. It does not authorize editing `.github/workflows/ci.yml`, adding a test harness, adding dependencies or lockfiles to the repository, or running any installation against the production application. A dedicated CI job would require a separate implementation decision and exact-scope authorization.
+
+**New evidence rows**
+- PG-CAN-051 — Postgres.js exact-version isolated installation and dependency-tree capture.
+- PG-CAN-052 — PostgreJS exact-version isolated installation and dependency-tree capture.
+- PG-CAN-053 — Clean-directory `npm ci` reproducibility for each candidate.
+- PG-CAN-054 — Repository/application dependency isolation remains unchanged.
+
+All four rows remain NOT RUN until retained runner evidence exists.
