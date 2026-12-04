@@ -252,6 +252,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       phase: failure.phase,
       auditState: failure.auditState,
       failureCode: failure.failureCode,
+      failures: Object.freeze(invocation.auditFailures.map(item => Object.freeze({ ...item }))),
       ...(handlerOutcome === undefined ? {} : { handlerOutcome })
     };
   }
