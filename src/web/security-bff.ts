@@ -1,6 +1,5 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Pool } from "pg";
-import type { Server } from "node:http";
-import { createBffHttpServer } from "./bff-server.js";
 import {
   createOidcBffHandlers,
   discoverOidcClient,
@@ -13,8 +12,59 @@ import {
   type SessionRefreshObserver
 } from "./session-refresh-observer.js";
 
+function sendNotFound(response: ServerResponse): void {
+  if (response.headersSent || response.writableEnded) return;
+  response.statusCode = 404;
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  response.end(JSON.stringify({ error: "not_found" }));
+}
+
+function sendInternalError(response: ServerResponse): void {
+  if (response.headersSent || response.writableEnded) return;
+  response.statusCode = 500;
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  response.end(JSON.stringify({ error: "internal_error" }));
+}
+
+async function dispatch(
+  request: IncomingMessage,
+  response: ServerResponse,
+  origin: string,
+  handlers: ReturnType<typeof createOidcBffHandlers>
+): Promise<void> {
+  let url: URL;
+  try {
+    url = new URL(request.url ?? "/", origin);
+  } catch {
+    sendNotFound(response);
+    return;
+  }
+  if (url.origin !== origin) {
+    sendNotFound(response);
+    return;
+  }
+
+  if (request.method === "GET" && url.pathname === "/auth/login") {
+    await handlers.startLogin(request, response);
+    return;
+  }
+  if (request.method === "GET" && url.pathname === "/auth/callback") {
+    await handlers.handleCallback(request, response);
+    return;
+  }
+  if (request.method === "GET" && url.pathname === "/auth/session") {
+    await handlers.getSession(request, response);
+    return;
+  }
+  if (request.method === "POST" && url.pathname === "/auth/logout") {
+    await handlers.logout(request, response);
+    return;
+  }
+  sendNotFound(response);
+}
+
 /**
- * Assembles a private BFF server but does not listen on a network interface.
+ * Assembles a private OIDC BFF server but does not listen on a network interface.
  * The caller owns the server lifecycle, pool lifecycle, secrets and bind address.
  */
 export async function createSecurityBffServer(input: {
@@ -43,7 +93,10 @@ export async function createSecurityBffServer(input: {
     database: input.pool,
     sessions,
     loginTransactions,
-    now: input.now
+    ...(input.now === undefined ? {} : { now: input.now })
   });
-  return createBffHttpServer(handlers);
+  return createServer((request, response) => {
+    void dispatch(request, response, input.configuration.publicOrigin, handlers)
+      .catch(() => sendInternalError(response));
+  });
 }
