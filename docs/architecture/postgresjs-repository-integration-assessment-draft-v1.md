@@ -5,7 +5,7 @@
 > Read-only repository inspection and design assessment. No source code, dependencies, lockfiles, runtime configuration, or CI workflows were changed.
 
 - Document ID: `ARC-PGJS-REPO-ASSESS-001`
-- Version: 1.0
+- Version: 1.1
 - Status: `REPOSITORY INSPECTED — ADAPTER DESIGN REQUIRED`
 - Repository branch: `implementation/eng-002-audit-identity-capabilities`
 - Inspected branch HEAD: `e326f61ba41b86677bd5a64138958852df2ef53c`
@@ -23,7 +23,7 @@ The repository already has a suitable high-level cancellation boundary, but the 
 - `src/server.ts` currently constructs `new CoreEngine()` directly. It does not construct the PostgreSQL composition or install the host identity resolver.
 - `configureApiHostIdentityResolver` exists in `src/api/app.ts`, but no call from the server composition root was found in the inspected source.
 
-A Postgres.js integration is not a drop-in replacement for the existing query port: Postgres.js exposes a tagged-template client and a documented `sql.unsafe(query, args)` method rather than node-postgres's `pool.query(text, values)` method. A narrow, host-owned bridge can potentially preserve the existing `PostgresQueryable` contract while attaching the request signal to the Postgres.js query object. This bridge remains a proposal and requires exact type-level and behavioral tests.
+A Postgres.js integration is not a drop-in replacement for the existing query port: Postgres.js exposes a tagged-template client and a documented `sql.unsafe(query, args)` method rather than node-postgres's `pool.query(text, values)` method. A bridge cannot preserve the current `PostgresQueryable` method signature unchanged, because the request signal is not passed into `database.query`. The smallest candidate change is an optional third `signal?: AbortSignal` parameter on `PostgresQueryable.query`, forwarded by `PostgresHostPrincipalDirectory` and ignored by adapters that do not support cancellation. A Postgres.js implementation can then construct the parameterized query with `sql.unsafe(text, values)`, attach `.signal(signal)`, and await that same query. Alternatively, introduce a separate cancellation-aware identity-query port while leaving diagnostics queries unchanged. The choice requires explicit interface-impact review and tests; neither has been implemented.
 
 ## 2. Exact repository locations and inspected evidence
 
@@ -91,8 +91,8 @@ A separate design question is whether one shared Postgres.js client/pool can ser
 Before any implementation proposal can be considered complete:
 
 1. Confirm the exact Postgres.js v4.2.0 TypeScript declaration for `unsafe`, query `.signal()`, result shape, and Pool/client lifecycle.
-2. Define whether the bridge is generic for all `PostgresQueryable` consumers or split into a cancellation-aware identity lookup port plus a separate diagnostics query port. Prefer the smallest interface change that does not obscure cancellation semantics.
-3. Prove the signal reaches the exact query object and that the returned Promise is the original query's settlement.
+2. Decide whether to add an optional AbortSignal argument to `PostgresQueryable.query` or introduce a separate cancellation-aware identity-query port. The current method signature cannot carry the signal and must not be described as already cancellation-capable. Prefer the smallest interface change that makes signal flow explicit without changing diagnostics authorization semantics.
+3. Prove the signal flows from the HTTP request through HostPrincipalDirectory and the PostgreSQL query port to the exact Postgres.js query object, and that the returned Promise is the original query's settlement.
 4. Run queue-abort and pipeline-race tests for the adapter bridge, including prompt removal of queued work and no execution after abort.
 5. Verify the adapter's error mapping: caller abort remains cancellation; unknown mapping remains 403; operational database failure remains 503.
 6. Verify pool shutdown ordering and ownership in the real server lifecycle. CoreEngine stop must complete before pool close; do not redefine the ENG-002 drain deadline.
