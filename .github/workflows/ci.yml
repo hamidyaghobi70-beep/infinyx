@@ -292,10 +292,11 @@ jobs:
           run_candidate postgresjs "postgres@4.2.0" "postgres" "4.2.0"
           run_candidate postgrejs "postgrejs@3.17.1" "postgrejs" "3.17.1"
       - name: Upload Stage 0 candidate dependency evidence
-        if: always() && hashFiles('.stage0-candidates/**') != ''
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: postgres-cancellation-stage0
           path: .stage0-candidates/**
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
