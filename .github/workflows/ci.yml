@@ -300,3 +300,16 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Stage 1 — verify PostgreSQL 16 strict TLS fixture
+        shell: bash
+        run: bash test/postgres/tls-fixture.sh
+      - name: Upload Stage 1 TLS fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage1-tls
+          path: .stage1-tls-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
