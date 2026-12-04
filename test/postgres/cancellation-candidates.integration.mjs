@@ -70,7 +70,7 @@ async function waitForActive(pid, label, timeoutMs = 10000) {
     );
     const row = result.rows[0];
     lastState = row?.state ?? "no row";
-    lastQueryMatched = Boolean(row && /pg_sleep\\(30\\)/i.test(row.query));
+    lastQueryMatched = Boolean(row && /pg_sleep\(30\)/i.test(row.query));
     if (row?.state === "active" && lastQueryMatched && row.ssl === true) {
       return row;
     }
@@ -258,7 +258,7 @@ try {
 } catch (error) {
   const safeCode = error?.code ?? error?.cause?.code ?? error?.name ?? "Error";
   fs.appendFileSync(evidenceFile, "FAIL: Stage 2 stopped (" + safeCode + ")\n");
-  console.error("Stage 2 failed (" + safeCode + ")");
+  console.error("Stage 2 failed (" + safeCode + "): " + String(error?.message ?? "no diagnostic message").slice(0, 240));
   process.exitCode = 1;
 } finally {
   try { await observer.end(); } catch {}
