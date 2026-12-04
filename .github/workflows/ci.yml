@@ -364,3 +364,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 6 PostgreJS completion-boundary evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage6-postgrejs
+          path: .stage6-postgrejs-pipeline-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
