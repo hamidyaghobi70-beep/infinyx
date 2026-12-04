@@ -232,3 +232,70 @@ jobs:
         env:
           DATABASE_URL: postgresql://infinyx_test:infinyx_test@localhost:5432/infinyx_test
         run: node --test test/postgres/adapter-live.integration.mjs
+      - name: Stage 0 — install and lock candidate PostgreSQL drivers
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate_root="$GITHUB_WORKSPACE/.stage0-candidates"
+          mkdir -p "$candidate_root"
+          {
+            echo "### Stage 0 candidate driver probe"
+            echo "- Node.js: $(node --version)"
+            echo "- npm: $(npm --version)"
+            echo "- OS: $(uname -a)"
+            echo "- Existing application dependencies and PostgreSQL adapter setup are unchanged."
+          } | tee "$candidate_root/runtime.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          run_candidate() {
+            local label="$1"
+            local package_spec="$2"
+            local expected_name="$3"
+            local expected_version="$4"
+            local dir="$candidate_root/$label"
+            mkdir -p "$dir"
+            (
+              cd "$dir"
+              npm init --yes
+              npm install --ignore-scripts --save-exact "$package_spec"
+              node --input-type=module - "$expected_name" "$expected_version" <<'NODE'
+          import fs from 'node:fs';
+          const [name, expected] = process.argv.slice(2);
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const actual = pkg.dependencies?.[name];
+          if (actual !== expected) {
+            throw new Error(`Expected exact direct dependency ${name}@${expected}; found ${actual ?? 'missing'}`);
+          }
+          NODE
+              npm ls --all --json > npm-install-tree.json
+              rm -rf node_modules
+              npm ci --ignore-scripts
+              npm ls --all --json > npm-ci-tree.json
+              node --input-type=module - "$expected_name" "$expected_version" <<'NODE'
+          import fs from 'node:fs';
+          const [name, expected] = process.argv.slice(2);
+          const installed = JSON.parse(fs.readFileSync(`node_modules/${name}/package.json`, 'utf8'));
+          if (installed.version !== expected) {
+            throw new Error(`Expected installed ${name}@${expected}; found ${installed.version}`);
+          }
+          console.log(`Verified clean npm ci install: ${name}@${installed.version}`);
+          NODE
+              {
+                echo "### $label"
+                echo "- Package: $package_spec"
+                echo "- Direct dependency: $(node -p "require('./node_modules/$expected_name/package.json').version")"
+                echo "- Lockfile: generated and clean npm ci completed"
+                echo "- Dependency trees: npm-install-tree.json and npm-ci-tree.json"
+              } | tee -a "$GITHUB_STEP_SUMMARY"
+            )
+          }
+
+          run_candidate postgresjs "postgres@4.2.0" "postgres" "4.2.0"
+          run_candidate postgrejs "postgrejs@3.17.1" "postgrejs" "3.17.1"
+      - name: Upload Stage 0 candidate dependency evidence
+        if: always() && hashFiles('.stage0-candidates/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage0
+          path: .stage0-candidates/**
+          if-no-files-found: warn
+          retention-days: 30
