@@ -179,3 +179,6 @@ node test/postgres/cancellation-candidates.integration.mjs
 
 # Stage 4 runs against the same disposable PostgreSQL 16 strict-TLS fixture.
 node test/postgres/cancellation-stage4.integration.mjs
+
+# Stage 5 executes the authorized Postgres.js pipeline-cancellation race matrix.
+node test/postgres/pipeline-cancellation-race.integration.mjs
