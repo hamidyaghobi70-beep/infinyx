@@ -8,6 +8,8 @@ import {
   withTenantTransaction
 } from "../../src/persistence/tenant-transaction.js";
 import { createTestPrincipal } from "./test-principal.js";
+import { createSecurityAuditEvent, recordSecurityAuditEvent } from "../../src/security/security-audit.js";
+import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-audit-sink.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -35,6 +37,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query(
       "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships TO " + roleName
     );
+    await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     await adminPool.query(
       "INSERT INTO tenants (id, name) VALUES ($1, $2), ($3, $4)",
       [tenantA, "Tenant A", tenantB, "Tenant B"]
@@ -44,6 +47,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2, $2::uuid, 'viewer')`,
       [tenantA, userId]
+    );
+    const tenantBEvent = createSecurityAuditEvent({
+      type: "authorization.denied",
+      outcome: "denied",
+      correlationId: randomUUID(),
+      actorUserId: userId,
+      tenantId: tenantB,
+      reasonCode: "permission_missing"
+    });
+    await adminPool.query(
+      "INSERT INTO security_audit_events (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id, reason_code, occurred_at) VALUES ($1::uuid, $2, $3, $4::uuid, $5::uuid, $6, $7, $8)",
+      [tenantBEvent.eventId, tenantBEvent.type, tenantBEvent.outcome, tenantBEvent.correlationId, tenantBEvent.actorUserId, tenantBEvent.tenantId, tenantBEvent.reasonCode, tenantBEvent.occurredAt]
     );
 
     const appUrl = new URL(databaseUrl!);
@@ -96,6 +111,29 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       principal,
       tenantA,
       async (transaction) => {
+        const auditSink = new PostgresSecurityAuditSink(appPool);
+        const tenantEvent = await recordSecurityAuditEvent(auditSink, {
+          type: "authorization.denied",
+          outcome: "denied",
+          correlationId: randomUUID(),
+          actorUserId: userId,
+          tenantId: tenantA,
+          resourceType: "invoice",
+          resourceId: "invoice-1",
+          reasonCode: "permission_missing"
+        }, transaction);
+        const auditRows = await transaction.query<{ tenant_id: string; event_id: string }>(
+          "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events ORDER BY tenant_id"
+        );
+        expect(auditRows).toEqual([{ tenant_id: tenantA, event_id: tenantEvent.eventId }]);
+        await expect(recordSecurityAuditEvent(auditSink, {
+          type: "authorization.denied",
+          outcome: "denied",
+          correlationId: randomUUID(),
+          actorUserId: userId,
+          tenantId: tenantB,
+          reasonCode: "permission_missing"
+        }, transaction)).rejects.toThrow("Security audit persistence failed.");
         const visible = await transaction.query<{ id: string }>(
           "SELECT id FROM tenants ORDER BY id"
         );
