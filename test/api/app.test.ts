@@ -179,11 +179,11 @@ describe("HTTP foundation", () => {
     expect(response.body).toEqual({ error: "Forbidden" });
   });
 
-  it("denies host identity directory failures without external-subject fallback", async () => {
+  it("returns 503 for host identity directory failures without external-subject fallback", async () => {
     configuredVerifier();
     configureApiHostIdentityResolver(async () => { throw new Error("directory unavailable"); });
     const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
-    expect(response.status).toBe(403);
-    expect(response.body).toEqual({ error: "Forbidden" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "Host identity resolution is unavailable" });
   });
 });
