@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.23
+- Version: 1.24
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -1211,3 +1211,40 @@ Evidence:
 - Workflow source Blob at inspected branch snapshot: `98ba7e8fd53f5b5063154e63a7caf6fbad600809`.
 
 Status of PG-CAN-051..054 remains NOT RUN. The next step is not to change candidate versions or weaken registry/TLS policy; it is to obtain explicit authorization for the narrowly scoped test-only CI extension.
+
+
+### 6.13 Stage 2 — live query-cancellation integration evidence (version 1.24)
+
+**Execution status: PASS for the bounded Stage 2 checks below.** This is candidate-specific test evidence against the ephemeral PostgreSQL 16.16 TLS fixture; it is not driver selection, production approval, or full cancellation/TLS acceptance.
+
+- Workflow run: `47246775780` (Run #2310)
+- Exact tested commit: `0a48c262aca3cfb2838cdda7aad7bf32690e9b71`
+- PostgreSQL Identity Integration job: `144751936845` — SUCCESS
+- Overall CI run: SUCCESS; all five jobs completed successfully (PostgreSQL Identity Integration, Dependency Security Audit, Ubuntu, macOS, Windows).
+- Environment: Node.js `v22.23.5`; npm `10.9.9`; PostgreSQL `16.16`; ephemeral test-only candidate installs; strict-TLS fixture.
+- Stage 2 evidence artifact: `postgres-cancellation-stage2`, artifact ID `15794702609`, 802 bytes, SHA-256 `a4e74c4bf142fcf97f71e48ee89d3b5c79e67357154c8e899344dd446a756874`. Artifact is retained by GitHub Actions under the run's 30-day artifact policy.
+
+**Observed passing checks**
+- Independent observer connection established verified TLS.
+- Postgres.js `4.2.0`: reserved connections were distinct; an active query cancellation settled with SQLSTATE `57014`; the same reserved connection was reusable after settlement; cancellation of one of two concurrent reserved sessions did not cancel the other; both sessions were reusable; canceled explicit transaction was explicitly rolled back before reuse.
+- PostgreJS `3.17.1`: acquired connections were distinct; active cancellation settled with cause SQLSTATE `57014`; the same connection was reusable after settlement; cancellation remained isolated across two concurrently acquired sessions; both sessions were reusable; canceled explicit transaction was explicitly rolled back before reuse.
+- The script emitted a completion marker only after both candidate suites finished.
+
+**Scope and limitations — do not overstate this result**
+- This run demonstrates active cancellation and the listed connection/transaction behaviors for these exact package versions on this runner and PostgreSQL fixture.
+- The Stage 1 fixture separately verifies CA trust, DNS/IP SAN validation, and plaintext rejection for its PostgreSQL client checks. The Stage 2 run confirms TLS on the observer and primary candidate connections, but it does **not** directly instrument the separate CancelRequest sockets to prove their TLS handshake and certificate validation. Candidate cancellation-socket TLS remains NOT VALIDATED.
+- No explicit completion-race matrix, pool saturation/queued-abort matrix, broken-connection destroy path, or cross-platform PostgreSQL integration matrix was executed.
+- These tests use the candidate libraries in isolated test directories; neither package was added to the application manifest or root lockfile.
+- No production adapter, application source, runtime configuration, Resolver timeout, or driver selection was changed or authorized.
+- Passing candidate tests are comparative evidence only. They do not establish which driver should be selected, nor do they authorize production integration, merge, release, deployment, or route activation.
+
+**Evidence matrix update**
+- Active query cancellation and original-query settlement: PASS for both pinned candidates in this run.
+- SQLSTATE `57014` observed: PASS for both pinned candidates.
+- Same-connection reuse after settlement: PASS for both pinned candidates.
+- Concurrent cancellation isolation: PASS for both pinned candidates.
+- Explicit transaction rollback before reuse: PASS for both pinned candidates.
+- Candidate primary-connection TLS: PASS in the exercised configuration.
+- CancelRequest socket TLS and certificate verification: NOT VALIDATED.
+- Completion-race, queued-abort, broken-connection disposal, and full cross-platform PostgreSQL matrix: NOT RUN.
+- Driver selection / production readiness: NOT APPROVED.
