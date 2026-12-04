@@ -268,7 +268,7 @@ export class CoreEngine {
     }
   }
 
-  stop(): Promise<void> {
+  stop(options: { readonly deadlineAtMonotonic?: number } = {}): Promise<void> {
     const cleanupContext = this.cleanupContext.getStore();
     if (cleanupContext?.engine === this && cleanupContext.active) {
       return Promise.reject(new CoreError(
@@ -287,10 +287,30 @@ export class CoreEngine {
         ));
       }
       this.lifecycle = "stopping";
-      this.observationDeadlineAt = performance.now() + this.drainDeadlineMs;
+      const localDeadline = performance.now() + this.drainDeadlineMs;
+      const externalDeadline = options.deadlineAtMonotonic;
+      if (externalDeadline !== undefined && !Number.isFinite(externalDeadline)) {
+        return Promise.reject(new CoreError(
+          "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
+          "External shutdown deadline must be a finite monotonic timestamp."
+        ));
+      }
+      this.observationDeadlineAt = externalDeadline === undefined
+        ? localDeadline
+        : Math.min(localDeadline, externalDeadline);
     } else if (this.lifecycle === "stopping" && this.drainPending && !this.drainCompleted) {
       // A new bounded observation only. No shutdown initiation is repeated.
-      this.observationDeadlineAt = performance.now() + this.drainDeadlineMs;
+      const localDeadline = performance.now() + this.drainDeadlineMs;
+      const externalDeadline = options.deadlineAtMonotonic;
+      if (externalDeadline !== undefined && !Number.isFinite(externalDeadline)) {
+        return Promise.reject(new CoreError(
+          "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
+          "External shutdown deadline must be a finite monotonic timestamp."
+        ));
+      }
+      this.observationDeadlineAt = externalDeadline === undefined
+        ? localDeadline
+        : Math.min(localDeadline, externalDeadline);
     } else if (this.lifecycle !== "failed" && this.lifecycle !== "stopping") {
       return Promise.reject(new CoreError(
         "INVALID_LIFECYCLE_TRANSITION",
