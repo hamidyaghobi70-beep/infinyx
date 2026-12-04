@@ -157,5 +157,6 @@ The HTTP mapping approval recorded in section 5.3 is limited to that policy deci
 | Version | Status | Change |
 | --- | --- | --- |
 | 1.0-draft | DRAFT — NOT APPROVED | Initial decision contract proposal |
-| 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |\n| 1.2-draft | DRAFT — NOT APPROVED | Added operational defaults for timeout, retries, cancellation, correlation, logging, retention, and public errors |
+| 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |
+| 1.2-draft | DRAFT — NOT APPROVED | Added operational defaults for timeout, retries, cancellation, correlation, logging, retention, and public errors |
 | 1.3 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Founder approved Option B for Resolver HTTP mapping only; implementation and verification tracked separately |
