@@ -20,7 +20,8 @@ export interface PostgresQueryResult<Row extends Record<string, unknown>> {
 export interface PostgresQueryable {
   query<Row extends Record<string, unknown>>(
     text: string,
-    values?: unknown[]
+    values?: unknown[],
+    signal?: AbortSignal
   ): Promise<PostgresQueryResult<Row>>;
 }
 
@@ -66,7 +67,8 @@ export class PostgresHostPrincipalDirectory implements HostPrincipalDirectory {
             AND e.subject = $2
             AND p.status = 'active'
           LIMIT 2`,
-        [issuer, subject]
+        [issuer, subject],
+        signal
       );
       if (signal?.aborted) {
         throw signal.reason ?? new Error("Host identity lookup aborted");
@@ -76,9 +78,8 @@ export class PostgresHostPrincipalDirectory implements HostPrincipalDirectory {
       return isNonEmptyString(principalId) ? principalId : undefined;
     } catch (error) {
       // Operational database failures must reach the API boundary as 503,
-      // never become an apparent unmapped identity (403). This query interface
-      // does not expose driver-level cancellation; the signal only prevents
-      // starting work after cancellation and rejects a late result.
+      // never become an apparent unmapped identity (403). The query port
+      // receives the caller signal so its adapter can cancel active/queued work.
       if (signal?.aborted) {
         throw signal.reason ?? error;
       }
