@@ -1,0 +1,72 @@
+# Decision Brief — Cancellation While Waiting for a Pool Connection
+
+> **ARCHITECTURE DRAFT — NOT APPROVED**
+>
+> This brief requests a narrow Founder decision about pool-acquisition cancellation semantics. It does not select a driver or authorize production implementation.
+
+- Document ID: `DEC-PG-POOL-ABORT-001`
+- Version: 1.0
+- Status: `DECISION REQUIRED`
+- Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `RPT-PG-CANCEL-CANDIDATES-001`
+
+## 1. Why this decision is separate
+
+The current access contract requires caller cancellation to propagate through the Resolver and host-directory adapter. It also says work should stop where possible, and a late mapping must not be used after cancellation. It does not currently specify whether a request waiting in a database Pool's acquisition queue must be rejected immediately when its AbortSignal fires.
+
+The Stage 4 evidence distinguishes two properties:
+
+1. **Safety invariant:** after cancellation, queued SQL must never execute.
+2. **Responsiveness/resource invariant:** the waiting acquisition operation itself should settle promptly and release its queue slot/resources.
+
+Both candidates passed the tested safety invariant. For PostgreJS 3.17.1, the queued operation rejected only after pool capacity was released; its documented `Pool.acquire()` API does not expose a direct AbortSignal for acquisition-queue cancellation. Therefore the test does not prove prompt removal of the waiter.
+
+## 2. Decision options
+
+### Option A — Immediate acquisition cancellation is mandatory
+
+Policy:
+- An AbortSignal must promptly remove/reject a request waiting for a Pool connection.
+- The queued SQL must never execute after cancellation.
+- No undocumented driver internals or unsafe queue manipulation may be used to simulate this behavior.
+- A candidate without a supported, verified way to cancel acquisition is ineligible unless a separately reviewed adapter-level queue mechanism is designed and tested.
+
+Effect on current evidence:
+- Postgres.js 4.2.0: tested queue-abort behavior passed; exact prompt-settlement semantics should still be confirmed explicitly before claiming full compliance.
+- PostgreJS 3.17.1: does not currently demonstrate this requirement through its documented acquisition API; treat as not meeting the gate pending a supported solution.
+
+### Option B — No-execution safety is mandatory; prompt waiter settlement is desirable
+
+Policy:
+- Once cancellation is observed, queued SQL must never be submitted to PostgreSQL.
+- The acquisition/query promise must eventually reject or settle without executing stale work when capacity becomes available.
+- Prompt removal of the waiter is a preferred operational property, but not a hard selection gate for the initial adapter contract.
+- Any potentially long-lived waiter must be bounded by a separately approved service/request lifecycle policy; no numeric timeout may be invented here.
+
+Effect on current evidence:
+- Both candidates passed the tested no-execution safety condition.
+- PostgreJS's delayed rejection is recorded as an operational limitation and must be considered in load/resource review.
+- Neither candidate receives production approval from this option alone.
+
+## 3. Recommendation for consideration
+
+Prefer **Option A** if the service requires prompt resource reclamation on client disconnect or expects high pool contention. A disconnected request should not leave an unneeded acquisition waiter occupying queue capacity for an unbounded interval.
+
+Choose **Option B** only if the service explicitly accepts delayed waiter settlement and a separate, approved bound exists for how long acquisition may remain pending. The Resolver's numeric timeout budget is currently TBD, so Option B must not be interpreted as permission for unbounded waiting in production.
+
+The existing architecture does not yet contain a numeric pool-acquisition deadline or an explicit immediate-queue-cancellation requirement. This brief intentionally does not infer either one.
+
+## 4. Founder decision record
+
+Select one:
+
+- `OPTION A — IMMEDIATE ACQUISITION CANCELLATION REQUIRED`
+- `OPTION B — NO-EXECUTION SAFETY REQUIRED; PROMPT SETTLEMENT DESIRABLE`
+
+Decision status remains pending until the Founder explicitly selects A or B. This decision is limited to pool-acquisition cancellation semantics. It does not select a driver, approve implementation, set a timeout, approve production readiness, or authorize merge, release, deployment, or activation.
+
+## 5. Evidence references
+
+- Candidate comparison report: `docs/architecture/postgresql-cancellation-candidate-comparison-report-draft-v1.md`
+- Stage 4 test matrix and evidence: `docs/architecture/postgresql-query-cancellation-stage4-test-matrix-draft-v1.md`
+- Stage 4 CI Run #2326: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753
+- Exact tested candidates: `postgres@4.2.0`, `postgrejs@3.17.1`
