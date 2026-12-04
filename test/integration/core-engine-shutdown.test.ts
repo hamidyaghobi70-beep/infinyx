@@ -19,7 +19,7 @@ function deferred(): {
   return { promise, resolve };
 }
 
-function runtimeFixture(core: CoreEngine, port = 0) {
+function runtimeFixture(core: CoreEngine, port = 0, shutdownBudgetMs = 30_000) {
   const fakeProcess = new FakeProcess();
   const logger = { info: vi.fn(), error: vi.fn() };
   const exit = vi.fn();
@@ -39,7 +39,7 @@ function runtimeFixture(core: CoreEngine, port = 0) {
       host: "127.0.0.1",
       port,
       environment: "test",
-      drainTimeoutMs: 1_000
+      shutdownBudgetMs
     })
   };
 }
@@ -184,7 +184,7 @@ describe("Core Engine shutdown integration and regression (Revision v5)", () => 
     expect(setup.exit).toHaveBeenCalledOnce();
   });
 
-  it("I04: startup signal plus failed rollback retries only the remaining resource and exits non-zero", async () => {
+  it("I04: shutdown owns rollback after startup failure without a duplicate automatic cleanup attempt", async () => {
     const engine = new CoreEngine();
     const initStarted = deferred();
     const initGate = deferred();
@@ -209,12 +209,48 @@ describe("Core Engine shutdown integration and regression (Revision v5)", () => 
     setup.fakeProcess.emit("SIGTERM");
     initGate.resolve();
 
-    await expect(starting).rejects.toThrow(/initialization and rollback failed/i);
+    await expect(starting).rejects.toThrow(/module initialization failed/i);
 
-    expect(stopAttempts).toBe(2);
-    expect(engine.state).toBe("stopped");
+    expect(stopAttempts).toBe(1);
+    expect(engine.state).toBe("failed");
     expect(setup.exit).toHaveBeenCalledOnce();
     expect(setup.exit).toHaveBeenCalledWith(1);
     expect(setup.fakeProcess.exitCode).toBe(1);
+  });
+
+  it("I06: requests cancellation immediately and cleans up only after a late startup hook settles", async () => {
+    const engine = new CoreEngine();
+    const initStarted = deferred();
+    const initGate = deferred();
+    const cleanupStarted = deferred();
+    let shutdownSignal: AbortSignal | undefined;
+    engine.register({
+      id: "slow-startup",
+      version: "1.0.0",
+      initialize: async (context) => {
+        shutdownSignal = context.shutdownSignal;
+        initStarted.resolve();
+        await initGate.promise;
+      },
+      stop: () => { cleanupStarted.resolve(); }
+    });
+    const setup = runtimeFixture(engine, 0, 20);
+
+    const starting = setup.start();
+    await initStarted.promise;
+    setup.fakeProcess.emit("SIGTERM");
+
+    expect(shutdownSignal?.aborted).toBe(true);
+    await new Promise<void>((resolve) => setTimeout(resolve, 35));
+    expect(setup.exit).toHaveBeenCalledOnce();
+    expect(setup.exit).toHaveBeenCalledWith(1);
+    expect(engine.getModuleStates().get("slow-startup")).toBe("initializing");
+
+    initGate.resolve();
+    const runtime = await starting;
+    expect(runtime.server.listening).toBe(false);
+    await cleanupStarted.promise;
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
   });
 });

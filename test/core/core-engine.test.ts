@@ -69,6 +69,74 @@ describe("CoreEngine", () => {
     ]);
   });
 
+  it("does not start later modules after shutdown interrupts initialization", async () => {
+    const engine = new CoreEngine();
+    let releaseInitialize!: () => void;
+    let initializeObserved!: () => void;
+    const initializeGate = new Promise<void>((resolve) => { releaseInitialize = resolve; });
+    const initialized = new Promise<void>((resolve) => { initializeObserved = resolve; });
+    const laterInitialize = vi.fn();
+    engine.register({
+      id: "first",
+      version: "1.0.0",
+      initialize: async () => {
+        initializeObserved();
+        await initializeGate;
+      },
+      stop: vi.fn()
+    });
+    engine.register({
+      id: "second",
+      version: "1.0.0",
+      initialize: laterInitialize
+    });
+
+    const initializing = engine.initialize();
+    await initialized;
+    engine.requestShutdown("test_shutdown");
+    releaseInitialize();
+    await initializing;
+
+    expect(engine.state).toBe("unresolved");
+    expect(laterInitialize).not.toHaveBeenCalled();
+    await engine.stop();
+    expect(engine.state).toBe("stopped");
+  });
+
+  it("does not mark a late successful start as running after shutdown is requested", async () => {
+    const engine = new CoreEngine();
+    let releaseStart!: () => void;
+    let startObserved!: () => void;
+    const startGate = new Promise<void>((resolve) => { releaseStart = resolve; });
+    const started = new Promise<void>((resolve) => { startObserved = resolve; });
+    const stop = vi.fn();
+    engine.register({
+      id: "worker",
+      version: "1.0.0",
+      start: async (context) => {
+        startObserved();
+        await startGate;
+        expect(context.shutdownSignal?.aborted).toBe(true);
+      },
+      stop
+    });
+
+    await engine.initialize();
+    const starting = engine.start();
+    await started;
+    engine.requestShutdown("test_shutdown");
+    releaseStart();
+    await starting;
+
+    expect(engine.state).toBe("unresolved");
+    expect(engine.getModuleStates().get("worker")).toBe("stopping");
+    expect(stop).not.toHaveBeenCalled();
+
+    await engine.stop();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(engine.state).toBe("stopped");
+  });
+
   it("rolls back initialized modules when a module fails to start", async () => {
     const engine = new CoreEngine();
     const stopped: string[] = [];

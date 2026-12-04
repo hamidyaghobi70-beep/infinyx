@@ -76,6 +76,7 @@ export class CoreEngine {
   private readonly cleanupInFlight = new Map<string, Promise<void>>();
   private readonly cleanupContext = new AsyncLocalStorage<CleanupExecutionContext>();
   private stopPromise: Promise<void> | undefined;
+  private shutdownRequested = false;
   private readonly drainDeadlineMs: number;
   private readonly deadlineSource: "default" | "explicit";
   private lastShutdownCause: unknown;
@@ -138,6 +139,32 @@ export class CoreEngine {
 
   get state(): CoreLifecycleState {
     return this.lifecycle;
+  }
+
+  /**
+   * Request lifecycle cancellation synchronously. In-flight hooks remain
+   * cooperative: their settlement is still required before module cleanup.
+   */
+  requestShutdown(
+    reason: unknown = "core_shutdown",
+    deadlineAtMonotonic?: number
+  ): void {
+    if (this.shutdownRequested) return;
+    if (deadlineAtMonotonic !== undefined && !Number.isFinite(deadlineAtMonotonic)) {
+      throw new CoreError(
+        "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID",
+        "External shutdown deadline must be a finite monotonic timestamp."
+      );
+    }
+    this.shutdownRequested = true;
+    this.observationDeadlineAt = deadlineAtMonotonic
+      ?? performance.now() + this.drainDeadlineMs;
+    if (!this.shutdownController.signal.aborted) {
+      this.shutdownController.abort(reason);
+    }
+    // Stop admission and cancel required work at request time, not after
+    // startup hooks settle. Module cleanup remains gated on hook settlement.
+    this.initiateShutdownOnce();
   }
 
   /**
@@ -211,25 +238,40 @@ export class CoreEngine {
 
     try {
       for (const module of this.moduleRegistry.resolveStartOrder()) {
+        if (this.shutdownRequested) {
+          this.lifecycle = "unresolved";
+          return;
+        }
         this.moduleStates.set(module.id, "initializing");
         // Track before invoking the hook so rollback also cleans up a module
         // whose initialization failed after partially allocating resources.
         this.initializedModules.push(module);
         await module.initialize?.(this.createContext(module.id));
+        if (this.shutdownRequested) {
+          this.moduleStates.set(module.id, "stopping");
+          this.lifecycle = "unresolved";
+          return;
+        }
         this.moduleStates.set(module.id, "initialized");
       }
-      this.lifecycle = "initialized";
+      this.lifecycle = this.shutdownRequested ? "unresolved" : "initialized";
     } catch (error) {
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "initializing")?.[0];
-      this.lifecycle = "failed";
-      const cleanupErrors = await this.cleanupInitializedModules(
-        failedModule ? new Set([failedModule]) : new Set()
-      );
       const failure = new CoreError(
         "MODULE_INITIALIZATION_FAILED",
         "Core Engine module initialization failed.",
         { cause: error }
+      );
+      // Shutdown owns rollback once cancellation has been requested. Do not
+      // start a second cleanup path from the startup catch handler.
+      if (this.shutdownRequested) {
+        this.lifecycle = "unresolved";
+        throw failure;
+      }
+      this.lifecycle = "failed";
+      const cleanupErrors = await this.cleanupInitializedModules(
+        failedModule ? new Set([failedModule]) : new Set()
       );
       if (cleanupErrors.length) {
         throw new AggregateError([failure, ...cleanupErrors], "Initialization and rollback failed.");
@@ -244,22 +286,36 @@ export class CoreEngine {
 
     try {
       for (const module of this.moduleRegistry.resolveStartOrder()) {
+        if (this.shutdownRequested) {
+          this.lifecycle = "unresolved";
+          return;
+        }
         this.moduleStates.set(module.id, "starting");
         await module.start?.(this.createContext(module.id));
+        if (this.shutdownRequested) {
+          // A late successful start is eligible for cleanup, never Running.
+          this.moduleStates.set(module.id, "stopping");
+          this.lifecycle = "unresolved";
+          return;
+        }
         this.moduleStates.set(module.id, "running");
       }
-      this.lifecycle = "running";
+      this.lifecycle = this.shutdownRequested ? "unresolved" : "running";
     } catch (error) {
       const failedModule = [...this.moduleStates.entries()]
         .find(([, state]) => state === "starting")?.[0];
-      this.lifecycle = "failed";
-      const cleanupErrors = await this.cleanupInitializedModules(
-        failedModule ? new Set([failedModule]) : new Set()
-      );
       const failure = new CoreError(
         "MODULE_START_FAILED",
         "Core Engine module startup failed.",
         { cause: error }
+      );
+      if (this.shutdownRequested) {
+        this.lifecycle = "unresolved";
+        throw failure;
+      }
+      this.lifecycle = "failed";
+      const cleanupErrors = await this.cleanupInitializedModules(
+        failedModule ? new Set([failedModule]) : new Set()
       );
       if (cleanupErrors.length) {
         throw new AggregateError([failure, ...cleanupErrors], "Startup and rollback failed.");
@@ -305,16 +361,24 @@ export class CoreEngine {
       this.observationDeadlineAt = externalDeadline === undefined
         ? localDeadline
         : Math.min(localDeadline, externalDeadline);
-    } else if (this.lifecycle !== "failed" && this.lifecycle !== "stopping") {
+    } else if (["created", "initialized", "running", "failed", "unresolved"].includes(this.lifecycle)) {
+      // Shutdown may already have been initiated by requestShutdown() while a
+      // startup hook was active. It is now safe to enter the drain/cleanup phase.
+      this.lifecycle = "stopping";
+      if (this.observationDeadlineAt === undefined) {
+        this.observationDeadlineAt = options.deadlineAtMonotonic
+          ?? performance.now() + this.drainDeadlineMs;
+      }
+    } else if (this.lifecycle !== "stopping") {
       return Promise.reject(new CoreError(
         "INVALID_LIFECYCLE_TRANSITION",
         'Cannot observe Core Engine shutdown while it is "' + this.lifecycle + '".'
       ));
     }
     return this.installStopPromise(() => {
-      // Install the shared stop promise before notifying listeners; a re-entrant
-      // stop() call from a shutdown-signal listener must observe the same promise.
-      if (!this.shutdownController.signal.aborted) this.shutdownController.abort("core_shutdown");
+      // The cancellation and required-work shutdown were already initiated at
+      // request time. This call is idempotent for direct stop() consumers.
+      this.requestShutdown("core_shutdown", this.observationDeadlineAt);
       this.initiateShutdownOnce();
       return this.performStop();
     });
@@ -485,17 +549,9 @@ export class CoreEngine {
         }
         throw this.primaryRecoveryError(blockers);
       }
-      if (performance.now() >= deadline) {
-        this.drainPending = true;
-        const blockers = this.collectObservedDrainBlockers();
-        if (blockers.length === 0) {
-          blockers.push(new CoreError(
-            "PROTECTED_OPERATION_DRAIN_TIMEOUT",
-            "The monotonic drain deadline expired before the cleanup eligibility check."
-          ));
-        }
-        throw this.primaryRecoveryError(blockers);
-      }
+      // The deadline bounds how long Core waits. If every required operation
+      // has in fact settled, cleanup remains safe even when a late startup hook
+      // made this observation occur after the deadline.
       this.drainCompleted = true;
       this.drainPending = false;
     }

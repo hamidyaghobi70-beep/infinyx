@@ -13,7 +13,7 @@ export interface ServerRuntimeOptions {
   readonly host: string;
   readonly port: number;
   readonly environment: string;
-  /** One monotonic budget shared by HTTP drain and Core drain. Defaults to 30 seconds. */
+  /** One monotonic budget shared by startup-hook settlement, HTTP drain, and Core drain. Defaults to 30 seconds. */
   readonly shutdownBudgetMs?: number;
 }
 
@@ -32,6 +32,7 @@ export interface ServerRuntime {
 class ShutdownController {
   private server: Server | undefined;
   private startupPromise: Promise<void> | undefined;
+  private startupSettled = false;
   private shutdownPromise: Promise<void> | undefined;
   private exitPromise: Promise<void> | undefined;
   private shutdownRequested = false;
@@ -59,6 +60,10 @@ class ShutdownController {
 
   attachStartup(startupPromise: Promise<void>): void {
     this.startupPromise = startupPromise;
+    void startupPromise.then(
+      () => { this.startupSettled = true; },
+      () => { this.startupSettled = true; }
+    );
   }
 
   isShutdownRequested(): boolean {
@@ -72,6 +77,9 @@ class ShutdownController {
   shutdown(reason = "manual", fatal = false, error?: unknown): Promise<void> {
     this.shutdownRequested = true;
     this.shutdownDeadlineAt ??= performance.now() + (this.options.shutdownBudgetMs ?? 30_000);
+    // Cancellation is requested immediately; the Core Engine waits for the
+    // in-flight lifecycle hook to settle before any module cleanup can begin.
+    this.options.core.requestShutdown?.(reason, this.shutdownDeadlineAt);
     if (fatal) {
       this.finalExitCode = 1;
       this.options.logger.error(
@@ -87,9 +95,43 @@ class ShutdownController {
   }
 
   private async performShutdown(): Promise<void> {
-    // A signal during initialize/start must wait for the startup hook to settle.
-    // This prevents CoreEngine.stop() from racing an in-flight lifecycle hook.
-    if (this.startupPromise) {
+    // Startup-hook settlement is part of the same absolute shutdown budget.
+    // If the hook outlives it, report unresolved and arrange safe cleanup only
+    // after that hook eventually settles; never race cleanup against the hook.
+    if (this.startupPromise && !this.startupSettled) {
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      const startupOutcome = await Promise.race([
+        this.startupPromise.then(
+          () => "settled" as const,
+          (error: unknown) => {
+            this.finalExitCode = 1;
+            this.options.logger.error({ err: error }, "Application startup failed during shutdown");
+            return "settled" as const;
+          }
+        ),
+        new Promise<"timeout">((resolve) => {
+          timeoutHandle = setTimeout(
+            () => resolve("timeout"),
+            this.remainingShutdownBudgetMs()
+          );
+        })
+      ]);
+      if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+
+      if (startupOutcome === "timeout") {
+        this.finalExitCode = 1;
+        this.options.logger.error(
+          { deadlineAtMonotonic: this.shutdownDeadlineAt },
+          "Startup hook remained unresolved at the shutdown deadline"
+        );
+        void this.startupPromise.then(
+          () => this.stopCoreAfterStartup(),
+          () => this.stopCoreAfterStartup()
+        );
+        await this.exitOnce();
+        return;
+      }
+    } else if (this.startupPromise) {
       try {
         await this.startupPromise;
       } catch (error) {
@@ -115,6 +157,17 @@ class ShutdownController {
     }
 
     await this.exitOnce();
+  }
+
+  private async stopCoreAfterStartup(): Promise<void> {
+    try {
+      // The original absolute deadline is preserved. Core may clean up after
+      // it only when its required-operation drain has actually settled.
+      await this.options.core.stop({ deadlineAtMonotonic: this.shutdownDeadlineAt! });
+    } catch (error) {
+      this.finalExitCode = 1;
+      this.options.logger.error({ err: error }, "Late Core Engine cleanup failed");
+    }
   }
 
   private remainingShutdownBudgetMs(): number {
