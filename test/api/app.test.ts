@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import {
@@ -159,6 +160,69 @@ describe("HTTP foundation", () => {
     const response = await request(app).get("/api/identity").set("Authorization", "Bearer test");
     expect(response.status).toBe(200);
     expect(resolver).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborts the resolver signal when a real HTTP client disconnects", async () => {
+    configuredVerifier();
+
+    let resolverStarted!: () => void;
+    const started = new Promise<void>((resolve) => { resolverStarted = resolve; });
+    let signalAborted!: Promise<void>;
+    let releaseResolver!: (principal: HostPrincipal) => void;
+
+    configureApiHostIdentityResolver(async (_principal, signal) => {
+      if (!signal) throw new Error("Expected caller AbortSignal");
+      signalAborted = new Promise<void>((resolve) => {
+        if (signal.aborted) {
+          resolve();
+          return;
+        }
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+      resolverStarted();
+      return new Promise<HostPrincipal>((resolve) => { releaseResolver = resolve; });
+    });
+
+    const server = createServer(app);
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      server.close();
+      throw new Error("Expected an ephemeral TCP server address");
+    }
+
+    try {
+      const controller = new AbortController();
+      const pendingResponse = fetch(`http://127.0.0.1:${address.port}/api/identity`, {
+        headers: { Authorization: "Bearer test" },
+        signal: controller.signal
+      }).catch((error: unknown) => error);
+
+      await started;
+      controller.abort();
+      const clientError = await pendingResponse;
+      expect(clientError).toHaveProperty("name", "AbortError");
+
+      await signalAborted;
+      expect(signalAborted).toBeDefined();
+    } finally {
+      releaseResolver?.({
+        principalId: "principal-internal-123",
+        issuer: "https://identity.example.test/realms/infinyx",
+        subject: "subject-123"
+      });
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
   });
 
   it("rejects a host mapping that does not match the verified issuer and subject", async () => {
