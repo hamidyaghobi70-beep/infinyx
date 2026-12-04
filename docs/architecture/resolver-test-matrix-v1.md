@@ -1,7 +1,7 @@
 # INFINYX — Resolver Test Matrix v1
 
 **Document ID:** TST-RESOLVER-001  
-**Version:** 1.2  
+**Version:** 1.3  
 **Status:** FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE  
 **Related contract:** [ARC-ACCESS-001 v1.4](access-decision-contract-v1.md)  
 **Implementation status:** RES-010 implementation/test present; full matrix not implemented  
@@ -44,12 +44,12 @@ Never use real credentials, a live identity provider, or a production host direc
 | RES-009 | Resolver returns whitespace-padded principal ID | 403 | Called once; reject mapping | EXISTING TEST |
 | RES-010 | Resolver throws an operational error | 503 | Called once; generic public error; no external-subject fallback | FOUNDER-APPROVED; present in code/tests; covered by successful CI run 47234511852 |
 | RES-011 | Resolver exceeds configured finite timeout | 503 | Called once; classify as unavailable; timeout propagation required | GAP — numeric budget is TBD; no timeout implementation/test |
-| RES-012 | Request is cancelled while Resolver is pending | No authorization success; request ends through cancellation semantics | Cancellation propagated; no late success used | GAP — no signal propagation implementation/test |
+| RES-012 | Request is cancelled while Resolver is pending | No authorization success; request ends through cancellation semantics | HTTP lifecycle aborts signal; Resolver and directory adapter receive it; late result is rejected | PARTIAL — signal propagation and pending-operation adapter tests added; real client-disconnect and concrete driver cancellation remain unverified |
 | RES-013 | Resolver returns malformed/ambiguous result shape | 503 | Fail closed as unavailable | GAP — typed result contract absent |
 | RES-014 | Resolver reports explicit `not_configured` result | 503 | Distinct from `unmapped` | GAP — current interface uses missing configuration check |
 | RES-015 | Resolver reports explicit `unavailable` result | 503 | Must not become 403 | GAP — current interface uses thrown errors |
 | RES-016 | Resolver reports explicit `unmapped` result | 403 | No mapping creation or fallback | GAP — current interface represents no mapping as undefined |
-| RES-017 | Resolver receives caller context | N/A | Only verified issuer, verified subject, and correlation ID; no raw token/header | GAP |
+| RES-017 | Resolver receives caller context | N/A | Verified issuer/subject plus AbortSignal; no raw token/header | PARTIAL — AbortSignal path implemented; correlation ID is not yet included in Resolver context |
 | RES-018 | Resolver logs and error response inspected | Generic public error | No token, raw identity claims, or internal principal reference in logs/response | GAP |
 | RES-019 | Repeated Resolver failure | 503 per request | Zero automatic retries under proposed default | GAP — retry behavior requires explicit verification |
 | RES-020 | Timeout configuration is absent or invalid | Fail closed; do not make an unbounded Resolver call | Startup/config validation rejects invalid setting | GAP — numeric budget and configuration contract are TBD |
@@ -67,7 +67,7 @@ The implementation and corresponding test for a thrown Resolver error return/ass
 
 The current Resolver interface still represents success as a principal, no mapping as undefined, and operational failure as a thrown error. The four-outcome typed result model remains conceptual and is not an implemented code interface.
 
-Timeout enforcement, cancellation propagation, malformed typed-result handling, and explicit typed `not_configured` / `unavailable` outcomes remain gaps. Timeout Budget is explicitly **TBD** because no service latency budget or numeric duration has been supplied. Do not invent a timeout value or infer these capabilities from the approved status mapping.
+Timeout enforcement, concrete database/client cancellation, malformed typed-result handling, and explicit typed `not_configured` / `unavailable` outcomes remain gaps. API request lifecycle to Resolver/host-directory AbortSignal propagation is implemented and covered by adapter and API-boundary tests, but no concrete host directory/driver is wired to prove cancellation at the final dependency. Timeout Budget is explicitly **TBD** because no service latency budget or numeric duration has been supplied. Do not invent a timeout value or infer these capabilities from the approved status mapping.
 
 ## 5. Acceptance criteria for a future implementation
 
@@ -94,4 +94,5 @@ This matrix is a design and verification-tracking artifact. It does not authoriz
 | --- | --- | --- |
 | 1.0-draft | DRAFT — NOT APPROVED | Initial Resolver test matrix with current-coverage labels and explicit contract gaps |
 | 1.1 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE | Recorded Option B decision and updated RES-010 expected behavior; timeout and typed-result gaps remain |
-| 1.2 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE | Recorded exact successful CI evidence for RES-010 code snapshot; timeout budget TBD; cancellation propagation remains a separate gap |
+| 1.2 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE | Recorded exact successful CI evidence for RES-010 code snapshot; timeout budget TBD |
+| 1.3 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE | Added AbortSignal propagation through HTTP lifecycle, Resolver, and directory adapter; concrete driver cancellation and end-to-end disconnect verification remain gaps |
