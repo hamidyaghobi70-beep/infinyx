@@ -44,9 +44,9 @@ Each persisted record contains only the minimum fields needed to reconstruct the
 - `operationId` and `operationDefinitionId`: correlation and registered-definition identifiers;
 - `occurredAt`: event time in UTC;
 - `recordedAt`: store-assigned UTC timestamp;
-- `payload`: strictly allowlisted, bounded, JSON-serializable metadata.
+- `payload`: bounded, JSON-serializable metadata. **Current implementation accepts no optional payload keys** until a per-event allowlist and data classification are explicitly reviewed; the event envelope remains the only accepted record content.
 
-Do not persist credentials, tokens, cookies, secrets, raw request bodies, arbitrary handler inputs/outputs, or unbounded exception objects. Error data must be normalized to approved code/category and a bounded safe message. Data classification and any additional fields require review.
+Do not persist credentials, tokens, cookies, secrets, raw request bodies, arbitrary handler inputs/outputs, or unbounded exception objects. The current allowlist is intentionally empty: no payload key, including actor identifiers, action names, result messages, or error messages, is accepted. A future non-empty per-event allowlist requires explicit data classification and review before implementation.
 
 ### 2.3 SQLite table (proposed)
 
@@ -90,7 +90,7 @@ Audit writes for security-relevant lifecycle transitions must be awaited directl
 - **Post-side-effect audit failure:** a handler may already have performed an external side effect before outcome persistence fails. Return a distinct `AUDIT_PERSISTENCE_UNRESOLVED` result/error carrying the existing `operationId`; do not automatically rerun the handler. Reconciliation must determine whether the outcome event committed before any retry is considered.
 - **Fail-closed behavior:** while Audit storage is unavailable, reject admission of new protected operations. Existing in-flight operations must retain their operation IDs and expose unresolved audit state; do not claim that a failed outcome write undid their side effects.
 
-The exact public error-code mapping and caller-facing result shape must be aligned with the existing Core error precedence contract before implementation.
+The exact public error-code mapping and caller-facing result shape must be aligned with the existing Core error precedence contract before any Runtime integration. Runtime integration remains separately unauthorized.
 
 ## 5. Ordering and concurrency
 
@@ -165,7 +165,7 @@ Tests A06, A07, A15, and A16 require deliberate fault-injection/operational fixt
 
 1. Review and approve this contract and the operator profile.
 2. Finalize error/result semantics and event field allowlist.
-3. Implement the Audit port and dedicated SQLite schema/writer in isolation.
+3. [IMPLEMENTED ON THE REMEDIATION BRANCH] Implement the Audit port and dedicated SQLite schema/writer in isolation; current evidence and remaining gaps are tracked in the release readiness gate.
 4. Add deterministic unit, integration, restart, concurrency, and fault-injection tests.
 5. Wire the port into Core composition only under a separately explicit implementation authorization.
 6. Run CI on the exact candidate SHA and obtain independent audit of that SHA.
