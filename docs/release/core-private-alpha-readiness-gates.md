@@ -90,7 +90,7 @@ Verify that:
 - only work still unsettled at the shared drain deadline produces `POLICY_EVALUATION_DRAIN_TIMEOUT`;
 - the original rejection is preserved as `cause`;
 - all concurrently observed blockers remain in immutable sanitized details;
-- regression tests cover every precedence pair and exact public spelling.
+- the current test injects all four blockers together and verifies the complete sorted order, immutable sanitized details, and cause-free public detail shape; explicit pairwise test cases have not been independently verified and remain a test-coverage follow-up.
 
 ## 7. Build, package and CI evidence
 
