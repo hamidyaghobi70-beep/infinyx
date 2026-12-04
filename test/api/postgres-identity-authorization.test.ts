@@ -44,6 +44,26 @@ describe("PostgreSQL host principal directory", () => {
     expect(query.mock.calls[0]?.[0]).toContain("e.subject = $2");
   });
 
+  it("forwards the exact caller AbortSignal to the query port", async () => {
+    const controller = new AbortController();
+    const query = vi.fn(async (
+      _text: string,
+      _values?: unknown[],
+      _signal?: AbortSignal
+    ) => ({ rows: [{ principal_id: principalId }] }));
+    const directory = new PostgresHostPrincipalDirectory({
+      query: query as unknown as PostgresQueryable["query"]
+    });
+
+    await expect(directory.resolvePrincipalId(
+      "issuer",
+      "subject",
+      controller.signal
+    )).resolves.toBe(principalId);
+    expect(query).toHaveBeenCalledOnce();
+    expect(query.mock.calls[0]?.[2]).toBe(controller.signal);
+  });
+
   it("denies unknown, disabled, or ambiguous identity rows", async () => {
     for (const rows of [[], [{ principal_id: principalId }, { principal_id: principalId }]]) {
       await expect(new PostgresHostPrincipalDirectory(databaseReturning(rows))
