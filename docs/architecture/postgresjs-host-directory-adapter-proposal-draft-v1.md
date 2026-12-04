@@ -5,8 +5,8 @@
 > Design proposal only. This document does not select Postgres.js as the production driver and does not authorize implementation, dependency changes, runtime wiring, CI changes, merge, release, deployment, or activation.
 
 - Document ID: `ARC-PGJS-ADAPTER-001`
-- Version: 1.3
-- Status: `BLOCKED — STAGE 5 COMPLETION-BOUNDARY CROSS-QUERY CANCELLATION FAILURE — ARCHITECTURE DRAFT — NOT APPROVED`
+- Version: 1.4
+- Status: `RESERVED-LEASE TOPOLOGY PASSED BOUNDED STAGES 7–10; SHARED-POOL PIPELINE TOPOLOGY BLOCKED; PRODUCTION ADAPTER UNIMPLEMENTED — NOT APPROVED`
 - Candidate: `postgres@4.2.0`
 - Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `DEC-PG-POOL-ABORT-001`; `RPT-PG-CANCEL-CANDIDATES-001`; `TST-PGJS-PIPELINE-RACE-001`
 
@@ -14,7 +14,7 @@
 
 Define a narrow candidate adapter shape for the existing host-principal directory boundary, using the exact Postgres.js 4.2.0 candidate already exercised in the isolated CI fixture.
 
-The Founder-approved Option A policy requires an AbortSignal to promptly withdraw/reject a request waiting for a Pool connection. The Stage 4 and Stage 5 P1 queued-abort tests for Postgres.js 4.2.0 observed rejection with SQLSTATE `57014` before releasing Pool capacity. However, Stage 5 PIPE-RACE-003 then detected cross-query cancellation at the completion boundary under both `max_pipeline:1` and `max_pipeline:4`. This proposal is therefore BLOCKED; the positive queue-abort result does not compensate for the query-isolation failure.
+The Founder-approved Option A policy requires an AbortSignal to promptly withdraw/reject a request waiting for Pool capacity. Stage 5 PIPE-RACE-003 proves that the shared Pool-query/pipeline topology is unsafe: an unrelated B query was canceled at the A/B completion boundary under both `max_pipeline:1` and `max_pipeline:4`. Stages 7–10 then tested a distinct topology: one documented reserved lease per request, with the caller signal applied both to `reserve()` and to the lease query. That bounded test-only topology passed queued acquisition cancellation, cross-lease isolation, stress, and request-lifecycle checks. This proposal is updated to describe that reserved-lease topology as a candidate for further adapter proof. It remains an unapproved design; no production adapter, dependency selection, or runtime wiring exists.
 
 All production changes remain separately gated.
 
@@ -26,7 +26,9 @@ Conceptual responsibilities:
 
 - Accept only the verified issuer/subject pair and the request AbortSignal from the Resolver boundary.
 - Construct a parameterized lookup query; never interpolate identity values into SQL text.
-- Submit the operation through the driver's Pool-aware query API with the caller's AbortSignal attached to that query.
+- Acquire one dedicated lease for the lifetime of this identity request using the documented `sql.reserve().signal(signal)` path.
+- Execute the single parameterized identity lookup on that lease and attach the same caller AbortSignal to the query through `.signal(signal)`.
+- Await the original query's terminal outcome, then release the lease exactly once in a `finally` path; do not share the lease with another request.
 - Return only the stable opaque internal principal reference required by the Resolver.
 - Do not expose the driver, SQL rows, connection objects, backend PID, cancellation secrets, or raw database errors to the Resolver.
 - Re-check cancellation before returning a resolved mapping; a late result must not be used after caller cancellation.
@@ -45,9 +47,15 @@ The current repository adapter/port must be inspected at the implementation-plan
 
 ### 3.2 Candidate mechanism
 
-Prefer the documented per-query AbortSignal path on the Postgres.js query object (the exact candidate test uses the query's `.signal(signal)` API). Let the driver own acquisition, queue withdrawal, active-query cancellation, and its connection lifecycle. Avoid building a second application-level acquisition queue around the driver's Pool unless a separately reviewed design proves it necessary.
+For cancellation-sensitive identity lookups, use one documented reserved lease per request:
 
-The Stage 4 harness used a reserved connection to saturate the Pool and observed the queued Postgres.js query reject before that reservation was released. Preserve that assertion as a regression test against the exact pinned version.
+1. `const lease = await sql.reserve().signal(signal)` — the caller signal applies while waiting for Pool capacity.
+2. Execute the one identity lookup on that lease and attach the same signal to the query: `await lease.unsafe(sqlText, values).signal(signal)`.
+3. Await the original query's terminal outcome before releasing the lease.
+4. Release exactly once in `finally`; never hand a lease to another request while the original query/cancellation lifecycle is unsettled.
+5. Do not issue concurrent cancellation-sensitive requests on the same reserved lease.
+
+This is not a second application-level acquisition queue and uses documented driver APIs. The isolated test harness passed the acquisition and lifecycle cases in Stages 7–10. This evidence is limited to `postgres@4.2.0` and the recorded PostgreSQL 16 strict-TLS fixture; it is not a production adapter implementation.
 
 ### 3.3 Pipelining constraint
 
@@ -57,11 +65,13 @@ The documentation also defines a query as waiting for a Pool connection when all
 
 Therefore:
 
-- Do not assume independent calls are isolated merely because they carry different AbortSignals.
-- Do not treat the Stage 4 saturated-Pool queue test as proof of pipeline-race isolation.
-- Before implementation, establish the exact Postgres.js 4.2.0 scheduling behavior for concurrent identity lookups and determine whether any two cancellation-sensitive lookups can be pipelined on one backend.
-- The proof-of-concept must deliberately block one backend query, queue a second query behind it on the same backend, abort the first at controlled points, and prove that the second query's result is never misattributed, spuriously canceled, or left unsettled. It must also repeat with different Pool connections and concurrent callers.
-- If safe isolation requires a documented Pool option or a dedicated Pool configuration, validate the exact option against the v4.2.0 tagged source/types and measure the resulting capacity impact. Do not invent a setting or mutate driver internals.
+- Do not use shared Pool-query/pipeline execution for cancellation-sensitive identity lookups on the current evidence. PIPE-RACE-003 failed even with `max_pipeline:1`.
+- Keep one reserved lease per active identity request so concurrent requests use distinct backend sessions; do not share a lease across requests.
+- Preserve the exact signal on both reservation acquisition and the lease query.
+- The bounded Stage 8–10 tests must remain regression tests: A cancellation must not affect B on another lease; queued reservation abort must not execute SQL later; every acquired lease must be released exactly once.
+- A production adapter proof must repeat the completion-boundary tests through the actual HostPrincipalDirectory and composition path, not only the isolated harness.
+- Measure the capacity effect of one reserved connection per active lookup, including Pool saturation, queue fairness, latency, and shutdown. No production Pool size or concurrency limit is selected here.
+- Do not invent settings, mutate driver internals, or bypass documented APIs.
 
 ### 3.4 Supported cancellation surface — evidence and qualification
 
@@ -75,18 +85,20 @@ References:
 - Postgres.js cancellation documentation: https://github.com/porsager/postgres#canceling-queries-in-progress
 - Postgres.js v4.2.0 release notes: https://whatsnew.fyi/product/postgres-js/releases/v4.2.0
 - Stage 4 CI Run #2326: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753
+- Stage 7–10 CI Run #2410: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47324763948
 
 ## 4. Active-query lifecycle
 
-For an active lookup:
+For one request-scoped reserved lease:
 
-1. Associate the caller's AbortSignal with exactly that query operation.
-2. On abort, let the driver's supported cancellation mechanism issue the protocol cancellation for that operation.
-3. Await the original query's terminal outcome; cancellation dispatch alone is not proof that the database operation stopped.
-4. Do not return a late mapping after cancellation.
-5. Do not manually release or reuse a driver-owned connection while its query/cancellation lifecycle is unsettled.
-6. If the driver reports that cancellation could not be completed safely and destroys the connection, allow the driver to discard it; do not attempt to return that connection to service.
-7. Ensure application-level listeners and resources are cleaned up exactly once.
+1. Call `sql.reserve().signal(signal)`; an already-aborted or subsequently aborted caller must not acquire/retain a lease.
+2. Once acquired, re-check the signal before submitting SQL.
+3. Submit the one parameterized lookup on the lease and attach the same signal with `.signal(signal)`.
+4. On abort, let the driver's supported cancellation mechanism settle the original query; do not return a late mapping.
+5. Await the original query's terminal outcome before releasing the lease.
+6. Release the lease exactly once, including error and cancellation paths. Never release a connection while its query/cancellation lifecycle is unsettled.
+7. Do not share the lease with another request. A concurrent request must obtain its own lease.
+8. If the driver reports that cancellation could not be completed safely and destroys the connection, allow the driver to discard it; do not return it to service.
 
 The driver's documented `cancel_timeout` behavior is a driver-level bound for an unanswered cancellation, not the INFINYX Resolver timeout budget. It must not be copied into service timeout policy or represented as Founder-approved latency configuration.
 
@@ -117,7 +129,7 @@ If a future operation does use an explicit transaction:
 - any uncertain/broken connection must be discarded through a supported driver path;
 - tests must prove exactly-once cleanup and subsequent borrower health.
 
-Do not use a manual Pool reservation for a simple one-statement lookup merely to gain access to connection internals.
+A request-scoped reservation is proposed here only as an explicit cancellation-isolation boundary, not to expose connection internals. Hold it only for the single identity lookup and its cancellation settlement; release exactly once. Do not hold it across unrelated application work, external calls, or user interaction.
 
 ## 7. TLS and configuration requirements
 
@@ -157,6 +169,19 @@ The following are gates for a separately authorized prototype, not claims that t
 
 Every result must be tied to the exact source SHA, package lock/graph, CI Run ID, and retained evidence artifact.
 
+### 8.2 Reserved-lease topology — bounded test evidence
+
+CI Run [#2410 — 47324763948](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47324763948), exact test head `2fd54749719e84f435526abcbc54f9f46ecc0b56`, exercised the documented Postgres.js 4.2.0 reserved-lease path under strict CA-verified TLS:
+
+- **Stage 7** (artifact `15836537097`): `reserve().signal(signal)` rejected a queued reservation while the only Pool connection remained leased; a pre-aborted signal acquired no lease; 20 abort/release/reacquire cycles passed.
+- **Stage 8** (artifact `15836958204`): two leases used distinct backend sessions; aborting A produced SQLSTATE `57014` only on A, B fulfilled on its separate lease, both leases remained healthy, and Pool capacity recovered.
+- **Stage 9** (artifact `15837288095`): 50/50 concurrent A-cancel/B-complete trials passed; a saturated Pool waiter aborted promptly; 25 release/abort races settled without leaked leases (12 abort wins, 13 acquire wins).
+- **Stage 10** (artifact `15836532285`; test Blob `e295f80b3070ff0d6fcce74abc509233d49b5e56`): four queued reservations canceled while capacity remained held; four simultaneous request handlers used four distinct backend sessions; active cancellation affected only two signaled requests while ten others completed; 12 leases were acquired and released exactly once; zero requests remained active; Pool recovered.
+
+The PostgreSQL Identity Integration job in this run still failed because the separate Stage 5 shared-pipeline test reproduced PIPE-RACE-003 (P1 B canceled in 5/18 and P4 B canceled in 6/18, SQLSTATE `57014`). Stages 7–10 themselves exited 0; the other four required CI jobs passed. This is not a green full CI run.
+
+**Interpretation:** the reserved-lease topology is a bounded, evidence-backed mitigation candidate for the shared-pipeline hazard. It does not erase the Stage 5 failure and does not prove the actual INFINYX production adapter, HTTP composition, pool sizing, or runtime lifecycle.
+
 ## 8.1 Stage 5 completion-boundary finding — candidate blocked
 
 Stage 5 CI Run [#2385 — 47311059984](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47311059984), exact test head `d7ad03daeab940d96c0a780ce51b2c98ca81783b`, artifact ID `15828657033`, recorded:
@@ -173,12 +198,12 @@ This evidence shows that `max_pipeline:1` alone does not guarantee that a Cancel
 
 1. Founder has not selected Postgres.js or authorized adding it as a runtime dependency.
 2. The exact transitive dependency graph must be pinned and reviewed in the context of a separately authorized prototype.
-3. **BLOCKER:** Stage 5 PIPE-RACE-003 failed under both P1 and Pn. The current Postgres.js query-cancellation path can cancel B with SQLSTATE `57014` at the A/B completion boundary; `max_pipeline:1` alone is not a mitigation. No production implementation is authorized until a supported and independently validated mitigation closes this failure.
+3. **Shared Pool-query topology BLOCKED:** Stage 5 PIPE-RACE-003 failed under both P1 and P4. Do not use shared Pool-query/pipeline execution for cancellation-sensitive identity requests. Stages 7–10 passed for a separate per-request reserved-lease topology, which is now the proposed candidate path; actual adapter and HTTP-composition verification remain outstanding and no production implementation is authorized.
 4. The repository's current host-directory port and composition root must be inspected before proposing any interface adaptation.
-5. The dedicated pipeline-race matrix is documented in `docs/architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md`; Stage 5 was executed partially under explicit test-only authorization. PIPE-RACE-003 failed for both P1 and Pn. The documented `max_pipeline: 1` setting is not a safe mitigation based on this evidence and remains unapproved for production.
+5. The dedicated pipeline-race matrix remains applicable to the shared Pool-query path: PIPE-RACE-003 failed for both P1 and P4. The reserved-lease tests are separate and do not change that result.
 6. Resolver numeric timeout remains TBD. No timeout value may be guessed or copied from driver defaults.
 7. Independent audit and Founder approval remain required before any protected-route activation.
 
 ## 10. Governance
 
-This document is design-only and currently blocked by the Stage 5 cancellation-isolation finding. It does not select Postgres.js, approve a runtime dependency, authorize production code changes, change timeout policy, or approve production readiness. The prior test-only CI authorization does not extend to production implementation or mitigation work. It does not authorize merge, release, tagging, publication, deployment, or runtime activation. PR #17 remains untouched and unrelated to this work.
+This document is a design-only reserved-lease candidate and remains NOT APPROVED. The shared Pool-query/pipeline topology is blocked by Stage 5; the per-request reserved-lease topology passed bounded Stages 7–10 but has not been implemented through the production adapter or actual HTTP composition. It does not select Postgres.js, approve a runtime dependency, authorize production code changes, change timeout policy, or approve production readiness. The prior test-only CI authorization does not extend to production implementation or mitigation work. It does not authorize merge, release, tagging, publication, deployment, or runtime activation. PR #17 remains untouched and unrelated to this work.
