@@ -39,9 +39,11 @@ Technical implementation, independent audit, Founder approval, and operational a
 
 - Earlier baseline code snapshot: `eb7421a6447f12b493e2f905741fb4bd29c6aedd`; CI run [47234511852](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47234511852) completed successfully, 5/5 jobs.
 - Cancellation code/test snapshot: `98843c42652bc0d442258e14f2f25d5f226e61b4`; CI run [47235743079](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235743079) completed successfully, 5/5 jobs (Ubuntu, Windows, macOS, PostgreSQL Identity Integration, Dependency Security Audit).
-- A real TCP client-disconnect integration test was added in code snapshot `4173b8e35b05835aa77379b4685e42101245fc9f`; CI run [47236137011](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236137011) is pending completion. This test is intended to prove HTTP disconnect-to-Resolver AbortSignal behavior, not cancellation inside a concrete database/client driver.
+- A real TCP client-disconnect integration test passed CI run [47236137011](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236137011), 5/5 jobs, for exact code snapshot `4173b8e35b05835aa77379b4685e42101245fc9f`. It proves HTTP disconnect-to-Resolver AbortSignal propagation, not cancellation inside a concrete database/client driver.
+- PostgreSQL host identity lookup was corrected to propagate operational database failures (so the API can map them to 503) and to check caller cancellation before query start/after query completion. Regression tests are in code snapshot `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`; CI run [47236304175](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236304175) is pending.
+- The Postgres query abstraction has no driver-level cancellation operation; it cannot interrupt an in-flight database query. The `pg` driver is not declared or wired into server composition, so concrete database cancellation remains unverified.
 - Documentation CI run [47235797511](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47235797511), for documentation snapshot `a608c98b6d7b477ca23d056a5b42fc080c2239dd`, remains pending its macOS job; later documentation commits are not covered by that run.
-- API-to-Resolver and Resolver-to-directory AbortSignal propagation is implemented and unit-tested. HTTP client-disconnect integration test is added but pending CI; concrete driver cancellation remains unverified.
+- Timeout budget remains **TBD**; no numeric timeout has been approved. Typed Resolver outcomes and finite timeout enforcement remain unimplemented.
 - Typed Resolver outcomes and finite Timeout remain unimplemented. Timeout Budget: **TBD**; no numeric timeout has been approved.
 
 ## Registration rules
