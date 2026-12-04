@@ -170,10 +170,16 @@ async function runPostgreJs() {
       if (result.kind === "fulfilled") fulfilled++;
       else {
         const cancellationCode = result.error?.cause?.code;
+        const errorMessage = String(result.error?.message ?? "");
         const isAbortError = result.error?.name === "AbortError";
+        // PostgreJS 3.17.1 can surface PostgreSQL's cancellation response as a
+        // plain Error rather than preserving SQLSTATE 57014 on the wrapper.
+        // Accept that exact server message only when this race's signal fired.
+        const isServerCancellation = controller.signal.aborted &&
+          errorMessage === "canceling statement due to user request";
         assert.ok(
-          cancellationCode === "57014" || isAbortError,
-          "unexpected PostgreJS race error: name=" + (result.error?.name ?? "unknown") + ", message=" + String(result.error?.message ?? "").slice(0, 120) + ", code=" + (cancellationCode ?? "none")
+          cancellationCode === "57014" || isAbortError || isServerCancellation,
+          "unexpected PostgreJS race error: name=" + (result.error?.name ?? "unknown") + ", message=" + errorMessage.slice(0, 120) + ", code=" + (cancellationCode ?? "none")
         );
         cancelled++;
       }
