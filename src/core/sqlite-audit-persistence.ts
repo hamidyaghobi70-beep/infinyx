@@ -25,6 +25,9 @@ interface AuditRow {
 const openPaths = new Set<string>();
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_PAYLOAD_FIELDS = 32;
+// No optional payload keys have been approved for Private Alpha yet.
+// Keep the envelope-only contract until a reviewed per-event allowlist exists.
+const ALLOWED_PAYLOAD_FIELDS: readonly string[] = [];
 const SECRET_KEY = /(authorization|cookie|password|passwd|secret|token|credential|api.?key|private.?key|request.?body|response.?body)/i;
 
 /**
@@ -281,7 +284,7 @@ function normalizeEvent(event: AuditEvent): AuditEvent {
     throw new AuditPersistenceError("AUDIT_VALIDATION_FAILED", "Audit payload contains too many fields.", event.eventId);
   }
   for (const [key, value] of entries) {
-    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(key) || SECRET_KEY.test(key)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(key) || !ALLOWED_PAYLOAD_FIELDS.includes(key) || SECRET_KEY.test(key)) {
       throw new AuditPersistenceError("AUDIT_VALIDATION_FAILED", "Audit payload contains a prohibited field name.", event.eventId);
     }
     if (value !== null && !["string", "number", "boolean"].includes(typeof value)) {
