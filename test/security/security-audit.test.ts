@@ -71,7 +71,7 @@ describe("security audit event contract", () => {
       correlationId,
       actorUserId
     });
-    expect(append).toHaveBeenCalledWith(event);
+    expect(append).toHaveBeenCalledWith(event, undefined);
   });
 
   it("sanitizes persistence failures and propagates them to the caller", async () => {
