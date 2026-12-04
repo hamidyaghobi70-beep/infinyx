@@ -47,8 +47,16 @@ function isNonEmptyString(value: unknown): value is string {
 export class PostgresHostPrincipalDirectory implements HostPrincipalDirectory {
   constructor(private readonly database: PostgresQueryable) {}
 
-  async resolvePrincipalId(issuer: string, subject: string): Promise<string | undefined> {
+  async resolvePrincipalId(
+    issuer: string,
+    subject: string,
+    signal?: AbortSignal
+  ): Promise<string | undefined> {
     if (!isNonEmptyString(issuer) || !isNonEmptyString(subject)) return undefined;
+    if (signal?.aborted) {
+      throw signal.reason ?? new Error("Host identity lookup aborted");
+    }
+
     try {
       const result = await this.database.query<IdentityRow>(
         `SELECT p.id::text AS principal_id
@@ -60,11 +68,21 @@ export class PostgresHostPrincipalDirectory implements HostPrincipalDirectory {
           LIMIT 2`,
         [issuer, subject]
       );
+      if (signal?.aborted) {
+        throw signal.reason ?? new Error("Host identity lookup aborted");
+      }
       if (result.rows.length !== 1) return undefined;
       const principalId = result.rows[0]?.principal_id;
       return isNonEmptyString(principalId) ? principalId : undefined;
-    } catch {
-      return undefined;
+    } catch (error) {
+      // Operational database failures must reach the API boundary as 503,
+      // never become an apparent unmapped identity (403). This query interface
+      // does not expose driver-level cancellation; the signal only prevents
+      // starting work after cancellation and rejects a late result.
+      if (signal?.aborted) {
+        throw signal.reason ?? error;
+      }
+      throw error;
     }
   }
 }
