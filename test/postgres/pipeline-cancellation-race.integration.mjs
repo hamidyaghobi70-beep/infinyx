@@ -25,13 +25,13 @@ async function waitActive(marker, timeoutMs=10000) {
  while(Date.now()<until){
   const r=await observer.query("SELECT pid,state,query FROM pg_stat_activity WHERE datname=current_database() AND state='active' AND query LIKE $1", ["%"+marker+"%"]);
   if(r.rows.length) {
-   fs.appendFileSync(file, JSON.stringify({observed_marker:marker,pid:r.rows[0].pid,query:r.rows[0].query})+"\\n");
+   fs.appendFileSync(file, JSON.stringify({observed_marker:marker,pid:r.rows[0].pid,query:r.rows[0].query})+"\n");
    return r.rows[0];
   }
   await sleep(20);
  }
  const snapshot=await observer.query("SELECT pid,state,query FROM pg_stat_activity WHERE datname=current_database() AND state='active'");
- fs.appendFileSync(file, JSON.stringify({wait_timeout_marker:marker,active:snapshot.rows})+"\\n");
+ fs.appendFileSync(file, JSON.stringify({wait_timeout_marker:marker,active:snapshot.rows})+"\n");
  throw new Error("observer did not see active query marker " + marker);
 }
 async function runConfig(maxPipeline, iterations=12) {
@@ -105,6 +105,7 @@ async function queuedAbort(){
   assert.equal(beforeRelease.kind,"rejected","queued B must reject before A releases pool capacity");
   assert.equal(codeOf(beforeRelease.error),"57014","queued B abort expected SQLSTATE 57014");
   aCtl.abort(); const ao=await aOutcome; assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
+  assert.equal(dispatches.some(d=>d.query.includes(marker)),false,"aborted queued B was dispatched after cancellation");
   const rows=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
   assert.equal(Number(rows[0].n),0,"aborted queued SQL must never execute");
   record("P1 queued B abort rejected before A released pool capacity; marker proves SQL never executed");
