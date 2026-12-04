@@ -60,7 +60,11 @@ async function startTlsObservingProxy() {
 }
 async function waitForProxyTls(proxy, expectedCount, label, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline && proxy.connections.length < expectedCount) await delay(20);
+  while (Date.now() < deadline) {
+    const observedNow = proxy.connections.slice(0, expectedCount);
+    if (observedNow.length >= expectedCount && observedNow.every(connection => connection.sslRequest && connection.sslResponse)) break;
+    await delay(20);
+  }
   assert.equal(proxy.errors.length, 0, label + ": " + proxy.errors.join("; "));
   assert.ok(proxy.connections.length >= expectedCount, label + ": expected a new CancelRequest socket");
   const observed = proxy.connections.slice(0, expectedCount);
