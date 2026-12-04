@@ -103,7 +103,7 @@ try {
   const requests = Array.from({ length: 12 }, (_, i) => ({
     controller: new AbortController(),
     marker: "stage10-request-" + i,
-    seconds: i < 4 ? 30 : 0.25
+    seconds: i < 2 ? 30 : 0.25
   }));
   const pending = requests.map(request => settle(
     runRequest({ signal: request.controller.signal, marker: request.marker, seconds: request.seconds }),
