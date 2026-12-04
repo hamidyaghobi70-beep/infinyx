@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
@@ -139,6 +139,15 @@ describe("SQLiteAuditPersistence", () => {
     } finally {
       await store.close();
     }
+  });
+
+  it("maps database directory creation failures to AUDIT_STORAGE_UNAVAILABLE", () => {
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-audit-path-"));
+    directories.push(directory);
+    const blockingFile = join(directory, "not-a-directory");
+    writeFileSync(blockingFile, "block");
+    expect(() => new SQLiteAuditPersistence(join(blockingFile, "audit.sqlite")))
+      .toThrow(expect.objectContaining({ code: "AUDIT_STORAGE_UNAVAILABLE" }));
   });
 
   it("rejects a second owner connection in the same process", async () => {
