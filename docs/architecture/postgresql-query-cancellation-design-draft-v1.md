@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.9
+- Version: 1.10
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -374,6 +374,38 @@ The prior candidate shortlist has now been checked against exact release tags ra
 
 
 
+
+### 2.19 Exact-tag TLS audit of cancellation connections — source findings, tests still required
+
+The TLS review was performed against the exact release tags previously evaluated. This closes the earlier source-inspection gap, but it does not establish a passing TLS integration test or select either driver.
+
+**Postgres.js v4.2.0**
+
+- The startup path retains the selected host, port, and backend key for the established session. Its cancellation closure calls the cancellation routine with those same selected host/port values and the original driver options.
+- The cancellation routine opens a separate socket through the ordinary socket factory and runs the same TLS negotiation function before writing the PostgreSQL CancelRequest. Therefore, the cancellation connection does not intentionally bypass the configured TLS negotiation.
+- For Node.js, the TLS socket upgrade passes the configured TLS options to `tls.connect` and supplies the hostname as `servername` when the target is a DNS name. With the driver's `ssl: 'verify-full'` mode, the default Node TLS verification behavior is retained; the documented mode validates the certificate chain against trusted authorities and checks the host identity.
+- The exact source maps `ssl: 'require'`, `'prefer'`, and `'allow'` to `rejectUnauthorized: false`. These modes encrypt when TLS is available but do not authenticate the server certificate. `prefer` and `allow` explicitly permit plaintext fallback if the server answers that TLS is unavailable; `require` and `verify-full` reject that fallback.
+- A caller-supplied TLS options object can override Node TLS defaults. Any explicit `rejectUnauthorized: false` or custom identity-check override would weaken verification and must not be accepted by a production policy.
+- Source inspection establishes parity of TLS negotiation between the main and cancellation sockets. It does not replace tests with trusted/untrusted CA, DNS hostname mismatch, IP-address SAN, TLS refusal, and cancellation under TLS.
+
+**PostgreJS v3.17.1**
+
+- `PgSocket.cancel()` opens a separate short-lived socket, targets the actual host selected for the established session (including after multi-host selection), and sends the CancelRequest using that session's process ID and secret key. It sends no StartupMessage or separate login.
+- The cancellation socket uses the same socket-creation and TLS-negotiation methods as the established connection. The source explicitly describes this as shared TLS handling for the main and cancellation paths.
+- On Node.js, TLS options are passed to `tls.connect`; the selected DNS hostname is supplied as `servername`. Unless the caller overrides Node's defaults, certificate verification is enabled. A custom `ssl` object can, however, override verification behavior; `rejectUnauthorized: false` must not be allowed by a production policy.
+- **Fail-closed distinction:** `ssl` causes TLS negotiation to be attempted, but when the server answers that TLS is unavailable, the source accepts the plaintext socket unless `requireSSL` is true. Therefore, `ssl` by itself does not prove that plaintext fallback is rejected. `requireSSL: true` makes the TLS refusal fail the connection, including on the cancellation path because it shares the same negotiation function.
+- The source sets `servername` for DNS names but not IP literals. The exact behavior of certificate identity verification for an IP-literal endpoint must be demonstrated by a test using an IP subjectAltName; do not infer it from the DNS-name path.
+- The source audit did not establish that the candidate's existing cancellation tests cover TLS, trusted/untrusted CA, DNS hostname mismatch, IP SAN verification, or plaintext-fallback rejection. Those remain explicit integration requirements.
+
+**Assessment**
+
+Both candidates implement cancellation over a separate connection and route that connection through their configured TLS negotiation. Their fail-closed configuration contracts differ:
+
+- Postgres.js: use a verified mode such as `verify-full`; do not use `prefer`, `allow`, or `require` where server identity verification is required.
+- PostgreJS: require both `requireSSL: true` and a verification-preserving TLS configuration; reject `rejectUnauthorized: false`; separately prove DNS and IP identity behavior.
+
+This is source-level evidence only. Neither candidate has passed the repository-specific TLS/cancellation matrix. No driver is selected, and no implementation or dependency change is authorized.
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -488,6 +520,10 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-046 | Exact candidate runtime and dependency graph | Exact package tags, Node engine ranges, module format, license, runtime dependency graph, and INFINYX engine compatibility are recorded before proof-of-concept selection |
 | PG-CAN-047 | Candidate TLS source audit | Exact selected candidate version proves CA trust, hostname verification, explicit TLS requirement, and rejection of plaintext fallback in controlled integration tests |
 
+| PG-CAN-048 | Postgres.js cancellation TLS parity | Exact pinned cancellation socket uses the established session's selected host/port and the same TLS options; trusted/untrusted CA, DNS hostname mismatch, IP SAN, TLS refusal, and CancelRequest over TLS are exercised; plaintext fallback is rejected |
+| PG-CAN-049 | PostgreJS cancellation TLS fail-closed behavior | Exact pinned cancellation socket uses the established session's actual selected host and shared TLS negotiation; `requireSSL: true` rejects TLS refusal; trusted/untrusted CA and DNS hostname mismatch are tested; `rejectUnauthorized: false` is rejected by policy |
+| PG-CAN-050 | PostgreJS IP-literal certificate identity | Exact pinned driver proves IP subjectAltName verification for TLS connections and cancellation connections when the endpoint is an IP literal; otherwise IP-literal endpoints are disallowed by the approved connection policy |
+
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
 
@@ -557,6 +593,10 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - node-postgres, **Pool API** (checkout, release callback, and destroying a client by passing an error): https://node-postgres.com/apis/pool
 - node-postgres, **Callback Support** (callback-style checkout and query lifecycle): https://node-postgres.com/features/callbacks
 - pg-native package README (cancel callback reports an error if sending the request fails): https://github.com/brianc/node-postgres/blob/master/packages/pg-native/README.md
+
+- Exact Postgres.js v4.2.0 TLS/cancellation source: `src/socket.js` Blob `643cac01220daa535df02cabe63bf4bda2b8ca7a`, `src/startup.js` Blob `b5d555e126a7dc61ad49dcdd10aa85b3fad9c519`, `src/connection.js` Blob `b212fcf3240900e19508294b486c0a15b7efed31`, and `src/index.js` Blob `3bf546a89aa0f49dea5af2e3ce19dca38de3323d` at https://github.com/porsager/postgres/tree/v4.2.0. These exact files establish TLS mode handling and that the CancelRequest socket uses the same TLS negotiation function and selected endpoint.
+- Exact PostgreJS v3.17.1 TLS/cancellation source: `packages/postgrejs/src/protocol/pg-socket.ts` Blob `a2712d5094030cc9cbd2107f012cedfe4f1a9ad3`, `packages/postgrejs/src/connection/intl-connection.ts` Blob `6ed2f900c8bd70aa674893dd8be3cadc08465dc7`, `packages/postgrejs/src/interfaces/database-connection-params.ts` Blob `01abf911818ee05e3a0c2bb5af0bceb827601611`, and `packages/postgrejs/src/util/abort-signal.ts` Blob `cb1f7ac26518bded6cd8a204eb9ac5f57da473d1` at https://github.com/panates/postgrejs/tree/v3.17.1. These exact files establish the separate cancellation socket, shared TLS negotiation, `requireSSL` fallback behavior, Node TLS option forwarding, and AbortSignal settlement behavior.
+- PostgreJS official documentation, **SSL/TLS & Authentication**: https://www.postgrejs.com/docs/guides/ssl-tls. Its documented distinction between Node TLS options and `requireSSL` is consistent with the exact source review; documentation does not replace IP SAN or cancellation-over-TLS integration tests.
 
 These references establish upstream API/documentation claims only. They do not replace exact-version source inspection, repository-specific integration tests, CI evidence, or independent review.
 
