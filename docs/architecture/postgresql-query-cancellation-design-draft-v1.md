@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.24
+- Version: 1.25
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -1247,4 +1247,38 @@ Status of PG-CAN-051..054 remains NOT RUN. The next step is not to change candid
 - Candidate primary-connection TLS: PASS in the exercised configuration.
 - CancelRequest socket TLS and certificate verification: NOT VALIDATED.
 - Completion-race, queued-abort, broken-connection disposal, and full cross-platform PostgreSQL matrix: NOT RUN.
+- Driver selection / production readiness: NOT APPROVED.
+
+
+### 6.14 Stage 3 — CancelRequest socket TLS protocol observation (version 1.25)
+
+**Execution status: PASS for TLS protocol transport observation; per-socket negative certificate-validation test remains NOT RUN.** This remains test-only comparative evidence.
+
+- Workflow run: `47247519567` (Run #2312)
+- Exact tested commit: `3374c7b7035c09b6aa81fe46b92b12417f30bbcc`
+- PostgreSQL Identity Integration job: `144754464386` — SUCCESS
+- Overall CI run: SUCCESS; all five jobs completed successfully.
+- PostgreSQL fixture: PostgreSQL `16.16`; ephemeral test CA; TLS-required HBA; `hostnossl` rejected; candidate clients configured with the trusted CA and strict certificate verification options.
+- Test-only TCP observer: pass-through proxy inspected the first eight bytes on each candidate TCP connection, recorded the PostgreSQL SSLRequest code, then forwarded bytes unchanged to the TLS-required PostgreSQL endpoint. It did not terminate TLS, decrypt query or cancellation payloads, or record backend secret keys.
+
+**Observed evidence**
+- Postgres.js `4.2.0`: separate CancelRequest sockets for the active-query, both concurrent-cancellation, and transaction-cancellation cases each began with PostgreSQL SSLRequest. The original query then settled with SQLSTATE `57014` for the tested cancellation cases.
+- PostgreJS `3.17.1`: the same four categories of separate CancelRequest sockets each began with PostgreSQL SSLRequest; original query settlement returned the expected `57014`.
+- All candidate connections traversed the same strict TLS endpoint. The fixture rejects plaintext host connections. The successful cancellations therefore show that the observed CancelRequest connections proceeded beyond the SSLRequest prelude and reached the PostgreSQL cancellation path over the TLS-required endpoint.
+- Stage 3 artifact: `postgres-cancellation-stage3-tls`, artifact ID `15794708518`, 394 bytes, SHA-256 `cef79458ff5214c46e61a21dce5c67aeb835d7441c1cc8fa042f7ff1def8108b`.
+
+**Important limitation**
+- The proxy is a TCP pass-through observer. It observes SSLRequest on each distinct socket; it does not directly observe the TLS Finished message or PostgreSQL's internal `pg_stat_ssl` row for the short-lived CancelRequest connection.
+- The cancellation sockets use the same configured endpoint and TLS options as their respective primary sockets, and successful cancellation through the TLS-required endpoint is positive evidence of TLS negotiation.
+- However, this harness does not present an untrusted CA or wrong-host certificate exclusively to the CancelRequest socket while allowing the primary socket to remain trusted. Therefore a per-cancellation-socket negative test proving rejection of an invalid certificate is still NOT RUN. Do not mark the entire cancel-socket certificate-validation matrix complete.
+- No TLS downgrade was enabled; plaintext is rejected by the fixture.
+- This does not cover completion races, queued-abort, broken-connection disposal, or cross-platform PostgreSQL integration.
+
+**Evidence matrix update**
+- Distinct CancelRequest socket observed for Postgres.js: PASS.
+- Distinct CancelRequest socket observed for PostgreJS: PASS.
+- SSLRequest observed on each tested CancelRequest socket: PASS.
+- Successful cancellation through TLS-required PostgreSQL endpoint: PASS for both pinned candidates.
+- Per-CancelRequest-socket untrusted-CA / wrong-host negative test: NOT RUN.
+- Full candidate TLS/cancellation acceptance: PARTIAL — remaining negative certificate, race, pool disposal, and cross-platform tests are outstanding.
 - Driver selection / production readiness: NOT APPROVED.
