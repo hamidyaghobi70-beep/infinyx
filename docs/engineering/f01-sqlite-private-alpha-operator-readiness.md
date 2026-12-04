@@ -8,11 +8,13 @@
 
 This checklist makes the operational decisions and evidence gaps explicit. It does not choose retention periods, backup schedules, recovery objectives, operator identities, or filesystem permissions on behalf of the Founder.
 
-## 1. Required deployment profile (all currently OPEN)
+## 1. Required deployment profile
+
+**Founder-selected database path (2026-12-04):** `/var/lib/infinyx/private-alpha/audit.sqlite`. This is the approved target path for the Private Alpha profile, not evidence that the directory exists or is mounted persistently on a deployment host. The host, volume, mount lifecycle, service identity, ownership, and permissions must still be verified.
 
 | Control | Required decision/evidence | Current status |
 |---|---|---|
-| Database path | Absolute path on a persistent local filesystem; identify volume and mount lifecycle | OPEN |
+| Database path | Founder-selected absolute path: `/var/lib/infinyx/private-alpha/audit.sqlite`; deployment must bind it to a persistent local filesystem and verify volume/mount lifecycle | PATH SELECTED; HOST/VOLUME VERIFICATION OPEN |
 | Owner identity | Named OS/service identity that owns the DB and parent directory | OPEN |
 | Permissions | Least-privilege file and directory permissions; verify on each supported OS | OPEN |
 | Filesystem | Confirm supported local filesystem; reject ephemeral/network/shared multi-host storage | OPEN |
@@ -59,7 +61,7 @@ F-01 remains OPEN / NOT PROVEN until the operator profile is decided, exact-head
 
 ## 4. Founder decisions required before operational acceptance
 
-1. Approve the target Private Alpha host/filesystem and service identity.
+1. Verify the target Private Alpha host/filesystem and service identity against the Founder-selected database path.
 2. Approve the backup cadence, destination, access protection, and recovery owner.
 3. Approve retention duration and the authorized deletion/maintenance process.
 4. Approve data access roles and incident escalation ownership.
