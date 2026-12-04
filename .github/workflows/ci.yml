@@ -136,7 +136,7 @@ jobs:
             const appUrl = new URL(process.env.DATABASE_URL);
             appUrl.username = role;
             appUrl.password = password;
-            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\\n`);
+            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
           } finally {
             await admin.end();
           }
