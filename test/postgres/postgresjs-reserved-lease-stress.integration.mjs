@@ -100,6 +100,13 @@ try {
   }
   record("all 50 concurrent A-cancel/B-complete trials passed with SQLSTATE 57014 only on A");
 
+  // Release the two stress leases before saturating this same max=2 pool.
+  leaseA.release();
+  leaseB.release();
+  leaseA = undefined;
+  leaseB = undefined;
+  record("released both dedicated stress leases before Pool saturation");
+
   // Saturate both pool slots, then prove a queued reservation can be withdrawn promptly.
   const saturatedA = await sql.reserve();
   const saturatedB = await sql.reserve();
