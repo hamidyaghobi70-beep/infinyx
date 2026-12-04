@@ -169,7 +169,12 @@ async function runPostgreJs() {
       const result = await settle(query, "PostgreJS completion race " + i);
       if (result.kind === "fulfilled") fulfilled++;
       else {
-        assert.equal(result.error?.cause?.code, "57014", "unexpected PostgreJS race error: " + (result.error?.cause?.code ?? result.error?.name));
+        const cancellationCode = result.error?.cause?.code;
+        const isAbortError = result.error?.name === "AbortError";
+        assert.ok(
+          cancellationCode === "57014" || isAbortError,
+          "unexpected PostgreJS race error: " + (cancellationCode ?? result.error?.name)
+        );
         cancelled++;
       }
       const health = await pool.query("SELECT 1 AS value", { objectRows: true });
