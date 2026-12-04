@@ -5,42 +5,36 @@
 > Design only. No source, tests, dependencies, lockfiles, runtime configuration, or CI workflows were changed.
 
 - Document ID: `ARC-PG-QUERY-SIGNAL-001`
-- Version: 1.0
+- Version: 1.1
 - Status: `INTERFACE DESIGN — IMPLEMENTATION NOT AUTHORIZED`
 - Repository branch: `implementation/eng-002-audit-identity-capabilities`
+- Inspected branch HEAD: `e326f61ba41b86677bd5a64138958852df2ef53`
 - Related: `ARC-PGJS-REPO-ASSESS-001`, `ARC-PGJS-ADAPTER-001`, `TST-PGJS-PIPELINE-RACE-001`
 - Candidate driver: `postgres@4.2.0` — not selected
 
-## 1. Decision to be made
+## 1. Purpose and decision
 
-The current `HostPrincipalDirectory` and its Resolver already carry an optional `AbortSignal`, but `PostgresQueryable.query(text, values?)` does not. This document proposes the smallest interface extension that allows the identity lookup to pass the caller's signal to a cancellation-capable driver without changing diagnostics authorization call sites.
+The HostPrincipalDirectory and Resolver already carry an optional `AbortSignal`, but the database query port does not. This proposal selects a **candidate interface shape** for review: an optional third positional `AbortSignal` on `PostgresQueryable.query`.
 
-This is a proposal, not an approved interface change.
+The signal is needed only on the host identity lookup path. Diagnostics authorization retains its existing two-argument query call and current behavior.
 
-## 2. Current interface
+This document does not approve implementation.
 
-Current conceptual signature:
+## 2. Verified repository surface
 
-```ts
-export interface PostgresQueryable {
-  query<Row extends Record<string, unknown>>(
-    text: string,
-    values?: unknown[]
-  ): Promise<PostgresQueryResult<Row>>;
-}
-```
+The following files were inspected on the branch named above:
 
-The identity directory currently invokes:
+| File | Blob SHA | Finding |
+| --- | --- | --- |
+| `src/api/postgres-identity-authorization.ts` | `2a542681c232cc442aa595afd1f166b35bc7f1b2` | Shared `PostgresQueryable.query(text, values?)`; identity directory checks abort before/after await but cannot cancel active SQL; diagnostics uses same port without a signal. |
+| `src/api/postgres-server-composition.ts` | `87dff5e49f437ee7e0b126d19341399d15c0f805` | Injected pool extends `PostgresQueryable`; one pool is supplied to both adapters. |
+| `test/api/postgres-identity-authorization.test.ts` | `41c06b92ef05fc4b59191c589f0a76c7ad0268a7` | Identity tests use two-argument query mocks; pre-abort and late-result checks exist. Diagnostics tests assert existing values. |
+| `test/api/postgres-server-composition.test.ts` | `07d47ecd6950c5ad707cb4bfba4d11ec71b8e6e2` | Composition uses a two-argument mock query and exercises both identity and diagnostics paths. |
+| `tsconfig.json` | `8a92cefbb4fc78d7c6508a6c3d13f594c9127e14` | Strict TypeScript; `exactOptionalPropertyTypes: true`; tests excluded from production tsconfig. |
 
-```ts
-database.query<IdentityRow>(sqlText, [issuer, subject])
-```
+The repository evidence identifies the shared port, its two consumers, the injected pool boundary, and current test doubles. This is not a complete repository-wide call-site inventory and no compiler run was performed for a proposed signature.
 
-The request signal is checked before and after the database promise, but is not attached to the query. Therefore, a running database query may continue after caller disconnect.
-
-The diagnostics authorizer invokes the same interface without a request signal. It has a separate authorization/error policy and is not in scope for behavior changes in this proposal.
-
-## 3. Candidate minimal extension
+## 3. Candidate interface
 
 Proposed signature:
 
@@ -54,7 +48,7 @@ export interface PostgresQueryable {
 }
 ```
 
-Proposed identity lookup call:
+Identity directory call:
 
 ```ts
 const result = await this.database.query<IdentityRow>(
@@ -64,112 +58,98 @@ const result = await this.database.query<IdentityRow>(
 );
 ```
 
-Requirements:
+The optional third parameter preserves the existing call shape for diagnostics and existing two-argument callers. TypeScript generally permits an implementation with fewer parameters to satisfy a method signature that accepts more parameters, but this exact generic interface change must be proven with a dedicated typecheck and all actual adapters before acceptance. The existing test file uses casts for some mocks, so those casts alone do not prove compatibility.
 
-- The third argument is optional; existing two-argument call sites remain unchanged.
-- The signal is an operation-scoped cancellation input, not a global pool cancellation switch.
-- The adapter must attach the exact signal to the exact query object for this call.
-- The returned promise must represent settlement of that same query and its cancellation lifecycle.
-- The adapter must not resolve successfully with a late result after the signal has aborted.
-- SQL text remains static/adapter-owned; values remain a separate positional parameter array.
-- No caller-controlled SQL fragments or interpolated values are introduced.
+### Required semantics
 
-## 4. Compatibility analysis
+- The signal is scoped to one query invocation, never a global pool cancellation switch.
+- An already-aborted signal prevents SQL submission.
+- A live signal is attached to the exact driver query created for this invocation.
+- The adapter awaits settlement of that original query and its cancellation lifecycle before treating the operation as settled or making the connection reusable.
+- A late result after caller cancellation cannot become a principal mapping.
+- SQL remains static; issuer and subject remain separate positional values. No interpolation or caller-controlled SQL fragments.
+- An adapter that accepts but ignores the third argument is not cancellation-capable and must not be described as providing active cancellation.
 
-### 4.1 Existing query implementations
+## 4. Consumer separation and compatibility
 
-Implementations that accept only the existing two parameters can generally continue to be called with two parameters. TypeScript structural compatibility of implementations with fewer parameters must nevertheless be confirmed by the repository's exact compiler settings and a typecheck test before implementation is accepted.
+### Host identity lookup
 
-A two-argument implementation that ignores the new third parameter is not cancellation-capable. It may preserve the old pre-abort and late-result checks, but it must not be reported as providing active database cancellation.
+`PostgresHostPrincipalDirectory` is the only current consumer that receives the request signal. It should pass that exact signal as argument three. Its existing checks before query submission and after query settlement remain defense-in-depth; they do not replace driver cancellation.
 
-### 4.2 Diagnostics authorizer
+### Diagnostics authorization
 
-`PostgresDiagnosticsAuthorizer` continues to call:
+`PostgresDiagnosticsAuthorizer` continues to call `query<GrantRow>(sql, values)` with two arguments. Do not thread request cancellation into this path as part of this change. Preserve its per-call grant lookup, short-lived grant behavior, and current deny-on-database-error behavior.
 
-```ts
-database.query<GrantRow>(diagnosticsSql, values)
-```
+### Pool and test doubles
 
-No request AbortSignal is added to diagnostics authorization in this proposal. Its current behavior, per-call grant lookup, short-lived grant semantics, and denial-on-database-error behavior must remain unchanged.
+`PostgresApplicationPool` extends the query port, so the selected adapter must implement the optional signal behavior for identity queries. Existing two-argument mocks in the two inspected test files are expected to remain source-compatible, but this is not yet verified by a clean typecheck. Remove no casts and weaken no assertions merely to make the new signature pass.
 
-### 4.3 Alternative: separate identity query port
+### Alternative kept in reserve
 
-If the shared `PostgresQueryable` contract becomes confusing or causes broad interface churn, an alternative is a narrow `CancellableIdentityQueryable` used only by `PostgresHostPrincipalDirectory`, while the diagnostics authorizer retains the existing `PostgresQueryable`.
+A separate `CancellableIdentityQueryable` could isolate cancellation from the generic query port. Do not implement both approaches. Revisit this alternative only if the complete call-site inventory or typecheck reveals meaningful compatibility churn or an unsafe ambiguity.
 
-Do not implement both patterns. Choose one after checking all repository implementations and test doubles. The minimal third-parameter extension is the initial candidate because it avoids a second abstraction, but the decision remains open until typecheck and call-site inventory.
+## 5. Postgres.js bridge shape
 
-## 5. Postgres.js bridge behavior
+For the unselected `postgres@4.2.0` candidate, the proposed adapter flow is:
 
-For the pinned candidate only, the proposed bridge flow is:
+1. Receive static SQL, positional values, and optional signal.
+2. Construct the query through documented `sql.unsafe(text, values)`; never concatenate values into SQL.
+3. Attach the exact signal to that query through documented `.signal(signal)`.
+4. Await the original query promise.
+5. Map returned rows into `PostgresQueryResult<Row>` without changing row values.
+6. Propagate cancellation and operational errors distinctly; never turn a database failure into an empty identity result.
 
-1. Receive static SQL text, positional values, and optional AbortSignal.
-2. Build the query using the documented `sql.unsafe(text, values)` API. Do not concatenate values into SQL.
-3. If a signal is supplied, attach it to the resulting query using the documented `.signal(signal)` method.
-4. Await the original query object/promise.
-5. Convert its rows to the repository's `PostgresQueryResult<Row>` shape without changing row values.
-6. Propagate driver errors and cancellation outcomes. Do not turn operational failures into an empty row set or an unmapped identity.
+The bridge must not claim driver-level cancellation until the exact package types and runtime behavior have been verified in the repository adapter.
 
-The exact v4.2.0 declarations and runtime semantics must be checked before code is written. Do not assume a generic node-postgres Pool adapter can implement this behavior merely by accepting a third parameter.
-
-## 6. Required test cases
+## 6. Required verification
 
 | ID | Test | Required assertion |
 | --- | --- | --- |
-| PORT-001 | Existing two-argument call | Existing diagnostics and identity test doubles compile and run unchanged where no signal is required. |
-| PORT-002 | Three-argument signal call | Exact signal object is forwarded to the adapter's query operation. |
-| PORT-003 | Pre-aborted signal | No SQL is submitted; operation rejects with cancellation. |
-| PORT-004 | Active query abort | Driver cancellation is requested for this query; original promise settles before connection reuse. |
-| PORT-005 | Late result | Aborted operation cannot return a principal mapping even if a late result is observed by the adapter. |
-| PORT-006 | Queue abort | A queued identity query is withdrawn promptly and never executes after Pool capacity becomes available. |
-| PORT-007 | Pipeline race | Aborting one query does not cancel or misattribute an unrelated query; execute the dedicated pipeline race matrix. |
-| PORT-008 | Independent concurrency | Aborting one caller's query does not affect a second caller on a different connection. |
-| PORT-009 | Operational error | Non-cancellation database failure propagates and remains mapped to HTTP 503. |
-| PORT-010 | Unknown identity | Zero or ambiguous mapping rows remain an identity denial (403 at API boundary), not an operational error. |
-| PORT-011 | Diagnostics regression | Diagnostics authorizer still calls the query port without a signal and all existing grant tests retain their behavior. |
-| PORT-012 | Driver-neutral compatibility | Any non-cancel-capable adapter is explicitly identified as such; it must not silently claim active cancellation. |
+| PORT-001 | Legacy two-argument callers | Diagnostics and current two-argument mocks compile and retain behavior without casts being used as proof. |
+| PORT-002 | Signal forwarding | The exact AbortSignal instance reaches the adapter for the identity query. |
+| PORT-003 | Pre-abort | No SQL submission; cancellation propagates. |
+| PORT-004 | Active abort | Driver cancellation applies to this query; original promise settles before connection reuse. |
+| PORT-005 | Late result | Aborted operation cannot return a principal mapping. |
+| PORT-006 | Queue abort | Waiting identity query is promptly withdrawn and never executes after cancellation. |
+| PORT-007 | Pipeline race | Cancellation cannot affect or misattribute an unrelated query; execute the dedicated pipeline matrix under separate authorization. |
+| PORT-008 | Independent concurrency | One caller's cancellation does not affect another connection/query. |
+| PORT-009 | Operational error | Non-cancellation database failure propagates and remains HTTP 503. |
+| PORT-010 | Unknown identity | Zero/ambiguous mapping remains 403, not an operational failure. |
+| PORT-011 | Diagnostics isolation | Diagnostics invokes the port without a signal; grant tests and authorization semantics remain unchanged. |
+| PORT-012 | Adapter honesty | Non-cancellation-capable adapters are explicitly identified; accepting an optional argument is not proof of cancellation. |
+| PORT-013 | Composition disconnect | A real request disconnect reaches the identity query through the actual composition and adapter. |
 
-## 7. Error and cancellation semantics
+## 7. Error and cancellation mapping
 
-- Caller abort: propagate cancellation; never translate it into an unmapped identity or a 503 outage.
-- Explicitly unmapped or invalid principal mapping: preserve 403 behavior.
-- Operational database failure: propagate to the API boundary and preserve 503 behavior.
-- Missing authentication: 401.
+- Caller abort: propagate cancellation; do not convert it to unmapped identity or Resolver outage.
+- Explicitly unmapped identity: 403.
+- Operational database failure, missing configuration, or Resolver outage: 503 under the Founder-approved Option B policy.
+- Invalid/missing authentication: 401.
 - Missing route scope: 403.
-- Late query result after caller abort: reject/ignore; never expose or cache it as an identity mapping.
+- Late result after abort: reject/ignore; never expose or cache it as an identity mapping.
 - No retry is introduced.
-- No numeric Resolver timeout is introduced. The latency budget remains unresolved.
-- Driver cancellation timeout, if configured in a future implementation, is distinct from the service Resolver timeout and requires separate review.
+- No numeric Resolver timeout is introduced; latency budget remains unresolved.
+- Driver cancellation timeout, if any, is distinct from the service Resolver timeout and requires separate review.
 
-## 8. Composition and lifecycle
+## 8. Composition and activation boundary
 
-The real process entry point currently creates a bare `CoreEngine`; the PostgreSQL composition factory and default-off activation helper are not wired into `src/server.ts`. This interface change alone does not activate the database identity resolver.
+The inspected composition factory receives an injected pool, but the repository assessment records that the process entry point does not install this PostgreSQL composition or host resolver. Changing this query port alone does not activate database identity resolution.
 
-Any future server wiring must separately prove:
-
-1. default-off startup does not create a database pool;
-2. explicit opt-in creates exactly one host-owned pool;
-3. the same pool is injected into the intended identity and diagnostics adapters;
-4. `configureApiHostIdentityResolver` is installed only for the explicitly enabled composition;
-5. shutdown stops CoreEngine before closing the pool;
-6. request cancellation flows end-to-end to the identity query.
-
-No activation or server wiring is authorized by this design.
+Future server wiring requires separate evidence for default-off startup, explicit opt-in, single host-owned pool, resolver installation, shutdown ordering (CoreEngine before pool close), and end-to-end request cancellation. No activation is authorized here.
 
 ## 9. Acceptance gates
 
 Before implementation:
-
-- inspect every `PostgresQueryable` implementation and call site on the target branch;
-- prove TypeScript compatibility for two-argument implementations and generic query methods;
-- decide shared-interface extension versus separate identity port;
-- verify exact Postgres.js v4.2.0 types and public API;
-- execute the pipeline cancellation matrix under separate authorization;
-- define driver ownership, Pool shutdown, and default-off activation tests;
-- preserve all existing 401/403/503 mappings;
-- keep the Resolver numeric timeout unresolved until Founder supplies an approved latency budget.
+- complete the repository-wide inventory of every query-port implementation and call site;
+- add a compile-time compatibility proof for two-argument implementations under the actual project compiler settings;
+- review whether the shared port remains the narrowest safe abstraction;
+- verify exact Postgres.js v4.2.0 public types and behavior;
+- obtain separate authorization for pipeline matrix execution and any source/test/CI work;
+- preserve 401/403/503 mappings and diagnostics behavior;
+- keep the Resolver timeout unset until an approved latency budget exists.
 
 ## 10. Governance
 
-This is design-only. It does not authorize implementation, test changes, CI changes, package installation, dependency selection, runtime configuration, server activation, merge, release, tag, publication, deployment, or protected-route activation.
+Design only. This document does not authorize source or test changes, package installation, dependency selection, lockfile changes, CI changes, runtime configuration, server activation, merge, release, tag, publication, deployment, or protected-route activation.
 
 PR #17 remains untouched and unrelated. No request is to be sent to Haniyeh. Independent audit and explicit Founder approval remain required before protected-route activation.
