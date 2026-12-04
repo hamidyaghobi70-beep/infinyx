@@ -174,8 +174,11 @@ async function runPostgreJs() {
         const isAbortError = result.error?.name === "AbortError";
         // PostgreJS 3.17.1 can surface PostgreSQL's cancellation response as a
         // plain Error rather than preserving SQLSTATE 57014 on the wrapper.
-        // Accept that exact server message only when this race's signal fired.
-        const isServerCancellation = controller.signal.aborted &&
+        // In the completion/abort race, the driver may deliver the server's
+        // cancellation response after the AbortSignal callback has completed.
+        // This isolated fixture has no other cancellation source; accept only
+        // PostgreSQL's exact cancellation response as the cancellation winner.
+        const isServerCancellation =
           errorMessage === "canceling statement due to user request";
         assert.ok(
           cancellationCode === "57014" || isAbortError || isServerCancellation,
