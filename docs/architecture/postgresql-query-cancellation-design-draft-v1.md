@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.13
+- Version: 1.14
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -563,6 +563,63 @@ This plan turns PG-CAN-048 through PG-CAN-050 into an executable acceptance sequ
 **Acceptance rule**
 
 A candidate remains NOT VALIDATED if any required TLS, cancellation, race, transaction, Pool, or secrecy case is missing, skipped without an approved rationale, or lacks retained evidence. Passing upstream tests alone is insufficient. Driver selection requires a separate explicit decision after the complete matrix is run against the repository adapter and exact CI environment.
+
+### 6.4 Minimum CI extension proposal — design only, not authorized
+
+This section proposes the smallest separable harness that could execute the missing cases identified in 6.3. It is not a workflow patch, implementation authorization, or driver selection. No workflow, Dockerfile, test fixture, dependency, or application code is changed by this document revision.
+
+**A. Preserve the existing job as the control path**
+
+- Keep the current PostgreSQL 16 service and its existing migration, SQL constraints, and live adapter tests unchanged as the non-TLS baseline.
+- Do not silently change the existing plaintext fixture into a TLS fixture: that would alter the meaning and coverage of the established adapter integration test.
+- Continue to label the existing 5-second pool/query settings as test-only values; they do not establish the Resolver timeout budget.
+
+**B. Add an isolated TLS fixture only after ephemeral certificates exist**
+
+The current GitHub Actions `services.postgres` container starts before workflow steps. A certificate generated in a later step therefore cannot simply be mounted into that already-started service. The minimum practical design is a second PostgreSQL 16 container started explicitly by a job step after generating the test CA and server credentials:
+
+1. Generate an ephemeral CA and a short-lived server key/certificate under `$RUNNER_TEMP`. Include a DNS SAN for the chosen test hostname and an IP SAN for the chosen loopback address. Generate a second trusted certificate with a deliberately different DNS SAN for the hostname-mismatch case.
+2. Keep private keys outside the repository and outside uploaded artifacts. Set restrictive permissions and arrange container ownership/permissions for PostgreSQL's private-key checks. Remove the fixture directory in an unconditional cleanup step.
+3. Start a separate `postgres:16` container with the certificate directory mounted read-only, PostgreSQL SSL enabled, and an explicit `pg_hba.conf` that accepts the intended TLS test role over TLS and rejects non-TLS host connections. Use a distinct loopback port so the existing service remains untouched.
+4. Wait for readiness using `pg_isready`, then connect with a test-only role/database. Do not reuse production credentials or alter application runtime configuration.
+5. Export only the public CA certificate to the test process. Never copy the private CA key or server private key into repository files or CI artifacts.
+
+The exact Docker invocation, ownership handling, PostgreSQL configuration, host-name mapping, and cleanup commands must be validated on the selected GitHub-hosted Ubuntu runner before this proposal can become an executable workflow change. The workflow currently has no TLS container fixture, so this section does not claim that these steps have already run successfully.
+
+**C. Execute the candidate TLS checks against the isolated endpoint**
+
+- Trusted CA + matching DNS SAN: establish the primary connection using strict certificate and hostname verification.
+- Trusted CA + wrong DNS SAN: map a deliberately different hostname to the same loopback endpoint and assert hostname verification fails.
+- IP SAN: connect by the matching loopback IP and then by a different loopback IP; require the matching SAN to succeed and the mismatch to fail. If the hosted runner's port mapping does not reliably support the second loopback address, use a dedicated local listener/container network and record the exact topology rather than weakening verification.
+- TLS refusal / plaintext fallback: use the existing plain-only PostgreSQL service as the negative endpoint and assert the candidate's strict TLS configuration fails rather than falling back to plaintext.
+- Cancellation socket: run a real long query through the candidate driver and instrument the TLS fixture so the test can establish that both the primary connection and the separate cancellation connection negotiated TLS. A successful primary handshake alone does not satisfy this test.
+
+A trusted/untrusted CA check on the primary socket does not by itself prove how a separate cancellation socket handles certificate validation. The cancellation connection must be observed independently. The proposed single-server fixture can prove TLS negotiation on both sockets and certificate validation for the configured shared trust policy; independently presenting a different certificate only to the cancellation socket requires a controllable proxy or equivalent test harness and remains a separate advanced case.
+
+**D. Prove cancellation at the database, not just at the client**
+
+- Check out one dedicated client for the long-running query and capture its backend PID using that same client.
+- Use a separate observer connection to inspect `pg_stat_activity` for that PID while the query is running. Confirm the observer role can see the target session and record the minimum fields needed (PID, state, and a test marker); do not collect backend secret keys or unrelated query text.
+- Abort the request, observe the driver's cancellation dispatch separately, and await the original query's terminal result. Where PostgreSQL reports query cancellation, assert SQLSTATE `57014`; do not treat an AbortError or a cancellation-dispatch callback alone as proof that the server stopped the query.
+- Poll the observer with a bounded test deadline and assert the target statement is no longer active. The test deadline is a harness guard, not a production Resolver timeout.
+- Verify completion-race behavior, concurrent callers, transaction rollback/discard, and exactly-once Pool release as separate tests. Never release the checked-out client from the cancellation-dispatch callback.
+
+The current ephemeral CI database user may be able to inspect its own session through `pg_stat_activity`, but the repository has no such observer test today. Visibility, permissions, and the exact observation query must be proven in the harness; this document does not assume them.
+
+**E. Keep the driver evaluation symmetric and reproducible**
+
+- Run each candidate in a separate test-only driver environment with an exact version and complete resolved dependency lock. Do not add either driver to application runtime dependencies as part of this test proposal.
+- Record Node.js, npm, PostgreSQL, OS, exact driver and transitive versions, TLS options with secrets redacted, and per-test evidence.
+- Keep the candidate-specific configuration gates in section 6.2: Postgres.js requires strict `verify-full` behavior; PostgreJS requires `requireSSL: true` together with verification-preserving TLS options. Reject `rejectUnauthorized: false`.
+- Initially run the new TLS/cancellation harness on Ubuntu, where the current PostgreSQL integration job already runs. A three-OS PostgreSQL matrix is a later expansion, not an assumption about current coverage.
+
+**Minimum change boundary if separately authorized later**
+
+A future implementation proposal would be limited to: (1) a test-only TLS fixture script or equivalent checked-in harness, (2) a test-only dependency manifest/lockfile for the selected candidate, (3) a dedicated cancellation integration test, and (4) a narrowly scoped CI step/job with cleanup and evidence retention. It must not wire the candidate into `src/server.ts`, change production database configuration, alter route activation, or modify unrelated CI jobs without separate explicit authorization.
+
+**Readiness decision**
+
+The existing CI can be reused for the non-TLS baseline and current adapter tests. The TLS container, certificate generation, cancellation-socket instrumentation, backend observation, Query lifecycle, Pool concurrency/reuse, and transaction cleanup are new test infrastructure. Until those fixtures and tests exist and run against an exact pinned candidate, every cancellation/TLS acceptance item remains NOT VALIDATED and no driver is selected.
 
 ### 6.3 Existing CI infrastructure fit — read-only assessment (v1.13)
 
