@@ -374,3 +374,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 7 Postgres.js reservation cancellation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage7-postgresjs-reserve-signal
+          path: .stage7-postgresjs-reserve-signal-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
