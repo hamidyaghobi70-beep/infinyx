@@ -29,7 +29,7 @@ The benchmark owner must complete and approve this section before collecting dec
 | Workload capacity | 50 concurrent HTTP requests; 10 concurrent Policy evaluations; 10 active Protected Handlers; 10 active child activities. Founder-selected benchmark load points, not yet proven supported capacity. | FOUNDER-SELECTED BENCHMARK TARGET — CAPACITY VALIDATION OPEN |
 | Workload mix | Relative proportions and service-time distributions for each operation type | OPEN |
 | Arrival model | Open-loop or closed-loop schedule, burst shape and arrival rate | OPEN |
-| Sample-size rationale | Independent run count and statistical precision rationale | OPEN |
+| Sample-size rationale | Independent run count and statistical precision rationale | FOUNDER-SELECTED MINIMUM: 30 independent runs per profile; tail-percentile precision remains OPEN |
 | Warm-up and measurement window | Exact durations and reset criteria | OPEN |
 | Randomization | Generator version, seed and deterministic input schedule | OPEN |
 | Statistical method | Confidence/uncertainty interval method and treatment of censored observations | OPEN |
@@ -122,6 +122,16 @@ For every profile and host class, report:
 - Any deviations, retries, harness failures or environmental interruptions.
 
 Do not claim that a percentile is supported merely because a tool can calculate it. If the sample is too small or observations are not independent, label the percentile unavailable or exploratory.
+
+### Founder-selected repetition and failure accounting (2026-12-04)
+
+- Minimum sample: **30 independent runs for each profile P0–P6**. This is a minimum run-count selection, not proof that 30 samples provide adequate statistical precision for every metric.
+- For P0–P5, **any timeout in an otherwise valid run makes that run a failed run** under the selected acceptance rule. Failed runs remain visible in the attempted-run denominator and failure/timeout rates; they must not be silently dropped. Do not treat a failed run as a successful latency observation.
+- P6 is the deadline-boundary safety profile: a controlled timeout is expected. Its result is judged by the required safe behavior and correctness assertions, and is reported as a safety-test outcome rather than a successful within-budget latency sample.
+- Invalid or incomplete runs must be reported separately with explicit reasons. They must not be hidden or silently reclassified as valid successes.
+- With only 30 independent observations, p95/p99 estimates are generally not sufficiently supported for acceptance. Report median and IQR for valid latency observations, alongside all failure counts/rates; mark p95/p99 unavailable or exploratory unless a separately justified sample size and statistical method support them.
+
+The 30-run minimum and the above failure-accounting rules are Founder-selected benchmark parameters. They do not authorize execution of the benchmark or establish F-03 as passed.
 
 ## 8. Acceptance decision
 
