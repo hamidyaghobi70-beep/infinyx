@@ -47,7 +47,7 @@ Required implementation evidence:
 10. Restart, concurrency, lock, commit-acknowledgment-loss reconciliation, disk/write failure, rollback, backup/restore and retention evidence. The current test set covers restart/reopen, concurrency, lock ownership, insert rollback, and a simulated lost COMMIT acknowledgment; it does not yet prove disk-full behavior, backup/restore, or retention.
 11. Documented local persistent filesystem, ownership, permissions, backup/restore owner, retention and access policy.
 
-The Founder has separately authorized and the branch now contains an isolated Audit port, SQLite adapter, and independent tests. This does not authorize or perform Runtime wiring. The current adapter has a prohibited-field-name blocklist, not a finalized per-event payload allowlist; do not describe that control as an allowlist. Backup/restore, retention, disk-full behavior, and operator ownership are not yet proven. The independent implementation is therefore a candidate, not an accepted or closed F-01 control.
+The Founder has separately authorized and the branch now contains an isolated Audit port, SQLite adapter, and independent tests. This does not authorize or perform Runtime wiring. The adapter now enforces an intentionally empty optional-payload allowlist: only the typed event envelope is accepted until a reviewed per-event field list is approved. This is a conservative data-minimization control, not a completed business-event payload design. Backup/restore, retention, disk-full behavior, and operator ownership are not yet proven. The independent implementation is therefore a candidate, not an accepted or closed F-01 control.
 
 ## 4. F-02 Private Alpha trust boundary
 
