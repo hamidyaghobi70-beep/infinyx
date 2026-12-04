@@ -65,9 +65,11 @@ export function validateOidcBffConfiguration(value: OidcBffConfiguration): void 
 const MAX_PROVIDER_RESPONSE_BYTES = 256 * 1024;
 const PROVIDER_TIMEOUT_MS = 5000;
 
-async function providerFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+type OidcProviderFetch = NonNullable<NonNullable<Parameters<typeof oidc.discovery>[4]>[typeof oidc.customFetch]>;
+
+const providerFetch: OidcProviderFetch = async (input, options) => {
   const response = await fetch(input, {
-    ...init,
+    ...(options as unknown as RequestInit),
     redirect: "error",
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
   });
@@ -100,7 +102,7 @@ async function providerFetch(input: RequestInfo | URL, init?: RequestInit): Prom
     statusText: response.statusText,
     headers
   });
-}
+};
 
 function requireHttpsEndpoint(value: string | undefined): void {
   if (typeof value !== "string") throw new OidcBffConfigurationError();
