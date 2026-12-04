@@ -51,12 +51,42 @@ describe("PostgreSQL host principal directory", () => {
     }
   });
 
-  it("denies database failures", async () => {
+  it("propagates database failures so the API can return 503", async () => {
     const database: PostgresQueryable = {
       query: vi.fn(async () => { throw new Error("database unavailable"); }) as unknown as PostgresQueryable["query"]
     };
     await expect(new PostgresHostPrincipalDirectory(database)
-      .resolvePrincipalId("issuer", "subject")).resolves.toBeUndefined();
+      .resolvePrincipalId("issuer", "subject")).rejects.toThrow("database unavailable");
+  });
+
+  it("does not start a database lookup when the caller signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("caller disconnected"));
+    const query = vi.fn(async () => ({ rows: [{ principal_id: principalId }] }));
+    const directory = new PostgresHostPrincipalDirectory({
+      query: query as unknown as PostgresQueryable["query"]
+    });
+
+    await expect(directory.resolvePrincipalId("issuer", "subject", controller.signal))
+      .rejects.toThrow("caller disconnected");
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects a late database mapping after caller cancellation", async () => {
+    const controller = new AbortController();
+    let finish!: (value: { rows: readonly { principal_id: unknown }[] }) => void;
+    const query = vi.fn(() => new Promise<{ rows: readonly { principal_id: unknown }[] }>((resolve) => {
+      finish = resolve;
+    }));
+    const directory = new PostgresHostPrincipalDirectory({
+      query: query as unknown as PostgresQueryable["query"]
+    });
+
+    const pending = directory.resolvePrincipalId("issuer", "subject", controller.signal);
+    controller.abort(new Error("caller disconnected"));
+    finish({ rows: [{ principal_id: principalId }] });
+
+    await expect(pending).rejects.toThrow("caller disconnected");
   });
 });
 
