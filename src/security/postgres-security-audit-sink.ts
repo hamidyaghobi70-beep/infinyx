@@ -21,7 +21,7 @@ export class PostgresSecurityAuditSink implements SecurityAuditSink {
         "SELECT set_config('app.tenant_id', $1, true)",
         [event.tenantId ?? ""]
       );
-      await client.query(
+      const inserted = await client.query(
         `INSERT INTO security_audit_events
           (event_id, event_type, outcome, correlation_id, actor_user_id,
            tenant_id, resource_type, resource_id, reason_code, occurred_at)
@@ -40,6 +40,7 @@ export class PostgresSecurityAuditSink implements SecurityAuditSink {
           event.occurredAt
         ]
       );
+      if (inserted.rowCount !== 1) throw new Error("Security audit insert was not confirmed.");
       await client.query("COMMIT");
       transactionOpen = false;
     } catch {
