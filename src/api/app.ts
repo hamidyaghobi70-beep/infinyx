@@ -16,7 +16,8 @@ app.use(rateLimit({
 }));
 
 type HostIdentityResolver = (
-  authenticated: AuthenticatedPrincipal
+  authenticated: AuthenticatedPrincipal,
+  signal?: AbortSignal
 ) => Promise<HostPrincipal | undefined>;
 
 let identityAuth: ReturnType<typeof createKeycloakBearerAuth> | undefined;
@@ -97,8 +98,24 @@ app.get("/api/identity", (request, response, next) => {
     response.status(503).json({ error: "Host identity resolution is not configured" });
     return;
   }
+
+  const controller = new AbortController();
+  const abortOnRequestAborted = () => controller.abort(new Error("Request aborted"));
+  const abortOnResponseClose = () => {
+    if (!response.writableEnded) controller.abort(new Error("Client disconnected"));
+  };
+  const cleanup = () => {
+    request.off("aborted", abortOnRequestAborted);
+    response.off("close", abortOnResponseClose);
+    response.off("finish", cleanup);
+  };
+  request.once("aborted", abortOnRequestAborted);
+  response.once("close", abortOnResponseClose);
+  response.once("finish", cleanup);
+
   try {
-    const principal = await hostIdentityResolver(request.auth);
+    const principal = await hostIdentityResolver(request.auth, controller.signal);
+    if (controller.signal.aborted) return;
     if (!principal ||
         typeof principal.principalId !== "string" ||
         !principal.principalId.trim() ||
@@ -115,8 +132,12 @@ app.get("/api/identity", (request, response, next) => {
       scopes: request.auth.scopes
     });
   } catch {
+    // A disconnected caller is not an authorization denial or service outage.
+    if (controller.signal.aborted) return;
     // Resolver operational failure is not an identity denial; never fall back to the external subject.
     response.status(503).json({ error: "Host identity resolution is unavailable" });
+  } finally {
+    cleanup();
   }
 });
 
