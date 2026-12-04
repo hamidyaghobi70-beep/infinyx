@@ -426,7 +426,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Re-run the private-adapter prototype after tightening the cancelled-SQL execution assertion.
+      # Re-run the private-adapter prototype after correcting the PostgreSQL runtime-scope assertion matcher.
       - name: Upload Stage 12 private adapter scheduler prototype evidence
         if: always()
         uses: actions/upload-artifact@v4
