@@ -17,6 +17,13 @@ export interface ServerRuntimeOptions {
   readonly shutdownBudgetMs?: number;
 }
 
+function assertShutdownBudgetMs(value: number | undefined): void {
+  if (value === undefined) return;
+  if (!Number.isSafeInteger(value) || value <= 0 || value > 2_147_483_647) {
+    throw new TypeError("shutdownBudgetMs must be a positive safe integer no greater than 2147483647.");
+  }
+}
+
 export interface ServerRuntime {
   readonly server: Server;
   readonly shutdown: (reason?: string, fatal?: boolean) => Promise<void>;
@@ -31,7 +38,9 @@ class ShutdownController {
   private shutdownDeadlineAt: number | undefined;
   private finalExitCode = 0;
 
-  constructor(private readonly options: ServerRuntimeOptions) {}
+  constructor(private readonly options: ServerRuntimeOptions) {
+    assertShutdownBudgetMs(options.shutdownBudgetMs);
+  }
 
   install(): void {
     this.options.process.on("SIGINT", () => {
