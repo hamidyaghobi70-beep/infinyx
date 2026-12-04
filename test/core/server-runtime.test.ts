@@ -76,6 +76,15 @@ afterEach(() => {
 });
 
 describe("server shutdown runtime", () => {
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648])(
+    "rejects invalid shared shutdown budget %s before initialization",
+    async (shutdownBudgetMs) => {
+      const setup = fixture({ shutdownBudgetMs });
+      await expect(setup.start()).rejects.toThrow(/shutdownBudgetMs must be a positive safe integer/i);
+      expect(setup.core.initialize).not.toHaveBeenCalled();
+    }
+  );
+
   it("installs all process handlers before the HTTP server begins listening", async () => {
     const setup = fixture();
     setup.listen.mockImplementation(() => {
