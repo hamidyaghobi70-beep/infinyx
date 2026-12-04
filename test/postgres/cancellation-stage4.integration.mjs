@@ -41,22 +41,22 @@ async function settle(promise, label, timeoutMs = 10000) {
     ]);
   } finally { clearTimeout(timer); }
 }
-async function waitForPid(applicationName, timeoutMs = 5000) {
+async function waitForPid(marker, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const result = await observer.query(
-      "SELECT pid, state, query FROM pg_stat_activity WHERE application_name = $1 AND state = 'active' AND query ILIKE '%pg_sleep(30)%'",
-      [applicationName]
+      "SELECT pid, state, query FROM pg_stat_activity WHERE state = 'active' AND query LIKE $1",
+      ["%" + marker + "%"]
     );
     if (result.rows[0]) return Number(result.rows[0].pid);
     await delay(20);
   }
-  throw new Error("active candidate backend not observed: " + applicationName);
+  throw new Error("active candidate backend not observed for marker: " + marker);
 }
-async function terminateOwnedBackend(pid) {
+async function terminateOwnedBackend(pid, marker) {
   const result = await observer.query(
-    "SELECT pg_terminate_backend(pid) AS terminated FROM pg_stat_activity WHERE pid = $1 AND application_name IN ('infinyx-stage4-postgresjs', 'infinyx-stage4-postgrejs')",
-    [pid]
+    "SELECT pg_terminate_backend(pid) AS terminated FROM pg_stat_activity WHERE pid = $1 AND query LIKE $2",
+    [pid, "%" + marker + "%"]
   );
   assert.equal(result.rows[0]?.terminated, true, "could not terminate the exact test-owned backend");
 }
@@ -78,7 +78,6 @@ async function runPostgresJs() {
     max: 1,
     connect_timeout: 5,
     idle_timeout: 5,
-    application_name: app
   });
   let reserved;
   try {
@@ -120,9 +119,10 @@ async function runPostgresJs() {
     assert.equal(await markerCount("postgresjs"), 0, "aborted queued Postgres.js SQL executed after capacity became available");
     record("S4-QUEUE-01/02", "postgres@4.2.0", "PASS", "queued query rejected with 57014 and marker remained absent after pool capacity was released");
 
-    const broken = sql.unsafe("SELECT pg_sleep(30)");
-    const brokenPid = await waitForPid(app);
-    await terminateOwnedBackend(brokenPid);
+    const brokenMarker = "stage4:postgresjs:broken";
+    const broken = sql.unsafe("/* " + brokenMarker + " */ SELECT pg_sleep(30)");
+    const brokenPid = await waitForPid(brokenMarker);
+    await terminateOwnedBackend(brokenPid, brokenMarker);
     const brokenResult = await settle(broken, "Postgres.js broken backend");
     assert.equal(brokenResult.kind, "rejected", "Postgres.js query unexpectedly survived backend termination");
     const fresh = await sql.unsafe("SELECT 41 AS value");
@@ -130,10 +130,11 @@ async function runPostgresJs() {
     record("S4-BROKEN-01", "postgres@4.2.0", "PASS", "terminated active backend rejected; pool supplied a healthy session for the next query");
 
     const cancelController = new AbortController();
-    const duringCancel = sql.unsafe("SELECT pg_sleep(30)").signal(cancelController.signal);
-    const cancelPid = await waitForPid(app);
+    const cancelMarker = "stage4:postgresjs:cancel-loss";
+    const duringCancel = sql.unsafe("/* " + cancelMarker + " */ SELECT pg_sleep(30)").signal(cancelController.signal);
+    const cancelPid = await waitForPid(cancelMarker);
     cancelController.abort();
-    await terminateOwnedBackend(cancelPid);
+    await terminateOwnedBackend(cancelPid, cancelMarker);
     const cancelResult = await settle(duringCancel, "Postgres.js connection loss during cancellation");
     assert.equal(cancelResult.kind, "rejected", "Postgres.js cancellation/loss unexpectedly fulfilled");
     const afterLoss = await sql.unsafe("SELECT 42 AS value");
@@ -152,7 +153,6 @@ async function runPostgreJs() {
     ssl: { ca, rejectUnauthorized: true },
     max: 1,
     acquireTimeoutMillis: 5000,
-    applicationName: app
   });
   let held;
   try {
@@ -185,24 +185,27 @@ async function runPostgreJs() {
     );
     await delay(100);
     queuedController.abort();
-    const beforeRelease = await settle(queued, "PostgreJS queued abort while acquire is held", 250);
+    const beforeRelease = await Promise.race([
+      queued.then(value => ({ kind: "fulfilled", value }), error => ({ kind: "rejected", error })),
+      delay(250).then(() => ({ kind: "pending" }))
+    ]);
     // Pool.acquire() itself has no documented AbortSignal parameter. The query
     // may remain pending until capacity returns; after that, its already-aborted
     // signal must prevent SQL execution. Record the wait separately from safety.
-    const waitedForRelease = beforeRelease.kind === "rejected" || beforeRelease.kind === "fulfilled";
     await held.close();
     held = null;
-    const queuedResult = beforeRelease.kind === "fulfilled" || beforeRelease.kind === "rejected"
-      ? beforeRelease
-      : await settle(queued, "PostgreJS queued query after release");
+    const queuedResult = beforeRelease.kind === "pending"
+      ? await settle(queued, "PostgreJS queued query after release")
+      : beforeRelease;
     assert.equal(queuedResult.kind, "rejected", "PostgreJS queued query unexpectedly fulfilled after abort");
     await delay(100);
     assert.equal(await markerCount("postgrejs"), 0, "aborted queued PostgreJS SQL executed after capacity became available");
     record("S4-QUEUE-01/02", "postgrejs@3.17.1", "PASS", "aborted queued query did not execute; rejected " + (beforeRelease.kind === "rejected" ? "before" : "after") + " pool capacity was released (acquire queue is not directly abortable via documented API)");
 
-    const broken = pool.query("SELECT pg_sleep(30)");
-    const brokenPid = await waitForPid(app);
-    await terminateOwnedBackend(brokenPid);
+    const brokenMarker = "stage4:postgrejs:broken";
+    const broken = pool.query("/* " + brokenMarker + " */ SELECT pg_sleep(30)");
+    const brokenPid = await waitForPid(brokenMarker);
+    await terminateOwnedBackend(brokenPid, brokenMarker);
     const brokenResult = await settle(broken, "PostgreJS broken backend");
     assert.equal(brokenResult.kind, "rejected", "PostgreJS query unexpectedly survived backend termination");
     const fresh = await pool.query("SELECT 41 AS value", { objectRows: true });
@@ -210,10 +213,11 @@ async function runPostgreJs() {
     record("S4-BROKEN-01", "postgrejs@3.17.1", "PASS", "terminated active backend rejected; pool supplied a healthy session for the next query");
 
     const cancelController = new AbortController();
-    const duringCancel = pool.query("SELECT pg_sleep(30)", { signal: cancelController.signal });
-    const cancelPid = await waitForPid(app);
+    const cancelMarker = "stage4:postgrejs:cancel-loss";
+    const duringCancel = pool.query("/* " + cancelMarker + " */ SELECT pg_sleep(30)", { signal: cancelController.signal });
+    const cancelPid = await waitForPid(cancelMarker);
     cancelController.abort();
-    await terminateOwnedBackend(cancelPid);
+    await terminateOwnedBackend(cancelPid, cancelMarker);
     const cancelResult = await settle(duringCancel, "PostgreJS connection loss during cancellation");
     assert.equal(cancelResult.kind, "rejected", "PostgreJS cancellation/loss unexpectedly fulfilled");
     const afterLoss = await pool.query("SELECT 42 AS value", { objectRows: true });
