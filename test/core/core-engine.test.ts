@@ -702,6 +702,11 @@ describe("ENG-002 protected-operation shutdown drain", () => {
       .resolves.toMatchObject({ status: "denied" });
     expect(cleanupCalls).toBe(0);
     expect(handlerCalls).toBe(1);
+    const originalDeadline = (engine as unknown as { observationDeadlineAt: number }).observationDeadlineAt;
+    const retry = engine.stop();
+    await expect(retry).rejects.toMatchObject({ code: "PROTECTED_OPERATION_DRAIN_TIMEOUT" });
+    expect((engine as unknown as { observationDeadlineAt: number }).observationDeadlineAt).toBe(originalDeadline);
+    expect(cleanupCalls).toBe(0);
 
     release();
     await execution;
@@ -1139,7 +1144,8 @@ describe("ENG-002 drain deadline configuration", () => {
     ["negative infinity", Number.NEGATIVE_INFINITY],
     ["null", null],
     ["below range", -2],
-    ["above range", 2_147_483_648],
+    ["above fixed 30 second limit", 30_001],
+    ["above timer range", 2_147_483_648],
     ["string", "1000"],
     ["explicit undefined", undefined]
   ])("rejects %s before an engine can run", (_label, value) => {
@@ -1153,6 +1159,14 @@ describe("ENG-002 drain deadline configuration", () => {
     expect(observed).toMatchObject({ code: "PROTECTED_OPERATION_SHUTDOWN_CONFIG_INVALID" });
   });
 
+  it("caps a later external deadline at the fixed 30 second Core Engine budget", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+    const engine = new CoreEngine();
+    engine.requestShutdown("test", 60_100);
+    expect((engine as unknown as { observationDeadlineAt: number }).observationDeadlineAt).toBe(30_100);
+    clock.mockRestore();
+  });
+
   it("preserves an interior drain deadline override without coercion", () => {
     const engine = new CoreEngine({
       protectedOperationShutdown: { drainDeadlineMs: 137 }
@@ -1160,7 +1174,7 @@ describe("ENG-002 drain deadline configuration", () => {
     expect((engine as unknown as { drainDeadlineMs: number }).drainDeadlineMs).toBe(137);
   });
 
-  it.each([1, 2_147_483_647])("accepts the inclusive boundary %i", async (value) => {
+  it.each([1, 30_000])("accepts the inclusive boundary %i", async (value) => {
     const engine = new CoreEngine({
       protectedOperationShutdown: { drainDeadlineMs: value }
     });
