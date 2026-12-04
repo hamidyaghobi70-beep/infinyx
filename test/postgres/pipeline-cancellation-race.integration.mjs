@@ -128,19 +128,20 @@ async function completionObservedBeforeAbort(iterations=8){
   record("PIPE-RACE-002: A result observed before abort; already-dispatched B remained fulfilled in "+iterations+" trials");
  } finally { await sql.end({timeout:5}); }
 }
-async function completionBoundaryRace(iterations=18){
+async function completionBoundaryRace(iterations=18,maxPipeline=4){
  const dispatches=[];
- const sql=postgres({...common,max:1,max_pipeline:4,application_name:"infinyx-stage5-completion-boundary",debug:(connectionId,query)=>{if(query.includes("stage5-")) dispatches.push({connectionId,query,at:Date.now()});}});
+ const label="max_pipeline="+maxPipeline;
+ const sql=postgres({...common,max:1,max_pipeline:maxPipeline,application_name:"infinyx-stage5-completion-boundary-"+maxPipeline,debug:(connectionId,query)=>{if(query.includes("stage5-")) dispatches.push({connectionId,query,at:Date.now()});}});
  try {
-  const probeMarker="stage5-boundary-probe";
+  const probeMarker="stage5-boundary-probe-"+maxPipeline;
   const probe=await sql.unsafe("SELECT pg_backend_pid() AS pid, '"+probeMarker+"' AS marker");
   const probeDispatch=dispatches.find(d=>d.query.includes(probeMarker));
   assert.ok(probeDispatch,"boundary case debug hook did not observe backend probe");
-  const pid=Number(probe[0].pid);
-  let fulfilledA=0, cancelledA=0, fulfilledB=0;
+  let fulfilledA=0, cancelledA=0, fulfilledB=0, failedB=0;
+  const failureCodes=[];
   const delays=[0,50,100];
   for(let i=0;i<iterations;i++){
-   const marker="stage5-boundary-"+i;
+   const marker="stage5-boundary-"+maxPipeline+"-"+i;
    const delayMs=delays[i%delays.length];
    const ctl=new AbortController();
    const a=sql.unsafe("SELECT pg_sleep(0.12), '"+marker+"-A' AS marker").signal(ctl.signal);
@@ -150,17 +151,27 @@ async function completionBoundaryRace(iterations=18){
    await waitActive(marker+"-A");
    await sleep(10);
    const aDispatch=dispatches.find(d=>d.query.includes(marker+"-A"));
-   const bDispatch=dispatches.find(d=>d.query.includes(marker+"-B"));
-   assert.ok(aDispatch && bDispatch,"boundary case A/B dispatch not observed");
+   const bDispatchBeforeAbort=dispatches.find(d=>d.query.includes(marker+"-B"));
+   assert.ok(aDispatch,"boundary case A dispatch not observed");
    assert.equal(aDispatch.connectionId,probeDispatch.connectionId);
-   assert.equal(bDispatch.connectionId,aDispatch.connectionId,"boundary B was not dispatched on A's same connection");
+   if(maxPipeline===1) assert.equal(bDispatchBeforeAbort,undefined,"P1 B must remain queued while A is active");
+   else {
+    assert.ok(bDispatchBeforeAbort,"Pn B was not dispatched while A was active");
+    assert.equal(bDispatchBeforeAbort.connectionId,aDispatch.connectionId,"Pn B was not dispatched on A's same connection");
+   }
    await sleep(delayMs);
    const beforeAbort=await Promise.race([aOutcome,sleep(10).then(()=>({kind:"pending"}))]);
    let ao, timing;
    if(beforeAbort.kind==="pending"){
     timing="abort-requested-while-A-pending";
+    const abortAt=Date.now();
     ctl.abort();
     ao=await aOutcome;
+    if(maxPipeline===1) {
+     // Pool-waiting B must only dispatch after A's cancellation releases capacity.
+     const bEvent=await waitForDispatch(dispatches,marker+"-B");
+     assert.ok(bEvent.at>=abortAt,"P1 B dispatched before A cancellation released Pool capacity");
+    }
    } else {
     timing="A-result-observed-before-abort";
     ao=beforeAbort;
@@ -175,18 +186,34 @@ async function completionBoundaryRace(iterations=18){
     cancelledA++;
    }
    const bo=await bOutcome;
-   assert.equal(bo.kind,"fulfilled","B must remain fulfilled across the completion/abort boundary");
-   assert.equal(bo.value[0]?.marker,marker+"-B");
-   fulfilledB++;
-   fs.appendFileSync(file,JSON.stringify({completion_boundary_case:marker,delay_ms:delayMs,timing,a_connection_id:aDispatch.connectionId,b_connection_id:bDispatch.connectionId,b_dispatched_before_abort:true,a_outcome:ao.kind,b_outcome:bo.kind})+"\n");
+   if(bo.kind==="fulfilled"){
+    assert.equal(bo.value[0]?.marker,marker+"-B");
+    fulfilledB++;
+   } else {
+    failedB++;
+    failureCodes.push(codeOf(bo.error)??"NO_SQLSTATE");
+   }
+   const bDispatch=dispatches.find(d=>d.query.includes(marker+"-B"));
+   assert.ok(bDispatch,"boundary case B dispatch not observed after settlement");
+   assert.equal(bDispatch.connectionId,aDispatch.connectionId,"boundary B did not use A's same connection");
+   fs.appendFileSync(file,JSON.stringify({completion_boundary_case:marker,delay_ms:delayMs,timing,a_connection_id:aDispatch.connectionId,b_connection_id:bDispatch.connectionId,b_dispatched_before_abort:Boolean(bDispatchBeforeAbort),a_outcome:ao.kind,b_outcome:bo.kind,b_sqlstate:codeOf(bo.error)??null,b_error:bo.error?.message??null})+"\n");
    const health=await sql.unsafe("SELECT 1 AS ok"); assert.equal(Number(health[0].ok),1);
   }
-  const summary={completion_boundary_iterations:iterations,a_fulfilled:fulfilledA,a_cancelled:cancelledA,b_fulfilled:fulfilledB};
+  const summary={max_pipeline:maxPipeline,completion_boundary_iterations:iterations,a_fulfilled:fulfilledA,a_cancelled:cancelledA,b_fulfilled:fulfilledB,b_failed:failedB,b_failure_codes:failureCodes};
   fs.appendFileSync(file,JSON.stringify(summary)+"\n");
-  record("PIPE-RACE-003: "+iterations+" controlled completion-boundary trials; A fulfilled="+fulfilledA+", canceled="+cancelledA+"; B fulfilled="+fulfilledB);
+  if(failedB>0) failRecord("PIPE-RACE-003 "+label+": B was canceled/rejected in "+failedB+"/"+iterations+" boundary trials; SQLSTATEs="+failureCodes.join(","));
+  else record("PIPE-RACE-003 "+label+": "+iterations+" controlled completion-boundary trials; A fulfilled="+fulfilledA+", canceled="+cancelledA+"; B fulfilled="+fulfilledB);
  } finally { await sql.end({timeout:5}); }
 }
-
+async function waitForDispatch(dispatches, marker, timeoutMs=5000){
+ const until=Date.now()+timeoutMs;
+ while(Date.now()<until){
+  const found=dispatches.find(d=>d.query.includes(marker));
+  if(found) return found;
+  await sleep(10);
+ }
+ throw new Error("driver dispatch hook did not observe queued query "+marker);
+}
 async function queuedAbort(){
  const dispatches=[];
  const sql=postgres({...common,max:1,max_pipeline:1,application_name:"infinyx-stage5-queued-abort",debug:(connectionId,query)=>{if(query.includes("stage5-")) dispatches.push({connectionId,query,at:Date.now()});}});
@@ -219,7 +246,8 @@ try {
  await runConfig(1,12);
  await runConfig(4,20);
  await completionObservedBeforeAbort(8);
- await completionBoundaryRace(18);
+ await completionBoundaryRace(18,1);
+ await completionBoundaryRace(18,4);
  await queuedAbort();
  record("Stage 5 matrix completed");
 } catch(e) { failRecord((e?.code??e?.cause?.code??e?.name??"Error")+": "+String(e?.message??"").slice(0,240)); process.exitCode=1; }
