@@ -5,7 +5,7 @@
 > Design proposal only. This document does not select Postgres.js as the production driver and does not authorize implementation, dependency changes, runtime wiring, CI changes, merge, release, deployment, or activation.
 
 - Document ID: `ARC-PGJS-ADAPTER-001`
-- Version: 1.0
+- Version: 1.1
 - Status: `PROPOSAL — TECHNICAL VALIDATION REQUIRED`
 - Candidate: `postgres@4.2.0`
 - Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `DEC-PG-POOL-ABORT-001`; `RPT-PG-CANCEL-CANDIDATES-001`
@@ -51,12 +51,30 @@ The Stage 4 harness used a reserved connection to saturate the Pool and observed
 
 ### 3.3 Pipelining constraint
 
-The exact candidate research records that cancellation races can affect queries already pipelined behind the target operation. Therefore:
+The Postgres.js cancellation documentation explains that a CancelRequest targets whatever query is active on the backend when the request arrives. A later query already pipelined behind the canceled query can therefore be affected by a timing race. The same documentation says Postgres.js avoids sending cancellation once the target query's result has arrived, and pauses further writes on that connection while cancellation is being processed; this reduces, but does not eliminate, the already-pipelined-query case.
 
-- Do not assume that independent calls are isolated merely because they carry different AbortSignals.
-- Before implementation, establish the exact Postgres.js 4.2.0 scheduling/pipeline behavior used by the adapter.
-- The adapter's lookup execution model must prevent an unrelated operation from sharing a cancellation-sensitive pipeline unless the exact configuration and concurrency semantics are documented and integration-tested.
-- Do not invent a Pool or pipeline setting in this proposal. Pin and test the exact supported option before any implementation decision.
+The documentation also defines a query as waiting for a Pool connection when all connections are reserved, inside transactions, or at their `max_pipeline` in-flight limit. This distinction matters: an operation genuinely waiting in the Pool queue can be withdrawn before submission, while an operation already pipelined on a backend is a different cancellation state.
+
+Therefore:
+
+- Do not assume independent calls are isolated merely because they carry different AbortSignals.
+- Do not treat the Stage 4 saturated-Pool queue test as proof of pipeline-race isolation.
+- Before implementation, establish the exact Postgres.js 4.2.0 scheduling behavior for concurrent identity lookups and determine whether any two cancellation-sensitive lookups can be pipelined on one backend.
+- The proof-of-concept must deliberately block one backend query, queue a second query behind it on the same backend, abort the first at controlled points, and prove that the second query's result is never misattributed, spuriously canceled, or left unsettled. It must also repeat with different Pool connections and concurrent callers.
+- If safe isolation requires a documented Pool option or a dedicated Pool configuration, validate the exact option against the v4.2.0 tagged source/types and measure the resulting capacity impact. Do not invent a setting or mutate driver internals.
+
+### 3.4 Supported cancellation surface — evidence and qualification
+
+The public Postgres.js README describes per-query `.signal(AbortSignal)`: a query still waiting for a Pool connection is rejected without being sent; a running query receives a PostgreSQL CancelRequest. It also documents `queue_timeout`, `query_timeout`, and `cancel_timeout` as distinct driver controls. The v4.2.0 release notes additionally state that pending `sql.begin` and `sql.reserve` requests can be removed from the connection queue by `.cancel()` or `.signal()`, with rejection using SQLSTATE `57014` before the transaction callback runs or a connection is handed over.
+
+The exact Stage 4 test evidence is narrower and remains important: for the pinned `postgres@4.2.0` candidate, the queued signal-bearing query rejected before the test released its reserved connection. That is a direct repository-fixture observation of the required Option A behavior for the tested query path. The upstream public documentation and v4.2.0 release notes corroborate that this is an intended supported API, rather than an undocumented queue manipulation.
+
+Qualification: the README link below tracks the upstream default branch and is not, by itself, immutable proof of the v4.2.0 tagged documentation. The release-note entry is version-specific; the repository Stage 4 run is the pinned-package behavioral evidence. Before a prototype is authorized, archive or inspect the exact v4.2.0 README/source/type declarations and record their immutable upstream commit/tag references.
+
+References:
+- Postgres.js cancellation documentation: https://github.com/porsager/postgres#canceling-queries-in-progress
+- Postgres.js v4.2.0 release notes: https://whatsnew.fyi/product/postgres-js/releases/v4.2.0
+- Stage 4 CI Run #2326: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47303710753
 
 ## 4. Active-query lifecycle
 
@@ -143,7 +161,7 @@ Every result must be tied to the exact source SHA, package lock/graph, CI Run ID
 
 1. Founder has not selected Postgres.js or authorized adding it as a runtime dependency.
 2. The exact transitive dependency graph must be pinned and reviewed in the context of a separately authorized prototype.
-3. Pipeline isolation strategy must be grounded in exact-version API/configuration evidence and tests.
+3. Pipeline isolation strategy must be grounded in exact-version API/configuration evidence and tests; the already-pipelined-query cancellation race is not closed by the existing queue-abort test.
 4. The repository's current host-directory port and composition root must be inspected before proposing any interface adaptation.
 5. Resolver numeric timeout remains TBD. No timeout value may be guessed or copied from driver defaults.
 6. Independent audit and Founder approval remain required before any protected-route activation.
