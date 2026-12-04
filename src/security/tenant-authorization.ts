@@ -1,0 +1,154 @@
+import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import {
+  getTenantMembership,
+  TenantAuthorizationError,
+  type TenantRole
+} from "../persistence/tenant-membership.js";
+import type { TenantTransaction } from "../persistence/tenant-transaction.js";
+
+/**
+ * Operation-level permissions. These names are stable application contracts;
+ * domain modules must request the narrow action they are about to perform.
+ */
+export const TENANT_PERMISSIONS = [
+  "tenant.read",
+  "tenant.settings.manage",
+  "tenant.members.read",
+  "tenant.members.manage",
+  "customer.read",
+  "customer.create",
+  "customer.update",
+  "customer.delete",
+  "product.read",
+  "product.create",
+  "product.update",
+  "product.delete",
+  "order.read",
+  "order.create",
+  "order.update",
+  "order.cancel",
+  "marketing.read",
+  "marketing.manage",
+  "commission.read",
+  "commission.manage",
+  "report.read",
+  "security.audit.read",
+  "integration.manage"
+] as const;
+
+export type TenantPermission = (typeof TENANT_PERMISSIONS)[number];
+
+const READ_PERMISSIONS: readonly TenantPermission[] = [
+  "tenant.read",
+  "tenant.members.read",
+  "customer.read",
+  "product.read",
+  "order.read",
+  "marketing.read",
+  "commission.read",
+  "report.read"
+];
+
+const OWNER_PERMISSIONS: readonly TenantPermission[] = [
+  ...TENANT_PERMISSIONS
+];
+
+const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
+  ...TENANT_PERMISSIONS.filter(permission => permission !== "security.audit.read")
+];
+
+const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
+  ...READ_PERMISSIONS,
+  "customer.create",
+  "customer.update",
+  "product.create",
+  "product.update",
+  "order.create",
+  "order.update",
+  "order.cancel",
+  "marketing.manage",
+  "commission.read",
+  "report.read"
+];
+
+const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
+  ...READ_PERMISSIONS,
+  "customer.create",
+  "customer.update",
+  "product.create",
+  "product.update",
+  "order.create",
+  "order.update",
+  "marketing.manage"
+];
+
+const VIEWER_PERMISSIONS: readonly TenantPermission[] = READ_PERMISSIONS;
+
+const ROLE_PERMISSIONS: Readonly<Record<TenantRole, readonly TenantPermission[]>> = {
+  owner: OWNER_PERMISSIONS,
+  admin: ADMIN_PERMISSIONS,
+  manager: MANAGER_PERMISSIONS,
+  editor: EDITOR_PERMISSIONS,
+  viewer: VIEWER_PERMISSIONS
+};
+
+const PERMISSION_SET = new Set<string>(TENANT_PERMISSIONS);
+
+/** Pure, default-deny role-to-permission policy. Unknown actions are denied. */
+export function evaluateTenantPermission(role: TenantRole, permission: string): boolean {
+  if (!PERMISSION_SET.has(permission)) return false;
+  return ROLE_PERMISSIONS[role]?.includes(permission as TenantPermission) ?? false;
+}
+
+export type TenantAuthorizationDecision =
+  | { readonly allowed: true; readonly permission: TenantPermission; readonly tenantId: string }
+  | {
+      readonly allowed: false;
+      readonly permission: string;
+      readonly reason: "inactive_membership" | "cross_tenant_access" | "permission_missing" | "unknown_permission";
+    };
+
+/**
+ * Resolves membership inside the already-authorized tenant transaction.
+ * A caller-supplied tenant ID is only a resource selector, never proof of access.
+ */
+export async function authorizeTenantPermission(
+  transaction: TenantTransaction,
+  principal: AuthenticatedPrincipal,
+  permission: string,
+  resourceTenantId: string
+): Promise<TenantAuthorizationDecision> {
+  if (!PERMISSION_SET.has(permission)) {
+    return { allowed: false, permission, reason: "unknown_permission" };
+  }
+
+  const membership = await getTenantMembership(transaction, principal);
+  if (!membership) {
+    return { allowed: false, permission, reason: "inactive_membership" };
+  }
+  if (membership.tenantId !== resourceTenantId) {
+    return { allowed: false, permission, reason: "cross_tenant_access" };
+  }
+  if (!evaluateTenantPermission(membership.role, permission)) {
+    return { allowed: false, permission, reason: "permission_missing" };
+  }
+
+  return {
+    allowed: true,
+    permission: permission as TenantPermission,
+    tenantId: membership.tenantId
+  };
+}
+
+/** Throwing guard for domain services; denial is the only fallback. */
+export async function requireTenantPermission(
+  transaction: TenantTransaction,
+  principal: AuthenticatedPrincipal,
+  permission: TenantPermission,
+  resourceTenantId: string
+): Promise<void> {
+  const decision = await authorizeTenantPermission(
+    transaction, principal, permission, resourceTenantId
+  );
+  if (!decision.allowed) throw new TenantAuthorizationError();
+}
