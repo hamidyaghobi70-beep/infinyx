@@ -201,7 +201,11 @@ node test/postgres/postgresjs-reserved-lease-isolation.integration.mjs || stage8
 stage9_status=0
 node test/postgres/postgresjs-reserved-lease-stress.integration.mjs || stage9_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status" >&2
+# Stage 10 exercises the complete test-only request lifecycle on reserved leases.
+stage10_status=0
+node test/postgres/postgresjs-request-lifecycle.integration.mjs || stage10_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 || "$stage10_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status; Stage 10 exit=$stage10_status" >&2
   exit 1
 fi
