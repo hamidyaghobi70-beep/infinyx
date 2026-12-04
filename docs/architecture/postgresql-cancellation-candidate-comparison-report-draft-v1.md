@@ -5,7 +5,7 @@
 > Evidence-based comparison of isolated CI candidates only. This report does not select a driver, approve production readiness, authorize application dependency changes, production adapter implementation, runtime configuration, merge, release, deployment, publication, tagging, or protected-route activation.
 
 - Document ID: `RPT-PG-CANCEL-CANDIDATES-001`
-- Version: 1.0
+- Version: 1.1
 - Status: `EVIDENCE RECORDED — DECISION PENDING`
 - Branch: `implementation/eng-002-audit-identity-capabilities`
 - Related documents: `ARC-PG-CANCEL-001`; `TST-PG-CANCEL-STAGE4-001`
@@ -44,7 +44,7 @@ Exact Stage 4 implementation commit: `b10f71ea58feeb2b10072e6191a55243be4169f6`.
 | Transaction cancellation recovery | PASS | PASS | Canceled transaction was explicitly rolled back before reuse |
 | Completion/abort race | PASS | PASS | 20 bounded rounds per driver; 6 fulfilled and 14 canceled; health query succeeded after every settlement |
 | Queued query abort safety | PASS | PASS, with limitation | Aborted queued SQL did not execute after pool capacity was released |
-| Immediate cancellation of pool-acquisition wait | Observed behavior passed test | Not established by documented API | PostgreJS 3.17.1 `Pool.acquire()` does not expose a direct AbortSignal for acquisition-queue cancellation; test promise rejected after capacity was released, and marker confirmed SQL never executed |
+| Immediate cancellation of pool-acquisition wait | PASS in tested queue case | FAIL in tested documented API path | Postgres.js query rejected with SQLSTATE `57014` while the reserved connection was still held. PostgreJS query remained pending during the bounded pre-release observation and rejected only after the held connection was released; its documented `Pool.acquire()` API exposes no direct AbortSignal for that wait. |
 | Active backend termination | PASS | PASS | Active operation rejected; subsequent pooled query obtained a healthy session |
 | Connection loss during cancellation | PASS | PASS | Original operation rejected; subsequent pooled query used a healthy session |
 
@@ -73,15 +73,24 @@ The evidence does not establish:
 
 Stage 3's proxy evidence records PostgreSQL's TLS-acceptance response `S` to SSLRequest; it is not a standalone packet-level proof of every aspect of TLS handshake internals. The successful cancellation over the hostssl-only endpoint with strict CA verification is corroborating evidence.
 
-## 5. Neutral comparison — no driver selected
+## 5. Option A eligibility gate — initial evidence
+
+The Founder approved immediate Pool-acquisition cancellation as a required policy in decision brief `DEC-PG-POOL-ABORT-001` (version 1.2). Against the existing Stage 4 test evidence:
+
+- Postgres.js 4.2.0: **passes the tested immediate queued-query rejection case**. The test held a reserved connection and awaited the aborted queued query's rejection before releasing that connection.
+- PostgreJS 3.17.1: **does not pass the tested immediate-wait cancellation case**. The queued operation remained pending during the pre-release observation and rejected only after capacity was released.
+
+This is a narrow candidate-gate result, not a selection. Postgres.js must still satisfy all other project-specific adapter, TLS, dependency, lifecycle, and operational gates. PostgreJS could only be reconsidered if a supported API or separately reviewed adapter-level queue mechanism meets Option A without undocumented internals or unsafe queue manipulation.
+
+## 6. Neutral comparison — no driver selected
 
 The test evidence does not justify declaring one candidate the overall winner.
 
-- Postgres.js 4.2.0 passed every exercised scenario, including the queued-abort scenario.
-- PostgreJS 3.17.1 passed every exercised safety scenario, but its pool acquisition queue does not expose direct AbortSignal cancellation through the documented API. The tested queued SQL did not execute, but the waiting promise only rejected after pool capacity was released.
+- Postgres.js 4.2.0 passed every exercised scenario, including the queued-abort scenario. Its Stage 4 test awaited the queued query's rejection before releasing the held reserved connection, providing a positive observation for Option A in that exact case.
+- PostgreJS 3.17.1 passed the tested no-execution safety scenario, but failed the newly Founder-approved Option A responsiveness gate on the documented API path: its queued operation remained pending until pool capacity was released. The tested queued SQL did not execute.
 - This is a meaningful API/operational distinction. Whether it is disqualifying depends on the application's required cancellation semantics and approved adapter contract; this report does not make that product decision.
 
-## 6. Required decision gates before production work
+## 7. Required decision gates before production work
 
 1. Confirm the required semantics for cancellation while waiting to acquire a pooled connection. If immediate acquisition cancellation is mandatory, document how each candidate meets it through a supported API.
 2. Review exact-version public API guarantees, maintenance/support policy, licensing, dependency footprint, and compatibility with the repository's supported Node.js/PostgreSQL matrix.
@@ -91,6 +100,6 @@ The test evidence does not justify declaring one candidate the overall winner.
 6. Keep the Resolver timeout budget unresolved until an actual latency budget is supplied and approved.
 7. Require independent audit of the exact implementation SHA before any protected-route activation; activation remains separately subject to Founder authorization.
 
-## 7. Governance
+## 8. Governance
 
 This report is documentation only. It does not change application source, root dependencies, driver selection, runtime configuration, timeout values, or production behavior. It does not authorize merge, release, deployment, publication, tagging, or activation. PR #17 remains untouched and is not evidence for this candidate comparison.
