@@ -47,7 +47,7 @@ async function runConfig(maxPipeline, iterations=12) {
    const marker="stage5-"+maxPipeline+"-"+i;
    const ctl=new AbortController();
    const a=reserved.unsafe("SELECT pg_sleep(2), '"+marker+"-A' AS marker").signal(ctl.signal);
-   const b=reserved.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(undefined);
+   const b=reserved.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker");
    await waitActive(pid,marker+"-A");
    await sleep(100);
    ctl.abort();
