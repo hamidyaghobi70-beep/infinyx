@@ -46,9 +46,10 @@ export function createHostIdentityResolver(
         issuer: authenticated.issuer,
         subject: authenticated.subject
       });
-    } catch {
-      // Identity-store outages must never turn into an authenticated fallback.
-      return undefined;
+    } catch (error) {
+      // Preserve operational failures so the API boundary can return 503.
+      // Only an explicit missing or invalid mapping is represented as undefined.
+      throw error;
     }
   };
 }
