@@ -1,11 +1,11 @@
 import { app } from "./api/app.js";
-import { CoreEngine } from "./core/core-engine.js";
+import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
 import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 
 const config = loadConfig();
-const core = new CoreEngine();
+const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
 
 await startServerRuntime({
   app,
