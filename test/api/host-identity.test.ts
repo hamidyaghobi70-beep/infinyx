@@ -54,6 +54,40 @@ describe("host identity resolver", () => {
       .rejects.toThrow("directory unavailable");
   });
 
+  it("passes the caller AbortSignal to the host directory", async () => {
+    const controller = new AbortController();
+    const resolvePrincipalId = vi.fn(async () => "principal-opaque-123");
+    const resolve = createHostIdentityResolver({ resolvePrincipalId });
+    await resolve(authenticated, controller.signal);
+    expect(resolvePrincipalId).toHaveBeenCalledWith(
+      authenticated.issuer,
+      authenticated.subject,
+      controller.signal
+    );
+  });
+
+  it("does not start directory work when the caller signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("caller disconnected"));
+    const resolvePrincipalId = vi.fn(async () => "principal-opaque-123");
+    const resolve = createHostIdentityResolver({ resolvePrincipalId });
+    await expect(resolve(authenticated, controller.signal)).rejects.toThrow("caller disconnected");
+    expect(resolvePrincipalId).not.toHaveBeenCalled();
+  });
+
+  it("does not return a mapping if cancellation occurs while directory work is pending", async () => {
+    const controller = new AbortController();
+    let finish!: (value: string | undefined) => void;
+    const resolvePrincipalId = vi.fn(() => new Promise<string | undefined>((resolve) => {
+      finish = resolve;
+    }));
+    const resolve = createHostIdentityResolver({ resolvePrincipalId });
+    const pending = resolve(authenticated, controller.signal);
+    controller.abort(new Error("caller disconnected"));
+    finish("principal-opaque-123");
+    await expect(pending).rejects.toThrow("caller disconnected");
+  });
+
   it.each(["", "  ", "x".repeat(257), "principal\u0000forged"])(
     "denies malformed internal principal identifiers",
     async (principalId) => {
