@@ -10,6 +10,8 @@ describe("CoreEngine", () => {
     const engine = new CoreEngine();
     const internal = engine as unknown as { enterRecovery: (error: CoreError) => void };
     internal.enterRecovery(new CoreError("PROTECTED_OPERATION_SHUTDOWN_FAILED", "executor-private-message"));
+    internal.enterRecovery(new CoreError("PROTECTED_OPERATION_DRAIN_TIMEOUT", "handler-drain-private-message"));
+    internal.enterRecovery(new CoreError("POLICY_EVALUATION_DRAIN_TIMEOUT", "policy-drain-private-message"));
     internal.enterRecovery(new CoreError("POLICY_SHUTDOWN_FAILED", "policy-private-message"));
 
     const failure = await engine.stop().catch((error: unknown) => error);
@@ -19,7 +21,9 @@ describe("CoreEngine", () => {
     expect(recoveryError.details).toEqual({
       blockerCodes: [
         "POLICY_SHUTDOWN_FAILED",
-        "PROTECTED_OPERATION_SHUTDOWN_FAILED"
+        "PROTECTED_OPERATION_SHUTDOWN_FAILED",
+        "POLICY_EVALUATION_DRAIN_TIMEOUT",
+        "PROTECTED_OPERATION_DRAIN_TIMEOUT"
       ]
     });
     expect(Object.isFrozen(recoveryError.details)).toBe(true);
@@ -921,20 +925,28 @@ describe("ENG-002 protected-operation shutdown drain", () => {
   });
 
 
-  it("maps delegate shutdown rejection to the normative policy shutdown error code", async () => {
+  it("normalizes legacy POLICY_RUNTIME_UNRESOLVED shutdown rejection and preserves its cause", async () => {
     const engine = new CoreEngine({
       policy: { evaluate: async () => ({ effect: "allow", reason: "ok" }) }
     });
     const policy = engine.policy as unknown as { shutdown: (options?: unknown) => Promise<void> };
-    policy.shutdown = () => { throw new Error("policy shutdown initiation failed"); };
+    const underlying = new CoreError(
+      "POLICY_RUNTIME_UNRESOLVED",
+      "legacy policy runtime unresolved"
+    );
+    policy.shutdown = () => Promise.reject(underlying);
     await engine.initialize();
     await engine.start();
-    await expect(engine.stop()).rejects.toMatchObject({
-      code: "POLICY_SHUTDOWN_FAILED"
-    });
-    await expect(engine.stop()).rejects.toMatchObject({
-      code: "POLICY_SHUTDOWN_FAILED"
-    });
+
+    const failure = await engine.stop().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(CoreError);
+    expect((failure as CoreError).code).toBe("POLICY_SHUTDOWN_FAILED");
+    expect((failure as CoreError).cause).toBe(underlying);
+
+    const repeated = await engine.stop().catch((error: unknown) => error);
+    expect(repeated).toBeInstanceOf(CoreError);
+    expect((repeated as CoreError).code).toBe("POLICY_SHUTDOWN_FAILED");
+    expect((repeated as CoreError).cause).toBe(underlying);
   });
 
   it("keeps policy delegate shutdown failure sticky and never re-initiates it", async () => {

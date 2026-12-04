@@ -331,14 +331,12 @@ export class CoreEngine {
       policyShutdown = Promise.reject(error);
     }
     this.policyShutdownPromise = policyShutdown.catch((error: unknown) => {
-      const code = error instanceof CoreError && error.code === "POLICY_RUNTIME_UNRESOLVED"
-        ? "POLICY_RUNTIME_UNRESOLVED"
-        : "POLICY_SHUTDOWN_FAILED";
+      // A rejected policy.shutdown() is a shutdown failure regardless of
+      // any legacy code carried by the delegate. Actual unsettled evaluation
+      // work is reported separately as POLICY_EVALUATION_DRAIN_TIMEOUT.
       this.enterRecovery(new CoreError(
-        code,
-        code === "POLICY_RUNTIME_UNRESOLVED"
-          ? "Policy runtime shutdown remained unresolved after initiation."
-          : "Policy shutdown failed after initiation.",
+        "POLICY_SHUTDOWN_FAILED",
+        "Policy shutdown failed after initiation.",
         { cause: error }
       ));
       // Convert to a fulfilled observation promise; the sticky blocker is
@@ -366,9 +364,12 @@ export class CoreEngine {
     const primary = blockers[0]!;
     this.lastObservedBlockerCodes = blockers.map((blocker) => blocker.code);
     this.lastShutdownCause = primary;
-    return new CoreError(primary.code, primary.message, undefined, {
-      blockerCodes: blockers.map((blocker) => blocker.code)
-    });
+    return new CoreError(
+      primary.code,
+      primary.message,
+      primary.cause === undefined ? undefined : { cause: primary.cause },
+      { blockerCodes: blockers.map((blocker) => blocker.code) }
+    );
   }
 
   private collectObservedDrainBlockers(): CoreError[] {
