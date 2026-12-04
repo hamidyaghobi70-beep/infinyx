@@ -122,7 +122,7 @@ export function buildPostgresPoolConfig(
     throw new PostgresConfigurationError();
   }
 
-  const config: PoolConfig = {
+  const config: PostgresPoolConfig = {
     connectionString,
     max: boundedInteger(env.DATABASE_POOL_MAX, 5, 1, 20),
     connectionTimeoutMillis: boundedInteger(
