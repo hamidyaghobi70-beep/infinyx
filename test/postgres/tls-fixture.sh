@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "\${GITHUB_WORKSPACE:?GITHUB_WORKSPACE must be set}"
-: "\${RUNNER_TEMP:?RUNNER_TEMP must be set}"
+: "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE must be set}"
+: "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
 
 evidence_dir="$GITHUB_WORKSPACE/.stage1-tls-evidence"
 temp_root="$(mktemp -d "$RUNNER_TEMP/infinyx-pg-tls.XXXXXX")"
@@ -138,7 +138,7 @@ assert_tls_connection() {
     --command "SELECT ssl::text || '|' || version || '|' || cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid();")" \
     || fail "$label: trusted TLS connection failed"
   [[ "$output" == t\|* ]] || fail "$label: server did not report an encrypted TLS session"
-  record_pass "$label (server reports TLS: \${output%%|*})"
+  record_pass "$label (server reports TLS: ${output%%|*})"
 }
 
 assert_rejected() {
