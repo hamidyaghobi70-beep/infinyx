@@ -173,7 +173,7 @@ async function runPostgreJs() {
         const isAbortError = result.error?.name === "AbortError";
         assert.ok(
           cancellationCode === "57014" || isAbortError,
-          "unexpected PostgreJS race error: " + (cancellationCode ?? result.error?.name)
+          "unexpected PostgreJS race error: name=" + (result.error?.name ?? "unknown") + ", message=" + String(result.error?.message ?? "").slice(0, 120) + ", code=" + (cancellationCode ?? "none")
         );
         cancelled++;
       }
