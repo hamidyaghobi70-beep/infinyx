@@ -16,5 +16,5 @@ await startServerRuntime({
   host: config.HOST,
   port: config.PORT,
   environment: config.NODE_ENV,
-  drainTimeoutMs: 10_000
+  shutdownBudgetMs: 30_000
 });
