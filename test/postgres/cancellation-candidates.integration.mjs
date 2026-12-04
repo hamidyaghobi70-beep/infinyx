@@ -1,12 +1,63 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
+import net from "node:net";
 import { createRequire } from "node:module";
 import postgres from "postgres";
 import { Pool as PostgreJsPool } from "postgrejs";
 
 const require = createRequire(import.meta.url);
 const { Pool: ObserverPool } = require("pg");
+
+const stage3EvidenceDir = ".stage3-cancel-tls-evidence";
+fs.mkdirSync(stage3EvidenceDir, { recursive: true });
+const stage3EvidenceFile = stage3EvidenceDir + "/results.txt";
+fs.writeFileSync(stage3EvidenceFile, "Stage 3 — TLS prelude observation on PostgreSQL primary and CancelRequest sockets\\n");
+function recordStage3(message) {
+  fs.appendFileSync(stage3EvidenceFile, "PASS: " + message + "\\n");
+  console.log("PASS: " + message);
+}
+async function startTlsObservingProxy() {
+  const connections = [];
+  const errors = [];
+  const server = net.createServer(client => {
+    const entry = { id: connections.length + 1, sslRequest: false };
+    connections.push(entry);
+    const upstream = net.connect({ host: "127.0.0.1", port: 55432 });
+    let buffered = Buffer.alloc(0);
+    const inspectPrelude = chunk => {
+      buffered = Buffer.concat([buffered, chunk]);
+      if (buffered.length < 8) return;
+      client.off("data", inspectPrelude);
+      entry.sslRequest = buffered.readInt32BE(0) === 8 && buffered.readInt32BE(4) === 80877103;
+      if (!entry.sslRequest) {
+        errors.push("connection " + entry.id + " did not begin with PostgreSQL SSLRequest");
+        client.destroy(); upstream.destroy(); return;
+      }
+      upstream.write(buffered);
+      client.pipe(upstream); upstream.pipe(client);
+    };
+    client.on("data", inspectPrelude);
+    client.on("error", () => {});
+    upstream.on("error", error => { errors.push("upstream connection " + entry.id + " failed: " + error.code); client.destroy(); });
+    client.on("close", () => upstream.destroy());
+    upstream.on("close", () => client.destroy());
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  return { port: server.address().port, connections, errors, close: () => new Promise(resolve => server.close(resolve)) };
+}
+async function waitForProxyTls(proxy, expectedCount, label, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline && proxy.connections.length < expectedCount) await delay(20);
+  assert.equal(proxy.errors.length, 0, label + ": " + proxy.errors.join("; "));
+  assert.ok(proxy.connections.length >= expectedCount, label + ": expected a new CancelRequest socket");
+  assert.ok(proxy.connections.slice(0, expectedCount).every(connection => connection.sslRequest), label + ": a socket did not begin with SSLRequest");
+  recordStage3(label + ": distinct socket began with PostgreSQL SSLRequest");
+}
+
 const evidenceDir = ".stage2-cancellation-evidence";
 fs.mkdirSync(evidenceDir, { recursive: true });
 const evidenceFile = evidenceDir + "/results.txt";
@@ -85,10 +136,10 @@ async function verifyObserverTls() {
   record("independent observer connection uses verified TLS");
 }
 
-async function runPostgresJs() {
+async function runPostgresJs(proxy) {
   const sql = postgres({
     host: common.host,
-    port: common.port,
+    port: proxy.port,
     database: common.database,
     username: common.user,
     password: common.password,
@@ -115,8 +166,10 @@ async function runPostgresJs() {
     const controller = new AbortController();
     const pending = first.unsafe("SELECT pg_sleep(30)").signal(controller.signal).then(value => value);
     await waitForActive(pidA, "Postgres.js active cancellation");
+    const cancelSocketStart = proxy.connections.length;
     controller.abort();
     await expect57014(pending, "Postgres.js active cancellation", false);
+    await waitForProxyTls(proxy, cancelSocketStart + 1, "Postgres.js CancelRequest TLS");
     const reuse = (await first.unsafe("SELECT 1 AS value"))[0];
     assert.equal(Number(reuse.value), 1);
     record("Postgres.js active cancellation settled with 57014 and the same reserved connection was reusable");
@@ -129,12 +182,15 @@ async function runPostgresJs() {
       waitForActive(pidA, "Postgres.js concurrent operation A"),
       waitForActive(pidB, "Postgres.js concurrent operation B")
     ]);
+    const concurrentSocketStart = proxy.connections.length;
     controllerA.abort();
     await expect57014(pendingA, "Postgres.js concurrent operation A", false);
+    await waitForProxyTls(proxy, concurrentSocketStart + 1, "Postgres.js concurrent CancelRequest A TLS");
     const activeB = await waitForActive(pidB, "Postgres.js isolation after cancelling A");
     assert.equal(activeB.ssl, true);
     controllerB.abort();
     await expect57014(pendingB, "Postgres.js concurrent operation B", false);
+    await waitForProxyTls(proxy, concurrentSocketStart + 2, "Postgres.js concurrent CancelRequest B TLS");
     const reuseA = (await first.unsafe("SELECT 11 AS value"))[0];
     const reuseB = (await second.unsafe("SELECT 22 AS value"))[0];
     assert.equal(Number(reuseA.value), 11);
@@ -145,8 +201,10 @@ async function runPostgresJs() {
     const txController = new AbortController();
     const txPending = first.unsafe("SELECT pg_sleep(30)").signal(txController.signal).then(value => value);
     await waitForActive(pidA, "Postgres.js transaction cancellation");
+    const transactionSocketStart = proxy.connections.length;
     txController.abort();
     await expect57014(txPending, "Postgres.js transaction cancellation", false);
+    await waitForProxyTls(proxy, transactionSocketStart + 1, "Postgres.js transaction CancelRequest TLS");
     await first.unsafe("ROLLBACK");
     const afterRollback = (await first.unsafe("SELECT 33 AS value"))[0];
     assert.equal(Number(afterRollback.value), 33);
@@ -159,9 +217,10 @@ async function runPostgresJs() {
   }
 }
 
-async function runPostgreJs() {
+async function runPostgreJs(proxy) {
   const pool = new PostgreJsPool({
     ...common,
+    port: proxy.port,
     ssl: { ca, rejectUnauthorized: true },
     requireSSL: true,
     max: 4,
@@ -191,8 +250,10 @@ async function runPostgreJs() {
     const controller = new AbortController();
     const pending = first.query("SELECT pg_sleep(30)", { signal: controller.signal, objectRows: true });
     await waitForActive(pidA, "PostgreJS active cancellation");
+    const cancelSocketStart = proxy.connections.length;
     controller.abort();
     await expect57014(pending, "PostgreJS active cancellation", true);
+    await waitForProxyTls(proxy, cancelSocketStart + 1, "PostgreJS CancelRequest TLS");
     const reuse = await first.query("SELECT 1 AS value", { objectRows: true });
     assert.equal(Number(reuse.rows[0].value), 1);
     record("PostgreJS active cancellation settled with cause SQLSTATE 57014 and the same connection was reusable");
@@ -205,12 +266,15 @@ async function runPostgreJs() {
       waitForActive(pidA, "PostgreJS concurrent operation A"),
       waitForActive(pidB, "PostgreJS concurrent operation B")
     ]);
+    const concurrentSocketStart = proxy.connections.length;
     controllerA.abort();
     await expect57014(pendingA, "PostgreJS concurrent operation A", true);
+    await waitForProxyTls(proxy, concurrentSocketStart + 1, "PostgreJS concurrent CancelRequest A TLS");
     const activeB = await waitForActive(pidB, "PostgreJS isolation after cancelling A");
     assert.equal(activeB.ssl, true);
     controllerB.abort();
     await expect57014(pendingB, "PostgreJS concurrent operation B", true);
+    await waitForProxyTls(proxy, concurrentSocketStart + 2, "PostgreJS concurrent CancelRequest B TLS");
     const reuseA = await first.query("SELECT 11 AS value", { objectRows: true });
     const reuseB = await second.query("SELECT 22 AS value", { objectRows: true });
     assert.equal(Number(reuseA.rows[0].value), 11);
@@ -221,8 +285,10 @@ async function runPostgreJs() {
     const txController = new AbortController();
     const txPending = first.query("SELECT pg_sleep(30)", { signal: txController.signal, objectRows: true });
     await waitForActive(pidA, "PostgreJS transaction cancellation");
+    const transactionSocketStart = proxy.connections.length;
     txController.abort();
     await expect57014(txPending, "PostgreJS transaction cancellation", true);
+    await waitForProxyTls(proxy, transactionSocketStart + 1, "PostgreJS transaction CancelRequest TLS");
     await first.rollback();
     assert.equal(first.inTransaction, false);
     const afterRollback = await first.query("SELECT 33 AS value", { objectRows: true });
@@ -240,17 +306,24 @@ async function main() {
   fs.writeFileSync(evidenceDir + "/runtime.txt", [
     "Node.js: " + process.version,
     "Platform: " + process.platform + " " + os.release(),
-    "PostgreSQL: 16 TLS fixture (port 55432)",
+    "PostgreSQL: 16 TLS fixture (upstream port 55432; candidate TLS-observing proxy)",
     "Observer: node-postgres pg@8.16.3, same test role, strict CA verification",
     "Candidate A: postgres@4.2.0",
     "Candidate B: postgrejs@3.17.1",
     "Evidence excludes credentials, private keys, and cancellation secret keys."
   ].join("\n") + "\n");
 
-  await verifyObserverTls();
-  await runPostgresJs();
-  await runPostgreJs();
-  record("Stage 2 candidate cancellation checks completed");
+  const proxy = await startTlsObservingProxy();
+  try {
+    await verifyObserverTls();
+    await runPostgresJs(proxy);
+    await runPostgreJs(proxy);
+    assert.equal(proxy.errors.length, 0, proxy.errors.join("; "));
+    assert.ok(proxy.connections.length >= 10, "expected primary and cancellation sockets for both candidates");
+    assert.ok(proxy.connections.every(connection => connection.sslRequest), "every candidate socket must begin with SSLRequest");
+    recordStage3("all observed primary and CancelRequest sockets began with SSLRequest; successful 57014 settlements prove TLS handshakes and cancellation completed through the strict-verification endpoint");
+    record("Stage 2 candidate cancellation checks completed");
+  } finally { await proxy.close(); }
 }
 
 try {
