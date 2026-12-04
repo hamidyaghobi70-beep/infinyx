@@ -36,10 +36,16 @@ async function waitActive(marker, timeoutMs=10000) {
 }
 async function runConfig(maxPipeline, iterations=12) {
  const label="max_pipeline="+maxPipeline;
- const sql=postgres({...common,max:1,max_pipeline:maxPipeline,application_name:"infinyx-stage5-pipeline-"+maxPipeline});
+ const dispatches=[];
+ const sql=postgres({...common,max:1,max_pipeline:maxPipeline,application_name:"infinyx-stage5-pipeline-"+maxPipeline,debug:(connectionId,query)=>{if(query.includes("stage5-")) dispatches.push({connectionId,query,at:Date.now()});}});
  try {
   await sql.unsafe("CREATE TABLE IF NOT EXISTS public.stage5_pipeline_markers (marker text PRIMARY KEY)");
   await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
+  const probeMarker="stage5-backend-probe-"+maxPipeline;
+  const probe=await sql.unsafe("SELECT pg_backend_pid() AS pid, '"+probeMarker+"' AS marker");
+  const probeDispatch=dispatches.find(d=>d.query.includes(probeMarker));
+  assert.ok(probeDispatch,"documented debug hook did not observe backend probe dispatch");
+  const pid=Number(probe[0].pid);
   let fulfilled=0, cancelled=0, other=0;
   for(let i=0;i<iterations;i++){
    const marker="stage5-"+maxPipeline+"-"+i;
@@ -50,8 +56,21 @@ async function runConfig(maxPipeline, iterations=12) {
    const bOutcome=settle(b,marker+" B");
    await waitActive(marker+"-A");
    await sleep(100);
+   const aDispatch=dispatches.find(d=>d.query.includes(marker+"-A"));
+   const bDispatchBeforeAbort=dispatches.find(d=>d.query.includes(marker) && !d.query.includes(marker+"-A"));
+   assert.ok(aDispatch,"debug hook did not observe A dispatch");
+   assert.equal(aDispatch.connectionId,probeDispatch.connectionId,"A did not use the probed backend connection");
+   if(maxPipeline===1) assert.equal(bDispatchBeforeAbort,undefined,"P1 B must remain queued while A is active");
+   else {
+    assert.ok(bDispatchBeforeAbort,"Pn B was not dispatched while A was active");
+    assert.equal(bDispatchBeforeAbort.connectionId,aDispatch.connectionId,"Pn B was not dispatched on A's same connection");
+   }
+   const abortAt=Date.now();
    ctl.abort();
    const [ao,bo]=await Promise.all([aOutcome,bOutcome]);
+   const bDispatch=dispatches.find(d=>d.query.includes(marker) && !d.query.includes(marker+"-A"));
+   assert.ok(bDispatch,"debug hook did not observe B dispatch");
+   if(maxPipeline===1) assert.ok(bDispatch.at>=abortAt,"P1 B dispatched before A cancellation released the connection");
    assert.equal(ao.kind,"rejected",label+" A should be canceled");
    assert.equal(codeOf(ao.error),"57014",label+" A expected SQLSTATE 57014");
    if(bo.kind==="fulfilled"){ fulfilled++; assert.equal(bo.value[0]?.marker,marker); }
@@ -60,7 +79,7 @@ async function runConfig(maxPipeline, iterations=12) {
    const health=await sql.unsafe("SELECT 1 AS ok"); assert.equal(Number(health[0].ok),1,label+" connection health");
   }
   const row=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers");
-  const result={max_pipeline:maxPipeline,iterations,second_query_fulfilled:fulfilled,second_query_cancelled:cancelled,other_rejections:other,marker_rows:Number(row[0].n)};
+  const result={max_pipeline:maxPipeline,iterations,second_query_fulfilled:fulfilled,second_query_cancelled:cancelled,other_rejections:other,marker_rows:Number(row[0].n),dispatch_observed:true,connection_id:probeDispatch.connectionId};
   fs.appendFileSync(file,JSON.stringify(result)+"\n");
   if(maxPipeline===1) assert.equal(cancelled,0,label+" queued B must not be canceled by A");
   else if(cancelled>0) failRecord(label+" observed unrelated pipelined B cancellation in "+cancelled+"/"+iterations+" trials");
@@ -69,7 +88,8 @@ async function runConfig(maxPipeline, iterations=12) {
  } finally { await sql.end({timeout:5}); }
 }
 async function queuedAbort(){
- const sql=postgres({...common,max:1,max_pipeline:1,application_name:"infinyx-stage5-queued-abort"});
+ const dispatches=[];
+ const sql=postgres({...common,max:1,max_pipeline:1,application_name:"infinyx-stage5-queued-abort",debug:(connectionId,query)=>{if(query.includes("stage5-")) dispatches.push({connectionId,query,at:Date.now()});}});
  try {
   await sql.unsafe("DELETE FROM public.stage5_pipeline_markers");
   const marker="stage5-queued-abort";
@@ -78,7 +98,9 @@ async function queuedAbort(){
   const b=sql.unsafe("INSERT INTO public.stage5_pipeline_markers(marker) VALUES ('"+marker+"') RETURNING marker").signal(bCtl.signal);
   const aOutcome=settle(a,"active A abort");
   const bOutcome=settle(b,"queued B abort");
-  await waitActive("stage5-queued-abort-A"); await sleep(100); bCtl.abort();
+  await waitActive("stage5-queued-abort-A"); await sleep(100);
+  assert.equal(dispatches.some(d=>d.query.includes(marker)),false,"queued B reached the driver's dispatch hook before abort");
+  bCtl.abort();
   const beforeRelease=await Promise.race([bOutcome,sleep(250).then(()=>({kind:"pending"}))]);
   assert.equal(beforeRelease.kind,"rejected","queued B must reject before A releases pool capacity");
   assert.equal(codeOf(beforeRelease.error),"57014","queued B abort expected SQLSTATE 57014");
