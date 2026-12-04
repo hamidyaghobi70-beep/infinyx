@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>INFINYX | پنل خصوصی</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--text:#edf4ff;--muted:#9aabc2;--cyan:#68d7e8;--green:#57d69a;--amber:#f2c879}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#1d3c54 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;min-height:100vh}
+    .shell{max-width:1120px;margin:auto;padding:28px 20px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:32px}
+    .brand{display:flex;align-items:center;gap:13px}.mark{width:44px;height:44px;border:1px solid #3b7890;border-radius:14px;display:grid;place-items:center;color:var(--cyan);font-size:23px;background:#102b3b}.brand strong{letter-spacing:3px;font-size:17px}.brand small{display:block;color:var(--muted);letter-spacing:0;margin-top:4px}
+    .local{border:1px solid #31516a;border-radius:999px;padding:8px 13px;color:#b9dbe8;font-size:12px;white-space:nowrap}
+    .intro{margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:1px}.intro h1{font-size:clamp(25px,5vw,36px);margin:10px 0}.intro p{color:var(--muted);line-height:1.9;margin:0;max-width:720px}
+    .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.card{background:linear-gradient(145deg,rgba(23,36,56,.96),rgba(16,27,43,.96));border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}.status{grid-column:span 7}.access{grid-column:span 5}.wide{grid-column:span 12}
+    .cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.card h2{font-size:16px;margin:0}.pill{font-size:12px;padding:6px 10px;border-radius:999px;background:#153b32;color:var(--green);border:1px solid #28644e}
+    .statusrow{display:flex;align-items:center;gap:14px}.orb{width:13px;height:13px;border-radius:50%;background:var(--green);box-shadow:0 0 18px #57d69a88;flex:none}.statusrow strong{font-size:20px}.statusrow p{color:var(--muted);margin:7px 0 0;font-size:13px}
+    .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.meta span{background:#0d1929;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:#b8c8dc;font-size:12px;direction:ltr}
+    .access p,.note{color:var(--muted);font-size:13px;line-height:1.9}.disabled{width:100%;margin-top:8px;padding:12px;border:1px solid #46536a;border-radius:11px;background:#263348;color:#9eacc0;font:inherit;cursor:not-allowed}
+    .feature{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.feature div{background:#0e1929;border:1px solid var(--line);border-radius:13px;padding:15px}.feature b{display:block;font-size:14px;margin-bottom:7px}.feature span{color:var(--muted);font-size:12px;line-height:1.8}
+    .footer{color:#73859e;font-size:11px;text-align:center;margin-top:24px;line-height:1.9}.refresh{border:1px solid #31516a;background:#132b3b;color:var(--cyan);border-radius:10px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.refresh:focus-visible,.disabled:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    @media(max-width:700px){.shell{padding:20px 14px 36px}.top{align-items:flex-start}.local{font-size:10px}.status,.access{grid-column:span 12}.feature{grid-template-columns:1fr}.card{padding:17px}.brand strong{font-size:15px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><div class="mark" aria-hidden="true">∞</div><div><strong>INFINYX</strong><small>پنل خصوصی · نسخه آزمایشی</small></div></div>
+      <div class="local">● فقط اتصال محلی</div>
+    </header>
+    <section class="intro">
+      <div class="eyebrow">PRIVATE ALPHA / 0.1.0</div>
+      <h1>مرکز کنترل Infinyx</h1>
+      <p>نمای کلی وضعیت سرویس محلی. این پنل فقط اطلاعاتی را نمایش می‌دهد که API فعلی واقعاً ارائه می‌کند؛ قابلیت‌های هنوز پیاده‌سازی‌نشده فعال یا شبیه‌سازی نمی‌شوند.</p>
+    </section>
+    <section class="grid" aria-label="وضعیت سامانه">
+      <article class="card status">
+        <div class="cardhead"><h2>وضعیت Core Engine</h2><button class="refresh" id="refresh" type="button">بررسی دوباره</button></div>
+        <div class="statusrow"><span class="orb" id="orb" aria-hidden="true"></span><div><strong id="status">در حال بررسی…</strong><p id="detail" role="status" aria-live="polite">درخواست به سرویس محلی ارسال می‌شود.</p></div></div>
+        <div class="meta"><span>GET /health</span><span>127.0.0.1:3000</span><span id="checked">—</span></div>
+      </article>
+      <article class="card access">
+        <div class="cardhead"><h2>دسترسی کاربری</h2><span class="pill" style="background:#3a2d18;color:var(--amber);border-color:#6b5129">هنوز فعال نیست</span></div>
+        <p>احراز هویت و مدیریت حساب در این نسخه پیاده‌سازی نشده است. برای جلوگیری از ورود غیرواقعی، فرم ورود فعلاً غیرفعال است.</p>
+        <button class="disabled" type="button" disabled>ورود به حساب — در دست توسعه</button>
+      </article>
+      <article class="card wide">
+        <div class="cardhead"><h2>وضعیت قابلیت‌ها</h2><span class="note">بر اساس محدوده فعلی Private Alpha</span></div>
+        <div class="feature">
+          <div><b>رابط مدیریتی</b><span>نمایش وضعیت سرویس و این پنل پایه فعال است.</span></div>
+          <div><b>احراز هویت</b><span>پیاده‌سازی نشده؛ ورود کاربران در دسترس نیست.</span></div>
+          <div><b>ماژول‌های عملیاتی</b><span>در این نسخه ثبت یا فعال نشده‌اند.</span></div>
+        </div>
+      </article>
+    </section>
+    <footer class="footer">INFINYX Private Alpha · فقط برای آزمایش محلی روی همین دستگاه<br>این صفحه مجوز دسترسی عمومی یا استفاده از داده‌های حساس ایجاد نمی‌کند.</footer>
+  </main>
+  <script>
+    const statusEl=document.getElementById("status");
+    const detailEl=document.getElementById("detail");
+    const orb=document.getElementById("orb");
+    const checked=document.getElementById("checked");
+    async function checkHealth(){
+      statusEl.textContent="در حال بررسی…";detailEl.textContent="درخواست به سرویس محلی ارسال می‌شود.";orb.style.background="#f2c879";orb.style.boxShadow="none";
+      try{
+        const response=await fetch("/health",{headers:{accept:"application/json"},cache:"no-store"});
+        const data=await response.json();
+        if(response.ok&&data.status==="ok"){
+          statusEl.textContent="سرویس در دسترس است";detailEl.textContent="پاسخ موفق از endpoint سلامت دریافت شد.";
+          orb.style.background="#57d69a";orb.style.boxShadow="0 0 18px #57d69a88";
+        }else{throw new Error("unexpected health response")}
+      }catch{
+        statusEl.textContent="عدم دسترسی به سرویس";detailEl.textContent="ارتباط با endpoint سلامت برقرار نشد.";
+        orb.style.background="#f17c7c";orb.style.boxShadow="0 0 18px #f17c7c66";
+      }
+      checked.textContent=new Date().toLocaleTimeString("fa-IR");
+    }
+    document.getElementById("refresh").addEventListener("click",checkHealth);
+    checkHealth();
+  </script>
+</body>
+</html>
