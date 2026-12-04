@@ -25,8 +25,8 @@ The benchmark owner must complete and approve this section before collecting dec
 |---|---|---|
 | Shutdown-latency objective | Whether the 30,000 ms deadline is a hard cutoff, a target, or both; define the measured start/end events | OPEN |
 | Timeout/error budget | Acceptable frequency of drain deadline expiry for each workload profile | OPEN |
-| Supported host profile | CPU, memory, storage, OS, Node.js version, container/VM limits and background load | OPEN |
-| Workload capacity | Supported concurrent HTTP requests, policy evaluations, protected handlers and child activities | OPEN |
+| Supported host profile | Ubuntu Server 24.04 LTS; one Linux VM; 2 vCPU; 4 GiB RAM; SSD-backed persistent storage; Node.js 24 LTS; one Runtime instance; no autoscaling. Founder-selected benchmark target; actual deployment/host support must be verified before operational claims. | FOUNDER-SELECTED BENCHMARK TARGET — HOST VERIFICATION OPEN |
+| Workload capacity | 50 concurrent HTTP requests; 10 concurrent Policy evaluations; 10 active Protected Handlers; 10 active child activities. Founder-selected benchmark load points, not yet proven supported capacity. | FOUNDER-SELECTED BENCHMARK TARGET — CAPACITY VALIDATION OPEN |
 | Workload mix | Relative proportions and service-time distributions for each operation type | OPEN |
 | Arrival model | Open-loop or closed-loop schedule, burst shape and arrival rate | OPEN |
 | Sample-size rationale | Independent run count and statistical precision rationale | OPEN |
@@ -36,6 +36,8 @@ The benchmark owner must complete and approve this section before collecting dec
 | Acceptance authority | Named operational reviewer and Founder disposition | OPEN |
 
 Do not begin decision-grade measurement while any required declaration is open. A preliminary exploratory run, if separately authorized, must be labelled exploratory and must not be used to accept the budget.
+
+**Founder selection (2026-12-04):** The host profile and benchmark load points above are selected as the baseline for F-03 evidence. This selection authorizes recording them as benchmark parameters only; it does not certify that an existing deployment meets them, establish supported production capacity, approve a benchmark run, or authorize deployment/runtime activation.
 
 ## 3. Candidate and environment identity
 
