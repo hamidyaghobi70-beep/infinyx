@@ -1,13 +1,13 @@
 # INFINYX — Access Decision Contract v1
 
 **Document ID:** ARC-ACCESS-001  
-**Version:** 1.2-draft  
-**Status:** ARCHITECTURE DRAFT — NOT APPROVED  
+**Version:** 1.3  
+**Status:** FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS  
 **Created:** 2026-12-04  
 **Implementation status:** Not authorized by this document  
 **Operational status:** Not authorized
 
-> Design proposal only. This is not an approval, security audit, implementation instruction, or authorization to activate protected routes.
+ > The Resolver HTTP status mapping in section 5.3 was explicitly approved by the Founder on 2026-12-04. This approval is limited to that mapping; it is not an independent security audit or authorization to activate protected routes.
 
 ## 1. Purpose
 
@@ -74,7 +74,7 @@ The proposed internal result is a closed, discriminated set. Names below are con
 
 The result must not contain credentials or unnecessary profile attributes. A resolved principal reference is internal and must not be exposed in an API response unless a separate response contract explicitly permits it.
 
-### 5.3 Proposed HTTP mapping
+### 5.3 Founder-approved HTTP mapping
 
 | Resolver outcome | Proposed HTTP result | Rationale |
 | --- | --- | --- |
@@ -83,13 +83,13 @@ The result must not contain credentials or unnecessary profile attributes. A res
 | `not_configured` | `503 Service Unavailable` | Required host service is not configured |
 | `unavailable` | `503 Service Unavailable` | Dependency could not provide a trustworthy decision |
 
-This preserves the existing API policy distinction between an unmapped subject and a missing Resolver configuration. The proposed mapping for operational failure is a design choice, not a verified current implementation behavior. Internal error details must not be returned to callers.
+The Founder approved Option B: reserve `403` for an explicit unmapped identity or authorization denial, and return `503` when Resolver operation cannot complete. The implementation now maps thrown Resolver errors to a generic `503` response. Timeout handling and a typed four-outcome Resolver interface remain unimplemented verification gaps. Internal error details must not be returned to callers.
 
 ### 5.4 Timeout, cancellation, and retries
 
 - The caller must apply a finite Resolver timeout; an unbounded wait is not permitted.
 - Request cancellation must be propagated to the Resolver where supported.
-- A timeout or transport failure must produce the `unavailable` outcome, never `unmapped`.
+- A timeout or transport failure must produce the `unavailable` outcome, never `unmapped`; the corresponding timeout mechanism remains to be implemented and tested.
 - Automatic retries are not part of this proposal. Any future retry policy must be bounded, explicitly specified, and shown not to amplify load or change authorization semantics.
 - A partial, malformed, or ambiguous Resolver response must fail closed as an operational failure; it must never be treated as a successful mapping.
 
@@ -121,7 +121,7 @@ To make behavior deterministic without inventing service-specific performance ta
 | Retention | Apply the repository owner's formally approved log-retention policy | No retention duration is invented by this draft; if no policy exists, that is a blocking governance gap |
 | Public errors | Return stable generic error responses; keep internal failure details in protected logs | Exact response body schema belongs in a separate API error contract |
 
-These defaults are proposals, not Founder decisions. In particular, a finite timeout cannot be considered implementation-ready until the service latency budget and chosen numeric value are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
+These operational defaults are not all approved by the decision in section 5.3. In particular, a finite timeout cannot be considered implementation-ready until the service latency budget and chosen numeric value are recorded. The absence of a retention policy must not be silently filled with an arbitrary duration.
 
 ## 6. Security invariants
 
@@ -158,3 +158,4 @@ Design review, implementation authorization, technical verification, independent
 | --- | --- | --- |
 | 1.0-draft | DRAFT — NOT APPROVED | Initial decision contract proposal |
 | 1.1-draft | DRAFT — NOT APPROVED | Added proposed Resolver boundary, result model, HTTP mapping, failure semantics, logging constraints, and verification cases |\n| 1.2-draft | DRAFT — NOT APPROVED | Added operational defaults for timeout, retries, cancellation, correlation, logging, retention, and public errors |
+| 1.3 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS | Founder approved Option B for Resolver HTTP mapping only; implementation and verification tracked separately |
