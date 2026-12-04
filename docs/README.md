@@ -40,7 +40,7 @@ Technical implementation, independent audit, Founder approval, and operational a
 - [Audit Evidence Registry](audits/README.md)
 - [Project Decision Registry](decisions/README.md)
 - [DEC-RESOLVER-001 — Resolver Operational Failure HTTP Mapping](decisions/resolver-operational-failure-mapping-v1.md) — 1.2, **APPROVED — OPTION B**
-- [DEC-PG-POOL-ABORT-001 — PostgreSQL Pool Acquisition Cancellation](decisions/postgresql-pool-acquisition-cancellation-decision-brief-v1.md) — 1.2, **FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED**
+- [DEC-PG-POOL-ABORT-001 — PostgreSQL Pool Acquisition Cancellation](decisions/postgresql-pool-acquisition-cancellation-decision-brief-v1.md) — 1.3, **FOUNDER-APPROVED POLICY — IMPLEMENTATION NOT AUTHORIZED**
 
 ## Current verification evidence
 
