@@ -567,7 +567,7 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - Connection health and transaction health are separate. A canceled statement inside an explicit transaction can leave the transaction failed even when the transport remains usable; safe Pool reuse requires a verified rollback/transaction cleanup policy or discarding the client.
 - Repository inspection confirms `PostgresQueryable` is a query-only Promise interface and cannot perform in-flight cancellation. Preserve it for ordinary queries; any future cancellation capability belongs in a separate infrastructure-owned adapter that retains Pool/query/transaction lifecycle ownership.
 - `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
-- Exact-tag inspection now covers `postgres@4.2.0` and `postgrejs@3.17.1`. Both have Node engine ranges compatible on paper with INFINYX `>=22.12.0`; Postgres.js has zero declared runtime dependencies, while PostgreJS declares eight. Exact source/tests show materially different cancellation and Pool exclusivity models. Neither is selected, and PostgreJS TLS verification remains unaudited here.
+- Exact-tag inspection covers `postgres@4.2.0` and `postgrejs@3.17.1`. Both have Node engine ranges compatible on paper with INFINYX `>=22.12.0`; Postgres.js has zero declared runtime dependencies, while PostgreJS declares eight. Exact source/tests show materially different cancellation and Pool exclusivity models. Neither is selected. The source-level TLS audit is recorded in section 2.19; candidate-specific TLS/cancellation integration tests remain unverified.
 
 
 ## 10. Research references
