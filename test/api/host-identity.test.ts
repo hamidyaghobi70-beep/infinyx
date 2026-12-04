@@ -46,11 +46,12 @@ describe("host identity resolver", () => {
     await expect(createHostIdentityResolver(directory)(authenticated)).resolves.toBeUndefined();
   });
 
-  it("denies directory outages instead of falling back to external subject", async () => {
+  it("propagates directory outages so the API boundary can return 503", async () => {
     const directory: HostPrincipalDirectory = {
       resolvePrincipalId: async () => { throw new Error("directory unavailable"); }
     };
-    await expect(createHostIdentityResolver(directory)(authenticated)).resolves.toBeUndefined();
+    await expect(createHostIdentityResolver(directory)(authenticated))
+      .rejects.toThrow("directory unavailable");
   });
 
   it.each(["", "  ", "x".repeat(257), "principal\u0000forged"])(
