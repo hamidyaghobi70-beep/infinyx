@@ -4,7 +4,7 @@
 **Version:** 1.1  
 **Status:** APPROVED — OPTION B  
 **Decision-maker:** Founder (final authority)  
-**Decision date:** 2026-12-04
+**Decision date:** 2026-12-04  
 **Decision authority:** Founder
 
 ## 1. Purpose
@@ -13,10 +13,10 @@ Record the Founder’s explicit selection of Option B on 2026-12-04. This approv
 
 ## 2. Evidence and current state
 
-- `ARC-ACCESS-001` v1.2-draft proposes HTTP 503 for resolver outcomes `not_configured` and `unavailable`, while an explicit unmapped identity maps to 403.
-- `TST-RESOLVER-001` v1.0-draft records this as a contract conflict.
-- The current `test/api/app.test.ts` includes a test in which a thrown host identity directory failure is expected to return 403. That test name and expectation encode the existing behavior; they are not proof that the behavior is the intended contract.
-- No current CI result or independent audit is asserted by this brief.
+- `ARC-ACCESS-001` v1.3 records the Founder-approved HTTP mapping.
+- `TST-RESOLVER-001` v1.1 records the approved expected behavior and outstanding gaps.
+- The prior test expected 403 for a thrown Resolver error; the implementation and test expectation have now been changed to generic 503.
+- CI for the resulting code commit has not yet been verified; no independent audit is asserted.
 
 ## 3. Founder decision
 
@@ -24,9 +24,9 @@ Record the Founder’s explicit selection of Option B on 2026-12-04. This approv
 
 The Founder’s instruction was the unambiguous selection “B” in response to the DEC-RESOLVER-001 options. This is the approval evidence recorded for this scoped decision.
 
-## 4. Decision question
+## 4. Alternatives considered
 
-When authentication and required route-scope checks have succeeded, but the host identity resolver cannot complete its operational work, which public HTTP status should the API return?
+The alternatives considered before the Founder decision were Option A (retain 403 for operational exceptions), Option B (503 for operational failures and 403 for explicit denial), and Option C (another 5xx status). Option B was selected. The details are retained below for decision history.
 
 ## 5. Options
 
@@ -65,11 +65,7 @@ A different 5xx status could be considered, but it would add complexity without 
 
 ## 6. Technical rationale
 
-**Recommend Option B:** return 503 for operational inability to complete resolver work, and reserve 403 for an explicit unmapped identity or authorization denial.
-
-The public response should remain generic and must not expose internal resolver details, raw identity values, credentials, or stack traces. Operational detail belongs in appropriately redacted internal telemetry.
-
-This is a technical recommendation, not an approval.
+Option B was selected by the Founder. The public response must remain generic and must not expose internal resolver details, raw identity values, credentials, or stack traces. Operational detail belongs in appropriately redacted internal telemetry.
 
 ## 7. Approved status mapping
 
@@ -82,7 +78,7 @@ This is a technical recommendation, not an approval.
 | Resolver unavailable, times out, or throws an operational error | 503 |
 | Successful verified mapping | Continue route handling |
 
-A malformed or ambiguous resolver result should fail closed as an operational failure (503), unless the Founder approves a more specific contract.
+A malformed or ambiguous resolver result should fail closed as an operational failure (503); typed malformed-result handling remains an implementation/test gap.
 
 ## 8. Implementation and verification follow-up
 
