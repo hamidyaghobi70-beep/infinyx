@@ -93,13 +93,11 @@ async function completionObservedBeforeAbort(maxPipeline, maxConnections, iterat
         "SELECT pg_sleep(0.25), pg_backend_pid() AS pid, '" + marker + "-B' AS marker",
         { rowDecoder: "object" },
       );
-      const [aOutcome, bOutcome] = await Promise.all([
-        settle(a, marker + " A"),
-        settle(b, marker + " B"),
-      ]);
+      const aOutcome = await settle(a, marker + " A");
       assert.equal(aOutcome.kind, "fulfilled", marker + " A must finish before abort");
       assert.equal(aOutcome.value.rows[0].marker, marker + "-A");
       controller.abort();
+      const bOutcome = await settle(b, marker + " B");
       assert.equal(bOutcome.kind, "fulfilled", marker + " B must remain independent");
       assert.equal(bOutcome.value.rows[0].marker, marker + "-B");
       const pidA = Number(aOutcome.value.rows[0].pid);
