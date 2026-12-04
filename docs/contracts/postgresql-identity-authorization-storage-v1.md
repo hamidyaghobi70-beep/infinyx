@@ -109,15 +109,16 @@ The implementation branch now contains:
 - `migrations/0001_identity_authorization.sql` for principals, exact external identity mappings, and scoped role grants.
 - `PostgresHostPrincipalDirectory` and `PostgresDiagnosticsAuthorizer` in `src/api/postgres-identity-authorization.ts`, using parameterized SQL. Host identity lookup returns `undefined` only for an absent/ambiguous mapping and propagates database failures for the API boundary to map to 503.
 - Unit tests using a mocked `PostgresQueryable` contract.
-- A PostgreSQL 16 CI job that applies the migration and checks schema constraints and representative identity/grant filtering.
+- A PostgreSQL 16 CI job that applies the migration, checks schema constraints, and executes the compiled TypeScript identity/authorization adapter against a live PostgreSQL service.
+- The CI job installs `pg@8.16.3` ephemerally in the runner; the driver is not a declared application dependency.
 
 **Still not complete:**
 
-- The `pg` driver is not declared in `package.json` / `package-lock.json`.
+- `pg` is not declared in `package.json` / `package-lock.json`, and the adapter is not constructed or wired in `src/server.ts`.
 - `PostgresQueryable` does not expose a driver-level cancellation API. The host directory adapter checks an AbortSignal before starting the query and after it resolves, but cannot interrupt an in-flight database query; late results are rejected, while the database operation itself may continue.
-- The adapter is not constructed or wired in `src/server.ts`.
-- The current PostgreSQL CI job does not execute the TypeScript adapter against a live PostgreSQL server; it validates SQL schema and database constraints only.
-- Database URL/credential configuration, TLS policy, pool limits, and connection/statement timeouts are not yet implemented.
+- The live PostgreSQL CI test proves normal adapter lookup, exact issuer/subject matching, grant authorization, and revocation visibility. It does not prove cancellation of an in-flight query.
+- CI's live test pool sets `connectionTimeoutMillis`, `statement_timeout`, and `query_timeout` to 5 seconds for that test fixture; this is not an approved production Resolver timeout budget and must not be copied as one.
+- Production database URL/credential configuration, TLS policy, pool lifecycle/limits, and driver-level cancellation are not yet implemented.
 - No production database has been provisioned or connected.
 
 Therefore this checkpoint is implementation evidence, not a rollout approval. Keep the diagnostics endpoint inactive until the driver, validated configuration, live adapter integration tests, and independent security review are complete.
