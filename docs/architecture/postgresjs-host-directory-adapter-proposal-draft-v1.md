@@ -5,8 +5,8 @@
 > Design proposal only. This document does not select Postgres.js as the production driver and does not authorize implementation, dependency changes, runtime wiring, CI changes, merge, release, deployment, or activation.
 
 - Document ID: `ARC-PGJS-ADAPTER-001`
-- Version: 1.2
-- Status: `PROPOSAL — TECHNICAL VALIDATION REQUIRED`
+- Version: 1.3
+- Status: `BLOCKED — STAGE 5 COMPLETION-BOUNDARY CROSS-QUERY CANCELLATION FAILURE — ARCHITECTURE DRAFT — NOT APPROVED`
 - Candidate: `postgres@4.2.0`
 - Related: `ARC-ACCESS-001`; `ARC-PG-CANCEL-001`; `DEC-PG-POOL-ABORT-001`; `RPT-PG-CANCEL-CANDIDATES-001`; `TST-PGJS-PIPELINE-RACE-001`
 
@@ -14,7 +14,7 @@
 
 Define a narrow candidate adapter shape for the existing host-principal directory boundary, using the exact Postgres.js 4.2.0 candidate already exercised in the isolated CI fixture.
 
-The Founder-approved Option A policy requires an AbortSignal to promptly withdraw/reject a request waiting for a Pool connection. The Stage 4 test for Postgres.js 4.2.0 held a reserved connection, queued a signal-bearing query, aborted it, and observed rejection with SQLSTATE `57014` before releasing the reserved connection. This is positive evidence for that exact queue case and version. It is not a general production guarantee or driver selection.
+The Founder-approved Option A policy requires an AbortSignal to promptly withdraw/reject a request waiting for a Pool connection. The Stage 4 and Stage 5 P1 queued-abort tests for Postgres.js 4.2.0 observed rejection with SQLSTATE `57014` before releasing Pool capacity. However, Stage 5 PIPE-RACE-003 then detected cross-query cancellation at the completion boundary under both `max_pipeline:1` and `max_pipeline:4`. This proposal is therefore BLOCKED; the positive queue-abort result does not compensate for the query-isolation failure.
 
 All production changes remain separately gated.
 
@@ -157,16 +157,28 @@ The following are gates for a separately authorized prototype, not claims that t
 
 Every result must be tied to the exact source SHA, package lock/graph, CI Run ID, and retained evidence artifact.
 
+## 8.1 Stage 5 completion-boundary finding — candidate blocked
+
+Stage 5 CI Run [#2385 — 47311059984](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47311059984), exact test head `d7ad03daeab940d96c0a780ce51b2c98ca81783b`, artifact ID `15828657033`, recorded:
+
+- PIPE-RACE-002 passed in 8/8 trials: A's result was observed before abort and already-dispatched B remained fulfilled.
+- PIPE-RACE-003 failed under P1 (`max_pipeline:1`): B was canceled with SQLSTATE `57014` in 4/18 completion-boundary trials.
+- PIPE-RACE-003 failed under Pn (`max_pipeline:4`): B was canceled with SQLSTATE `57014` in 5/18 completion-boundary trials.
+- The cancellation error was PostgreSQL's `57014` “canceling statement due to user request”.
+- The PostgreSQL CI job failed on this finding; the other four required CI jobs passed. Stage 1–4 checks in the PostgreSQL job passed.
+
+This evidence shows that `max_pipeline:1` alone does not guarantee that a CancelRequest for query A cannot cancel the next query B on the same backend. The candidate must not advance to production adapter implementation on this proposal. A future mitigation must be supported by exact-version API/source evidence and a repeated test that closes the boundary race without private driver internals, unsafe Pool manipulation, or an unapproved production setting.
+
 ## 9. Remaining blockers and open questions
 
 1. Founder has not selected Postgres.js or authorized adding it as a runtime dependency.
 2. The exact transitive dependency graph must be pinned and reviewed in the context of a separately authorized prototype.
-3. Pipeline isolation strategy must be grounded in exact-version API/configuration evidence and tests; the already-pipelined-query cancellation race is not closed by the existing queue-abort test.
+3. **BLOCKER:** Stage 5 PIPE-RACE-003 failed under both P1 and Pn. The current Postgres.js query-cancellation path can cancel B with SQLSTATE `57014` at the A/B completion boundary; `max_pipeline:1` alone is not a mitigation. No production implementation is authorized until a supported and independently validated mitigation closes this failure.
 4. The repository's current host-directory port and composition root must be inspected before proposing any interface adaptation.
-5. The dedicated pipeline-race test matrix is documented in `docs/architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md`; execution remains unauthorized. The documented `max_pipeline: 1` setting is a test candidate only, not a production decision.
+5. The dedicated pipeline-race matrix is documented in `docs/architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md`; Stage 5 was executed partially under explicit test-only authorization. PIPE-RACE-003 failed for both P1 and Pn. The documented `max_pipeline: 1` setting is not a safe mitigation based on this evidence and remains unapproved for production.
 6. Resolver numeric timeout remains TBD. No timeout value may be guessed or copied from driver defaults.
 7. Independent audit and Founder approval remain required before any protected-route activation.
 
 ## 10. Governance
 
-This document is design-only. It does not select Postgres.js, approve a runtime dependency, authorize code or CI changes, change timeout policy, or approve production readiness. It does not authorize merge, release, tagging, publication, deployment, or runtime activation. PR #17 remains untouched and unrelated to this work.
+This document is design-only and currently blocked by the Stage 5 cancellation-isolation finding. It does not select Postgres.js, approve a runtime dependency, authorize production code changes, change timeout policy, or approve production readiness. The prior test-only CI authorization does not extend to production implementation or mitigation work. It does not authorize merge, release, tagging, publication, deployment, or runtime activation. PR #17 remains untouched and unrelated to this work.
