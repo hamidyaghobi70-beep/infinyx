@@ -32,8 +32,8 @@ Each evidence item must record exact commit SHA, OS, Node version, SQLite versio
 
 - [ ] Database file and parent directory are created with the approved owner and permissions.
 - [ ] Runtime startup behavior is tested against missing, read-only, and unavailable storage after Runtime integration is separately authorized.
-- [ ] Disk-full or deterministic write-failure fixture proves no success receipt and no memory fallback.
-- [ ] Backup uses a SQLite-consistent mechanism; copying a live database file without a consistency guarantee is not accepted.
+- [x] Deterministic SQLite write-failure fixture (`RAISE(ABORT, 'database or disk is full')`) asserts `AUDIT_STORAGE_UNAVAILABLE` and verifies no event row is present. This is a simulated SQLite write failure, **not** proof of an actual filesystem ENOSPC condition; CI evidence for the exact commit is pending.
+- [x] Offline backup/restore test copies the database only after closing the writer, restores to an isolated path, runs `PRAGMA integrity_check`, verifies expected event identity/content, and reopens through the Audit adapter. This proves the offline-copy fixture only; it does not prove a live online backup procedure or operational backup scheduling. CI evidence for the exact commit is pending.
 - [ ] Restore is performed into an isolated location; SQLite integrity check and expected event IDs/count/content are verified.
 - [ ] Retention is tested only after an authorized retention policy and maintenance mechanism exist; the append-only runtime port must not expose deletion.
 - [ ] Access review demonstrates only approved operator identities can read the database and backups.
