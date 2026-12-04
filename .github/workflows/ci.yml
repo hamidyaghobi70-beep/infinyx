@@ -352,3 +352,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 5 pipeline cancellation race evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage5-pipeline-race
+          path: .stage5-pipeline-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
