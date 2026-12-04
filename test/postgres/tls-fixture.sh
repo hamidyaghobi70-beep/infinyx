@@ -197,7 +197,11 @@ node test/postgres/postgresjs-reserve-signal.integration.mjs || stage7_status=$?
 stage8_status=0
 node test/postgres/postgresjs-reserved-lease-isolation.integration.mjs || stage8_status=$?
 
-if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 ]]; then
-  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status" >&2
+# Stage 9 stress-tests reserved-lease isolation, saturated queue abort, and release/abort races.
+stage9_status=0
+node test/postgres/postgresjs-reserved-lease-stress.integration.mjs || stage9_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 || "$stage7_status" -ne 0 || "$stage8_status" -ne 0 || "$stage9_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status; Stage 7 exit=$stage7_status; Stage 8 exit=$stage8_status; Stage 9 exit=$stage9_status" >&2
   exit 1
 fi
