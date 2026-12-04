@@ -23,7 +23,7 @@ Technical implementation, independent audit, Founder approval, and operational a
 | ARC-ACCESS-001 | [Access Decision Contract](architecture/access-decision-contract-v1.md) | 1.6 | FOUNDER-APPROVED POLICY — IMPLEMENTATION IN PROGRESS |
 | TST-RESOLVER-001 | [Resolver Test Matrix](architecture/resolver-test-matrix-v1.md) | 1.4 | FOUNDER-APPROVED EXPECTATIONS — VERIFICATION INCOMPLETE |
 | ARC-PGJS-ADAPTER-001 | [Postgres.js Host Directory Adapter Proposal](architecture/postgresjs-host-directory-adapter-proposal-draft-v1.md) | 1.2 | PROPOSAL — TECHNICAL VALIDATION REQUIRED |
-| TST-PGJS-PIPELINE-RACE-001 | [Postgres.js Pipeline Cancellation Race Test Matrix](architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md) | 1.0 | TEST DESIGN — EXECUTION NOT AUTHORIZED |
+| TST-PGJS-PIPELINE-RACE-001 | [Postgres.js Pipeline Cancellation Race Test Matrix](architecture/postgresjs-pipeline-cancellation-race-test-matrix-draft-v1.md) | 1.1 | PARTIAL EXECUTION — P1 QUEUE CASES PASS / Pn PIPELINE DISPATCH UNCONFIRMED — NOT APPROVED |
 | ARC-PGJS-REPO-ASSESS-001 | [Postgres.js Repository Integration Assessment](architecture/postgresjs-repository-integration-assessment-draft-v1.md) | 1.1 | REPOSITORY INSPECTED — ADAPTER DESIGN REQUIRED |
 | ARC-PG-QUERY-SIGNAL-001 | [PostgreSQL Query Port Cancellation Signal Design](architecture/postgres-queryable-cancellation-port-design-draft-v1.md) | 1.4 | INTERFACE DESIGN — LIMITED SIGNAL-FORWARDING SLICE IMPLEMENTED; DRIVER CANCELLATION NOT VERIFIED |
 
@@ -49,6 +49,8 @@ Technical implementation, independent audit, Founder approval, and operational a
 - PostgreSQL host identity lookup was corrected to propagate operational database failures (so the API can map them to 503) and to check caller cancellation before query start/after query completion. Exact code/test snapshot: `8aed6ccecd4a211b37fd6fb6f60215e9a341d849`. CI run [47236304175](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47236304175) completed successfully, 5/5 jobs.
 - The PostgreSQL CI job's earlier ephemeral `pg@8.16.3` integration verifies normal lookup, authorization, and revocation behavior, not cancellation of an in-flight query. That observer dependency is not the selected production driver.
 - Timeout budget remains **TBD**; no numeric timeout has been approved. Typed Resolver outcomes and finite timeout enforcement remain unimplemented.
+
+- Postgres.js Stage 5 pipeline/queue fixture: CI run [47308948799](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47308948799), exact test head `7361e36ee110b5da90183978ba844c922c55b5d1`, artifact ID `15828531604`, SHA-256 `e98da885d311ab2bb75521654d513237035517cbf3cfcfa612f5d25ce9af6b34`. All five required jobs passed. In the bounded Postgres.js 4.2.0 fixture, P1 (`max_pipeline:1`) B completed in 12/12 trials after A cancellation, and queued-B abort rejected with SQLSTATE `57014` before A released pool capacity with no marker execution. Pn (`max_pipeline:4`) B completed in 20/20 trials, but the test did not independently prove B was dispatched to PostgreSQL before A completed; the same-connection pipeline race remains INCONCLUSIVE. This does not select a driver or production Pool setting.
 
 ## Registration rules
 
