@@ -1,9 +1,9 @@
 # F-01 SQLite Private Alpha Operator Readiness
 
-**Status: ARCHITECTURE DRAFT — NOT APPROVED**  
+**Status: OPERATOR PROFILE DRAFT — NOT APPROVED**  
 **Scope:** Local, single-owning-process Private Alpha candidate  
 **Storage:** Dedicated file-backed SQLite Audit database  
-**Runtime integration:** Not implemented; separately unauthorized  
+**Runtime integration:** Candidate wired on remediation branch; exact-head CI verification pending  
 **Release status:** F-01 OPEN / NOT PROVEN
 
 This checklist makes the operational decisions and evidence gaps explicit. It does not choose retention periods, backup schedules, recovery objectives, operator identities, or filesystem permissions on behalf of the Founder.
@@ -31,7 +31,7 @@ No default values are implied. Do not accumulate Private Alpha Audit data until 
 Each evidence item must record exact commit SHA, OS, Node version, SQLite version, command, fixture/setup, outcome, and artifact/log reference.
 
 - [ ] Database file and parent directory are created with the approved owner and permissions.
-- [ ] Runtime startup behavior is tested against missing, read-only, and unavailable storage after Runtime integration is separately authorized.
+- [ ] Exact-head CI verifies that missing, read-only, and unavailable Audit storage prevents server startup and that no HTTP listener is opened.
 - [x] Deterministic SQLite write-failure fixture (`RAISE(ABORT, 'database or disk is full')`) asserts `AUDIT_STORAGE_UNAVAILABLE` and verifies no event row is present. This is a simulated SQLite write failure, **not** proof of an actual filesystem ENOSPC condition; CI evidence for the exact commit is pending.
 - [x] Offline backup/restore test copies the database only after closing the writer, restores to an isolated path, runs `PRAGMA integrity_check`, verifies expected event identity/content, and reopens through the Audit adapter. This proves the offline-copy fixture only; it does not prove a live online backup procedure or operational backup scheduling. CI evidence for the exact commit is pending.
 - [ ] Restore is performed into an isolated location; SQLite integrity check and expected event IDs/count/content are verified.
@@ -48,6 +48,14 @@ Each evidence item must record exact commit SHA, OS, Node version, SQLite versio
 - Do not use an in-memory fallback when the durable store is unavailable.
 - A post-side-effect audit outcome failure must not trigger automatic handler replay.
 - No operational readiness claim until this profile is approved and evidence is independently reviewed.
+
+## 5. Runtime integration candidate status
+
+The active Private Alpha server composition now requires an absolute `AUDIT_DB_PATH`, opens the dedicated SQLite Audit store before HTTP startup, injects it directly into the protected-operation executor, and closes it through the Core module shutdown hook after the protected-operation drain. Intent acknowledgement precedes Handler admission; terminal outcome acknowledgement precedes a successful result. Audit failures are represented as `audit_unresolved`, and the Handler is not automatically replayed.
+
+This is candidate implementation evidence only. Exact-head CI is pending. The configured path is not a Founder-selected deployment path: the persistent volume, owner identity, permissions, backup/restore operations, retention, access roles, and recovery owner remain OPEN. The integration does not make the local SQLite file tamper-proof and does not provide an operator-facing restart reconciliation workflow.
+
+F-01 remains OPEN / NOT PROVEN until the operator profile is decided, exact-head CI is green, required operational evidence is collected, and the exact candidate is independently reviewed.
 
 ## 4. Founder decisions required before operational acceptance
 
