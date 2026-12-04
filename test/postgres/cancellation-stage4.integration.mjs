@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import postgres from "postgres";
 import { Pool as PostgreJsPool } from "postgrejs";
-import pg from "pg";
+import { createRequire } from "node:module";
 
-const { Pool: ObserverPool } = pg;
+const require = createRequire(import.meta.url);
+const { Pool: ObserverPool } = require("pg");
 const ca = fs.readFileSync(process.env.INFINYX_STAGE2_TLS_CA);
 const common = {
   host: "127.0.0.1",
@@ -87,7 +88,7 @@ async function runPostgresJs() {
     let cancelled = 0;
     for (let i = 0; i < 20; i++) {
       const controller = new AbortController();
-      const query = sql.unsafe("SELECT pg_sleep(0.01)").signal(controller.signal);
+      const query = sql.unsafe("SELECT pg_sleep(0.01)").signal(controller.signal).then(value => value);
       if (i % 2 === 0) controller.abort();
       else setTimeout(() => controller.abort(), 8);
       const result = await settle(query, "Postgres.js completion race " + i);
@@ -107,7 +108,7 @@ async function runPostgresJs() {
     const queuedController = new AbortController();
     const queued = sql.unsafe(
       "INSERT INTO stage4_queue_probe(driver, marker) VALUES ('postgresjs', 'must-not-run')"
-    ).signal(queuedController.signal);
+    ).signal(queuedController.signal).then(value => value);
     await delay(100);
     queuedController.abort();
     const queuedResult = await settle(queued, "Postgres.js queued abort");
@@ -120,7 +121,7 @@ async function runPostgresJs() {
     record("S4-QUEUE-01/02", "postgres@4.2.0", "PASS", "queued query rejected with 57014 and marker remained absent after pool capacity was released");
 
     const brokenMarker = "stage4:postgresjs:broken";
-    const broken = sql.unsafe("/* " + brokenMarker + " */ SELECT pg_sleep(30)");
+    const broken = sql.unsafe("/* " + brokenMarker + " */ SELECT pg_sleep(30)").then(value => value);
     const brokenPid = await waitForPid(brokenMarker);
     await terminateOwnedBackend(brokenPid, brokenMarker);
     const brokenResult = await settle(broken, "Postgres.js broken backend");
@@ -131,7 +132,7 @@ async function runPostgresJs() {
 
     const cancelController = new AbortController();
     const cancelMarker = "stage4:postgresjs:cancel-loss";
-    const duringCancel = sql.unsafe("/* " + cancelMarker + " */ SELECT pg_sleep(30)").signal(cancelController.signal);
+    const duringCancel = sql.unsafe("/* " + cancelMarker + " */ SELECT pg_sleep(30)").signal(cancelController.signal).then(value => value);
     const cancelPid = await waitForPid(cancelMarker);
     cancelController.abort();
     await terminateOwnedBackend(cancelPid, cancelMarker);
