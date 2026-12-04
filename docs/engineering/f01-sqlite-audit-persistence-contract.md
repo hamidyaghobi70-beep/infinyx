@@ -183,7 +183,7 @@ Tests A06, A07, A15, and A16 require deliberate fault-injection/operational fixt
 
 ## 9. Runtime integration candidate snapshot
 
-Candidate branch head when recorded: `6661d9772c3ff5b08dc90fdcb4ede46bf69d9c24`. CI run `47382525887` was queued at the time of the integration snapshot; no pass claim is made.
+Candidate branch head when recorded: `e7bfaf4af2cc28495ee1f1e28166bac599c2e86f`. CI run `47383283685` was queued at the time of the integration snapshot; no pass claim is made.
 
 - The active server uses `createPrivateAlphaCore()`, which opens the dedicated SQLite writer before HTTP startup and registers its close hook for Core module cleanup after protected-operation drain.
 - Configuration requires an absolute `AUDIT_DB_PATH`; the CI runtime smoke test supplies a runner-local temporary path.
