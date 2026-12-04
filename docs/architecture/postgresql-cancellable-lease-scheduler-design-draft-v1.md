@@ -5,7 +5,7 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.6
+- Version: 1.7
 - Status: STAGES 12–13 TEST-ONLY PRIVATE ADAPTER PROTOTYPE PASSED; SERVER WIRING AND PRODUCTION READINESS NOT VERIFIED; PRODUCTION NOT APPROVED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
@@ -143,7 +143,7 @@ This document records a design direction and bounded test-only prototype evidenc
 - establish production readiness;
 - authorize merge, release, tag, publication, deployment, or Protected Route activation.
 
-Next eligible step: a separately authorized test-only extension should verify active-query cancellation through this exact private adapter, including a concurrent independent lease, completion/abort races, and close while work is active. Production implementation, dependency changes, runtime wiring, driver selection, and activation each require separate explicit authorization.
+Stage 13 has completed the direct active-query cancellation, independent-lease, completion/abort-race, and active-close checks through this exact private adapter. The next eligible task is a read-only root-cause/design review of the still-failing Stage 5 ordinary shared-Pool PIPE-RACE-003 behavior. Any new test-only experiment requires a separately defined and explicit authorization; production implementation, dependency changes, runtime wiring, driver selection, and activation each require separate explicit authorization.
 
 
 ## 10. Repository composition-root inspection — exact branch evidence
