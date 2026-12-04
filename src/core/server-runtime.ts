@@ -1,4 +1,5 @@
 import { Server } from "node:http";
+import { performance } from "node:perf_hooks";
 import type { Express } from "express";
 import type { Logger } from "pino";
 import type { CoreEngine } from "./core-engine.js";
@@ -12,7 +13,8 @@ export interface ServerRuntimeOptions {
   readonly host: string;
   readonly port: number;
   readonly environment: string;
-  readonly drainTimeoutMs?: number;
+  /** One monotonic budget shared by HTTP drain and Core drain. Defaults to 30 seconds. */
+  readonly shutdownBudgetMs?: number;
 }
 
 export interface ServerRuntime {
@@ -26,6 +28,7 @@ class ShutdownController {
   private shutdownPromise: Promise<void> | undefined;
   private exitPromise: Promise<void> | undefined;
   private shutdownRequested = false;
+  private shutdownDeadlineAt: number | undefined;
   private finalExitCode = 0;
 
   constructor(private readonly options: ServerRuntimeOptions) {}
@@ -59,6 +62,7 @@ class ShutdownController {
 
   shutdown(reason = "manual", fatal = false, error?: unknown): Promise<void> {
     this.shutdownRequested = true;
+    this.shutdownDeadlineAt ??= performance.now() + (this.options.shutdownBudgetMs ?? 30_000);
     if (fatal) {
       this.finalExitCode = 1;
       this.options.logger.error(
@@ -87,7 +91,7 @@ class ShutdownController {
 
     try {
       if (this.server?.listening) {
-        await this.drainHttpServer(this.server);
+        await this.drainHttpServer(this.server, this.remainingShutdownBudgetMs());
       }
     } catch (error) {
       this.finalExitCode = 1;
@@ -95,7 +99,7 @@ class ShutdownController {
     }
 
     try {
-      await this.options.core.stop();
+      await this.options.core.stop({ deadlineAtMonotonic: this.shutdownDeadlineAt! });
     } catch (error) {
       this.finalExitCode = 1;
       this.options.logger.error({ err: error }, "Core Engine shutdown failed");
@@ -104,8 +108,11 @@ class ShutdownController {
     await this.exitOnce();
   }
 
-  private drainHttpServer(server: Server): Promise<void> {
-    const timeoutMs = this.options.drainTimeoutMs ?? 10_000;
+  private remainingShutdownBudgetMs(): number {
+    return Math.max(0, this.shutdownDeadlineAt! - performance.now());
+  }
+
+  private drainHttpServer(server: Server, timeoutMs: number): Promise<void> {
 
     return new Promise((resolve) => {
       let settled = false;
