@@ -34,10 +34,13 @@ function fixture(options?: {
   } as unknown as Server;
   const listen = vi.fn((_port: number, _host: string, _callback: () => void) => server);
   const app = { listen } as unknown as Express;
+  const stop = vi.fn(async (_stopOptions?: { readonly deadlineAtMonotonic?: number }) => {
+    await options?.stop?.();
+  });
   const core = {
     initialize: vi.fn(async () => undefined),
     start: vi.fn(async () => undefined),
-    stop: vi.fn(options?.stop ?? (async () => undefined))
+    stop
   } as unknown as CoreEngine;
   const logger = {
     info: vi.fn(),
@@ -51,6 +54,7 @@ function fixture(options?: {
     closeAllConnections,
     listen,
     core,
+    stop,
     logger,
     exit,
     start: () => startServerRuntime({
@@ -161,10 +165,11 @@ describe("server shutdown runtime", () => {
     await vi.advanceTimersByTimeAsync(20);
 
     expect(setup.core.stop).toHaveBeenCalledOnce();
-    const [stopOptions] = setup.core.stop.mock.calls[0] as unknown as [
-      { readonly deadlineAtMonotonic: number }
+    const [stopOptions] = setup.stop.mock.calls[0] as [
+      { readonly deadlineAtMonotonic?: number } | undefined
     ];
-    expect(stopOptions.deadlineAtMonotonic - performance.now()).toBeCloseTo(10, 0);
+    expect(stopOptions?.deadlineAtMonotonic).toBeTypeOf("number");
+    expect(stopOptions!.deadlineAtMonotonic! - performance.now()).toBeCloseTo(10, 0);
 
     await shuttingDown;
     expect(setup.exit).toHaveBeenCalledOnce();
