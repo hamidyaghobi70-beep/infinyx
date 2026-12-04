@@ -5,8 +5,8 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.0
-- Status: DESIGN PROPOSAL — REPOSITORY INTEGRATION AND PROTOTYPE NOT AUTHORIZED
+- Version: 1.1
+- Status: DESIGN PROPOSAL — EXCLUSIVE POOL OWNERSHIP NOT ESTABLISHED; PROTOTYPE NOT AUTHORIZED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
 
@@ -133,3 +133,40 @@ This document records a design direction for review only. It does not:
 - authorize merge, release, tag, publication, deployment, or Protected Route activation.
 
 Next eligible step, if separately authorized: a docs/design review against the actual composition root and a test-only scheduler prototype plan. Any executable prototype scope must be approved separately before code or CI changes.
+
+
+## 10. Repository composition-root inspection — exact branch evidence
+
+Read-only inspection was completed against branch head `f639477266fb2d6f5dd364e075806b7103df3d56` before this document update.
+
+| File | Blob SHA | Verified finding |
+|---|---|---|
+| `src/server.ts` | `cc6ab6ef0523b095acc215c749c06910106db3f7` | Active entry point constructs bare `new CoreEngine()`; it does not call PostgreSQL activation/composition or install the host identity resolver. |
+| `src/api/postgres-server-composition.ts` | `87dff5e49f437ee7e0b126d19341399d15c0f805` | Factory accepts an externally created pool and passes the same object to both `PostgresHostPrincipalDirectory` and `PostgresDiagnosticsAuthorizer`; it does not own Pool creation or prevent external references/bypass access. |
+| `src/api/postgres-activation.ts` | `c5b47baaef35875d9559286c83f7373cdff26ea9` | Default-off helper accepts an arbitrary injected pool factory; no driver is bound and no adapter-owned scheduler exists. |
+| `src/api/postgres-identity-authorization.ts` | `d1d493bfd5fd54a762d191829a140952733cd7b3` | Identity directory forwards the request signal to the query port; diagnostics authorizer uses the same query port without a signal. |
+| `src/api/app.ts` | `ec67c5b57b36862963905b6e3e1eb10b77fb7411` | Host resolver is installed only through the mutable `configureApiHostIdentityResolver` hook; the inspected server entry point does not call it. HTTP disconnect signal is passed to the configured resolver. |
+| `src/core/server-runtime.ts` | `d224ca571889fab4d09bc091f66d0a08f41fbb60` | Existing `afterCoreStop` host-resource hook closes resources only after CoreEngine.stop() succeeds; independent host-resource close timeout exists. This is a useful lifecycle seam, not proof that PostgreSQL is wired into it. |
+| `test/api/postgres-server-composition.test.ts` | `07d47ecd6950c5ad707cb4bfba4d11ec71b8e6e2` | Tests one injected pool used by identity and diagnostics; does not prove exclusive ownership or block direct Pool access. |
+| `test/api/postgres-activation.test.ts` | `f281d6c5b0260220708f54e3730250c6410ea9a2` | Verifies default-off behavior and URL validation; does not test the actual server entry point or resolver installation. |
+| `package.json` | `283a6143ed5c162d8376aeec605e473f2c1cb3a9` | No PostgreSQL driver is declared as an application runtime dependency. |
+
+### Finding
+
+**Exclusive Pool ownership is not currently established.** The current composition API receives a caller-owned Pool object, and the same reference is exposed to two consumers. The caller can retain that reference and use it outside any future scheduler. The active server does not yet invoke this composition path, so there is no production Pool instance whose ownership can be inspected or proven.
+
+The existing `afterCoreStop` hook is a suitable lifecycle integration point in principle: after HTTP drain and successful CoreEngine.stop(), it can close host resources. But the active `src/server.ts` currently does not supply that hook or a PostgreSQL composition. The future adapter must own Pool construction privately, expose only narrow query/close capabilities, install the host resolver only under explicit default-off activation, and pass its close operation to `afterCoreStop`. No direct Pool handle should escape the adapter factory.
+
+Diagnostics is a second consumer of the same injected Pool today. A scheduler implementation must account for its queries too; otherwise diagnostics can bypass admission limits and consume connections behind the scheduler. Whether diagnostics shares the same queue or uses a separately bounded lane remains unresolved and must be decided before prototype implementation.
+
+### Updated prototype blockers
+
+1. Define an adapter factory that creates and privately retains the Pool; do not accept a pre-created externally retained Pool as the public adapter boundary.
+2. Expose a narrow query interface and an idempotent close operation, not the raw Pool or reserved connection object.
+3. Ensure both identity and diagnostics operations are accounted for by the same ownership/capacity policy, or define and test a separate bounded diagnostics lane.
+4. Integrate the composition only through the explicit default-off activation helper; install the resolver via `configureApiHostIdentityResolver` only when activation succeeds.
+5. Connect adapter close to `ServerRuntimeOptions.afterCoreStop`; preserve the existing rule that host resources are not closed if CoreEngine.stop() fails.
+6. Add server-entry integration tests proving default-off means no Pool creation/resolver installation, enabled mode uses one privately owned adapter, shutdown closes it after CoreEngine.stop(), and no raw Pool escape exists.
+7. Do not select a driver, define queue/pool capacities, set a timeout, or change runtime wiring until separately authorized.
+
+**Conclusion:** the scheduler concept remains technically plausible, but its strongest invariant—exclusive Pool ownership—is not satisfied by the current repository composition surface. The next design task is to specify a private-owning adapter factory and the diagnostics lane, not to begin coding the scheduler.
