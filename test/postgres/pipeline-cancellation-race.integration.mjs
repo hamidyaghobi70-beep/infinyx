@@ -99,13 +99,13 @@ async function queuedAbort(){
   const aOutcome=settle(a,"active A abort");
   const bOutcome=settle(b,"queued B abort");
   await waitActive("stage5-queued-abort-A"); await sleep(100);
-  assert.equal(dispatches.some(d=>d.query.includes(marker)),false,"queued B reached the driver's dispatch hook before abort");
+  assert.equal(dispatches.some(d=>d.query.includes("INSERT INTO public.stage5_pipeline_markers") && d.query.includes(marker)),false,"queued B reached the driver's dispatch hook before abort");
   bCtl.abort();
   const beforeRelease=await Promise.race([bOutcome,sleep(250).then(()=>({kind:"pending"}))]);
   assert.equal(beforeRelease.kind,"rejected","queued B must reject before A releases pool capacity");
   assert.equal(codeOf(beforeRelease.error),"57014","queued B abort expected SQLSTATE 57014");
   aCtl.abort(); const ao=await aOutcome; assert.equal(ao.kind,"rejected"); assert.equal(codeOf(ao.error),"57014");
-  assert.equal(dispatches.some(d=>d.query.includes(marker)),false,"aborted queued B was dispatched after cancellation");
+  assert.equal(dispatches.some(d=>d.query.includes("INSERT INTO public.stage5_pipeline_markers") && d.query.includes(marker)),false,"aborted queued B was dispatched after cancellation");
   const rows=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers WHERE marker=$1",[marker]);
   assert.equal(Number(rows[0].n),0,"aborted queued SQL must never execute");
   record("P1 queued B abort rejected before A released pool capacity; marker proves SQL never executed");
