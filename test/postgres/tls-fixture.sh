@@ -180,8 +180,16 @@ node test/postgres/cancellation-candidates.integration.mjs
 # Stage 4 runs against the same disposable PostgreSQL 16 strict-TLS fixture.
 node test/postgres/cancellation-stage4.integration.mjs
 
-# Stage 5 executes the authorized Postgres.js pipeline-cancellation race matrix.
-node test/postgres/pipeline-cancellation-race.integration.mjs
+# Stage 5 has a known candidate-gate failure; retain its exit status but still
+# execute Stage 6 so the alternative candidate receives an independent test.
+stage5_status=0
+node test/postgres/pipeline-cancellation-race.integration.mjs || stage5_status=$?
 
 # Stage 6 executes the authorized PostgreJS 3.17.1 completion-boundary comparison.
-node test/postgres/postgrejs-pipeline-cancellation-race.integration.mjs
+stage6_status=0
+node test/postgres/postgrejs-pipeline-cancellation-race.integration.mjs || stage6_status=$?
+
+if [[ "$stage5_status" -ne 0 || "$stage6_status" -ne 0 ]]; then
+  echo "Stage 5 exit=$stage5_status; Stage 6 exit=$stage6_status" >&2
+  exit 1
+fi
