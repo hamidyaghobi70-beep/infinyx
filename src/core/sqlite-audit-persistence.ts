@@ -151,7 +151,7 @@ export class SQLiteAuditPersistence implements AuditPersistencePort {
       };
     } catch (error) {
       try { this.#db.exec("ROLLBACK;"); } catch { /* transaction may already be closed */ }
-      if (error instanceof AuditPersistenceError) throw error;
+      if (error instanceof AuditPersistenceError && error.code !== "AUDIT_COMMIT_UNKNOWN") throw error;
 
       if (commitStarted) {
         try {
