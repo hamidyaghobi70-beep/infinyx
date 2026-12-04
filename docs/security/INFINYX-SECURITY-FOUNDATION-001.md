@@ -161,3 +161,31 @@ The Founder explicitly approved this split on 2026-12-05:
 This is an isolated integration work area. No historical PR is merged or modified. No credentials, live provider, staging database, public endpoint or Termux runtime is changed.
 
 **Release status: NOT APPROVED.**
+
+
+## Implementation progress — 2026-12-05
+
+The following source has now been selectively ported from the historical security work into this isolated branch:
+
+- OIDC discovery/JWKS verification with strict issuer, audience, authorized-party, access-token-type, signature, expiry and key-selection checks.
+- A trusted internal principal contract keyed by the stable internal UserId; client-supplied tenant/role claims do not grant authorization.
+- A bearer middleware adapter and principal authenticity marker.
+- Transaction-bound tenant context with active membership lookup, fail-closed behavior, rollback handling, and protection against using a transaction after completion.
+- Tenant membership lookup and explicit role allow-list checks.
+- Positive and negative unit tests for identity verification, forged principals, membership denial, role checks and transaction failure behavior.
+
+Verification for the integrated head currently in CI:
+- TypeScript typecheck and production build passed on the Ubuntu runner.
+- Unit/API tests passed on the Ubuntu runner, including the newly added security test files.
+- Private Alpha loopback smoke test and process lifecycle tests passed on the Ubuntu runner.
+- Windows and macOS matrix jobs are still running; the full matrix is not yet green.
+- The initial identity-test run failed because the test file was relocated without updating its import path. The path was corrected, and the latest integrated commit is being re-verified.
+
+Not yet ported or proven:
+- PostgreSQL driver/pool and migration runner/dependency lockfile.
+- Executable PostgreSQL schema migrations, least-privilege role provisioning and forced-RLS integration tests.
+- Web BFF, PKCE login, CSRF/session persistence, refresh concurrency and revocation.
+- Central permission catalogue, route-level authorization and Core runtime wiring.
+- Security audit bridge between PostgreSQL and the existing SQLite operational audit store.
+
+The source added so far is not mounted into the live API. It does not activate authentication or tenant-scoped business routes. The current server remains unchanged and loopback-only.
