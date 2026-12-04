@@ -5,7 +5,7 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.1
+- Version: 1.2
 - Status: DESIGN PROPOSAL — EXCLUSIVE POOL OWNERSHIP NOT ESTABLISHED; PROTOTYPE NOT AUTHORIZED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
@@ -170,3 +170,47 @@ Diagnostics is a second consumer of the same injected Pool today. A scheduler im
 7. Do not select a driver, define queue/pool capacities, set a timeout, or change runtime wiring until separately authorized.
 
 **Conclusion:** the scheduler concept remains technically plausible, but its strongest invariant—exclusive Pool ownership—is not satisfied by the current repository composition surface. The next design task is to specify a private-owning adapter factory and the diagnostics lane, not to begin coding the scheduler.
+
+
+## 11. Diagnostics scheduling choices
+
+The inspected composition constructs both `PostgresHostPrincipalDirectory` and `PostgresDiagnosticsAuthorizer` over the same injected query object. Diagnostics authorization currently has no caller AbortSignal parameter and catches database errors as a denied grant. It must not be allowed to acquire a connection outside the adapter's accounting boundary.
+
+Three designs are viable in principle:
+
+| Option | Description | Advantages | Costs / risks |
+|---|---|---|---|
+| A — One shared FIFO scheduler | Identity and diagnostics operations enter one bounded admission queue; each admitted operation receives its own reserved lease. | Simplest exclusive-ownership invariant; one capacity ledger; no hidden Pool bypass; least implementation surface. | A burst of diagnostics reads can delay identity lookups; FIFO head-of-line behavior needs explicit acceptance limits. |
+| B — One scheduler with bounded lanes | Identity and diagnostics have separate logical queues and explicit quotas/priority, but share one private Pool and one global permit ledger. | Can reserve admission capacity for identity while still bounding total Pool use. | More state and fairness rules; priority starvation and quota borrowing must be specified and stress-tested. |
+| C — Separate private Pools | Adapter owns two independent Pools, one per workload. | Strong workload isolation and independent queueing. | More connections and operational configuration; two TLS/pool lifecycles; total connection budget must be approved; doubles health/shutdown paths. |
+
+### Design recommendation for a first prototype (not a decision)
+
+Use **Option A — one shared FIFO scheduler** as the smallest prototype surface, unless a documented product requirement demands diagnostics priority. It gives the clearest initial proof that every database operation is accounted for and that no workload can bypass the lease owner. Do not infer queue capacity, active permits, timeout, or production Pool size from this recommendation.
+
+The prototype must include a contention test where diagnostics requests arrive ahead of and behind identity requests. If measured or required latency/fairness makes FIFO unacceptable, stop and present Option B as a separate design decision; do not silently add priority behavior. Option C should be considered only if a separate connection budget and operational ownership are explicitly approved.
+
+### Port boundary implications
+
+- Keep `PostgresQueryable.query(text, values?, signal?)` as the narrow operation contract for consumers.
+- Do not expose `reserve()`, a raw driver Pool, a raw reserved connection, or driver-specific result/error types to Identity or CoreEngine.
+- The private adapter owns admission, reserve, query, settlement, release/discard, and close.
+- Diagnostics retains its existing two-argument query call; the adapter treats an omitted signal as an operation without caller cancellation, but it still passes through the same scheduler and receives an internal lifecycle signal for shutdown only if that shutdown policy is separately defined.
+- Identity's caller AbortSignal remains exact and is honored while WAITING, RESERVING, and RUNNING.
+- Diagnostics currently converts operational query failures into an absent grant. This behavior is unchanged by the scheduler proposal; changing its authorization/error semantics is out of scope and would require separate review.
+- The adapter factory must return only the narrow query port and an idempotent `close()`. Composition may retain these capabilities, but the raw Pool and lease handles remain unreachable to callers.
+
+### Prototype acceptance additions
+
+| ID | Scenario | Required assertion |
+|---|---|---|
+| SCH-017 | Diagnostics uses shared scheduler | Diagnostics query consumes a permit and cannot bypass queue accounting |
+| SCH-018 | Identity/diagnostics contention | FIFO order is deterministic; neither workload causes unbounded starvation |
+| SCH-019 | Diagnostics has no caller signal | Query remains bounded by scheduler/Pool lifecycle and is settled before close |
+| SCH-020 | Adapter factory encapsulation | Public return value exposes no Pool, reserve method, or raw lease |
+| SCH-021 | Close idempotency | Repeated close calls share one close operation; no double Pool close |
+| SCH-022 | Shutdown after CoreEngine.stop | Server runtime closes adapter exactly once after successful CoreEngine.stop |
+| SCH-023 | CoreEngine.stop failure | Adapter is not closed while admitted handlers may still use it |
+| SCH-024 | Default-off server integration | Disabled activation creates no Pool and installs no host resolver |
+
+These additions remain design-only. Option A is a prototype recommendation, not Founder approval or production policy.
