@@ -405,3 +405,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload Stage 10 request lifecycle evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-cancellation-stage10-request-lifecycle
+          path: .stage10-request-lifecycle-evidence/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
