@@ -265,6 +265,12 @@ export type ProtectedOperationResult<TOutput> =
       readonly phase: "intent" | "cancellation" | "outcome";
       readonly auditState: "failed" | "unknown";
       readonly failureCode: AuditPersistenceErrorCode;
+      readonly failures: readonly {
+        readonly eventId: string;
+        readonly phase: "intent" | "cancellation" | "outcome";
+        readonly auditState: "failed" | "unknown";
+        readonly failureCode: AuditPersistenceErrorCode;
+      }[];
       readonly handlerOutcome?: "succeeded" | "failed";
     };
 
