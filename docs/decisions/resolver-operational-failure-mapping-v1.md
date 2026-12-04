@@ -1,16 +1,15 @@
 # Resolver Operational Failure HTTP Mapping — Decision Brief
 
 **Decision ID:** DEC-RESOLVER-001  
-**Version:** 1.0-draft  
-**Status:** DECISION DRAFT — NOT APPROVED  
+**Version:** 1.1  
+**Status:** APPROVED — OPTION B  
 **Decision-maker:** Founder (final authority)  
-**Prepared:** 2026-12-04
+**Decision date:** 2026-12-04
+**Decision authority:** Founder
 
 ## 1. Purpose
 
-Resolve the documented mismatch between the current API test behavior and the proposed Access Decision Contract for host identity resolver operational failures.
-
-This record is a decision brief only. It does not change implementation, tests, authorization, or runtime behavior.
+Record the Founder’s explicit selection of Option B on 2026-12-04. This approval is limited to the HTTP status mapping stated below. It does not authorize merge, release, deployment, runtime activation, or protected-route activation.
 
 ## 2. Evidence and current state
 
@@ -19,11 +18,17 @@ This record is a decision brief only. It does not change implementation, tests, 
 - The current `test/api/app.test.ts` includes a test in which a thrown host identity directory failure is expected to return 403. That test name and expectation encode the existing behavior; they are not proof that the behavior is the intended contract.
 - No current CI result or independent audit is asserted by this brief.
 
-## 3. Decision question
+## 3. Founder decision
+
+**Approved: Option B.** Resolver operational failures, including unavailable service, timeout, missing configuration, or thrown operational errors, map to **503 Service Unavailable**. An explicit unmapped identity or authorization denial maps to **403 Forbidden**. Invalid or missing authentication remains **401 Unauthorized**.
+
+The Founder’s instruction was the unambiguous selection “B” in response to the DEC-RESOLVER-001 options. This is the approval evidence recorded for this scoped decision.
+
+## 4. Decision question
 
 When authentication and required route-scope checks have succeeded, but the host identity resolver cannot complete its operational work, which public HTTP status should the API return?
 
-## 4. Options
+## 5. Options
 
 ### Option A — Keep 403 for resolver exceptions
 
@@ -58,7 +63,7 @@ When authentication and required route-scope checks have succeeded, but the host
 
 A different 5xx status could be considered, but it would add complexity without a demonstrated requirement. No specific alternative is recommended in this brief.
 
-## 5. Technical recommendation
+## 6. Technical rationale
 
 **Recommend Option B:** return 503 for operational inability to complete resolver work, and reserve 403 for an explicit unmapped identity or authorization denial.
 
@@ -66,9 +71,9 @@ The public response should remain generic and must not expose internal resolver 
 
 This is a technical recommendation, not an approval.
 
-## 6. Proposed status mapping
+## 7. Approved status mapping
 
-| Condition | Proposed status |
+| Condition | Approved status |
 | --- | ---: |
 | Missing, invalid, or expired bearer token | 401 |
 | Valid token missing required route scope | 403 |
@@ -79,28 +84,20 @@ This is a technical recommendation, not an approval.
 
 A malformed or ambiguous resolver result should fail closed as an operational failure (503), unless the Founder approves a more specific contract.
 
-## 7. Required work only after Founder decision
+## 8. Implementation and verification follow-up
 
-If Option B is approved:
-1. Update the API contract and this decision record with the exact approval.
-2. Update the existing resolver-failure test to expect 503 and add/retain explicit unmapped -> 403 coverage.
-3. Add tests for timeout and typed unavailable/not-configured outcomes as applicable.
-4. Run CI against the exact resulting commit and record workflow run IDs and job outcomes.
-5. Request an independent audit only if the Founder explicitly authorizes that request.
-6. Keep protected-route activation, merge, release, deployment, and runtime enablement separately gated.
+The route implementation and thrown-error test have been updated to return/assert 503. CI remains unverified for the resulting commit. Timeout enforcement, typed resolver outcomes, and cancellation behavior remain follow-up gaps. Any further code/test work must remain scoped to this approved mapping and must not be interpreted as operational activation. An independent audit request requires separate explicit authorization.
 
-If Option A is selected, revise the architecture draft and test matrix so they no longer claim 503 for thrown operational failures; document the rationale and any observability implications.
+## 9. Governance boundary
 
-## 8. Governance boundary
-
-- **Current status:** No decision made; this brief is not approved.
-- No code or test changes are authorized by this document.
+- **Decision status:** Option B APPROVED by the Founder on 2026-12-04.
+- Approval scope: Resolver HTTP status mapping only.
+- Implementation and CI verification are separate; CI is not yet verified.
 - No merge, release, deployment, publication, runtime activation, or protected-route activation is authorized.
-- Existing test behavior must not be mistaken for Founder approval.
 - Independent audit status must not be inferred.
 
-## 9. Related records
+## 10. Related records
 
-- [Access Decision Contract](../architecture/access-decision-contract-v1.md) — `ARC-ACCESS-001`, v1.2-draft
-- [Resolver Test Matrix](../architecture/resolver-test-matrix-v1.md) — `TST-RESOLVER-001`, v1.0-draft
+- [Access Decision Contract](../architecture/access-decision-contract-v1.md) — `ARC-ACCESS-001`, v1.3
+- [Resolver Test Matrix](../architecture/resolver-test-matrix-v1.md) — `TST-RESOLVER-001`, v1.1
 - [API Scope Enforcement Policy](../contracts/api-scope-enforcement-policy-v1.md) — `API-SCOPE-001`
