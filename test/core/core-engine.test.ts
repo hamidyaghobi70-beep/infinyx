@@ -967,7 +967,6 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     expect(cleanupCalls).toBe(0);
     expect(engine.state).toBe("stopping");
   });
-});
 
   it("honors an earlier host-supplied monotonic shutdown deadline", async () => {
     vi.useFakeTimers();
@@ -1009,6 +1008,7 @@ describe("ENG-002 protected-operation shutdown drain", () => {
     await engine.stop();
     expect(cleanupCalls).toBe(1);
   });
+});
 
 describe("ENG-002 drain deadline configuration", () => {
   it.each([
