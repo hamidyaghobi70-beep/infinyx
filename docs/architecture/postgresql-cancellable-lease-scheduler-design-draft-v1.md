@@ -5,7 +5,7 @@
 > Design and test plan only. No production code, application dependency, lockfile, driver selection, runtime wiring, Pool configuration, merge, release, deployment, or activation is authorized by this document.
 
 - Document ID: ARC-PG-LEASE-SCHEDULER-001
-- Version: 1.5
+- Version: 1.6
 - Status: STAGES 12–13 TEST-ONLY PRIVATE ADAPTER PROTOTYPE PASSED; SERVER WIRING AND PRODUCTION READINESS NOT VERIFIED; PRODUCTION NOT APPROVED
 - Candidate evidence: postgres@4.2.0 isolated CI fixture only; not selected
 - Related: ARC-PG-QUERY-SIGNAL-001; ARC-PGJS-ADAPTER-001; TST-PGJS-PIPELINE-RACE-001; DEC-PG-POOL-ABORT-001
@@ -98,9 +98,9 @@ Stage 12 was executed as a test-only CI prototype on exact Postgres.js 4.2.0 usi
 - Stage 12 artifact ID: `15850964557` (`postgres-cancellation-stage12-private-adapter-scheduler`)
 - Artifact result: `RESULT: Stage 12 private Pool adapter and shared FIFO scheduler prototype passed`.
 - Verified in the artifact: no raw Pool/reserve/lease handle escaped; real CoreEngine diagnostics and HostPrincipalDirectory identity calls used one bounded FIFO queue; a waiting request was removed before lease acquisition or SQL execution; overflow was bounded; all 12 acquired leases were released exactly once and reported strict TLS; failed composition closed the private Pool and repeated close was safe; successful close was idempotent and rejected later work.
-- The Stage 12 test itself exited 0. The PostgreSQL CI job and overall run remained failed because the separate Stage 5 Postgres.js shared-Pool PIPE-RACE-003 test still reproduced cross-query cancellation (2/18 P1 and 5/18 P4 boundary trials in this run). Stage 6–12 reported exit 0.
+- The Stage 12 test itself exited 0. The PostgreSQL CI job and overall run remained failed because the separate Stage 5 Postgres.js shared-Pool PIPE-RACE-003 test reproduced cross-query cancellation. The later Run #2460 (47357781725), on exact test SHA `d0fd0299e5f74e757ef2e9c8f47641dba2567454`, reproduced B cancellation in 2/18 P1 and 2/18 P4 completion-boundary trials (SQLSTATE `57014`); Stages 6–13 reported exit 0 in that run.
 
-This is bounded fixture evidence for the prototype, not proof of production readiness, not a driver selection, and not approval to wire the adapter into the server. Important coverage boundary: the Stage 12 artifact reports `cancelled: 0`; it exercises cancellation while WAITING, but does not exercise an active SQL cancellation through this exact private adapter wrapper. Active reserved-lease isolation and HTTP disconnect behavior passed in separate Stages 8–11, but those results do not replace a direct Stage 12 adapter-level active-cancellation test.
+This is bounded fixture evidence for the prototype, not proof of production readiness, not a driver selection, and not approval to wire the adapter into the server. Stage 12's `cancelled: 0` coverage gap was closed by Stage 13's direct active-SQL cancellation through the exact private adapter wrapper, documented in Section 12 below.
 
 | ID | Scenario | Required assertion |
 |---|---|---|
@@ -180,7 +180,7 @@ Diagnostics is a second consumer of the same injected Pool today. A scheduler im
 6. Add server-entry integration tests proving default-off means no Pool creation/resolver installation, enabled mode uses one privately owned adapter, shutdown closes it after CoreEngine.stop(), and no raw Pool escape exists.
 7. Do not select a driver, define queue/pool capacities, set a timeout, or change runtime wiring until separately authorized.
 
-**Conclusion:** the scheduler concept remains technically plausible, but its strongest invariant—exclusive Pool ownership—is not satisfied by the current repository composition surface. The next design task is to specify a private-owning adapter factory and the diagnostics lane, not to begin coding the scheduler.
+**Conclusion:** the scheduler concept remains technically plausible, but its strongest invariant—exclusive Pool ownership—is not satisfied by the current repository composition surface. Stages 12–13 provide a test-only private-adapter prototype, not server integration. The remaining work is design/review of production ownership and activation boundaries, not an assumption that the prototype is production-ready.
 
 
 ## 11. Diagnostics scheduling choices
@@ -247,4 +247,4 @@ The isolation counters report acquired=2, released=2, tlsVerified=2, waiting=0, 
 
 **CI qualification:** Run #2460 completed with overall conclusion `failure`. Windows, macOS, Ubuntu, and Dependency Security Audit jobs succeeded; PostgreSQL Identity Integration failed in its combined Stage 1/2 fixture step. The Stage 13 artifact nevertheless exists for this exact head SHA and records all Stage 13 assertions as passing. This does not clear the separate known Stage 5 Postgres.js shared-Pool PIPE-RACE-003 failure, which remains a blocking candidate gate. Do not describe the overall CI run as green.
 
-Stage 13 closes the specific Stage 12 coverage gap for active SQL cancellation through the private adapter wrapper. It does not establish server-entry wiring, production exclusive Pool ownership, a selected driver, production readiness, or authorization to implement or activate the adapter. The proposal remains **ARCHITECTURE DRAFT — NOT APPROVED**.
+Stage 13 closes the specific Stage 12 coverage gap for active SQL cancellation through the private adapter wrapper. The later Run #2460 log confirms the PostgreSQL job failed because Stage 5 PIPE-RACE-003 reproduced on the ordinary shared-Pool path: B was canceled in 2/18 P1 and 2/18 P4 boundary trials, both with SQLSTATE `57014`; the Stage 12/13 harness itself exited 0. This does not establish server-entry wiring, production exclusive Pool ownership, a selected driver, production readiness, or authorization to implement or activate the adapter. The proposal remains **ARCHITECTURE DRAFT — NOT APPROVED**.
