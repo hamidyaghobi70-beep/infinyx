@@ -7,9 +7,9 @@ const { Pool: ObserverPool } = require("pg");
 const dir = ".stage5-pipeline-evidence";
 fs.mkdirSync(dir, { recursive: true });
 const file = dir + "/results.txt";
-fs.writeFileSync(file, "Stage 5 — Postgres.js pipeline cancellation race matrix\\n");
-const record = (s) => { fs.appendFileSync(file, "PASS: " + s + "\\n"); console.log("PASS: " + s); };
-const failRecord = (s) => { fs.appendFileSync(file, "FAIL: " + s + "\\n"); console.error("FAIL: " + s); };
+fs.writeFileSync(file, "Stage 5 — Postgres.js pipeline cancellation race matrix\n");
+const record = (s) => { fs.appendFileSync(file, "PASS: " + s + "\n"); console.log("PASS: " + s); };
+const failRecord = (s) => { fs.appendFileSync(file, "FAIL: " + s + "\n"); console.error("FAIL: " + s); process.exitCode = 1; };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const settle = async (p, label, ms = 12000) => {
  let timer;
@@ -50,7 +50,7 @@ async function runConfig(maxPipeline, iterations=12) {
   }
   const row=await sql.unsafe("SELECT count(*)::int AS n FROM public.stage5_pipeline_markers");
   const result={max_pipeline:maxPipeline,iterations,second_query_fulfilled:fulfilled,second_query_cancelled:cancelled,other_rejections:other,marker_rows:Number(row[0].n)};
-  fs.appendFileSync(file,JSON.stringify(result)+"\\n");
+  fs.appendFileSync(file,JSON.stringify(result)+"\n");
   if(maxPipeline===1) assert.equal(cancelled,0,label+" queued B must not be canceled by A");
   else if(cancelled>0) failRecord(label+" observed unrelated pipelined B cancellation in "+cancelled+"/"+iterations+" trials");
   else record(label+" second query fulfilled in all "+iterations+" bounded trials; this is evidence for tested schedule, not a proof race is impossible");
@@ -75,7 +75,7 @@ async function queuedAbort(){
 }
 try {
  const tls=await observer.query("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"); assert.equal(tls.rows[0]?.ssl,true); record("independent observer uses strict verified TLS");
- fs.appendFileSync(dir+"/runtime.txt",["Node.js: "+process.version,"Candidate: postgres@4.2.0","PostgreSQL: 16 strict TLS hostssl fixture","Configurations: max_pipeline=1 and max_pipeline=4","No application dependency, production source, or runtime configuration changed."].join("\\n")+"\\n");
+ fs.appendFileSync(dir+"/runtime.txt",["Node.js: "+process.version,"Candidate: postgres@4.2.0","PostgreSQL: 16 strict TLS hostssl fixture","Configurations: max_pipeline=1 and max_pipeline=4","No application dependency, production source, or runtime configuration changed."].join("\n")+"\n");
  await runConfig(1,12);
  await runConfig(4,20);
  await queuedAbort();
