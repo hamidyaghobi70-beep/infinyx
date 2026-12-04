@@ -83,6 +83,44 @@ jobs:
       - name: Process lifecycle tests
         run: npm run test:process
 
+  postgres-security-integration:
+    name: PostgreSQL RLS Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      INFINYX_POSTGRES_INTEGRATION_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply PostgreSQL security migrations
+        run: npm run db:migrate:up
+      - name: Run real PostgreSQL RLS integration tests
+        run: npm run test:postgres
+
   dependency-security-audit:
     name: Dependency Security Audit
     runs-on: ubuntu-latest
