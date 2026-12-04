@@ -21,7 +21,7 @@ function createPrivateAdapter({maxActive,maxQueue,applicationName}) {
   const sql = postgres({...common,max:maxActive,max_pipeline:1,application_name:applicationName});
   let active=0, closed=false, closePromise, idleResolve;
   const waiters=[];
-  const stats={admitted:0,acquired:0,released:0,completed:0,cancelled:0,tlsVerified:0,waiting:0,active:0,admittedKinds:[],backendPids:[]};
+  const stats={admitted:0,acquired:0,released:0,completed:0,cancelled:0,tlsVerified:0,waiting:0,active:0,admittedKinds:[],executedSql:[],backendPids:[]};
   let idlePromise=Promise.resolve();
   const kindOf=text=>text.includes("FROM principal_role_grants")?"diagnostics":text.includes("FROM external_identities")?"identity":text.includes("stage12-hold")?"hold":text.includes("stage12-queue-blocker")?"blocker":text.includes("stage12-overflow-blocker")?"overflow-blocker":"other";
   function updateIdle(){stats.active=active;stats.waiting=waiters.length;if(active===0&&waiters.length===0&&idleResolve){idleResolve();idleResolve=undefined;}}
@@ -34,7 +34,7 @@ function createPrivateAdapter({maxActive,maxQueue,applicationName}) {
       if(signal?.aborted)throw signal.reason??abortError();
       lease=signal?await sql.reserve().signal(signal):await sql.reserve();
       if(signal?.aborted)throw signal.reason??abortError();
-      stats.admitted++;stats.acquired++;stats.admittedKinds.push(kindOf(text));
+      stats.admitted++;stats.acquired++;stats.admittedKinds.push(kindOf(text));stats.executedSql.push(text);
       const probe=await lease.unsafe("SELECT pg_backend_pid() AS pid, ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()");
       assert.equal(probe[0]?.ssl,true,"every reserved lease must use verified TLS");
       stats.tlsVerified++;stats.backendPids.push(Number(probe[0].pid));
@@ -52,7 +52,7 @@ function createPrivateAdapter({maxActive,maxQueue,applicationName}) {
     closePromise=(async()=>{if(active>0)await idlePromise;await sql.end({timeout:5});})();
     return closePromise;
   }
-  return Object.freeze({query,end,metrics:()=>Object.freeze({...stats,admittedKinds:Object.freeze([...stats.admittedKinds]),backendPids:Object.freeze([...stats.backendPids])})});
+  return Object.freeze({query,end,metrics:()=>Object.freeze({...stats,admittedKinds:Object.freeze([...stats.admittedKinds]),executedSql:Object.freeze([...stats.executedSql]),backendPids:Object.freeze([...stats.backendPids])})});
 }
 
 async function waitActive(observer,marker,timeoutMs=10000){
@@ -104,7 +104,7 @@ try {
   await assert.rejects(timeout(queued,1000,"queued cancellation"));
   assert.equal(adapter.metrics().waiting,0);
   await blocker;
-  assert.equal(adapter.metrics().admittedKinds.includes("other"),false);
+  assert.equal(adapter.metrics().executedSql.some(sqlText=>sqlText.includes("stage12-cancelled-waiter")),false);
   record("AbortSignal promptly removed a waiting request before lease acquisition or SQL execution");
 
   const overflowBlocker=adapter.query("SELECT pg_sleep(0.4), 'stage12-overflow-blocker' AS marker");
@@ -128,7 +128,7 @@ try {
   await timeout(composition.closeDatabase(),5000,"composition Pool close");await adapter.end();await assert.rejects(adapter.query("SELECT 1"));
   record("successful composition close was idempotent and rejected later work");
 
-  fs.appendFileSync(file,"SUMMARY: "+JSON.stringify({admitted:metrics.admitted,acquired:metrics.acquired,released:metrics.released,completed:metrics.completed,cancelled:metrics.cancelled,tlsVerified:metrics.tlsVerified,admittedKinds:metrics.admittedKinds})+"\n");
+  fs.appendFileSync(file,"SUMMARY: "+JSON.stringify({admitted:metrics.admitted,acquired:metrics.acquired,released:metrics.released,completed:metrics.completed,cancelled:metrics.cancelled,tlsVerified:metrics.tlsVerified,admittedKinds:metrics.admittedKinds,executedSqlCount:metrics.executedSql.length})+"\n");
   fs.appendFileSync(file,"RESULT: Stage 12 private Pool adapter and shared FIFO scheduler prototype passed\n");
 } catch(error){fs.appendFileSync(file,"FAIL: "+(error?.stack??String(error))+"\n");throw error;}
 finally {
