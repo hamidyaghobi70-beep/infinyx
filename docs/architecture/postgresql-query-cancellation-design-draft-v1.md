@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 0.5
+- Version: 0.6
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -170,8 +170,25 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-015 | TLS-enabled PostgreSQL connection | Cancellation uses the configured TLS policy and certificate verification; no plaintext fallback |
 | PG-CAN-016 | Driver/type declaration parity | The chosen cancellation API is documented and typed for the exact pinned driver version, or an explicit reviewed adapter boundary is defined |
 | PG-CAN-017 | Native-driver deployment, if considered | Supported build/runtime matrix, libpq version, TLS configuration, and production image compatibility are evidenced |
+| PG-CAN-018 | Native Pool checkout and cancellation | Exact pinned native Pool checks out a client; cancellation is invoked on that checked-out client; original query callback settles before release |
+| PG-CAN-019 | Successful cancellation and Pool reuse | After confirmed query settlement with SQLSTATE `57014`, the client is released exactly once only after protocol state is known clean; a subsequent borrower succeeds |
+| PG-CAN-020 | Cancellation dispatch failure | Native cancel callback reports dispatch error; original query remains awaited; no premature release or late result; final client disposition is evidenced |
+| PG-CAN-021 | Cancellation SQL error versus connection failure | Distinguish query-level cancellation (`57014`) from transport/protocol failure; test whether the client is reusable or must be destroyed |
+| PG-CAN-022 | Native Pool consistency across environments | Same native implementation and compatible libpq configuration are used in development, CI, and production-like images; no silent JS/native mix |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
+
+
+### 6.1 Pool release semantics — required distinction
+
+Upstream node-postgres Pool documentation requires a checked-out client to be released after its work settles. The documented release callback accepts an optional error; supplying a truthy error instructs the Pool to destroy the client rather than return it to the idle set. This creates two distinct decisions that must not be conflated:
+
+- **Query cancellation result:** SQLSTATE `57014` may represent a server-side statement cancellation while the underlying connection remains protocol-healthy. The project must verify this behavior with the exact native driver and PostgreSQL service before deciding whether a normal release is safe.
+- **Connection/protocol failure:** a broken or uncertain client must not be returned as healthy; use the driver's documented destruction path after the original query/callback lifecycle has settled.
+
+The native cancellation callback reports whether libpq encountered an error sending the cancellation request. It is not a completion signal for the original query. Therefore the checked-out client must remain owned by the operation until the original query callback settles, regardless of whether the cancel callback has already returned.
+
+Do not call `release()` from the cancellation callback. Do not release twice. Do not infer that every query error requires destroying a client, or that every `57014` guarantees a reusable client; both decisions require exact-driver integration evidence.
 
 ## 7. Error mapping and governance
 
@@ -186,12 +203,12 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 ## 8. Open questions / blockers
 
 - Exact source-level method `Client#cancel(client, query)` exists in `pg@8.16.3`, but is undocumented, untyped in the inspected DefinitelyTyped declaration, lacks pure-JS upstream cancellation tests, and is not safe for TLS as written.
-- Official node-postgres documentation supports constructing `pg.native.Pool`; this establishes Pool API availability, but not cancellation semantics for checked-out Pool clients or safe reuse after cancellation.
+- Official node-postgres documentation supports constructing `pg.native.Pool` and documents checked-out-client release semantics. Supplying an error to the release callback destroys the client; it remains unverified whether a native Pool client that receives SQLSTATE `57014` after `Client#cancel` is safe for ordinary release or must be discarded.
 - The promise-based query path does not expose the internal Query object required by that method; a safe adapter shape is not established.
 - The current low-level method does not manage cancellation-connection error/close lifecycle.
-- The separate `pg-native@3.5.2` API is a research alternative backed by libpq and has a small upstream Client cancellation test. Upstream documents `pg.native.Pool`, correcting the earlier Pool-constructor uncertainty; cancellation through a checked-out pooled client, safe release/reuse, exact TLS configuration, and this repository's native build/runtime matrix remain unverified.
+- The separate `pg-native@3.5.2` API is a research alternative backed by libpq and has an upstream Client cancellation test. Upstream documents `pg.native.Pool`; however, cancellation through a checked-out Pool client, callback ordering against original query settlement, `57014` client reusability, destruction on transport failure, exact TLS configuration, and this repository's native build/runtime matrix remain unverified.
 - `query_timeout` does not send a server CancelRequest; `statement_timeout` is a separate server-side execution policy.
-- PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence.
+- PostgreSQL does not acknowledge CancelRequest success; cancellation races and pool-client reuse semantics need live integration evidence. Pool release with an error destroys the client; exact policy for a canceled-but-otherwise-healthy native client is unresolved.
 - Production database role and least-privilege grants are not defined.
 - No production Resolver timeout budget has been supplied.
 
@@ -202,6 +219,9 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - node-postgres, **Callback Support** (documents callback-style Pool checkout and Client query usage): https://node-postgres.com/features/callbacks
 - node-postgres, **Pool API** (documents checked-out client release and pool lifecycle): https://node-postgres.com/apis/pool
 - pg-native package documentation (documents `Client#cancel(callback)` and the callback's dispatch-error semantics): https://www.npmjs.com/package/pg-native
+- node-postgres, **Pool API** (checkout, release callback, and destroying a client by passing an error): https://node-postgres.com/apis/pool
+- node-postgres, **Callback Support** (callback-style checkout and query lifecycle): https://node-postgres.com/features/callbacks
+- pg-native package README (cancel callback reports an error if sending the request fails): https://github.com/brianc/node-postgres/blob/master/packages/pg-native/README.md
 
 These references establish upstream API/documentation claims only. They do not replace exact-version source inspection, repository-specific integration tests, CI evidence, or independent review.
 
