@@ -45,8 +45,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [userId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2, $2::uuid, 'viewer')`,
-      [tenantA, userId]
+       VALUES ($1, $2::text, $3::uuid, 'viewer')`,
+      [tenantA, userId, userId]
     );
     const tenantBEvent = createSecurityAuditEvent({
       type: "authorization.denied",
