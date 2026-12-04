@@ -49,10 +49,10 @@ export class SQLiteAuditPersistence implements AuditPersistencePort {
       throw new AuditPersistenceError("AUDIT_STORAGE_UNAVAILABLE", "This Audit database is already open in this process.");
     }
 
-    mkdirSync(dirname(path), { recursive: true });
-    openPaths.add(path);
     let database: DatabaseSync | undefined;
     try {
+      mkdirSync(dirname(path), { recursive: true });
+      openPaths.add(path);
       database = new DatabaseSync(path);
       database.exec("PRAGMA journal_mode = DELETE;");
       database.exec("PRAGMA synchronous = FULL;");
