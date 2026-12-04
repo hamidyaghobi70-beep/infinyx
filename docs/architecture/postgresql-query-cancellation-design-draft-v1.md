@@ -5,7 +5,7 @@
 > Research/design only. This document does not authorize implementation, production configuration, adapter wiring, protected-route activation, merge, release, or deployment.
 
 - Document ID: `ARC-PG-CANCEL-001`
-- Version: 1.3
+- Version: 1.4
 - Status: `DRAFT — TECHNICAL VALIDATION REQUIRED`
 - Related: `ARC-ACCESS-001`; PostgreSQL Identity and Authorization Storage Contract v1
 - Driver under evaluation: `pg@8.16.3` (currently installed ephemerally in CI only)
@@ -204,6 +204,38 @@ Before adopting this design, verify that the chosen npm version supports the com
 **Assessment:** the current workflow proves it asked npm for `pg@8.16.3`; it does not preserve a lock for the temporary dependency graph or evidence of its exact resolved transitive versions. A test-only lockfile plus `npm ci` and a retained dependency-tree report is the clearest path to deterministic, reviewable driver provenance.
 
 
+### 2.13 Cancellation mechanism comparison — protocol request vs SQL signaling
+
+PostgreSQL documents two distinct ways to request cancellation of a running backend query. Neither is a per-HTTP-request cancellation primitive, and neither provides a direct guarantee that the intended query was canceled.
+
+**A. Protocol CancelRequest (driver-managed path)**
+
+- Uses a separate connection and the target session's PID plus secret key obtained during startup.
+- The server sends no direct acknowledgement on the cancellation connection; the client must continue observing the original query connection until its normal protocol response arrives.
+- The request may arrive after the original query has completed. PostgreSQL explicitly states that cancellation may then have no effect.
+- The secret key prevents an arbitrary unauthenticated PID-only cancellation request, but it does not identify a unique SQL statement or application request. The target is the backend's currently executing query when the request is processed.
+- For this repository, the pure-JavaScript `pg@8.16.3` cancellation method is undocumented and has TLS/error-lifecycle issues already recorded above. The `pg.native` wrapper has separate cancellation observability limitations. The protocol is a sound conceptual primitive, but no currently inspected driver integration is approved or proven production-safe.
+
+**B. SQL `pg_cancel_backend(pid)` (control-connection path)**
+
+- The function sends a cancellation signal to the current query of the backend identified by PID and returns whether the signal was successfully sent; this is not proof that the intended statement stopped.
+- PostgreSQL permits the call for a role that is a member of the target role or has `pg_signal_backend`; superuser backends remain restricted to superusers. The predefined role is explicitly intended to allow trusted non-superusers to signal other backends.
+- A separate control connection executing `pg_cancel_backend(pid)` does not carry the target session's CancelRequest secret key. Its authority comes from database role privileges, which is a broader capability that must be treated as a security-sensitive grant.
+- PID identifies a backend session, not a particular query. If the original statement finishes and that backend starts another statement before the signal is processed, a cancellation request can affect the backend's then-current query rather than the statement that caused the HTTP disconnect. This race is inherent in targeting the current query by backend PID; it is not solved by treating the function's boolean return as query-completion evidence.
+- This approach also introduces a separate privileged control connection, role-grant lifecycle, and authorization boundary. No database role, grant, or control connection is approved or configured for this project.
+
+**C. Required lifecycle invariant for either path**
+
+1. Keep ownership of the exact checked-out client while the original query is pending.
+2. Do not dispatch another query on that backend while cancellation is being requested or while the original query's completion remains unobserved.
+3. Treat cancel dispatch completion, SQL function return, and original query settlement as three different events.
+4. Only after the original query settles, decide whether the connection is protocol-healthy and can be returned to the Pool; destroy it if transport/protocol state is uncertain.
+5. Test the race where the query completes immediately before cancellation, immediately after cancellation dispatch, and while a queued next query is waiting. Assert that no subsequent operation is accidentally canceled.
+
+**Comparative assessment:** prefer a driver-managed protocol CancelRequest over a separate SQL control-plane as the conceptual baseline because it uses the target session's protocol cancellation credentials and avoids granting the application a broad `pg_signal_backend` capability. This is not a driver selection or implementation approval: the exact driver must still demonstrate TLS correctness, observable dispatch failures, original-query settlement, and safe Pool reuse. `pg_cancel_backend(pid)` remains a documented server capability, not the preferred application adapter design. Do not use backend termination as a substitute for query cancellation.
+
+
+
 ## 3. Design principles
 
 1. Cancellation must target only the query associated with the caller's active operation.
@@ -300,6 +332,8 @@ The exact ordering, error precedence, and connection disposal rules remain subje
 | PG-CAN-028 | Native connection-string secret redaction | Credentials and certificate material are absent from logs, errors, traces, and test artifacts |
 | PG-CAN-029 | Ephemeral driver dependency graph reproducibility | Exact resolved versions of `pg`, `pg-pool`, and all transitive driver dependencies are captured and reproducible from the same lockfile across CI and production-like validation |
 | PG-CAN-030 | Test-only driver lockfile installation | A dedicated test-driver manifest and lockfile install successfully with `npm ci`; the resolved dependency tree is retained and matches the committed lockfile without adding the driver to application runtime dependencies |
+| PG-CAN-031 | Protocol CancelRequest lifecycle and race safety | Exact checked-out backend receives cancellation only while owned by the originating operation; original query settlement is observed; no queued/subsequent query is accidentally canceled; connection is safely reused or destroyed based on verified state |
+| PG-CAN-032 | SQL `pg_cancel_backend` privilege and race assessment | Any control role is least-privilege and explicitly approved; PID-targeting races are tested; function return is not treated as proof of statement cancellation; no unrelated query can be affected |
 
 Tests must use a controlled long-running test query and observable database-side evidence that the backend query has stopped. An HTTP client receiving an abort error alone is insufficient evidence.
 
@@ -339,6 +373,8 @@ This document does not change the Founder-approved HTTP mapping. It does not set
 - No production Resolver timeout budget has been supplied.
 - The ephemeral CI install pins `pg@8.16.3` but does not retain evidence of the resolved `pg-pool` version under the declared `^3.10.1` range; do not attribute exact Pool-source behavior to the CI run until its dependency graph is captured.
 - A test-only driver manifest/lockfile plus `npm ci` and a retained `npm ls --all --json` report is the preferred reproducibility design, but it has not been implemented or approved.
+- Protocol CancelRequest is the preferred conceptual baseline over a privileged SQL control connection, but exact driver TLS, dispatch-error visibility, query-settlement ordering, race safety, and Pool reuse remain unverified.
+- `pg_cancel_backend(pid)` is a documented server capability, not the selected adapter design; no `pg_signal_backend` grant or separate control connection is approved.
 
 
 ## 10. Research references
