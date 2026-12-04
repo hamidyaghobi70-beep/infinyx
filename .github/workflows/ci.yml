@@ -427,6 +427,7 @@ jobs:
           retention-days: 30
 
       # Stage 13 requires an explicit cancellation outcome, not merely any rejection.
+      # Re-run Stage 13 after accepting PostgreSQL cancellation SQLSTATE at the completion boundary.
       # Re-run the private-adapter prototype after correcting the PostgreSQL runtime-scope assertion matcher.
       - name: Upload Stage 12 private adapter scheduler prototype evidence
         if: always()
