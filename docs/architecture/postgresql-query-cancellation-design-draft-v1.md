@@ -78,7 +78,7 @@ The native binding's installation documentation requires system `libpq`, `pg_con
 8. Do not add a production timeout or copy the 5-second CI fixture settings as a production value.
 9. Do not log tokens, identity values, SQL parameter values, connection strings, or cancellation secrets.
 
-## 4. Candidate approach — pending driver verification
+## 4. Options under research — no selection or implementation approval
 
 No acceptable production cancellation API has been established for the current pure-JavaScript `pg@8.16.3` driver. The source-level method is not suitable as written: it lacks managed cancellation-connection lifecycle, omits TLS negotiation, has no acknowledgement, and is absent from the inspected type declaration and pure-JavaScript upstream cancellation tests.
 
@@ -91,9 +91,9 @@ The next research phase should compare these distinct options without implementi
 
 Do not treat `query_timeout` as server cancellation. `statement_timeout` may be considered separately as a database execution ceiling only after an approved policy value exists; it does not replace caller-disconnect cancellation or the Resolver timeout decision.
 
-### 4.1 Driver method is a candidate, not yet an approved integration
+### 4.1 Pure-JavaScript driver method — not suitable as written
 
-The source-level `Client#cancel(client, query)` is closer to the desired protocol behavior than a PID-only SQL command because it uses the target client's backend PID plus secret key and opens the separate CancelRequest connection. However, the method is not documented in the current public Client API reference, has no cancellation acknowledgement, and requires the actual Query object. The pinned implementation does not manage cancellation-connection error/close lifecycle in the method and appears not to follow the normal TLS handshake path. It must not be used in production until these limitations are resolved by a supported driver API or a separately maintained and reviewed implementation, with real TLS and pool integration tests.
+The source-level `Client#cancel(client, query)` uses the target client's backend PID plus secret key and opens a separate CancelRequest connection. However, it is undocumented, absent from the inspected type declaration and pure-JS cancellation tests, has no cancellation acknowledgement, and requires the actual Query object. The pinned implementation does not manage cancellation-connection error/close lifecycle and omits the normal SSLRequest / TLS handshake. It is rejected for production use as written. Reconsideration would require an upstream-supported API or a separately maintained and reviewed implementation, plus real TLS, error-path, race, and pool integration tests.
 
 ### 4.2 Why PID-only SQL cancellation is not the default
 
