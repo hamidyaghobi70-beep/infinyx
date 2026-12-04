@@ -131,3 +131,8 @@ Until then, disposition remains **NO-GO / HOLD**.
 ## 10. Governance
 
 This document and the SQLite contract are documentation-only. They do not change production code, add dependencies, wire SQLite into Runtime, close any audit finding, or authorize merge, tag, release, publication, deployment, Runtime activation, or Production use. PR #17 remains OPEN / DRAFT / HOLD and untouched.
+
+
+## F-01 operator readiness reference
+
+The unresolved operational decisions and evidence checklist are tracked in `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`. This is a draft checklist, not an approved operator profile. Backup cadence, retention, access roles, owner identity, filesystem, and recovery criteria remain Founder decisions.
