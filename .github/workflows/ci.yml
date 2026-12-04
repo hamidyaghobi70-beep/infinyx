@@ -53,8 +53,12 @@ jobs:
         run: npm run build
       - name: Validate PostgreSQL migration sources
         run: npm run db:migrate:check
-      - name: Unit and API tests
+      - name: Full unit and API suite (Node 22)
+        if: matrix.node-version == 22
         run: npm test
+      - name: Security-focused suite (Node 24)
+        if: matrix.node-version == 24
+        run: npx vitest run test/security
       - name: Private Alpha runtime smoke test
         shell: bash
         run: |
