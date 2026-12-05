@@ -480,6 +480,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
   it("serves and mutates Store profile and Products through authorized tenant routes", async () => {
+    await adminPool.query(
+      "INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role) VALUES ($1, $2::text, $2::uuid, 'owner')",
+      [tenantB, adminUserId]
+    );
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -496,18 +500,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const profile = await request(app)
       .get("/store/profile")
-      .query({ tenantId: tenantA });
+      .query({ tenantId: tenantB });
     expect(profile.status).toBe(200);
     expect(profile.body.store).toMatchObject({
-      id: tenantA,
-      name: "Tenant A Updated",
+      id: tenantB,
+      name: "Tenant B",
       currencyCode: "USD",
       currencyMinorUnitExponent: 2
     });
 
     const profileUpdate = await request(app)
       .patch("/store/profile")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: tenantB })
       .send({
         businessDescription: "Independent online shop",
         publicBusinessEmail: "shop@example.test",
@@ -518,14 +522,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const created = await request(app)
       .post("/store/products")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: tenantB })
       .send({ name: "Handmade item", sku: "STORE-001", price: "12.34" });
     expect(created.status).toBe(201);
     expect(created.body.productId).toMatch(/^[0-9a-f-]{36}$/iu);
 
     const listed = await request(app)
       .get("/store/products")
-      .query({ tenantId: tenantA });
+      .query({ tenantId: tenantB });
     expect(listed.status).toBe(200);
     expect(listed.body.products).toHaveLength(1);
     expect(listed.body.products[0]).toMatchObject({
@@ -538,40 +542,40 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const updated = await request(app)
       .patch(`/store/products/${created.body.productId}`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: tenantB })
       .send({ description: "Updated description", price: "12.35" });
     expect(updated.status).toBe(200);
     expect(updated.body).toEqual({ status: "updated" });
 
     const archived = await request(app)
       .patch(`/store/products/${created.body.productId}/archive`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: tenantB })
       .send({ archived: true });
     expect(archived.status).toBe(200);
     expect(archived.body).toEqual({ status: "archived" });
 
     const activeOnly = await request(app)
       .get("/store/products")
-      .query({ tenantId: tenantA });
+      .query({ tenantId: tenantB });
     expect(activeOnly.body.products).toEqual([]);
 
     const includingArchived = await request(app)
       .get("/store/products")
-      .query({ tenantId: tenantA, includeArchived: "true" });
+      .query({ tenantId: tenantB, includeArchived: "true" });
     expect(includingArchived.body.products).toHaveLength(1);
     expect(includingArchived.body.products[0].price).toBe("12.35");
     expect(includingArchived.body.products[0].archivedAt).toEqual(expect.any(String));
 
     const restored = await request(app)
       .patch(`/store/products/${created.body.productId}/archive`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: tenantB })
       .send({ archived: false });
     expect(restored.status).toBe(200);
     expect(restored.body).toEqual({ status: "restored" });
 
     const finalList = await request(app)
       .get("/store/products")
-      .query({ tenantId: tenantA });
+      .query({ tenantId: tenantB });
     expect(finalList.body.products).toHaveLength(1);
 
     const audit = await adminPool.query<{ count: string }>(
@@ -579,9 +583,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          FROM security_audit_events
         WHERE tenant_id = $1 AND event_type = 'privileged.action'
           AND resource_type IN ('tenant.settings', 'product')`,
-      [tenantA]
+      [tenantB]
     );
     expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(4);
+    await adminPool.query("DELETE FROM products WHERE tenant_id = $1", [tenantB]);
+    await adminPool.query("DELETE FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2", [tenantB, adminUserId]);
   });
 
 });
