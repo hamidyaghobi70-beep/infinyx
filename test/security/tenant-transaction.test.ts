@@ -5,8 +5,10 @@ import {
 } from "../../src/core/authenticated-principal.js";
 import { createTestPrincipal } from "./test-principal.js";
 import {
+  TenantAuthorizationError,
   TenantPersistenceError,
   createTenantMemoryScope,
+  withInvitationTenantTransaction,
   withTenantTransaction,
   type SqlQueryResult,
   type TenantSqlClient,
@@ -200,6 +202,71 @@ describe("withTenantTransaction", () => {
     expect(db.calls.map((call) => call.sql)).toEqual([
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
+      "ROLLBACK"
+    ]);
+    expect(db.releaseCount).toBe(1);
+  });
+});
+
+
+function fakeInvitationDatabase(resolvedTenantId: string | null) {
+  const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  let releaseCount = 0;
+  const client: TenantSqlClient = {
+    async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
+      calls.push({ sql, values });
+      if (sql.includes("lookup_tenant_for_invitation_token")) {
+        return {
+          rows: resolvedTenantId ? [{ tenant_id: resolvedTenantId } as Row] : [],
+          rowCount: resolvedTenantId ? 1 : 0
+        };
+      }
+      return { rows: [{ value: "ok" } as Row], rowCount: 1 };
+    },
+    release() { releaseCount += 1; }
+  };
+  const pool: TenantSqlPool = {
+    async connect() { return client; }
+  };
+  return {
+    calls,
+    pool,
+    get releaseCount() { return releaseCount; }
+  };
+}
+
+describe("withInvitationTenantTransaction", () => {
+  it("resolves tenant scope only from the invitation token hash", async () => {
+    const db = fakeInvitationDatabase("tenant-invited");
+    const result = await withInvitationTenantTransaction(
+      db.pool, principal, Buffer.alloc(32, 7),
+      async (transaction, tenantId) => {
+        expect(tenantId).toBe("tenant-invited");
+        const rows = await transaction.query<{ value: string }>("SELECT invitation_data");
+        return rows[0]?.value;
+      }
+    );
+    expect(result).toBe("ok");
+    expect(db.calls.map(call => call.sql)).toEqual([
+      "BEGIN",
+      "SELECT lookup_tenant_for_invitation_token($1) AS tenant_id",
+      "SELECT set_config('app.tenant_id', $1, true)",
+      "SELECT invitation_data",
+      "COMMIT"
+    ]);
+    expect(db.calls[1]?.values).toEqual([Buffer.alloc(32, 7)]);
+    expect(db.calls[2]?.values).toEqual(["tenant-invited"]);
+    expect(db.releaseCount).toBe(1);
+  });
+
+  it("denies unknown tokens without misreporting a database outage", async () => {
+    const db = fakeInvitationDatabase(null);
+    await expect(withInvitationTenantTransaction(
+      db.pool, principal, Buffer.alloc(32, 9), async () => "not reached"
+    )).rejects.toBeInstanceOf(TenantAuthorizationError);
+    expect(db.calls.map(call => call.sql)).toEqual([
+      "BEGIN",
+      "SELECT lookup_tenant_for_invitation_token($1) AS tenant_id",
       "ROLLBACK"
     ]);
     expect(db.releaseCount).toBe(1);
