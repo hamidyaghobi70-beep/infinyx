@@ -1,7 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import { AuthenticationError } from "./authentication-error.js";
 import { isVerifiedExternalIdentity, type VerifiedExternalIdentity } from "./oidc-jwks-verifier.js";
-import { isVerifiedStoredWebSession, type StoredWebSession } from "../web/session-store.js";
+import { isVerifiedWebSession, type VerifiedWebSessionIdentity } from "./verified-web-session.js";
 
 export { AuthenticationError } from "./authentication-error.js";
 export { createOidcJwksPrincipalVerifier } from "./oidc-jwks-verifier.js";
@@ -67,10 +67,10 @@ export function createAuthenticatedPrincipalResolver(
  * satisfy the store's module-private verification marker.
  */
 export function createWebSessionAuthenticatedPrincipal(
-  session: StoredWebSession,
+  session: VerifiedWebSessionIdentity,
   audience: string
 ): AuthenticatedPrincipal {
-  if (!isVerifiedStoredWebSession(session) ||
+  if (!isVerifiedWebSession(session) ||
       typeof session.userId !== "string" || !UUID_PATTERN.test(session.userId) ||
       typeof session.issuer !== "string" || typeof session.subject !== "string" ||
       session.subject.length < 1 || session.subject.length > 512 ||
