@@ -34,17 +34,7 @@ export function createExpiredSessionCookie(): string {
 }
 
 export function readSessionCookie(header: string | undefined): string | null {
-  if (typeof header !== "string" || Buffer.byteLength(header, "utf8") > MAX_COOKIE_HEADER_BYTES) {
-    return null;
-  }
-  for (const part of header.split(";")) {
-    const separator = part.indexOf("=");
-    if (separator < 0) continue;
-    if (part.slice(0, separator).trim() !== SESSION_COOKIE_NAME) continue;
-    const value = part.slice(separator + 1).trim();
-    return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : null;
-  }
-  return null;
+  return readUniqueOpaqueCookie(header, SESSION_COOKIE_NAME);
 }
 
 export const LOGIN_TRANSACTION_COOKIE_NAME = "__Host-infinyx_oidc_tx";
@@ -75,17 +65,7 @@ export function createExpiredLoginTransactionCookie(): string {
 }
 
 export function readLoginTransactionCookie(header: string | undefined): string | null {
-  if (typeof header !== "string" || Buffer.byteLength(header, "utf8") > MAX_COOKIE_HEADER_BYTES) {
-    return null;
-  }
-  for (const part of header.split(";")) {
-    const separator = part.indexOf("=");
-    if (separator < 0) continue;
-    if (part.slice(0, separator).trim() !== LOGIN_TRANSACTION_COOKIE_NAME) continue;
-    const value = part.slice(separator + 1).trim();
-    return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : null;
-  }
-  return null;
+  return readUniqueOpaqueCookie(header, LOGIN_TRANSACTION_COOKIE_NAME);
 }
 
 
@@ -185,6 +165,22 @@ export function readIdentitySecurityCookie(
   const name = purpose === "stepup"
     ? IDENTITY_STEP_UP_COOKIE_NAME
     : IDENTITY_SECURITY_TRANSACTION_COOKIE_NAME;
+  const matches = header.split(";").filter(part => {
+    const separator = part.indexOf("=");
+    return separator >= 0 && part.slice(0, separator).trim() === name;
+  });
+  if (matches.length !== 1) return null;
+  const separator = matches[0]!.indexOf("=");
+  const value = matches[0]!.slice(separator + 1).trim();
+  return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : null;
+}
+
+
+/** Reject duplicate security cookies instead of choosing an ambiguous value. */
+function readUniqueOpaqueCookie(header: string | undefined, name: string): string | null {
+  if (typeof header !== "string" || Buffer.byteLength(header, "utf8") > MAX_COOKIE_HEADER_BYTES) {
+    return null;
+  }
   const matches = header.split(";").filter(part => {
     const separator = part.indexOf("=");
     return separator >= 0 && part.slice(0, separator).trim() === name;
