@@ -753,6 +753,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const otherTenant = await request(app).get("/store/orders").query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
 
+    const detail = await request(app).get(`/store/orders/${orderId}`).query({ tenantId: tenantA });
+    expect(detail.status).toBe(200);
+    expect(detail.body.items).toEqual([
+      expect.objectContaining({
+        productId, productName: "Snapshot item", sku: "ORDER-SNAPSHOT",
+        quantity: 2, unitPrice: "12.50", lineTotal: "25.00", currencyCode: "USD"
+      })
+    ]);
+
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
@@ -774,6 +783,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       quantity: 2, unit_price_minor_units: "1250", line_total_minor_units: "2500",
       currency_code: "USD"
     }]);
+
+    await expect(adminPool.query(
+      "DELETE FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantA, orderId]
+    )).rejects.toThrow();
 
     const immutable = await request(app).patch(`/store/orders/${orderId}`)
       .query({ tenantId: tenantA }).send({ notes: "Attempted rewrite" });
