@@ -116,6 +116,7 @@ export async function withTenantTransaction<Result>(
   let membershipDenied = false;
   let destroyClient = false;
   let tenantTransaction: TenantTransaction | undefined;
+  let membershipDeniedError: unknown;
 
   const controlQuery = async (sql: string, values?: readonly unknown[]) => {
     try {
@@ -210,9 +211,14 @@ export async function withTenantTransaction<Result>(
       }
     }
     if (membershipDenied && onMembershipDenied) {
-      await onMembershipDenied();
+      // Defer the global audit write until finally has released the tenant
+      // client. This avoids pool starvation/deadlock when the pool has one
+      // connection and guarantees the callback runs outside the rolled-back
+      // tenant transaction.
+      membershipDeniedError = error;
+    } else {
+      throw error;
     }
-    throw error;
   } finally {
     transactionActive = false;
     if (tenantTransaction) tenantContexts.delete(tenantTransaction as object);
@@ -222,6 +228,12 @@ export async function withTenantTransaction<Result>(
       // Preserve the original transaction result.
     }
   }
+
+  if (membershipDeniedError !== undefined) {
+    await onMembershipDenied?.();
+    throw membershipDeniedError;
+  }
+  throw new TenantPersistenceError();
 }
 
 /**
