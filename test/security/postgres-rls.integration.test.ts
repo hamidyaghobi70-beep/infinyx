@@ -1337,8 +1337,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
-       VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 16000, 16000, now(), now(), $3::uuid),
-              ($4::uuid, $2, 'fulfilled', 'USD', 2, 20000, 20000, now(), now(), $3::uuid)`,
+       VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid),
+              ($4::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
       [disputedOrderId, tenantA, campaignId, futureOrderId]
     );
     await adminPool.query(
