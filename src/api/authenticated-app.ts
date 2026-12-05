@@ -40,6 +40,7 @@ export async function createAuthenticatedApiApp(
     throw new TypeError("An authenticated API router is required.");
   }
 
+  const rateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey);
   const securityBff = await createSecurityBffMiddleware({
     pool: options.pool,
     configuration: options.oidc,
@@ -60,7 +61,6 @@ export async function createAuthenticatedApiApp(
     ...(options.now === undefined ? {} : { now: options.now })
   });
 
-  const rateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey);
   return createApiApp({
     rateLimitStore,
     securityBff,
