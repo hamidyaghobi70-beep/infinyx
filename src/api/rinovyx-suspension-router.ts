@@ -57,7 +57,6 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
 
     const settlementDate = body.settlementDate;
     const cutoff = getRinovyxSettlementCutoff(settlementDate);
-    const minimumUntil = getRinovyxMinimumSuspensionUntil(cutoff);
     const now = new Date();
     if (now.getTime() < cutoff.getTime()) {
       response.status(409).json({ error: "settlement_cutoff_not_reached" }); return;
