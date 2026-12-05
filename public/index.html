@@ -419,8 +419,9 @@
         recent.append(row);
       });
       storeCurrencyCode = data.store.currencyCode; storeTimezone = data.store.timezone;
+      await loadMvpData(tenantId, generation);
+      if (generation !== requestGeneration) return;
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
-      void loadMvpData(tenantId, generation);
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
