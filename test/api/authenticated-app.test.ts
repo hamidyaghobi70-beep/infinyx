@@ -24,7 +24,7 @@ describe("authenticated API app composition", () => {
   it("rejects control characters in the API audience", async () => {
     await expect(createAuthenticatedApiApp({
       ...base,
-      apiAudience: "infinyx-api\\u0000"
+      apiAudience: "infinyx-api\u0000"
     })).rejects.toThrow("Invalid API audience configuration.");
   });
 
