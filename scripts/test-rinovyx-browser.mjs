@@ -94,6 +94,11 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
+    const localizedDate = await page.locator("#recent-orders tr td").nth(3).textContent();
+    assert.ok(localizedDate && localizedDate !== "—", "order timestamps must render in the Store timezone");
+    await page.locator("#workspace-select").focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "retry-load", "keyboard tab order must reach retry control after workspace selector");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
