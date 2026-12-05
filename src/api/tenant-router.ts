@@ -31,7 +31,7 @@ function readTenantSelector(request: Request, response: Response): string | null
   const tenantId = request.query.tenantId;
   if (typeof tenantId !== "string" || tenantId.trim().length === 0 ||
       tenantId.length > TENANT_ID_MAX_LENGTH ||
-      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId)) {
+      /[\u0000-\u001f\u007f-\u009f]/u.test(tenantId)) {
     response.status(400).json({ error: "invalid_tenant_selector" });
     return null;
   }
