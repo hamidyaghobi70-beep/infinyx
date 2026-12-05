@@ -223,6 +223,6 @@ The source added so far is not mounted into the live API. It does not activate a
 
 - Node 24 full Core test suite is not claimed as green: an existing unrelated `ProcessIsolatedPolicyEngine` heap-limit test fails under Node 24. Node 24 currently runs the security-focused suite, typecheck, build, migration checks, runtime smoke test and process lifecycle tests; Node 22 runs the full suite.
 - No real OIDC provider credentials or issuer configuration have been supplied; the BFF is not mounted into the Core API and no BFF server is listening.
-- A product-approved role-to-permission matrix and operation/resource-level authorization integration are still required; tenant membership roles alone are not treated as sufficient authorization.
+- An initial default-deny role-to-permission matrix and operation/resource guard are now implemented in `src/security/tenant-authorization.ts`, with unit and transaction-bound guard tests. This is an engineering baseline only; Founder/domain-owner approval and wiring into each future protected domain operation remain required.
 - Multi-key encryption-key rotation/key-version registry, external secret-manager integration and production key provisioning are not implemented. Existing encryption primitives use authenticated encryption and separate purpose keys in the BFF assembly, but this is not a complete key-management system.
 - No staging deployment, public bind, production database mutation or release merge has occurred.
