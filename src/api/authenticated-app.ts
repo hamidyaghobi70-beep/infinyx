@@ -30,7 +30,7 @@ export async function createAuthenticatedApiApp(
 ): Promise<Express> {
   if (!options || typeof options.apiAudience !== "string" ||
       options.apiAudience.trim().length < 1 || options.apiAudience !== options.apiAudience.trim() ||
-      options.apiAudience.length > 256 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(options.apiAudience)) {
+      options.apiAudience.length > 256 || /[\u0000-\u001f\u007f-\u009f]/u.test(options.apiAudience)) {
     throw new TypeError("Invalid API audience configuration.");
   }
   if (!options.router || typeof options.router !== "function") {
