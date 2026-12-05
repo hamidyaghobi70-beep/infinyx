@@ -291,13 +291,52 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                ON CONFLICT (tenant_id, assessment_id) DO NOTHING`,
               [tenantId, statement.statement_id, settlementDate, group.currency_code]
             );
+            // Consume posted credits FIFO. Unused credit remains available for a later
+            // statement; historical statements are never rewritten.
+            let creditRemaining = gross;
+            let appliedCredit = 0n;
+            const availableCredits = await tx.query<{ adjustment_id: string; remaining_minor_units: string }>(
+              `SELECT a.adjustment_id::text AS adjustment_id,
+                      (a.amount_minor_units - COALESCE((
+                        SELECT SUM(x.amount_minor_units)
+                          FROM rinovyx_daily_settlement_adjustment_allocations x
+                         WHERE x.tenant_id = a.tenant_id AND x.adjustment_id = a.adjustment_id
+                      ), 0))::text AS remaining_minor_units
+                 FROM rinovyx_commission_adjustments a
+                WHERE a.tenant_id = $1 AND a.currency_code = $2 AND a.state = 'posted'
+                  AND a.amount_minor_units > COALESCE((
+                    SELECT SUM(x.amount_minor_units)
+                      FROM rinovyx_daily_settlement_adjustment_allocations x
+                     WHERE x.tenant_id = a.tenant_id AND x.adjustment_id = a.adjustment_id
+                  ), 0)
+                ORDER BY a.posted_at ASC, a.adjustment_id ASC
+                FOR UPDATE OF a`,
+              [tenantId, group.currency_code]
+            );
+            for (const credit of availableCredits) {
+              if (creditRemaining <= 0n) break;
+              const available = BigInt(credit.remaining_minor_units);
+              const allocation = available < creditRemaining ? available : creditRemaining;
+              if (allocation <= 0n) continue;
+              await tx.query(
+                `INSERT INTO rinovyx_daily_settlement_adjustment_allocations
+                   (tenant_id, statement_id, adjustment_id, amount_minor_units)
+                 VALUES ($1, $2::uuid, $3::uuid, $4::bigint)
+                 ON CONFLICT (tenant_id, statement_id, adjustment_id) DO NOTHING`,
+                [tenantId, statement.statement_id, credit.adjustment_id, allocation.toString()]
+              );
+              appliedCredit += allocation;
+              creditRemaining -= allocation;
+            }
             await tx.query(
               `UPDATE rinovyx_daily_settlement_statements
                   SET gross_commission_minor_units = $3::bigint,
-                      amount_due_minor_units = $3::bigint,
+                      adjustment_minor_units = $4::bigint,
+                      amount_due_minor_units = $5::bigint,
                       state = 'closed', closed_at = COALESCE(closed_at, now()), updated_at = now()
                 WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'open'`,
-              [tenantId, statement.statement_id, gross.toString()]
+              [tenantId, statement.statement_id, gross.toString(),
+                (-appliedCredit).toString(), (gross - appliedCredit).toString()]
             );
           }
           statements.push({ statementId: statement.statement_id, state: statement.state === "open" ? "closed" : statement.state, currencyCode: group.currency_code });
