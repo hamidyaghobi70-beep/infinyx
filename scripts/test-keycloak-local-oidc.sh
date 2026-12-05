@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 IMAGE="quay.io/keycloak/keycloak@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b"
 CONTAINER="infinyx-keycloak-oidc-test"
-PORT="18443"
+PORT="${INFINYX_KEYCLOAK_TEST_PORT:-18443}"
 REALM="infinyx-test"
 CLIENT_ID="infinyx-web"
 ISSUER="https://localhost:${PORT}/realms/${REALM}"
@@ -16,6 +16,16 @@ for command in docker openssl curl node grep seq; do
     exit 2
   }
 done
+
+docker info >/dev/null 2>&1 || {
+  echo "Docker daemon is unavailable; the local Keycloak test requires a running Docker engine." >&2
+  exit 2
+}
+
+if ! [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || (( PORT < 1024 || PORT > 65535 )); then
+  echo "INFINYX_KEYCLOAK_TEST_PORT must be an integer from 1024 through 65535." >&2
+  exit 2
+fi
 
 tmp_dir="$(mktemp -d)"
 admin_password="$(openssl rand -hex 24)"
