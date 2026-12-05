@@ -81,3 +81,16 @@ Tests must distinguish mocked OIDC unit tests from a real local Keycloak integra
 The current API does not mount the BFF and has no authenticated tenant business routes. Keep the existing runtime unchanged until the local integration evidence, startup/shutdown ownership, API route authorization, distributed rate limiting, secret handling, and independent security review are complete.
 
 No provider configuration should be added to the default runtime as part of this document. Do not merge this draft, deploy it, or expose a public endpoint without a separate explicit Founder authorization.
+
+## 8. Disposable interoperability harness
+
+The repository now includes a repeatable, loopback-only harness:
+
+- Run with `npm run test:keycloak` on a machine with Docker, OpenSSL, curl, and Node.js.
+- The script starts the pinned Keycloak image with HTTPS bound only to `127.0.0.1:18443), generates a one-day local self-signed certificate, and trusts it only for the test Node process and curl requests.
+- It creates a disposable realm, confidential client, and synthetic user with random credentials generated at runtime. The generated client secret is read back from the local Keycloak Admin API and is never written to the repository.
+- The integration test calls the production `discoverOidcClient` implementation, verifies exact issuer and HTTPS metadata, then completes a real browser-form Authorization Code flow with PKCE S256 and validates state, nonce, ID-token claims, and Bearer token response.
+- A shell trap removes the container and temporary certificate/credential files on exit. The container port is published on loopback only.
+- CI runs this harness as a separate `Keycloak OIDC Interoperability` job. This is a real Keycloak protocol interoperability test, distinct from mocked unit tests.
+
+**Explicit scope limit:** this harness does not yet verify PostgreSQL-backed session persistence, INFINYX internal-user mapping, refresh-token rotation, logout, key rotation/JWKS rollover, or the full mounted API lifecycle. Those remain separate integration and production-readiness gates. A successful harness run must not be described as production readiness or release approval.
