@@ -53,7 +53,7 @@ describe("PostgreSQL security foundation migrations", () => {
   it("creates bounded shared API rate-limit counters with a nonnegative counter and expiry index", () => {
     const statements: string[] = [];
     migrations[18]![1].up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("CREATE TABLE api_rate_limit_counters");
     expect(sql).toContain("key_hash");
     expect(sql).toContain("total_hits >= 0");
