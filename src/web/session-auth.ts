@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { createWebSessionAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { AuthenticationError, createWebSessionAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { validateBffCsrf } from "./csrf.js";
 import { readSessionCookie } from "./session-cookie.js";
 import type { PostgresWebSessionStore } from "./session-store.js";
@@ -43,6 +43,7 @@ export function createWebSessionAuthMiddleware(
     }
 
     void (async () => {
+      let principal;
       try {
         const session = await options.sessions.findActive(sessionId);
         if (!session) {
@@ -76,15 +77,18 @@ export function createWebSessionAuthMiddleware(
           return;
         }
 
-        const principal = createWebSessionAuthenticatedPrincipal(
+        principal = createWebSessionAuthenticatedPrincipal(
           session, options.audience, currentTime,
           new Date(Math.min(idleExpiresAt.getTime(), session.absoluteExpiresAt.getTime()))
         );
-        response.locals.authenticatedPrincipal = principal;
-        next();
-      } catch {
-        reject(request, response, 503, "authentication_unavailable");
+      } catch (error) {
+        reject(request, response, error instanceof AuthenticationError ? 401 : 503,
+          error instanceof AuthenticationError ? "unauthorized" : "authentication_unavailable");
+        return;
       }
+
+      response.locals.authenticatedPrincipal = principal;
+      next();
     })();
   };
 }
