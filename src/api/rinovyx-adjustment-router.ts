@@ -307,7 +307,7 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
       if (result.kind === "actor_separation_required") { response.status(409).json({ error: "adjustment_actor_separation_required" }); return; }
       response.status(200).json({ adjustmentId, state: result.kind === "existing" ? "posted" : "posted",
         idempotent: result.kind === "existing", financialLedgerChanged: result.kind === "posted",
-        statementBalanceChanged: false, creditAppliedToFutureStatement: false });
+        statementBalanceChanged: false, creditAppliedToFutureStatement: false, disputeState: result.kind === "posted" ? "adjusted" : "adjusted" });
     }).catch(error => fail(response, error));
   });
 
