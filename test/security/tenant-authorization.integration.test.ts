@@ -54,6 +54,18 @@ async function principal() {
 }
 
 describe("tenant permission guard", () => {
+  it("uses the membership snapshot locked at transaction entry for authorization", async () => {
+    const identity = await principal();
+    const statements: string[] = [];
+    await expect(withTenantTransaction(
+      membershipPool("manager", statements), identity, tenantId,
+      transaction => requireTenantPermission(
+        transaction, identity, "order.create", tenantId
+      )
+    )).resolves.toBeUndefined();
+    expect(statements.filter(sql => sql.includes("FROM tenant_memberships"))).toHaveLength(1);
+  });
+
   it("allows a manager's declared order action within the active tenant", async () => {
     const identity = await principal();
     await expect(withTenantTransaction(
