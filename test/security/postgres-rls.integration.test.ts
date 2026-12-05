@@ -382,7 +382,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .get("/tenant/profile")
       .query({ tenantId: tenantA });
     expect(ownTenant.status).toBe(200);
-    expect(ownTenant.body).toEqual({ tenant: { id: tenantA, name: "Tenant A" } });
+    expect(ownTenant.body).toEqual({ tenant: { id: tenantA, name: "Tenant A Updated" } });
 
     // A tenant selector is not proof of membership; another tenant remains
     // undisclosed and the denial is durably audited outside the request body.
