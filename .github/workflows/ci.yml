@@ -309,9 +309,11 @@ jobs:
           cache: npm
       - name: Install repository dependencies
         run: npm ci
-      - name: Install pinned browser-test dependency without changing the lockfile
-        run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Install pinned browser-test dependency outside the repository
+        run: npm install --prefix "$RUNNER_TEMP/rinovyx-browser-deps" playwright@1.56.1
       - name: Install Chromium and system dependencies
-        run: npx playwright install --with-deps chromium
+        run: "$RUNNER_TEMP/rinovyx-browser-deps/node_modules/.bin/playwright" install --with-deps chromium
       - name: Run RINOVYX RTL browser E2E
+        env:
+          PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/rinovyx-browser-deps/node_modules/playwright
         run: node scripts/test-rinovyx-browser.mjs
