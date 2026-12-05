@@ -13,13 +13,21 @@ The MVP route modules existed in the source tree, but `createRinovyxAuthenticate
 
 The authenticated router now composes:
 
+- Authenticated Store onboarding (`POST /tenant`) that creates the Store and initial owner membership in one RLS-scoped transaction, records a security audit event, and requires an explicit ISO 4217 currency code and timezone
 - Workspace discovery
 - Dashboard read endpoints
 - Store profile and Product endpoints
 - Customer/Lead endpoints
+- Follow-up endpoints and lifecycle actions
 - Manual Order endpoints and lifecycle actions
 
 The composition factory is still only a router. It must be supplied to `createAuthenticatedApiApp(...)` so OIDC BFF handling, PostgreSQL session authentication, CSRF validation and protected request parsing execute before business routes.
+
+## Seller workflow UI
+
+The RTL dashboard now includes authenticated forms and lists for Product creation, Customer/Lead creation, internal Follow-up scheduling, and draft Order creation. Supported actions include Product/Customer archival, Lead conversion, Follow-up completion/cancellation, and Order confirmation/fulfilment/cancellation. Write requests retrieve the session CSRF token in memory and send it with the mutation; the UI does not persist session or business data in browser storage. Read-only roles see the workspace data but have mutation controls disabled, while the API remains the authoritative permission boundary.
+
+Store onboarding requires an explicit ISO 4217 currency code; there is no inferred or hard-coded currency default. Product and Order creation remain unavailable until the Store has a valid currency. Follow-up due times are submitted as offset-aware timestamps and displayed using the Store timezone.
 
 ## Explicitly gated functionality
 
@@ -35,7 +43,9 @@ No provider discovery, production secret provisioning, live database migration, 
 
 ## Verification
 
-- Route-composition tests assert the complete approved endpoint set, including Follow-up list/create/update routes.
+- Route-composition tests assert the complete authenticated endpoint set, including Store onboarding and Follow-up list/create/update routes.
+- PostgreSQL RLS integration coverage exercises Store creation, owner membership creation, and workspace discovery under the restricted application database role.
+- Browser E2E coverage exercises seller CRUD/lifecycle workflows, CSRF headers, currency-aware onboarding, role-based UI restrictions, and stale-data clearing.
 - The tenant authorization unit test asserts that Follow-up permission is granted only to owner, admin and editor.
 - CI and browser E2E results must be read against the final exact branch SHA before this work is treated as verified. A green run on an earlier SHA is not evidence for a later commit.
 
