@@ -397,14 +397,14 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     await test.page.goto(origin);
     await test.page.getByText("فروشگاه فعالی برای این حساب پیدا نشد").waitFor();
-    assert.equal(await test.page.locator("#workspace-onboarding").isVisible(), true);
-    await test.page.locator("#workspace-create-form [name=name]").fill("فروشگاه تازه");
-    await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
-    await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
-    await test.page.locator("#workspace-create-form button[type=submit]").click();
+    assert.equal(await test.page.locator("#onboarding-section").isVisible(), true);
+    await test.page.locator("#store-onboarding-form [name=name]").fill("فروشگاه تازه");
+    await test.page.locator("#store-onboarding-form [name=timezone]").fill("Asia/Tehran");
+    await test.page.locator("#store-onboarding-form [name=currencyCode]").fill("IRR");
+    await test.page.locator("#store-onboarding-form button[type=submit]").click();
     await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
-    assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
+    assert.equal(await test.page.locator("#onboarding-section").isHidden(), true);
     assert.deepEqual(test.apiState.onboardingRequests, [{
       body: { name: "فروشگاه تازه", timezone: "Asia/Tehran", currencyCode: "IRR" },
       csrf: "browser-test-csrf"
