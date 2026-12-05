@@ -7,7 +7,7 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "user_external_identities",
   "web_sessions",
   "web_login_transactions",
-    "security_audit_events",
+  "security_audit_events",
   "tenant_membership_audit_events",
   "api_rate_limit_counters",
   "products",
