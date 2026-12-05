@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { AuthenticationError, createWebSessionAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { AuthenticationError, createWebSessionAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { validateBffCsrf } from "./csrf.js";
 import { readSessionCookie } from "./session-cookie.js";
 import type { PostgresWebSessionStore } from "./session-store.js";
@@ -43,7 +43,7 @@ export function createWebSessionAuthMiddleware(
     }
 
     void (async () => {
-      let principal;
+      let principal: AuthenticatedPrincipal;
       try {
         const session = await options.sessions.findActive(sessionId);
         if (!session) {
