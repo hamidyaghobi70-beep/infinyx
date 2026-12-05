@@ -150,6 +150,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const commission = calculateRinovyxCommissionMinorUnits(
           eligible, DEFAULT_RINOVYX_COMMISSION_RATE_BPS
         );
+        if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
         if (eligible > MAX_BIGINT || commission > MAX_BIGINT) {
           return { kind: "amount_out_of_range" as const };
         }
