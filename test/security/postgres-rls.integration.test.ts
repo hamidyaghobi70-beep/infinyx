@@ -15,6 +15,7 @@ import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-
 import { runAuthorizedTenantOperation } from "../../src/security/authorized-tenant-operation.js";
 import { createTenantRouter } from "../../src/api/tenant-router.js";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
+import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -45,7 +46,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     await adminPool.query("GRANT USAGE ON SCHEMA public TO " + roleName);
     await adminPool.query(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products TO " + roleName
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
@@ -582,6 +583,94 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(4);
     await adminPool.query("DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid", [tenantA, created.body.productId]);
+  });
+
+
+  it("serves manual Leads and Customers with tenant RLS, explicit conversion and privacy-minimized audit", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-customer-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxCustomerRouter(appPool));
+
+    const created = await request(app)
+      .post("/store/customers")
+      .query({ tenantId: tenantA })
+      .send({
+        recordType: "lead",
+        name: "Sample prospect",
+        email: "prospect@example.test",
+        phone: "+441234567890",
+        source: "instagram",
+        notes: "Asked for product details"
+      });
+    expect(created.status).toBe(201);
+    const customerId = created.body.customerId as string;
+    expect(customerId).toMatch(/^[0-9a-f-]{36}$/iu);
+
+    const listed = await request(app).get("/store/customers").query({ tenantId: tenantA });
+    expect(listed.status).toBe(200);
+    expect(listed.body.customers).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        customerId, recordType: "lead", source: "instagram",
+        email: "prospect@example.test", name: "Sample prospect"
+      })
+    ]));
+
+    const otherTenant = await request(app).get("/store/customers").query({ tenantId: tenantB });
+    expect(otherTenant.status).toBe(404);
+    expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
+
+    const converted = await request(app)
+      .post(`/store/customers/${customerId}/convert`)
+      .query({ tenantId: tenantA }).send({});
+    expect(converted.status).toBe(200);
+    expect(converted.body).toEqual({ status: "converted", recordType: "customer" });
+
+    const updated = await request(app)
+      .patch(`/store/customers/${customerId}`)
+      .query({ tenantId: tenantA })
+      .send({ notes: "Follow up next week", source: "referral" });
+    expect(updated.status).toBe(200);
+
+    const archived = await request(app)
+      .patch(`/store/customers/${customerId}/archive`)
+      .query({ tenantId: tenantA }).send({ archived: true });
+    expect(archived.status).toBe(200);
+    const active = await request(app).get("/store/customers").query({ tenantId: tenantA });
+    expect(active.body.customers).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ customerId })
+    ]));
+    const restored = await request(app)
+      .patch(`/store/customers/${customerId}/archive`)
+      .query({ tenantId: tenantA }).send({ archived: false });
+    expect(restored.status).toBe(200);
+
+    const audit = await adminPool.query<{ count: string; contains_contact: boolean }>(
+      `SELECT count(*)::text AS count,
+              bool_or(resource_id = $2) AS contains_contact
+         FROM security_audit_events
+        WHERE tenant_id = $1 AND resource_type = 'customer'`,
+      [tenantA, "prospect@example.test"]
+    );
+    expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(5);
+    expect(audit.rows[0]?.contains_contact).toBe(false);
+
+    const persisted = await adminPool.query<{ record_type: string; source: string; notes: string }>(
+      "SELECT record_type, source, notes FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
+      [tenantA, customerId]
+    );
+    expect(persisted.rows).toEqual([{
+      record_type: "customer", source: "referral", notes: "Follow up next week"
+    }]);
   });
 
 });
