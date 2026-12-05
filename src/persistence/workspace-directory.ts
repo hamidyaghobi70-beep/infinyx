@@ -5,6 +5,7 @@ import {
 } from "../core/authenticated-principal.js";
 import {
   TenantPersistenceError,
+  type TenantSqlClient,
   type TenantSqlPool
 } from "./tenant-transaction.js";
 
@@ -41,7 +42,7 @@ export async function listActiveUserWorkspaces(
   if (!isAuthenticatedPrincipal(principal)) throw new AuthenticationError();
   if (!UUID_PATTERN.test(principal.userId)) throw new AuthenticationError();
 
-  let client;
+  let client: TenantSqlClient;
   try {
     client = await pool.connect();
   } catch {
@@ -52,8 +53,13 @@ export async function listActiveUserWorkspaces(
   let destroyClient = false;
   try {
     try {
-      await client.query("BEGIN READ ONLY");
-      transactionOpen = true;
+      try {
+        await client.query("BEGIN READ ONLY");
+        transactionOpen = true;
+      } catch {
+        destroyClient = true;
+        throw new TenantPersistenceError();
+      }
       await client.query("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
       const result = await client.query<WorkspaceDirectoryRow>(
         `SELECT membership.tenant_id,
