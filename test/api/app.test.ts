@@ -36,7 +36,6 @@ describe("HTTP foundation", () => {
   it("mounts protected API authentication before the route-owned JSON parser", async () => {
     let bodyWasParsedBeforeAuthentication = false;
     const router = express.Router();
-    router.use(express.json({ limit: "100kb" }));
     router.post("/protected", (req, res) => res.status(200).json({ body: req.body }));
 
     const protectedApp = createApiApp({
