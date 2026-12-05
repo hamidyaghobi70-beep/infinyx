@@ -6,6 +6,7 @@ import { createWebSessionAuthMiddleware } from "../web/session-auth.js";
 import { PostgresWebSessionStore } from "../web/session-store.js";
 import type { OidcBffConfiguration } from "../web/oidc-bff.js";
 import type { SessionRefreshObserver } from "../web/session-refresh-observer.js";
+import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
 
 export interface AuthenticatedApiAppOptions {
   /** The host owns the pool lifecycle and database credentials. */
@@ -57,7 +58,9 @@ export async function createAuthenticatedApiApp(
     ...(options.now === undefined ? {} : { now: options.now })
   });
 
+  const rateLimitStore = new PostgresRateLimitStore(options.pool);
   return createApiApp({
+    rateLimitStore,
     securityBff,
     authenticatedApi: {
       middleware: sessionAuth,
