@@ -24,6 +24,7 @@ export const TENANT_PERMISSIONS = [
   "customer.create",
   "customer.update",
   "customer.delete",
+  "customer.followup.manage",
   "product.read",
   "product.create",
   "product.update",
@@ -41,9 +42,7 @@ export const TENANT_PERMISSIONS = [
   "integration.manage"
 ] as const;
 
-// Reserved for the Follow-up phase. It is intentionally absent from the active
-// permission catalog and every role grant until the Founder approves its policy.
-export type TenantPermission = (typeof TENANT_PERMISSIONS)[number] | "customer.followup.manage";
+export type TenantPermission = (typeof TENANT_PERMISSIONS)[number];
 
 const READ_PERMISSIONS: readonly TenantPermission[] = [
   "tenant.read",
