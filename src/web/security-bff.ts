@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Pool } from "pg";
+import { applyBffSecurityHeaders } from "./bff-server.js";
 import {
   createOidcBffHandlers,
   discoverOidcClient,
@@ -24,6 +25,13 @@ function sendInternalError(response: ServerResponse): void {
   response.statusCode = 500;
   response.setHeader("Content-Type", "application/json; charset=utf-8");
   response.end(JSON.stringify({ error: "internal_error" }));
+}
+
+function sendBadRequest(response: ServerResponse): void {
+  if (response.headersSent || response.writableEnded) return;
+  response.statusCode = 400;
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  response.end(JSON.stringify({ error: "bad_request" }));
 }
 
 async function dispatch(
@@ -57,10 +65,18 @@ async function dispatch(
     return;
   }
   if (request.method === "POST" && url.pathname === "/auth/logout") {
+    if ((request.headers["content-length"] !== undefined &&
+         request.headers["content-length"] !== "0") ||
+        request.headers["transfer-encoding"] !== undefined) {
+      sendBadRequest(response);
+      request.resume();
+      return;
+    }
     await handlers.logout(request, response);
     return;
   }
   sendNotFound(response);
+  request.resume();
 }
 
 /**
@@ -96,6 +112,7 @@ export async function createSecurityBffServer(input: {
     ...(input.now === undefined ? {} : { now: input.now })
   });
   return createServer((request, response) => {
+    applyBffSecurityHeaders(response);
     void dispatch(request, response, input.configuration.publicOrigin, handlers)
       .catch(() => sendInternalError(response));
   });
