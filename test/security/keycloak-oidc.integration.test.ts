@@ -8,7 +8,6 @@ import { createApiApp } from "../../src/api/app.js";
 import { createWebSessionAuthMiddleware } from "../../src/web/session-auth.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
-import { PostgresWebSessionStore } from "../../src/web/session-store.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
 import { decryptSessionTokenBundle, encryptSessionTokenBundle, hashOpaqueSecret } from "../../src/web/session-crypto.js";
 import * as oidc from "openid-client";
@@ -185,14 +184,6 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
 
       const sessionEncryptionKey = randomBytes(32);
       const transactionEncryptionKey = randomBytes(32);
-      const middleware = await createSecurityBffMiddleware({
-        pool, configuration, sessionEncryptionKey, transactionEncryptionKey
-      });
-      const sessionAuth = createWebSessionAuthMiddleware({
-        sessions: new PostgresWebSessionStore(pool, sessionEncryptionKey),
-        audience: "infinyx-api",
-        expectedOrigin: configuration.publicOrigin
-      });
       const router = express.Router();
       router.use(express.json({ limit: "100kb" }));
       router.get("/protected-test", (request, response) => {
@@ -203,9 +194,13 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         } : { trusted: false });
       });
       router.post("/protected-write-test", (_request, response) => response.status(204).end());
-      const app = createApiApp({
-        securityBff: middleware,
-        authenticatedApi: { middleware: sessionAuth, router }
+      const app = await createAuthenticatedApiApp({
+        pool,
+        oidc: configuration,
+        sessionEncryptionKey,
+        transactionEncryptionKey,
+        apiAudience: "infinyx-api",
+        router
       });
       server = createServer(app);
       await new Promise<void>((resolve, reject) => {
