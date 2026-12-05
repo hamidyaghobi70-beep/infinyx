@@ -82,7 +82,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async get(key: string): Promise<ClientRateLimitInfo | undefined> {
-    const keyHash = hashKey(key);
+    const keyHash = hashKey(key, this.keyHashSecret);
     try {
       const result = await this.pool.query<CounterRow>(
         `SELECT total_hits, reset_at
@@ -102,7 +102,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async decrement(key: string): Promise<void> {
-    const keyHash = hashKey(key);
+    const keyHash = hashKey(key, this.keyHashSecret);
     try {
       await this.pool.query(
         `UPDATE api_rate_limit_counters
@@ -117,7 +117,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async resetKey(key: string): Promise<void> {
-    const keyHash = hashKey(key);
+    const keyHash = hashKey(key, this.keyHashSecret);
     try {
       await this.pool.query("DELETE FROM api_rate_limit_counters WHERE key_hash = $1", [keyHash]);
     } catch {
