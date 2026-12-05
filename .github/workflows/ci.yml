@@ -18,6 +18,7 @@ on:
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
+      - feature/rinovyx-settlement-runtime-mvp
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
