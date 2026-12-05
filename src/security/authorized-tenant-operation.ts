@@ -1,11 +1,12 @@
 import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
+  TenantAuthorizationError,
   withTenantTransaction,
   type TenantSqlPool,
   type TenantTransaction
 } from "../persistence/tenant-transaction.js";
 import {
-  requireAuditedTenantPermission,
+  auditTenantPermissionDecision,
   type TenantAuthorizationAuditContext,
   type TenantPermission
 } from "./tenant-authorization.js";
@@ -24,26 +25,33 @@ export interface AuthorizedTenantOperationInput<Result> {
 
 /**
  * Application-layer entry point for tenant-owned operations.
- * It establishes transaction-scoped RLS, verifies active membership,
- * enforces the operation permission, persists denial audit, then invokes work.
- * Domain code must not execute protected work outside this boundary.
+ * It establishes transaction-scoped RLS, verifies membership, enforces the
+ * operation permission, and persists denial audit. Denial is raised only
+ * after the transaction commits, so the audit event is not rolled back.
  */
 export async function runAuthorizedTenantOperation<Result>(
   input: AuthorizedTenantOperationInput<Result>
 ): Promise<Result> {
-  return withTenantTransaction(
+  const outcome = await withTenantTransaction(
     input.pool,
     input.principal,
     input.tenantId,
     async transaction => {
-      await requireAuditedTenantPermission(
+      const decision = await auditTenantPermissionDecision(
         transaction,
         input.principal,
         input.permission,
         input.resourceTenantId,
         input.audit
       );
-      return input.execute(transaction);
+      if (!decision.allowed) return { allowed: false as const };
+      return {
+        allowed: true as const,
+        value: await input.execute(transaction)
+      };
     }
   );
+
+  if (!outcome.allowed) throw new TenantAuthorizationError();
+  return outcome.value;
 }
