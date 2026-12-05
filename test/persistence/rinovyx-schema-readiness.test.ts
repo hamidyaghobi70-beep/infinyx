@@ -38,7 +38,11 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     const query = vi.mocked(pool.query);
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]).toContain("to_regclass");
-    expect(query.mock.calls[0]?.[1]?.[0]).toContain("orders");
+    const requiredTables = query.mock.calls[0]?.[1]?.[0] as string[];
+    expect(requiredTables).toContain("orders");
+    expect(requiredTables).toContain("user_external_identities");
+    expect(requiredTables).toContain("tenant_membership_audit_events");
+    expect(requiredTables).not.toContain("session_refresh_reservations");
   });
 
   it("exposes a typed readiness error", () => {
