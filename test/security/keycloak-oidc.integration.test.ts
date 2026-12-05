@@ -4,6 +4,8 @@ import { createServer, type Server } from "node:http";
 import express from "express";
 import { Pool } from "pg";
 import { createSecurityBffMiddleware } from "../../src/web/security-bff.js";
+import { createWebSessionAuthMiddleware } from "../../src/web/session-auth.js";
+import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
 import { PostgresWebSessionStore } from "../../src/web/session-store.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
@@ -185,9 +187,22 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const middleware = await createSecurityBffMiddleware({
         pool, configuration, sessionEncryptionKey, transactionEncryptionKey
       });
+      const sessionAuth = createWebSessionAuthMiddleware({
+        sessions: new PostgresWebSessionStore(pool, sessionEncryptionKey),
+        audience: configuration.clientId,
+        expectedOrigin: configuration.publicOrigin
+      });
       const app = express();
       app.use(middleware);
       app.get("/health-test", (_req, res) => res.status(200).json({ ok: true }));
+      app.get("/protected-test", sessionAuth, (request, response) => {
+        const principal = getAuthenticatedPrincipal(request);
+        response.status(principal ? 200 : 500).json(principal ? {
+          userId: principal.userId, issuer: principal.issuer, subject: principal.subject,
+          audience: principal.audience, trusted: true
+        } : { trusted: false });
+      });
+      app.post("/protected-write-test", sessionAuth, (_request, response) => response.status(204).end());
       server = createServer(app);
       await new Promise<void>((resolve, reject) => {
         server!.once("error", reject);
@@ -216,6 +231,22 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const session = await sessionResponse.json() as { authenticated: boolean; userId?: string; csrfToken?: string };
       expect(session).toMatchObject({ authenticated: true, userId });
       expect(typeof session.csrfToken).toBe("string");
+      const anonymousProtected = await fetch(`${base}/protected-test`);
+      expect(anonymousProtected.status).toBe(401);
+      const protectedResponse = await fetch(`${base}/protected-test`, { headers: { cookie: sessionCookie! } });
+      expect(protectedResponse.status).toBe(200);
+      expect(await protectedResponse.json()).toMatchObject({
+        userId, issuer: configuration.issuer, subject, audience: [configuration.clientId], trusted: true
+      });
+      const csrfRejected = await fetch(`${base}/protected-write-test`, {
+        method: "POST", headers: { cookie: sessionCookie! }
+      });
+      expect(csrfRejected.status).toBe(403);
+      const csrfAccepted = await fetch(`${base}/protected-write-test`, {
+        method: "POST",
+        headers: { cookie: sessionCookie!, origin: configuration.publicOrigin, "x-infinyx-csrf": session.csrfToken! }
+      });
+      expect(csrfAccepted.status).toBe(204);
       const persisted = await pool.query("SELECT user_id::text AS user_id, issuer, subject, revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
       expect(persisted.rows).toHaveLength(1);
       expect(persisted.rows[0]).toMatchObject({ user_id: userId, issuer: configuration.issuer, subject, revoked_at: null });
@@ -258,6 +289,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(logout.status).toBe(204);
       const anonymous = await fetch(`${base}/auth/session`, { headers: { cookie: sessionCookie! } });
       expect(await anonymous.json()).toEqual({ authenticated: false });
+      const protectedAfterLogout = await fetch(`${base}/protected-test`, { headers: { cookie: sessionCookie! } });
+      expect(protectedAfterLogout.status).toBe(401);
       const revoked = await pool.query("SELECT revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
       expect(revoked.rows[0]?.revoked_at).not.toBeNull();
     } finally {
