@@ -81,14 +81,26 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await appPool?.end();
     if (adminPool) {
       if (tenantA && tenantB) {
-        await adminPool.query(
-          "DELETE FROM tenant_memberships WHERE tenant_id = ANY($1::text[])",
+        const auditHistory = await adminPool.query<{ has_audit_history: boolean }>(
+          `SELECT
+             EXISTS (SELECT 1 FROM tenant_membership_audit_events WHERE tenant_id = ANY($1::text[]))
+             OR EXISTS (SELECT 1 FROM tenant_invitation_audit_events WHERE tenant_id = ANY($1::text[]))
+             AS has_audit_history`,
           [[tenantA, tenantB]]
         );
-        await adminPool.query(
-          "DELETE FROM tenants WHERE id = ANY($1::text[])",
-          [[tenantA, tenantB]]
-        );
+        // Immutable audit history intentionally retains its tenant FK. These
+        // fixtures live in a disposable integration database, so preserve the
+        // tenant rows instead of weakening append-only guarantees for cleanup.
+        if (!auditHistory.rows[0]?.has_audit_history) {
+          await adminPool.query(
+            "DELETE FROM tenant_memberships WHERE tenant_id = ANY($1::text[])",
+            [[tenantA, tenantB]]
+          );
+          await adminPool.query(
+            "DELETE FROM tenants WHERE id = ANY($1::text[])",
+            [[tenantA, tenantB]]
+          );
+        }
       }
       if (roleName) {
         await adminPool.query("DROP OWNED BY " + roleName);
