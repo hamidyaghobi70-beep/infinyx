@@ -84,4 +84,34 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "tenant_service_unavailable" });
   });
+  it("rejects payment submissions that do not provide a positive integer amount", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/commission/statements/00000000-0000-4000-8000-000000000010/payment-submissions")
+      .query({ tenantId: "tenant-a" })
+      .send({ amountMinorUnits: "0", currencyCode: "IRR" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_payment_submission" });
+  });
+
+  it("rejects malformed payment submission identifiers before database access", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/commission/payment-submissions/not-a-uuid/verify")
+      .query({ tenantId: "tenant-a" })
+      .send({});
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_payment_submission_id" });
+  });
+
+  it("requires an empty verification body so clients cannot self-assert verification", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/commission/payment-submissions/00000000-0000-4000-8000-000000000010/verify")
+      .query({ tenantId: "tenant-a" })
+      .send({ verified: true });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "verification_body_must_be_empty" });
+  });
+
 });
