@@ -4,12 +4,13 @@ import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
-  it("serves the private alpha dashboard at the root path", async () => {
+  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
-    expect(response.text).toContain("INFINYX");
+    expect(response.text).toContain("RINOVYX");
+    expect(response.text).toContain("داشبورد فروشگاه");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
