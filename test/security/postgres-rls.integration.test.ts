@@ -1195,7 +1195,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("freezes disputed commissions, separates submitter and reviewer, and keeps approval financially inert", async () => {
+  it("freezes disputed commissions, restricts review to owners, and keeps approval financially inert", async () => {
     const submitterId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [submitterId]);
     await adminPool.query(
