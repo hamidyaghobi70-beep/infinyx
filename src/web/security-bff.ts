@@ -29,6 +29,15 @@ function sendInternalError(response: ServerResponse): void {
   response.end(JSON.stringify({ error: "internal_error" }));
 }
 
+function failResponse(response: ServerResponse): void {
+  if (response.writableEnded) return;
+  if (response.headersSent) {
+    response.destroy();
+    return;
+  }
+  sendInternalError(response);
+}
+
 function sendBadRequest(response: ServerResponse): void {
   if (response.headersSent || response.writableEnded) return;
   response.statusCode = 400;
@@ -145,7 +154,7 @@ export async function createSecurityBffMiddleware(input: {
     }
     applyBffSecurityHeaders(response);
     void dispatch(request, response, input.configuration.publicOrigin, handlers)
-      .catch(() => sendInternalError(response));
+      .catch(() => failResponse(response));
   };
 }
 
