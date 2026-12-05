@@ -101,4 +101,74 @@ describe("tenant profile API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_membership_status" });
   });
 
+
+  it("creates a Store and its initial owner membership in one tenant-scoped transaction", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-onboarding-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+    let releaseCount = 0;
+    const client = {
+      async query(sql: string, values?: readonly unknown[]) {
+        calls.push({ sql, values });
+        return { rows: [], rowCount: 1 };
+      },
+      release() { releaseCount += 1; }
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(pool as never));
+
+    const response = await request(app).post("/tenant").send({ name: "فروشگاه آزمایشی" });
+    expect(response.status).toBe(201);
+    expect(response.body.role).toBe("owner");
+    expect(response.body.tenantId).toMatch(/^[0-9a-f-]{36}$/iu);
+    expect(calls.map(call => call.sql)).toEqual([
+      "BEGIN",
+      "SELECT set_config('app.user_id', $1, true)",
+      "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
+      "SELECT set_config('app.tenant_id', $1, true)",
+      expect.stringContaining("INSERT INTO tenant_memberships"),
+      expect.stringContaining("INSERT INTO security_audit_events"),
+      "COMMIT"
+    ]);
+    expect(calls[1]?.values).toEqual([principal.userId]);
+    expect(calls[2]?.values).toEqual([response.body.tenantId, "فروشگاه آزمایشی", "UTC"]);
+    expect(calls[4]?.values).toEqual([response.body.tenantId, principal.userId]);
+    expect(releaseCount).toBe(1);
+  });
+
+  it("rejects invalid Store onboarding fields before acquiring a database connection", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-onboarding-invalid-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(unusedPool as never));
+
+    const invalidTimezone = await request(app).post("/tenant")
+      .send({ name: "فروشگاه", timezone: "Not/A_Timezone" });
+    const forgedOwner = await request(app).post("/tenant")
+      .send({ name: "فروشگاه", userId: "00000000-0000-4000-8000-000000000002" });
+    expect(invalidTimezone.status).toBe(400);
+    expect(invalidTimezone.body).toEqual({ error: "invalid_store_timezone" });
+    expect(forgedOwner.status).toBe(400);
+    expect(forgedOwner.body).toEqual({ error: "invalid_tenant" });
+  });
+
 });
