@@ -183,8 +183,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const sessionEncryptionKey = randomBytes(32);
       const transactionEncryptionKey = randomBytes(32);
       const router = express.Router();
-      router.use(express.json({ limit: "100kb" }));
-      router.get("/protected-test", (request, response) => {
+        router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
         response.status(principal ? 200 : 500).json(principal ? {
           userId: principal.userId, issuer: principal.issuer, subject: principal.subject,
