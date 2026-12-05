@@ -125,7 +125,11 @@ function formatMinorUnits(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 
-function toIsoString(value: Date | string): string {\n  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();\n}\n\nfunction serializeProduct(row: ProductRow) {
+function toIsoString(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function serializeProduct(row: ProductRow) {
   return {
     productId: row.product_id,
     name: row.name,
