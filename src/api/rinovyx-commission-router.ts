@@ -486,8 +486,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_payment_submission_id" }); return;
     }
     const body = bodyObject(request);
-    if (!body || Object.keys(body).length !== 1 || typeof body.reason !== "string" ||
-        !body.reason.trim() || body.reason.length > 500 || CONTROL.test(body.reason)) {
+    const rejectionReason = body?.reason;
+    if (!body || Object.keys(body).length !== 1 || typeof rejectionReason !== "string" ||
+        !rejectionReason.trim() || rejectionReason.length > 500 || CONTROL.test(rejectionReason)) {
       response.status(400).json({ error: "invalid_rejection_reason" }); return;
     }
     const correlationId = randomUUID();
@@ -509,7 +510,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           `UPDATE rinovyx_settlement_payment_submissions
               SET state = 'rejected', rejection_reason = $3
             WHERE tenant_id = $1 AND payment_submission_id = $2::uuid AND state = 'submitted'`,
-          [tenantId, paymentSubmissionId, body.reason.trim()]
+          [tenantId, paymentSubmissionId, rejectionReason.trim()]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
