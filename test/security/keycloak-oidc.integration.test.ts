@@ -190,7 +190,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       });
       const sessionAuth = createWebSessionAuthMiddleware({
         sessions: new PostgresWebSessionStore(pool, sessionEncryptionKey),
-        audience: configuration.clientId,
+        audience: "infinyx-api",
         expectedOrigin: configuration.publicOrigin
       });
       const router = express.Router();
@@ -240,7 +240,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const protectedResponse = await fetch(`${base}/protected-test`, { headers: { cookie: sessionCookie! } });
       expect(protectedResponse.status).toBe(200);
       expect(await protectedResponse.json()).toMatchObject({
-        userId, issuer: configuration.issuer, subject, audience: [configuration.clientId], trusted: true
+        userId, issuer: configuration.issuer, subject, audience: ["infinyx-api"], trusted: true
       });
       const csrfRejected = await fetch(`${base}/protected-write-test`, {
         method: "POST",
