@@ -13,7 +13,7 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
  * provider configuration and deployment. This factory never listens or applies
  * migrations.
  */
-export function createRinovyxAuthenticatedApiApp(
+export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
   const router = createRinovyxAuthenticatedApiRouter(options.pool);
