@@ -153,6 +153,7 @@ describe("createSecurityBffServer", () => {
     }));
     const server = app.listen(0, "127.0.0.1");
     servers.push(server);
+    await new Promise<void>(resolve => server.once("listening", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No test server address");
     await expect(fetch(`http://127.0.0.1:${address.port}/auth/session`)).rejects.toThrow();
