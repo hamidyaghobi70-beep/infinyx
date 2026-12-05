@@ -87,7 +87,7 @@ No provider configuration should be added to the default runtime as part of this
 The repository now includes a repeatable, loopback-only harness:
 
 - Run with `npm run test:keycloak` on a machine with Docker, OpenSSL, curl, and Node.js.
-- The script starts the pinned Keycloak image with HTTPS bound only to `127.0.0.1:18443, generates a one-day local self-signed certificate, and trusts it only for the test Node process and curl requests.
+- The script starts the pinned Keycloak image with HTTPS bound only to `127.0.0.1:18443`, generates a one-day local self-signed certificate, and trusts it only for the test Node process and curl requests.
 - It creates a disposable realm, confidential client, and synthetic user with random credentials generated at runtime. The generated client secret is read back from the local Keycloak Admin API and is never written to the repository.
 - The integration test calls the production `discoverOidcClient` implementation, verifies exact issuer and HTTPS metadata, then completes a real browser-form Authorization Code flow with PKCE S256 and validates state, nonce, ID-token claims, and Bearer token response.
 - A shell trap removes the container and temporary certificate/credential files on exit. The container port is published on loopback only.
