@@ -133,9 +133,9 @@ function toIsoString(value: Date | string): string {\n  return value instanceof 
     sku: row.sku,
     price: formatMinorUnits(row.price_minor_units, row.currency_minor_unit_exponent),
     currencyCode: row.currency_code,
-    archivedAt: row.archived_at === null ? null : new Date(row.archived_at).toISOString(),
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString()
+    archivedAt: row.archived_at === null ? null : toIsoString(row.archived_at),
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at)
   };
 }
 
@@ -553,6 +553,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_archive_state" });
       return;
     }
+    const archived = body.archived;
 
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
