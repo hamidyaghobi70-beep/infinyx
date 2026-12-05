@@ -718,4 +718,79 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }]);
   });
 
+
+  it("creates tenant-isolated draft Orders, freezes product snapshots on confirmation, and enforces lifecycle", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-order-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool));
+
+    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+      .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50" });
+    expect(product.status).toBe(201);
+    const productId = product.body.productId as string;
+
+    const created = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Manual order", items: [{ productId, quantity: 2 }] });
+    expect(created.status).toBe(201);
+    const orderId = created.body.orderId as string;
+
+    const listed = await request(app).get("/store/orders").query({ tenantId: tenantA, status: "draft" });
+    expect(listed.status).toBe(200);
+    expect(listed.body.orders).toEqual([
+      expect.objectContaining({ orderId, status: "draft", currencyCode: "USD", subtotal: "25.00", total: "25.00" })
+    ]);
+    const otherTenant = await request(app).get("/store/orders").query({ tenantId: tenantB });
+    expect(otherTenant.status).toBe(404);
+
+    const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(confirmed.status).toBe(200);
+    const changedProduct = await request(app).patch(`/store/products/${productId}`)
+      .query({ tenantId: tenantA }).send({ name: "Renamed item", price: "20.00" });
+    expect(changedProduct.status).toBe(200);
+
+    const snapshot = await adminPool.query<{
+      product_name_snapshot: string; sku_snapshot: string; quantity: number;
+      unit_price_minor_units: string; line_total_minor_units: string; currency_code: string;
+    }>(
+      `SELECT product_name_snapshot, sku_snapshot, quantity,
+              unit_price_minor_units::text, line_total_minor_units::text, currency_code
+         FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantA, orderId]
+    );
+    expect(snapshot.rows).toEqual([{
+      product_name_snapshot: "Snapshot item", sku_snapshot: "ORDER-SNAPSHOT",
+      quantity: 2, unit_price_minor_units: "1250", line_total_minor_units: "2500",
+      currency_code: "USD"
+    }]);
+
+    const immutable = await request(app).patch(`/store/orders/${orderId}`)
+      .query({ tenantId: tenantA }).send({ notes: "Attempted rewrite" });
+    expect(immutable.status).toBe(409);
+    const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
+      .query({ tenantId: tenantA }).send({});
+    expect(fulfilled.status).toBe(200);
+    const terminal = await request(app).post(`/store/orders/${orderId}/cancel`)
+      .query({ tenantId: tenantA }).send({});
+    expect(terminal.status).toBe(409);
+
+    const cancelledDraft = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ items: [{ productId, quantity: 1 }] });
+    expect(cancelledDraft.status).toBe(201);
+    const cancelled = await request(app).post(`/store/orders/${cancelledDraft.body.orderId}/cancel`)
+      .query({ tenantId: tenantA }).send({});
+    expect(cancelled.status).toBe(200);
+  });
+
 });
