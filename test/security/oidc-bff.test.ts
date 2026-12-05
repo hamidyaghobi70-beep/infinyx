@@ -222,6 +222,35 @@ describe("OIDC-backed Node BFF handlers", () => {
     expect(f.sessions.create).toHaveBeenCalledOnce();
   });
 
+  it("accepts the case-insensitive OAuth Bearer token type", async () => {
+    const f = setup();
+    f.tokenResponse.token_type = "bearer";
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login`, { redirect: "manual" });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+    expect(callback.status).toBe(303);
+    expect(f.sessions.create).toHaveBeenCalledOnce();
+  });
+
+  it("fails closed when the validated token response cannot expose claims", async () => {
+    const f = setup();
+    f.tokenResponse.claims = () => { throw new Error("claims unavailable"); };
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login`, { redirect: "manual" });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+    expect(callback.status).toBe(401);
+    expect(f.sessions.create).not.toHaveBeenCalled();
+    expect(f.database.query).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["duplicate state", (state: string) => `state=${state}&state=${state}&code=synthetic-code`],
     ["duplicate code", (state: string) => `state=${state}&code=one&code=two`],
