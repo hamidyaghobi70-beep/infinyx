@@ -239,7 +239,9 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         userId, issuer: configuration.issuer, subject, audience: [configuration.clientId], trusted: true
       });
       const csrfRejected = await fetch(`${base}/protected-write-test`, {
-        method: "POST", headers: { cookie: sessionCookie! }
+        method: "POST",
+        headers: { cookie: sessionCookie!, "content-type": "application/json" },
+        body: JSON.stringify({ untrusted: true })
       });
       expect(csrfRejected.status).toBe(403);
       const csrfAccepted = await fetch(`${base}/protected-write-test`, {
