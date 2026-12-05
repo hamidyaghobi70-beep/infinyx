@@ -125,7 +125,7 @@ function formatMinorUnits(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 
-function serializeProduct(row: ProductRow) {
+function toIsoString(value: Date | string): string {\n  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();\n}\n\nfunction serializeProduct(row: ProductRow) {
   return {
     productId: row.product_id,
     name: row.name,
@@ -570,7 +570,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
                   updated_at = now()
             WHERE tenant_id = $2 AND product_id = $3::uuid
           RETURNING product_id::text AS product_id`,
-          [body.archived, tenantId, productId]
+          [archived, tenantId, productId]
         );
         if (rows.length !== 1) return false;
         await recordSecurityAuditEvent(auditSink, {
@@ -586,7 +586,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       }
     }).then(updated => {
       if (!updated) response.status(404).json({ error: "product_not_found" });
-      else response.status(200).json({ status: body.archived ? "archived" : "restored" });
+      else response.status(200).json({ status: archived ? "archived" : "restored" });
     }).catch(error => handleOperationError(response, error));
   });
 
