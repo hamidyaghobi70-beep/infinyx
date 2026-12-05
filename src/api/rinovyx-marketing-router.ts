@@ -22,7 +22,7 @@ interface CampaignRow {
   readonly created_at: Date | string;
   readonly updated_at: Date | string;
 }
-const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const CHANNELS = new Set<CampaignChannel>(["instagram", "website", "referral", "offline", "other"]);
 const STATUSES = new Set<CampaignStatus>(["draft", "active", "paused", "completed"]);
 
