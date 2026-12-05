@@ -30,7 +30,7 @@
     @media(max-width:760px){.layout{display:block}.sidebar{position:sticky;z-index:5;top:0;height:auto;padding:10px 12px;border-left:0;border-bottom:1px solid var(--line);display:block}.brand{padding:0 3px 10px}.logo{width:34px;height:34px;font-size:19px}.brand strong{font-size:15px}.brand small{font-size:9px}.nav-label,.side-note{display:none}.nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}.nav a{white-space:nowrap;padding:9px 10px;font-size:10px}.nav-icon{font-size:13px;width:auto}.topbar{margin-bottom:25px}.heading{align-items:flex-start;flex-direction:column}.date-chip{display:none}main{padding:19px 14px 30px}.mode{font-size:10px}.profile{font-size:10px}.order-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:390px){.stats{grid-template-columns:1fr 1fr;gap:9px}.stat{padding:13px}.stat-value{font-size:23px}.nav a{padding:8px}.nav-icon{display:none}.top-actions{gap:6px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-  </style>
+  .workspace-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.workspace-control select{max-width:220px;min-width:130px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:inherit}.workspace-control select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.retry-button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--surface2);color:var(--text);font:inherit;cursor:pointer}.retry-button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}@media(max-width:700px){.workspace-control select{max-width:145px;min-width:100px}.top-actions{flex-wrap:wrap;justify-content:flex-end}}</style>
 </head>
 <body>
   <div class="layout">
@@ -53,7 +53,7 @@
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
-          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label>
+          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
       </header>
@@ -284,6 +284,7 @@
       setState("سرویس موقتاً در دسترس نیست", "فهرست فروشگاه‌ها دریافت نشد", "هیچ اطلاعات قبلی نگهداری نمی‌شود. بعداً دوباره تلاش کنید.");
     }
   }
+  $("retry-load").addEventListener("click", () => loadWorkspaces());
   select.addEventListener("change", () => {
     if (workspaces.some(item => item.tenantId === select.value)) loadDashboard(select.value);
   });
