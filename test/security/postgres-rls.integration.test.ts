@@ -36,7 +36,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     await adminPool.query("GRANT USAGE ON SCHEMA public TO " + roleName);
     await adminPool.query(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships TO " + roleName
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
@@ -218,6 +218,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        RETURNING event_id::text AS event_id`,
       [tenantA, userId, invitationCorrelation]
     );
+    const invitation = await adminPool.query<{ invitation_id: string }>(
+      `INSERT INTO tenant_invitations
+         (tenant_id, identity_type, identity_fingerprint, identity_key_version,
+          token_hash, token_key_version, role, invited_by)
+       VALUES ($1, 'email', $2, 1, $3, 1, 'viewer', $4)
+       RETURNING invitation_id::text AS invitation_id`,
+      [tenantA, randomBytes(32), randomBytes(32), userId]
+    );
 
     const pool = createTenantSqlPool(appPool);
     await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
@@ -248,13 +256,34 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       )
     )).rejects.toThrow("Tenant persistence operation failed.");
 
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2",
+        [tenantA, userId]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_invitations WHERE invitation_id = $1::uuid",
+        [invitation.rows[0]!.invitation_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
     const persisted = await adminPool.query(
       `SELECT
          (SELECT count(*) FROM tenant_membership_audit_events WHERE event_id = $1::uuid) AS membership_count,
-         (SELECT count(*) FROM tenant_invitation_audit_events WHERE event_id = $2::uuid) AS invitation_count`,
-      [membershipEvent.rows[0]!.event_id, invitationEvent.rows[0]!.event_id]
+         (SELECT count(*) FROM tenant_invitation_audit_events WHERE event_id = $2::uuid) AS invitation_count,
+         (SELECT count(*) FROM tenant_memberships WHERE tenant_id = $3 AND user_id = $4) AS membership_row_count,
+         (SELECT count(*) FROM tenant_invitations WHERE invitation_id = $5::uuid) AS invitation_row_count`,
+      [membershipEvent.rows[0]!.event_id, invitationEvent.rows[0]!.event_id, tenantA, userId, invitation.rows[0]!.invitation_id]
     );
-    expect(persisted.rows[0]).toMatchObject({ membership_count: "1", invitation_count: "1" });
+    expect(persisted.rows[0]).toMatchObject({
+      membership_count: "1",
+      invitation_count: "1",
+      membership_row_count: "1",
+      invitation_row_count: "1"
+    });
   });
 
   it("enforces active membership, non-owner RLS and cross-tenant read/write isolation", async () => {
