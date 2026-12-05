@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const playwrightModule = process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright";
+const { chromium } = require(playwrightModule);
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const server = createServer((_request, response) => {
