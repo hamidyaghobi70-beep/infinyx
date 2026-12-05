@@ -1,7 +1,7 @@
 exports.shorthands = undefined;
 
 exports.up = pgm => {
-  pgm.sql(\`
+  pgm.sql(`
     CREATE TABLE rinovyx_commission_disputes (
       dispute_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
@@ -58,14 +58,14 @@ exports.up = pgm => {
     CREATE INDEX rinovyx_disputes_statement_idx
       ON rinovyx_commission_disputes(tenant_id, statement_id, state)
       WHERE statement_id IS NOT NULL;
-  \`);
+  `);
 };
 
 exports.down = pgm => {
-  pgm.sql(\`
+  pgm.sql(`
     DROP INDEX IF EXISTS rinovyx_disputes_statement_idx;
     DROP INDEX IF EXISTS rinovyx_disputes_tenant_state_idx;
     DROP INDEX IF EXISTS rinovyx_one_active_dispute_per_assessment;
     DROP TABLE IF EXISTS rinovyx_commission_disputes;
-  \`);
+  `);
 };
