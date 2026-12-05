@@ -86,6 +86,16 @@ exports.up = pgm => {
 
 exports.down = pgm => {
   pgm.sql(`
+    ALTER TABLE rinovyx_commission_disputes
+      DROP CONSTRAINT rinovyx_dispute_state,
+      ADD CONSTRAINT rinovyx_dispute_state CHECK (state IN ('submitted','approved','rejected'));
+    ALTER TABLE rinovyx_commission_disputes
+      DROP CONSTRAINT rinovyx_dispute_review_shape,
+      ADD CONSTRAINT rinovyx_dispute_review_shape CHECK (
+        (state = 'submitted' AND reviewed_by_user_id IS NULL AND reviewed_at IS NULL AND review_reason IS NULL) OR
+        (state IN ('approved','rejected') AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL AND review_reason IS NOT NULL)
+      );
+
     DROP INDEX IF EXISTS rinovyx_adjustment_allocations_adjustment_idx;
     DROP INDEX IF EXISTS rinovyx_adjustments_tenant_state_idx;
     DROP TABLE IF EXISTS rinovyx_daily_settlement_adjustment_allocations;
