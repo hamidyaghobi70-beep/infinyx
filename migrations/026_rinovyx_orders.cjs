@@ -24,7 +24,7 @@ exports.up = (pgm) => {
         REFERENCES customers(tenant_id, customer_id) ON DELETE RESTRICT,
       CONSTRAINT orders_status CHECK (status IN ('draft','confirmed','fulfilled','cancelled')),
       CONSTRAINT orders_currency CHECK (currency_code ~ '^[A-Z]{3}$' AND currency_minor_unit_exponent BETWEEN 0 AND 3),
-      CONSTRAINT orders_amounts CHECK (subtotal_minor_units >= 0 AND total_minor_units = subtotal_minor_units),
+      CONSTRAINT orders_amounts CHECK (subtotal_minor_units >= 0 AND total_minor_units = subtotal_minor_units AND\n        subtotal_minor_units::numeric <= power(10::numeric, 15 + currency_minor_unit_exponent) - 1),
       CONSTRAINT orders_notes_length CHECK (notes IS NULL OR char_length(notes) <= 1000),
       CONSTRAINT orders_lifecycle_timestamps CHECK (
         (status = 'draft' AND confirmed_at IS NULL AND fulfilled_at IS NULL AND cancelled_at IS NULL) OR
@@ -124,6 +124,47 @@ exports.up = (pgm) => {
       BEFORE UPDATE ON orders
       FOR EACH ROW EXECUTE FUNCTION enforce_order_lifecycle();
 
+
+    CREATE FUNCTION validate_order_item_totals()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    DECLARE
+      target_tenant text;
+      target_order uuid;
+      order_row orders%ROWTYPE;
+      items_total numeric;
+    BEGIN
+      IF TG_TABLE_NAME = 'orders' THEN
+        target_tenant := NEW.tenant_id;
+        target_order := NEW.order_id;
+      ELSIF TG_OP = 'DELETE' THEN
+        target_tenant := OLD.tenant_id;
+        target_order := OLD.order_id;
+      ELSE
+        target_tenant := NEW.tenant_id;
+        target_order := NEW.order_id;
+      END IF;
+      SELECT * INTO order_row FROM orders
+       WHERE tenant_id = target_tenant AND order_id = target_order;
+      IF NOT FOUND THEN RETURN NULL; END IF;
+      SELECT COALESCE(sum(line_total_minor_units::numeric), 0)
+        INTO items_total FROM order_items
+       WHERE tenant_id = target_tenant AND order_id = target_order;
+      IF items_total <> order_row.subtotal_minor_units::numeric OR
+         order_row.total_minor_units <> order_row.subtotal_minor_units THEN
+        RAISE EXCEPTION 'Order totals must equal the exact sum of its item snapshots';
+      END IF;
+      RETURN NULL;
+    END;
+    $function$;
+    CREATE CONSTRAINT TRIGGER orders_total_consistency
+      AFTER INSERT OR UPDATE ON orders
+      DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION validate_order_item_totals();
+    CREATE CONSTRAINT TRIGGER order_items_total_consistency
+      AFTER INSERT OR UPDATE OR DELETE ON order_items
+      DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION validate_order_item_totals();
+
     CREATE FUNCTION prevent_store_currency_change_after_orders()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
@@ -151,7 +192,7 @@ exports.up = (pgm) => {
       WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 
     REVOKE ALL ON FUNCTION enforce_order_item_draft_and_snapshot() FROM PUBLIC;
-    REVOKE ALL ON FUNCTION enforce_order_lifecycle() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION enforce_order_lifecycle() FROM PUBLIC;\n    REVOKE ALL ON FUNCTION validate_order_item_totals() FROM PUBLIC;
     REVOKE ALL ON FUNCTION prevent_store_currency_change_after_orders() FROM PUBLIC;
   `);
 };
@@ -163,7 +204,7 @@ exports.down = (pgm) => {
     ALTER TABLE products DROP CONSTRAINT products_tenant_product_unique;
     DROP TRIGGER tenants_currency_immutable_after_orders ON tenants;
     DROP FUNCTION prevent_store_currency_change_after_orders();
-    DROP FUNCTION enforce_order_lifecycle();
+    DROP FUNCTION enforce_order_lifecycle();\n    DROP FUNCTION validate_order_item_totals();
     DROP FUNCTION enforce_order_item_draft_and_snapshot();
   `);
 };
