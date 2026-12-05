@@ -4,6 +4,11 @@ import { createServer, type Server } from "node:http";
 import express from "express";
 import { Pool } from "pg";
 import { createAuthenticatedApiApp } from "../../src/api/authenticated-app.js";
+import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
+import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
+import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
+import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
+import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
@@ -180,10 +185,24 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(typeof subject).toBe("string");
       await pool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
       await pool.query("INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)", [userId, configuration.issuer, subject]);
+      const rinovyxTenantId = randomUUID();
+      await pool.query(
+        "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
+        [rinovyxTenantId, "Keycloak E2E Store"]
+      );
+      await pool.query(
+        "INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role) VALUES ($1, $2::text, $2::uuid, 'owner')",
+        [rinovyxTenantId, userId]
+      );
 
       const sessionEncryptionKey = randomBytes(32);
       const transactionEncryptionKey = randomBytes(32);
       const router = express.Router();
+      router.use(createRinovyxStoreRouter(pool));
+      router.use(createRinovyxCustomerRouter(pool));
+      router.use(createRinovyxFollowUpRouter(pool));
+      router.use(createRinovyxOrderRouter(pool));
+      router.use(createRinovyxAuthenticatedApiRouter(pool));
         router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
         response.status(principal ? 200 : 500).json(principal ? {
@@ -247,6 +266,93 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         headers: { cookie: sessionCookie!, origin: configuration.publicOrigin, "x-infinyx-csrf": session.csrfToken! }
       });
       expect(csrfAccepted.status).toBe(204);
+      const api = async (path: string, method = "GET", body?: unknown) => fetch(`${base}/api${path}`, {
+        method,
+        headers: {
+          cookie: sessionCookie!,
+          ...(method === "GET" ? {} : {
+            origin: configuration.publicOrigin,
+            "x-infinyx-csrf": session.csrfToken!,
+            "content-type": "application/json"
+          })
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+
+      const workspacesResponse = await api("/workspaces");
+      expect(workspacesResponse.status).toBe(200);
+      expect(workspacesResponse.headers.get("cache-control")).toBe("no-store");
+      const workspaces = await workspacesResponse.json() as { workspaces: Array<{ tenantId: string; name: string; role: string }> };
+      expect(workspaces.workspaces).toEqual([
+        expect.objectContaining({ tenantId: rinovyxTenantId, name: "Keycloak E2E Store", role: "owner" })
+      ]);
+
+      const productResponse = await api(`/store/products?tenantId=${rinovyxTenantId}`, "POST", {
+        name: "Keycloak E2E Product", sku: `KC-${randomUUID()}`, price: "19.95"
+      });
+      expect(productResponse.status).toBe(201);
+      const product = await productResponse.json() as { productId: string };
+
+      const customerResponse = await api(`/store/customers?tenantId=${rinovyxTenantId}`, "POST", {
+        recordType: "customer", name: "Keycloak E2E Customer",
+        email: "keycloak-private@example.test", phone: "+441112223334",
+        source: "manual", notes: "KEYCLOAK_PRIVATE_CUSTOMER_NOTE"
+      });
+      expect(customerResponse.status).toBe(201);
+      const customer = await customerResponse.json() as { customerId: string };
+
+      const followUpResponse = await api(`/store/follow-ups?tenantId=${rinovyxTenantId}`, "POST", {
+        customerId: customer.customerId,
+        title: "Keycloak E2E follow-up",
+        dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        notes: "KEYCLOAK_PRIVATE_FOLLOWUP_NOTE"
+      });
+      expect(followUpResponse.status).toBe(201);
+
+      const orderResponse = await api(`/store/orders?tenantId=${rinovyxTenantId}`, "POST", {
+        customerId: customer.customerId,
+        notes: "KEYCLOAK_PRIVATE_ORDER_NOTE",
+        items: [{ productId: product.productId, quantity: 2 }]
+      });
+      expect(orderResponse.status).toBe(201);
+      const order = await orderResponse.json() as { orderId: string };
+      const confirmResponse = await api(`/store/orders/${order.orderId}/confirm?tenantId=${rinovyxTenantId}`, "POST", {});
+      expect(confirmResponse.status).toBe(200);
+
+      const dashboardResponse = await api(`/workspaces/${rinovyxTenantId}/dashboard`);
+      expect(dashboardResponse.status).toBe(200);
+      expect(dashboardResponse.headers.get("cache-control")).toBe("no-store");
+      const dashboard = await dashboardResponse.json() as {
+        products: { activeProducts: number };
+        customers: { activeCustomers: number };
+        followUps: { open: number; upcoming: Array<{ title: string; customerName: string }> };
+        orders: { confirmed: number; recordedTotals: Array<{ currencyCode: string; total: string; orderCount: number }> };
+        recentOrders: Array<{ orderId: string; status: string; total: string }>;
+      };
+      expect(dashboard.products.activeProducts).toBe(1);
+      expect(dashboard.customers.activeCustomers).toBe(1);
+      expect(dashboard.followUps.open).toBe(1);
+      expect(dashboard.followUps.upcoming).toEqual([
+        expect.objectContaining({ title: "Keycloak E2E follow-up", customerName: "Keycloak E2E Customer" })
+      ]);
+      expect(dashboard.orders.confirmed).toBe(1);
+      expect(dashboard.orders.recordedTotals).toEqual([
+        { currencyCode: "USD", orderCount: 1, total: "39.90" }
+      ]);
+      expect(dashboard.recentOrders).toEqual([
+        expect.objectContaining({ orderId: order.orderId, status: "confirmed", total: "39.90" })
+      ]);
+      const dashboardJson = JSON.stringify(dashboard);
+      expect(dashboardJson).not.toContain("keycloak-private@example.test");
+      expect(dashboardJson).not.toContain("+441112223334");
+      expect(dashboardJson).not.toContain("KEYCLOAK_PRIVATE_CUSTOMER_NOTE");
+      expect(dashboardJson).not.toContain("KEYCLOAK_PRIVATE_FOLLOWUP_NOTE");
+      expect(dashboardJson).not.toContain("KEYCLOAK_PRIVATE_ORDER_NOTE");
+
+      const foreignWorkspace = await api(`/workspaces/${randomUUID()}/dashboard`);
+      expect(foreignWorkspace.status).toBe(404);
+      expect(await foreignWorkspace.json()).toEqual({ error: "tenant_not_found" });
+
       const persisted = await pool.query("SELECT user_id::text AS user_id, issuer, subject, revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
       expect(persisted.rows).toHaveLength(1);
       expect(persisted.rows[0]).toMatchObject({ user_id: userId, issuer: configuration.issuer, subject, revoked_at: null });
@@ -291,6 +397,8 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(await anonymous.json()).toEqual({ authenticated: false });
       const protectedAfterLogout = await fetch(`${base}/api/protected-test`, { headers: { cookie: sessionCookie! } });
       expect(protectedAfterLogout.status).toBe(401);
+      const workspaceAfterLogout = await fetch(`${base}/api/workspaces`, { headers: { cookie: sessionCookie! } });
+      expect(workspaceAfterLogout.status).toBe(401);
       const revoked = await pool.query("SELECT revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
       expect(revoked.rows[0]?.revoked_at).not.toBeNull();
     } finally {
