@@ -78,12 +78,10 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
     const body = bodyObject(request);
     const amountText = body?.amountMinorUnits;
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-    const idempotencyKey = body?.idempotencyKey;
-    if (!body || Object.keys(body).some(key => !["amountMinorUnits", "reason", "idempotencyKey"].includes(key)) ||
+    if (!body || Object.keys(body).some(key => !["amountMinorUnits", "reason"].includes(key)) ||
         typeof amountText !== "string" || !/^[1-9][0-9]{0,18}$/u.test(amountText) ||
         reason.length < 5 || reason.length > 1000 || CONTROL.test(reason) ||
-        (idempotencyKey !== undefined && (typeof idempotencyKey !== "string" ||
-          idempotencyKey.length < 8 || idempotencyKey.length > 200 || CONTROL.test(idempotencyKey)))) {
+        false) {
       response.status(400).json({ error: "invalid_adjustment_proposal" }); return;
     }
     const amount = BigInt(amountText);
@@ -136,8 +134,7 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
               currency_code, reason, idempotency_key, state, proposed_by_user_id)
            VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::bigint, $6, $7, $8, 'proposed', $9::uuid)`,
           [adjustmentId, tenantId, disputeId, dispute.assessment_id, amount.toString(),
-            assessment.currency_code, reason, typeof idempotencyKey === "string" ? idempotencyKey : `adjustment-proposal:${disputeId}`,
-            principal.userId]
+            assessment.currency_code, reason, `adjustment-proposal:${disputeId}`, principal.userId]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -307,7 +304,7 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
       if (result.kind === "actor_separation_required") { response.status(409).json({ error: "adjustment_actor_separation_required" }); return; }
       response.status(200).json({ adjustmentId, state: result.kind === "existing" ? "posted" : "posted",
         idempotent: result.kind === "existing", financialLedgerChanged: result.kind === "posted",
-        statementBalanceChanged: false, creditAppliedToFutureStatement: false, disputeState: result.kind === "posted" ? "adjusted" : "adjusted" });
+        statementBalanceChanged: false, creditAppliedToFutureStatement: false, disputeState: "adjusted" });
     }).catch(error => fail(response, error));
   });
 
