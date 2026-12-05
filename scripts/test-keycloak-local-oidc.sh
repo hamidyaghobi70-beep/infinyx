@@ -122,6 +122,19 @@ curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
   --header "$auth_header" --header "content-type: application/json" \
   --data-binary "@$tmp_dir/client.json" >/dev/null
 
+client_uuid="$(
+  curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+    --header "$auth_header" \
+    "https://localhost:${PORT}/admin/realms/${REALM}/clients?clientId=${CLIENT_ID}" |
+  node --input-type=commonjs -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(!Array.isArray(v)||v.length!==1||!v[0].id)process.exit(1);process.stdout.write(v[0].id)})'
+)"
+export INFINYX_KEYCLOAK_CLIENT_SECRET="$(
+  curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+    --header "$auth_header" \
+    "https://localhost:${PORT}/admin/realms/${REALM}/clients/${client_uuid}/client-secret" |
+  node --input-type=commonjs -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(typeof v.value!=="string"||!v.value)process.exit(1);process.stdout.write(v.value)})'
+)"
+
 USER_PASSWORD="$test_password" \
 node --input-type=module <<'NODE' > "$tmp_dir/user.json"
 const user = {
