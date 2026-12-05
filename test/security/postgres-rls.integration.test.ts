@@ -44,7 +44,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     await adminPool.query("GRANT USAGE ON SCHEMA public TO " + roleName);
     await adminPool.query(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations TO " + roleName
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
@@ -53,8 +53,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenant_membership_audit_events, tenant_invitation_audit_events TO " + roleName
     );
     await adminPool.query(
-      "INSERT INTO tenants (id, name) VALUES ($1, $2), ($3, $4)",
-      [tenantA, "Tenant A", tenantB, "Tenant B"]
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, $5, $6), ($3, $4, $5, $6)",
+      [tenantA, "Tenant A", tenantB, "Tenant B", "USD", 2]
     );
     await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2), ($3)", [userId, adminUserId, targetUserId]);
     await adminPool.query(
@@ -458,4 +458,24 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }]);
   });
 
-});
+  it("enforces Product tenant isolation, case-insensitive SKU uniqueness, currency immutability and price ceiling", async () => {
+    const principal = await createTestPrincipal({ issuer: "https://issuer.infinyx.test", audience: "infinyx-test", subject: "product-member", userId });
+    const pool = createTenantSqlPool(appPool);
+    const productId = randomUUID();
+    await withTenantTransaction(pool, principal, tenantA, async (transaction) => {
+      await transaction.query("INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units) VALUES ($1::uuid, $2, $3, $4, $5)", [productId, tenantA, "Handmade item", "ABC-12", 1250]);
+      const own = await transaction.query<{ product_id: string }>("SELECT product_id::text AS product_id FROM products");
+      expect(own.rows).toEqual([{ product_id: productId }]);
+      const other = await transaction.query<{ product_id: string }>("SELECT product_id::text AS product_id FROM products WHERE tenant_id = $1", [tenantB]);
+      expect(other.rows).toEqual([]);
+      await expect(transaction.query("INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units) VALUES ($1::uuid, $2, $3, $4, $5)", [randomUUID(), tenantA, "Duplicate SKU", "abc-12", 500])).rejects.toMatchObject({ code: "23505" });
+      await expect(transaction.query("INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units) VALUES ($1::uuid, $2, $3, NULL, $4)", [randomUUID(), tenantB, "Cross tenant attempt", 500])).rejects.toThrow();
+      await transaction.query("INSERT INTO products (product_id, tenant_id, name, price_minor_units) VALUES ($1::uuid, $2, $3, $4)", [randomUUID(), tenantA, "Maximum price", "99999999999999999"]);
+      await expect(transaction.query("INSERT INTO products (product_id, tenant_id, name, price_minor_units) VALUES ($1::uuid, $2, $3, $4)", [randomUUID(), tenantA, "Over maximum", "100000000000000000"])).rejects.toThrow();
+    });
+    await expect(adminPool.query("UPDATE tenants SET currency_code = $1, currency_minor_unit_exponent = $2 WHERE id = $3", ["EUR", 2, tenantA])).rejects.toThrow();
+    const persisted = await adminPool.query<{ currency_code: string; product_count: string }>("SELECT tenants.currency_code, (SELECT count(*)::text FROM products WHERE tenant_id = tenants.id) AS product_count FROM tenants WHERE tenants.id = $1", [tenantA]);
+    expect(persisted.rows).toEqual([{ currency_code: "USD", product_count: "2" }]);
+  });
+
+  });
