@@ -128,3 +128,69 @@ Not yet enabled:
 6. Only after separate infrastructure/database approval, apply migrations and provision least-privilege runtime access.
 
 PR #143 stays Draft/Open/Unmerged. This design does not authorize merge, release, deployment, external connections, live migrations, credential use or customer-data processing.
+
+
+## 10. Concrete workspace-discovery design decision
+
+Repository inspection found an important schema-level constraint that must shape implementation:
+
+- `tenant_memberships` is protected by forced RLS scoped to `app.tenant_id`.
+- The current membership transaction proves access only after a tenant selector is supplied.
+- `internal_user_id` is the trusted internal UUID mapping used by the current tenant transaction; the legacy `user_id` text column must not be used as the identity authority.
+- `tenants` is also forced-RLS and scoped to `app.tenant_id`.
+- Therefore, the current schema does not yet provide a safe user-scoped way to enumerate a user's Stores. Do not solve this by disabling RLS, using a superuser/BYPASSRLS connection, broadening the runtime role, trusting a client tenant list, or adding an unreviewed SECURITY DEFINER function.
+
+### Recommended least-privilege approach
+
+Introduce a dedicated, read-only membership-directory transaction for the verified principal:
+
+1. Begin a short database transaction.
+2. Set transaction-local `app.user_id` from `principal.userId` only; never from request input.
+3. Query only active rows in `tenant_memberships` where `internal_user_id = principal.userId::uuid`.
+4. Join the corresponding `tenants` row to return only `tenant_id`, `membership_id`, `role`, `generation`, `version`, and the Store display name.
+5. Commit and release the connection before any subsequent Store operation.
+6. Return a minimal response; do not return identity-provider subject/issuer, contact information, invitation data, audit history, or other members.
+
+The database migration should add narrowly scoped SELECT-only user-context RLS policies for this directory path:
+- membership policy: permit SELECT only for rows whose `internal_user_id` equals transaction-local `app.user_id` and whose status is `active`;
+- tenant policy: permit SELECT only where an active membership exists for that same transaction-local user and tenant;
+- preserve existing tenant-scoped policies and all existing write policies unchanged;
+- keep FORCE RLS enabled;
+- do not grant INSERT, UPDATE, DELETE, TRUNCATE, or table ownership through this directory path.
+
+The application helper must validate the principal with `isAuthenticatedPrincipal`, validate its UUID, set `app.user_id` using a parameterized transaction-local `set_config`, issue fixed read-only SQL, and clear/close the transaction on every path. The application query must still include the explicit `internal_user_id` and `status = 'active'` predicates; RLS is defense in depth, not a replacement for application authorization.
+
+Before implementation, add PostgreSQL integration tests proving:
+- user A sees only their own active memberships and Store names across multiple Stores;
+- user B cannot see user A's memberships, even when both share a Store;
+- suspended and removed memberships are not listed;
+- a missing/invalid user context returns no rows;
+- a transaction cannot leak user context to the next pooled connection;
+- the existing tenant transaction and tenant RLS tests remain unchanged and green;
+- the directory path is read-only and cannot mutate membership or Store records.
+
+This design does not assume that a PostgreSQL runtime role, migration application, or production database is available. Any required grants must be reviewed against the actual host-managed role and approved separately.
+
+### Browser-facing API contract
+
+Use these version-one contracts once the directory service and tests exist:
+
+- `GET /api/workspaces` — authenticated, read-only list of the caller's active Stores; `Cache-Control: no-store`.
+- `GET /api/workspaces/:tenantId/dashboard` — authenticated read-only dashboard. The path value is an untrusted selector. The existing tenant transaction must prove the principal's active membership and `report.read` permission before any Store query is returned.
+- The selected workspace identifier stays in page memory only. It is not an authorization token and must not be persisted as trusted state.
+- No separate "set active workspace" endpoint is required for v1. This avoids introducing a mutable session preference or trusting client-side workspace state.
+- The UI obtains the workspace list, lets the user choose one, and then calls the dashboard route. Every route independently verifies membership and permission.
+- Return a generic non-enumerating not-found/denied response for inaccessible workspace selectors. Never disclose whether a foreign Store exists.
+
+The existing `GET /store/dashboard?tenantId=...` source route is not the browser contract. Keep it unmounted until a versioned authenticated router adapts the path selector to the existing tenant-scoped operation and the integration tests pass.
+
+## 11. Implementation acceptance criteria
+
+The next code change should be a self-contained source-only vertical slice:
+- one migration adding the read-only user-scoped RLS policies;
+- one dedicated membership-directory persistence helper;
+- one authenticated `GET /api/workspaces` route;
+- tests for principal validation, directory filtering, pooled transaction cleanup, and real PostgreSQL RLS;
+- documentation and no-store response headers.
+
+Do not combine this first slice with mounting every domain router, applying migrations to a live database, connecting external services, or changing the public deployment. After the directory slice passes CI, implement the authenticated dashboard adapter and UI fetch states as a separate source-only slice.
