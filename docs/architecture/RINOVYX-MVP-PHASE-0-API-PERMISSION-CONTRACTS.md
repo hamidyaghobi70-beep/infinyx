@@ -202,3 +202,12 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - This decision does not select the Store's actual currency. The Store's currency code must be explicitly configured; do not assume GBP, IRR, USD or any other currency from location or language.
 - Product prices remain decimal-safe strings in API contracts and must use the Store's configured ISO 4217 currency.
 - Changing a Store's currency after Products or Orders exist requires a separately designed policy; do not silently reinterpret or convert historical amounts.
+
+## Founder decision record — Store currency selection and change control
+
+- Decision: **the Store owner selects the Store's single currency during Store creation**.
+- The selected currency applies to the Store and all of its Products; Product-level currency selection is not supported in the MVP.
+- The currency must be an explicit owner selection using a valid ISO 4217 currency code. It must not be inferred from the owner's location, device locale, language or IP address.
+- A later change to the Store currency is **not automatic or self-service by default**. It may be considered only through a separately reviewed and explicitly approved change process.
+- Before any such change is implemented, its authorization requirements, impact on existing Products and Orders, historical amount interpretation, audit trail and any required restrictions must be specified and approved.
+- This is a Founder product-policy decision recorded for design. It does not implement a setup flow, currency-change endpoint, migration, conversion, runtime behavior or permission grant.
