@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/security-foundation-v1-integrated
+      - feat/rinovyx-private-pilot-runtime-bootstrap
   pull_request:
     branches:
       - release/core-engine-b01-baseline
+      - feature/security-foundation-v1-integrated
 
 permissions:
   contents: read

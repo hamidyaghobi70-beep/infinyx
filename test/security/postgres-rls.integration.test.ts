@@ -21,6 +21,7 @@ import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js"
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
+import { assertRinovyxSchemaReady } from "../../src/persistence/rinovyx-schema-readiness.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -138,6 +139,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("recognizes the fully migrated RINOVYX schema using the restricted application role", async () => {
+    await expect(assertRinovyxSchemaReady(appPool)).resolves.toBeUndefined();
   });
 
   it("commits a denied authorization audit event before rejecting protected work", async () => {
