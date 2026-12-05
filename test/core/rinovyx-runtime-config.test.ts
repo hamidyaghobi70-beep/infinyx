@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { loadRinovyxRuntimeConfig } from "../../src/core/rinovyx-runtime-config.js";
+import {
+  assertRinovyxPrivatePilotHost,
+  loadRinovyxRuntimeConfig
+} from "../../src/core/rinovyx-runtime-config.js";
 
 function privatePilotEnvironment(): NodeJS.ProcessEnv {
   const key = (fill: number) => Buffer.alloc(32, fill).toString("base64");
@@ -20,6 +23,15 @@ function privatePilotEnvironment(): NodeJS.ProcessEnv {
 describe("RINOVYX runtime mode configuration", () => {
   it("preserves the existing Core runtime as the default", () => {
     expect(loadRinovyxRuntimeConfig({})).toEqual({ mode: "core" });
+  });
+
+  it("requires loopback binding for the private-pilot runtime in every environment", () => {
+    for (const host of ["127.0.0.1", "::1", "localhost"]) {
+      expect(() => assertRinovyxPrivatePilotHost(host)).not.toThrow();
+    }
+    for (const host of ["0.0.0.0", "::", "192.0.2.10", "pilot.example.test"]) {
+      expect(() => assertRinovyxPrivatePilotHost(host)).toThrow(/must bind to loopback/i);
+    }
   });
 
   it("fails closed when private-pilot mode is enabled without its required configuration", () => {
