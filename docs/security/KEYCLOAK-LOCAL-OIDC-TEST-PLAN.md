@@ -87,10 +87,20 @@ No provider configuration should be added to the default runtime as part of this
 The repository now includes a repeatable, loopback-only harness:
 
 - Run with `npm run test:keycloak` on a machine with Docker, OpenSSL, curl, and Node.js.
-- The script starts the pinned Keycloak image with HTTPS bound only to `127.0.0.1:18443), generates a one-day local self-signed certificate, and trusts it only for the test Node process and curl requests.
+- The script starts the pinned Keycloak image with HTTPS bound only to `127.0.0.1:18443, generates a one-day local self-signed certificate, and trusts it only for the test Node process and curl requests.
 - It creates a disposable realm, confidential client, and synthetic user with random credentials generated at runtime. The generated client secret is read back from the local Keycloak Admin API and is never written to the repository.
 - The integration test calls the production `discoverOidcClient` implementation, verifies exact issuer and HTTPS metadata, then completes a real browser-form Authorization Code flow with PKCE S256 and validates state, nonce, ID-token claims, and Bearer token response.
 - A shell trap removes the container and temporary certificate/credential files on exit. The container port is published on loopback only.
 - CI runs this harness as a separate `Keycloak OIDC Interoperability` job. This is a real Keycloak protocol interoperability test, distinct from mocked unit tests.
 
 **Explicit scope limit:** this harness does not yet verify PostgreSQL-backed session persistence, INFINYX internal-user mapping, refresh-token rotation, logout, key rotation/JWKS rollover, or the full mounted API lifecycle. Those remain separate integration and production-readiness gates. A successful harness run must not be described as production readiness or release approval.
+
+
+## 9. Verified CI evidence — 2026-12-05
+
+- Exact source SHA: `9391e5936015c29e5ba39c7d02e279412c86cc5a`.
+- Push workflow run `47464739534`: completed successfully, **9/9 jobs passed**.
+- Pull-request workflow run `47464747345`: completed successfully, **9/9 jobs passed**.
+- In both runs, the disposable real-Keycloak OIDC interoperability job passed. Its log confirms the pinned Keycloak image digest was pulled and the Authorization Code + PKCE S256 integration test passed (1 test).
+- The same runs passed PostgreSQL RLS integration, dependency audit, Node 22 full verification on Ubuntu/macOS/Windows, and Node 24 security-focused verification on all three operating systems.
+- This evidence applies only to the exact SHA and test scope above. It does not cover the separately listed persistence, internal identity mapping, refresh, logout, key rollover, mounted API lifecycle, or production-readiness gates.
