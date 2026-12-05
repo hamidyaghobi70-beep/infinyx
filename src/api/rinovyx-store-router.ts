@@ -10,6 +10,7 @@ import {
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { getCurrencyMetadata } from "../money/iso4217.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -221,7 +222,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
 
     const allowed = new Set([
       "name", "businessDescription", "publicBusinessEmail",
-      "publicBusinessPhone", "websiteUrl", "timezone"
+      "publicBusinessPhone", "websiteUrl", "timezone", "currencyCode"
     ]);
     const keys = Object.keys(body);
     if (keys.length === 0 || keys.some(key => !allowed.has(key))) {
@@ -229,7 +230,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       return;
     }
 
-    const updates: { column: string; value: string | null }[] = [];
+    const updates: { column: string; value: string | number | null }[] = [];
     for (const key of keys) {
       const raw = body[key];
       if (key === "name") {
@@ -274,6 +275,20 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           return;
         }
         updates.push({ column: "timezone", value });
+      } else if (key === "currencyCode") {
+        const value = optionalText(raw, 3);
+        if (value === undefined || value === null) {
+          response.status(400).json({ error: "invalid_store_currency" });
+          return;
+        }
+        try {
+          const currency = getCurrencyMetadata(value.toUpperCase());
+          updates.push({ column: "currency_code", value: currency.code });
+          updates.push({ column: "currency_minor_unit_exponent", value: currency.minorUnitExponent });
+        } catch {
+          response.status(400).json({ error: "invalid_store_currency" });
+          return;
+        }
       }
     }
 
