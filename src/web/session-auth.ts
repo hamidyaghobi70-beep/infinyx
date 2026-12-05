@@ -30,14 +30,15 @@ export function createWebSessionAuthMiddleware(
   }
 
   const now = options.now ?? (() => new Date());
-  const reject = (response: Parameters<RequestHandler>[1], status: number, error: string) => {
+  const reject = (request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1], status: number, error: string) => {
     if (!response.headersSent) response.status(status).json({ error });
+    request.resume();
   };
 
   return (request, response, next): void => {
     const sessionId = readSessionCookie(request.headers.cookie);
     if (!sessionId) {
-      reject(response, 401, "unauthorized");
+      reject(request, response, 401, "unauthorized");
       return;
     }
 
@@ -51,7 +52,7 @@ export function createWebSessionAuthMiddleware(
 
         const csrf = validateBffCsrf(request, session, options.expectedOrigin);
         if (!csrf.ok) {
-          reject(response, 403, "csrf_rejected");
+          reject(request, response, 403, "csrf_rejected");
           return;
         }
 
@@ -69,7 +70,7 @@ export function createWebSessionAuthMiddleware(
         response.locals.authenticatedPrincipal = principal;
         next();
       } catch {
-        reject(response, 503, "authentication_unavailable");
+        reject(request, response, 503, "authentication_unavailable");
       }
     })();
   };
