@@ -184,7 +184,19 @@ Use these version-one contracts once the directory service and tests exist:
 
 The existing `GET /store/dashboard?tenantId=...` source route is not the browser contract. Keep it unmounted until a versioned authenticated router adapts the path selector to the existing tenant-scoped operation and the integration tests pass.
 
-## 11. Implementation acceptance criteria
+## 11. Workspace directory vertical slice — implemented in source
+
+The first source-only slice is now present on this draft branch:
+
+- Migration `027_rinovyx_workspace_directory_rls.cjs` adds SELECT-only policies for the caller's own active membership rows and the corresponding Store rows. Existing tenant-scoped policies and all write policies are unchanged; FORCE RLS remains enabled.
+- `listActiveUserWorkspaces` validates the module-authenticated principal, derives `app.user_id` only from its internal UUID, runs a fixed query in a `BEGIN READ ONLY` transaction, returns minimal membership/Store metadata, and releases or destroys the pooled client safely.
+- `createRinovyxWorkspaceRouter` exposes `GET /api/workspaces` when explicitly mounted behind the existing authenticated API boundary. It returns `Cache-Control: no-store` and `Pragma: no-cache`.
+- Unit and HTTP boundary tests cover forged principals, read-only transaction setup, empty results, sanitized persistence failures, release behavior, unauthenticated access, and no-store headers.
+- The migration is included in `db:migrate:check`.
+
+This slice is source-only. The migration has **not** been applied to a live database, no runtime role grants were invented, and the router is not mounted in the default server or authenticated production composition. Real PostgreSQL RLS integration coverage and exact-head CI remain verification gates before the next slice.
+
+## 12. Implementation acceptance criteria
 
 The next code change should be a self-contained source-only vertical slice:
 - one migration adding the read-only user-scoped RLS policies;
