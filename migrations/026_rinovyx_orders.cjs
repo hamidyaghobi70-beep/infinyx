@@ -81,6 +81,7 @@ exports.up = (pgm) => {
         SELECT * INTO order_row FROM orders
          WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id FOR UPDATE;
       END IF;
+      IF TG_OP = 'DELETE' AND NOT FOUND THEN RETURN OLD; END IF;
       IF NOT FOUND OR order_row.status <> 'draft' THEN
         RAISE EXCEPTION 'Order items can only change while the Order is draft';
       END IF;
