@@ -12,13 +12,20 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:process": "node --test test/integration/process-signals.test.mjs",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "db:migrate:up": "node-pg-migrate up --migrations-dir migrations",
+    "db:migrate:check": "node --check migrations/001_initial_tenant_schema.cjs && node --check migrations/002_membership_lifecycle.cjs && node --check migrations/003_tenant_invitations.cjs && node --check migrations/004_internal_identity_foundation.cjs && node --check migrations/005_internal_user_membership_mapping.cjs && node --check migrations/006_web_sessions.cjs && node --check migrations/007_web_login_transactions.cjs && node --check migrations/008_external_identity_lifecycle.cjs && node --check migrations/009_identity_security_transactions.cjs && node --check migrations/010_external_identity_link_workflow.cjs && node --check migrations/011_external_identity_unlink_audit.cjs && node --check migrations/012_user_account_security_lifecycle.cjs && node --check migrations/013_account_session_revocation_outbox.cjs && node --check migrations/014_account_recovery_workflow.cjs && node --check migrations/015_database_owned_session_revocation_completion.cjs && node --check migrations/016_durable_session_refresh_reservation.cjs && node --check migrations/020_security_audit_events.cjs && node --check migrations/021_append_only_tenant_membership_audit.cjs && node --check migrations/022_api_rate_limit_counters.cjs",
+    "test:postgres": "vitest run test/security/postgres-rls.integration.test.ts test/security/session-store-refresh.integration.test.ts test/security/postgres-rate-limit.integration.test.ts",
+    "test:keycloak": "bash scripts/test-keycloak-local-oidc.sh"
   },
   "dependencies": {
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.0",
     "pino": "^9.0.0",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "node-pg-migrate": "7.6.1",
+    "openid-client": "6.9.1",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
@@ -27,6 +34,7 @@
     "supertest": "^7.1.4",
     "typescript": "^5.0.0",
     "vite": "7.3.7",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "@types/pg": "8.23.1"
   }
 }

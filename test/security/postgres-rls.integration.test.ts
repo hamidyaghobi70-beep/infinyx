@@ -1,0 +1,461 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import express from "express";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
+import { createTenantSqlPool } from "../../src/persistence/postgres-pool-adapter.js";
+import {
+  TenantAuthorizationError,
+  withTenantTransaction
+} from "../../src/persistence/tenant-transaction.js";
+import { createTestPrincipal } from "./test-principal.js";
+import { createSecurityAuditEvent, recordSecurityAuditEvent } from "../../src/security/security-audit.js";
+import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-audit-sink.js";
+import { runAuthorizedTenantOperation } from "../../src/security/authorized-tenant-operation.js";
+import { createTenantRouter } from "../../src/api/tenant-router.js";
+
+const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl);
+
+postgresDescribe("PostgreSQL tenant RLS integration", () => {
+  let adminPool: Pool;
+  let appPool: Pool;
+  let roleName: string;
+  let tenantA: string;
+  let tenantB: string;
+  let userId: string;
+  let adminUserId: string;
+  let targetUserId: string;
+  let targetMembershipId: string;
+
+  beforeAll(async () => {
+    adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
+    roleName = `infinyx_test_${randomUUID().replaceAll("-", "")}`;
+    const password = randomBytes(32).toString("hex");
+    tenantA = `tenant-a-${randomUUID()}`;
+    tenantB = `tenant-b-${randomUUID()}`;
+    userId = randomUUID();
+    adminUserId = randomUUID();
+    targetUserId = randomUUID();
+
+    await adminPool.query(
+      `CREATE ROLE ${roleName} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await adminPool.query("GRANT USAGE ON SCHEMA public TO " + roleName);
+    await adminPool.query(
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations TO " + roleName
+    );
+    await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
+    // Deliberately grant mutation rights in this isolated test role so database
+    // triggers, not merely missing SQL privileges, prove audit immutability.
+    await adminPool.query(
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenant_membership_audit_events, tenant_invitation_audit_events TO " + roleName
+    );
+    await adminPool.query(
+      "INSERT INTO tenants (id, name) VALUES ($1, $2), ($3, $4)",
+      [tenantA, "Tenant A", tenantB, "Tenant B"]
+    );
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2), ($3)", [userId, adminUserId, targetUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'viewer'),
+              ($1, $3::text, $3::uuid, 'owner'),
+              ($1, $4::text, $4::uuid, 'viewer')`,
+      [tenantA, userId, adminUserId, targetUserId]
+    );
+    const targetMembership = await adminPool.query<{ membership_id: string }>(
+      `SELECT membership_id::text AS membership_id
+         FROM tenant_memberships
+        WHERE tenant_id = $1 AND user_id = $2`,
+      [tenantA, targetUserId]
+    );
+    targetMembershipId = targetMembership.rows[0]!.membership_id;
+    const tenantBEvent = createSecurityAuditEvent({
+      type: "authorization.denied",
+      outcome: "denied",
+      correlationId: randomUUID(),
+      actorUserId: userId,
+      tenantId: tenantB,
+      reasonCode: "permission_missing"
+    });
+    await adminPool.query(
+      "INSERT INTO security_audit_events (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id, reason_code, occurred_at) VALUES ($1::uuid, $2, $3, $4::uuid, $5::uuid, $6, $7, $8)",
+      [tenantBEvent.eventId, tenantBEvent.type, tenantBEvent.outcome, tenantBEvent.correlationId, tenantBEvent.actorUserId, tenantBEvent.tenantId, tenantBEvent.reasonCode, tenantBEvent.occurredAt]
+    );
+
+    const appUrl = new URL(databaseUrl!);
+    appUrl.username = roleName;
+    appUrl.password = password;
+    appPool = createPostgresPool({
+      DATABASE_URL: appUrl.toString(),
+      DATABASE_SSL: "disable",
+      NODE_ENV: "test"
+    });
+  }, 30_000);
+
+  afterAll(async () => {
+    await appPool?.end();
+    if (adminPool) {
+      if (tenantA && tenantB) {
+        const auditHistory = await adminPool.query<{ has_audit_history: boolean }>(
+          `SELECT
+             EXISTS (SELECT 1 FROM tenant_membership_audit_events WHERE tenant_id = ANY($1::text[]))
+             OR EXISTS (SELECT 1 FROM tenant_invitation_audit_events WHERE tenant_id = ANY($1::text[]))
+             AS has_audit_history`,
+          [[tenantA, tenantB]]
+        );
+        // Immutable audit history intentionally retains its tenant FK. These
+        // fixtures live in a disposable integration database, so preserve the
+        // tenant rows instead of weakening append-only guarantees for cleanup.
+        if (!auditHistory.rows[0]?.has_audit_history) {
+          await adminPool.query(
+            "DELETE FROM tenant_memberships WHERE tenant_id = ANY($1::text[])",
+            [[tenantA, tenantB]]
+          );
+          await adminPool.query(
+            "DELETE FROM tenants WHERE id = ANY($1::text[])",
+            [[tenantA, tenantB]]
+          );
+        }
+      }
+      if (roleName) {
+        await adminPool.query("DROP OWNED BY " + roleName);
+        await adminPool.query("DROP ROLE " + roleName);
+      }
+      await adminPool.end();
+    }
+  });
+
+  it("commits a denied authorization audit event before rejecting protected work", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-subject",
+      userId
+    });
+    const correlationId = randomUUID();
+    let protectedWorkCalled = false;
+    const sink = new PostgresSecurityAuditSink(appPool);
+
+    await expect(runAuthorizedTenantOperation({
+      pool: createTenantSqlPool(appPool),
+      principal,
+      tenantId: tenantA,
+      resourceTenantId: tenantA,
+      permission: "order.cancel",
+      audit: { sink, correlationId },
+      execute: async () => {
+        protectedWorkCalled = true;
+        return "must-not-run";
+      }
+    })).rejects.toBeInstanceOf(TenantAuthorizationError);
+
+    expect(protectedWorkCalled).toBe(false);
+    const persisted = await adminPool.query(
+      `SELECT event_type, outcome, actor_user_id::text AS actor_user_id,
+              tenant_id, reason_code
+         FROM security_audit_events
+        WHERE correlation_id = $1::uuid`,
+      [correlationId]
+    );
+    expect(persisted.rows).toEqual([{
+      event_type: "authorization.denied",
+      outcome: "denied",
+      actor_user_id: userId,
+      tenant_id: tenantA,
+      reason_code: "permission_missing"
+    }]);
+  });
+
+  it("persists membership-bootstrap denial as a global audit event after tenant rollback", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-without-membership",
+      userId
+    });
+    const correlationId = randomUUID();
+    let protectedWorkCalled = false;
+    const sink = new PostgresSecurityAuditSink(appPool);
+
+    await expect(runAuthorizedTenantOperation({
+      pool: createTenantSqlPool(appPool),
+      principal,
+      tenantId: tenantB,
+      resourceTenantId: tenantB,
+      permission: "order.create",
+      audit: { sink, correlationId },
+      execute: async () => {
+        protectedWorkCalled = true;
+        return "must-not-run";
+      }
+    })).rejects.toBeInstanceOf(TenantAuthorizationError);
+
+    expect(protectedWorkCalled).toBe(false);
+    const persisted = await adminPool.query(
+      `SELECT event_type, outcome, actor_user_id::text AS actor_user_id,
+              tenant_id, resource_type, reason_code
+         FROM security_audit_events
+        WHERE correlation_id = $1::uuid`,
+      [correlationId]
+    );
+    expect(persisted.rows).toEqual([{
+      event_type: "tenant.access.denied",
+      outcome: "denied",
+      actor_user_id: userId,
+      tenant_id: null,
+      resource_type: "tenant.membership",
+      reason_code: "inactive_membership"
+    }]);
+  });
+
+  it("rejects mutation of tenant membership and invitation audit history at the database layer", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-subject",
+      userId
+    });
+    const membershipCorrelation = randomUUID();
+    const invitationCorrelation = randomUUID();
+
+    const membershipEvent = await adminPool.query<{ event_id: string }>(
+      `INSERT INTO tenant_membership_audit_events
+         (tenant_id, actor_user_id, target_user_id, requested_status,
+          previous_status, outcome, reason_code, correlation_id)
+       VALUES ($1, $2, $3, 'suspended', 'active', 'denied', 'test_denial', $4::uuid)
+       RETURNING event_id::text AS event_id`,
+      [tenantA, userId, userId, membershipCorrelation]
+    );
+    const invitationEvent = await adminPool.query<{ event_id: string }>(
+      `INSERT INTO tenant_invitation_audit_events
+         (tenant_id, actor_user_id, action, outcome, reason_code, correlation_id)
+       VALUES ($1, $2, 'acceptance_denied', 'denied', 'test_denial', $3::uuid)
+       RETURNING event_id::text AS event_id`,
+      [tenantA, userId, invitationCorrelation]
+    );
+    const invitation = await adminPool.query<{ invitation_id: string }>(
+      `INSERT INTO tenant_invitations
+         (tenant_id, identity_type, identity_fingerprint, identity_key_version,
+          token_hash, token_key_version, role, invited_by)
+       VALUES ($1, 'email', $2, 1, $3, 1, 'viewer', $4)
+       RETURNING invitation_id::text AS invitation_id`,
+      [tenantA, randomBytes(32), randomBytes(32), userId]
+    );
+
+    const pool = createTenantSqlPool(appPool);
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "UPDATE tenant_membership_audit_events SET reason_code = 'tampered' WHERE event_id = $1::uuid",
+        [membershipEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_membership_audit_events WHERE event_id = $1::uuid",
+        [membershipEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "UPDATE tenant_invitation_audit_events SET reason_code = 'tampered' WHERE event_id = $1::uuid",
+        [invitationEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_invitation_audit_events WHERE event_id = $1::uuid",
+        [invitationEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2",
+        [tenantA, userId]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_invitations WHERE invitation_id = $1::uuid",
+        [invitation.rows[0]!.invitation_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    const persisted = await adminPool.query(
+      `SELECT
+         (SELECT count(*) FROM tenant_membership_audit_events WHERE event_id = $1::uuid) AS membership_count,
+         (SELECT count(*) FROM tenant_invitation_audit_events WHERE event_id = $2::uuid) AS invitation_count,
+         (SELECT count(*) FROM tenant_memberships WHERE tenant_id = $3 AND user_id = $4) AS membership_row_count,
+         (SELECT count(*) FROM tenant_invitations WHERE invitation_id = $5::uuid) AS invitation_row_count`,
+      [membershipEvent.rows[0]!.event_id, invitationEvent.rows[0]!.event_id, tenantA, userId, invitation.rows[0]!.invitation_id]
+    );
+    expect(persisted.rows[0]).toMatchObject({
+      membership_count: "1",
+      invitation_count: "1",
+      membership_row_count: "1",
+      invitation_row_count: "1"
+    });
+  });
+
+  it("enforces active membership, non-owner RLS and cross-tenant read/write isolation", async () => {
+    const role = await adminPool.query(
+      "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1",
+      [roleName]
+    );
+    expect(role.rows[0]).toMatchObject({ rolsuper: false, rolbypassrls: false });
+
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-subject",
+      userId
+    });
+
+    await withTenantTransaction(
+      createTenantSqlPool(appPool),
+      principal,
+      tenantA,
+      async (transaction) => {
+        const auditSink = new PostgresSecurityAuditSink(appPool);
+        const tenantEvent = await recordSecurityAuditEvent(auditSink, {
+          type: "authorization.denied",
+          outcome: "denied",
+          correlationId: randomUUID(),
+          actorUserId: userId,
+          tenantId: tenantA,
+          resourceType: "invoice",
+          resourceId: "invoice-1",
+          reasonCode: "permission_missing"
+        }, transaction);
+        const auditRows = await transaction.query<{ tenant_id: string; event_id: string }>(
+          "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events WHERE resource_type = $1 ORDER BY tenant_id",
+          ["invoice"]
+        );
+        expect(auditRows).toEqual([{ tenant_id: tenantA, event_id: tenantEvent.eventId }]);
+        await expect(recordSecurityAuditEvent(auditSink, {
+          type: "authorization.denied",
+          outcome: "denied",
+          correlationId: randomUUID(),
+          actorUserId: userId,
+          tenantId: tenantB,
+          reasonCode: "permission_missing"
+        }, transaction)).rejects.toThrow("Security audit persistence failed.");
+        const visible = await transaction.query<{ id: string }>(
+          "SELECT id FROM tenants ORDER BY id"
+        );
+        expect(visible.map((row) => row.id)).toEqual([tenantA]);
+
+        const crossTenantRead = await transaction.query<{ id: string }>(
+          "SELECT id FROM tenants WHERE id = $1",
+          [tenantB]
+        );
+        expect(crossTenantRead).toEqual([]);
+
+        const crossTenantWrite = await transaction.query<{ id: string }>(
+          "UPDATE tenants SET name = $1 WHERE id = $2 RETURNING id",
+          ["tampered", tenantB]
+        );
+        expect(crossTenantWrite).toEqual([]);
+
+        const ownTenantWrite = await transaction.query<{ id: string }>(
+          "UPDATE tenants SET name = $1 WHERE id = $2 RETURNING id",
+          ["Tenant A Updated", tenantA]
+        );
+        expect(ownTenantWrite.map((row) => row.id)).toEqual([tenantA]);
+      }
+    );
+
+    await expect(
+      withTenantTransaction(createTenantSqlPool(appPool), principal, tenantB, async () => "unexpected")
+    ).rejects.toBeInstanceOf(TenantAuthorizationError);
+
+    const outsideTransaction = await appPool.query("SELECT id FROM tenants");
+    expect(outsideTransaction.rows).toEqual([]);
+  });
+  it("serves a tenant profile only to an active member with tenant.read permission", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-profile-reader",
+      userId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(createTenantRouter(appPool));
+
+    const ownTenant = await request(app)
+      .get("/tenant/profile")
+      .query({ tenantId: tenantA });
+    expect(ownTenant.status).toBe(200);
+    expect(ownTenant.body).toEqual({ tenant: { id: tenantA, name: "Tenant A Updated" } });
+
+    // A tenant selector is not proof of membership; another tenant remains
+    // undisclosed and the denial is durably audited outside the request body.
+    const otherTenant = await request(app)
+      .get("/tenant/profile")
+      .query({ tenantId: tenantB });
+    expect(otherTenant.status).toBe(404);
+    expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
+  });
+
+  it("lists tenant members and audits a permitted membership suspension", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const listed = await request(app)
+      .get("/tenant/members")
+      .query({ tenantId: tenantA });
+    expect(listed.status).toBe(200);
+    expect(listed.body.members).toEqual(expect.arrayContaining([
+      expect.objectContaining({ membershipId: targetMembershipId, userId: targetUserId, role: "viewer", status: "active" })
+    ]));
+
+    const suspended = await request(app)
+      .patch(`/tenant/members/${targetMembershipId}/status`)
+      .query({ tenantId: tenantA })
+      .send({ status: "suspended" });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body).toEqual({ status: "updated" });
+
+    const persisted = await adminPool.query(
+      `SELECT membership.status, membership.version,
+              audit.outcome, audit.reason_code, audit.requested_status
+         FROM tenant_memberships AS membership
+         JOIN tenant_membership_audit_events AS audit
+           ON audit.tenant_id = membership.tenant_id
+          AND audit.target_membership_id = membership.membership_id
+        WHERE membership.tenant_id = $1
+          AND membership.membership_id = $2::uuid
+          AND audit.requested_status = 'suspended'`,
+      [tenantA, targetMembershipId]
+    );
+    expect(persisted.rows).toEqual([{
+      status: "suspended",
+      version: "2",
+      outcome: "succeeded",
+      reason_code: "membership_lifecycle_updated",
+      requested_status: "suspended"
+    }]);
+  });
+
+});

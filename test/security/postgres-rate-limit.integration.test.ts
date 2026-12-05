@@ -1,0 +1,88 @@
+import { createHmac, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import type { Options } from "express-rate-limit";
+import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limit-store.js";
+
+const connectionString = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const suite = connectionString ? describe : describe.skip;
+const createdKeys: string[] = [];
+const rateLimitHashKey = Buffer.alloc(32, 23);
+let pool: Pool;
+
+function makeStore(windowMs = 60_000) {
+  const store = new PostgresRateLimitStore(pool, rateLimitHashKey);
+  store.init({ windowMs } as Options);
+  return store;
+}
+
+function keyHash(key: string): Buffer {
+  return createHmac("sha256", rateLimitHashKey).update(key, "utf8").digest();
+}
+
+suite("PostgreSQL shared rate-limit store integration", () => {
+  beforeAll(async () => {
+    pool = new Pool({ connectionString });
+  });
+
+  afterAll(async () => {
+    for (const key of createdKeys) {
+      await pool.query(
+        "DELETE FROM api_rate_limit_counters WHERE key_hash = $1",
+        [keyHash(key)]
+      );
+    }
+    await pool.end();
+  });
+
+  it("shares atomic counters across store instances and supports decrement/reset", async () => {
+    const key = `rate-limit-${randomUUID()}`;
+    createdKeys.push(key);
+    const first = makeStore();
+    const second = makeStore();
+
+    await expect(first.increment(key)).resolves.toMatchObject({ totalHits: 1 });
+    await expect(second.increment(key)).resolves.toMatchObject({ totalHits: 2 });
+    await expect(first.get(key)).resolves.toMatchObject({ totalHits: 2 });
+
+    const concurrent = await Promise.all(
+      Array.from({ length: 20 }, (_, index) => (index % 2 ? first : second).increment(key))
+    );
+    expect(concurrent.map(value => value.totalHits).sort((a, b) => a - b))
+      .toEqual(Array.from({ length: 20 }, (_, index) => index + 3));
+    await expect(first.get(key)).resolves.toMatchObject({ totalHits: 22 });
+
+    await second.decrement(key);
+    await expect(first.get(key)).resolves.toMatchObject({ totalHits: 21 });
+    await first.resetKey(key);
+    await expect(second.get(key)).resolves.toBeUndefined();
+  });
+
+  it("starts a fresh window after expiry and removes stale rows in bounded cleanup", async () => {
+    const expiredKey = `expired-rate-limit-${randomUUID()}`;
+    const activeKey = `active-rate-limit-${randomUUID()}`;
+    createdKeys.push(expiredKey, activeKey);
+    await pool.query(
+      `INSERT INTO api_rate_limit_counters (key_hash, total_hits, reset_at)
+       VALUES ($1, 17, statement_timestamp() - interval '1 second')`,
+      [keyHash(expiredKey)]
+    );
+
+    const store = makeStore(5_000);
+    const result = await store.increment(activeKey);
+    expect(result.totalHits).toBe(1);
+    expect(result.resetTime?.getTime()).toBeGreaterThan(Date.now());
+
+    const expired = await pool.query(
+      "SELECT key_hash FROM api_rate_limit_counters WHERE key_hash = $1",
+      [keyHash(expiredKey)]
+    );
+    expect(expired.rowCount).toBe(0);
+  });
+
+  it("rejects unsafe windows and oversized keys", async () => {
+    expect(() => makeStore(0)).toThrow(TypeError);
+    const store = makeStore();
+    await expect(store.increment("x".repeat(1025))).rejects.toThrow();
+  });
+});

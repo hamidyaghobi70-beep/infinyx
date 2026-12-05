@@ -6,6 +6,7 @@ on:
       - foundation/repository-foundation
       - release/**
       - remediation/**
+      - feature/security-foundation-v1-integrated
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
@@ -14,6 +15,7 @@ on:
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
+      - release/core-engine-b01-baseline
       - release/**
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
@@ -21,12 +23,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        node-version: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -34,7 +41,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - name: Record runtime versions
         shell: bash
@@ -50,8 +57,14 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
-      - name: Unit and API tests
+      - name: Validate PostgreSQL migration sources
+        run: npm run db:migrate:check
+      - name: Full unit and API suite (Node 22)
+        if: matrix.node-version == 22
         run: npm test
+      - name: Security-focused suite (Node 24)
+        if: matrix.node-version == 24
+        run: npx vitest run test/security
       - name: Private Alpha runtime smoke test
         shell: bash
         run: |
@@ -79,6 +92,67 @@ jobs:
           exit 1
       - name: Process lifecycle tests
         run: npm run test:process
+
+  postgres-security-integration:
+    name: PostgreSQL RLS Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      INFINYX_POSTGRES_INTEGRATION_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply PostgreSQL security migrations
+        run: npm run db:migrate:up
+      - name: Provision isolated least-privilege session test role
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import { Pool } from 'pg';
+
+          const role = 'infinyx_session_test';
+          const password = randomBytes(32).toString('hex');
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`);
+            await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
+            await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
+            await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
+            const appUrl = new URL(process.env.DATABASE_URL);
+            appUrl.username = role;
+            appUrl.password = password;
+            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
+          } finally {
+            await admin.end();
+          }
+          NODE
+      - name: Run real PostgreSQL RLS and session integration tests
+        run: npm run test:postgres
 
   dependency-security-audit:
     name: Dependency Security Audit
@@ -182,3 +256,40 @@ jobs:
             npm-audit-report.md
           if-no-files-found: error
           retention-days: 30
+
+  keycloak-oidc-interoperability:
+    name: Keycloak OIDC and PostgreSQL BFF Interoperability
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply PostgreSQL security migrations
+        run: npm run db:migrate:up
+      - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
+        run: npm run test:keycloak

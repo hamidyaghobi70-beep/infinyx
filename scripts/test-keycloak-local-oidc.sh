@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+IMAGE="quay.io/keycloak/keycloak@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b"
+CONTAINER="infinyx-keycloak-oidc-test"
+PORT="${INFINYX_KEYCLOAK_TEST_PORT:-18443}"
+REALM="infinyx-test"
+CLIENT_ID="infinyx-web"
+ISSUER="https://localhost:${PORT}/realms/${REALM}"
+REDIRECT_URI="https://app.example.test/auth/callback"
+PUBLIC_ORIGIN="https://app.example.test"
+
+for command in docker openssl curl node grep seq; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "Missing required command: $command" >&2
+    exit 2
+  }
+done
+
+docker info >/dev/null 2>&1 || {
+  echo "Docker daemon is unavailable; the local Keycloak test requires a running Docker engine." >&2
+  exit 2
+}
+
+if ! [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || (( PORT < 1024 || PORT > 65535 )); then
+  echo "INFINYX_KEYCLOAK_TEST_PORT must be an integer from 1024 through 65535." >&2
+  exit 2
+fi
+
+tmp_dir="$(mktemp -d)"
+admin_password="$(openssl rand -hex 24)"
+client_secret="$(openssl rand -hex 32)"
+test_password="$(openssl rand -hex 24)"
+
+cleanup() {
+  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$tmp_dir"
+}
+trap cleanup EXIT INT TERM
+
+openssl req -x509 -newkey rsa:2048 -nodes \
+  -keyout "$tmp_dir/localhost.key" \
+  -out "$tmp_dir/localhost.crt" \
+  -days 1 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
+chmod 644 "$tmp_dir/localhost.key" "$tmp_dir/localhost.crt"
+
+docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+docker run --detach --name "$CONTAINER" \
+  --publish "127.0.0.1:${PORT}:8443" \
+  --memory 2g \
+  --volume "$tmp_dir/localhost.crt:/opt/keycloak/conf/server.crt.pem:ro" \
+  --volume "$tmp_dir/localhost.key:/opt/keycloak/conf/server.key.pem:ro" \
+  --env KC_BOOTSTRAP_ADMIN_USERNAME=infinyx-test-admin \
+  --env "KC_BOOTSTRAP_ADMIN_PASSWORD=$admin_password" \
+  "$IMAGE" start-dev \
+  --https-port=8443 \
+  --https-certificate-file=/opt/keycloak/conf/server.crt.pem \
+  --https-certificate-key-file=/opt/keycloak/conf/server.key.pem \
+  --hostname="https://localhost:${PORT}" \
+  --hostname-strict=false >/dev/null
+
+export NODE_EXTRA_CA_CERTS="$tmp_dir/localhost.crt"
+export INFINYX_KEYCLOAK_ISSUER="$ISSUER"
+export INFINYX_KEYCLOAK_CLIENT_ID="$CLIENT_ID"
+export INFINYX_KEYCLOAK_CLIENT_SECRET="$client_secret"
+export INFINYX_KEYCLOAK_REDIRECT_URI="$REDIRECT_URI"
+export INFINYX_KEYCLOAK_PUBLIC_ORIGIN="$PUBLIC_ORIGIN"
+export INFINYX_KEYCLOAK_USERNAME="infinyx-synthetic-user"
+export INFINYX_KEYCLOAK_PASSWORD="$test_password"
+
+ready=0
+for attempt in $(seq 1 90); do
+  if curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+    "https://localhost:${PORT}/realms/master/.well-known/openid-configuration" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true; then
+    docker logs "$CONTAINER" >&2 || true
+    echo "Keycloak exited before becoming ready." >&2
+    exit 1
+  fi
+  sleep 2
+done
+if [[ "$ready" != "1" ]]; then
+  docker logs "$CONTAINER" >&2 || true
+  echo "Keycloak did not become ready within 180 seconds." >&2
+  exit 1
+fi
+
+admin_token="$(
+  curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+    --request POST "https://localhost:${PORT}/realms/master/protocol/openid-connect/token" \
+    --header "content-type: application/x-www-form-urlencoded" \
+    --data-urlencode "grant_type=password" \
+    --data-urlencode "client_id=admin-cli" \
+    --data-urlencode "username=infinyx-test-admin" \
+    --data-urlencode "password=$admin_password" |
+  node --input-type=commonjs -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(!v.access_token)process.exit(1);process.stdout.write(v.access_token)})'
+)"
+
+auth_header="Authorization: Bearer $admin_token"
+curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+  --request POST "https://localhost:${PORT}/admin/realms" \
+  --header "$auth_header" --header "content-type: application/json" \
+  --data '{"realm":"infinyx-test","enabled":true,"sslRequired":"external"}' >/dev/null
+
+CLIENT_SECRET="$client_secret" CLIENT_ID="$CLIENT_ID" REDIRECT_URI="$REDIRECT_URI" PUBLIC_ORIGIN="$PUBLIC_ORIGIN" \
+node --input-type=module <<'NODE' > "$tmp_dir/client.json"
+const client = {
+  clientId: process.env.CLIENT_ID,
+  name: "INFINYX disposable OIDC integration test",
+  enabled: true,
+  protocol: "openid-connect",
+  publicClient: false,
+  bearerOnly: false,
+  standardFlowEnabled: true,
+  implicitFlowEnabled: false,
+  directAccessGrantsEnabled: false,
+  serviceAccountsEnabled: false,
+  clientAuthenticatorType: "client-secret",
+  secret: process.env.CLIENT_SECRET,
+  redirectUris: [process.env.REDIRECT_URI],
+  webOrigins: [process.env.PUBLIC_ORIGIN],
+  attributes: { "pkce.code.challenge.method": "S256" }
+};
+process.stdout.write(JSON.stringify(client));
+NODE
+
+curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+  --request POST "https://localhost:${PORT}/admin/realms/${REALM}/clients" \
+  --header "$auth_header" --header "content-type: application/json" \
+  --data-binary "@$tmp_dir/client.json" >/dev/null
+
+client_uuid="$(
+  curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+    --header "$auth_header" \
+    "https://localhost:${PORT}/admin/realms/${REALM}/clients?clientId=${CLIENT_ID}" |
+  node --input-type=commonjs -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(!Array.isArray(v)||v.length!==1||!v[0].id)process.exit(1);process.stdout.write(v[0].id)})'
+)"
+export INFINYX_KEYCLOAK_CLIENT_SECRET="$(
+  curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+    --header "$auth_header" \
+    "https://localhost:${PORT}/admin/realms/${REALM}/clients/${client_uuid}/client-secret" |
+  node --input-type=commonjs -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(typeof v.value!=="string"||!v.value)process.exit(1);process.stdout.write(v.value)})'
+)"
+
+USER_PASSWORD="$test_password" \
+node --input-type=module <<'NODE' > "$tmp_dir/user.json"
+const user = {
+  username: "infinyx-synthetic-user",
+  firstName: "INFINYX",
+  lastName: "Synthetic Test",
+  email: "infinyx-synthetic-user@example.test",
+  enabled: true,
+  emailVerified: true,
+  credentials: [{ type: "password", value: process.env.USER_PASSWORD, temporary: false }]
+};
+process.stdout.write(JSON.stringify(user));
+NODE
+
+curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
+  --request POST "https://localhost:${PORT}/admin/realms/${REALM}/users" \
+  --header "$auth_header" --header "content-type: application/json" \
+  --data-binary "@$tmp_dir/user.json" >/dev/null
+
+npx vitest run test/security/keycloak-oidc.integration.test.ts
