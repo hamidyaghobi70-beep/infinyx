@@ -71,9 +71,20 @@ These names and their role grants are proposals, not implemented permissions. Un
 
 - Identity: existing `tenants.id`; one tenant is one RINOVYX Store.
 - Existing name: `tenants.name` is the current Store name and must remain authoritative unless a reviewed compatibility design says otherwise.
-- Proposed profile extension: optional description, timezone and public business contact fields. Exact fields, length limits, verification requirements and privacy classification remain Founder decisions.
-- Store profile updates require `tenant.settings.manage` and a tenant-scoped transaction.
-- Store timezone must not be silently inferred from device/browser locale. Until a policy is selected, date-sensitive behavior must use an explicit UTC contract or remain unspecified rather than guessing.
+- Approved Store profile contract for the MVP:
+- Store name is required and continues to use the existing `tenants.name` field; do not duplicate it in a new profile table.
+- Optional profile fields: business description (maximum 500 characters), public business email, public business phone number and website URL.
+- Public contact fields are business-facing contact details, not authentication or account-recovery identifiers. Do not silently copy personal account contact details into them.
+- Validate supplied email and URL syntax and normalize phone numbers only under an explicitly documented format; do not claim contact ownership verification unless a separate verification policy is approved.
+- Store profile updates require `tenant.settings.manage` and a tenant-scoped transaction. Changes to profile settings must be auditable without copying unnecessary contact values into audit payloads.
+- Extend the existing `tenants` record additively; do not create a parallel `stores` root or a second source of truth for Store name.
+
+Approved Store timezone contract for the MVP:
+- The Store owner explicitly selects a valid IANA timezone identifier during Store creation. If no selection is made, persist the explicit default `UTC`; never infer a timezone from IP address, device/browser locale or language.
+- Persist instants/timestamps in UTC. Use the Store's configured IANA timezone for local display, calendar boundaries, date-based reports and date-sensitive Store workflows.
+- Use a timezone-aware library/database implementation backed by the IANA timezone database; do not implement daylight-saving transitions with manual offsets.
+- A timezone change is a Store settings change protected by `tenant.settings.manage` and must be auditable. It changes future local presentation and calendar interpretation only; it must not rewrite stored UTC instants or historical event timestamps.
+- Until a Store timezone is explicitly available, use UTC rather than guessing.
 
 ### 4.2 Product
 
@@ -193,6 +204,17 @@ Phase 0 documentation is ready for review when this mapping and contract are rea
 
 PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, default runtime activation or customer-data use is authorized.
 
+
+## Founder decision record — Store profile and timezone policy
+
+- Decision: the MVP Store profile consists of the existing required Store name plus optional business description (maximum 500 characters), public business email, public business phone number and website URL.
+- Store name remains `tenants.name`; profile extension is additive and must not create a parallel Store root or duplicate name field.
+- Public business contact details are distinct from owner authentication/account-recovery details. No automatic copying of personal account contact data is permitted.
+- Profile changes are authorized by the existing `tenant.settings.manage` permission within a tenant-scoped transaction and must be auditable while minimizing personal/contact data in audit records.
+- Decision: the Store owner selects an IANA timezone during Store creation. If none is selected, the system explicitly stores `UTC`; no location, IP, language or device/browser inference is permitted.
+- Store timestamps represent UTC instants. Local display, calendar boundaries and date-based Store reports use the configured IANA timezone and its timezone-database rules, including daylight-saving changes.
+- A later timezone change is a protected and auditable Store settings change. It affects future local display and calendar interpretation but never rewrites stored UTC instants or historical event timestamps.
+- This is a product/architecture policy decision only. It does not implement profile fields, validation, timezone selection UI, APIs, migrations, audit behavior or runtime activation.
 
 ## Founder decision record — Store currency for MVP
 
