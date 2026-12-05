@@ -78,7 +78,7 @@ Production deployment is a separate Founder decision. Passing engineering gates 
 ## Immediate next engineering work
 
 - Complete BFF/Core lifecycle integration and authenticated API middleware. A same-process Express middleware factory now exists and is covered by request-level tests, but it is intentionally not mounted in the current entry point.
-- Add request-level rate limiting and bounded request handling for OIDC endpoints, with a distributed/shared strategy suitable for multiple instances.
+- Complete endpoint-specific abuse policy and request-budget verification for OIDC flows. A shared PostgreSQL-backed rate-limit store is implemented and composed into the opt-in authenticated API factory; production still needs approved shared-key provisioning, least-privilege database grants, capacity limits and outage/fail-closed validation.
 - Add end-to-end OIDC tests using a controlled ephemeral provider, including issuer/audience mismatch, key rotation, replay, callback errors and provider outage.
 - Design and implement actual protected domain routes only after the domain contracts are defined.
 - Add deployment configuration validation for the external secret manager, strict database TLS, runtime role and observability.
@@ -107,7 +107,7 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The API now exposes `createApiApp({ securityBff })` as a safe composition seam. An injected security middleware is mounted after the global request budget but before `express.json()`; the exported default `app` remains unchanged and does not activate the BFF.
 - The existing `createSecurityBffServer(...)` factory remains available for isolated private tests; neither factory is activated by `src/server.ts`.
 - Request-level tests exercise the middleware through an Express app and verify both BFF handling and pass-through to a later route.
-- This is a composability milestone, not runtime activation: startup/shutdown ownership, provider/database/key configuration, distributed rate limiting, authenticated API context and route-level authorization remain open.
+- This is a composability milestone, not runtime activation: startup/shutdown ownership, provider/database/key configuration, production rate-limit key/database provisioning, authenticated API context and route-level authorization remain open.
 
 
 ## Exact-head verification — 2026-12-05
@@ -127,7 +127,7 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The real provider flow was exercised through the production Express BFF middleware: login, authorization callback, internal identity lookup, encrypted Postgres session creation, authenticated session lookup, refresh through Keycloak's token endpoint with the durable refresh reservation, and logout/revocation.
 - The dedicated job log confirms the Keycloak integration test file completed with 2/2 tests passed. The full workflow also passed PostgreSQL RLS integration, dependency audit, Node 22 full verification on Ubuntu/macOS/Windows, and Node 24 security-focused verification on all three operating systems.
 - This closes the earlier private-validation gap for the basic Keycloak + Postgres BFF session lifecycle only. It does not activate the BFF in the default server, add authenticated business routes, provision production identity/database/key infrastructure, or establish production readiness.
-- Remaining release blockers include approved production hosting and data residency, external secret management and key rotation, production database roles/TLS/backups, distributed rate limiting, authenticated domain APIs and per-operation authorization, audit retention/export/alerting, privacy/retention/legal review, monitoring/on-call/incident response, disaster recovery, independent security review, controlled staging, and separate Founder release authorization.
+- Remaining release blockers include approved production hosting and data residency, external secret management and key rotation, production database roles/TLS/backups, production rate-limit key/database provisioning, authenticated domain APIs and per-operation authorization, audit retention/export/alerting, privacy/retention/legal review, monitoring/on-call/incident response, disaster recovery, independent security review, controlled staging, and separate Founder release authorization.
 
 
 ## Protected API composition boundary — implementation added 2026-12-05
@@ -136,7 +136,7 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The API audience is explicit and independent from the OIDC web client ID. The session-auth boundary checks the opaque host-only session cookie, active persisted session, exact configured Origin and CSRF token for mutations, updates idle expiry, and constructs a trusted internal principal whose expiry cannot exceed the session idle/absolute limits.
 - The factory does not listen or own pools/secrets; it is not wired into the default runtime. No authenticated business endpoints have been defined or exposed. The default application remains private and loopback-only under production config.
 - The associated Keycloak/PostgreSQL test and middleware unit tests have been added. Latest exact-head CI is pending; no test-success claim is made until all required jobs complete.
-- This closes an application-composition design gap only. It does not satisfy production readiness: business route authorization and tenant-scoped data access, distributed rate limiting, production database grants/TLS/backups, external secret manager/key rotation, deployment architecture/data residency, privacy/retention, monitoring/on-call, incident response, disaster recovery, independent security review, controlled staging, and separate Founder release approval remain mandatory.
+- This closes an application-composition design gap only. It does not satisfy production readiness: business route authorization and tenant-scoped data access, production rate-limit key/database provisioning, production database grants/TLS/backups, external secret manager/key rotation, deployment architecture/data residency, privacy/retention, monitoring/on-call, incident response, disaster recovery, independent security review, controlled staging, and separate Founder release approval remain mandatory.
 
 
 ## Shared PostgreSQL rate limiting and protected API composition — private CI evidence
@@ -177,3 +177,11 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - Role changes are intentionally not implemented: the database lifecycle trigger treats role as immutable pending a separate ownership/role-governance design. Owner transfer is also excluded.
 - Added request-boundary tests and a PostgreSQL integration test for member listing plus an audited owner-authorized suspension. Exact-head CI has not yet been confirmed for this change set.
 - These endpoints are not mounted by the default server and do not constitute production activation. Invitation creation/revocation/acceptance, owner transfer, role assignment, and full member onboarding remain separate work.
+
+
+## Migration-contract coverage for shared rate-limit storage — 2026-12-05
+
+- Added migration 022 to the PostgreSQL foundation migration contract test registry.
+- The migration test now asserts the shared counter table, hashed key column, nonnegative hit constraint and expiry index, in addition to the existing reversible-migration checks.
+- This closes a test-coverage omission: migration 022 already existed and was exercised by the live PostgreSQL workflow, but was not included in the unit-level migration contract registry.
+- Exact-head CI evidence is recorded only after the current commit's push and pull-request workflows complete.
