@@ -1,10 +1,12 @@
 import express, { type Express, type RequestHandler, type Router } from "express";
-import { rateLimit } from "express-rate-limit";
+import { rateLimit, type Store } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
 
 export interface ApiAppOptions {
   /** Optional security middleware. Mounted before body parsing by design. */
   readonly securityBff?: RequestHandler;
+  /** Optional shared store; omit only for single-process private development. */
+  readonly rateLimitStore?: Store;
   /** Optional protected API mount. Its middleware runs before its router/body parsers. */
   readonly authenticatedApi?: {
     readonly middleware: RequestHandler;
@@ -22,7 +24,8 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     windowMs: 15 * 60 * 1000,
     limit: 100,
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    ...(options.rateLimitStore ? { store: options.rateLimitStore } : {})
   }));
 
   // The BFF owns its raw request boundary and must reject unexpected bodies
