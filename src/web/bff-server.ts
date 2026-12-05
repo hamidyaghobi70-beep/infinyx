@@ -38,7 +38,7 @@ const ROUTES = new Map<string, keyof BffRouteHandlers>([
 
 export function createBffHttpServer(handlers: BffRouteHandlers): Server {
   return createServer((request, response) => {
-    applySecurityHeaders(response);
+    applyBffSecurityHeaders(response);
     void dispatch(request, response, handlers);
   });
 }
@@ -104,7 +104,7 @@ async function dispatch(
   }
 }
 
-function applySecurityHeaders(response: ServerResponse): void {
+export function applyBffSecurityHeaders(response: Pick<ServerResponse, "setHeader">): void {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Pragma", "no-cache");
   response.setHeader("X-Content-Type-Options", "nosniff");
