@@ -87,3 +87,12 @@ Production deployment is a separate Founder decision. Passing engineering gates 
 ## Evidence discipline
 
 Record the exact source SHA, CI run IDs, environment versions, migration versions, test role grants and test results. Distinguish unit tests, mocked integration tests, real PostgreSQL tests, staging tests and independent review. Never promote a claim from one evidence class to another.
+
+
+## Latest configuration-guard verification
+
+- Code commit: `b4bd8e3f440b40ac797d7ef804a6003d741d87c8`.
+- Exact-head GitHub Actions run: `47459990089` — completed successfully, **8/8 jobs passed**.
+- Passed: Node 22 full verification on Ubuntu/macOS/Windows; Node 24 security-focused verification on Ubuntu/macOS/Windows; PostgreSQL 16 RLS/session integration; dependency security audit.
+- The regression tests confirm production binds are limited to loopback while development behavior remains unchanged.
+- This verifies the guard only. It does not mean the Core API/BFF is production-integrated or authorize public exposure.
