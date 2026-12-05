@@ -249,7 +249,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                (statement_id, tenant_id, settlement_date, currency_code,
                 currency_minor_unit_exponent, gross_commission_minor_units,
                 adjustment_minor_units, amount_due_minor_units, state, closed_at)
-             VALUES ($1::uuid, $2, $3::date, $4, $5, $6::bigint, 0, $6::bigint, 'closed', now())
+             VALUES ($1::uuid, $2, $3::date, $4, $5, $6::bigint, 0, $6::bigint, 'open', NULL)
              ON CONFLICT (tenant_id, settlement_date, currency_code) DO NOTHING`,
             [randomUUID(), tenantId, settlementDate, group.currency_code,
               group.currency_minor_unit_exponent, gross.toString()]
@@ -285,7 +285,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
               [tenantId, statement.statement_id, gross.toString()]
             );
           }
-          statements.push({ statementId: statement.statement_id, state: statement.state, currencyCode: group.currency_code });
+          statements.push({ statementId: statement.statement_id, state: statement.state === "open" ? "closed" : statement.state, currencyCode: group.currency_code });
         }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
