@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestPrincipal } from "./test-principal.js";
 import {
-  requireAuditedTenantPermission,
   requireTenantPermission
 } from "../../src/security/tenant-authorization.js";
 import {
@@ -94,13 +93,17 @@ describe("tenant permission guard", () => {
     const identity = await principal();
     const append = vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => undefined);
     const sink = { append } as unknown as SecurityAuditSink;
-    await expect(withTenantTransaction(
-      membershipPool("manager"), identity, tenantId,
-      transaction => requireAuditedTenantPermission(
-        transaction, identity, "tenant.members.manage", tenantId,
-        { sink, correlationId }
-      )
-    )).rejects.toThrow("Tenant authorization failed.");
+    const execute = vi.fn(async () => "must-not-run");
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("manager"),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "tenant.members.manage",
+      audit: { sink, correlationId },
+      execute
+    })).rejects.toThrow("Tenant authorization failed.");
+    expect(execute).not.toHaveBeenCalled();
     expect(append).toHaveBeenCalledOnce();
     expect(append.mock.calls[0]?.[0]).toMatchObject({
       type: "authorization.denied",
@@ -119,13 +122,17 @@ describe("tenant permission guard", () => {
     const sink = {
       append: vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => { throw new Error("storage unavailable"); })
     } as unknown as SecurityAuditSink;
-    await expect(withTenantTransaction(
-      membershipPool("manager"), identity, tenantId,
-      transaction => requireAuditedTenantPermission(
-        transaction, identity, "tenant.members.manage", tenantId,
-        { sink, correlationId }
-      )
-    )).rejects.toThrow("Security audit persistence failed.");
+    const execute = vi.fn(async () => "must-not-run");
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("manager"),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "tenant.members.manage",
+      audit: { sink, correlationId },
+      execute
+    })).rejects.toThrow("Security audit persistence failed.");
+    expect(execute).not.toHaveBeenCalled();
   });
   it("runs protected work only after transaction, membership and permission checks", async () => {
     const identity = await principal();
