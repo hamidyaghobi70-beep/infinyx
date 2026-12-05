@@ -272,3 +272,13 @@ This closes the identified membership-bootstrap audit gap for the application wr
 - Node 22 full verification passed on Ubuntu, macOS and Windows. Node 24 security-focused verification, typecheck, build, migration validation, runtime smoke and process lifecycle checks passed on Ubuntu, macOS and Windows.
 - Dependency security audit passed.
 - PR #143 remains Draft/Open/Unmerged. No merge, release, public deployment or live provider activation.
+
+
+## Latest governance-retention verification — 2026-12-05
+
+- Exact code head: `e1e508ea61c6d712bc6faeabbea9adcdaafb2f45`.
+- Exact-head GitHub Actions run `47458512458`: **8/8 jobs passed**.
+- Migration 021 now also rejects direct DELETE of tenant membership and invitation lifecycle rows; status transitions remain the supported lifecycle path.
+- PostgreSQL integration explicitly grants the isolated test role DELETE privileges and confirms the membership and invitation rows remain present after rejected delete attempts. Both governance audit tables also reject UPDATE/DELETE under the same test role.
+- PostgreSQL 16 integration, Node 22 full verification on Ubuntu/macOS/Windows, Node 24 security-focused verification on Ubuntu/macOS/Windows, migration validation, runtime smoke/process lifecycle checks and dependency audit all passed.
+- These database guards protect retained lifecycle history; they do not replace application-level authorization for legitimate role/status transitions.
