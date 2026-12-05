@@ -19,6 +19,7 @@ import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-rout
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
+import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
@@ -869,6 +870,119 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     } finally {
       client.release();
     }
+  });
+
+
+  it("RINOVYX seller journey — authenticated workspace through dashboard", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-e2e-seller-journey",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxCustomerRouter(appPool));
+    app.use(createRinovyxFollowUpRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const workspaces = await request(app).get("/api/workspaces");
+    expect(workspaces.status).toBe(200);
+    expect(workspaces.headers["cache-control"]).toBe("no-store");
+    expect(workspaces.body.workspaces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ tenantId: tenantA, name: "Tenant A Updated", role: "owner" })
+    ]));
+
+    const before = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
+    expect(before.status).toBe(200);
+    expect(before.headers["cache-control"]).toBe("no-store");
+    const beforeProducts = before.body.products.activeProducts as number;
+    const beforeCustomers = before.body.customers.activeCustomers as number;
+    const beforeFollowUps = before.body.followUps.open as number;
+    const beforeUsd = (before.body.orders.recordedTotals as Array<{currencyCode:string;orderCount:number;total:string}>)
+      .find(item => item.currencyCode === "USD");
+    const toMinor = (value: string) => BigInt(value.replace(".", ""));
+
+    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+      .send({ name: "E2E Sample Product", sku: `E2E-${randomUUID()}`, price: "19.95" });
+    expect(product.status).toBe(201);
+    const productId = product.body.productId as string;
+
+    const customer = await request(app).post("/store/customers").query({ tenantId: tenantA })
+      .send({
+        recordType: "customer",
+        name: "E2E Sample Customer",
+        email: "e2e-private-contact@example.test",
+        phone: "+441234567890",
+        source: "manual",
+        notes: "E2E_PRIVATE_CUSTOMER_NOTE"
+      });
+    expect(customer.status).toBe(201);
+    const customerId = customer.body.customerId as string;
+
+    const dueAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const followUp = await request(app).post("/store/follow-ups").query({ tenantId: tenantA })
+      .send({
+        customerId,
+        title: "E2E customer follow-up",
+        dueAt,
+        notes: "E2E_PRIVATE_FOLLOWUP_NOTE"
+      });
+    expect(followUp.status).toBe(201);
+
+    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({
+        customerId,
+        notes: "E2E_PRIVATE_ORDER_NOTE",
+        items: [{ productId, quantity: 2 }]
+      });
+    expect(order.status).toBe(201);
+    const orderId = order.body.orderId as string;
+
+    const confirmation = await request(app).post(`/store/orders/${orderId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(confirmation.status).toBe(200);
+
+    const after = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
+    expect(after.status).toBe(200);
+    expect(after.body.products.activeProducts).toBe(beforeProducts + 1);
+    expect(after.body.customers.activeCustomers).toBe(beforeCustomers + 1);
+    expect(after.body.followUps.open).toBe(beforeFollowUps + 1);
+    expect(after.body.orders.confirmed).toBeGreaterThanOrEqual(1);
+    expect(after.body.recentOrders).toEqual(expect.arrayContaining([
+      expect.objectContaining({ orderId, status: "confirmed", total: "39.90", currencyCode: "USD" })
+    ]));
+    const afterUsd = (after.body.orders.recordedTotals as Array<{currencyCode:string;orderCount:number;total:string}>)
+      .find(item => item.currencyCode === "USD");
+    expect(afterUsd).toBeDefined();
+    expect(afterUsd!.orderCount).toBe((beforeUsd?.orderCount ?? 0) + 1);
+    expect(toMinor(afterUsd!.total)).toBe((beforeUsd ? toMinor(beforeUsd.total) : 0n) + 3990n);
+    expect(after.body.followUps.upcoming).toEqual(expect.arrayContaining([
+      expect.objectContaining({ customerName: "E2E Sample Customer", title: "E2E customer follow-up" })
+    ]));
+
+    const serializedDashboard = JSON.stringify(after.body);
+    expect(serializedDashboard).not.toContain("e2e-private-contact@example.test");
+    expect(serializedDashboard).not.toContain("+441234567890");
+    expect(serializedDashboard).not.toContain("E2E_PRIVATE_CUSTOMER_NOTE");
+    expect(serializedDashboard).not.toContain("E2E_PRIVATE_FOLLOWUP_NOTE");
+    expect(serializedDashboard).not.toContain("E2E_PRIVATE_ORDER_NOTE");
+
+    const foreignWorkspace = await request(app).get(`/api/workspaces/${tenantB}/dashboard`);
+    expect(foreignWorkspace.status).toBe(404);
+    expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
+
+    const anonymousApp = express();
+    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+    const anonymous = await request(anonymousApp).get("/api/workspaces");
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.body).toEqual({ error: "unauthorized" });
   });
 
 
