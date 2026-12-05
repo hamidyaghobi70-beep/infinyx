@@ -197,6 +197,11 @@ try {
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
 
+    // Dashboard loading and the permission-derived button state are asynchronous.
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#product-submit");
+      return button instanceof HTMLButtonElement && !button.disabled;
+    });
     // The seller workflow uses authenticated API calls and CSRF for every write.
     await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
     await page.locator("#product-form [name=sku]").fill("SKU-TEST");
