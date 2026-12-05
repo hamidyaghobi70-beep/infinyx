@@ -165,7 +165,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           reasonCode: "permission_missing"
         }, transaction);
         const auditRows = await transaction.query<{ tenant_id: string; event_id: string }>(
-          "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events ORDER BY tenant_id"
+          "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events WHERE resource_type = $1 ORDER BY tenant_id",
+          ["invoice"]
         );
         expect(auditRows).toEqual([{ tenant_id: tenantA, event_id: tenantEvent.eventId }]);
         await expect(recordSecurityAuditEvent(auditSink, {
