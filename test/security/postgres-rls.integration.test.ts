@@ -25,6 +25,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let tenantA: string;
   let tenantB: string;
   let userId: string;
+  let adminUserId: string;
+  let targetUserId: string;
+  let targetMembershipId: string;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -33,6 +36,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     tenantA = `tenant-a-${randomUUID()}`;
     tenantB = `tenant-b-${randomUUID()}`;
     userId = randomUUID();
+    adminUserId = randomUUID();
+    targetUserId = randomUUID();
 
     await adminPool.query(
       `CREATE ROLE ${roleName} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
@@ -51,12 +56,21 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "INSERT INTO tenants (id, name) VALUES ($1, $2), ($3, $4)",
       [tenantA, "Tenant A", tenantB, "Tenant B"]
     );
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [userId]);
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2), ($3)", [userId, adminUserId, targetUserId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $3::uuid, 'viewer')`,
-      [tenantA, userId, userId]
+       VALUES ($1, $2::text, $2::uuid, 'viewer'),
+              ($1, $3::text, $3::uuid, 'owner'),
+              ($1, $4::text, $4::uuid, 'viewer')`,
+      [tenantA, userId, adminUserId, targetUserId]
     );
+    const targetMembership = await adminPool.query<{ membership_id: string }>(
+      `SELECT membership_id::text AS membership_id
+         FROM tenant_memberships
+        WHERE tenant_id = $1 AND user_id = $2`,
+      [tenantA, targetUserId]
+    );
+    targetMembershipId = targetMembership.rows[0]!.membership_id;
     const tenantBEvent = createSecurityAuditEvent({
       type: "authorization.denied",
       outcome: "denied",
@@ -391,6 +405,57 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
     expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
+  });
+
+  it("lists tenant members and audits a permitted membership suspension", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const listed = await request(app)
+      .get("/tenant/members")
+      .query({ tenantId: tenantA });
+    expect(listed.status).toBe(200);
+    expect(listed.body.members).toEqual(expect.arrayContaining([
+      expect.objectContaining({ membershipId: targetMembershipId, userId: targetUserId, role: "viewer", status: "active" })
+    ]));
+
+    const suspended = await request(app)
+      .patch(`/tenant/members/${targetMembershipId}/status`)
+      .query({ tenantId: tenantA })
+      .send({ status: "suspended" });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body).toEqual({ status: "updated" });
+
+    const persisted = await adminPool.query(
+      `SELECT membership.status, membership.version,
+              audit.outcome, audit.reason_code, audit.requested_status
+         FROM tenant_memberships AS membership
+         JOIN tenant_membership_audit_events AS audit
+           ON audit.tenant_id = membership.tenant_id
+          AND audit.target_membership_id = membership.membership_id
+        WHERE membership.tenant_id = $1
+          AND membership.membership_id = $2::uuid
+          AND audit.requested_status = 'suspended'`,
+      [tenantA, targetMembershipId]
+    );
+    expect(persisted.rows).toEqual([{
+      status: "suspended",
+      version: "2",
+      outcome: "succeeded",
+      reason_code: "membership_lifecycle_updated",
+      requested_status: "suspended"
+    }]);
   });
 
 });
