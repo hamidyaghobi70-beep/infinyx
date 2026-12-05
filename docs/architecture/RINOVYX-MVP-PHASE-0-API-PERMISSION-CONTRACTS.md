@@ -190,11 +190,9 @@ Migration numbering and registry must be re-read immediately before any future m
 These are intentionally not guessed:
 1. Store profile fields: which public contact fields and description should be stored, and whether email/phone verification is required.
 2. Store timezone policy and default; whether the owner selects it during Store setup.
-3. Product price policy: one currency per Store or currency per Product; allowed decimal scale and rounding rules.
-4. SKU normalization and case-sensitivity rules.
-5. Whether Products can be restored after archival; deletion eligibility is resolved by the Founder decision recorded below.
-6. Follow-up permission names and exact role grants.
-7. Whether AI draft generation is in the first pilot; if yes, approve a dedicated permission, provider, data minimization, retention and spend limit separately.
+3. Product monetary representation: maximum supported amount/range and any future non-standard precision requirements remain to be specified before schema implementation.
+4. Follow-up permission names and exact role grants.
+5. Whether AI draft generation is in the first pilot; if yes, approve a dedicated permission, provider, data minimization, retention and spend limit separately.
 
 No decision above is implied by this document. The existing Founder-approved membership role matrix remains unchanged.
 
@@ -262,3 +260,15 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - Restoring a Product does not rewrite, reprice or otherwise alter any historical Order or its immutable item snapshots.
 - The rule is based on whether any Order references the Product, not merely the Product's current status.
 - This is a product-policy decision for the MVP design. It does not implement DELETE/archive/restore endpoints, database constraints, migrations, repository behavior or runtime activation; those require the separately authorized implementation phase.
+
+
+## Founder decision record — Product price precision and monetary representation
+
+- Decision: the Store's explicitly selected ISO 4217 currency determines the permitted fractional precision for Product prices. Use the currency's ISO 4217 minor-unit exponent (for example, zero, two or three fractional digits as defined by the maintained currency metadata); do not assume every currency has two decimal places.
+- API contracts represent monetary amounts as decimal strings, never as JSON binary floating-point numbers. Accept a valid decimal representation with no more fractional digits than the configured currency permits; reject excess precision rather than rounding it.
+- Persist monetary values using exact integer minor units, paired with the currency code and the applicable minor-unit exponent so the amount's meaning remains unambiguous. Order line-item snapshots must preserve the currency and exponent used at order time.
+- Currency metadata must come from a maintained, authoritative ISO 4217 dataset. Do not infer currency or precision from locale, language, IP address or location. Invalid, unsupported or ambiguous currency metadata must fail closed.
+- No automatic rounding is authorized for Product price input. Any future calculation that can produce fractional minor units (for example, a later tax, discount or allocation feature) requires a separately specified and approved rounding mode and rounding stage before implementation.
+- Display formatting may be locale-aware, but display formatting must not alter the stored amount or its currency/exponent interpretation.
+- The maximum supported Product price, database integer range/business limit, and any future precision exceptions remain unresolved and must be decided before schema/API implementation. Do not invent a business maximum or silently clamp values.
+- This is a product/architecture policy decision only. It does not implement money libraries, currency metadata loading, database columns, migrations, validation code, APIs, rounding behavior or runtime activation.
