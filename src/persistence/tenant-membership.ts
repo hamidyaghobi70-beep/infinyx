@@ -24,35 +24,30 @@ function isTenantRole(value: unknown): value is TenantRole {
   return typeof value === "string" && (TENANT_ROLES as readonly string[]).includes(value);
 }
 
-/** Resolve the active membership for the internal user in this authorized transaction. */
+/**
+ * Returns the exact membership row locked and verified when the tenant
+ * transaction was opened. Do not re-query "latest active membership" here:
+ * a concurrent generation insert could otherwise change the role snapshot
+ * within the same transaction.
+ */
 export async function getTenantMembership(
   transaction: TenantTransaction,
   principal: AuthenticatedPrincipal
 ): Promise<TenantMembership | null> {
   const context = getTenantTransactionContext(transaction, principal);
-  const rows = await transaction.query<{
-    membership_id: string;
-    generation: number;
-    role: string;
-    status: string;
-    version: string | number;
-  }>(
-    `SELECT membership_id::text AS membership_id, generation, role, status, version
-       FROM tenant_memberships
-      WHERE tenant_id = $1 AND internal_user_id = $2::uuid AND status = 'active'
-      ORDER BY generation DESC LIMIT 1`,
-    [context.tenantId, context.userId]
-  );
-  const row = rows[0];
-  if (!row || row.status !== "active" || !isTenantRole(row.role)) return null;
+  if (!isTenantRole(context.role) ||
+      !Number.isSafeInteger(context.generation) || context.generation < 1 ||
+      !context.membershipId || !context.membershipVersion) {
+    return null;
+  }
   return Object.freeze({
-    membershipId: row.membership_id,
+    membershipId: context.membershipId,
     tenantId: context.tenantId,
     userId: context.userId,
-    generation: row.generation,
-    role: row.role,
+    generation: context.generation,
+    role: context.role,
     status: "active",
-    version: String(row.version)
+    version: context.membershipVersion
   });
 }
 
