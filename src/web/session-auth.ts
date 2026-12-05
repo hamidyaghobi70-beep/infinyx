@@ -62,7 +62,7 @@ export function createWebSessionAuthMiddleware(
         }
         const idleExpiresAt = new Date(currentTime.getTime() + IDLE_TIMEOUT_MS);
         if (!await options.sessions.touch(sessionId, idleExpiresAt)) {
-          reject(response, 401, "unauthorized");
+          reject(request, response, 401, "unauthorized");
           return;
         }
 
