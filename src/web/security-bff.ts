@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { RequestHandler } from "express";
 import type { Pool } from "pg";
 import { applyBffSecurityHeaders } from "./bff-server.js";
 import {
@@ -82,18 +83,25 @@ async function dispatch(
   request.resume();
 }
 
-/**
- * Assembles a private OIDC BFF server but does not listen on a network interface.
- * The caller owns the server lifecycle, pool lifecycle, secrets and bind address.
- */
-export async function createSecurityBffServer(input: {
+
+function isBffPath(request: IncomingMessage, origin: string): boolean {
+  try {
+    const url = new URL(request.url ?? "/", origin);
+    return url.origin === origin &&
+      ["/auth/login", "/auth/callback", "/auth/session", "/auth/logout"].includes(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
+async function createHandlers(input: {
   readonly pool: Pool;
   readonly configuration: OidcBffConfiguration;
   readonly sessionEncryptionKey: Buffer;
   readonly transactionEncryptionKey: Buffer;
   readonly now?: () => Date;
   readonly refreshObserver?: SessionRefreshObserver;
-}): Promise<Server> {
+}): Promise<ReturnType<typeof createOidcBffHandlers>> {
   validateOidcBffConfiguration(input.configuration);
   const client = await discoverOidcClient(input.configuration);
   const sessions = new PostgresWebSessionStore(
@@ -107,7 +115,7 @@ export async function createSecurityBffServer(input: {
     input.transactionEncryptionKey,
     input.now
   );
-  const handlers = createOidcBffHandlers({
+  return createOidcBffHandlers({
     configuration: input.configuration,
     client,
     database: input.pool,
@@ -115,6 +123,45 @@ export async function createSecurityBffServer(input: {
     loginTransactions,
     ...(input.now === undefined ? {} : { now: input.now })
   });
+}
+
+/**
+ * Creates an Express-compatible OIDC middleware without opening another listener.
+ * Mount before body parsers. The host owns app, server, pool and shutdown lifecycle.
+ */
+export async function createSecurityBffMiddleware(input: {
+  readonly pool: Pool;
+  readonly configuration: OidcBffConfiguration;
+  readonly sessionEncryptionKey: Buffer;
+  readonly transactionEncryptionKey: Buffer;
+  readonly now?: () => Date;
+  readonly refreshObserver?: SessionRefreshObserver;
+}): Promise<RequestHandler> {
+  const handlers = await createHandlers(input);
+  return (request, response, next): void => {
+    if (!isBffPath(request, input.configuration.publicOrigin)) {
+      next();
+      return;
+    }
+    applyBffSecurityHeaders(response);
+    void dispatch(request, response, input.configuration.publicOrigin, handlers)
+      .catch(() => sendInternalError(response));
+  };
+}
+
+/**
+ * Assembles a private OIDC BFF server but does not listen on a network interface.
+ * The caller owns the server lifecycle, pool lifecycle, secrets and bind address.
+ */
+export async function createSecurityBffServer(input: {
+  readonly pool: Pool;
+  readonly configuration: OidcBffConfiguration;
+  readonly sessionEncryptionKey: Buffer;
+  readonly transactionEncryptionKey: Buffer;
+  readonly now?: () => Date;
+  readonly refreshObserver?: SessionRefreshObserver;
+}): Promise<Server> {
+  const handlers = await createHandlers(input);
   return createServer((request, response) => {
     applyBffSecurityHeaders(response);
     void dispatch(request, response, input.configuration.publicOrigin, handlers)
