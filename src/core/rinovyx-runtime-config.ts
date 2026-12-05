@@ -75,12 +75,21 @@ export function loadRinovyxRuntimeConfig(
   };
   validateOidcBffConfiguration(oidc);
 
+  const sessionEncryptionKey = decodeKey(parsed.RINOVYX_SESSION_ENCRYPTION_KEY_BASE64);
+  const transactionEncryptionKey = decodeKey(parsed.RINOVYX_TRANSACTION_ENCRYPTION_KEY_BASE64);
+  const rateLimitHashKey = decodeKey(parsed.RINOVYX_RATE_LIMIT_HASH_KEY_BASE64);
+  if (sessionEncryptionKey.equals(transactionEncryptionKey) ||
+      sessionEncryptionKey.equals(rateLimitHashKey) ||
+      transactionEncryptionKey.equals(rateLimitHashKey)) {
+    throw new TypeError("RINOVYX runtime keys must be distinct.");
+  }
+
   return {
     mode,
     oidc,
     apiAudience: parsed.RINOVYX_API_AUDIENCE,
-    sessionEncryptionKey: decodeKey(parsed.RINOVYX_SESSION_ENCRYPTION_KEY_BASE64),
-    transactionEncryptionKey: decodeKey(parsed.RINOVYX_TRANSACTION_ENCRYPTION_KEY_BASE64),
-    rateLimitHashKey: decodeKey(parsed.RINOVYX_RATE_LIMIT_HASH_KEY_BASE64)
+    sessionEncryptionKey,
+    transactionEncryptionKey,
+    rateLimitHashKey
   };
 }
