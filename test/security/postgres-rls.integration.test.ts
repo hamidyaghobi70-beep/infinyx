@@ -14,6 +14,7 @@ import { createSecurityAuditEvent, recordSecurityAuditEvent } from "../../src/se
 import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../../src/security/authorized-tenant-operation.js";
 import { createTenantRouter } from "../../src/api/tenant-router.js";
+import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -477,4 +478,110 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const persisted = await adminPool.query<{ currency_code: string; product_count: string }>("SELECT tenants.currency_code, (SELECT count(*)::text FROM products WHERE tenant_id = tenants.id) AS product_count FROM tenants WHERE tenants.id = $1", [tenantA]);
     expect(persisted.rows).toEqual([{ currency_code: "USD", product_count: "2" }]);
   });
+
+  it("serves and mutates Store profile and Products through authorized tenant routes", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(appPool));
+
+    const profile = await request(app)
+      .get("/store/profile")
+      .query({ tenantId: tenantA });
+    expect(profile.status).toBe(200);
+    expect(profile.body.store).toMatchObject({
+      id: tenantA,
+      name: "Tenant A Updated",
+      currencyCode: "USD",
+      currencyMinorUnitExponent: 2
+    });
+
+    const profileUpdate = await request(app)
+      .patch("/store/profile")
+      .query({ tenantId: tenantA })
+      .send({
+        businessDescription: "Independent online shop",
+        publicBusinessEmail: "shop@example.test",
+        timezone: "Europe/London"
+      });
+    expect(profileUpdate.status).toBe(200);
+    expect(profileUpdate.body).toEqual({ status: "updated" });
+
+    const created = await request(app)
+      .post("/store/products")
+      .query({ tenantId: tenantA })
+      .send({ name: "Handmade item", sku: "STORE-001", price: "12.34" });
+    expect(created.status).toBe(201);
+    expect(created.body.productId).toMatch(/^[0-9a-f-]{36}$/iu);
+
+    const listed = await request(app)
+      .get("/store/products")
+      .query({ tenantId: tenantA });
+    expect(listed.status).toBe(200);
+    expect(listed.body.products).toHaveLength(1);
+    expect(listed.body.products[0]).toMatchObject({
+      productId: created.body.productId,
+      name: "Handmade item",
+      sku: "STORE-001",
+      price: "12.34",
+      currencyCode: "USD"
+    });
+
+    const updated = await request(app)
+      .patch(`/store/products/${created.body.productId}`)
+      .query({ tenantId: tenantA })
+      .send({ description: "Updated description", price: "12.35" });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toEqual({ status: "updated" });
+
+    const archived = await request(app)
+      .patch(`/store/products/${created.body.productId}/archive`)
+      .query({ tenantId: tenantA })
+      .send({ archived: true });
+    expect(archived.status).toBe(200);
+    expect(archived.body).toEqual({ status: "archived" });
+
+    const activeOnly = await request(app)
+      .get("/store/products")
+      .query({ tenantId: tenantA });
+    expect(activeOnly.body.products).toEqual([]);
+
+    const includingArchived = await request(app)
+      .get("/store/products")
+      .query({ tenantId: tenantA, includeArchived: "true" });
+    expect(includingArchived.body.products).toHaveLength(1);
+    expect(includingArchived.body.products[0].price).toBe("12.35");
+    expect(includingArchived.body.products[0].archivedAt).toEqual(expect.any(String));
+
+    const restored = await request(app)
+      .patch(`/store/products/${created.body.productId}/archive`)
+      .query({ tenantId: tenantA })
+      .send({ archived: false });
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual({ status: "restored" });
+
+    const finalList = await request(app)
+      .get("/store/products")
+      .query({ tenantId: tenantA });
+    expect(finalList.body.products).toHaveLength(1);
+
+    const audit = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM security_audit_events
+        WHERE tenant_id = $1 AND event_type = 'privileged.action'
+          AND resource_type IN ('tenant.settings', 'product')`,
+      [tenantA]
+    );
+    expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(4);
+  });
+
 });
