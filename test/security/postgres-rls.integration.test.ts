@@ -977,4 +977,68 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
+
+  it("bootstraps a new tenant for the verified user with owner membership and tenant audit under forced RLS", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-bootstrap-integration",
+      userId: directoryUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const created = await request(app).post("/tenant").send({
+      name: "RLS Bootstrap Store",
+      timezone: "Asia/Tehran"
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.role).toBe("owner");
+    const tenantId = created.body.tenantId as string;
+
+    const persisted = await adminPool.query(
+      `SELECT tenant.id, tenant.name, tenant.timezone,
+              membership.role, membership.status,
+              membership.internal_user_id::text AS internal_user_id
+         FROM tenants AS tenant
+         JOIN tenant_memberships AS membership ON membership.tenant_id = tenant.id
+        WHERE tenant.id = $1`,
+      [tenantId]
+    );
+    expect(persisted.rows).toEqual([{
+      id: tenantId,
+      name: "RLS Bootstrap Store",
+      timezone: "Asia/Tehran",
+      role: "owner",
+      status: "active",
+      internal_user_id: directoryUserId
+    }]);
+
+    const audit = await adminPool.query(
+      `SELECT event_type, outcome, actor_user_id::text AS actor_user_id,
+              tenant_id, resource_type, resource_id
+         FROM security_audit_events
+        WHERE tenant_id = $1 AND resource_type = 'tenant' AND resource_id = $1`,
+      [tenantId]
+    );
+    expect(audit.rows).toEqual([{
+      event_type: "privileged.action",
+      outcome: "succeeded",
+      actor_user_id: directoryUserId,
+      tenant_id: tenantId,
+      resource_type: "tenant",
+      resource_id: tenantId
+    }]);
+
+    const workspaces = await listActiveUserWorkspaces(appPool, principal);
+    expect(workspaces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ tenantId, name: "RLS Bootstrap Store", role: "owner" })
+    ]));
+  });
+
 });
