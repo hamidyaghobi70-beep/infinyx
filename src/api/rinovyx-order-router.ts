@@ -301,6 +301,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         (Object.hasOwn(body, "items") && !items)) {
       response.status(400).json({ error: "invalid_order_fields" }); return;
     }
+    const itemsForUpdate: ItemInput[] | undefined = items ?? undefined;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
@@ -326,18 +327,18 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
         let total = BigInt(order.subtotal_minor_units);
         let snapshots: Array<{ product: ProductSnapshotRow; quantity: number; line: string }> | null = null;
-        if (items !== undefined) {
+        if (itemsForUpdate !== undefined) {
           const products = await tx.query<ProductSnapshotRow>(
             `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
                FROM products WHERE tenant_id = $1 AND archived_at IS NULL
                 AND product_id = ANY($2::uuid[])`,
-            [tenantId, items.map(item => item.productId)]
+            [tenantId, itemsForUpdate.map(item => item.productId)]
           );
-          if (products.length !== items.length) return "products_unavailable" as const;
+          if (products.length !== itemsForUpdate.length) return "products_unavailable" as const;
           const byId = new Map(products.map(product => [product.product_id, product]));
           const limit = maxMinor(order.currency_minor_unit_exponent);
           total = 0n;
-          snapshots = items.map(item => {
+          snapshots = itemsForUpdate.map(item => {
             const product = byId.get(item.productId)!;
             const line = BigInt(product.price_minor_units) * BigInt(item.quantity);
             if (line > limit) throw new RangeError("order_total_limit");
