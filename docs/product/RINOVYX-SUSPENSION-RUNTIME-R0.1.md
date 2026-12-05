@@ -30,3 +30,12 @@
 2. Add PostgreSQL integration tests for start/reactivation races, tenant RLS, idempotency and audit atomicity.
 3. Add an operational scheduler only after manual command behavior and monitoring are accepted.
 4. Review suspension notices, grace periods and merchant contract language with legal/accounting reviewers.
+
+## Manual API contract
+
+Both commands are mounted under the authenticated tenant API and require the existing \`commission.manage\` permission (owner-only in the current role matrix).
+
+- \`POST /commission/suspensions/start?tenantId=...\` with \`{"settlementDate":"YYYY-MM-DD"}\`
+- \`POST /commission/suspensions/reactivate?tenantId=...\` with an empty JSON object
+
+A start request before the specified Tehran cutoff returns \`409 settlement_cutoff_not_reached\`. Disputed positive balances, unclosed statements, or the absence of an unpaid undisputed balance return explicit conflict responses. Reactivation returns a conflict until both the minimum time and verified settlement conditions are met.
