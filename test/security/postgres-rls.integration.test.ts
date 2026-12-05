@@ -18,6 +18,7 @@ import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js"
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -735,6 +736,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxDashboardRouter(appPool));
 
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50" });
@@ -750,6 +752,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(listed.status).toBe(200);
     expect(listed.body.orders).toEqual([
       expect.objectContaining({ orderId, status: "draft", currencyCode: "USD", subtotal: "25.00", total: "25.00" })
+    ]);
+
+    const dashboard = await request(app).get("/store/dashboard").query({ tenantId: tenantA });
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.body.store).toEqual(expect.objectContaining({
+      currencyCode: "USD", currencyMinorUnitExponent: 2
+    }));
+    expect(dashboard.body.products.activeProducts).toBeGreaterThanOrEqual(1);
+    expect(dashboard.body.orders.draft).toBeGreaterThanOrEqual(1);
+    expect(dashboard.body.orders.recordedTotals).toEqual([]);
+    expect(dashboard.body.recentOrders).toEqual([
+      expect.objectContaining({ orderId, status: "draft", currencyCode: "USD", total: "25.00" })
     ]);
     const otherTenant = await request(app).get("/store/orders").query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
