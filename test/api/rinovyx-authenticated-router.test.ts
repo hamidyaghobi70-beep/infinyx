@@ -15,6 +15,9 @@ describe("RINOVYX authenticated API router", () => {
       }));
 
     expect(routes).toEqual([
+      { path: "/tenant/profile", methods: ["get"] },
+      { path: "/tenant/members", methods: ["get"] },
+      { path: "/tenant/members/:membershipId/status", methods: ["patch"] },
       { path: "/workspaces", methods: ["get"] },
       { path: "/workspaces/:tenantId/dashboard", methods: ["get"] },
       { path: "/store/dashboard", methods: ["get"] },
