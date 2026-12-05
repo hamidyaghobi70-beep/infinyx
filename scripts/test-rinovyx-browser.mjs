@@ -154,8 +154,8 @@ try {
   // Multiple workspaces require an explicit choice; no dashboard request occurs before selection.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
-      { tenantId: "tenant-a", name: "فروشگاه الف" },
-      { tenantId: "tenant-b", name: "فروشگاه ب" }
+      { tenantId: "tenant-a", name: "فروشگاه الف", role: "owner" },
+      { tenantId: "tenant-b", name: "فروشگاه ب", role: "owner" }
     ] } });
     const { page } = test;
     await page.goto(origin);
@@ -240,7 +240,7 @@ try {
   // A single workspace is selected automatically and loaded.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
-      { tenantId: "tenant-a", name: "فروشگاه یکتا" }
+      { tenantId: "tenant-a", name: "فروشگاه یکتا", role: "owner" }
     ] } });
     await test.page.goto(origin);
     await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
@@ -298,6 +298,21 @@ try {
     assert.ok(apiState.mutationHeaders.length >= 7);
     assert.ok(apiState.mutationHeaders.every(value => value === "browser-test-csrf"),
       "every seller mutation must carry the session CSRF token");
+    await test.context.close();
+  }
+
+  // Read-only members can inspect the dashboard but cannot submit business writes.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-viewer", name: "فروشگاه فقط‌خواندنی", role: "viewer" }
+    ] } });
+    await test.page.goto(origin);
+    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await test.page.locator("#product-list").waitFor();
+    assert.equal(await test.page.locator("#product-submit").isDisabled(), true);
+    assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
+    assert.equal(await test.page.locator("#followup-form button[type=submit]").isDisabled(), true);
+    assert.equal(await test.page.locator("#order-submit").isDisabled(), true);
     await test.context.close();
   }
 
