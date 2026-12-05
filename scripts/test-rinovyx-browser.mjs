@@ -296,17 +296,17 @@ try {
     ];
     await page.goto(origin);
     await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
-    await page.getByText("محصول آزمایشی").waitFor();
+    await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
-    await page.getByText("محصولی ثبت نشده است").waitFor();
+    await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
-    await page.getByText("سرنخ آزمایشی").waitFor();
+    await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
     await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
-    await page.getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    await page.locator("#customer-list").getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).click();
