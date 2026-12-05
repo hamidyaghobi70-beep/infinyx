@@ -6,7 +6,7 @@ This document is an evidence-based release gate, not a declaration that producti
 
 ## Current deployment boundary
 
-The current Core/API process serves the dashboard and liveness endpoint. It does not mount the OIDC BFF, establish an authenticated principal for API requests, or enforce tenant authorization on business routes. The OIDC BFF assembly is a separate, unlistened server factory. No production identity provider, database, secret store, DNS, TLS ingress, deployment target, backup service, or monitoring account is configured here.
+The current Core/API process serves the dashboard and liveness endpoint. It does not mount the OIDC BFF, establish an authenticated principal for API requests, or enforce tenant authorization on business routes. The OIDC BFF has both a private unlistened-server factory and an Express-compatible same-process middleware factory. The middleware is not mounted by the current Core/API entry point: provider/database/key configuration and coordinated startup/shutdown ownership are not yet available. No production identity provider, database, secret store, DNS, TLS ingress, deployment target, backup service, or monitoring account is configured here.
 
 Until authenticated route integration is complete and independently reviewed:
 
@@ -23,7 +23,7 @@ The application configuration now rejects non-loopback production `HOST` values.
 | Gate | Required evidence | Current status |
 |---|---|---|
 | Identity provider | Approved OIDC issuer/client, redirect registration, signing-key rotation and outage behavior tested against a controlled provider | BLOCKED |
-| BFF integration | BFF lifecycle joined safely to Core/API startup/shutdown; one public ingress; bounded request/header/body/time limits; rate limiting and abuse controls | BLOCKED |
+| BFF integration | Same-process Express middleware adapter and unlistened-server factory implemented; still requires approved runtime configuration, Core lifecycle ownership, one ingress, bounded request/header/body/time limits, distributed rate limiting and abuse controls | PARTIAL |
 | Authenticated API | Every non-public route requires a verified principal; no identity or tenant headers are trusted; session revocation and CSRF verified end-to-end | BLOCKED |
 | Authorization | Each real domain operation uses the audited authorization boundary and resource-level policy; owner/admin/manager/editor/viewer tests cover allow and deny | BLOCKED |
 | Tenant data | Real domain schema, tenant composite constraints, forced RLS, least-privilege runtime role, migration/rollback rehearsal and cross-tenant PostgreSQL tests | PARTIAL |
@@ -42,7 +42,7 @@ The application configuration now rejects non-loopback production `HOST` values.
 ### Stage 1 — private integration
 
 1. Preserve the current Core Engine lifecycle and loopback-only runtime.
-2. Integrate the OIDC BFF into the server lifecycle without creating a second unmanaged listener.
+2. Use the Express-compatible BFF middleware in the existing HTTP process (available as a factory); wire it into Core startup/shutdown only after provider, database and key configuration are approved. Do not start a second listener.
 3. Define a single request trust boundary: proxy handling, canonical origin, forwarded-header policy, request limits, timeouts and rate limits.
 4. Add authenticated request context to the API and make every route explicitly public or protected.
 5. Introduce actual tenant-owned domain services only when their data contracts and repository boundaries exist; do not invent placeholder business endpoints.
@@ -77,7 +77,7 @@ Production deployment is a separate Founder decision. Passing engineering gates 
 
 ## Immediate next engineering work
 
-- Complete BFF/Core lifecycle integration and authenticated API middleware.
+- Complete BFF/Core lifecycle integration and authenticated API middleware. A same-process Express middleware factory now exists and is covered by request-level tests, but it is intentionally not mounted in the current entry point.
 - Add request-level rate limiting and bounded request handling for OIDC endpoints, with a distributed/shared strategy suitable for multiple instances.
 - Add end-to-end OIDC tests using a controlled ephemeral provider, including issuer/audience mismatch, key rotation, replay, callback errors and provider outage.
 - Design and implement actual protected domain routes only after the domain contracts are defined.
@@ -96,3 +96,13 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - Passed: Node 22 full verification on Ubuntu/macOS/Windows; Node 24 security-focused verification on Ubuntu/macOS/Windows; PostgreSQL 16 RLS/session integration; dependency security audit.
 - The regression tests confirm production binds are limited to loopback while development behavior remains unchanged.
 - This verifies the guard only. It does not mean the Core API/BFF is production-integrated or authorize public exposure.
+
+
+## Same-process BFF composition adapter — implementation in draft
+
+- Added `createSecurityBffMiddleware(...)`, which performs OIDC discovery and creates the existing Postgres-backed session/login handlers, then returns an Express-compatible middleware. It does not create or listen on another HTTP server.
+- The middleware only claims the four currently implemented OIDC routes and calls `next()` for unrelated paths, allowing the host application to retain ownership of dashboard, liveness and future API routing.
+- The adapter applies the BFF security headers and rejects logout bodies before handler invocation. It must be mounted before `express.json()` so BFF request bodies are not parsed before route-level rejection.
+- The existing `createSecurityBffServer(...)` factory remains available for isolated private tests; neither factory is activated by `src/server.ts`.
+- Request-level tests exercise the middleware through an Express app and verify both BFF handling and pass-through to a later route.
+- This is a composability milestone, not runtime activation: startup/shutdown ownership, provider/database/key configuration, distributed rate limiting, authenticated API context and route-level authorization remain open.
