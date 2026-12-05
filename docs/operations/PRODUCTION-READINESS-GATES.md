@@ -108,3 +108,13 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The existing `createSecurityBffServer(...)` factory remains available for isolated private tests; neither factory is activated by `src/server.ts`.
 - Request-level tests exercise the middleware through an Express app and verify both BFF handling and pass-through to a later route.
 - This is a composability milestone, not runtime activation: startup/shutdown ownership, provider/database/key configuration, distributed rate limiting, authenticated API context and route-level authorization remain open.
+
+
+## Exact-head verification — 2026-12-05
+
+- Source SHA: `9391e5936015c29e5ba39c7d02e279412c86cc5a`.
+- Push run `47464739534`: **9/9 jobs passed**.
+- Pull-request run `47464747345`: **9/9 jobs passed**.
+- Both exact-head runs include successful PostgreSQL RLS integration, dependency security audit, Node 22 full verification on Ubuntu/macOS/Windows, Node 24 security-focused verification on Ubuntu/macOS/Windows, and the disposable real-Keycloak OIDC interoperability test.
+- The Keycloak job log confirms the pinned Keycloak image was downloaded and the real Authorization Code + PKCE S256 test passed (1 test).
+- This is private CI evidence only. It does not change the release-blocking statuses above, approve the architecture for production, or authorize merge, release, public exposure, customer data, or deployment.
