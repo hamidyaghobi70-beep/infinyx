@@ -52,7 +52,7 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: tx => tx.query(
-        \`SELECT dispute_id::text AS dispute_id, assessment_id::text AS assessment_id,
+        `SELECT dispute_id::text AS dispute_id, assessment_id::text AS assessment_id,
                 statement_id::text AS statement_id, submitted_by_user_id::text AS submitted_by_user_id,
                 reason_code, description, evidence_reference, state,
                 reviewed_by_user_id::text AS reviewed_by_user_id, review_reason,
@@ -60,7 +60,7 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
            FROM rinovyx_commission_disputes
           WHERE tenant_id = $1
           ORDER BY submitted_at DESC
-          LIMIT 100\`, [tenantId]
+          LIMIT 100`, [tenantId]
       )
     }).then(disputes => response.status(200).json({ disputes }))
       .catch(error => fail(response, error));
@@ -93,9 +93,9 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
       permission: "commission.dispute.submit", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const initial = await tx.query<{ settlement_date: string }>(
-          \`SELECT settlement_date::text AS settlement_date
+          `SELECT settlement_date::text AS settlement_date
              FROM rinovyx_commission_assessments
-            WHERE tenant_id = $1 AND assessment_id = $2::uuid\`,
+            WHERE tenant_id = $1 AND assessment_id = $2::uuid`,
           [tenantId, assessmentId]
         );
         if (!initial[0]) return { kind: "not_found" as const };
@@ -104,22 +104,22 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
           ["rinovyx-settlement:" + tenantId + ":" + initial[0].settlement_date]
         );
         const assessments = await tx.query<{ state: string; settlement_date: string }>(
-          \`SELECT state, settlement_date::text AS settlement_date
+          `SELECT state, settlement_date::text AS settlement_date
              FROM rinovyx_commission_assessments
             WHERE tenant_id = $1 AND assessment_id = $2::uuid
-            FOR UPDATE\`, [tenantId, assessmentId]
+            FOR UPDATE`, [tenantId, assessmentId]
         );
         const assessment = assessments[0];
         if (!assessment) return { kind: "not_found" as const };
         if (assessment.state !== "payable") return { kind: "assessment_not_disputable" as const };
 
         const itemRows = await tx.query<{ statement_id: string; state: string; settled_at: Date | string | null }>(
-          \`SELECT s.statement_id::text AS statement_id, s.state, s.settled_at
+          `SELECT s.statement_id::text AS statement_id, s.state, s.settled_at
              FROM rinovyx_daily_settlement_items i
              JOIN rinovyx_daily_settlement_statements s
                ON s.tenant_id = i.tenant_id AND s.statement_id = i.statement_id
             WHERE i.tenant_id = $1 AND i.assessment_id = $2::uuid
-            FOR UPDATE OF s\`, [tenantId, assessmentId]
+            FOR UPDATE OF s`, [tenantId, assessmentId]
         );
         const statement = itemRows[0];
         if (statement?.state === "settled" || statement?.settled_at) {
@@ -132,28 +132,28 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
 
         const disputeId = randomUUID();
         await tx.query(
-          \`INSERT INTO rinovyx_commission_disputes
+          `INSERT INTO rinovyx_commission_disputes
              (dispute_id, tenant_id, assessment_id, statement_id, submitted_by_user_id,
               reason_code, description, evidence_reference, prior_assessment_state,
               prior_statement_state, state)
            VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-                   $6, $7, $8, $9, $10, 'submitted')\`,
+                   $6, $7, $8, $9, $10, 'submitted')`,
           [disputeId, tenantId, assessmentId, statement?.statement_id ?? null,
             principal.userId, reasonCode, description, evidenceReference ?? null,
             assessment.state, statement?.state ?? null]
         );
         await tx.query(
-          \`UPDATE rinovyx_commission_assessments
+          `UPDATE rinovyx_commission_assessments
               SET state = 'disputed'
-            WHERE tenant_id = $1 AND assessment_id = $2::uuid AND state = 'payable'\`,
+            WHERE tenant_id = $1 AND assessment_id = $2::uuid AND state = 'payable'`,
           [tenantId, assessmentId]
         );
         if (statement) {
           await tx.query(
-            \`UPDATE rinovyx_daily_settlement_statements
+            `UPDATE rinovyx_daily_settlement_statements
                 SET state = 'disputed', updated_at = now()
               WHERE tenant_id = $1 AND statement_id = $2::uuid
-                AND state IN ('open','closed','overdue')\`,
+                AND state IN ('open','closed','overdue')`,
             [tenantId, statement.statement_id]
           );
         }
@@ -201,12 +201,12 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
           assessment_id: string; statement_id: string | null; submitted_by_user_id: string;
           state: string; prior_assessment_state: string; prior_statement_state: string | null;
         }>(
-          \`SELECT assessment_id::text AS assessment_id, statement_id::text AS statement_id,
+          `SELECT assessment_id::text AS assessment_id, statement_id::text AS statement_id,
                   submitted_by_user_id::text AS submitted_by_user_id, state,
                   prior_assessment_state, prior_statement_state
              FROM rinovyx_commission_disputes
             WHERE tenant_id = $1 AND dispute_id = $2::uuid
-            FOR UPDATE\`, [tenantId, disputeId]
+            FOR UPDATE`, [tenantId, disputeId]
         );
         const dispute = rows[0];
         if (!dispute) return { kind: "not_found" as const };
@@ -215,16 +215,16 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
 
         const nextState = decision as "approve" | "reject";
         await tx.query(
-          \`UPDATE rinovyx_commission_disputes
+          `UPDATE rinovyx_commission_disputes
               SET state = $3, reviewed_by_user_id = $4::uuid,
                   review_reason = $5, reviewed_at = now()
-            WHERE tenant_id = $1 AND dispute_id = $2::uuid\`,
+            WHERE tenant_id = $1 AND dispute_id = $2::uuid`,
           [tenantId, disputeId, nextState === "approve" ? "approved" : "rejected", principal.userId, reason]
         );
 
         if (nextState === "reject") {
           await tx.query(
-            \`UPDATE rinovyx_commission_assessments
+            `UPDATE rinovyx_commission_assessments
                 SET state = $3
               WHERE tenant_id = $1 AND assessment_id = $2::uuid
                 AND state = 'disputed'
@@ -232,12 +232,12 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
                   SELECT 1 FROM rinovyx_commission_disputes d
                    WHERE d.tenant_id = $1 AND d.assessment_id = $2::uuid
                      AND d.dispute_id <> $4::uuid AND d.state IN ('submitted','approved')
-                )\`,
+                )`,
             [tenantId, dispute.assessment_id, dispute.prior_assessment_state, disputeId]
           );
           if (dispute.statement_id && dispute.prior_statement_state) {
             await tx.query(
-              \`UPDATE rinovyx_daily_settlement_statements s
+              `UPDATE rinovyx_daily_settlement_statements s
                   SET state = $3, updated_at = now()
                 WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid
                   AND s.state = 'disputed'
@@ -245,7 +245,7 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
                     SELECT 1 FROM rinovyx_commission_disputes d
                      WHERE d.tenant_id = $1 AND d.statement_id = $2::uuid
                        AND d.dispute_id <> $4::uuid AND d.state IN ('submitted','approved')
-                  )\`,
+                  )`,
               [tenantId, dispute.statement_id, dispute.prior_statement_state, disputeId]
             );
           }
