@@ -94,7 +94,8 @@ export async function withTenantTransaction<Result>(
   pool: TenantSqlPool,
   principal: AuthenticatedPrincipal,
   tenantId: string,
-  work: (transaction: TenantTransaction) => Promise<Result>
+  work: (transaction: TenantTransaction) => Promise<Result>,
+  onMembershipDenied?: () => Promise<void>
 ): Promise<Result> {
   if (!isAuthenticatedPrincipal(principal)) throw new AuthenticationError();
   if (typeof tenantId !== "string" || tenantId.trim().length === 0 ||
@@ -112,6 +113,7 @@ export async function withTenantTransaction<Result>(
   let transactionOpen = false;
   let transactionActive = false;
   let transactionFailed = false;
+  let membershipDenied = false;
   let destroyClient = false;
   let tenantTransaction: TenantTransaction | undefined;
 
@@ -163,6 +165,7 @@ export async function withTenantTransaction<Result>(
         !["owner", "admin", "manager", "editor", "viewer"].includes(membership.role) ||
         !Number.isSafeInteger(membership.generation) ||
         membership.generation < 1) {
+      membershipDenied = true;
       throw new TenantAuthorizationError();
     }
 
@@ -205,6 +208,9 @@ export async function withTenantTransaction<Result>(
       } catch {
         destroyClient = true;
       }
+    }
+    if (membershipDenied && onMembershipDenied) {
+      await onMembershipDenied();
     }
     throw error;
   } finally {
