@@ -143,7 +143,7 @@ describe("tenant profile API boundary", () => {
     expect(calls[1]?.values).toEqual([principal.userId]);
     expect(calls[2]?.values).toEqual([response.body.tenantId]);
     expect(calls[3]?.values).toEqual([response.body.tenantId, "فروشگاه آزمایشی", "UTC", "IRR", 0]);
-    expect(calls[4]?.values).toEqual([response.body.tenantId, principal.userId]);
+    expect(calls[4]?.values).toEqual([response.body.tenantId, principal.userId, principal.userId]);
     expect(releaseCount).toBe(1);
   });
 
