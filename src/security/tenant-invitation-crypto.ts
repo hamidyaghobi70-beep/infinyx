@@ -118,15 +118,13 @@ export function hashInvitationToken(token: string): Buffer {
   return createHash("sha256").update(raw).digest();
 }
 
-export function createVersionedInvitationToken(
-  keyring: VersionedInvitationKeyring
-): InvitationToken {
-  validateKeyring(keyring);
+export function createVersionedInvitationToken(): InvitationToken {
   const token = createInvitationToken();
   return Object.freeze({
     token,
     tokenHash: hashInvitationToken(token),
-    keyVersion: keyring.activeVersion
+    // Version 1 identifies the SHA-256 token-digest format, not a secret key.
+    keyVersion: 1
   });
 }
 
