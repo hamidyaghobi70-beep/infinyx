@@ -140,7 +140,8 @@ export class PostgresRateLimitStore implements Store {
          )
          DELETE FROM api_rate_limit_counters AS counters
           USING expired
-          WHERE counters.key_hash = expired.key_hash`,
+          WHERE counters.key_hash = expired.key_hash
+            AND counters.reset_at <= statement_timestamp()`,
         [CLEANUP_BATCH_SIZE]
       ).then(() => {
         this.nextCleanupAt = Date.now() + CLEANUP_INTERVAL_MS;
