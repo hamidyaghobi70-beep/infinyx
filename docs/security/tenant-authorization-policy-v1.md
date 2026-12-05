@@ -1,6 +1,6 @@
 # INFINYX Tenant Authorization Policy V1.0
 
-- Status: IMPLEMENTED IN ISOLATED DRAFT BRANCH / NOT MERGE-APPROVED
+- Status: FOUNDER-APPROVED INITIAL ROLE MATRIX / IMPLEMENTED IN ISOLATED DRAFT BRANCH / NOT RELEASE-APPROVED
 - PR: #143
 - Scope: operation-level authorization inside an already authorized tenant transaction
 
@@ -37,7 +37,7 @@ Unknown permission strings are denied. There are no wildcard grants.
 | editor | Customer/product editing, order create/update, marketing management and read access; no tenant administration or order cancellation |
 | viewer | Read-only tenant, membership, customer, product, order, marketing, commission and report access |
 
-This matrix is an initial conservative policy, not a substitute for resource-specific business rules. In particular, owner governance, financial approvals, refunds, payout execution, support access and step-up authentication require separate policy design before those operations are exposed.
+This matrix is the Founder-approved initial role baseline for implementation. It is not a substitute for resource-specific business rules. In particular, owner governance, financial approvals, refunds, payout execution, support access and step-up authentication require separate policy design before those operations are exposed.
 
 ## Runtime API
 
@@ -65,6 +65,6 @@ This matrix is an initial conservative policy, not a substitute for resource-spe
 
 This policy module is added to the isolated PR #143 branch. It is not yet wired into the live Express API or current Core domain routes because the baseline has no protected business routes to guard. Each future domain service/route must call the permission guard before performing its operation, and sensitive operations need narrower action-specific rules and audit recording.
 
-The initial role matrix needs Founder/domain-owner review before it becomes a product-wide authorization contract. The exact integrated commit must pass CI and a security review. No live identity provider, production secrets, staging database, public endpoint or deployment is configured or authorized here.
+The initial role matrix has Founder approval for implementation. Domain owners must still add resource-specific business rules before exposing sensitive operations. The exact integrated commit must pass CI and a security review. No live identity provider, production secrets, staging database, public endpoint or deployment is configured or authorized here.
 
-**Release/security status: NOT APPROVED.**
+**Implementation policy status: APPROVED FOR THIS INITIAL ROLE BASELINE. Release/security status: NOT APPROVED.**
