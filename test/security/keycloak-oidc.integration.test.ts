@@ -112,9 +112,9 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       idTokenExpected: true
     });
     const claims = tokenResponse.claims();
-    expect(claims.iss).toBe(configuration.issuer);
-    expect(typeof claims.sub).toBe("string");
-    expect((claims.sub as string).length).toBeGreaterThan(0);
+    expect(claims?.iss).toBe(configuration.issuer);
+    expect(typeof claims?.sub).toBe("string");
+    expect((claims?.sub as string).length).toBeGreaterThan(0);
     expect(tokenResponse.token_type?.toLowerCase()).toBe("bearer");
     expect(typeof tokenResponse.access_token).toBe("string");
     expect(typeof tokenResponse.expires_in).toBe("number");
