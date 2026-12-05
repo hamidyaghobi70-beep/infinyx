@@ -11,11 +11,19 @@ This decision authorizes implementation and testing preparation in a private, di
 - Run Keycloak only on a developer-controlled machine or isolated test runner.
 - Bind all local services to loopback; do not expose Keycloak, the BFF, or PostgreSQL to a LAN or public interface.
 - Use a disposable realm and synthetic identities. Never import production users or credentials.
-- Use a pinned Keycloak container/image digest before any repeatable run; do not use `latest`.
+- Use the official Keycloak `26.8.2` multi-platform image pinned by digest: `quay.io/keycloak/keycloak@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b`. Do not use `latest` or a floating tag. Re-verify the digest and upstream security advisories before each scheduled dependency refresh.
 - Do not commit client secrets, signing private keys, database passwords, exported realm credentials, or real tokens.
 - Destroy the disposable realm/database after the test. Preserve only redacted test results.
 
-## 2. Initial realm and confidential client
+## 2. Pinned local identity-provider runtime
+
+- Image: `quay.io/keycloak/keycloak@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b` (Keycloak 26.8.2 multi-platform index digest).
+- The upstream Keycloak downloads page lists 26.8.2 as the current server release at the time this plan was updated.
+- The 26.8.2 version is selected instead of the earlier 26.3.x draft target; upstream release notes list later security fixes in the 26.5.x line, and the current 26.8.2 release is preferred for the disposable interoperability test.
+- Official references: https://www.keycloak.org/downloads and https://www.keycloak.org/server/containers
+- Image digest reference: https://hub.docker.com/layers/keycloak/keycloak/26.8.2/images/sha256-ff426cb74ea3bcc843126e5e403b754ccf56c8ffa4d491159001b11aab0893a9
+
+## 3. Initial realm and confidential client
 
 Create a disposable realm named `infinyx-test` and a confidential OIDC client named `infinyx-web` with:
 
@@ -31,7 +39,7 @@ Create a disposable realm named `infinyx-test` and a confidential OIDC client na
 
 Use a local-only HTTPS certificate authority for the test hostnames (for example, `keycloak.infinyx.test` and `app.infinyx.test`) and explicitly trust that CA in the test runtime. Do not weaken TLS verification or change the production HTTPS requirements to accommodate local testing.
 
-## 3. Application configuration mapping
+## 4. Application configuration mapping
 
 The BFF configuration must use the exact issuer advertised by Keycloak discovery metadata. Expected shape:
 
@@ -43,7 +51,7 @@ The BFF configuration must use the exact issuer advertised by Keycloak discovery
 
 The issuer value above is a proposed local hostname, not a provisioned or verified endpoint. Discovery metadata must report the same issuer byte-for-byte, and authorization, token, and JWKS endpoints must all use HTTPS. The current BFF rejects non-HTTPS provider endpoints.
 
-## 4. Internal identity mapping
+## 5. Internal identity mapping
 
 Authentication must not silently create an INFINYX account. Before a synthetic test login, provision an explicit test mapping in the disposable database:
 
@@ -53,7 +61,7 @@ Authentication must not silently create an INFINYX account. Before a synthetic t
 
 Unknown, suspended, disabled, or revoked identities must continue to fail closed. No tenant membership or elevated role is inferred from Keycloak group names or arbitrary token claims. Tenant roles remain authoritative in INFINYX PostgreSQL.
 
-## 5. Required verification before any runtime activation
+## 6. Required verification before any runtime activation
 
 1. Discovery metadata issuer equality and HTTPS endpoint enforcement.
 2. Authorization Code + PKCE S256 round trip; reject missing, wrong, or replayed state, nonce, and verifier.
@@ -68,7 +76,7 @@ Unknown, suspended, disabled, or revoked identities must continue to fail closed
 
 Tests must distinguish mocked OIDC unit tests from a real local Keycloak integration run. A green mocked suite is not evidence that Keycloak interoperability has been verified.
 
-## 6. Activation boundary
+## 7. Activation boundary
 
 The current API does not mount the BFF and has no authenticated tenant business routes. Keep the existing runtime unchanged until the local integration evidence, startup/shutdown ownership, API route authorization, distributed rate limiting, secret handling, and independent security review are complete.
 
