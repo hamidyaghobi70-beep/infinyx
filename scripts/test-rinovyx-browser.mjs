@@ -49,10 +49,33 @@ async function newPage(workspaceResponse) {
   const page = await context.newPage();
   let dashboardFailure = null;
   let dashboardRequests = 0;
-  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [] };
+  let currentWorkspaceResponse = workspaceResponse;
+  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], onboardingRequests: [] };
   await page.route("**/auth/session", async route => {
     await route.fulfill({ status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+  });
+  await page.route("**/api/tenant", async route => {
+    const request = route.request();
+    const body = request.postDataJSON();
+    apiState.onboardingRequests.push({
+      body,
+      csrf: request.headers()["x-infinyx-csrf"] ?? ""
+    });
+    if (request.method() !== "POST" ||
+        request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+      return;
+    }
+    currentWorkspaceResponse = {
+      status: 200,
+      body: { workspaces: [{ tenantId: "tenant-created", name: body.name }] }
+    };
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ tenantId: "tenant-created", role: "owner" })
+    });
   });
   await page.route("**/api/store/**", async route => {
     const request = route.request();
@@ -128,9 +151,9 @@ async function newPage(workspaceResponse) {
   });
   await page.route("**/api/workspaces", async route => {
     await route.fulfill({
-      status: workspaceResponse.status,
+      status: currentWorkspaceResponse.status,
       contentType: "application/json",
-      body: JSON.stringify(workspaceResponse.body)
+      body: JSON.stringify(currentWorkspaceResponse.body)
     });
   });
   await page.route("**/api/workspaces/*/dashboard", async route => {
@@ -369,13 +392,23 @@ try {
     await test.context.close();
   }
 
-  // Empty workspace list is distinct from an unavailable service.
+  // A first-time authenticated user can create a Store and become its owner.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     await test.page.goto(origin);
     await test.page.getByText("فروشگاه فعالی برای این حساب پیدا نشد").waitFor();
-    assert.equal(await test.page.locator("#workspace-select").isDisabled(), true);
-    assert.equal(await test.page.locator("#metric-products").textContent(), "—");
+    assert.equal(await test.page.locator("#workspace-onboarding").isVisible(), true);
+    await test.page.locator("#workspace-create-form [name=name]").fill("فروشگاه تازه");
+    await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
+    await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
+    await test.page.locator("#workspace-create-form button[type=submit]").click();
+    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
+    assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
+    assert.deepEqual(test.apiState.onboardingRequests, [{
+      body: { name: "فروشگاه تازه", timezone: "Asia/Tehran", currencyCode: "IRR" },
+      csrf: "browser-test-csrf"
+    }]);
     await test.context.close();
   }
 
@@ -398,7 +431,7 @@ try {
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: workspace selection, dashboard, retry, stale-data clearing, signed-out, empty and invalid states, RTL and mobile layout.");
+  console.log("RINOVYX browser E2E passed: workspace selection, authenticated Store onboarding, dashboard, retry, stale-data clearing, signed-out, empty and invalid states, RTL and mobile layout.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
