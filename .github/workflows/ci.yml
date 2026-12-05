@@ -252,3 +252,20 @@ jobs:
             npm-audit-report.md
           if-no-files-found: error
           retention-days: 30
+
+  keycloak-oidc-interoperability:
+    name: Keycloak OIDC Interoperability
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run disposable local Keycloak OIDC integration
+        run: npm run test:keycloak
