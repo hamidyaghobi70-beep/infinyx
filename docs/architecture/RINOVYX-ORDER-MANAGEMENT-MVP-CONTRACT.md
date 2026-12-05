@@ -7,6 +7,7 @@ The private MVP supports manual Store order capture and lifecycle tracking. It d
 All routes require the authenticated API boundary and a tenant selector. Tenant membership, operation permission, tenant-scoped transaction, forced RLS and privacy-minimized audit are checked by the router.
 
 - `GET /store/orders?tenantId=...` — list at most 100 orders; optional status filter.
+- `GET /store/orders/:orderId?tenantId=...` — read one Order and its immutable/current item snapshots.
 - `POST /store/orders?tenantId=...` — create a draft from 1–50 distinct active product IDs and positive whole-number quantities; optional active customer and notes.
 - `PATCH /store/orders/:orderId?tenantId=...` — edit a draft's customer, notes, and/or complete item set.
 - `POST /store/orders/:orderId/confirm` — confirm a non-empty draft and freeze its item snapshots and totals.
