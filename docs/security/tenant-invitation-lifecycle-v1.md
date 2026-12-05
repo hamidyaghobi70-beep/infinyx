@@ -1,6 +1,6 @@
 # Tenant Invitation Lifecycle V1 — Security Design
 
-- Status: DESIGN BASELINE ONLY — IMPLEMENTATION NOT YET AUTHORIZED BY EVIDENCE
+- Status: DESIGN BASELINE ONLY — INVITATION ROUTES NOT ENABLED
 - PR: #143 (Draft)
 - Scope: invitation creation, revocation, and acceptance for tenant membership
 - Existing schema: migration 003; append-only retention protections: migration 021
@@ -40,13 +40,20 @@ All management endpoints must be mounted only behind the verified session princi
 
 The invitation schema excludes `owner` already. Preserve that invariant. The initial role matrix is owner/admin/manager/editor/viewer, but invitation creation may issue only admin/manager/editor/viewer. Role assignment must be authorized by the approved membership-management policy; owner transfer and owner replacement remain separate governance operations and are out of scope.
 
-## Implemented cryptographic building blocks (not wired to runtime)\n\n- Added `src/security/tenant-invitation-crypto.ts` with 256-bit opaque token generation, canonical SHA-256 token digests (format version 1), versioned HMAC-SHA-256 identity fingerprints, and AES-256-GCM outbox envelopes.\n- Identity keys are injected through an explicit versioned keyring; no key is read from source, environment defaults, or session-key configuration. Unknown key versions fail closed.\n- Email normalization preserves the local-part and IDNA-normalizes/lower-cases the domain. Phone identity input must already be E.164; the code never guesses a country code.\n- Outbox encryption authenticates both tenant ID and invitation ID as associated data. The helper does not enqueue, decrypt, deliver, or log messages on its own.\n- Unit tests cover token opacity/digest, identity fingerprint versioning and mismatch, E.164 validation, authenticated outbox context and missing key versions. Runtime wiring and CI verification remain separate gates.\n\n## Implementation blockers to close before enabling routes
+## Implemented cryptographic building blocks (not wired to runtime)
+
+- `src/security/tenant-invitation-crypto.ts` provides 256-bit opaque token generation, canonical SHA-256 token digests (format version 1), versioned HMAC-SHA-256 identity fingerprints, and AES-256-GCM outbox envelopes.
+- The identity-fingerprint helper uses an explicitly injected versioned keyring. Email normalization preserves the local-part and IDNA-normalizes/lower-cases the domain; phone input must already be canonical E.164.
+- Outbox encryption authenticates both tenant ID and invitation ID as associated data. The helper does not enqueue, decrypt, deliver, or log messages on its own.
+- The token digest's version 1 identifies the digest format, not a secret-key version. The current helpers do not provision keys or enforce cryptographic key separation between identity fingerprinting and outbox encryption; production wiring must supply distinct dedicated keys and explicit rotation/recovery procedures.
+- Unit tests cover token opacity/digest, identity fingerprint versioning and mismatch, E.164 validation, authenticated outbox context and missing key versions. These are unit-level checks, not end-to-end invitation lifecycle or database integration evidence.
+
+## Implementation blockers to close before enabling routes
 
 - Verify the production application database role has only the required EXECUTE grant on `lookup_tenant_for_invitation_token(bytea)`, plus least-privilege table grants; PUBLIC must remain revoked.
-- Implement and test a versioned identity-fingerprint keyring and canonical email/phone normalization. No such reusable contract is present in the current branch.
-- Implement separate invitation-token and outbox-encryption key handling with explicit key IDs/versions and rotation behavior. Do not silently borrow session keys.
-- Define authenticated-identity-to-email/phone proof semantics. An OIDC subject alone does not prove that the invitation's email or phone belongs to the user unless the provider's corresponding claim is verified and its trust policy is configured.
+- Wire the existing identity-fingerprint helper into an approved identity-proof contract. A verified OIDC email/phone claim and its provider trust policy must be explicitly configured; an OIDC subject alone does not prove ownership of the invitation identity.
+- Implement separate invitation identity-fingerprint and outbox-encryption key handling with explicit key IDs/versions, rotation and recovery behavior. Do not reuse session keys or silently use one key for multiple purposes.
 - Define delivery provider, consent/notification behavior, privacy retention and abuse/rate-limit policy before enabling delivery.
 - Add real PostgreSQL integration tests for concurrent acceptance, accept-vs-revoke, expiry, replay, identity mismatch, cross-tenant isolation, audit-trigger enforcement, outbox secrecy and key-version failures.
 
-Until these gates are closed, the existing schema and `withInvitationTenantTransaction` helper are foundations only. Do not expose invitation routes, create live invitations, return invitation tokens, enqueue delivery, or claim the lifecycle is implemented.
+Until these gates are closed, the existing schema, cryptographic helpers and `withInvitationTenantTransaction` helper are foundations only. Do not expose invitation routes, create live invitations, return invitation tokens, enqueue delivery, or claim the lifecycle is implemented.
