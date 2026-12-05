@@ -13,6 +13,7 @@ on:
       - integration/infinyx-core-runtime-v1
   pull_request:
     branches:
+      - feature/security-foundation-v1-integrated
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
