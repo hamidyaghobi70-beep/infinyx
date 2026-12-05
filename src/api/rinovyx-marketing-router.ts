@@ -12,6 +12,7 @@ class MerchantServiceSuspendedError extends Error {
 }
 
 async function assertMarketingServiceNotSuspended(tx: import("../persistence/tenant-transaction.js").TenantTransaction, tenantId: string): Promise<void> {
+  await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["rinovyx-service:" + tenantId]);
   const active = await tx.query<{ suspension_id: string }>(
     `SELECT suspension_id::text AS suspension_id
        FROM rinovyx_merchant_service_suspensions
