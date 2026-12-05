@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestPrincipal } from "./test-principal.js";
 import {
+  requireAuditedTenantPermission,
   requireTenantPermission
 } from "../../src/security/tenant-authorization.js";
 import {
@@ -9,8 +10,10 @@ import {
   type TenantSqlClient,
   type TenantSqlPool
 } from "../../src/persistence/tenant-transaction.js";
+import type { SecurityAuditSink } from "../../src/security/security-audit.js";
 
 const tenantId = "tenant-policy-test";
+const correlationId = "20000000-0000-4000-8000-000000000001";
 
 function membershipPool(role: string | null): TenantSqlPool {
   const client: TenantSqlClient = {
@@ -84,5 +87,43 @@ describe("tenant permission guard", () => {
       async () => { callbackCalled = true; }
     )).rejects.toThrow("Tenant authorization failed.");
     expect(callbackCalled).toBe(false);
+  });
+
+  it("persists an authorization-denied audit event before rejecting the operation", async () => {
+    const identity = await principal();
+    const append = vi.fn(async () => undefined);
+    const sink = { append } as unknown as SecurityAuditSink;
+    await expect(withTenantTransaction(
+      membershipPool("manager"), identity, tenantId,
+      transaction => requireAuditedTenantPermission(
+        transaction, identity, "tenant.members.manage", tenantId,
+        { sink, correlationId }
+      )
+    )).rejects.toThrow("Tenant authorization failed.");
+    expect(append).toHaveBeenCalledOnce();
+    expect(append.mock.calls[0]?.[0]).toMatchObject({
+      type: "authorization.denied",
+      outcome: "denied",
+      actorUserId: identity.userId,
+      tenantId,
+      resourceType: "authorization",
+      resourceId: "tenant.members.manage",
+      reasonCode: "permission_missing"
+    });
+    expect(append.mock.calls[0]?.[1]).toBeDefined();
+  });
+
+  it("fails closed when the authorization-denied audit write fails", async () => {
+    const identity = await principal();
+    const sink = {
+      append: vi.fn(async () => { throw new Error("storage unavailable"); })
+    } as unknown as SecurityAuditSink;
+    await expect(withTenantTransaction(
+      membershipPool("manager"), identity, tenantId,
+      transaction => requireAuditedTenantPermission(
+        transaction, identity, "tenant.members.manage", tenantId,
+        { sink, correlationId }
+      )
+    )).rejects.toThrow("Security audit persistence failed.");
   });
 });
