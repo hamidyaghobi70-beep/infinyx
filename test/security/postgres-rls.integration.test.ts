@@ -1311,4 +1311,142 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(financialEntries.rows[0]!.count).toBe(0);
   });
 
+
+  it("posts an approved commission adjustment once and carries its credit into a future statement", async () => {
+    const submitterId = randomUUID();
+    const proposerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [submitterId, proposerId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'manager'),
+              ($1, $3::text, $3::uuid, 'manager')`,
+      [tenantA, submitterId, proposerId]
+    );
+    const campaignId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO marketing_campaigns
+         (campaign_id, tenant_id, name, objective, channel, status, source_code)
+       VALUES ($1::uuid, $2, 'Adjustment integration fixture', 'RLS adjustment test', 'other', 'draft', $3)`,
+      [campaignId, tenantA, "ADJ" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
+    );
+    const disputedAssessmentId = randomUUID();
+    const disputedOrderId = randomUUID();
+    const futureAssessmentId = randomUUID();
+    const futureOrderId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO orders
+         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
+       VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 16000, 16000, now(), now(), $3::uuid),
+              ($4::uuid, $2, 'fulfilled', 'USD', 2, 20000, 20000, now(), now(), $3::uuid)`,
+      [disputedOrderId, tenantA, campaignId, futureOrderId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_assessments
+         (assessment_id, tenant_id, order_id, campaign_id, currency_code,
+          currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+          commission_minor_units, settlement_date, state)
+       VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 16000, 500, 800, '2026-12-03', 'payable'),
+              ($5::uuid, $2, $6::uuid, $4::uuid, 'USD', 2, 20000, 500, 1000, '2026-12-04', 'payable')`,
+      [disputedAssessmentId, tenantA, disputedOrderId, campaignId, futureAssessmentId, futureOrderId]
+    );
+
+    const submitter = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-adjustment-dispute-submitter", userId: submitterId
+    });
+    const proposer = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-adjustment-proposer", userId: proposerId
+    });
+    const owner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-adjustment-owner", userId: adminUserId
+    });
+    const app = express();
+    let currentPrincipal = submitter;
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = currentPrincipal;
+      next();
+    });
+    app.use(express.json());
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const disputeResponse = await request(app)
+      .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
+      .query({ tenantId: tenantA })
+      .send({ reasonCode: "order_refunded", description: "The customer returned the order and the merchant confirmed a refund." });
+    expect(disputeResponse.status).toBe(201);
+    const disputeId = disputeResponse.body.disputeId as string;
+
+    currentPrincipal = owner;
+    const disputeReview = await request(app)
+      .post(`/api/commission/disputes/${disputeId}/review`)
+      .query({ tenantId: tenantA })
+      .send({ decision: "approve", reason: "The refund evidence was independently reviewed by the owner." });
+    expect(disputeReview.status).toBe(200);
+    expect(disputeReview.body.financialAdjustmentPosted).toBe(false);
+
+    currentPrincipal = proposer;
+    const proposal = await request(app)
+      .post(`/api/commission/disputes/${disputeId}/adjustments`)
+      .query({ tenantId: tenantA })
+      .send({ amountMinorUnits: "600", reason: "Partial commission credit for the verified returned order." });
+    expect(proposal.status).toBe(201);
+    const adjustmentId = proposal.body.adjustmentId as string;
+
+    currentPrincipal = owner;
+    const approval = await request(app)
+      .post(`/api/commission/adjustments/${adjustmentId}/approve`)
+      .query({ tenantId: tenantA })
+      .send({ reason: "The proposed amount is supported by the reviewed refund record." });
+    expect(approval.status).toBe(200);
+    expect(approval.body.financialLedgerChanged).toBe(false);
+
+    const posting = await request(app)
+      .post(`/api/commission/adjustments/${adjustmentId}/post`)
+      .query({ tenantId: tenantA }).send({});
+    expect(posting.status).toBe(200);
+    expect(posting.body).toMatchObject({ state: "posted", financialLedgerChanged: true, statementBalanceChanged: false });
+    const repeatedPosting = await request(app)
+      .post(`/api/commission/adjustments/${adjustmentId}/post`)
+      .query({ tenantId: tenantA }).send({});
+    expect(repeatedPosting.status).toBe(200);
+    expect(repeatedPosting.body.idempotent).toBe(true);
+
+    const closed = await request(app)
+      .post("/api/commission/settlements/close")
+      .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-04" });
+    expect(closed.status).toBe(200);
+    const statement = await adminPool.query<{
+      gross_commission_minor_units: string; adjustment_minor_units: string;
+      amount_due_minor_units: string; state: string;
+    }>(
+      `SELECT gross_commission_minor_units::text, adjustment_minor_units::text,
+              amount_due_minor_units::text, state
+         FROM rinovyx_daily_settlement_statements
+        WHERE tenant_id = $1 AND settlement_date = '2026-12-04' AND currency_code = 'USD'`,
+      [tenantA]
+    );
+    expect(statement.rows[0]).toMatchObject({
+      gross_commission_minor_units: "1000",
+      adjustment_minor_units: "-600",
+      amount_due_minor_units: "400",
+      state: "closed"
+    });
+    const ledger = await adminPool.query<{ count: number; amount: string }>(
+      `SELECT count(*)::int AS count, SUM(amount_minor_units)::text AS amount
+         FROM rinovyx_financial_ledger
+        WHERE tenant_id = $1 AND entry_type = 'commission_adjusted' AND reference_id = $2::uuid`,
+      [tenantA, adjustmentId]
+    );
+    expect(ledger.rows[0]).toMatchObject({ count: 1, amount: "-600" });
+    const allocation = await adminPool.query<{ amount_minor_units: string }>(
+      `SELECT amount_minor_units::text FROM rinovyx_daily_settlement_adjustment_allocations
+        WHERE tenant_id = $1 AND adjustment_id = $2::uuid`,
+      [tenantA, adjustmentId]
+    );
+    expect(allocation.rows[0]?.amount_minor_units).toBe("600");
+  });
+
 });
