@@ -67,7 +67,7 @@ The verification endpoint accepts an empty JSON object. The rejection endpoint r
 - The current order schema does not expose separate tax, shipping, or delivery components. The current order total is therefore used as the eligible merchandise basis. This must be changed before those charges are introduced.
 - The 5% rate remains a pilot default and requires final contractual/legal approval.
 - The API does not hold customer funds, initiate transfers, integrate a payment provider, or operate a wallet.
-- Refund/return adjustments, dispute workflows, payment rejection, service suspension/reactivation, reminder delivery, and a scheduled daily close are not implemented here.
+- Refund/return financial adjustments are not yet posted by the runtime. Dispute intake/review is implemented separately in RINOVYX-COMMISSION-DISPUTE-001; approved disputes remain frozen until a separately audited adjustment is posted. Payment rejection and service suspension/reactivation are implemented in separate runtime routes. Reminder delivery and a scheduled daily close remain unimplemented.
 - A statement can be paid only by exact full amount in this MVP. Partial payments and overpayments are rejected.
 - No production deployment or real financial operation is authorized by this draft.
 
