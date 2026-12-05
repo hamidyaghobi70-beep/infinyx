@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { randomBytes, randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import express from "express";
+import { Pool } from "pg";
+import { createSecurityBffMiddleware } from "../../src/web/security-bff.js";
 import * as oidc from "openid-client";
 import { discoverOidcClient, type OidcBffConfiguration } from "../../src/web/oidc-bff.js";
 
@@ -9,7 +14,8 @@ const environment = {
   redirectUri: process.env.INFINYX_KEYCLOAK_REDIRECT_URI,
   publicOrigin: process.env.INFINYX_KEYCLOAK_PUBLIC_ORIGIN,
   username: process.env.INFINYX_KEYCLOAK_USERNAME,
-  password: process.env.INFINYX_KEYCLOAK_PASSWORD
+  password: process.env.INFINYX_KEYCLOAK_PASSWORD,
+  databaseUrl: process.env.DATABASE_URL
 };
 
 const enabled = Object.values(environment).every(value => typeof value === "string" && value.length > 0);
@@ -119,4 +125,108 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
     expect(typeof tokenResponse.access_token).toBe("string");
     expect(typeof tokenResponse.expires_in).toBe("number");
   }, 90_000);
+  it("runs real Keycloak authentication through the BFF and verifies PostgreSQL session creation and logout", async () => {
+    if (!environment.databaseUrl) throw new Error("DATABASE_URL is required for the Keycloak/PostgreSQL integration.");
+    const configuration: OidcBffConfiguration = {
+      issuer: environment.issuer!, clientId: environment.clientId!,
+      clientSecret: environment.clientSecret!, redirectUri: environment.redirectUri!,
+      publicOrigin: environment.publicOrigin!
+    };
+    const pool = new Pool({ connectionString: environment.databaseUrl, ssl: false, max: 4 });
+    const userId = randomUUID();
+    let server: Server | undefined;
+    const completeProviderLogin = async (url: URL) => {
+      const page = await fetch(url, { redirect: "manual" });
+      expect(page.status).toBe(200);
+      const cookies = setCookies(page);
+      const html = await page.text();
+      const tag = html.match(/<form\\b[^>]*>/iu)?.[0];
+      expect(tag).toBeTruthy();
+      const action = new URL(attributes(tag!).get("action")!, page.url || url.href);
+      const data = new URLSearchParams();
+      for (const match of html.matchAll(/<input\\b[^>]*>/giu)) {
+        const input = attributes(match[0]);
+        const name = input.get("name");
+        if (name && input.get("type") === "hidden") data.set(name, input.get("value") ?? "");
+      }
+      data.set("username", environment.username!);
+      data.set("password", environment.password!);
+      return fetch(action, {
+        method: "POST", redirect: "manual",
+        headers: { "content-type": "application/x-www-form-urlencoded", ...(cookies.length ? { cookie: cookies.join("; ") } : {}) },
+        body: data.toString()
+      });
+    };
+    try {
+      const client = await discoverOidcClient(configuration);
+      const state = oidc.randomState(), nonce = oidc.randomNonce(), verifier = oidc.randomPKCECodeVerifier();
+      const challenge = await oidc.calculatePKCECodeChallenge(verifier);
+      const authUrl = oidc.buildAuthorizationUrl(client, {
+        redirect_uri: configuration.redirectUri, response_type: "code", scope: "openid",
+        code_challenge: challenge, code_challenge_method: "S256", state, nonce
+      });
+      const firstLogin = await completeProviderLogin(authUrl);
+      expect([302, 303]).toContain(firstLogin.status);
+      const firstCallback = new URL(firstLogin.headers.get("location")!);
+      const firstTokens = await oidc.authorizationCodeGrant(client, firstCallback, {
+        expectedState: state, expectedNonce: nonce, pkceCodeVerifier: verifier, idTokenExpected: true
+      });
+      const subject = firstTokens.claims()?.sub;
+      expect(typeof subject).toBe("string");
+      await pool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
+      await pool.query("INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)", [userId, configuration.issuer, subject]);
+
+      const middleware = await createSecurityBffMiddleware({
+        pool, configuration, sessionEncryptionKey: randomBytes(32), transactionEncryptionKey: randomBytes(32)
+      });
+      const app = express();
+      app.use(middleware);
+      app.get("/health-test", (_req, res) => res.status(200).json({ ok: true }));
+      server = createServer(app);
+      await new Promise<void>((resolve, reject) => {
+        server!.once("error", reject);
+        server!.listen(0, "127.0.0.1", resolve);
+      });
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("BFF server did not bind.");
+      const base = `http://127.0.0.1:${address.port}`;
+      const start = await fetch(`${base}/auth/login`, { redirect: "manual" });
+      expect(start.status).toBe(302);
+      const txCookie = setCookies(start).find(value => value.startsWith("__Host-infinyx_oidc_tx="));
+      expect(txCookie).toBeTruthy();
+      const providerLogin = await completeProviderLogin(new URL(start.headers.get("location")!));
+      expect([302, 303]).toContain(providerLogin.status);
+      const callback = new URL(providerLogin.headers.get("location")!);
+      expect(callback.origin + callback.pathname).toBe(configuration.redirectUri);
+      const completed = await fetch(`${base}/auth/callback${callback.search}`, {
+        redirect: "manual", headers: { cookie: txCookie! }
+      });
+      expect(completed.status).toBe(303);
+      const sessionCookie = setCookies(completed).find(value => value.startsWith("__Host-infinyx_session="));
+      expect(sessionCookie).toBeTruthy();
+
+      const sessionResponse = await fetch(`${base}/auth/session`, { headers: { cookie: sessionCookie! } });
+      expect(sessionResponse.status).toBe(200);
+      const session = await sessionResponse.json() as { authenticated: boolean; userId?: string; csrfToken?: string };
+      expect(session).toMatchObject({ authenticated: true, userId });
+      expect(typeof session.csrfToken).toBe("string");
+      const persisted = await pool.query("SELECT user_id::text AS user_id, issuer, subject, revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+      expect(persisted.rows).toHaveLength(1);
+      expect(persisted.rows[0]).toMatchObject({ user_id: userId, issuer: configuration.issuer, subject, revoked_at: null });
+
+      const logout = await fetch(`${base}/auth/logout`, {
+        method: "POST",
+        headers: { cookie: sessionCookie!, origin: configuration.publicOrigin, "x-infinyx-csrf": session.csrfToken! }
+      });
+      expect(logout.status).toBe(204);
+      const anonymous = await fetch(`${base}/auth/session`, { headers: { cookie: sessionCookie! } });
+      expect(await anonymous.json()).toEqual({ authenticated: false });
+      const revoked = await pool.query("SELECT revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+      expect(revoked.rows[0]?.revoked_at).not.toBeNull();
+    } finally {
+      if (server?.listening) await new Promise<void>((resolve, reject) => server!.close(error => error ? reject(error) : resolve()));
+      await pool.end();
+    }
+  }, 120_000);
+
 });
