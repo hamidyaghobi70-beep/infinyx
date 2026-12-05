@@ -122,6 +122,10 @@ describe("createSecurityBffServer", () => {
     expect(session.headers["x-frame-options"]).toBe("DENY");
     expect(handlers.getSession).toHaveBeenCalledOnce();
 
+    const rejectedBody = await request(app).post("/auth/logout").send("unexpected");
+    expect(rejectedBody.status).toBe(400);
+    expect(handlers.logout).not.toHaveBeenCalled();
+
     const unrelated = await request(app).get("/unrelated");
     expect(unrelated.status).toBe(418);
     expect(unrelated.body).toEqual({ fallback: true });
