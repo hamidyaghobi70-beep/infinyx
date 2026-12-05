@@ -1034,7 +1034,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const created = await request(app).post("/tenant").send({
       name: "RLS Bootstrap Store",
-      timezone: "Asia/Tehran"
+      timezone: "Asia/Tehran",
+      currencyCode: "IRR"
     });
     expect(created.status).toBe(201);
     expect(created.body.role).toBe("owner");
@@ -1042,6 +1043,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const persisted = await adminPool.query(
       `SELECT tenant.id, tenant.name, tenant.timezone,
+              tenant.currency_code, tenant.currency_minor_unit_exponent,
               membership.role, membership.status,
               membership.internal_user_id::text AS internal_user_id
          FROM tenants AS tenant
@@ -1053,6 +1055,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       id: tenantId,
       name: "RLS Bootstrap Store",
       timezone: "Asia/Tehran",
+      currency_code: "IRR",
+      currency_minor_unit_exponent: 0,
       role: "owner",
       status: "active",
       internal_user_id: directoryUserId
@@ -1073,6 +1077,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       resource_type: "tenant",
       resource_id: tenantId
     }]);
+
+    const profileApp = express();
+    profileApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    profileApp.use(express.json());
+    profileApp.use(createRinovyxStoreRouter(appPool));
+    const currencyUpdate = await request(profileApp).patch("/store/profile")
+      .query({ tenantId }).send({ currencyCode: "EUR" });
+    expect(currencyUpdate.status).toBe(200);
+    const changedCurrency = await adminPool.query(
+      "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
+      [tenantId]
+    );
+    expect(changedCurrency.rows).toEqual([{ currency_code: "EUR", currency_minor_unit_exponent: 2 }]);
 
     const workspaces = await listActiveUserWorkspaces(appPool, principal);
     expect(workspaces).toEqual(expect.arrayContaining([
