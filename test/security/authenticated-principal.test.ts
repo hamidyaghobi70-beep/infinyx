@@ -1,6 +1,7 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import type { Request, Response } from "express";
 import { describe, expect, it } from "vitest";
+import { markVerifiedWebSession } from "../../src/core/verified-web-session.js";
 import {
   AuthenticationError,
   createAuthenticatedPrincipalResolver,
@@ -273,6 +274,27 @@ describe("personal memory scope", () => {
     } as unknown as Request;
     expect(getAuthenticatedPrincipal(request)).toBeNull();
   });
+  it("caps a trusted session principal at the earlier idle or absolute expiry", () => {
+    const currentTime = new Date("2026-12-05T00:00:00.000Z");
+    const idleExpiresAt = new Date("2026-12-05T00:10:00.000Z");
+    const absoluteExpiresAt = new Date("2026-12-06T00:00:00.000Z");
+    const session = markVerifiedWebSession({
+      userId: internalUserId,
+      issuer,
+      subject: "provider-subject-1",
+      idleExpiresAt,
+      absoluteExpiresAt
+    });
+    const principal = createWebSessionAuthenticatedPrincipal(session, "infinyx-api", currentTime);
+    expect(principal.expiresAt).toBe(Math.floor(idleExpiresAt.getTime() / 1000));
+    expect(principal.audience).toEqual(["infinyx-api"]);
+    expect(() => createWebSessionAuthenticatedPrincipal(
+      session,
+      "infinyx-api",
+      new Date("2026-12-05T00:10:00.000Z")
+    )).toThrow(AuthenticationError);
+  });
+
   it("rejects a caller-constructed web-session-shaped object as an unverified principal source", () => {
     const forgedSession = {
       userId: internalUserId,
