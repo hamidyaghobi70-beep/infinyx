@@ -876,7 +876,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createTenantRouter(appPool));
 
     const response = await request(app).post("/tenant")
-      .send({ name: "RINOVYX onboarding RLS test", timezone: "Asia/Tehran" });
+      .send({ name: "RINOVYX onboarding RLS test", timezone: "Asia/Tehran", currencyCode: "IRR" });
     expect(response.status).toBe(201);
     expect(response.body.role).toBe("owner");
     const created = await adminPool.query(
