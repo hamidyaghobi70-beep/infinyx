@@ -23,8 +23,8 @@ The composition factory is still only a router. It must be supplied to `createAu
 
 ## Explicitly gated functionality
 
-- Follow-up routes are intentionally not mounted. The existing product plan leaves the dedicated `customer.followup.manage` permission pending Founder approval.
-- The permission is now reserved in the TypeScript contract but excluded from the active permission catalog and all role grants. It therefore remains default-deny for owner, admin, manager, editor and viewer.
+- Follow-up routes are mounted in the authenticated MVP composition after Founder approval.
+- The dedicated `customer.followup.manage` permission is granted to owner, admin and editor. Manager and viewer are denied by default.
 - AI reply drafting, external message delivery, Instagram integrations, commission, payments, refunds and payouts remain out of this MVP route composition.
 
 ## Runtime boundary
@@ -35,8 +35,8 @@ No provider discovery, production secret provisioning, live database migration, 
 
 ## Verification
 
-- Route-composition tests assert the complete approved endpoint set and ensure the deferred Follow-up routes are absent.
-- The tenant authorization unit test asserts that the deferred Follow-up permission is denied for every role.
+- Route-composition tests assert the complete approved endpoint set, including Follow-up list/create/update routes.
+- The tenant authorization unit test asserts that Follow-up permission is granted only to owner, admin and editor.
 - CI and browser E2E results must be read against the final exact branch SHA before this work is treated as verified. A green run on an earlier SHA is not evidence for a later commit.
 
 ## Release decision
