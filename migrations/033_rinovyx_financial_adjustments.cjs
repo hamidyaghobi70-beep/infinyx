@@ -77,6 +77,57 @@ exports.up = pgm => {
       USING (tenant_id = current_setting('app.tenant_id', true))
       WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 
+    CREATE FUNCTION guard_rinovyx_commission_adjustment_transition()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'RINOVYX commission adjustments are immutable';
+      END IF;
+      IF OLD.tenant_id IS DISTINCT FROM NEW.tenant_id
+        OR OLD.dispute_id IS DISTINCT FROM NEW.dispute_id
+        OR OLD.assessment_id IS DISTINCT FROM NEW.assessment_id
+        OR OLD.amount_minor_units IS DISTINCT FROM NEW.amount_minor_units
+        OR OLD.currency_code IS DISTINCT FROM NEW.currency_code
+        OR OLD.reason IS DISTINCT FROM NEW.reason
+        OR OLD.idempotency_key IS DISTINCT FROM NEW.idempotency_key
+        OR OLD.proposed_by_user_id IS DISTINCT FROM NEW.proposed_by_user_id
+        OR OLD.proposed_at IS DISTINCT FROM NEW.proposed_at THEN
+        RAISE EXCEPTION 'RINOVYX commission adjustment terms are immutable';
+      END IF;
+      IF OLD.state = 'proposed' AND NEW.state = 'approved' THEN
+        IF NEW.approved_by_user_id = OLD.proposed_by_user_id
+          OR NEW.posted_by_user_id IS NOT NULL OR NEW.posted_at IS NOT NULL THEN
+          RAISE EXCEPTION 'Invalid RINOVYX commission adjustment approval';
+        END IF;
+        RETURN NEW;
+      END IF;
+      IF OLD.state = 'approved' AND NEW.state = 'posted' THEN
+        IF OLD.approved_by_user_id IS DISTINCT FROM NEW.approved_by_user_id
+          OR OLD.approved_at IS DISTINCT FROM NEW.approved_at
+          OR OLD.approval_reason IS DISTINCT FROM NEW.approval_reason
+          OR NEW.posted_by_user_id IS NULL OR NEW.posted_at IS NULL
+          OR NEW.posted_by_user_id = OLD.proposed_by_user_id THEN
+          RAISE EXCEPTION 'Invalid RINOVYX commission adjustment posting';
+        END IF;
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'Invalid RINOVYX commission adjustment state transition';
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_commission_adjustment_transition_guard
+      BEFORE UPDATE OR DELETE ON rinovyx_commission_adjustments
+      FOR EACH ROW EXECUTE FUNCTION guard_rinovyx_commission_adjustment_transition();
+
+    CREATE FUNCTION reject_rinovyx_adjustment_allocation_mutation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX settlement adjustment allocations are immutable';
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_adjustment_allocation_immutable
+      BEFORE UPDATE OR DELETE ON rinovyx_daily_settlement_adjustment_allocations
+      FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_adjustment_allocation_mutation();
+
     CREATE INDEX rinovyx_adjustments_tenant_state_idx
       ON rinovyx_commission_adjustments(tenant_id, state, proposed_at);
     CREATE INDEX rinovyx_adjustment_allocations_adjustment_idx
@@ -96,6 +147,10 @@ exports.down = pgm => {
         (state IN ('approved','rejected') AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL AND review_reason IS NOT NULL)
       );
 
+    DROP TRIGGER IF EXISTS rinovyx_adjustment_allocation_immutable ON rinovyx_daily_settlement_adjustment_allocations;
+    DROP FUNCTION IF EXISTS reject_rinovyx_adjustment_allocation_mutation();
+    DROP TRIGGER IF EXISTS rinovyx_commission_adjustment_transition_guard ON rinovyx_commission_adjustments;
+    DROP FUNCTION IF EXISTS guard_rinovyx_commission_adjustment_transition();
     DROP INDEX IF EXISTS rinovyx_adjustment_allocations_adjustment_idx;
     DROP INDEX IF EXISTS rinovyx_adjustments_tenant_state_idx;
     DROP TABLE IF EXISTS rinovyx_daily_settlement_adjustment_allocations;
