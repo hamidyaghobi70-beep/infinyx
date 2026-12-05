@@ -4,6 +4,10 @@ import { createServer, type Server } from "node:http";
 import express from "express";
 import { Pool } from "pg";
 import { createSecurityBffMiddleware } from "../../src/web/security-bff.js";
+import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
+import { PostgresWebSessionStore } from "../../src/web/session-store.js";
+import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
+import { decryptSessionTokenBundle, encryptSessionTokenBundle, hashOpaqueSecret } from "../../src/web/session-crypto.js";
 import * as oidc from "openid-client";
 import { discoverOidcClient, type OidcBffConfiguration } from "../../src/web/oidc-bff.js";
 
@@ -176,8 +180,10 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       await pool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
       await pool.query("INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)", [userId, configuration.issuer, subject]);
 
+      const sessionEncryptionKey = randomBytes(32);
+      const transactionEncryptionKey = randomBytes(32);
       const middleware = await createSecurityBffMiddleware({
-        pool, configuration, sessionEncryptionKey: randomBytes(32), transactionEncryptionKey: randomBytes(32)
+        pool, configuration, sessionEncryptionKey, transactionEncryptionKey
       });
       const app = express();
       app.use(middleware);
@@ -213,6 +219,37 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const persisted = await pool.query("SELECT user_id::text AS user_id, issuer, subject, revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
       expect(persisted.rows).toHaveLength(1);
       expect(persisted.rows[0]).toMatchObject({ user_id: userId, issuer: configuration.issuer, subject, revoked_at: null });
+
+      // Force the stored access token into the refresh window, then exercise the
+      // real Keycloak refresh endpoint through INFINYX's durable reservation.
+      const sessionId = sessionCookie!.slice(sessionCookie!.indexOf("=") + 1);
+      const stored = await pool.query<{ encrypted_token_bundle: Buffer }>(
+        "SELECT encrypted_token_bundle FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(sessionId)]
+      );
+      const originalBundle = decryptSessionTokenBundle(stored.rows[0]!.encrypted_token_bundle, sessionEncryptionKey);
+      await pool.query(
+        "UPDATE web_sessions SET encrypted_token_bundle = $2 WHERE session_id_hash = $1",
+        [hashOpaqueSecret(sessionId), encryptSessionTokenBundle({
+          ...originalBundle, accessTokenExpiresAt: Date.now() - 1
+        }, sessionEncryptionKey)]
+      );
+      const refreshedAccessToken = await getSessionAccessToken(sessionId, {
+        configuration,
+        client: await discoverOidcClient(configuration),
+        database: pool,
+        sessions: new PostgresWebSessionStore(pool, sessionEncryptionKey),
+        loginTransactions: new PostgresOidcLoginTransactionStore(pool, transactionEncryptionKey)
+      });
+      expect(typeof refreshedAccessToken).toBe("string");
+      expect(refreshedAccessToken).not.toBe(originalBundle.accessToken);
+      const refreshedRow = await pool.query<{ encrypted_token_bundle: Buffer; refresh_attempt_id: string | null }>(
+        "SELECT encrypted_token_bundle, refresh_attempt_id FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(sessionId)]
+      );
+      expect(refreshedRow.rows[0]?.refresh_attempt_id).toBeNull();
+      expect(decryptSessionTokenBundle(refreshedRow.rows[0]!.encrypted_token_bundle, sessionEncryptionKey).accessToken)
+        .toBe(refreshedAccessToken);
 
       const logout = await fetch(`${base}/auth/logout`, {
         method: "POST",
