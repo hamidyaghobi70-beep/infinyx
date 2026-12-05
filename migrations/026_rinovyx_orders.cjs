@@ -2,6 +2,8 @@ exports.shorthands = undefined;
 
 exports.up = (pgm) => {
   pgm.sql(`
+    ALTER TABLE products ADD CONSTRAINT products_tenant_product_unique UNIQUE (tenant_id, product_id);
+
     CREATE TABLE orders (
       order_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
@@ -93,10 +95,10 @@ exports.up = (pgm) => {
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
       IF OLD.status <> 'draft' AND
-         (NEW.status, NEW.customer_id, NEW.currency_code, NEW.currency_minor_unit_exponent,
+         (NEW.customer_id, NEW.currency_code, NEW.currency_minor_unit_exponent,
           NEW.subtotal_minor_units, NEW.total_minor_units, NEW.notes)
          IS DISTINCT FROM
-         (OLD.status, OLD.customer_id, OLD.currency_code, OLD.currency_minor_unit_exponent,
+         (OLD.customer_id, OLD.currency_code, OLD.currency_minor_unit_exponent,
           OLD.subtotal_minor_units, OLD.total_minor_units, OLD.notes) THEN
         RAISE EXCEPTION 'Confirmed Order is immutable except lifecycle transition';
       END IF;
@@ -152,6 +154,7 @@ exports.down = (pgm) => {
   pgm.sql(`
     DROP TABLE order_items;
     DROP TABLE orders;
+    ALTER TABLE products DROP CONSTRAINT products_tenant_product_unique;
     DROP TRIGGER tenants_currency_immutable_after_orders ON tenants;
     DROP FUNCTION prevent_store_currency_change_after_orders();
     DROP FUNCTION enforce_order_lifecycle();
