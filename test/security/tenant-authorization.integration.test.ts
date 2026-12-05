@@ -15,11 +15,12 @@ import { runAuthorizedTenantOperation } from "../../src/security/authorized-tena
 const tenantId = "tenant-policy-test";
 const correlationId = "20000000-0000-4000-8000-000000000001";
 
-function membershipPool(role: string | null): TenantSqlPool {
+function membershipPool(role: string | null, statements: string[] = []): TenantSqlPool {
   const client: TenantSqlClient = {
     async query<Row = Record<string, unknown>>(
       sql: string
     ): Promise<SqlQueryResult<Row>> {
+      statements.push(sql);
       if (sql.includes("FROM tenant_memberships") && role !== null) {
         return {
           rows: [{
@@ -94,8 +95,9 @@ describe("tenant permission guard", () => {
     const append = vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => undefined);
     const sink = { append } as unknown as SecurityAuditSink;
     const execute = vi.fn(async () => "must-not-run");
+    const statements: string[] = [];
     await expect(runAuthorizedTenantOperation({
-      pool: membershipPool("manager"),
+      pool: membershipPool("manager", statements),
       principal: identity,
       tenantId,
       resourceTenantId: tenantId,
@@ -105,6 +107,7 @@ describe("tenant permission guard", () => {
     })).rejects.toThrow("Tenant authorization failed.");
     expect(execute).not.toHaveBeenCalled();
     expect(append).toHaveBeenCalledOnce();
+    expect(statements.at(-1)).toBe("COMMIT");
     expect(append.mock.calls[0]?.[0]).toMatchObject({
       type: "authorization.denied",
       outcome: "denied",
