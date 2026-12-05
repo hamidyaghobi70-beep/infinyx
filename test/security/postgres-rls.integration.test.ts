@@ -79,15 +79,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     targetMembershipId = targetMembership.rows[0]!.membership_id;
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'viewer')`,
-      [tenantB, userId]
+       VALUES ($1, $2::text, $3::uuid, 'viewer')`,
+      [tenantB, userId, userId]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships
          (tenant_id, user_id, internal_user_id, role, generation, status)
-       VALUES ($1, $2::text, $2::uuid, 'viewer', 1, 'suspended'),
-              ($1, $2::text, $2::uuid, 'viewer', 2, 'removed')`,
-      [tenantB, targetUserId]
+       VALUES ($1, $2::text, $3::uuid, 'viewer', 1, 'suspended'),
+              ($1, $2::text, $3::uuid, 'viewer', 2, 'removed')`,
+      [tenantB, targetUserId, targetUserId]
     );
     // Immutable governance history intentionally keeps these random tenant
     // fixtures in the disposable integration database after the test run.
