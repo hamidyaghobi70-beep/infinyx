@@ -676,10 +676,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const followUpCreated = await request(followUpApp)
       .post("/store/follow-ups").query({ tenantId: tenantA })
       .send({ customerId, title: "Follow up about the catalogue", dueAt, notes: "Customer asked for details" });
-    expect(followUpCreated.status).toBe(404);
+    expect(followUpCreated.status).toBe(201);
+    expect(followUpCreated.body.followUpId).toMatch(/^[0-9a-f-]{36}$/iu);
     const followUps = await request(followUpApp).get("/store/follow-ups")
       .query({ tenantId: tenantA, status: "open", customerId });
-    expect(followUps.status).toBe(404);
+    expect(followUps.status).toBe(200);
+    expect(followUps.body.followUps).toEqual([
+      expect.objectContaining({ customerId, title: "Follow up about the catalogue", status: "open" })
+    ]);
     const crossTenantFollowUps = await request(followUpApp).get("/store/follow-ups")
       .query({ tenantId: tenantB });
     expect(crossTenantFollowUps.status).toBe(404);
@@ -689,7 +693,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         WHERE tenant_id = $1 AND resource_type = 'customer_follow_up'`,
       [tenantA]
     );
-    expect(Number(followUpAudit.rows[0]?.count ?? "0")).toBe(0);
+    expect(Number(followUpAudit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(1);
 
     const audit = await adminPool.query<{ count: string; contains_contact: boolean }>(
       `SELECT count(*)::text AS count,
