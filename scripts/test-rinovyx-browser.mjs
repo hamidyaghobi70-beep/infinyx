@@ -320,7 +320,7 @@ try {
     await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
-    await page.getByText("تکمیل‌شده").waitFor();
+    await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
     assert.equal(apiState.orders[0].status, "fulfilled");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
     assert.equal(apiState.orders[1].status, "cancelled");
@@ -364,14 +364,14 @@ try {
     ];
     await page.goto(origin);
     await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
-    await page.getByText("محصول آزمایشی").waitFor();
+    await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
-    await page.getByText("سرنخ آزمایشی").waitFor();
+    await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
     await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
     await page.getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
