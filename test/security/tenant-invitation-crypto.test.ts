@@ -30,7 +30,7 @@ describe("tenant invitation cryptographic primitives", () => {
     expect(() => normalizeInvitationIdentity("email", "a..b@example.com")).toThrow();
   });
 
-  it("creates opaque 256-bit tokens and stores only a 32-byte digest", () => {
+  it("creates opaque 256-bit tokens and exposes a 32-byte digest for persistence", () => {
     const invitation = createVersionedInvitationToken();
     expect(invitation.token).toMatch(/^[A-Za-z0-9_-]{43}$/u);
     expect(invitation.tokenHash).toHaveLength(32);
@@ -68,6 +68,11 @@ describe("tenant invitation cryptographic primitives", () => {
     )).toThrow(TenantInvitationCryptoError);
     expect(() => decryptInvitationOutboxPayload(
       envelope, "tenant-a", "4b12f1df-5232-4e3a-9b5b-1a2b3c4d5e6f", keyring
+    )).toThrow(TenantInvitationCryptoError);
+    const tampered = { ...envelope, ciphertext: Buffer.from(envelope.ciphertext) };
+    tampered.ciphertext[0] ^= 1;
+    expect(() => decryptInvitationOutboxPayload(
+      tampered, "tenant-a", invitationId, keyring
     )).toThrow(TenantInvitationCryptoError);
   });
 
