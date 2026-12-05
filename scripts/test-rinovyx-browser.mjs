@@ -312,7 +312,7 @@ try {
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.getByText("پیگیری لغو").waitFor();
     assert.equal(apiState.followUps[0].status, "completed");
-    await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).click();
+    await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).first().click();
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
