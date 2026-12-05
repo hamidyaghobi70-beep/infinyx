@@ -66,6 +66,8 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
   const auditSink = new PostgresSecurityAuditSink(pool);
 
   router.get("/store/dashboard", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
