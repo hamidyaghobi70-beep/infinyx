@@ -115,7 +115,7 @@ describe("PostgreSQL web-session authentication middleware", () => {
     const app = makeApp(sessions);
     const cookie = createSessionCookie(createOpaqueSessionId(), { secure: true }).split(";")[0]!;
 
-    const response = await request(app).get("/protected").set("Cookie", cookie).expect(401);
+    const response = await request(app).get("/protected").set("Cookie", cookie).expect(503);
     expect(response.body).toEqual({ error: "authentication_unavailable" });
     expect(JSON.stringify(response.body)).not.toContain("private database detail");
   });
@@ -134,6 +134,6 @@ describe("PostgreSQL web-session authentication middleware", () => {
     const app = makeApp(sessions);
     const cookie = createSessionCookie(createOpaqueSessionId(), { secure: true }).split(";")[0]!;
 
-    await request(app).get("/protected").set("Cookie", cookie).expect(503);
+    await request(app).get("/protected").set("Cookie", cookie).expect(401);
   });
 });
