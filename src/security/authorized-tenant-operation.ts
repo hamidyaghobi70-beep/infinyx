@@ -1,4 +1,5 @@
 import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { recordSecurityAuditEvent } from "./security-audit.js";
 import {
   TenantAuthorizationError,
   withTenantTransaction,
@@ -49,6 +50,19 @@ export async function runAuthorizedTenantOperation<Result>(
         allowed: true as const,
         value: await input.execute(transaction)
       };
+    },
+    async () => {
+      // Membership bootstrap denial has no trusted tenant context. Record a
+      // global event only after the tenant-scoped transaction has rolled back;
+      // never persist the untrusted tenant selector as an audit tenant ID.
+      await recordSecurityAuditEvent(input.audit.sink, {
+        type: "tenant.access.denied",
+        outcome: "denied",
+        correlationId: input.audit.correlationId,
+        actorUserId: input.principal.userId,
+        resourceType: "tenant.membership",
+        reasonCode: "inactive_membership"
+      });
     }
   );
 
