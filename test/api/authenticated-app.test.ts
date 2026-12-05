@@ -9,6 +9,7 @@ const base = {
   oidc: {} as OidcBffConfiguration,
   sessionEncryptionKey: Buffer.alloc(32),
   transactionEncryptionKey: Buffer.alloc(32),
+  rateLimitHashKey: Buffer.alloc(32, 17),
   apiAudience: "infinyx-api",
   router: express.Router()
 };
