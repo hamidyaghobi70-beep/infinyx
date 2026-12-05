@@ -68,6 +68,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["rinovyx-service:" + tenantId]);
         const active = await tx.query<{ suspension_id: string; minimum_until: Date | string }>(
           `SELECT suspension_id::text AS suspension_id, minimum_until
              FROM rinovyx_merchant_service_suspensions
@@ -148,6 +149,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["rinovyx-service:" + tenantId]);
         const rows = await tx.query<{
           suspension_id: string; minimum_until: Date | string;
         }>(
