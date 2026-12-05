@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 
 describe("RINOVYX authenticated API router", () => {
-  it("composes every manual MVP endpoint under the protected /api mount", () => {
+  it("composes the approved manual MVP endpoints under the protected /api mount", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const router = createRinovyxAuthenticatedApiRouter(pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
@@ -29,9 +29,6 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/customers/:customerId", methods: ["patch"] },
       { path: "/store/customers/:customerId/convert", methods: ["post"] },
       { path: "/store/customers/:customerId/archive", methods: ["patch"] },
-      { path: "/store/follow-ups", methods: ["get"] },
-      { path: "/store/follow-ups", methods: ["post"] },
-      { path: "/store/follow-ups/:followUpId", methods: ["patch"] },
       { path: "/store/orders/:orderId", methods: ["get"] },
       { path: "/store/orders", methods: ["get"] },
       { path: "/store/orders", methods: ["post"] },
