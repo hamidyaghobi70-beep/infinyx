@@ -60,10 +60,14 @@ Store profile and timezone policy are decided. The MVP profile uses the existing
 
 ### Phase 4 — Orders and order items
 
-- Add manual Orders and immutable line-item snapshots.
-- Enforce same-Store references to Products and optional Lead/Customer.
-- Use exact decimal-string API amounts and integer minor-unit persistence with the Store currency and exponent; reject excess input precision. No rounding is authorized. Any future calculation requiring rounding needs a separately approved policy.
-- An Order is not a payment; do not add payment, refund, commission or payout behavior.
+- Add manual Orders and immutable line-item snapshots, with optional same-Store Customer/Lead association.
+- MVP quantities are positive whole numbers only. Fractional/measured quantities are deferred.
+- Snapshot Product identity/display data, unit price in integer minor units, Store currency and ISO 4217 minor-unit exponent when the draft line is created.
+- Compute line totals by exact integer multiplication and Order totals by exact integer summation. Enforce the 15-integer-digit amount ceiling and signed 64-bit bounds; reject invalid inputs and overflow. Never round, clamp or truncate.
+- No line-price override, discount, tax, shipping, fee, tip, currency conversion or other total adjustment. MVP total equals subtotal and the sum of line totals.
+- Draft items are editable. Confirmation freezes the commercial snapshot and totals. Draft may transition to confirmed or cancelled; confirmed may transition to fulfilled or cancelled; fulfilled and cancelled are terminal. Cancellation preserves history.
+- An Order is not a payment; do not add payment collection, refund, commission, payout or settlement behavior.
+- Reports use the phrase recorded Order totals, never collected payments, revenue or profit.
 
 ### Phase 5 — Basic reporting
 
@@ -115,6 +119,22 @@ Before any future migration:
 
 ## 7. Next gate
 
-Phase 0 documentation is complete and available for review. Product currency/precision and maximum amount are decided: 15 integer digits, plus only the currency's permitted minor-unit fractional digits. Remaining Founder decisions listed in the Phase 0 specification are still open. After those decisions, a separate explicit implementation authorization is required before creating Store-profile/Product migrations, repositories or routes.
+The Phase 0 specification records the completed Store, Product and delegated MVP Order design contracts. Product currency/precision and maximum amount are decided: 15 integer digits, plus only the currency's permitted minor-unit fractional digits. The MVP Order design baseline is positive integer quantities, immutable price/currency snapshots, exact integer totals, no discounts/taxes/shipping/fees/price overrides/payment logic, and a constrained draft/confirmed/fulfilled/cancelled lifecycle. Follow-up permissions and AI-draft provider/permission/privacy/budget remain gated, as do infrastructure, key custody, retention and external integrations.
+
+The Founder has authorized design/documentation work, not schema/API implementation or runtime activation. A separate explicit implementation authorization is required before creating migrations, repositories, routes, UI or enabling any capability. Any expansion to fractional quantities, discounts, taxes, shipping, fees, price overrides, payments, refunds, commissions, payouts or rounding requires separate design and approval.
 
 PR #143 remains Draft/Open/Unmerged. PR #17 and PR #142 remain untouched and unmerged. No merge, release, deployment or customer-data use is authorized.
+
+
+## Delegated MVP Order design baseline
+
+The Phase 0 contract now defines the initial Order calculation and lifecycle consistently:
+
+- Positive integer quantities only; no fractional/measured units in the first MVP.
+- Product identity, unit price, currency and minor-unit exponent are snapshotted when a draft line is created.
+- Exact integer multiplication and summation; reject values above the existing supported amount ceiling or signed 64-bit bounds. No rounding or clamping.
+- No discount, tax, shipping, fees, tips, negotiated price overrides, currency conversion or payment behavior. Total equals subtotal.
+- Draft line items remain editable until confirmation. Confirmation freezes commercial data. Draft can be confirmed/cancelled; confirmed can be fulfilled/cancelled; fulfilled/cancelled are terminal.
+- Cancellation preserves the historical Order. Reports show recorded Order totals, not collected revenue or profit.
+
+These are design defaults authorized for documentation by the Founder. They do not constitute implementation approval, accounting policy approval, or runtime activation.
