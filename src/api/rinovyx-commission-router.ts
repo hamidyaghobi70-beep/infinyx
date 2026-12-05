@@ -154,10 +154,22 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         if (eligible > MAX_BIGINT || commission > MAX_BIGINT) {
           return { kind: "amount_out_of_range" as const };
         }
-        const assessmentId = randomUUID();
         const settlementDate = getRinovyxSettlementDate(
           order.fulfilled_at instanceof Date ? order.fulfilled_at : new Date(order.fulfilled_at)
         );
+        // Serialize assessment against daily close so a late assessment cannot
+        // silently appear after a statement has already been finalized.
+        const settlementLockKey = `rinovyx-settlement:${tenantId}:${settlementDate}`;
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [settlementLockKey]);
+        const closedStatement = await tx.query<{ state: string }>(
+          `SELECT state FROM rinovyx_daily_settlement_statements
+            WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = $3
+            FOR UPDATE`, [tenantId, settlementDate, order.currency_code]
+        );
+        if (closedStatement[0] && closedStatement[0].state !== "open") {
+          return { kind: "settlement_closed" as const };
+        }
+        const assessmentId = randomUUID();
         const inserted = await tx.query<AssessmentRow>(
           `INSERT INTO rinovyx_commission_assessments
              (assessment_id, tenant_id, order_id, campaign_id, currency_code,
@@ -204,6 +216,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
+      if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
       if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
       response.status(result.kind === "created" ? 201 : 200).json({
         assessment: result.assessment,
@@ -232,6 +245,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        const settlementLockKey = `rinovyx-settlement:${tenantId}:${settlementDate}`;
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [settlementLockKey]);
         const groups = await tx.query<StatementGroup>(
           `SELECT currency_code, currency_minor_unit_exponent,
                   SUM(commission_minor_units)::text AS gross_minor_units
