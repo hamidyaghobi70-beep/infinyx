@@ -1199,16 +1199,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const submitterId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [submitterId]);
     await adminPool.query(
-      \`INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'manager')\`,
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'manager')`,
       [tenantA, submitterId]
     );
 
     const campaignId = randomUUID();
     await adminPool.query(
-      \`INSERT INTO marketing_campaigns
+      `INSERT INTO marketing_campaigns
          (campaign_id, tenant_id, name, objective, channel, status, source_code)
-       VALUES ($1::uuid, $2, 'Dispute integration fixture', 'RLS dispute test', 'other', 'draft', $3)\`,
+       VALUES ($1::uuid, $2, 'Dispute integration fixture', 'RLS dispute test', 'other', 'draft', $3)`,
       [campaignId, tenantA, "DSP" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
     );
 
@@ -1216,18 +1216,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     for (const assessmentId of assessmentIds) {
       const orderId = randomUUID();
       await adminPool.query(
-        \`INSERT INTO orders
+        `INSERT INTO orders
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
-         VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)\`,
+         VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
         [orderId, tenantA, campaignId]
       );
       await adminPool.query(
-        \`INSERT INTO rinovyx_commission_assessments
+        `INSERT INTO rinovyx_commission_assessments
            (assessment_id, tenant_id, order_id, campaign_id, currency_code,
             currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
             commission_minor_units, settlement_date, state)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 0, 500, 0, '2026-12-01', 'payable')\`,
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 0, 500, 0, '2026-12-01', 'payable')`,
         [assessmentId, tenantA, orderId, campaignId]
       );
     }
@@ -1254,44 +1254,46 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
     const approvedSubmission = await request(app)
-      .post(\`/api/commission/assessments/\${assessmentIds[0]}/disputes\`)
+      .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
       .query({ tenantId: tenantA })
       .send({ reasonCode: "order_refunded", description: "The customer returned the order and the seller issued a refund." });
     expect(approvedSubmission.status).toBe(201);
     const approvedId = approvedSubmission.body.disputeId as string;
 
-    const selfReview = await request(app)
-      .post(\`/api/commission/disputes/\${approvedId}/review\`)
+    const managerReview = await request(app)
+      .post(`/api/commission/disputes/${approvedId}/review`)
       .query({ tenantId: tenantA })
       .send({ decision: "approve", reason: "Attempted review by the submitting manager." });
-    expect(selfReview.status).toBe(404);
+    expect(managerReview.status).toBe(404);
 
     currentPrincipal = owner;
     const approved = await request(app)
-      .post(\`/api/commission/disputes/\${approvedId}/review\`)
+      .post(`/api/commission/disputes/${approvedId}/review`)
       .query({ tenantId: tenantA })
       .send({ decision: "approve", reason: "Refund evidence accepted; financial posting is a separate action." });
     expect(approved.status).toBe(200);
     expect(approved.body).toMatchObject({ state: "approved", financialAdjustmentPosted: false });
 
+    currentPrincipal = submitter;
     const rejectedSubmission = await request(app)
-      .post(\`/api/commission/assessments/\${assessmentIds[1]}/disputes\`)
+      .post(`/api/commission/assessments/${assessmentIds[1]}/disputes`)
       .query({ tenantId: tenantA })
       .send({ reasonCode: "incorrect_amount", description: "The assessed commission amount does not match the agreed order basis." });
     expect(rejectedSubmission.status).toBe(201);
     const rejectedId = rejectedSubmission.body.disputeId as string;
+    currentPrincipal = owner;
     const rejected = await request(app)
-      .post(\`/api/commission/disputes/\${rejectedId}/review\`)
+      .post(`/api/commission/disputes/${rejectedId}/review`)
       .query({ tenantId: tenantA })
       .send({ decision: "reject", reason: "The submitted evidence does not support a commission correction." });
     expect(rejected.status).toBe(200);
     expect(rejected.body.state).toBe("rejected");
 
     const states = await adminPool.query(
-      \`SELECT assessment_id::text AS assessment_id, state
+      `SELECT assessment_id::text AS assessment_id, state
          FROM rinovyx_commission_assessments
         WHERE tenant_id = $1 AND assessment_id = ANY($2::uuid[])
-        ORDER BY assessment_id\`,
+        ORDER BY assessment_id`,
       [tenantA, assessmentIds]
     );
     const byId = new Map(states.rows.map(row => [row.assessment_id, row.state]));
@@ -1299,8 +1301,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(byId.get(assessmentIds[1])).toBe("payable");
 
     const financialEntries = await adminPool.query(
-      \`SELECT count(*)::int AS count FROM rinovyx_financial_ledger
-        WHERE tenant_id = $1 AND reference_id = ANY($2::uuid[])\`,
+      `SELECT count(*)::int AS count FROM rinovyx_financial_ledger
+        WHERE tenant_id = $1 AND reference_id = ANY($2::uuid[])`,
       [tenantA, assessmentIds]
     );
     expect(financialEntries.rows[0]!.count).toBe(0);
