@@ -179,7 +179,7 @@
     clearDashboard();
     setState("در حال بارگذاری داشبورد", "دریافت اطلاعات فروشگاه", "داده‌ها با مجوز گزارش‌خوانی و در محدوده فروشگاه انتخاب‌شده دریافت می‌شوند.");
     try {
-      const response = await fetch("/api/store/dashboard?tenantId=" + encodeURIComponent(tenantId), {
+      const response = await fetch("/api/workspaces/" + encodeURIComponent(tenantId) + "/dashboard", {
         method: "GET", credentials: "same-origin", cache: "no-store",
         headers: { "Accept": "application/json" }
       });
