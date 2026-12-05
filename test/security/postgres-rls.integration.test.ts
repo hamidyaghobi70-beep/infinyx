@@ -465,9 +465,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await withTenantTransaction(pool, principal, tenantA, async (transaction) => {
       await transaction.query("INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units) VALUES ($1::uuid, $2, $3, $4, $5)", [productId, tenantA, "Handmade item", "ABC-12", 1250]);
       const own = await transaction.query<{ product_id: string }>("SELECT product_id::text AS product_id FROM products");
-      expect(own.rows).toEqual([{ product_id: productId }]);
+      expect(own).toEqual([{ product_id: productId }]);
       const other = await transaction.query<{ product_id: string }>("SELECT product_id::text AS product_id FROM products WHERE tenant_id = $1", [tenantB]);
-      expect(other.rows).toEqual([]);
+      expect(other).toEqual([]);
     });
     await expect(withTenantTransaction(pool, principal, tenantA, transaction => transaction.query("INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units) VALUES ($1::uuid, $2, $3, $4, $5)", [randomUUID(), tenantA, "Duplicate SKU", "abc-12", 500]))).rejects.toThrow("Tenant persistence operation failed.");
     await expect(withTenantTransaction(pool, principal, tenantA, transaction => transaction.query("INSERT INTO products (product_id, tenant_id, name, price_minor_units) VALUES ($1::uuid, $2, $3, $4)", [randomUUID(), tenantB, "Cross tenant attempt", 500]))).rejects.toThrow();
