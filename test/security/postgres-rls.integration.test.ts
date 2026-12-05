@@ -79,15 +79,25 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     targetMembershipId = targetMembership.rows[0]!.membership_id;
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2, $2::uuid, 'viewer')`,
+       VALUES ($1, $2::text, $2::uuid, 'viewer')`,
       [tenantB, userId]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships
          (tenant_id, user_id, internal_user_id, role, generation, status)
-       VALUES ($1, $2, $2::uuid, 'viewer', 1, 'suspended'),
-              ($1, $2, $2::uuid, 'viewer', 2, 'removed')`,
+       VALUES ($1, $2::text, $2::uuid, 'viewer', 1, 'suspended'),
+              ($1, $2::text, $2::uuid, 'viewer', 2, 'removed')`,
       [tenantB, targetUserId]
+    );
+    // Immutable governance history intentionally keeps these random tenant
+    // fixtures in the disposable integration database after the test run.
+    await adminPool.query(
+      `INSERT INTO tenant_membership_audit_events
+         (tenant_id, actor_user_id, target_user_id, target_membership_id,
+          requested_status, previous_status, outcome, reason_code, correlation_id)
+       VALUES ($1, $2::text, $3::text, $4::uuid,
+               'suspended', 'active', 'denied', 'workspace_directory_fixture', $5::uuid)`,
+      [tenantA, adminUserId, targetUserId, targetMembershipId, randomUUID()]
     );
     const tenantBEvent = createSecurityAuditEvent({
       type: "authorization.denied",
