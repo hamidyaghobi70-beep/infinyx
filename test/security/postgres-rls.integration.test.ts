@@ -921,7 +921,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         dueAt,
         notes: "E2E_PRIVATE_FOLLOWUP_NOTE"
       });
-    expect(followUp.status).toBe(404);
+    expect(followUp.status).toBe(201);
+    expect(followUp.body.followUpId).toMatch(/^[0-9a-f-]{36}$/iu);
 
     const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
       .send({
@@ -940,7 +941,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(after.status).toBe(200);
     expect(after.body.products.activeProducts).toBe(beforeProducts + 1);
     expect(after.body.customers.activeCustomers).toBe(beforeCustomers + 1);
-    expect(after.body.followUps.open).toBe(beforeFollowUps);
+    expect(after.body.followUps.open).toBe(beforeFollowUps + 1);
+    expect(after.body.followUps.upcoming).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: "E2E customer follow-up" })
+    ]));
     expect(after.body.orders.confirmed).toBeGreaterThanOrEqual(1);
     expect(after.body.recentOrders).toEqual(expect.arrayContaining([
       expect.objectContaining({ orderId, status: "confirmed", total: "39.90", currencyCode: "USD" })
