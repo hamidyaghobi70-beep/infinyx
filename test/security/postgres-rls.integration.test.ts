@@ -1245,8 +1245,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       userId: adminUserId
     });
     const app = express();
+    let currentPrincipal = submitter;
     app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = submitter;
+      response.locals.authenticatedPrincipal = currentPrincipal;
       next();
     });
     app.use(express.json());
@@ -1265,10 +1266,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .send({ decision: "approve", reason: "Attempted review by the submitting manager." });
     expect(selfReview.status).toBe(404);
 
-    app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = owner;
-      next();
-    });
+    currentPrincipal = owner;
     const approved = await request(app)
       .post(\`/api/commission/disputes/\${approvedId}/review\`)
       .query({ tenantId: tenantA })
