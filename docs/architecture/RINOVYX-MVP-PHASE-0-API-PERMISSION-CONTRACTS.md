@@ -227,7 +227,9 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - Decision: **SKU is optional** for a Product in the initial RINOVYX MVP; a seller may create a Product without entering an SKU.
 - If an SKU is provided, it must be **unique within that Store**; two Products in the same Store cannot share the same SKU.
 - This does not require global uniqueness across different Stores.
-- SKU normalization and case-sensitivity rules must be specified before implementation so that uniqueness is enforced consistently. No migration, API, validation code or runtime behavior is implemented by this documentation decision.
+- SKU comparison policy: trim leading and trailing whitespace before checking uniqueness, and compare case-insensitively. Therefore, values such as `ABC-12` and `abc-12` are treated as the same SKU within one Store.
+- SKU remains optional, and uniqueness is enforced within the Store only after the agreed trimming and case-insensitive comparison. This decision does not prescribe a global uniqueness constraint or a particular display-casing/storage representation.
+- No migration, API, validation code or runtime behavior is implemented by this documentation decision.
 
 
 ## Founder decision record — Product deletion and archival policy
