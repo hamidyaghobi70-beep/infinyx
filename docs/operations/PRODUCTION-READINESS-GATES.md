@@ -1,0 +1,89 @@
+# INFINYX Production Readiness Gates
+
+**Status: NOT PRODUCTION-READY — PRIVATE VALIDATION ONLY**
+
+This document is an evidence-based release gate, not a declaration that production has been approved. A green CI run proves only the checks actually executed against the tested commit and test environment.
+
+## Current deployment boundary
+
+The current Core/API process serves the dashboard and liveness endpoint. It does not mount the OIDC BFF, establish an authenticated principal for API requests, or enforce tenant authorization on business routes. The OIDC BFF assembly is a separate, unlistened server factory. No production identity provider, database, secret store, DNS, TLS ingress, deployment target, backup service, or monitoring account is configured here.
+
+Until authenticated route integration is complete and independently reviewed:
+
+- The Core/API process must bind only to loopback in `NODE_ENV=production`.
+- Do not expose it directly or through a public reverse proxy.
+- Do not run real customer data or sensitive workloads.
+- Do not treat `/health` as readiness, authentication, or security evidence.
+- Do not activate the BFF with placeholder credentials or unreviewed provider configuration.
+
+The application configuration now rejects non-loopback production `HOST` values. This is a containment guard, not a deployment mechanism.
+
+## Release-blocking gates
+
+| Gate | Required evidence | Current status |
+|---|---|---|
+| Identity provider | Approved OIDC issuer/client, redirect registration, signing-key rotation and outage behavior tested against a controlled provider | BLOCKED |
+| BFF integration | BFF lifecycle joined safely to Core/API startup/shutdown; one public ingress; bounded request/header/body/time limits; rate limiting and abuse controls | BLOCKED |
+| Authenticated API | Every non-public route requires a verified principal; no identity or tenant headers are trusted; session revocation and CSRF verified end-to-end | BLOCKED |
+| Authorization | Each real domain operation uses the audited authorization boundary and resource-level policy; owner/admin/manager/editor/viewer tests cover allow and deny | BLOCKED |
+| Tenant data | Real domain schema, tenant composite constraints, forced RLS, least-privilege runtime role, migration/rollback rehearsal and cross-tenant PostgreSQL tests | PARTIAL |
+| Key management | External secret manager, distinct versioned keys, rotation/re-encryption and emergency revocation drill; no static keys in environment files or CI logs | BLOCKED |
+| Database operations | Production TLS CA/hostname validation, separate migration/runtime roles, connection budgets, pool limits, statement timeouts and failover behavior | PARTIAL |
+| Audit | Durable security audit coverage for auth/session/authorization/admin actions; append-only access controls; export/retention/alerting and tamper-response process | PARTIAL |
+| Privacy and retention | Data inventory/classification, lawful basis and privacy notices, retention/deletion schedule, subject-request workflow and data-processing agreements | BLOCKED |
+| Resilience | Encrypted backups, point-in-time recovery where supported, restore test, RPO/RTO, disaster recovery and incident runbooks | BLOCKED |
+| Operations | Structured redacted logs, metrics/traces, alert ownership, on-call, capacity/load testing, dependency patching and vulnerability response | BLOCKED |
+| Supply chain | Pinned actions/dependencies, provenance/SBOM, artifact signing and deployment attestations; protected branch and review rules | PARTIAL |
+| Independent review | External security review and remediation retest of the exact release candidate SHA | BLOCKED |
+| Release approval | Founder approval after evidence review; explicit deployment target and rollback plan | BLOCKED |
+
+## Required staged path
+
+### Stage 1 — private integration
+
+1. Preserve the current Core Engine lifecycle and loopback-only runtime.
+2. Integrate the OIDC BFF into the server lifecycle without creating a second unmanaged listener.
+3. Define a single request trust boundary: proxy handling, canonical origin, forwarded-header policy, request limits, timeouts and rate limits.
+4. Add authenticated request context to the API and make every route explicitly public or protected.
+5. Introduce actual tenant-owned domain services only when their data contracts and repository boundaries exist; do not invent placeholder business endpoints.
+6. Require every tenant operation to use `runAuthorizedTenantOperation` or a reviewed equivalent with the same membership, permission, resource-scope and audit guarantees.
+7. Test with disposable PostgreSQL using the exact runtime-role grants intended for staging.
+
+### Stage 2 — controlled staging
+
+1. Provision an isolated staging account/project and database; never reuse production secrets.
+2. Configure the approved OIDC client, HTTPS ingress, DNS, certificates and external secret manager.
+3. Provision separate migration and application database roles. The application role must not own tables, be superuser, or have `BYPASSRLS`.
+4. Run migrations from a reviewed release artifact; rehearse forward migration, rollback limits and recovery from partial failure.
+5. Exercise login/logout, session expiry/revocation, CSRF, account recovery, identity link/unlink, tenant switching, role changes, audit durability and provider/database outages.
+6. Run load, soak, dependency, DAST and independent penetration tests. Fix and retest all release-blocking findings.
+7. Verify backup restoration and incident response with measured RPO/RTO.
+
+### Stage 3 — production candidate
+
+A production candidate must be an immutable commit SHA with:
+- all required CI jobs green on that exact SHA;
+- reviewed migration and infrastructure changes;
+- signed build provenance and a deployable artifact;
+- complete staging test evidence;
+- no unresolved critical/high security findings;
+- independent security review and remediation retest;
+- approved privacy, retention, support and operational procedures;
+- an explicit rollout, monitoring, rollback and data-recovery plan.
+
+### Stage 4 — production authorization
+
+Production deployment is a separate Founder decision. Passing engineering gates does not itself authorize merge, release, DNS changes, public exposure, customer onboarding or data migration.
+
+## Immediate next engineering work
+
+- Complete BFF/Core lifecycle integration and authenticated API middleware.
+- Add request-level rate limiting and bounded request handling for OIDC endpoints, with a distributed/shared strategy suitable for multiple instances.
+- Add end-to-end OIDC tests using a controlled ephemeral provider, including issuer/audience mismatch, key rotation, replay, callback errors and provider outage.
+- Design and implement actual protected domain routes only after the domain contracts are defined.
+- Add deployment configuration validation for the external secret manager, strict database TLS, runtime role and observability.
+- Create a reproducible staging environment and automated release-candidate evidence bundle.
+
+## Evidence discipline
+
+Record the exact source SHA, CI run IDs, environment versions, migration versions, test role grants and test results. Distinguish unit tests, mocked integration tests, real PostgreSQL tests, staging tests and independent review. Never promote a claim from one evidence class to another.
