@@ -117,3 +117,14 @@ The repository now includes a repeatable, loopback-only harness:
 - Push workflow run 47465381671: completed successfully, 9/9 jobs passed. The Keycloak job log reports 2 tests passed, including the real BFF/PostgreSQL login, session persistence, refresh, and logout lifecycle.
 - The preceding integration-only head 6faa3b00496d08db0e3b92a714c982fb5b363de1 also passed 9/9 in run 47465335367; its BFF lifecycle test covered durable session creation, session lookup, and logout.
 - This remains private integration evidence. It does not cover production key management/rotation, JWKS rollover, multi-instance behavior, authenticated business API routes, production Postgres roles/TLS, distributed rate limiting, staging, or a full independent security review. No production readiness or release approval is implied.
+
+
+## 11. Protected API composition and session-auth boundary — implementation added 2026-12-05
+
+- Added `src/api/authenticated-app.ts` as an explicit, dependency-injected composition factory. It creates the real OIDC BFF middleware, a PostgreSQL-backed session store, CSRF/session authentication middleware, and mounts a supplied Express router behind authentication at `/api`.
+- The factory does not bind a listener, create infrastructure, load credentials, or take ownership of the caller's PostgreSQL pool/server lifecycle. The default `src/server.ts` / default API app remains unchanged and does not activate this factory.
+- The API resource audience is a required independent input (`apiAudience`); it is deliberately not inferred from the OIDC web client ID.
+- The Keycloak interoperability test now builds its application through this factory, then exercises the real login/callback/session/refresh/logout flow and a protected router. It verifies anonymous access is rejected, the internal principal is exposed only after a persisted session is authenticated, mutation requests require exact Origin plus the synchronizer CSRF token, and revoked sessions cannot access protected routes.
+- Added middleware-focused tests for absent/duplicate cookies, CSRF rejection and acceptance, generic database failure responses, and expired sessions. Principal expiry is capped by the earlier of refreshed idle expiry and absolute expiry; issuer and subject claims are validated before trust is established.
+- The latest source changes are awaiting GitHub Actions verification. Do not treat this implementation as tested until the latest exact branch head completes CI successfully.
+- This is an opt-in composition seam, not production activation. Business API routes, production secret management, distributed rate limiting, production database roles/TLS, multi-instance behavior, privacy/retention, operations, staging, and independent security review remain open gates.
