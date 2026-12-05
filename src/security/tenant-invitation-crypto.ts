@@ -179,7 +179,7 @@ export function encryptInvitationOutboxPayload(
   const key = validateKeyring(keyring);
   if (!Buffer.isBuffer(plaintext) || plaintext.length < 1 ||
       plaintext.length > MAX_ENVELOPE_PLAINTEXT_BYTES ||
-      typeof tenantId !== "string" || tenantId.length < 1 || tenantId.length > 256 ||\n      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId) ||
+      typeof tenantId !== "string" || tenantId.length < 1 || tenantId.length > 256 ||\n      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId) ||\n      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId) ||
       typeof invitationId !== "string" || !UUID_PATTERN.test(invitationId)) {
     throw new TenantInvitationCryptoError();
   }
@@ -214,7 +214,7 @@ export function decryptInvitationOutboxPayload(
       !Buffer.isBuffer(envelope.ciphertext) ||
       envelope.ciphertext.length < 1 ||
       envelope.ciphertext.length > MAX_ENVELOPE_PLAINTEXT_BYTES ||
-      typeof tenantId !== "string" || tenantId.length < 1 || tenantId.length > 256 ||
+      typeof tenantId !== "string" || tenantId.length < 1 || tenantId.length > 256 ||\n      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId) ||
       typeof invitationId !== "string" || !UUID_PATTERN.test(invitationId)) {
     throw new TenantInvitationCryptoError();
   }
