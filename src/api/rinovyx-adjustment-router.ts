@@ -265,6 +265,12 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND adjustment_id = $2::uuid AND state = 'approved'`,
           [tenantId, adjustmentId, principal.userId]
         );
+        await tx.query(
+          `UPDATE rinovyx_commission_disputes
+              SET state = 'adjusted'
+            WHERE tenant_id = $1 AND dispute_id = $2::uuid AND state = 'approved'`,
+          [tenantId, adjustment.dispute_id]
+        );
         // Release the approved dispute hold only after the credit is durably
         // posted. Restore the original operational states; financial history
         // remains unchanged and the credit is consumed by a future close.
