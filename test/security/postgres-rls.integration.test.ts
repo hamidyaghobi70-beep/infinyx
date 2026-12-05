@@ -1109,11 +1109,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   it("enforces the complete manual suspension, payment and reactivation path under real PostgreSQL RLS", async () => {
     const statementId = randomUUID();
     await adminPool.query(
-      \`INSERT INTO rinovyx_daily_settlement_statements
+      `INSERT INTO rinovyx_daily_settlement_statements
          (statement_id, tenant_id, settlement_date, currency_code,
           currency_minor_unit_exponent, gross_commission_minor_units,
           amount_due_minor_units, state, closed_at)
-       VALUES ($1::uuid, $2, '2026-12-01', 'USD', 2, 500, 500, 'closed', now())\`,
+       VALUES ($1::uuid, $2, '2026-12-01', 'USD', 2, 500, 500, 'closed', now())`,
       [statementId, tenantA]
     );
 
@@ -1156,10 +1156,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(blockedCampaign.status).toBe(423);
     expect(blockedCampaign.body).toEqual({ error: "merchant_services_suspended" });
 
-    const dashboard = await request(app).get(\`/api/workspaces/\${tenantA}/dashboard\`);
+    const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(dashboard.status).toBe(200);
 
-    const payment = await request(app).post(\`/api/commission/statements/\${statementId}/payment-submissions\`)
+    const payment = await request(app).post(`/api/commission/statements/${statementId}/payment-submissions`)
       .query({ tenantId: tenantA })
       .send({ amountMinorUnits: "500", currencyCode: "USD", paymentReference: "bank-transfer-test" });
     expect(payment.status).toBe(201);
@@ -1167,7 +1167,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const paymentSubmissionId = payment.body.submission.payment_submission_id as string;
 
     const verified = await request(app)
-      .post(\`/api/commission/payment-submissions/\${paymentSubmissionId}/verify\`)
+      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
@@ -1183,9 +1183,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(campaignAfterReactivation.status).toBe(201);
 
     const persisted = await adminPool.query(
-      \`SELECT suspension_id::text AS suspension_id, lifted_at
+      `SELECT suspension_id::text AS suspension_id, lifted_at
          FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid\`,
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
       [tenantA, start.body.suspensionId]
     );
     expect(persisted.rows).toHaveLength(1);
