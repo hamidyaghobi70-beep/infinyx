@@ -2,6 +2,7 @@ export interface VerifiedWebSessionIdentity {
   readonly userId: string;
   readonly issuer: string;
   readonly subject: string;
+  readonly idleExpiresAt: Date;
   readonly absoluteExpiresAt: Date;
 }
 
