@@ -1,10 +1,15 @@
-import express, { type Express, type RequestHandler } from "express";
+import express, { type Express, type RequestHandler, type Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
 
 export interface ApiAppOptions {
   /** Optional security middleware. Mounted before body parsing by design. */
   readonly securityBff?: RequestHandler;
+  /** Optional protected API mount. Its middleware runs before its router/body parsers. */
+  readonly authenticatedApi?: {
+    readonly middleware: RequestHandler;
+    readonly router: Router;
+  };
 }
 
 export function createApiApp(options: ApiAppOptions = {}): Express {
@@ -23,6 +28,11 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   // The BFF owns its raw request boundary and must reject unexpected bodies
   // before the general-purpose JSON parser can consume them.
   if (options.securityBff) application.use(options.securityBff);
+  // The protected API middleware must authenticate and enforce CSRF before
+  // the route-owned parser consumes any request body.
+  if (options.authenticatedApi) {
+    application.use("/api", options.authenticatedApi.middleware, options.authenticatedApi.router);
+  }
   application.use(express.json({ limit: "100kb" }));
 
   application.get("/", (_req, res) => {
