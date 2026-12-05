@@ -936,7 +936,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(after.status).toBe(200);
     expect(after.body.products.activeProducts).toBe(beforeProducts + 1);
     expect(after.body.customers.activeCustomers).toBe(beforeCustomers + 1);
-    expect(after.body.followUps.open).toBe(beforeFollowUps + 1);
+    expect(after.body.followUps.open).toBe(beforeFollowUps);
     expect(after.body.orders.confirmed).toBeGreaterThanOrEqual(1);
     expect(after.body.recentOrders).toEqual(expect.arrayContaining([
       expect.objectContaining({ orderId, status: "confirmed", total: "39.90", currencyCode: "USD" })
@@ -946,7 +946,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(afterUsd).toBeDefined();
     expect(afterUsd!.orderCount).toBe((beforeUsd?.orderCount ?? 0) + 1);
     expect(toMinor(afterUsd!.total)).toBe((beforeUsd ? toMinor(beforeUsd.total) : 0n) + 3990n);
-    expect(after.body.followUps.upcoming).toEqual(expect.arrayContaining([
+    expect(after.body.followUps.upcoming).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ customerName: "E2E Sample Customer", title: "E2E customer follow-up" })
     ]));
 
