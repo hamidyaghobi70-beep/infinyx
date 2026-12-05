@@ -179,7 +179,7 @@ Verification for the integrated head currently in CI:
 - Unit/API tests passed on the Ubuntu runner, including the newly added security test files.
 - Private Alpha loopback smoke test and process lifecycle tests passed on the Ubuntu runner.
 - Windows and macOS matrix jobs are still running; the full matrix is not yet green.
-- The initial identity-test run failed because the test file was relocated without updating its import path. The path was corrected, and the latest integrated commit is being re-verified.
+- The initial identity-test run failed because the test file was relocated without updating its import path. The path was corrected; subsequent exact-head CI verification is recorded below.
 
 Not yet ported or proven:
 - PostgreSQL driver/pool and migration runner/dependency lockfile.
@@ -217,19 +217,35 @@ The source added so far is not mounted into the live API. It does not activate a
 - Ported migrations 006–016 for web sessions, login transactions, external-identity lifecycle/security workflows, account-security/recovery/outbox handling and durable refresh reservations. The append-only security-audit schema is migration 020 so the historical migration order remains intact.
 - Tenant audit events now require the existing trusted tenant transaction. The sink verifies the transaction-bound tenant and actor and writes inside that transaction; it never sets tenant RLS context from an event-supplied tenant ID. Global events use an empty tenant context in a separate transaction.
 - CI applies all migrations to a disposable PostgreSQL 16 service and runs real-database integration tests using a non-owner, `NOSUPERUSER`, `NOBYPASSRLS` application role. Verified cases include cross-tenant read/write isolation, active-membership denial, tenant-scoped audit visibility/insertion, one-time refresh reservation, concurrent refresh rejection and recovery after app-pool disconnect.
-- The exact current authorization head `4ceba9f0d41a1d323ff1780727c054d495bbe57f` completed CI run `47454142928` successfully: 8/8 jobs. This includes PostgreSQL 16 RLS/session integration, full Node 22 verification on Ubuntu/macOS/Windows, security-focused Node 24 verification on Ubuntu/macOS/Windows, and dependency audit. The authorization tests and real PostgreSQL denied-audit persistence test are included in this exact successful run.
+- Earlier authorization head `4ceba9f0d41a1d323ff1780727c054d495bbe57f` completed its CI run successfully. The latest exact head and run are recorded at the end of this document.
 
 ### Remaining security gates
 
 - Node 24 full Core test suite is not claimed as green: an existing unrelated `ProcessIsolatedPolicyEngine` heap-limit test fails under Node 24. Node 24 currently runs the security-focused suite, typecheck, build, migration checks, runtime smoke test and process lifecycle tests; Node 22 runs the full suite.
 - No real OIDC provider credentials or issuer configuration have been supplied; the BFF is not mounted into the Core API and no BFF server is listening.
-- An initial default-deny role-to-permission matrix, transaction-bound authorization guard, fail-closed denial audit, and `runAuthorizedTenantOperation` application boundary are implemented in `src/security/`. Tests cover role boundaries, audit persistence failures and prevention of protected callbacks after denial. The latest authorization tests have not yet been executed by CI. This remains an engineering baseline; Founder/domain-owner approval and wiring into each actual protected domain operation and API route remain required.
+- An initial default-deny role-to-permission matrix, transaction-bound authorization guard, fail-closed denial audit, and `runAuthorizedTenantOperation` application boundary are implemented in `src/security/`. Exact-head CI covers role boundaries, audit persistence failures, protection against invoking denied operations, and PostgreSQL audit durability. This remains an engineering baseline; wiring into each actual protected domain operation and API route remains required.
 - Multi-key encryption-key rotation/key-version registry, external secret-manager integration and production key provisioning are not implemented. Existing encryption primitives use authenticated encryption and separate purpose keys in the BFF assembly, but this is not a complete key-management system.
 - No staging deployment, public bind, production database mutation or release merge has occurred.
 
 
-### Review finding — membership denial audit boundary
+### Review finding — membership denial audit boundary (closed in latest draft)
 
-The audited operation wrapper records permission and resource denials only after `withTenantTransaction` has established an active membership and created a trusted tenant context. An absent, suspended, malformed or otherwise invalid membership is rejected earlier by the transaction bootstrap, before the authorization callback and tenant-scoped audit sink can run. Therefore those bootstrap denials currently fail closed but are not proven to produce a durable security-audit event.
+The initial review identified that absent, suspended, malformed or otherwise invalid membership was rejected during transaction bootstrap, before the tenant-scoped authorization audit path could run.
 
-This is an explicit remaining SF-06/SF-07 gap, not an assertion that all denials are audited. Closing it requires a separately designed global-denial audit path that does not trust a client-supplied tenant ID, does not bypass tenant RLS, and persists only a validated actor/correlation ID plus a safe reason code. Until that is implemented and tested with the least-privilege PostgreSQL role, membership-bootstrap denial auditing remains incomplete.
+The latest implementation closes this gap for calls made through `runAuthorizedTenantOperation`:
+- `withTenantTransaction` rolls back the tenant-scoped transaction before invoking the membership-denial callback.
+- The callback persists a global `tenant.access.denied` event in a separate transaction with `tenant_id = NULL`; it never copies the untrusted tenant selector into the event.
+- The event contains the validated internal actor ID, correlation ID, fixed resource type and safe `inactive_membership` reason.
+- Audit persistence failure propagates and the protected callback is never invoked.
+- The PostgreSQL 16 integration test queries the persisted event after rejection using the non-owner, `NOBYPASSRLS` test role.
+
+This closes the identified membership-bootstrap audit gap for the application wrapper. It does not claim that every possible authentication failure or every direct low-level call to `withTenantTransaction` is globally audited; callers that need this guarantee must use the audited application boundary.
+
+
+## Latest exact-head verification — 2026-12-05
+
+- Commit: `ddf91fe662a9246fe65d840a45c88c6784e38b32`.
+- GitHub Actions run: `47454950949` — completed successfully, **8/8 jobs**.
+- Passed: PostgreSQL 16 RLS/session integration; Node 22 full verification on Ubuntu, macOS and Windows; Node 24 security-focused verification on Ubuntu, macOS and Windows; runtime smoke tests; process lifecycle tests; migration checks; dependency security audit.
+- The PostgreSQL integration test verifies durable global audit persistence for a missing tenant membership after rollback.
+- PR #143 remains Draft/Open/Unmerged. No release or public deployment.
