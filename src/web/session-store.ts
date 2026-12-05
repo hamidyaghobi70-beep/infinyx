@@ -40,6 +40,12 @@ export interface StoredWebSession {
   readonly absoluteExpiresAt: Date;
 }
 
+const verifiedStoredWebSessions = new WeakSet<object>();
+
+export function isVerifiedStoredWebSession(value: unknown): value is StoredWebSession {
+  return !!value && typeof value === "object" && verifiedStoredWebSessions.has(value);
+}
+
 interface SessionRow {
   user_id: string;
   issuer: string;
@@ -156,16 +162,18 @@ export class PostgresWebSessionStore {
       if (!row) return null;
       const tokenBundle = decryptSessionTokenBundle(row.encrypted_token_bundle, this.encryptionKey);
       if (!tokenBundle.csrfToken) throw new WebSessionStoreError();
-      return Object.freeze({
+      const session = Object.freeze({
         userId: row.user_id,
         issuer: row.issuer,
         subject: row.subject,
-        csrfTokenHash: row.csrf_token_hash,
+        csrfTokenHash: Buffer.from(row.csrf_token_hash),
         csrfToken: tokenBundle.csrfToken,
         tokenBundle,
         idleExpiresAt: toDate(row.idle_expires_at),
         absoluteExpiresAt: toDate(row.absolute_expires_at)
       });
+      verifiedStoredWebSessions.add(session);
+      return session;
     } catch {
       throw new WebSessionStoreError();
     }
