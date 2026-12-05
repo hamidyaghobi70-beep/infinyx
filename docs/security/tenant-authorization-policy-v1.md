@@ -47,6 +47,8 @@ This matrix is the Founder-approved initial role baseline for implementation. It
 - `auditTenantPermissionDecision(...)` persists a structured `authorization.denied` event in the same tenant transaction and returns the deny decision without throwing, allowing the transaction to commit.
 - `runAuthorizedTenantOperation(...)` is the application-layer entry point: it establishes the tenant transaction/RLS context, verifies membership, enforces and audits the permission decision, invokes protected work only on allow, commits the denial audit, and raises the authorization error after commit.
 - The guard rejects unknown permissions, missing/inactive membership, role gaps and resource-tenant mismatch.
+- Authorization consumes the exact membership snapshot locked by `withTenantTransaction` (`membershipId`, role, generation and version); it does not re-query the latest active membership mid-transaction, avoiding role-snapshot drift from a concurrent membership-generation insert.
+- When membership bootstrap fails, the tenant transaction is rolled back and its PostgreSQL client is released before the global denial audit is written. This avoids holding a tenant connection while the audit sink acquires a pool connection, including single-connection pool configurations.
 - The transaction itself is created by the existing tenant transaction boundary; callers cannot manufacture a trusted transaction context.
 
 ## Tests added
