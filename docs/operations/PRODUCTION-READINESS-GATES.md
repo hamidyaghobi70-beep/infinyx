@@ -118,3 +118,13 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - Both exact-head runs include successful PostgreSQL RLS integration, dependency security audit, Node 22 full verification on Ubuntu/macOS/Windows, Node 24 security-focused verification on Ubuntu/macOS/Windows, and the disposable real-Keycloak OIDC interoperability test.
 - The Keycloak job log confirms the pinned Keycloak image was downloaded and the real Authorization Code + PKCE S256 test passed (1 test).
 - This is private CI evidence only. It does not change the release-blocking statuses above, approve the architecture for production, or authorize merge, release, public exposure, customer data, or deployment.
+
+
+## Real Keycloak-to-BFF session lifecycle — private CI evidence (2026-12-05)
+
+- Source/test SHA 3b6495565fbef28116e628bb6001f29ef94c8235 passed push CI run 47465381671: 9/9 jobs.
+- The dedicated integration job started the pinned Keycloak container on loopback and used an ephemeral PostgreSQL 16 service with the repository migrations applied.
+- The real provider flow was exercised through the production Express BFF middleware: login, authorization callback, internal identity lookup, encrypted Postgres session creation, authenticated session lookup, refresh through Keycloak's token endpoint with the durable refresh reservation, and logout/revocation.
+- The dedicated job log confirms the Keycloak integration test file completed with 2/2 tests passed. The full workflow also passed PostgreSQL RLS integration, dependency audit, Node 22 full verification on Ubuntu/macOS/Windows, and Node 24 security-focused verification on all three operating systems.
+- This closes the earlier private-validation gap for the basic Keycloak + Postgres BFF session lifecycle only. It does not activate the BFF in the default server, add authenticated business routes, provision production identity/database/key infrastructure, or establish production readiness.
+- Remaining release blockers include approved production hosting and data residency, external secret management and key rotation, production database roles/TLS/backups, distributed rate limiting, authenticated domain APIs and per-operation authorization, audit retention/export/alerting, privacy/retention/legal review, monitoring/on-call/incident response, disaster recovery, independent security review, controlled staging, and separate Founder release authorization.
