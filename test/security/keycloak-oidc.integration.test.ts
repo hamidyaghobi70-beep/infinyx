@@ -196,6 +196,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         oidc: configuration,
         sessionEncryptionKey,
         transactionEncryptionKey,
+        rateLimitHashKey: randomBytes(32),
         apiAudience: "infinyx-api",
         router
       });
