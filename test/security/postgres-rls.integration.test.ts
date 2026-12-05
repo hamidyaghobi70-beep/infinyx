@@ -16,6 +16,7 @@ import { runAuthorizedTenantOperation } from "../../src/security/authorized-tena
 import { createTenantRouter } from "../../src/api/tenant-router.js";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
+import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -46,7 +47,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     await adminPool.query("GRANT USAGE ON SCHEMA public TO " + roleName);
     await adminPool.query(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers TO " + roleName
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers, customer_follow_ups TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
@@ -653,6 +654,49 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .patch(`/store/customers/${customerId}/archive`)
       .query({ tenantId: tenantA }).send({ archived: false });
     expect(restored.status).toBe(200);
+
+    const followUpApp = express();
+    followUpApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    followUpApp.use(express.json());
+    followUpApp.use(createRinovyxFollowUpRouter(appPool));
+    const dueAt = "2026-12-07T10:30:00.000Z";
+    const followUpCreated = await request(followUpApp)
+      .post("/store/follow-ups").query({ tenantId: tenantA })
+      .send({ customerId, title: "Follow up about the catalogue", dueAt, notes: "Customer asked for details" });
+    expect(followUpCreated.status).toBe(201);
+    const followUpId = followUpCreated.body.followUpId as string;
+    const followUps = await request(followUpApp).get("/store/follow-ups")
+      .query({ tenantId: tenantA, status: "open", customerId });
+    expect(followUps.status).toBe(200);
+    expect(followUps.body.followUps).toEqual([
+      expect.objectContaining({ followUpId, customerId, title: "Follow up about the catalogue", dueAt, status: "open" })
+    ]);
+    const crossTenantFollowUps = await request(followUpApp).get("/store/follow-ups")
+      .query({ tenantId: tenantB });
+    expect(crossTenantFollowUps.status).toBe(404);
+    const completed = await request(followUpApp).patch(`/store/follow-ups/${followUpId}`)
+      .query({ tenantId: tenantA }).send({ status: "completed" });
+    expect(completed.status).toBe(200);
+    const completedList = await request(followUpApp).get("/store/follow-ups")
+      .query({ tenantId: tenantA, status: "completed" });
+    expect(completedList.body.followUps).toEqual([
+      expect.objectContaining({ followUpId, status: "completed", completedAt: expect.any(String) })
+    ]);
+    const reopened = await request(followUpApp).patch(`/store/follow-ups/${followUpId}`)
+      .query({ tenantId: tenantA }).send({ status: "open", dueAt: "2026-12-08T10:30:00Z" });
+    expect(reopened.status).toBe(200);
+    const followUpAudit = await adminPool.query<{ count: string; has_contact: boolean }>(
+      `SELECT count(*)::text AS count,
+              bool_or(resource_id = $2 OR resource_id = $3) AS has_contact
+         FROM security_audit_events
+        WHERE tenant_id = $1 AND resource_type = 'customer_follow_up'`,
+      [tenantA, "prospect@example.test", "Customer asked for details"]
+    );
+    expect(Number(followUpAudit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(3);
+    expect(followUpAudit.rows[0]?.has_contact).toBe(false);
 
     const audit = await adminPool.query<{ count: string; contains_contact: boolean }>(
       `SELECT count(*)::text AS count,
