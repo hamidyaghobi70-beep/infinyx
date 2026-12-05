@@ -161,6 +161,7 @@
   let selectedTenantId = null;
   let requestGeneration = 0;
   let csrfToken = null;
+  let selectedWorkspaceRole = null;
   let storeCurrencyCode = null;
   let storeTimezone = "UTC";
   let products = [];
@@ -282,8 +283,12 @@
       makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8),actions);
     });
     const currencyReady=typeof storeCurrencyCode==="string"&&storeCurrencyCode.length===3;
-    $("product-submit").disabled=!currencyReady;
-    $("order-submit").disabled=!currencyReady||products.length===0;
+    const canManageBusiness=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
+    const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
+    $("product-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady;
+    $("customer-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageBusiness;
+    $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageFollowUps||customers.length===0;
+    $("order-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady||products.length===0;
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
@@ -312,7 +317,7 @@
     notice.hidden = false;
   };
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storeCurrencyCode=null; storeTimezone="UTC";
+    products=[]; customers=[]; followUps=[]; orders=[]; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
@@ -345,6 +350,7 @@
     const generation = ++requestGeneration;
     selectedTenantId = tenantId;
     clearDashboard();
+    selectedWorkspaceRole = workspaces.find(item => item.tenantId === tenantId)?.role ?? null;
     setState("در حال بارگذاری داشبورد", "دریافت اطلاعات فروشگاه", "داده‌ها با مجوز گزارش‌خوانی و در محدوده فروشگاه انتخاب‌شده دریافت می‌شوند.");
     try {
       const response = await fetch("/api/workspaces/" + encodeURIComponent(tenantId) + "/dashboard", {
