@@ -167,3 +167,13 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The router is not mounted by the default `src/server.ts` runtime. It must be supplied to `createAuthenticatedApiApp(...)` by an explicitly configured host. No public listener or production route was enabled.
 - Added boundary tests for missing principals and malformed selectors, plus PostgreSQL integration coverage for own-tenant reads and cross-tenant denial. The latest commit's CI status must be checked before treating these tests as passed.
 - This is the first narrow API vertical slice, not a complete business API. Customer, product, order, marketing, reporting, membership administration, and tenant lifecycle routes remain unimplemented and must each be designed around their specific permission and audit contracts.
+
+
+## Tenant membership API governance — private integration only
+
+- Extended the protected tenant router with `GET /tenant/members` guarded by `tenant.members.read`, and `PATCH /tenant/members/:membershipId/status` guarded by `tenant.members.manage`.
+- Membership status transitions are executed only inside the verified tenant/RLS transaction. The target row is locked, version-checked, and updated with lifecycle metadata. The corresponding append-only membership audit event is inserted in the same transaction, satisfying the database's deferred audit trigger.
+- Owner lifecycle changes and self-directed lifecycle changes are explicitly denied and audited. Invalid transitions are denied and audited; repeated requests are recorded as no-ops. The API does not expose invitation tokens or identity fingerprints.
+- Role changes are intentionally not implemented: the database lifecycle trigger treats role as immutable pending a separate ownership/role-governance design. Owner transfer is also excluded.
+- Added request-boundary tests and a PostgreSQL integration test for member listing plus an audited owner-authorized suspension. Exact-head CI has not yet been confirmed for this change set.
+- These endpoints are not mounted by the default server and do not constitute production activation. Invitation creation/revocation/acceptance, owner transfer, role assignment, and full member onboarding remain separate work.
