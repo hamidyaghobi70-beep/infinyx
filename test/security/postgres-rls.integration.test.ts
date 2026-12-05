@@ -19,6 +19,7 @@ import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-rout
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
+import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -76,6 +77,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA, targetUserId]
     );
     targetMembershipId = targetMembership.rows[0]!.membership_id;
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2, $2::uuid, 'viewer')`,
+      [tenantB, userId]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2, $2::uuid, 'viewer', 1, 'suspended'),
+              ($1, $2, $2::uuid, 'viewer', 2, 'removed')`,
+      [tenantB, targetUserId]
+    );
     const tenantBEvent = createSecurityAuditEvent({
       type: "authorization.denied",
       outcome: "denied",
@@ -826,5 +839,44 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA }).send({});
     expect(cancelled.status).toBe(200);
   });
+
+  it("discovers only the verified user's active Stores under real PostgreSQL RLS", async () => {
+    const userA = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "workspace-directory-user-a",
+      userId
+    });
+    const userB = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "workspace-directory-user-b",
+      userId: targetUserId
+    });
+
+    const aWorkspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), userA);
+    expect(aWorkspaces.map(item => item.tenantId).sort()).toEqual([tenantA, tenantB].sort());
+    expect(aWorkspaces.every(item => item.role === "viewer")).toBe(true);
+
+    const bWorkspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), userB);
+    expect(bWorkspaces.map(item => item.tenantId)).toEqual([tenantA]);
+
+    // With no transaction-local user context, the user-directory policies
+    // expose no membership or Store rows to the NOBYPASSRLS application role.
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN READ ONLY");
+      const memberships = await client.query(
+        "SELECT tenant_id FROM tenant_memberships ORDER BY tenant_id"
+      );
+      const stores = await client.query("SELECT id FROM tenants ORDER BY id");
+      expect(memberships.rows).toEqual([]);
+      expect(stores.rows).toEqual([]);
+      await client.query("COMMIT");
+    } finally {
+      client.release();
+    }
+  });
+
 
 });
