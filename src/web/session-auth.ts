@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { AuthenticationError, createWebSessionAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { validateBffCsrf } from "./csrf.js";
+import { applyBffSecurityHeaders } from "./bff-server.js";
 import { readSessionCookie } from "./session-cookie.js";
 import type { PostgresWebSessionStore } from "./session-store.js";
 
@@ -36,6 +37,7 @@ export function createWebSessionAuthMiddleware(
   };
 
   return (request, response, next): void => {
+    applyBffSecurityHeaders(response);
     const sessionId = readSessionCookie(request.headers.cookie);
     if (!sessionId) {
       reject(request, response, 401, "unauthorized");
