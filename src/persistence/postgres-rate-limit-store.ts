@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { Pool } from "pg";
 import type { Options, Store, ClientRateLimitInfo } from "express-rate-limit";
 
@@ -21,11 +21,12 @@ export class PostgresRateLimitStoreError extends Error {
 
 /**
  * Shared fixed-window counter store for express-rate-limit.
- * Only SHA-256 key digests are persisted; raw client identifiers are not stored.
+ * Only keyed HMAC-SHA-256 digests are persisted; raw client identifiers are not stored.
  * Expired rows are removed in bounded batches on the first increment after
  * each cleanup interval. The caller owns the PostgreSQL pool lifecycle.
  */
 export class PostgresRateLimitStore implements Store {
+  private readonly keyHashSecret: Buffer;
   readonly localKeys = false;
   readonly prefix = "infinyx-api";
 
@@ -33,7 +34,12 @@ export class PostgresRateLimitStore implements Store {
   private nextCleanupAt = 0;
   private cleanupInFlight: Promise<void> | null = null;
 
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pool, keyHashSecret: Buffer) {
+    if (!Buffer.isBuffer(keyHashSecret) || keyHashSecret.length !== 32) {
+      throw new TypeError("Invalid rate-limit key hashing secret.");
+    }
+    this.keyHashSecret = Buffer.from(keyHashSecret);
+  }
 
   init(options: Options): void {
     if (!Number.isSafeInteger(options.windowMs) ||
@@ -44,7 +50,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async increment(key: string): Promise<ClientRateLimitInfo> {
-    const keyHash = hashKey(key);
+    const keyHash = hashKey(key, this.keyHashSecret);
     try {
       await this.cleanupExpiredIfDue();
       const result = await this.pool.query<CounterRow>(
@@ -155,11 +161,11 @@ export class PostgresRateLimitStore implements Store {
   }
 }
 
-function hashKey(key: string): Buffer {
+function hashKey(key: string, secret: Buffer): Buffer {
   if (typeof key !== "string" || key.length < 1 || key.length > MAX_KEY_LENGTH) {
     throw new PostgresRateLimitStoreError();
   }
-  return createHash("sha256").update(key, "utf8").digest();
+  return createHmac("sha256", secret).update(key, "utf8").digest();
 }
 
 function toDate(value: Date | string): Date {
