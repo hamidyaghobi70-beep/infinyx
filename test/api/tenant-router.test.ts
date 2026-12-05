@@ -134,14 +134,15 @@ describe("tenant profile API boundary", () => {
     expect(calls.map(call => call.sql)).toEqual([
       "BEGIN",
       "SELECT set_config('app.user_id', $1, true)",
-      "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
       "SELECT set_config('app.tenant_id', $1, true)",
+      "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
       expect.stringContaining("INSERT INTO tenant_memberships"),
       expect.stringContaining("INSERT INTO security_audit_events"),
       "COMMIT"
     ]);
     expect(calls[1]?.values).toEqual([principal.userId]);
-    expect(calls[2]?.values).toEqual([response.body.tenantId, "فروشگاه آزمایشی", "UTC"]);
+    expect(calls[2]?.values).toEqual([response.body.tenantId]);
+    expect(calls[3]?.values).toEqual([response.body.tenantId, "فروشگاه آزمایشی", "UTC"]);
     expect(calls[4]?.values).toEqual([response.body.tenantId, principal.userId]);
     expect(releaseCount).toBe(1);
   });
