@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSecurityBffServer } from "../../src/web/security-bff.js";
+import express from "express";
+import request from "supertest";
+import { createSecurityBffMiddleware, createSecurityBffServer } from "../../src/web/security-bff.js";
 import { OidcBffConfigurationError } from "../../src/web/oidc-bff.js";
 import type { Pool } from "pg";
 import type { Server } from "node:http";
@@ -84,6 +86,45 @@ describe("createSecurityBffServer", () => {
       transactionEncryptionKey: Buffer.alloc(32, 2)
     })).rejects.toBeInstanceOf(OidcBffConfigurationError);
     expect(connect).not.toHaveBeenCalled();
+  });
+
+
+  it("mounts into the host Express app without opening a second listener", async () => {
+    const handlers = {
+      startLogin: vi.fn((_request: unknown, response: { statusCode: number; end: () => void }) => {
+        response.statusCode = 204;
+        response.end();
+      }),
+      handleCallback: vi.fn(),
+      getSession: vi.fn((_request: unknown, response: { statusCode: number; setHeader: (name: string, value: string) => void; end: (body?: string) => void }) => {
+        response.statusCode = 200;
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify({ authenticated: false }));
+      }),
+      logout: vi.fn()
+    };
+    mocks.discover.mockResolvedValue({});
+    mocks.createHandlers.mockReturnValue(handlers);
+    const app = express();
+    const middleware = await createSecurityBffMiddleware({
+      pool: {} as Pool,
+      configuration,
+      sessionEncryptionKey: Buffer.alloc(32, 1),
+      transactionEncryptionKey: Buffer.alloc(32, 2)
+    });
+    app.use(middleware);
+    app.use((_request, response) => response.status(418).json({ fallback: true }));
+
+    const session = await request(app).get("/auth/session");
+    expect(session.status).toBe(200);
+    expect(session.body).toEqual({ authenticated: false });
+    expect(session.headers["cache-control"]).toBe("no-store");
+    expect(session.headers["x-frame-options"]).toBe("DENY");
+    expect(handlers.getSession).toHaveBeenCalledOnce();
+
+    const unrelated = await request(app).get("/unrelated");
+    expect(unrelated.status).toBe(418);
+    expect(unrelated.body).toEqual({ fallback: true });
   });
 
   it("applies no-store security headers to the assembled OIDC server", async () => {
