@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import { AuthenticationError } from "./authentication-error.js";
 import { isVerifiedExternalIdentity, type VerifiedExternalIdentity } from "./oidc-jwks-verifier.js";
+import { isVerifiedStoredWebSession, type StoredWebSession } from "../web/session-store.js";
 
 export { AuthenticationError } from "./authentication-error.js";
 export { createOidcJwksPrincipalVerifier } from "./oidc-jwks-verifier.js";
@@ -57,6 +58,45 @@ export function createAuthenticatedPrincipalResolver(
       throw new AuthenticationError();
     }
   };
+}
+
+
+/**
+ * Creates a trusted API principal only from a session returned by the
+ * PostgreSQL session store. Plain objects supplied by request data cannot
+ * satisfy the store's module-private verification marker.
+ */
+export function createWebSessionAuthenticatedPrincipal(
+  session: StoredWebSession,
+  audience: string
+): AuthenticatedPrincipal {
+  if (!isVerifiedStoredWebSession(session) ||
+      typeof session.userId !== "string" || !UUID_PATTERN.test(session.userId) ||
+      typeof session.issuer !== "string" || typeof session.subject !== "string" ||
+      session.subject.length < 1 || session.subject.length > 512 ||
+      /[\u0000-\u001f\u007f-\u009f]/u.test(session.subject) ||
+      typeof audience !== "string" || audience.trim().length < 1 || audience.length > 256 ||
+      !(session.absoluteExpiresAt instanceof Date) ||
+      !Number.isFinite(session.absoluteExpiresAt.getTime())) {
+    throw new AuthenticationError();
+  }
+  let issuer: URL;
+  try { issuer = new URL(session.issuer); }
+  catch { throw new AuthenticationError(); }
+  const expiresAt = Math.floor(session.absoluteExpiresAt.getTime() / 1000);
+  if (issuer.protocol !== "https:" || issuer.username || issuer.password ||
+      issuer.search || issuer.hash || expiresAt <= Math.floor(Date.now() / 1000)) {
+    throw new AuthenticationError();
+  }
+  const principal = Object.freeze({
+    userId: session.userId,
+    issuer: session.issuer,
+    subject: session.subject,
+    audience: Object.freeze([audience]),
+    expiresAt
+  });
+  authenticatedPrincipals.add(principal);
+  return principal;
 }
 
 export function isAuthenticatedPrincipal(value: unknown): value is AuthenticatedPrincipal {
