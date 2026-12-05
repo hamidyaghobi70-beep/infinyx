@@ -14,6 +14,8 @@ export interface AuthenticatedApiAppOptions {
   readonly oidc: OidcBffConfiguration;
   readonly sessionEncryptionKey: Buffer;
   readonly transactionEncryptionKey: Buffer;
+  /** Shared 32-byte HMAC key; every app instance must use the same value. */
+  readonly rateLimitHashKey: Buffer;
   /** API resource audience; intentionally distinct from the OIDC web client ID. */
   readonly apiAudience: string;
   readonly router: Router;
@@ -58,7 +60,7 @@ export async function createAuthenticatedApiApp(
     ...(options.now === undefined ? {} : { now: options.now })
   });
 
-  const rateLimitStore = new PostgresRateLimitStore(options.pool);
+  const rateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey);
   return createApiApp({
     rateLimitStore,
     securityBff,
