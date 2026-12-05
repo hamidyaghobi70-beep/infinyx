@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import express from "express";
 import { Pool } from "pg";
 import { createSecurityBffMiddleware } from "../../src/web/security-bff.js";
+import { createApiApp } from "../../src/api/app.js";
 import { createWebSessionAuthMiddleware } from "../../src/web/session-auth.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
@@ -192,17 +193,20 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
         audience: configuration.clientId,
         expectedOrigin: configuration.publicOrigin
       });
-      const app = express();
-      app.use(middleware);
-      app.get("/health-test", (_req, res) => res.status(200).json({ ok: true }));
-      app.get("/protected-test", sessionAuth, (request, response) => {
+      const router = express.Router();
+      router.use(express.json({ limit: "100kb" }));
+      router.get("/protected-test", (request, response) => {
         const principal = getAuthenticatedPrincipal(request);
         response.status(principal ? 200 : 500).json(principal ? {
           userId: principal.userId, issuer: principal.issuer, subject: principal.subject,
           audience: principal.audience, trusted: true
         } : { trusted: false });
       });
-      app.post("/protected-write-test", sessionAuth, (_request, response) => response.status(204).end());
+      router.post("/protected-write-test", (_request, response) => response.status(204).end());
+      const app = createApiApp({
+        securityBff: middleware,
+        authenticatedApi: { middleware: sessionAuth, router }
+      });
       server = createServer(app);
       await new Promise<void>((resolve, reject) => {
         server!.once("error", reject);
