@@ -40,10 +40,12 @@ export function getCurrencyMetadata(code: string): CurrencyMetadata {
 
   let minorUnitExponent: number;
   try {
-    minorUnitExponent = new Intl.NumberFormat("en", {
+    const resolved = new Intl.NumberFormat("en", {
       style: "currency",
       currency: code
     }).resolvedOptions().maximumFractionDigits;
+    if (typeof resolved !== "number") throw new MoneyInputError();
+    minorUnitExponent = resolved;
   } catch {
     throw new MoneyInputError();
   }
