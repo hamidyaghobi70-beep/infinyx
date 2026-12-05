@@ -203,7 +203,7 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
         const values: unknown[] = updates.map(item => item.value);
         const statusIndex = updates.findIndex(item => item.column === "status");
         if (statusIndex >= 0) {
-          assignments.push(`completed_at = CASE WHEN ${statusIndex + 1}::text = 'completed' THEN now() ELSE NULL END`);
+          assignments.push(`completed_at = CASE WHEN $${statusIndex + 1}::text = 'completed' THEN now() ELSE NULL END`);
         }
         assignments.push("updated_at = now()");
         values.push(id, tenantId);
