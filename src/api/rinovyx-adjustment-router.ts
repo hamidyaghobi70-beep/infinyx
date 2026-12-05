@@ -80,8 +80,7 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
     if (!body || Object.keys(body).some(key => !["amountMinorUnits", "reason"].includes(key)) ||
         typeof amountText !== "string" || !/^[1-9][0-9]{0,18}$/u.test(amountText) ||
-        reason.length < 5 || reason.length > 1000 || CONTROL.test(reason) ||
-        false) {
+        reason.length < 5 || reason.length > 1000 || CONTROL.test(reason)) {
       response.status(400).json({ error: "invalid_adjustment_proposal" }); return;
     }
     const amount = BigInt(amountText);
