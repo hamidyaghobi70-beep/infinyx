@@ -86,6 +86,18 @@
           <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
         </form>
       </section>
+      <section id="onboarding-section" hidden aria-labelledby="onboarding-title">
+        <article class="panel">
+          <h2 id="onboarding-title">راه‌اندازی فروشگاه</h2>
+          <p class="panel-sub">برای شروع، فروشگاه خود را بسازید. حساب احراز هویت‌شده به‌عنوان مالک اولیه ثبت می‌شود.</p>
+          <form class="mvp-form" id="store-onboarding-form">
+            <label>نام فروشگاه<input name="name" maxlength="160" required></label>
+            <label>منطقه زمانی فروشگاه<input name="timezone" maxlength="128" value="UTC" required></label>
+            <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="onboarding-status" role="status"></p></div>
+          </form>
+          <p class="mvp-hint">ارز فروشگاه در مرحله بعد باید به‌صورت صریح تعیین شود؛ تا آن زمان ثبت محصول و سفارش فعال نمی‌شود.</p>
+        </article>
+      </section>
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
         <div class="stats">
@@ -320,6 +332,20 @@
       finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
+  $("store-onboarding-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form=$("store-onboarding-form");
+    const button=form.querySelector('button[type="submit"]');
+    button.disabled=true;setFormStatus("onboarding-status","در حال ایجاد فروشگاه…");
+    try {
+      const data=new FormData(form);
+      await api("/tenant","POST",{name:String(data.get("name")||""),timezone:String(data.get("timezone")||"UTC")});
+      form.reset();setFormStatus("onboarding-status","فروشگاه ایجاد شد.","success");
+      await loadWorkspaces();
+    } catch {
+      setFormStatus("onboarding-status","ایجاد فروشگاه انجام نشد؛ نام، منطقه زمانی و نشست را بررسی کنید.","error");
+    } finally { button.disabled=false; }
+  });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
@@ -436,12 +462,13 @@
     }
   }
   function signedOut() {
-    requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; clearDashboard();
+    requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; $("onboarding-section").hidden = true; clearDashboard();
     select.disabled = true;
     $("workspace-onboarding").hidden = true;
     setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
   }
   async function loadWorkspaces() {
+    $("onboarding-section").hidden = true;
     clearDashboard();
     setState("در حال بررسی نشست", "در حال دریافت فروشگاه‌های مجاز", "فهرست فقط بر اساس عضویت‌های فعال حساب احراز هویت‌شده تهیه می‌شود.");
     try {
@@ -465,6 +492,7 @@
         return;
       }
       $("workspace-onboarding").hidden = true;
+      $("onboarding-section").hidden = true;
       workspaces.forEach(item => {
         const option = document.createElement("option");
         option.value = item.tenantId; option.textContent = item.name; select.append(option);
