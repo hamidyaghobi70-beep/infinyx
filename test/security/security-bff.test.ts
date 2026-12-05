@@ -156,7 +156,9 @@ describe("createSecurityBffServer", () => {
     await new Promise<void>(resolve => server.once("listening", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No test server address");
-    await expect(fetch(`http://127.0.0.1:${address.port}/auth/session`)).rejects.toThrow();
+    const response = await fetch(`http://127.0.0.1:${address.port}/auth/session`);
+    expect(response.status).toBe(200);
+    await expect(response.text()).rejects.toThrow();
   });
 
   it("destroys a partially written response from the standalone BFF server", async () => {
@@ -182,7 +184,9 @@ describe("createSecurityBffServer", () => {
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No test server address");
-    await expect(fetch(`http://127.0.0.1:${address.port}/auth/session`)).rejects.toThrow();
+    const response = await fetch(`http://127.0.0.1:${address.port}/auth/session`);
+    expect(response.status).toBe(200);
+    await expect(response.text()).rejects.toThrow();
   });
 
   it("applies no-store security headers to the assembled OIDC server", async () => {
