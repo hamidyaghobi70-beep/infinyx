@@ -4,6 +4,7 @@ import { applyBffSecurityHeaders } from "./bff-server.js";
 import {
   createOidcBffHandlers,
   discoverOidcClient,
+  validateOidcBffConfiguration,
   type OidcBffConfiguration
 } from "./oidc-bff.js";
 import { PostgresOidcLoginTransactionStore } from "./oidc-login-transactions.js";
@@ -93,6 +94,7 @@ export async function createSecurityBffServer(input: {
   readonly now?: () => Date;
   readonly refreshObserver?: SessionRefreshObserver;
 }): Promise<Server> {
+  validateOidcBffConfiguration(input.configuration);
   const client = await discoverOidcClient(input.configuration);
   const sessions = new PostgresWebSessionStore(
     input.pool,
