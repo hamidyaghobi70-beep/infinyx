@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createSecurityAuditEvent } from "../security/security-audit.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -81,7 +81,7 @@ export function createTenantRouter(pool: Pool): Router {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const timezone = body.timezone === undefined ? "UTC" : body.timezone;
     if (name.length < 1 || name.length > 160 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(name)) {
+        /[\u0000-\u001f\u007f-\u009f]/u.test(name)) {
       response.status(400).json({ error: "invalid_tenant_name" });
       return;
     }
@@ -99,7 +99,7 @@ export function createTenantRouter(pool: Pool): Router {
     const tenantId = randomUUID();
     const correlationId = randomUUID();
     void (async () => {
-      let client: Awaited<ReturnType<Pool["connect"]>>;
+      let client: PoolClient;
       try {
         client = await pool.connect();
       } catch {
@@ -113,11 +113,13 @@ export function createTenantRouter(pool: Pool): Router {
         await client.query("BEGIN");
         transactionOpen = true;
         await client.query("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
+        // The existing tenant RLS policy requires the target tenant context
+        // before INSERT; setting it afterwards makes first-time onboarding fail closed.
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
         await client.query(
           "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
           [tenantId, name, timezone]
         );
-        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
         await client.query(
           `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
            VALUES ($1, $2, $2::uuid, 'owner')`,
