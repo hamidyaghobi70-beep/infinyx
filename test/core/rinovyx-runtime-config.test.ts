@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadRinovyxRuntimeConfig } from "../../src/core/rinovyx-runtime-config.js";
 
 function privatePilotEnvironment(): NodeJS.ProcessEnv {
-  const key = Buffer.alloc(32, 7).toString("base64");
+  const key = (fill: number) => Buffer.alloc(32, fill).toString("base64");
   return {
     RINOVYX_RUNTIME_MODE: "private-pilot",
     RINOVYX_OIDC_ISSUER: "https://identity.example.test/realms/rinovyx",
@@ -11,9 +11,9 @@ function privatePilotEnvironment(): NodeJS.ProcessEnv {
     RINOVYX_OIDC_REDIRECT_URI: "https://pilot.example.test/auth/callback",
     RINOVYX_PUBLIC_ORIGIN: "https://pilot.example.test",
     RINOVYX_API_AUDIENCE: "rinovyx-api",
-    RINOVYX_SESSION_ENCRYPTION_KEY_BASE64: key,
-    RINOVYX_TRANSACTION_ENCRYPTION_KEY_BASE64: key,
-    RINOVYX_RATE_LIMIT_HASH_KEY_BASE64: key
+    RINOVYX_SESSION_ENCRYPTION_KEY_BASE64: key(7),
+    RINOVYX_TRANSACTION_ENCRYPTION_KEY_BASE64: key(8),
+    RINOVYX_RATE_LIMIT_HASH_KEY_BASE64: key(9)
   };
 }
 
@@ -28,7 +28,7 @@ describe("RINOVYX runtime mode configuration", () => {
     })).toThrow();
   });
 
-  it("accepts a complete HTTPS OIDC configuration and three independent 32-byte keys", () => {
+  it("accepts HTTPS OIDC configuration and three distinct 32-byte keys", () => {
     const config = loadRinovyxRuntimeConfig(privatePilotEnvironment());
     expect(config.mode).toBe("private-pilot");
     if (config.mode !== "private-pilot") throw new Error("Expected private-pilot mode.");
@@ -37,6 +37,9 @@ describe("RINOVYX runtime mode configuration", () => {
     expect(config.sessionEncryptionKey).toHaveLength(32);
     expect(config.transactionEncryptionKey).toHaveLength(32);
     expect(config.rateLimitHashKey).toHaveLength(32);
+    expect(config.sessionEncryptionKey.equals(config.transactionEncryptionKey)).toBe(false);
+    expect(config.sessionEncryptionKey.equals(config.rateLimitHashKey)).toBe(false);
+    expect(config.transactionEncryptionKey.equals(config.rateLimitHashKey)).toBe(false);
   });
 
   it("rejects non-canonical or non-32-byte encryption and HMAC keys", () => {
