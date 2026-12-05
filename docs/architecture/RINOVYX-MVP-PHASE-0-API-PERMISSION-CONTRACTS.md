@@ -192,3 +192,13 @@ No decision above is implied by this document. The existing Founder-approved mem
 Phase 0 documentation is ready for review when this mapping and contract are read back from the branch and the exact commit is recorded. The next code-bearing increment may cover Store profile and Product only after the relevant Founder decisions are resolved and implementation is explicitly authorized. Follow-up and AI drafting remain separately gated.
 
 PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, default runtime activation or customer-data use is authorized.
+
+
+## Founder decision record — Store currency for MVP
+
+- Decision: **one currency per Store** for the initial RINOVYX MVP.
+- Meaning: every Product in a Store uses the same Store-level currency; individual Products cannot choose a different currency.
+- Rationale: keep the first version simple and avoid mixed-currency totals and reporting complexity.
+- This decision does not select the Store's actual currency. The Store's currency code must be explicitly configured; do not assume GBP, IRR, USD or any other currency from location or language.
+- Product prices remain decimal-safe strings in API contracts and must use the Store's configured ISO 4217 currency.
+- Changing a Store's currency after Products or Orders exist requires a separately designed policy; do not silently reinterpret or convert historical amounts.
