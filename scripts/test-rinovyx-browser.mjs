@@ -309,7 +309,7 @@ try {
     await page.locator("#customer-list").getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
-    await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).click();
+    await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.getByText("پیگیری لغو").waitFor();
     assert.equal(apiState.followUps[0].status, "completed");
     await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).click();
