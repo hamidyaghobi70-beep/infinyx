@@ -1,21 +1,24 @@
+exports.shorthands = undefined;
+
 exports.up = (pgm) => {
-  pgm.createTable("api_rate_limit_counters", {
-    key_hash: { type: "bytea", primaryKey: true },
-    total_hits: { type: "integer", notNull: true, default: 0 },
-    reset_at: { type: "timestamptz", notNull: true },
-    created_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") },
-    updated_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") }
-  });
+  pgm.sql(`
+    CREATE TABLE api_rate_limit_counters (
+      key_hash bytea PRIMARY KEY,
+      total_hits integer NOT NULL DEFAULT 0,
+      reset_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT api_rate_limit_counters_total_hits_nonnegative
+        CHECK (total_hits >= 0)
+    );
 
-  pgm.addConstraint("api_rate_limit_counters", "api_rate_limit_counters_total_hits_nonnegative", {
-    check: "total_hits >= 0"
-  });
-
-  pgm.createIndex("api_rate_limit_counters", "reset_at", {
-    name: "api_rate_limit_counters_reset_at_idx"
-  });
+    CREATE INDEX api_rate_limit_counters_reset_at_idx
+      ON api_rate_limit_counters (reset_at);
+  `);
 };
 
 exports.down = (pgm) => {
-  pgm.dropTable("api_rate_limit_counters");
+  pgm.sql(`
+    DROP TABLE api_rate_limit_counters;
+  `);
 };
