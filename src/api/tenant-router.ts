@@ -220,13 +220,17 @@ export function createTenantRouter(pool: Pool): Router {
           [tenantId, principal.userId, target.user_id, membershipId,
            requestedStatus, target.status, correlationId]
         );
-        await transaction.query(
+        const updated = await transaction.query<{ membership_id: string }>(
           `UPDATE tenant_memberships
               SET status = $1, status_changed_at = now(), status_changed_by = $2,
                   status_change_correlation_id = $3::uuid, version = version + 1
-            WHERE tenant_id = $4 AND membership_id = $5::uuid AND version = $6`,
+            WHERE tenant_id = $4 AND membership_id = $5::uuid AND version = $6
+          RETURNING membership_id::text AS membership_id`,
           [requestedStatus, principal.userId, correlationId, tenantId, membershipId, target.version]
         );
+        if (updated.length !== 1) {
+          throw new TenantPersistenceError();
+        }
         return { outcome: "updated" as const };
       }
     }).then(result => {
