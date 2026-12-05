@@ -21,6 +21,13 @@ describe("authenticated API app composition", () => {
     })).rejects.toThrow("Invalid API audience configuration.");
   });
 
+  it("rejects control characters in the API audience", async () => {
+    await expect(createAuthenticatedApiApp({
+      ...base,
+      apiAudience: "infinyx-api\\u0000"
+    })).rejects.toThrow("Invalid API audience configuration.");
+  });
+
   it("requires an Express router before initializing OIDC", async () => {
     await expect(createAuthenticatedApiApp({
       ...base,
