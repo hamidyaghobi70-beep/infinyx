@@ -294,3 +294,15 @@ jobs:
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
 
+
+  rinovyx-browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --prefix "$RUNNER_TEMP/rinovyx-browser-deps" playwright@1.56.1
+      - run: "$RUNNER_TEMP/rinovyx-browser-deps/node_modules/.bin/playwright" install --with-deps chromium
+      - run: PLAYWRIGHT_MODULE_PATH="$RUNNER_TEMP/rinovyx-browser-deps/node_modules/playwright" node scripts/test-rinovyx-browser.mjs
