@@ -150,6 +150,9 @@ USER_PASSWORD="$test_password" \
 node --input-type=module <<'NODE' > "$tmp_dir/user.json"
 const user = {
   username: "infinyx-synthetic-user",
+  firstName: "INFINYX",
+  lastName: "Synthetic Test",
+  email: "infinyx-synthetic-user@example.test",
   enabled: true,
   emailVerified: true,
   credentials: [{ type: "password", value: process.env.USER_PASSWORD, temporary: false }]
