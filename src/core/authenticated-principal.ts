@@ -93,7 +93,7 @@ export function createWebSessionAuthenticatedPrincipal(
   const expiresAt = Math.floor(
     Math.min(refreshedIdleExpiresAt?.getTime() ?? session.idleExpiresAt.getTime(), session.absoluteExpiresAt.getTime()) / 1000
   );
-  if (issuer.protocol !== "https:" || /\\s/u.test(session.issuer) || issuer.username || issuer.password ||
+  if (issuer.protocol !== "https:" || /\s/u.test(session.issuer) || issuer.username || issuer.password ||
       issuer.search || issuer.hash || expiresAt <= Math.floor(currentTime.getTime() / 1000)) {
     throw new AuthenticationError();
   }
