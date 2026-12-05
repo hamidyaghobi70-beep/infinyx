@@ -185,7 +185,7 @@ Not yet ported or proven:
 - PostgreSQL driver/pool and migration runner/dependency lockfile.
 - Executable PostgreSQL schema migrations, least-privilege role provisioning and forced-RLS integration tests.
 - Web BFF, PKCE login, CSRF/session persistence, refresh concurrency and revocation.
-- Central permission catalogue, route-level authorization and Core runtime wiring.
+- Core API route-level authorization and business-domain runtime wiring.
 - Security audit bridge between PostgreSQL and the existing SQLite operational audit store.
 
 The source added so far is not mounted into the live API. It does not activate authentication or tenant-scoped business routes. The current server remains unchanged and loopback-only.
@@ -217,12 +217,12 @@ The source added so far is not mounted into the live API. It does not activate a
 - Ported migrations 006–016 for web sessions, login transactions, external-identity lifecycle/security workflows, account-security/recovery/outbox handling and durable refresh reservations. The append-only security-audit schema is migration 020 so the historical migration order remains intact.
 - Tenant audit events now require the existing trusted tenant transaction. The sink verifies the transaction-bound tenant and actor and writes inside that transaction; it never sets tenant RLS context from an event-supplied tenant ID. Global events use an empty tenant context in a separate transaction.
 - CI applies all migrations to a disposable PostgreSQL 16 service and runs real-database integration tests using a non-owner, `NOSUPERUSER`, `NOBYPASSRLS` application role. Verified cases include cross-tenant read/write isolation, active-membership denial, tenant-scoped audit visibility/insertion, one-time refresh reservation, concurrent refresh rejection and recovery after app-pool disconnect.
-- The latest completed CI run passed all 8 jobs: PostgreSQL 16 integration; full Node 22 verification on Ubuntu, macOS and Windows; security-focused Node 24 verification on Ubuntu, macOS and Windows; and dependency audit.
+- An earlier integrated commit passed all 8 CI jobs: PostgreSQL 16 integration; full Node 22 verification on Ubuntu, macOS and Windows; security-focused Node 24 verification on Ubuntu, macOS and Windows; and dependency audit. The later authorization commits were added through the GitHub connector and have no CI run attached yet; their tests are present but not claimed as executed.
 
 ### Remaining security gates
 
 - Node 24 full Core test suite is not claimed as green: an existing unrelated `ProcessIsolatedPolicyEngine` heap-limit test fails under Node 24. Node 24 currently runs the security-focused suite, typecheck, build, migration checks, runtime smoke test and process lifecycle tests; Node 22 runs the full suite.
 - No real OIDC provider credentials or issuer configuration have been supplied; the BFF is not mounted into the Core API and no BFF server is listening.
-- An initial default-deny role-to-permission matrix and operation/resource guard are now implemented in `src/security/tenant-authorization.ts`, with unit and transaction-bound guard tests. This is an engineering baseline only; Founder/domain-owner approval and wiring into each future protected domain operation remain required.
+- An initial default-deny role-to-permission matrix, transaction-bound authorization guard, fail-closed denial audit, and `runAuthorizedTenantOperation` application boundary are implemented in `src/security/`. Tests cover role boundaries, audit persistence failures and prevention of protected callbacks after denial. The latest authorization tests have not yet been executed by CI. This remains an engineering baseline; Founder/domain-owner approval and wiring into each actual protected domain operation and API route remain required.
 - Multi-key encryption-key rotation/key-version registry, external secret-manager integration and production key provisioning are not implemented. Existing encryption primitives use authenticated encryption and separate purpose keys in the BFF assembly, but this is not a complete key-management system.
 - No staging deployment, public bind, production database mutation or release merge has occurred.
