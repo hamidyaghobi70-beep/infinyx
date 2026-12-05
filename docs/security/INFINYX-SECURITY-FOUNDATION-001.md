@@ -282,3 +282,12 @@ This closes the identified membership-bootstrap audit gap for the application wr
 - PostgreSQL integration explicitly grants the isolated test role DELETE privileges and confirms the membership and invitation rows remain present after rejected delete attempts. Both governance audit tables also reject UPDATE/DELETE under the same test role.
 - PostgreSQL 16 integration, Node 22 full verification on Ubuntu/macOS/Windows, Node 24 security-focused verification on Ubuntu/macOS/Windows, migration validation, runtime smoke/process lifecycle checks and dependency audit all passed.
 - These database guards protect retained lifecycle history; they do not replace application-level authorization for legitimate role/status transitions.
+
+
+## OIDC BFF transport hardening — 2026-12-05
+
+- The assembled `createSecurityBffServer` now applies the shared no-store, anti-framing, no-sniffing, referrer and restrictive CSP response headers on every response.
+- Logout rejects request bodies before invoking the session handler; rejected or unknown request targets are drained so unread bodies do not linger on keep-alive connections.
+- OIDC configuration is validated at the server assembly boundary before discovery is attempted, rather than relying only on the discovery helper to validate it.
+- Regression tests cover response headers, body rejection, handler non-invocation and invalid configuration.
+- Exact code head `9738a898e35adb11029ddaf02840d08b18099717` passed CI run `47458894275`: **8/8 jobs passed**, including PostgreSQL 16 integration and the Node 22/24 cross-platform matrix.
