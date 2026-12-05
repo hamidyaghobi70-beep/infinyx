@@ -78,14 +78,14 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         if (active[0]) return { kind: "already_suspended" as const, suspensionId: active[0].suspension_id };
 
         const statements = await tx.query<{
-          statement_id: string; state: string; amount_due_minor_units: string;
+          statement_id: string; settlement_date: string; state: string; amount_due_minor_units: string;
         }>(
-          `SELECT statement_id::text AS statement_id, state,
+          `SELECT statement_id::text AS statement_id, settlement_date::text AS settlement_date, state,
                   amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1 AND settlement_date = $2::date
-              AND amount_due_minor_units > 0
-            ORDER BY currency_code
+            WHERE tenant_id = $1 AND settlement_date <= $2::date
+              AND amount_due_minor_units > 0 AND state IN ('open','closed','overdue','disputed')
+            ORDER BY settlement_date ASC, currency_code ASC
             FOR UPDATE`, [tenantId, settlementDate]
         );
         if (statements.some(row => row.state === "disputed")) {
@@ -97,6 +97,8 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
         if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
 
+        const effectiveCutoff = getRinovyxSettlementCutoff(overdue[0]!.settlement_date);
+        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(effectiveCutoff);
         const suspensionId = randomUUID();
         const inserted = await tx.query<{ suspension_id: string }>(
           `INSERT INTO rinovyx_merchant_service_suspensions
@@ -104,7 +106,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz)
            ON CONFLICT (tenant_id) WHERE lifted_at IS NULL DO NOTHING
            RETURNING suspension_id::text AS suspension_id`,
-          [suspensionId, tenantId, overdue[0]!.statement_id, cutoff.toISOString(), minimumUntil.toISOString()]
+          [suspensionId, tenantId, overdue[0]!.statement_id, effectiveCutoff.toISOString(), effectiveMinimumUntil.toISOString()]
         );
         if (!inserted[0]) {
           const current = await tx.query<{ suspension_id: string }>(
@@ -120,7 +122,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
           resourceType: "rinovyx.merchant_suspension",
           resourceId: suspensionId
         }, tx);
-        return { kind: "suspended" as const, suspensionId, suspendedAt: cutoff.toISOString(), minimumUntil: minimumUntil.toISOString() };
+        return { kind: "suspended" as const, suspensionId, suspendedAt: effectiveCutoff.toISOString(), minimumUntil: effectiveMinimumUntil.toISOString() };
       }
     }).then(result => {
       if (result.kind === "dispute_review_required") { response.status(409).json({ error: "dispute_review_required" }); return; }
@@ -164,7 +166,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
           `SELECT state, amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
             WHERE tenant_id = $1 AND amount_due_minor_units > 0
-              AND state <> 'settled'
+              AND state IN ('closed','overdue','disputed')
             FOR UPDATE`, [tenantId]
         );
         if (unpaid.some(row => row.state === "disputed")) return { kind: "dispute_review_required" as const };
