@@ -7,6 +7,7 @@ import { createAuthenticatedApiApp } from "../../src/api/authenticated-app.js";
 import { getAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { getSessionAccessToken } from "../../src/web/oidc-bff.js";
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
+import { PostgresWebSessionStore } from "../../src/web/session-store.js";
 import { decryptSessionTokenBundle, encryptSessionTokenBundle, hashOpaqueSecret } from "../../src/web/session-crypto.js";
 import * as oidc from "openid-client";
 import { discoverOidcClient, type OidcBffConfiguration } from "../../src/web/oidc-bff.js";
