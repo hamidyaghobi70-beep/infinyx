@@ -53,6 +53,7 @@ export class PostgresRateLimitStore implements Store {
          ON CONFLICT (key_hash) DO UPDATE
            SET total_hits = CASE
                  WHEN api_rate_limit_counters.reset_at <= statement_timestamp() THEN 1
+                 WHEN api_rate_limit_counters.total_hits >= 2147483647 THEN 2147483647
                  ELSE api_rate_limit_counters.total_hits + 1
                END,
                reset_at = CASE
