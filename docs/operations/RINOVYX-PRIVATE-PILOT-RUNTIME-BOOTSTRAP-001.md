@@ -39,7 +39,7 @@ Use the existing pool configuration:
 - `DATABASE_SSL_SERVERNAME`
 - Optional bounded pool settings: `DATABASE_POOL_MAX`, `DATABASE_CONNECTION_TIMEOUT_MS`, `DATABASE_IDLE_TIMEOUT_MS`, `DATABASE_STATEMENT_TIMEOUT_MS`
 
-The bootstrap performs `SELECT 1` before listening. It does not apply migrations. Migration execution must use a separately controlled migration role; the application runtime must use a least-privilege role with only the required grants.
+The bootstrap performs `SELECT 1` and verifies the required identity, session, audit, rate-limit and seller tables before listening. This is a presence check only; it does not prove grants, schema equivalence or data correctness. It does not apply migrations. Migration execution must use a separately controlled migration role; the application runtime must use a least-privilege role with only the required grants.
 
 ### OIDC provider and public origin
 
