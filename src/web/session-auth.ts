@@ -66,7 +66,7 @@ export function createWebSessionAuthMiddleware(
           return;
         }
 
-        const principal = createWebSessionAuthenticatedPrincipal(session, options.audience);
+        const principal = createWebSessionAuthenticatedPrincipal(session, options.audience, currentTime);
         response.locals.authenticatedPrincipal = principal;
         next();
       } catch {
