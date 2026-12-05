@@ -29,6 +29,13 @@ describe("authenticated API app composition", () => {
     })).rejects.toThrow("Invalid API audience configuration.");
   });
 
+  it("requires a 32-byte shared rate-limit HMAC secret before OIDC discovery", async () => {
+    await expect(createAuthenticatedApiApp({
+      ...base,
+      rateLimitHashKey: Buffer.alloc(31)
+    })).rejects.toThrow("Invalid rate-limit key hashing secret.");
+  });
+
   it("requires an Express router before initializing OIDC", async () => {
     await expect(createAuthenticatedApiApp({
       ...base,
