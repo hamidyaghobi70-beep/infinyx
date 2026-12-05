@@ -127,7 +127,7 @@ describe("tenant profile API boundary", () => {
     app.use(express.json());
     app.use(createTenantRouter(pool as never));
 
-    const response = await request(app).post("/tenant").send({ name: "فروشگاه آزمایشی" });
+    const response = await request(app).post("/tenant").send({ name: "فروشگاه آزمایشی", currencyCode: "IRR" });
     expect(response.status).toBe(201);
     expect(response.body.role).toBe("owner");
     expect(response.body.tenantId).toMatch(/^[0-9a-f-]{36}$/iu);
@@ -135,14 +135,14 @@ describe("tenant profile API boundary", () => {
       "BEGIN",
       "SELECT set_config('app.user_id', $1, true)",
       "SELECT set_config('app.tenant_id', $1, true)",
-      "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
+      "INSERT INTO tenants (id, name, timezone, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, $3, $4, $5)",
       expect.stringContaining("INSERT INTO tenant_memberships"),
       expect.stringContaining("INSERT INTO security_audit_events"),
       "COMMIT"
     ]);
     expect(calls[1]?.values).toEqual([principal.userId]);
     expect(calls[2]?.values).toEqual([response.body.tenantId]);
-    expect(calls[3]?.values).toEqual([response.body.tenantId, "فروشگاه آزمایشی", "UTC"]);
+    expect(calls[3]?.values).toEqual([response.body.tenantId, "فروشگاه آزمایشی", "UTC", "IRR", 0]);
     expect(calls[4]?.values).toEqual([response.body.tenantId, principal.userId]);
     expect(releaseCount).toBe(1);
   });
@@ -163,13 +163,17 @@ describe("tenant profile API boundary", () => {
     app.use(createTenantRouter(unusedPool as never));
 
     const invalidTimezone = await request(app).post("/tenant")
-      .send({ name: "فروشگاه", timezone: "Not/A_Timezone" });
+      .send({ name: "فروشگاه", timezone: "Not/A_Timezone", currencyCode: "IRR" });
     const forgedOwner = await request(app).post("/tenant")
-      .send({ name: "فروشگاه", userId: "00000000-0000-4000-8000-000000000002" });
+      .send({ name: "فروشگاه", currencyCode: "IRR", userId: "00000000-0000-4000-8000-000000000002" });
+    const invalidCurrency = await request(app).post("/tenant")
+      .send({ name: "فروشگاه", currencyCode: "XXX" });
     expect(invalidTimezone.status).toBe(400);
     expect(invalidTimezone.body).toEqual({ error: "invalid_store_timezone" });
     expect(forgedOwner.status).toBe(400);
     expect(forgedOwner.body).toEqual({ error: "invalid_tenant" });
+    expect(invalidCurrency.status).toBe(400);
+    expect(invalidCurrency.body).toEqual({ error: "invalid_store_currency" });
   });
 
 });
