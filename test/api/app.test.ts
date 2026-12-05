@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app } from "../../src/api/app.js";
+import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   it("serves the private alpha dashboard at the root path", async () => {
@@ -10,6 +10,26 @@ describe("HTTP foundation", () => {
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.text).toContain("INFINYX");
     expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+
+  it("mounts optional security middleware before the JSON body parser", async () => {
+    const securedApp = createApiApp({
+      securityBff: (request, response, next) => {
+        if (request.path === "/_security-order") {
+          response.status(204).json({ bodyParsed: request.body !== undefined });
+          return;
+        }
+        next();
+      }
+    });
+
+    const response = await request(securedApp)
+      .post("/_security-order")
+      .send({ payload: "must not be parsed before security middleware" });
+
+    expect(response.status).toBe(204);
+    expect(response.body).toEqual({});
   });
 
   it("returns a minimal liveness response", async () => {
