@@ -25,10 +25,10 @@ suite("PostgreSQL shared rate-limit store integration", () => {
   });
 
   afterAll(async () => {
-    if (createdKeys.length > 0) {
+    for (const key of createdKeys) {
       await pool.query(
-        "DELETE FROM api_rate_limit_counters WHERE key_hash = ANY($1::bytea[])",
-        [createdKeys.map(keyHash)]
+        "DELETE FROM api_rate_limit_counters WHERE key_hash = $1",
+        [keyHash(key)]
       );
     }
     await pool.end();
