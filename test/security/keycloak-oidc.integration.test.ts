@@ -228,20 +228,20 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       const session = await sessionResponse.json() as { authenticated: boolean; userId?: string; csrfToken?: string };
       expect(session).toMatchObject({ authenticated: true, userId });
       expect(typeof session.csrfToken).toBe("string");
-      const anonymousProtected = await fetch(`${base}/protected-test`);
+      const anonymousProtected = await fetch(`${base}/api/protected-test`);
       expect(anonymousProtected.status).toBe(401);
-      const protectedResponse = await fetch(`${base}/protected-test`, { headers: { cookie: sessionCookie! } });
+      const protectedResponse = await fetch(`${base}/api/protected-test`, { headers: { cookie: sessionCookie! } });
       expect(protectedResponse.status).toBe(200);
       expect(await protectedResponse.json()).toMatchObject({
         userId, issuer: configuration.issuer, subject, audience: ["infinyx-api"], trusted: true
       });
-      const csrfRejected = await fetch(`${base}/protected-write-test`, {
+      const csrfRejected = await fetch(`${base}/api/protected-write-test`, {
         method: "POST",
         headers: { cookie: sessionCookie!, "content-type": "application/json" },
         body: JSON.stringify({ untrusted: true })
       });
       expect(csrfRejected.status).toBe(403);
-      const csrfAccepted = await fetch(`${base}/protected-write-test`, {
+      const csrfAccepted = await fetch(`${base}/api/protected-write-test`, {
         method: "POST",
         headers: { cookie: sessionCookie!, origin: configuration.publicOrigin, "x-infinyx-csrf": session.csrfToken! }
       });
@@ -288,7 +288,7 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(logout.status).toBe(204);
       const anonymous = await fetch(`${base}/auth/session`, { headers: { cookie: sessionCookie! } });
       expect(await anonymous.json()).toEqual({ authenticated: false });
-      const protectedAfterLogout = await fetch(`${base}/protected-test`, { headers: { cookie: sessionCookie! } });
+      const protectedAfterLogout = await fetch(`${base}/api/protected-test`, { headers: { cookie: sessionCookie! } });
       expect(protectedAfterLogout.status).toBe(401);
       const revoked = await pool.query("SELECT revoked_at FROM web_sessions WHERE user_id = $1::uuid", [userId]);
       expect(revoked.rows[0]?.revoked_at).not.toBeNull();
