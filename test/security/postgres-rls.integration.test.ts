@@ -477,4 +477,4 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const persisted = await adminPool.query<{ currency_code: string; product_count: string }>("SELECT tenants.currency_code, (SELECT count(*)::text FROM products WHERE tenant_id = tenants.id) AS product_count FROM tenants WHERE tenants.id = $1", [tenantA]);
     expect(persisted.rows).toEqual([{ currency_code: "USD", product_count: "2" }]);
   });
-  });
+});
