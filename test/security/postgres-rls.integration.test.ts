@@ -30,7 +30,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let roleName: string;
   let tenantA: string;
   let tenantB: string;
+  let tenantC: string;
+  let tenantD: string;
   let userId: string;
+  let directoryUserId: string;
   let adminUserId: string;
   let targetUserId: string;
   let targetMembershipId: string;
@@ -41,7 +44,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const password = randomBytes(32).toString("hex");
     tenantA = `tenant-a-${randomUUID()}`;
     tenantB = `tenant-b-${randomUUID()}`;
+    tenantC = `tenant-c-${randomUUID()}`;
+    tenantD = `tenant-d-${randomUUID()}`;
     userId = randomUUID();
+    directoryUserId = randomUUID();
     adminUserId = randomUUID();
     targetUserId = randomUUID();
 
@@ -62,7 +68,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, $5, $6), ($3, $4, $5, $6)",
       [tenantA, "Tenant A", tenantB, "Tenant B", "USD", 2]
     );
-    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2), ($3)", [userId, adminUserId, targetUserId]);
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2), ($3, $4, 'USD', 2)",
+      [tenantC, "Directory Store C", tenantD, "Directory Store D"]
+    );
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2), ($3), ($4)", [userId, adminUserId, targetUserId, directoryUserId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'viewer'),
@@ -77,27 +87,21 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA, targetUserId]
     );
     targetMembershipId = targetMembership.rows[0]!.membership_id;
+    // Isolated directory fixtures do not alter tenantA/tenantB membership
+    // assumptions used by the existing authorization integration cases.
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $3::uuid, 'viewer')`,
-      [tenantB, userId, userId]
+       VALUES ($1, $2::text, $3::uuid, 'viewer'),
+              ($4, $2::text, $3::uuid, 'viewer')`,
+      [tenantC, directoryUserId, directoryUserId, tenantD]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships
          (tenant_id, user_id, internal_user_id, role, generation, status)
-       VALUES ($1, $2::text, $3::uuid, 'viewer', 1, 'suspended'),
-              ($1, $2::text, $3::uuid, 'viewer', 2, 'removed')`,
-      [tenantB, targetUserId, targetUserId]
-    );
-    // Immutable governance history intentionally keeps these random tenant
-    // fixtures in the disposable integration database after the test run.
-    await adminPool.query(
-      `INSERT INTO tenant_membership_audit_events
-         (tenant_id, actor_user_id, target_user_id, target_membership_id,
-          requested_status, previous_status, outcome, reason_code, correlation_id)
-       VALUES ($1, $2::text, $3::text, $4::uuid,
-               'suspended', 'active', 'denied', 'workspace_directory_fixture', $5::uuid)`,
-      [tenantA, adminUserId, targetUserId, targetMembershipId, randomUUID()]
+       VALUES ($1, $2::text, $3::uuid, 'viewer', 1, 'active'),
+              ($4, $2::text, $3::uuid, 'viewer', 1, 'suspended'),
+              ($4, $2::text, $3::uuid, 'viewer', 2, 'removed')`,
+      [tenantC, targetUserId, targetUserId, tenantD]
     );
     const tenantBEvent = createSecurityAuditEvent({
       type: "authorization.denied",
@@ -125,29 +129,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   afterAll(async () => {
     await appPool?.end();
     if (adminPool) {
-      if (tenantA && tenantB) {
-        const auditHistory = await adminPool.query<{ has_audit_history: boolean }>(
-          `SELECT
-             EXISTS (SELECT 1 FROM tenant_membership_audit_events WHERE tenant_id = ANY($1::text[]))
-             OR EXISTS (SELECT 1 FROM tenant_invitation_audit_events WHERE tenant_id = ANY($1::text[]))
-             AS has_audit_history`,
-          [[tenantA, tenantB]]
-        );
-        // Immutable audit history intentionally retains its tenant FK. These
-        // fixtures live in a disposable integration database, so preserve the
-        // tenant rows instead of weakening append-only guarantees for cleanup.
-        if (!auditHistory.rows[0]?.has_audit_history) {
-          await adminPool.query("DELETE FROM orders WHERE tenant_id = ANY($1::text[])", [[tenantA, tenantB]]);
-          await adminPool.query(
-            "DELETE FROM tenant_memberships WHERE tenant_id = ANY($1::text[])",
-            [[tenantA, tenantB]]
-          );
-          await adminPool.query(
-            "DELETE FROM tenants WHERE id = ANY($1::text[])",
-            [[tenantA, tenantB]]
-          );
-        }
-      }
+      // Tenant and governance fixtures are intentionally retained in the
+      // disposable CI database; database triggers enforce append-only history.
       if (roleName) {
         await adminPool.query("DROP OWNED BY " + roleName);
         await adminPool.query("DROP ROLE " + roleName);
@@ -855,7 +838,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: "workspace-directory-user-a",
-      userId
+      userId: directoryUserId
     });
     const userB = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
@@ -865,11 +848,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
 
     const aWorkspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), userA);
-    expect(aWorkspaces.map(item => item.tenantId).sort()).toEqual([tenantA, tenantB].sort());
+    expect(aWorkspaces.map(item => item.tenantId).sort()).toEqual([tenantC, tenantD].sort());
     expect(aWorkspaces.every(item => item.role === "viewer")).toBe(true);
 
     const bWorkspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), userB);
-    expect(bWorkspaces.map(item => item.tenantId)).toEqual([tenantA]);
+    expect(bWorkspaces.map(item => item.tenantId)).toEqual([tenantC]);
 
     // With no transaction-local user context, the user-directory policies
     // expose no membership or Store rows to the NOBYPASSRLS application role.
