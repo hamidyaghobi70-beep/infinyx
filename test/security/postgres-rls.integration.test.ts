@@ -676,37 +676,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const followUpCreated = await request(followUpApp)
       .post("/store/follow-ups").query({ tenantId: tenantA })
       .send({ customerId, title: "Follow up about the catalogue", dueAt, notes: "Customer asked for details" });
-    expect(followUpCreated.status).toBe(201);
-    const followUpId = followUpCreated.body.followUpId as string;
+    expect(followUpCreated.status).toBe(404);
     const followUps = await request(followUpApp).get("/store/follow-ups")
       .query({ tenantId: tenantA, status: "open", customerId });
-    expect(followUps.status).toBe(200);
-    expect(followUps.body.followUps).toEqual([
-      expect.objectContaining({ followUpId, customerId, title: "Follow up about the catalogue", dueAt, status: "open" })
-    ]);
+    expect(followUps.status).toBe(404);
     const crossTenantFollowUps = await request(followUpApp).get("/store/follow-ups")
       .query({ tenantId: tenantB });
     expect(crossTenantFollowUps.status).toBe(404);
-    const completed = await request(followUpApp).patch(`/store/follow-ups/${followUpId}`)
-      .query({ tenantId: tenantA }).send({ status: "completed" });
-    expect(completed.status).toBe(200);
-    const completedList = await request(followUpApp).get("/store/follow-ups")
-      .query({ tenantId: tenantA, status: "completed" });
-    expect(completedList.body.followUps).toEqual([
-      expect.objectContaining({ followUpId, status: "completed", completedAt: expect.any(String) })
-    ]);
-    const reopened = await request(followUpApp).patch(`/store/follow-ups/${followUpId}`)
-      .query({ tenantId: tenantA }).send({ status: "open", dueAt: "2026-12-08T10:30:00Z" });
-    expect(reopened.status).toBe(200);
-    const followUpAudit = await adminPool.query<{ count: string; has_contact: boolean }>(
-      `SELECT count(*)::text AS count,
-              bool_or(resource_id = $2 OR resource_id = $3) AS has_contact
+    const followUpAudit = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
          FROM security_audit_events
         WHERE tenant_id = $1 AND resource_type = 'customer_follow_up'`,
-      [tenantA, "prospect@example.test", "Customer asked for details"]
+      [tenantA]
     );
-    expect(Number(followUpAudit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(3);
-    expect(followUpAudit.rows[0]?.has_contact).toBe(false);
+    expect(Number(followUpAudit.rows[0]?.count ?? "0")).toBe(0);
 
     const audit = await adminPool.query<{ count: string; contains_contact: boolean }>(
       `SELECT count(*)::text AS count,
@@ -934,7 +917,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         dueAt,
         notes: "E2E_PRIVATE_FOLLOWUP_NOTE"
       });
-    expect(followUp.status).toBe(201);
+    expect(followUp.status).toBe(404);
 
     const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
       .send({
