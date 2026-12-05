@@ -54,7 +54,11 @@ const OWNER_PERMISSIONS: readonly TenantPermission[] = [
 ];
 
 const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
-  ...TENANT_PERMISSIONS.filter(permission => permission !== "security.audit.read")
+  ...TENANT_PERMISSIONS.filter(permission =>
+    permission !== "security.audit.read" &&
+    permission !== "commission.manage" &&
+    permission !== "integration.manage"
+  )
 ];
 
 const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
