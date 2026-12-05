@@ -140,11 +140,11 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(page.status).toBe(200);
       const cookies = setCookies(page);
       const html = await page.text();
-      const tag = html.match(/<form\\b[^>]*>/iu)?.[0];
+      const tag = html.match(/<form\b[^>]*>/iu)?.[0];
       expect(tag).toBeTruthy();
       const action = new URL(attributes(tag!).get("action")!, page.url || url.href);
       const data = new URLSearchParams();
-      for (const match of html.matchAll(/<input\\b[^>]*>/giu)) {
+      for (const match of html.matchAll(/<input\b[^>]*>/giu)) {
         const input = attributes(match[0]);
         const name = input.get("name");
         if (name && input.get("type") === "hidden") data.set(name, input.get("value") ?? "");
