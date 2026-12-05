@@ -20,7 +20,8 @@ const migrations = [
   ["014_account_recovery_workflow.cjs", require("../../migrations/014_account_recovery_workflow.cjs"), ["user_account_recovery_transactions", "user_account_recovery_audit_events"]],
   ["015_database_owned_session_revocation_completion.cjs", require("../../migrations/015_database_owned_session_revocation_completion.cjs"), ["complete_identity_session_revocation", "complete_user_account_session_revocation"]],
   ["016_durable_session_refresh_reservation.cjs", require("../../migrations/016_durable_session_refresh_reservation.cjs"), ["refresh_attempt_id"]],
-  ["020_security_audit_events.cjs", require("../../migrations/020_security_audit_events.cjs"), ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]]
+  ["020_security_audit_events.cjs", require("../../migrations/020_security_audit_events.cjs"), ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]],
+  ["021_append_only_tenant_membership_audit.cjs", require("../../migrations/021_append_only_tenant_membership_audit.cjs"), ["tenant_membership_audit_events", "append-only", "BEFORE UPDATE OR DELETE"]]
 ] as const;
 
 describe("PostgreSQL security foundation migrations", () => {
@@ -34,6 +35,14 @@ describe("PostgreSQL security foundation migrations", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\n");
     for (const fragment of required) expect(sql).toContain(fragment);
+  });
+
+  it("protects tenant membership audit history from mutation", () => {
+    const statements: string[] = [];
+    migrations[17]![1].up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("BEFORE UPDATE OR DELETE ON tenant_membership_audit_events");
+    expect(sql).toContain("Tenant membership audit events are append-only");
   });
 
   it("binds tenant tables and security audit rows to transaction-local context with forced RLS", () => {
