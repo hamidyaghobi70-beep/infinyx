@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   AuthenticationError,
   createAuthenticatedPrincipalResolver,
+  createWebSessionAuthenticatedPrincipal,
   createBearerAuthMiddleware,
   createOidcJwksPrincipalVerifier,
   createPrincipalMemoryScope,
@@ -272,6 +273,23 @@ describe("personal memory scope", () => {
     } as unknown as Request;
     expect(getAuthenticatedPrincipal(request)).toBeNull();
   });
+  it("rejects a caller-constructed web-session-shaped object as an unverified principal source", () => {
+    const forgedSession = {
+      userId: internalUserId,
+      issuer,
+      subject: "forged-subject",
+      csrfTokenHash: Buffer.alloc(32),
+      csrfToken: "A".repeat(43),
+      tokenBundle: { accessToken: "forged", accessTokenExpiresAt: Date.now() + 60_000 },
+      idleExpiresAt: new Date(Date.now() + 60_000),
+      absoluteExpiresAt: new Date(Date.now() + 60_000)
+    };
+    expect(() => createWebSessionAuthenticatedPrincipal(
+      forgedSession as never,
+      authorizedParty
+    )).toThrow(AuthenticationError);
+  });
+
 });
 
 async function identityForMemory() {
