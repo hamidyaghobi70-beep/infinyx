@@ -53,7 +53,7 @@ function readKey(keyring: VersionedInvitationKeyring, version: number): Buffer {
   if (!Buffer.isBuffer(key) || key.length !== KEY_BYTES) {
     throw new TenantInvitationCryptoError();
   }
-  return key;
+  return Buffer.from(key);
 }
 
 function validateKeyring(keyring: VersionedInvitationKeyring): Buffer {
