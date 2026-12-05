@@ -19,6 +19,7 @@ The current permission matrix reserves `commission.manage` for the tenant owner.
 | `POST /commission/settlements/close?tenantId=...` | `commission.manage` | Close a past Tehran calendar day |
 | `POST /commission/statements/:statementId/payment-submissions?tenantId=...` | `commission.manage` | Submit a manual bank-transfer claim |
 | `POST /commission/payment-submissions/:paymentSubmissionId/verify?tenantId=...` | `commission.manage` | Verify payment and settle the statement |
+| `POST /commission/payment-submissions/:paymentSubmissionId/reject?tenantId=...` | `commission.manage` | Reject an invalid or unverifiable payment claim |
 
 ### Commission assessment
 
@@ -59,7 +60,7 @@ Payment submission body:
 
 The submitted amount and currency must exactly match the closed statement's full amount due. Only one pending submission is accepted for a statement at a time. A submission is a claim, not proof of payment; this endpoint does not accept or interpret a receipt image.
 
-The verification endpoint accepts an empty JSON object. It is owner-authorized and must only be called after a human independently checks the bank transaction. In one tenant transaction it marks the submission verified, marks the statement settled, and appends a negative `settlement_verified` ledger entry. Repeated verification of an already-settled statement is idempotent.
+The verification endpoint accepts an empty JSON object. The rejection endpoint requires a non-empty `reason` (maximum 500 characters); a rejected claim leaves the statement unpaid and permits a new submission. Both actions are owner-authorized and must only be called after a human independently checks the bank transaction. In one tenant transaction it marks the submission verified, marks the statement settled, and appends a negative `settlement_verified` ledger entry. Repeated verification of an already-settled statement is idempotent.
 
 ## Financial and product limitations
 
