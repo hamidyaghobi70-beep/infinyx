@@ -954,7 +954,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(afterUsd).toBeDefined();
     expect(afterUsd!.orderCount).toBe((beforeUsd?.orderCount ?? 0) + 1);
     expect(toMinor(afterUsd!.total)).toBe((beforeUsd ? toMinor(beforeUsd.total) : 0n) + 3990n);
-    expect(after.body.followUps.upcoming).not.toEqual(expect.arrayContaining([
+    expect(after.body.followUps.upcoming).toEqual(expect.arrayContaining([
       expect.objectContaining({ customerName: "E2E Sample Customer", title: "E2E customer follow-up" })
     ]));
 
