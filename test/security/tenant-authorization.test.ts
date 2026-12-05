@@ -10,6 +10,8 @@ describe("central tenant permission policy", () => {
   it("keeps administrator access broad but separates security audit access", () => {
     expect(evaluateTenantPermission("admin", "tenant.members.manage")).toBe(true);
     expect(evaluateTenantPermission("admin", "security.audit.read")).toBe(false);
+    expect(evaluateTenantPermission("admin", "commission.manage")).toBe(false);
+    expect(evaluateTenantPermission("admin", "integration.manage")).toBe(false);
   });
 
   it("limits managers to operational permissions", () => {
