@@ -17,6 +17,7 @@ The initial permission contract is explicit and closed:
 - Tenant: `tenant.read`, `tenant.settings.manage`
 - Membership: `tenant.members.read`, `tenant.members.manage`
 - Customer: `customer.read`, `customer.create`, `customer.update`, `customer.delete`
+- Deferred Follow-up: `customer.followup.manage` is reserved in the TypeScript contract but intentionally excluded from the active permission catalog and every role grant. It is denied for all roles until the Founder approves its policy.
 - Product: `product.read`, `product.create`, `product.update`, `product.delete`
 - Order: `order.read`, `order.create`, `order.update`, `order.cancel`
 - Marketing: `marketing.read`, `marketing.manage`
@@ -65,7 +66,7 @@ This matrix is the Founder-approved initial role baseline for implementation. It
 
 ## Integration boundary and remaining gates
 
-This policy module is added to the isolated PR #143 branch. It is not yet wired into the live Express API or current Core domain routes because the baseline has no protected business routes to guard. Each future domain service/route must call the permission guard before performing its operation, and sensitive operations need narrower action-specific rules and audit recording.
+This policy module is implemented in the isolated PR #143 branch and is consumed by the Store/Product, Customer/Lead, Order and Dashboard route modules through `runAuthorizedTenantOperation(...)`. The approved manual MVP routers are composed by `createRinovyxAuthenticatedApiRouter(...)` and are intended to be supplied to `createAuthenticatedApiApp(...)`, which provides the OIDC BFF, session authentication and CSRF boundary. The default `src/server.ts` does not mount this authenticated app, so these business routes remain inactive. The Follow-up router is deliberately excluded from the composition and its reserved permission is default-deny pending Founder approval. Each newly exposed domain operation must continue to use the permission guard and resource-specific audit rules.
 
 The initial role matrix has Founder approval for implementation. Domain owners must still add resource-specific business rules before exposing sensitive operations. The exact integrated commit must pass CI and a security review. No live identity provider, production secrets, staging database, public endpoint or deployment is configured or authorized here.
 
