@@ -274,7 +274,7 @@ try {
   // Seller lifecycle controls expose only transitions supported by the API and carry CSRF.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
-      { tenantId: "tenant-a", name: "فروشگاه چرخه عملیات" }
+      { tenantId: "tenant-a", name: "فروشگاه چرخه عملیات", role: "owner" }
     ] } });
     const { page, apiState } = test;
     apiState.products = [{ productId: "product-1", name: "محصول آزمایشی", sku: "SKU-1", currencyCode: "USD", price: "12.50" }];
