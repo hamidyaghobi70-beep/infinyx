@@ -69,7 +69,8 @@ export function createAuthenticatedPrincipalResolver(
 export function createWebSessionAuthenticatedPrincipal(
   session: VerifiedWebSessionIdentity,
   audience: string,
-  currentTime: Date = new Date()
+  currentTime: Date = new Date(),
+  refreshedIdleExpiresAt?: Date
 ): AuthenticatedPrincipal {
   if (!isVerifiedWebSession(session) ||
       typeof session.userId !== "string" || !UUID_PATTERN.test(session.userId) ||
@@ -81,6 +82,8 @@ export function createWebSessionAuthenticatedPrincipal(
       !Number.isFinite(session.idleExpiresAt.getTime()) ||
       !(session.absoluteExpiresAt instanceof Date) ||
       !Number.isFinite(session.absoluteExpiresAt.getTime()) ||
+      (refreshedIdleExpiresAt !== undefined &&
+        (!(refreshedIdleExpiresAt instanceof Date) || !Number.isFinite(refreshedIdleExpiresAt.getTime()))) ||
       !(currentTime instanceof Date) || !Number.isFinite(currentTime.getTime())) {
     throw new AuthenticationError();
   }
@@ -88,7 +91,7 @@ export function createWebSessionAuthenticatedPrincipal(
   try { issuer = new URL(session.issuer); }
   catch { throw new AuthenticationError(); }
   const expiresAt = Math.floor(
-    Math.min(session.idleExpiresAt.getTime(), session.absoluteExpiresAt.getTime()) / 1000
+    Math.min(refreshedIdleExpiresAt?.getTime() ?? session.idleExpiresAt.getTime(), session.absoluteExpiresAt.getTime()) / 1000
   );
   if (issuer.protocol !== "https:" || issuer.username || issuer.password ||
       issuer.search || issuer.hash || expiresAt <= Math.floor(currentTime.getTime() / 1000)) {
