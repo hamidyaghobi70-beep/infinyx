@@ -74,12 +74,17 @@ exports.up = (pgm) => {
     RETURNS trigger LANGUAGE plpgsql AS $function$
     DECLARE order_row orders%ROWTYPE;
     BEGIN
-      SELECT * INTO order_row FROM orders
-       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
-       FOR UPDATE;
+      IF TG_OP = 'DELETE' THEN
+        SELECT * INTO order_row FROM orders
+         WHERE tenant_id = OLD.tenant_id AND order_id = OLD.order_id FOR UPDATE;
+      ELSE
+        SELECT * INTO order_row FROM orders
+         WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id FOR UPDATE;
+      END IF;
       IF NOT FOUND OR order_row.status <> 'draft' THEN
         RAISE EXCEPTION 'Order items can only change while the Order is draft';
       END IF;
+      IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
       IF (NEW.currency_code, NEW.currency_minor_unit_exponent) IS DISTINCT FROM
          (order_row.currency_code, order_row.currency_minor_unit_exponent) THEN
         RAISE EXCEPTION 'Order item currency must match the Order snapshot';
@@ -88,7 +93,7 @@ exports.up = (pgm) => {
     END;
     $function$;
     CREATE TRIGGER order_items_draft_guard
-      BEFORE INSERT OR UPDATE ON order_items
+      BEFORE INSERT OR UPDATE OR DELETE ON order_items
       FOR EACH ROW EXECUTE FUNCTION enforce_order_item_draft_and_snapshot();
 
     CREATE FUNCTION enforce_order_lifecycle()
