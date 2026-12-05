@@ -159,6 +159,32 @@ describe("createSecurityBffServer", () => {
     await expect(fetch(`http://127.0.0.1:${address.port}/auth/session`)).rejects.toThrow();
   });
 
+  it("destroys a partially written response from the standalone BFF server", async () => {
+    const handlers = {
+      startLogin: vi.fn(),
+      handleCallback: vi.fn(),
+      getSession: vi.fn((_request: unknown, response: import("node:http").ServerResponse) => {
+        response.writeHead(200, { "content-type": "text/plain" });
+        response.write("partial");
+        throw new Error("late handler failure");
+      }),
+      logout: vi.fn()
+    };
+    mocks.discover.mockResolvedValue({});
+    mocks.createHandlers.mockReturnValue(handlers);
+    const server = await createSecurityBffServer({
+      pool: {} as Pool,
+      configuration,
+      sessionEncryptionKey: Buffer.alloc(32, 1),
+      transactionEncryptionKey: Buffer.alloc(32, 2)
+    });
+    servers.push(server);
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("No test server address");
+    await expect(fetch(`http://127.0.0.1:${address.port}/auth/session`)).rejects.toThrow();
+  });
+
   it("applies no-store security headers to the assembled OIDC server", async () => {
     const { url } = await startServer();
     const response = await fetch(`${url}/auth/session`);
