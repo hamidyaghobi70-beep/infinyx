@@ -30,6 +30,7 @@
     @media(max-width:760px){.layout{display:block}.sidebar{position:sticky;z-index:5;top:0;height:auto;padding:10px 12px;border-left:0;border-bottom:1px solid var(--line);display:block}.brand{padding:0 3px 10px}.logo{width:34px;height:34px;font-size:19px}.brand strong{font-size:15px}.brand small{font-size:9px}.nav-label,.side-note{display:none}.nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}.nav a{white-space:nowrap;padding:9px 10px;font-size:10px}.nav-icon{font-size:13px;width:auto}.topbar{margin-bottom:25px}.heading{align-items:flex-start;flex-direction:column}.date-chip{display:none}main{padding:19px 14px 30px}.mode{font-size:10px}.profile{font-size:10px}.order-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:390px){.stats{grid-template-columns:1fr 1fr;gap:9px}.stat{padding:13px}.stat-value{font-size:23px}.nav a{padding:8px}.nav-icon{display:none}.top-actions{gap:6px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+    .mvp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.mvp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}.mvp-form label{display:grid;gap:6px;color:#aebdd0;font-size:11px}.mvp-form input,.mvp-form select,.mvp-form textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid #30445d;border-radius:9px;background:#0b1727;color:#eef4fc;font:inherit;font-size:12px}.mvp-form textarea{min-height:68px;resize:vertical}.mvp-form .wide{grid-column:1/-1}.action-button{border:1px solid #24758a;border-radius:9px;padding:10px 14px;background:#12384a;color:#e8fbff;font-size:11px;cursor:pointer}.action-button:disabled{opacity:.45;cursor:not-allowed}.mvp-list{display:grid;gap:8px;margin-top:14px}.mvp-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px;border:1px solid #26384f;border-radius:10px;background:#0d1929;min-width:0}.mvp-row-main{min-width:0;display:grid;gap:5px}.mvp-row-main b{font-size:12px;overflow-wrap:anywhere}.mvp-row-main span{font-size:10px;color:#91a3bb;overflow-wrap:anywhere}.mvp-row-actions{display:flex;gap:6px;flex:none}.mvp-row-actions button{border:1px solid #3b5874;border-radius:8px;padding:7px 9px;background:#172b40;color:#dce8f5;font:inherit;font-size:10px;cursor:pointer}.form-status{min-height:18px;margin:8px 0 0;color:#91a3bb;font-size:10px;line-height:1.8}.form-status[data-kind="error"]{color:#ee9b9b}.form-status[data-kind="success"]{color:#65d6a2}.mvp-hint{margin-top:10px;color:#91a3bb;font-size:10px;line-height:1.9}@media(max-width:850px){.mvp-grid{grid-template-columns:1fr}}@media(max-width:520px){.mvp-form{grid-template-columns:1fr}.mvp-form .wide{grid-column:auto}.mvp-row{align-items:flex-start;flex-direction:column}.mvp-row-actions{width:100%}}
   .workspace-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.workspace-control select{max-width:220px;min-width:130px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:inherit}.workspace-control select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.retry-button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--surface2);color:var(--text);font:inherit;cursor:pointer}.retry-button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}@media(max-width:700px){.workspace-control select{max-width:145px;min-width:100px}.top-actions{flex-wrap:wrap;justify-content:flex-end}}</style>
 </head>
 <body>
@@ -42,10 +43,10 @@
       <div class="nav-label">فضای کاری</div>
       <nav class="nav">
         <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
-        <a href="#orders"><span class="nav-icon">▤</span>سفارش‌ها</a>
-        <a href="#customers"><span class="nav-icon">♙</span>مشتریان و سرنخ‌ها</a>
-        <a href="#products"><span class="nav-icon">◇</span>محصولات</a>
-        <a href="#followups"><span class="nav-icon">◷</span>پیگیری‌ها</a>
+        <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
+        <a href="#customer-workflow"><span class="nav-icon">♙</span>مشتریان و سرنخ‌ها</a>
+        <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
+        <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -120,6 +121,30 @@
           <div class="table-wrap"><table><thead><tr><th>شناسه سفارش</th><th>وضعیت</th><th>مبلغ ثبت‌شده</th><th>زمان ثبت</th></tr></thead><tbody id="recent-orders"><tr><td class="empty" colspan="4"><strong>در انتظار انتخاب فروشگاه</strong><span>هیچ داده ساختگی نمایش داده نمی‌شود.</span></td></tr></tbody></table></div>
         </div>
       </section>
+      <section id="product-workflow" aria-labelledby="product-workflow-title">
+        <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
+      </section>
+      <section id="customer-workflow" aria-labelledby="customer-workflow-title">
+        <div class="section-head"><h2 id="customer-workflow-title">مدیریت مشتریان و سرنخ‌ها</h2><span>ثبت دستی و منبع مشخص</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت مشتری یا سرنخ</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
+          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">سرنخ</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>فهرست مشتریان و سرنخ‌ها</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
+      </section>
+      <section id="followup-workflow" aria-labelledby="followup-workflow-title">
+        <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>زمان‌بندی پیگیری</h3><div class="panel-sub">زمان باید همراه با offset معتبر وارد شود.</div>
+          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / سرنخ<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>پیگیری‌های باز</h3><div class="panel-sub">پس از تکمیل، از فهرست کارهای باز خارج می‌شوند.</div><div class="mvp-list" id="followup-list"></div></article></div>
+      </section>
+      <section id="order-workflow" aria-labelledby="order-workflow-title">
+        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش دستی</h2><span>ثبت سفارش به‌معنی دریافت وجه نیست</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
+          <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
+      </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
   </div>
@@ -135,7 +160,118 @@
   let workspaces = [];
   let selectedTenantId = null;
   let requestGeneration = 0;
+  let csrfToken = null;
+  let storeCurrencyCode = null;
+  let storeTimezone = "UTC";
+  let products = [];
+  let customers = [];
+  let followUps = [];
+  let orders = [];
 
+  async function api(path, method = "GET", body) {
+    const headers = { "Accept": "application/json" };
+    if (method !== "GET" && method !== "HEAD") {
+      if (!csrfToken) {
+        const sessionResponse = await fetch("/auth/session", { method:"GET", credentials:"same-origin", cache:"no-store", headers:{ "Accept":"application/json" } });
+        const session = await sessionResponse.json().catch(() => ({}));
+        if (!sessionResponse.ok || session.authenticated !== true || typeof session.csrfToken !== "string") throw new Error("session_required");
+        csrfToken = session.csrfToken;
+      }
+      headers["Content-Type"] = "application/json";
+      headers["x-infinyx-csrf"] = csrfToken;
+    }
+    const response = await fetch("/api" + path, { method, credentials:"same-origin", cache:"no-store", headers,
+      ...(body === undefined ? {} : { body:JSON.stringify(body) }) });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) { signedOut(); throw new Error("session_required"); }
+    if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
+    return payload;
+  }
+  function setFormStatus(id, text, kind = "") {
+    const node = $(id); if (!node) return;
+    node.textContent = text; node.dataset.kind = kind;
+  }
+  function makeRow(container, heading, detail, actionText, action) {
+    const row=document.createElement("div"); row.className="mvp-row";
+    const main=document.createElement("div"); main.className="mvp-row-main";
+    const title=document.createElement("b"); title.textContent=heading;
+    const subtitle=document.createElement("span"); subtitle.textContent=detail;
+    main.append(title,subtitle); row.append(main);
+    if(actionText && action){const actions=document.createElement("div");actions.className="mvp-row-actions";
+      const button=document.createElement("button");button.type="button";button.textContent=actionText;
+      button.addEventListener("click",action);actions.append(button);row.append(actions);}
+    container.append(row);
+  }
+  function setOptions(node, values, placeholder, labelOf) {
+    node.textContent=""; const first=document.createElement("option");first.value="";first.textContent=placeholder;node.append(first);
+    values.forEach(value=>{const option=document.createElement("option");option.value=value.id;option.textContent=labelOf(value);node.append(option);});
+  }
+  async function loadMvpData(tenantId, generation) {
+    try {
+      const query="?tenantId="+encodeURIComponent(tenantId);
+      const [p,c,f,o]=await Promise.all([
+        api("/store/products"+query),api("/store/customers"+query),
+        api("/store/follow-ups"+query+"&status=open"),api("/store/orders"+query)
+      ]);
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
+      followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
+      renderMvpData();
+    } catch {
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      products=[];customers=[];followUps=[];orders=[];renderMvpData();
+      ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
+    }
+  }
+  function renderMvpData() {
+    const productList=$("product-list");productList.textContent="";
+    if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
+    products.forEach(item=>makeRow(productList,item.name,[item.sku||"بدون SKU",item.currencyCode+" "+item.price].join(" · "),null,null));
+    const customerList=$("customer-list");customerList.textContent="";
+    if(!customers.length)showEmpty(customerList,"مشتری یا سرنخی ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
+    customers.forEach(item=>makeRow(customerList,item.name,[(item.recordType==="lead"?"سرنخ":"مشتری"),item.source,item.email||item.phone||"بدون راه تماس"].join(" · "),
+      item.recordType==="lead"?"تبدیل به مشتری":null,item.recordType==="lead"?async()=>{
+        try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/convert?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
+        catch{setFormStatus("customer-status","تبدیل سرنخ انجام نشد.","error");}
+      }:null));
+    setOptions($("followup-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک مشتری انتخاب کنید":"ابتدا مشتری ثبت کنید",x=>x.name);
+    setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
+    setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+    const followList=$("followup-list");followList.textContent="";
+    if(!followUps.length)showEmpty(followList,"پیگیری بازی وجود ندارد","پیگیری جدید از فرم ثبت می‌شود.");
+    followUps.forEach(item=>{const customer=customers.find(x=>x.customerId===item.customerId);
+      makeRow(followList,item.title,(customer?.name||"مشتری")+" · "+dateLabel(item.dueAt,storeTimezone),"انجام شد",async()=>{
+        try{await api("/store/follow-ups/"+encodeURIComponent(item.followUpId)+"?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{status:"completed"});await loadDashboard(selectedTenantId);}
+        catch{setFormStatus("followup-status","به‌روزرسانی پیگیری انجام نشد.","error");}
+      });});
+    const orderList=$("order-list");orderList.textContent="";
+    if(!orders.length)showEmpty(orderList,"سفارشی ثبت نشده است","پس از ثبت سفارش، پیش‌نویس اینجا نمایش داده می‌شود.");
+    const orderLabels={draft:"پیش‌نویس",confirmed:"تأییدشده",fulfilled:"تکمیل‌شده",cancelled:"لغوشده"};
+    orders.forEach(item=>makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8),
+      item.status==="draft"?"تأیید سفارش":null,item.status==="draft"?async()=>{
+        try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/confirm?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
+        catch{setFormStatus("order-status","تأیید سفارش انجام نشد.","error");}
+      }:null));
+    const currencyReady=typeof storeCurrencyCode==="string"&&storeCurrencyCode.length===3;
+    $("product-submit").disabled=!currencyReady;
+    $("order-submit").disabled=!currencyReady||products.length===0;
+    $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
+  }
+  async function bindCreateForm(formId,statusId,path,buildBody) {
+    const form=$(formId);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();if(!selectedTenantId)return;
+      const button=form.querySelector('button[type="submit"]');button.disabled=true;setFormStatus(statusId,"در حال ثبت…");
+      try{await api(path+"?tenantId="+encodeURIComponent(selectedTenantId),"POST",buildBody(new FormData(form)));
+        form.reset();setFormStatus(statusId,"با موفقیت ثبت شد.","success");await loadDashboard(selectedTenantId);
+      }catch(error){setFormStatus(statusId,error instanceof Error&&error.message==="store_currency_required"?"ابتدا ارز فروشگاه باید تعیین شود.":"ثبت انجام نشد؛ ورودی‌ها، مجوز و اتصال را بررسی کنید.","error");}
+      finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
+    });
+  }
+  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
+  void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),notes:String(d.get("notes")||"")||null}));
+  void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
+  void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
   const labels = {
     draft: "پیش‌نویس", confirmed: "تأییدشده",
     fulfilled: "تکمیل‌شده", cancelled: "لغوشده"
@@ -147,6 +283,7 @@
     notice.hidden = false;
   };
   const clearDashboard = () => {
+    products=[]; customers=[]; followUps=[]; orders=[]; storeCurrencyCode=null; storeTimezone="UTC";
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
@@ -234,7 +371,9 @@
         });
         recent.append(row);
       });
+      storeCurrencyCode = data.store.currencyCode; storeTimezone = data.store.timezone;
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
+      void loadMvpData(tenantId, generation);
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
@@ -242,7 +381,7 @@
     }
   }
   function signedOut() {
-    requestGeneration++; selectedTenantId = null; clearDashboard();
+    requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; clearDashboard();
     select.disabled = true;
     setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
   }
