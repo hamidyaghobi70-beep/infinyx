@@ -113,6 +113,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         // fixtures live in a disposable integration database, so preserve the
         // tenant rows instead of weakening append-only guarantees for cleanup.
         if (!auditHistory.rows[0]?.has_audit_history) {
+          await adminPool.query("DELETE FROM orders WHERE tenant_id = ANY($1::text[])", [[tenantA, tenantB]]);
           await adminPool.query(
             "DELETE FROM tenant_memberships WHERE tenant_id = ANY($1::text[])",
             [[tenantA, tenantB]]
