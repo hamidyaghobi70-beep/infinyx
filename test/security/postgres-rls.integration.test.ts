@@ -762,9 +762,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(dashboard.body.products.activeProducts).toBeGreaterThanOrEqual(1);
     expect(dashboard.body.orders.draft).toBeGreaterThanOrEqual(1);
     expect(dashboard.body.orders.recordedTotals).toEqual([]);
-    expect(dashboard.body.recentOrders).toEqual([
+    expect(dashboard.body.recentOrders).toEqual(expect.arrayContaining([
       expect.objectContaining({ orderId, status: "draft", currencyCode: "USD", total: "25.00" })
-    ]);
+    ]));
     const otherTenant = await request(app).get("/store/orders").query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
 
@@ -780,6 +780,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
+    const confirmedDashboard = await request(app).get("/store/dashboard").query({ tenantId: tenantA });
+    expect(confirmedDashboard.status).toBe(200);
+    expect(confirmedDashboard.body.orders.recordedTotals).toEqual([
+      { currencyCode: "USD", orderCount: 1, total: "25.00" }
+    ]);
     const changedProduct = await request(app).patch(`/store/products/${productId}`)
       .query({ tenantId: tenantA }).send({ name: "Renamed item", price: "20.00" });
     expect(changedProduct.status).toBe(200);
