@@ -114,4 +114,14 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.body).toEqual({ error: "verification_body_must_be_empty" });
   });
 
+  it("requires a non-empty reason before rejecting a payment claim", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/commission/payment-submissions/00000000-0000-4000-8000-000000000010/reject")
+      .query({ tenantId: "tenant-a" })
+      .send({ reason: " " });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_rejection_reason" });
+  });
+
 });
