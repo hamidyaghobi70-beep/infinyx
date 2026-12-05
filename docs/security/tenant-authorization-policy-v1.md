@@ -44,17 +44,17 @@ This matrix is an initial conservative policy, not a substitute for resource-spe
 - `evaluateTenantPermission(role, permission)` is a pure, default-deny role policy.
 - `authorizeTenantPermission(transaction, principal, permission, resourceTenantId)` resolves the active membership inside the transaction and returns a structured allow/deny decision.
 - `requireTenantPermission(...)` is the throwing guard for domain services.
-- `requireAuditedTenantPermission(...)` persists a structured `authorization.denied` event in the same tenant transaction before rejecting the operation; audit persistence failure also rejects the operation.
-- `runAuthorizedTenantOperation(...)` is the application-layer entry point: it establishes the tenant transaction/RLS context, verifies membership, enforces and audits the permission decision, and only then invokes protected domain work.
+- `auditTenantPermissionDecision(...)` persists a structured `authorization.denied` event in the same tenant transaction and returns the deny decision without throwing, allowing the transaction to commit.
+- `runAuthorizedTenantOperation(...)` is the application-layer entry point: it establishes the tenant transaction/RLS context, verifies membership, enforces and audits the permission decision, invokes protected work only on allow, commits the denial audit, and raises the authorization error after commit.
 - The guard rejects unknown permissions, missing/inactive membership, role gaps and resource-tenant mismatch.
 - The transaction itself is created by the existing tenant transaction boundary; callers cannot manufacture a trusted transaction context.
 
 ## Tests added
 
 - Role matrix checks for owner, admin, manager, editor and viewer.
-- Denied authorization decisions are audited before the operation fails.
+- Denied authorization decisions are committed to the audit table before the operation fails.
 - Protected callbacks are not invoked when membership, tenant matching, permission, or audit persistence fails.
-- Audit persistence failure is fail-closed.
+- Audit persistence failure is fail-closed and rolls back the transaction.
 - Default-deny behavior for unknown permissions.
 - Active manager allowed for a declared order action.
 - Manager denied membership administration.
