@@ -26,6 +26,12 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("editor", "tenant.settings.manage")).toBe(false);
   });
 
+  it("keeps the deferred Follow-up permission denied for every role", () => {
+    for (const role of ["owner", "admin", "manager", "editor", "viewer"] as const) {
+      expect(evaluateTenantPermission(role, "customer.followup.manage")).toBe(false);
+    }
+  });
+
   it("keeps viewers read-only and denies unknown permissions by default", () => {
     expect(evaluateTenantPermission("viewer", "customer.read")).toBe(true);
     expect(evaluateTenantPermission("viewer", "customer.update")).toBe(false);
