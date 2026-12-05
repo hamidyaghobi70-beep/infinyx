@@ -357,6 +357,21 @@ describe("OIDC-backed Node BFF handlers", () => {
     );
   });
 
+  it("accepts lowercase Bearer token type during refresh", async () => {
+    const f = setup();
+    vi.mocked(f.oidcClient.refreshTokenGrant).mockResolvedValueOnce({
+      access_token: "refreshed-access-token",
+      refresh_token: "rotated-refresh-token",
+      token_type: "bearer",
+      expires_in: 300
+    } as never);
+    const accessToken = await (await import("../../src/web/oidc-bff.js")).getSessionAccessToken(
+      createOpaqueSessionId(),
+      f.dependencies
+    );
+    expect(accessToken).toBe("refreshed-access-token");
+  });
+
   it("fails closed when the provider identity has no internal-user mapping", async () => {
     const f = setup();
     vi.mocked(f.database.query).mockResolvedValueOnce({ rows: [], rowCount: 0 } as never);
