@@ -31,7 +31,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   // The protected API middleware must authenticate and enforce CSRF before
   // the route-owned parser consumes any request body.
   if (options.authenticatedApi) {
-    application.use("/api", options.authenticatedApi.middleware, options.authenticatedApi.router);
+    application.use("/api", options.authenticatedApi.middleware, express.json({ limit: "100kb" }), options.authenticatedApi.router);
   }
   application.use(express.json({ limit: "100kb" }));
 
