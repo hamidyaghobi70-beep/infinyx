@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import express from "express";
+import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
@@ -11,6 +13,7 @@ import { createTestPrincipal } from "./test-principal.js";
 import { createSecurityAuditEvent, recordSecurityAuditEvent } from "../../src/security/security-audit.js";
 import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../../src/security/authorized-tenant-operation.js";
+import { createTenantRouter } from "../../src/api/tenant-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -361,4 +364,33 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const outsideTransaction = await appPool.query("SELECT id FROM tenants");
     expect(outsideTransaction.rows).toEqual([]);
   });
+  it("serves a tenant profile only to an active member with tenant.read permission", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-profile-reader",
+      userId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(createTenantRouter(appPool));
+
+    const ownTenant = await request(app)
+      .get("/tenant/profile")
+      .query({ tenantId: tenantA });
+    expect(ownTenant.status).toBe(200);
+    expect(ownTenant.body).toEqual({ tenant: { id: tenantA, name: "Tenant A" } });
+
+    // A tenant selector is not proof of membership; another tenant remains
+    // undisclosed and the denial is durably audited outside the request body.
+    const otherTenant = await request(app)
+      .get("/tenant/profile")
+      .query({ tenantId: tenantB });
+    expect(otherTenant.status).toBe(404);
+    expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
+  });
+
 });
