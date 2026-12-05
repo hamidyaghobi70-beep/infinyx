@@ -369,7 +369,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     const name = optionalText(body.name, 160);
     const description = body.description === undefined ? null : optionalText(body.description, 2000);
     const sku = body.sku === undefined ? null : optionalText(body.sku, 64);
-    if (typeof body.price !== "string" || !/^(0|[1-9][0-9]{0,14})(?:\\.[0-9]{1,3})?$/u.test(body.price) ||
+    if (typeof body.price !== "string" || !/^(0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/u.test(body.price) ||
         name === undefined || name === null ||
         description === undefined || sku === undefined) {
       response.status(400).json({ error: "invalid_product_fields" });
@@ -482,7 +482,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }
 
     if (Object.hasOwn(body, "price") && (typeof body.price !== "string" ||
-        !/^(0|[1-9][0-9]{0,14})(?:\\.[0-9]{1,3})?$/u.test(body.price))) {
+        !/^(0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/u.test(body.price))) {
       response.status(400).json({ error: "invalid_product_price" });
       return;
     }
