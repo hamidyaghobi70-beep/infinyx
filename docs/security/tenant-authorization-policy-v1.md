@@ -45,6 +45,7 @@ This matrix is an initial conservative policy, not a substitute for resource-spe
 - `authorizeTenantPermission(transaction, principal, permission, resourceTenantId)` resolves the active membership inside the transaction and returns a structured allow/deny decision.
 - `requireTenantPermission(...)` is the throwing guard for domain services.
 - `requireAuditedTenantPermission(...)` persists a structured `authorization.denied` event in the same tenant transaction before rejecting the operation; audit persistence failure also rejects the operation.
+- `runAuthorizedTenantOperation(...)` is the application-layer entry point: it establishes the tenant transaction/RLS context, verifies membership, enforces and audits the permission decision, and only then invokes protected domain work.
 - The guard rejects unknown permissions, missing/inactive membership, role gaps and resource-tenant mismatch.
 - The transaction itself is created by the existing tenant transaction boundary; callers cannot manufacture a trusted transaction context.
 
@@ -52,6 +53,7 @@ This matrix is an initial conservative policy, not a substitute for resource-spe
 
 - Role matrix checks for owner, admin, manager, editor and viewer.
 - Denied authorization decisions are audited before the operation fails.
+- Protected callbacks are not invoked when membership, tenant matching, permission, or audit persistence fails.
 - Audit persistence failure is fail-closed.
 - Default-deny behavior for unknown permissions.
 - Active manager allowed for a declared order action.
