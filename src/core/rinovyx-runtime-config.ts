@@ -53,7 +53,12 @@ export function loadRinovyxRuntimeConfig(
   const mode = modeSchema.parse(environment.RINOVYX_RUNTIME_MODE);
   if (mode === "core") return { mode };
 
-  const parsed = privatePilotEnvironmentSchema.parse(environment);
+  const result = privatePilotEnvironmentSchema.safeParse(environment);
+  if (!result.success) {
+    // Do not surface environment values or secret material in startup errors.
+    throw new TypeError("RINOVYX private-pilot configuration is invalid.");
+  }
+  const parsed = result.data;
   const oidc: OidcBffConfiguration = {
     issuer: parsed.RINOVYX_OIDC_ISSUER,
     clientId: parsed.RINOVYX_OIDC_CLIENT_ID,
