@@ -137,6 +137,32 @@ describe("tenant permission guard", () => {
     })).rejects.toThrow("Security audit persistence failed.");
     expect(execute).not.toHaveBeenCalled();
   });
+  it("records membership denial globally only after rolling back the untrusted tenant transaction", async () => {
+    const identity = await principal();
+    const statements: string[] = [];
+    const append = vi.fn(async (event: { tenantId: string | null; type: string; reasonCode: string | null }) => {
+      expect(statements.at(-1)).toBe("ROLLBACK");
+      expect(event).toMatchObject({
+        tenantId: null,
+        type: "tenant.access.denied",
+        reasonCode: "inactive_membership"
+      });
+    });
+    const sink = { append } as unknown as SecurityAuditSink;
+    const execute = vi.fn(async () => "must-not-run");
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool(null, statements),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "order.create",
+      audit: { sink, correlationId },
+      execute
+    })).rejects.toThrow("Tenant authorization failed.");
+    expect(execute).not.toHaveBeenCalled();
+    expect(append).toHaveBeenCalledOnce();
+  });
+
   it("runs protected work only after transaction, membership and permission checks", async () => {
     const identity = await principal();
     const execute = vi.fn(async () => "protected-result");
