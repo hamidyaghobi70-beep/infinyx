@@ -45,10 +45,12 @@ async function dispatch(
     url = new URL(request.url ?? "/", origin);
   } catch {
     sendNotFound(response);
+    request.resume();
     return;
   }
   if (url.origin !== origin) {
     sendNotFound(response);
+    request.resume();
     return;
   }
 
