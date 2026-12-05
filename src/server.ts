@@ -7,6 +7,7 @@ import type { CoreEngine } from "./core/core-engine.js";
 import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
+import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 import type { Express } from "express";
 
 const config = loadConfig();
@@ -19,6 +20,7 @@ if (runtimeConfig.mode === "private-pilot") {
   try {
     // Fail before opening the HTTP listener if the configured database is not reachable.
     await pool.query("SELECT 1");
+    await assertRinovyxSchemaReady(pool);
     application = await createRinovyxAuthenticatedApiApp({
       pool,
       oidc: runtimeConfig.oidc,
