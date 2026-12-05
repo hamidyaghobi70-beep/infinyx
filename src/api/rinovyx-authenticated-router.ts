@@ -9,6 +9,7 @@ import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
 import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
 import { createRinovyxSuspensionRouter } from "./rinovyx-suspension-router.js";
 import { createRinovyxDisputeRouter } from "./rinovyx-dispute-router.js";
+import { createRinovyxAdjustmentRouter } from "./rinovyx-adjustment-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 
@@ -37,5 +38,6 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool): Router {
   router.use(createRinovyxCommissionRouter(pool));
   router.use(createRinovyxSuspensionRouter(pool));
   router.use(createRinovyxDisputeRouter(pool));
+  router.use(createRinovyxAdjustmentRouter(pool));
   return router;
 }
