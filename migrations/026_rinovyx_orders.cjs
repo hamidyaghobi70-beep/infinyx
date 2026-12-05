@@ -33,6 +33,7 @@ exports.up = (pgm) => {
         (status = 'cancelled' AND cancelled_at IS NOT NULL AND fulfilled_at IS NULL)
       )
     );
+    ALTER TABLE orders ADD CONSTRAINT orders_tenant_order_unique UNIQUE (tenant_id, order_id);
 
     CREATE TABLE order_items (
       order_item_id uuid PRIMARY KEY,
@@ -65,7 +66,6 @@ exports.up = (pgm) => {
       )
     );
 
-    ALTER TABLE orders ADD CONSTRAINT orders_tenant_order_unique UNIQUE (tenant_id, order_id);
     CREATE INDEX orders_tenant_created_idx ON orders(tenant_id, created_at DESC, order_id DESC);
     CREATE INDEX orders_tenant_status_idx ON orders(tenant_id, status, created_at DESC);
     CREATE INDEX order_items_order_idx ON order_items(tenant_id, order_id, created_at, order_item_id);
