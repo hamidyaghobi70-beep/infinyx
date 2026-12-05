@@ -82,7 +82,7 @@ Proposed logical fields:
 - `tenantId`: tenant ownership, never accepted as proof of access
 - `name`: required, bounded text
 - `description`: optional text
-- `sku`: optional; uniqueness and normalization policy are undecided
+- `sku`: optional; when provided, it must be unique within the same Store. SKU normalization/case-sensitivity rules remain to be specified before implementation.
 - `priceAmount`: decimal-safe amount, represented in JSON as a decimal string
 - `currency`: ISO 4217 code, subject to Founder decision on single-Store versus per-product currency
 - `status`: proposed `draft | active | archived`
@@ -154,7 +154,7 @@ No migration is created by this specification.
 
 ### Products
 - Introduce a tenant-owned `products` table with UUID primary key and `tenant_id` foreign key to `tenants(id)`.
-- Include tenant-scoped uniqueness only for fields whose business policy is approved (SKU uniqueness is currently undecided).
+- Enforce tenant-scoped uniqueness for non-null SKU values, using the approved Store-level uniqueness rule. Define normalization/case-sensitivity and the matching database constraint before implementation.
 - Add tenant-scoped indexes for list/status/name access patterns after query design.
 - Enable and FORCE RLS with both `USING` and `WITH CHECK` bound to `current_setting('app.tenant_id', true)`.
 - Add explicit least-privilege database grants; do not assume the migration owner role is the runtime role.
@@ -180,7 +180,7 @@ These are intentionally not guessed:
 1. Store profile fields: which public contact fields and description should be stored, and whether email/phone verification is required.
 2. Store timezone policy and default; whether the owner selects it during Store setup.
 3. Product price policy: one currency per Store or currency per Product; allowed decimal scale and rounding rules.
-4. SKU policy: optional or required, normalization, and uniqueness scope.
+4. SKU normalization and case-sensitivity rules.
 5. Product deletion policy and whether Products can be restored after archival.
 6. Follow-up permission names and exact role grants.
 7. Whether AI draft generation is in the first pilot; if yes, approve a dedicated permission, provider, data minimization, retention and spend limit separately.
@@ -220,3 +220,11 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - If one or more Products or Orders exist, currency change is blocked for the MVP.
 - Rationale: preserve the meaning and integrity of existing product prices and order snapshots; do not silently reinterpret historical amounts or convert them.
 - Any future exception for a Store with existing Products or Orders requires a separately designed and explicitly Founder-approved policy. No exception, conversion flow, migration or runtime behavior is authorized by this decision.
+
+
+## Founder decision record — Product SKU policy
+
+- Decision: **SKU is optional** for a Product in the initial RINOVYX MVP; a seller may create a Product without entering an SKU.
+- If an SKU is provided, it must be **unique within that Store**; two Products in the same Store cannot share the same SKU.
+- This does not require global uniqueness across different Stores.
+- SKU normalization and case-sensitivity rules must be specified before implementation so that uniqueness is enforced consistently. No migration, API, validation code or runtime behavior is implemented by this documentation decision.
