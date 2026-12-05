@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createSecurityAuditEvent } from "../security/security-audit.js";
+import { getCurrencyMetadata } from "../money/iso4217.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
   TenantAuthorizationError,
@@ -72,7 +73,7 @@ export function createTenantRouter(pool: Pool): Router {
     }
 
     const body = request.body as Record<string, unknown> | undefined;
-    const allowed = new Set(["name", "timezone"]);
+    const allowed = new Set(["name", "timezone", "currencyCode"]);
     if (!body || typeof body !== "object" || Array.isArray(body) ||
         Object.keys(body).some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_tenant" });
@@ -93,6 +94,15 @@ export function createTenantRouter(pool: Pool): Router {
       new Intl.DateTimeFormat("en-US", { timeZone: timezone });
     } catch {
       response.status(400).json({ error: "invalid_store_timezone" });
+      return;
+    }
+    const currencyCode = typeof body.currencyCode === "string"
+      ? body.currencyCode.trim().toUpperCase() : "";
+    let currency: ReturnType<typeof getCurrencyMetadata>;
+    try {
+      currency = getCurrencyMetadata(currencyCode);
+    } catch {
+      response.status(400).json({ error: "invalid_store_currency" });
       return;
     }
 
@@ -117,8 +127,8 @@ export function createTenantRouter(pool: Pool): Router {
         // before INSERT; setting it afterwards makes first-time onboarding fail closed.
         await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
         await client.query(
-          "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
-          [tenantId, name, timezone]
+          "INSERT INTO tenants (id, name, timezone, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, $3, $4, $5)",
+          [tenantId, name, timezone, currency.code, currency.minorUnitExponent]
         );
         await client.query(
           `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
