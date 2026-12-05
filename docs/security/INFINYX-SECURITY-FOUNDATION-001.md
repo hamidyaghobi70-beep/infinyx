@@ -253,7 +253,7 @@ This closes the identified membership-bootstrap audit gap for the application wr
 
 ### Audit and browser-boundary hardening follow-up
 
-- Added migration 021 to make `tenant_membership_audit_events` append-only at the database layer. The trigger rejects UPDATE and DELETE, and rollback refuses to remove this protection while audit history exists.
+- Added migration 021 to make both `tenant_membership_audit_events` and `tenant_invitation_audit_events` append-only at the database layer. The triggers reject UPDATE and DELETE, and rollback refuses to remove this protection while either audit history exists.
 - Session and OIDC login transaction cookie readers now reject duplicate cookie names rather than selecting the first ambiguous value. Regression tests cover single-cookie acceptance and duplicate rejection.
 - The tenant authorization path now uses the exact membership snapshot locked at transaction entry; membership role/generation is not re-read from a potentially newer concurrent membership generation.
 - Missing-membership global audit now runs only after rollback and release of the tenant PostgreSQL client, avoiding pool exhaustion/deadlock with a one-connection pool.
