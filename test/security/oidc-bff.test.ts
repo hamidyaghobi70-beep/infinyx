@@ -65,14 +65,14 @@ function setup() {
   const tokenResponse = {
     access_token: "synthetic-access-token",
     refresh_token: "synthetic-refresh-token",
-    token_type: "bearer",
+    token_type: "Bearer",
     expires_in: 300,
     claims: () => ({ iss: issuer, sub: "subject-123", aud: "infinyx-web" })
   };
   const refreshTokenGrant = vi.fn(async () => ({
     access_token: "refreshed-access-token",
     refresh_token: "rotated-refresh-token",
-    token_type: "bearer",
+    token_type: "Bearer",
     expires_in: 300
   }));
   const authorizationCodeGrant = vi.fn(async (_config: unknown, _url: URL, checks: unknown) => {
