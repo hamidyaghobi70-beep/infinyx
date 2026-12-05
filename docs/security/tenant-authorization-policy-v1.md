@@ -17,7 +17,7 @@ The initial permission contract is explicit and closed:
 - Tenant: `tenant.read`, `tenant.settings.manage`
 - Membership: `tenant.members.read`, `tenant.members.manage`
 - Customer: `customer.read`, `customer.create`, `customer.update`, `customer.delete`
-- Deferred Follow-up: `customer.followup.manage` is reserved in the TypeScript contract but intentionally excluded from the active permission catalog and every role grant. It is denied for all roles until the Founder approves its policy.
+- Follow-up: `customer.followup.manage` is granted to `owner`, `admin` and `editor`; it is denied to `manager` and `viewer`, following the Founder approval recorded for PR #143.
 - Product: `product.read`, `product.create`, `product.update`, `product.delete`
 - Order: `order.read`, `order.create`, `order.update`, `order.cancel`
 - Marketing: `marketing.read`, `marketing.manage`
@@ -35,7 +35,7 @@ Unknown permission strings are denied. There are no wildcard grants.
 | owner | All declared permissions, including security audit access |
 | admin | Tenant and operational administration, except security audit access, commission management and integration management |
 | manager | Operational customer, product, order, marketing, commission-read and reporting permissions; no membership or tenant administration |
-| editor | Customer/product editing, order create/update, marketing management and read access; no tenant administration or order cancellation |
+| editor | Customer/product editing, order create/update, marketing management, customer Follow-up management and read access; no tenant administration or order cancellation |
 | viewer | Read-only tenant, membership, customer, product, order, marketing, commission and report access |
 
 This matrix is the Founder-approved initial role baseline for implementation. It is not a substitute for resource-specific business rules. In particular, owner governance, financial approvals, refunds, payout execution, support access and step-up authentication require separate policy design before those operations are exposed.
@@ -66,7 +66,7 @@ This matrix is the Founder-approved initial role baseline for implementation. It
 
 ## Integration boundary and remaining gates
 
-This policy module is implemented in the isolated PR #143 branch and is consumed by the Store/Product, Customer/Lead, Order and Dashboard route modules through `runAuthorizedTenantOperation(...)`. The approved manual MVP routers are composed by `createRinovyxAuthenticatedApiRouter(...)` and are intended to be supplied to `createAuthenticatedApiApp(...)`, which provides the OIDC BFF, session authentication and CSRF boundary. The default `src/server.ts` does not mount this authenticated app, so these business routes remain inactive. The Follow-up router is deliberately excluded from the composition and its reserved permission is default-deny pending Founder approval. Each newly exposed domain operation must continue to use the permission guard and resource-specific audit rules.
+This policy module is implemented in the isolated PR #143 branch and is consumed by the Store/Product, Customer/Lead, Order and Dashboard route modules through `runAuthorizedTenantOperation(...)`. The approved manual MVP routers are composed by `createRinovyxAuthenticatedApiRouter(...)` and are intended to be supplied to `createAuthenticatedApiApp(...)`, which provides the OIDC BFF, session authentication and CSRF boundary. The default `src/server.ts` does not mount this authenticated app, so these business routes remain inactive. The Follow-up router is included in the authenticated MVP composition. Its dedicated permission is granted only to owner, admin and editor; manager and viewer remain denied. Each newly exposed domain operation must continue to use the permission guard and resource-specific audit rules.
 
 The initial role matrix has Founder approval for implementation. Domain owners must still add resource-specific business rules before exposing sensitive operations. The exact integrated commit must pass CI and a security review. No live identity provider, production secrets, staging database, public endpoint or deployment is configured or authorized here.
 
