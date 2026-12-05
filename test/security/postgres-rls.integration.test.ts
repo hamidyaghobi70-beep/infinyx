@@ -92,6 +92,47 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  it("commits a denied authorization audit event before rejecting protected work", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-subject",
+      userId
+    });
+    const correlationId = randomUUID();
+    let protectedWorkCalled = false;
+    const sink = new PostgresSecurityAuditSink(appPool);
+
+    await expect(runAuthorizedTenantOperation({
+      pool: createTenantSqlPool(appPool),
+      principal,
+      tenantId: tenantA,
+      resourceTenantId: tenantA,
+      permission: "order.cancel",
+      audit: { sink, correlationId },
+      execute: async () => {
+        protectedWorkCalled = true;
+        return "must-not-run";
+      }
+    })).rejects.toBeInstanceOf(TenantAuthorizationError);
+
+    expect(protectedWorkCalled).toBe(false);
+    const persisted = await adminPool.query(
+      `SELECT event_type, outcome, actor_user_id::text AS actor_user_id,
+              tenant_id, reason_code
+         FROM security_audit_events
+        WHERE correlation_id = $1::uuid`,
+      [correlationId]
+    );
+    expect(persisted.rows).toEqual([{
+      event_type: "authorization.denied",
+      outcome: "denied",
+      actor_user_id: userId,
+      tenant_id: tenantA,
+      reason_code: "permission_missing"
+    }]);
+  });
+
   it("enforces active membership, non-owner RLS and cross-tenant read/write isolation", async () => {
     const role = await adminPool.query(
       "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1",
