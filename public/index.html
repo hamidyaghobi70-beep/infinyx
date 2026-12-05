@@ -53,7 +53,7 @@
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
-          <span class="mode"><i aria-hidden="true"></i>پیش‌نمایش طراحی</span>
+          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
       </header>
@@ -62,18 +62,18 @@
           <div><div class="eyebrow">STORE OVERVIEW</div><h1 id="page-title">نمای کلی فروشگاه</h1><p>وضعیت مشتریان، محصولات، سفارش‌ها و کارهای پیگیری در یک نگاه.</p></div>
           <div class="date-chip">نمایش بر اساس منطقه زمانی فروشگاه</div>
         </div>
-        <div class="notice" role="status">
+        <div class="notice" id="connection-notice" role="status">
           <span class="notice-mark" aria-hidden="true">!</span>
-          <div><b>اتصال امن داده‌ها هنوز فعال نشده است</b><p>این نسخه، طراحی رابط کاربری است. برای جلوگیری از نمایش اطلاعات ساختگی، آمار و فهرست‌ها تا زمان اتصال احراز هویت، پایگاه داده و API با علامت «—» یا وضعیت خالی نشان داده می‌شوند.</p></div>
+          <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
         </div>
       </section>
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
         <div class="stats">
-          <article class="stat"><div class="stat-top"><span class="stat-label">سرنخ‌های فعال</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
-          <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
-          <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
-          <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">سرنخ‌های فعال</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value" id="metric-customers">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
+          <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value" id="metric-products">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value" id="metric-followups">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
         </div>
       </section>
       <section id="orders" aria-labelledby="orders-title">
@@ -82,15 +82,15 @@
           <article class="panel">
             <h3>وضعیت سفارش‌ها</h3><div class="panel-sub">تفکیک بر اساس مرحله ثبت‌شده سفارش</div>
             <div class="order-counts">
-              <div class="order-count"><span>پیش‌نویس</span><b>—</b></div>
-              <div class="order-count"><span>تأییدشده</span><b>—</b></div>
-              <div class="order-count"><span>تکمیل‌شده</span><b>—</b></div>
-              <div class="order-count"><span>لغوشده</span><b>—</b></div>
+              <div class="order-count"><span>پیش‌نویس</span><b id="order-draft">—</b></div>
+              <div class="order-count"><span>تأییدشده</span><b id="order-confirmed">—</b></div>
+              <div class="order-count"><span>تکمیل‌شده</span><b id="order-fulfilled">—</b></div>
+              <div class="order-count"><span>لغوشده</span><b id="order-cancelled">—</b></div>
             </div>
           </article>
           <article class="panel">
             <h3>مبالغ ثبت‌شده سفارش‌ها</h3><div class="panel-sub">فقط سفارش‌های تأییدشده و تکمیل‌شده</div>
-            <div class="totals"><span>جمع مبالغ ثبت‌شده</span><b>—</b></div>
+            <div class="totals"><span>جمع مبالغ ثبت‌شده</span><b id="recorded-totals">—</b></div>
             <div class="footnote">این شاخص به معنی پرداخت دریافت‌شده، درآمد قطعی، سود یا موجودی حساب نیست.</div>
           </article>
         </div>
@@ -100,15 +100,15 @@
         <div class="columns">
           <article class="panel">
             <h3>پیگیری‌های پیش‌رو</h3><div class="panel-sub">نزدیک‌ترین کارهای باز فروشگاه</div>
-            <div class="follow-list"><div class="empty"><strong>هنوز داده‌ای متصل نیست</strong><span>پس از اتصال امن API، پیگیری‌های واقعی این بخش را پر می‌کنند.</span></div></div>
+            <div class="follow-list" id="upcoming-followups"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پیگیری‌ها پس از دریافت داده معتبر نمایش داده می‌شوند.</span></div></div>
           </article>
           <article class="panel">
             <h3>نمای وضعیت پیگیری</h3><div class="panel-sub">برای برنامه‌ریزی کارهای روزانه</div>
             <div class="order-counts">
-              <div class="order-count"><span>باز</span><b>—</b></div>
-              <div class="order-count"><span>سررسیدگذشته</span><b>—</b></div>
-              <div class="order-count"><span>۷ روز آینده</span><b>—</b></div>
-              <div class="order-count"><span>انجام‌شده</span><b>—</b></div>
+              <div class="order-count"><span>باز</span><b id="follow-open">—</b></div>
+              <div class="order-count"><span>سررسیدگذشته</span><b id="follow-overdue">—</b></div>
+              <div class="order-count"><span>۷ روز آینده</span><b id="follow-due">—</b></div>
+              <div class="order-count"><span>انجام‌شده</span><b id="follow-completed">—</b></div>
             </div>
           </article>
         </div>
@@ -117,11 +117,181 @@
         <div class="section-head"><h2 id="recent-title">آخرین سفارش‌ها</h2><span>۸ سفارش اخیر</span></div>
         <div class="panel table-panel">
           <div class="table-title"><h3>سوابق سفارش</h3><div class="panel-sub">اطلاعات پس از احراز هویت و مجوز report.read نمایش داده می‌شود.</div></div>
-          <div class="table-wrap"><table><thead><tr><th>شناسه سفارش</th><th>وضعیت</th><th>مبلغ ثبت‌شده</th><th>زمان ثبت</th></tr></thead><tbody><tr><td class="empty" colspan="4"><strong>سفارشی برای نمایش بارگذاری نشده است</strong><span>این پیش‌نمایش به داده آزمایشی یا ساختگی متصل نیست.</span></td></tr></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>شناسه سفارش</th><th>وضعیت</th><th>مبلغ ثبت‌شده</th><th>زمان ثبت</th></tr></thead><tbody id="recent-orders"><tr><td class="empty" colspan="4"><strong>در انتظار انتخاب فروشگاه</strong><span>هیچ داده ساختگی نمایش داده نمی‌شود.</span></td></tr></tbody></table></div>
         </div>
       </section>
-      <footer class="footer">RINOVYX · پیش‌نمایش رابط کاربری Private Alpha · بدون اتصال به داده واقعی فروشگاه</footer>
+      <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
   </div>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const select = $("workspace-select");
+  const state = $("connection-state");
+  const title = $("notice-title");
+  const message = $("notice-message");
+  const notice = $("connection-notice");
+  let workspaces = [];
+  let selectedTenantId = null;
+  let requestGeneration = 0;
+
+  const labels = {
+    draft: "پیش‌نویس", confirmed: "تأییدشده",
+    fulfilled: "تکمیل‌شده", cancelled: "لغوشده"
+  };
+  const setState = (name, heading, detail) => {
+    state.textContent = name;
+    title.textContent = heading;
+    message.textContent = detail;
+    notice.hidden = false;
+  };
+  const clearDashboard = () => {
+    ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
+    ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
+    ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
+    $("recorded-totals").textContent = "—";
+    $("upcoming-followups").textContent = "هنوز داده‌ای برای نمایش دریافت نشده است.";
+    $("recent-orders").textContent = "";
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4; cell.className = "empty";
+    cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
+    row.append(cell); $("recent-orders").append(row);
+  };
+  const dateLabel = (instant, timezone) => {
+    const date = new Date(instant);
+    if (!Number.isFinite(date.getTime())) return "—";
+    return new Intl.DateTimeFormat("fa-IR", {
+      dateStyle: "medium", timeStyle: "short", timeZone: timezone
+    }).format(date);
+  };
+  const showEmpty = (container, heading, detail) => {
+    container.textContent = "";
+    const wrap = document.createElement("div"); wrap.className = "empty";
+    const strong = document.createElement("strong"); strong.textContent = heading;
+    const span = document.createElement("span"); span.textContent = detail;
+    wrap.append(strong, span); container.append(wrap);
+  };
+  async function loadDashboard(tenantId) {
+    const generation = ++requestGeneration;
+    selectedTenantId = tenantId;
+    clearDashboard();
+    setState("در حال بارگذاری داشبورد", "دریافت اطلاعات فروشگاه", "داده‌ها با مجوز گزارش‌خوانی و در محدوده فروشگاه انتخاب‌شده دریافت می‌شوند.");
+    try {
+      const response = await fetch("/api/store/dashboard?tenantId=" + encodeURIComponent(tenantId), {
+        method: "GET", credentials: "same-origin", cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      if (generation !== requestGeneration) return;
+      if (response.status === 401) return signedOut();
+      if (response.status === 403 || response.status === 404) {
+        clearDashboard();
+        setState("دسترسی مجاز نیست", "امکان نمایش این فروشگاه وجود ندارد", "دسترسی معتبر برای نمایش این اطلاعات در دسترس نیست.");
+        return;
+      }
+      if (response.status === 503) throw new Error("unavailable");
+      if (!response.ok) throw new Error("invalid");
+      const data = await response.json();
+      if (generation !== requestGeneration || !data || !data.store || !data.customers ||
+          !data.products || !data.orders || !data.followUps ||
+          !Array.isArray(data.orders.recordedTotals) ||
+          !Array.isArray(data.followUps.upcoming) || !Array.isArray(data.recentOrders) ||
+          typeof data.store.timezone !== "string") throw new Error("invalid");
+      $("metric-leads").textContent = String(data.customers.activeLeads);
+      $("metric-customers").textContent = String(data.customers.activeCustomers);
+      $("metric-products").textContent = String(data.products.activeProducts);
+      $("metric-followups").textContent = String(data.followUps.open);
+      Object.keys(labels).forEach(key => $("order-"+key).textContent = String(data.orders[key]));
+      $("follow-open").textContent = String(data.followUps.open);
+      $("follow-overdue").textContent = String(data.followUps.overdue);
+      $("follow-due").textContent = String(data.followUps.dueNext7Days);
+      $("follow-completed").textContent = "—";
+      $("recorded-totals").textContent = data.orders.recordedTotals.length
+        ? data.orders.recordedTotals.map(item => item.currencyCode + " " + item.total).join(" · ") : "۰";
+      const followContainer = $("upcoming-followups");
+      if (!data.followUps.upcoming.length) showEmpty(followContainer, "پیگیری بازی وجود ندارد", "فهرست خالی از API دریافت شده است.");
+      else {
+        followContainer.textContent = "";
+        data.followUps.upcoming.forEach(item => {
+          const row = document.createElement("div"); row.className = "order-count";
+          const text = document.createElement("span");
+          text.textContent = item.customerName + " · " + item.title;
+          const due = document.createElement("b"); due.textContent = dateLabel(item.dueAt, data.store.timezone);
+          row.append(text, due); followContainer.append(row);
+        });
+      }
+      const recent = $("recent-orders"); recent.textContent = "";
+      if (!data.recentOrders.length) {
+        const row = document.createElement("tr"), cell = document.createElement("td");
+        cell.colSpan = 4; cell.className = "empty"; cell.textContent = "هنوز سفارشی ثبت نشده است.";
+        row.append(cell); recent.append(row);
+      } else data.recentOrders.forEach(order => {
+        const row = document.createElement("tr");
+        [order.orderId, labels[order.status] || order.status, order.currencyCode + " " + order.total,
+          dateLabel(order.createdAt, data.store.timezone)].forEach(value => {
+          const cell = document.createElement("td"); cell.textContent = String(value); row.append(cell);
+        });
+        recent.append(row);
+      });
+      setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
+    } catch (error) {
+      if (generation !== requestGeneration) return;
+      clearDashboard();
+      setState("سرویس موقتاً در دسترس نیست", "دریافت داشبورد انجام نشد", "اطلاعات قبلی پاک شد. اتصال را بررسی و دوباره تلاش کنید.");
+    }
+  }
+  function signedOut() {
+    requestGeneration++; selectedTenantId = null; clearDashboard();
+    select.disabled = true;
+    setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
+  }
+  async function loadWorkspaces() {
+    clearDashboard();
+    setState("در حال بررسی نشست", "در حال دریافت فروشگاه‌های مجاز", "فهرست فقط بر اساس عضویت‌های فعال حساب احراز هویت‌شده تهیه می‌شود.");
+    try {
+      const response = await fetch("/api/workspaces", {
+        method: "GET", credentials: "same-origin", cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      if (response.status === 401) return signedOut();
+      if (response.status === 503) throw new Error("unavailable");
+      if (!response.ok) throw new Error("invalid");
+      const body = await response.json();
+      if (!body || !Array.isArray(body.workspaces) || body.workspaces.some(item =>
+        !item || typeof item.tenantId !== "string" || typeof item.name !== "string")) throw new Error("invalid");
+      workspaces = body.workspaces;
+      select.textContent = "";
+      if (!workspaces.length) {
+        select.disabled = true;
+        const option = document.createElement("option"); option.textContent = "فروشگاهی در دسترس نیست"; select.append(option);
+        setState("فروشگاه لازم است", "فروشگاه فعالی برای این حساب پیدا نشد", "برای دسترسی، مالک یا مدیر مجاز باید عضویت فعال ایجاد کند.");
+        return;
+      }
+      workspaces.forEach(item => {
+        const option = document.createElement("option");
+        option.value = item.tenantId; option.textContent = item.name; select.append(option);
+      });
+      select.disabled = false;
+      if (workspaces.length === 1) {
+        select.value = workspaces[0].tenantId;
+        await loadDashboard(workspaces[0].tenantId);
+      } else {
+        setState("انتخاب فروشگاه", "یک فروشگاه را انتخاب کنید", "تا پیش از انتخاب صریح شما، اطلاعات هیچ فروشگاهی بارگذاری نمی‌شود.");
+      }
+    } catch {
+      select.disabled = true; clearDashboard();
+      setState("سرویس موقتاً در دسترس نیست", "فهرست فروشگاه‌ها دریافت نشد", "هیچ اطلاعات قبلی نگهداری نمی‌شود. بعداً دوباره تلاش کنید.");
+    }
+  }
+  select.addEventListener("change", () => {
+    if (workspaces.some(item => item.tenantId === select.value)) loadDashboard(select.value);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && selectedTenantId) loadDashboard(selectedTenantId);
+  });
+  loadWorkspaces();
+})();
+</script>
 </body>
 </html>
