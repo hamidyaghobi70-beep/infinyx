@@ -17,13 +17,13 @@
 
 ## Financial boundary
 
-Approval is not a posted adjustment and does not change the ledger, commission amount, or statement balance. No refund amount is calculated from an unverified claim. The next financial stage must create an immutable adjustment proposal, require an explicit posting action, and apply only POSTED adjustments to a future settlement statement. A rejected or merely approved adjustment must not change financial totals.
+Approval is not a posted adjustment and does not change the ledger, commission amount, or statement balance. No refund amount is calculated from an unverified claim. The separate Draft implementation in PR #152 creates an immutable adjustment proposal, requires owner approval and explicit posting, and applies only POSTED adjustments to future settlement statements. A rejected or merely approved adjustment does not change financial totals.
 
 ## Not implemented
 
 - No automated refund, bank verification, payment provider, customer-money custody, or external evidence-file processing.
 - No automatic dispute deadlines, notifications, arbitration, or legal adjudication.
-- No financial adjustment posting or credit carry-forward yet.
+- Financial adjustment posting and future-credit carry-forward are implemented in Draft PR #152; they are not merged or production-enabled.
 - No production deployment, release, or merge.
 
 
