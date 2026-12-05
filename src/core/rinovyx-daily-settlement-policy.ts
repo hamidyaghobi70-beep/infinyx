@@ -40,7 +40,7 @@ export function getRinovyxNextSettlementDate(instant: Date): string {
 
 function validSettlementDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
-  const parsed = new Date(\`\${value}T00:00:00.000Z\`);
+  const parsed = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
@@ -51,7 +51,7 @@ export function getRinovyxSettlementCutoff(settlementDate: string): Date {
   }
   const [year, month, day] = settlementDate.split("-").map(Number);
   const next = new Date(Date.UTC(year!, month! - 1, day! + 1));
-  const nextDay = \`\${next.getUTCFullYear()}-\${String(next.getUTCMonth() + 1).padStart(2, "0")}-\${String(next.getUTCDate()).padStart(2, "0")}\`;
+  const nextDay = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
   const [nextYear, nextMonth, nextDate] = nextDay.split("-").map(Number);
   const targetAsUtc = Date.UTC(nextYear!, nextMonth! - 1, nextDate!);
   const formatter = new Intl.DateTimeFormat("en-CA", {
