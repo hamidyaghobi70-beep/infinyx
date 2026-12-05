@@ -65,6 +65,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
     await adminPool.query("GRANT INSERT ON TABLE rinovyx_financial_ledger TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_assessments TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_disputes TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
     // triggers, not merely missing SQL privileges, prove audit immutability.
     await adminPool.query(
@@ -1190,6 +1192,120 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     expect(persisted.rows).toHaveLength(1);
     expect(persisted.rows[0]!.lifted_at).not.toBeNull();
+  });
+
+
+  it("freezes disputed commissions, separates submitter and reviewer, and keeps approval financially inert", async () => {
+    const submitterId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [submitterId]);
+    await adminPool.query(
+      \`INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'manager')\`,
+      [tenantA, submitterId]
+    );
+
+    const campaignId = randomUUID();
+    await adminPool.query(
+      \`INSERT INTO marketing_campaigns
+         (campaign_id, tenant_id, name, objective, channel, status, source_code)
+       VALUES ($1::uuid, $2, 'Dispute integration fixture', 'RLS dispute test', 'other', 'draft', $3)\`,
+      [campaignId, tenantA, "DSP" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
+    );
+
+    const assessmentIds = [randomUUID(), randomUUID()];
+    for (const assessmentId of assessmentIds) {
+      const orderId = randomUUID();
+      await adminPool.query(
+        \`INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
+         VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)\`,
+        [orderId, tenantA, campaignId]
+      );
+      await adminPool.query(
+        \`INSERT INTO rinovyx_commission_assessments
+           (assessment_id, tenant_id, order_id, campaign_id, currency_code,
+            currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+            commission_minor_units, settlement_date, state)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 0, 500, 0, '2026-12-01', 'payable')\`,
+        [assessmentId, tenantA, orderId, campaignId]
+      );
+    }
+
+    const submitter = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-dispute-submitter",
+      userId: submitterId
+    });
+    const owner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-dispute-reviewer",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = submitter;
+      next();
+    });
+    app.use(express.json());
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const approvedSubmission = await request(app)
+      .post(\`/api/commission/assessments/\${assessmentIds[0]}/disputes\`)
+      .query({ tenantId: tenantA })
+      .send({ reasonCode: "order_refunded", description: "The customer returned the order and the seller issued a refund." });
+    expect(approvedSubmission.status).toBe(201);
+    const approvedId = approvedSubmission.body.disputeId as string;
+
+    const selfReview = await request(app)
+      .post(\`/api/commission/disputes/\${approvedId}/review\`)
+      .query({ tenantId: tenantA })
+      .send({ decision: "approve", reason: "Attempted review by the submitting manager." });
+    expect(selfReview.status).toBe(404);
+
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = owner;
+      next();
+    });
+    const approved = await request(app)
+      .post(\`/api/commission/disputes/\${approvedId}/review\`)
+      .query({ tenantId: tenantA })
+      .send({ decision: "approve", reason: "Refund evidence accepted; financial posting is a separate action." });
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ state: "approved", financialAdjustmentPosted: false });
+
+    const rejectedSubmission = await request(app)
+      .post(\`/api/commission/assessments/\${assessmentIds[1]}/disputes\`)
+      .query({ tenantId: tenantA })
+      .send({ reasonCode: "incorrect_amount", description: "The assessed commission amount does not match the agreed order basis." });
+    expect(rejectedSubmission.status).toBe(201);
+    const rejectedId = rejectedSubmission.body.disputeId as string;
+    const rejected = await request(app)
+      .post(\`/api/commission/disputes/\${rejectedId}/review\`)
+      .query({ tenantId: tenantA })
+      .send({ decision: "reject", reason: "The submitted evidence does not support a commission correction." });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.state).toBe("rejected");
+
+    const states = await adminPool.query(
+      \`SELECT assessment_id::text AS assessment_id, state
+         FROM rinovyx_commission_assessments
+        WHERE tenant_id = $1 AND assessment_id = ANY($2::uuid[])
+        ORDER BY assessment_id\`,
+      [tenantA, assessmentIds]
+    );
+    const byId = new Map(states.rows.map(row => [row.assessment_id, row.state]));
+    expect(byId.get(assessmentIds[0])).toBe("disputed");
+    expect(byId.get(assessmentIds[1])).toBe("payable");
+
+    const financialEntries = await adminPool.query(
+      \`SELECT count(*)::int AS count FROM rinovyx_financial_ledger
+        WHERE tenant_id = $1 AND reference_id = ANY($2::uuid[])\`,
+      [tenantA, assessmentIds]
+    );
+    expect(financialEntries.rows[0]!.count).toBe(0);
   });
 
 });
