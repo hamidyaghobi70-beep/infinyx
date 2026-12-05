@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import type { Options } from "express-rate-limit";
 import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limit-store.js";
