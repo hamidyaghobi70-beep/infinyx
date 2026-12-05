@@ -13,10 +13,10 @@ class MerchantServiceSuspendedError extends Error {
 
 async function assertMarketingServiceNotSuspended(tx: import("../persistence/tenant-transaction.js").TenantTransaction, tenantId: string): Promise<void> {
   const active = await tx.query<{ suspension_id: string }>(
-    \`SELECT suspension_id::text AS suspension_id
+    `SELECT suspension_id::text AS suspension_id
        FROM rinovyx_merchant_service_suspensions
       WHERE tenant_id = $1 AND lifted_at IS NULL
-      LIMIT 1\`, [tenantId]
+      LIMIT 1`, [tenantId]
   );
   if (active[0]) throw new MerchantServiceSuspendedError();
 }
