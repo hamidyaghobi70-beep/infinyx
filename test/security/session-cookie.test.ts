@@ -4,6 +4,9 @@ import {
   createLoginTransactionCookie,
   readLoginTransactionCookie,
   LOGIN_TRANSACTION_COOKIE_NAME,
+  createSessionCookie,
+  readSessionCookie,
+  SESSION_COOKIE_NAME,
   createAccountRecoveryTransactionCookie,
   createExpiredAccountRecoveryTransactionCookie,
   readAccountRecoveryTransactionCookie,
@@ -55,5 +58,23 @@ describe("account recovery transaction cookie", () => {
     const binding = createOpaqueSessionId();
     const duplicate = createAccountRecoveryTransactionCookie(binding);
     expect(readAccountRecoveryTransactionCookie(`${duplicate}; ${duplicate}`)).toBeNull();
+  });
+});
+
+
+describe("web session cookie parsing", () => {
+  it("accepts exactly one valid opaque session cookie", () => {
+    const sessionId = createOpaqueSessionId();
+    const cookie = createSessionCookie(sessionId, { secure: true, maxAgeSeconds: 3600 });
+    expect(cookie).toContain(`${SESSION_COOKIE_NAME}=${sessionId}`);
+    expect(readSessionCookie(cookie.split(";")[0])).toBe(sessionId);
+  });
+
+  it("rejects duplicate session and OIDC transaction cookie names", () => {
+    const value = createOpaqueSessionId();
+    const session = createSessionCookie(value, { secure: true });
+    const login = createLoginTransactionCookie(value);
+    expect(readSessionCookie(`${session}; ${session}`)).toBeNull();
+    expect(readLoginTransactionCookie(`${login}; ${login}`)).toBeNull();
   });
 });
