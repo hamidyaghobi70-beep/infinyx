@@ -1,0 +1,297 @@
+import { randomUUID } from "node:crypto";
+import { Router, type Request, type Response } from "express";
+import type { Pool } from "pg";
+import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
+import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
+import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
+import { recordSecurityAuditEvent } from "../security/security-audit.js";
+
+type RecordType = "lead" | "customer";
+type Source = "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
+
+interface CustomerRow {
+  readonly customer_id: string;
+  readonly record_type: RecordType;
+  readonly name: string;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly source: Source;
+  readonly notes: string | null;
+  readonly archived_at: Date | string | null;
+  readonly created_at: Date | string;
+  readonly updated_at: Date | string;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const SOURCES = new Set<Source>(["manual", "instagram", "website", "referral", "other", "unknown"]);
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
+
+function readTenantSelector(request: Request, response: Response): string | null {
+  const value = request.query.tenantId;
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > 256 ||
+      CONTROL_CHARACTERS.test(value)) {
+    response.status(400).json({ error: "invalid_tenant_selector" });
+    return null;
+  }
+  return value;
+}
+
+function readBody(request: Request): Record<string, unknown> | null {
+  const body: unknown = request.body;
+  return body && typeof body === "object" && !Array.isArray(body)
+    ? body as Record<string, unknown> : null;
+}
+
+function optionalText(value: unknown, maximum: number): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim();
+  if (!normalized || normalized.length > maximum || CONTROL_CHARACTERS.test(normalized)) return undefined;
+  return normalized;
+}
+
+function readSource(value: unknown): Source | undefined {
+  return typeof value === "string" && SOURCES.has(value as Source) ? value as Source : undefined;
+}
+
+function iso(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function serialize(row: CustomerRow) {
+  return {
+    customerId: row.customer_id,
+    recordType: row.record_type,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    source: row.source,
+    notes: row.notes,
+    archivedAt: row.archived_at === null ? null : iso(row.archived_at),
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at)
+  };
+}
+
+function handleError(response: Response, error: unknown): void {
+  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
+  else response.status(500).json({ error: "internal_error" });
+}
+
+/**
+ * Manual Lead/Customer records. Source attribution is an owner-entered assertion;
+ * no social scraping, message ingestion, external delivery or AI-provider call occurs.
+ */
+export function createRinovyxCustomerRouter(pool: Pool): Router {
+  if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
+    throw new TypeError("A PostgreSQL pool is required.");
+  }
+  const router = Router();
+  const tenantPool = createTenantSqlPool(pool);
+  const auditSink = new PostgresSecurityAuditSink(pool);
+
+  router.get("/store/customers", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const includeArchived = request.query.includeArchived === "true";
+    if (request.query.includeArchived !== undefined &&
+        request.query.includeArchived !== "true" && request.query.includeArchived !== "false") {
+      response.status(400).json({ error: "invalid_include_archived" }); return;
+    }
+    const type = request.query.recordType;
+    if (type !== undefined && type !== "lead" && type !== "customer") {
+      response.status(400).json({ error: "invalid_record_type" }); return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "customer.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: transaction => transaction.query<CustomerRow>(
+        `SELECT customer_id::text AS customer_id, record_type, name, email, phone, source, notes,
+                archived_at, created_at, updated_at
+           FROM customers
+          WHERE tenant_id = $1 AND ($2::boolean OR archived_at IS NULL)
+            AND ($3::text IS NULL OR record_type = $3)
+          ORDER BY created_at DESC, customer_id DESC
+          LIMIT 100`, [tenantId, includeArchived, type ?? null]
+      )
+    }).then(rows => response.status(200).json({ customers: rows.map(serialize) }))
+      .catch(error => handleError(response, error));
+  });
+
+  router.post("/store/customers", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const body = readBody(request);
+    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes"]);
+    if (!body || Object.keys(body).some(key => !allowed.has(key))) {
+      response.status(400).json({ error: "invalid_customer" }); return;
+    }
+    const name = optionalText(body.name, 160);
+    const email = body.email === undefined ? null : optionalText(body.email, 254);
+    const phone = body.phone === undefined ? null : optionalText(body.phone, 32);
+    const notes = body.notes === undefined ? null : optionalText(body.notes, 1000);
+    const source = body.source === undefined ? "unknown" : readSource(body.source);
+    if ((body.recordType !== "lead" && body.recordType !== "customer") ||
+        name === undefined || name === null || email === undefined || phone === undefined ||
+        notes === undefined || source === undefined ||
+        (email !== null && (email.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)))) {
+      response.status(400).json({ error: "invalid_customer_fields" }); return;
+    }
+    const id = randomUUID();
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "customer.create", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        await transaction.query(
+          `INSERT INTO customers
+             (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
+          [id, tenantId, body.recordType, name, email, phone, source, notes]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+        }, transaction);
+      }
+    }).then(() => response.status(201).json({ customerId: id }))
+      .catch(error => handleError(response, error));
+  });
+
+  router.patch("/store/customers/:customerId", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const id = request.params.customerId;
+    if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+      response.status(400).json({ error: "invalid_customer_id" }); return;
+    }
+    const body = readBody(request);
+    const allowed = new Set(["name", "email", "phone", "source", "notes"]);
+    const keys = body ? Object.keys(body) : [];
+    if (!body || keys.length === 0 || keys.some(key => !allowed.has(key))) {
+      response.status(400).json({ error: "invalid_customer_fields" }); return;
+    }
+    const updates: { column: string; value: string | null }[] = [];
+    for (const key of keys) {
+      if (key === "source") {
+        const source = readSource(body.source);
+        if (!source) { response.status(400).json({ error: "invalid_customer_source" }); return; }
+        updates.push({ column: "source", value: source });
+      } else {
+        const maximum = key === "name" ? 160 : key === "email" ? 254 : key === "phone" ? 32 : 1000;
+        const value = optionalText(body[key], maximum);
+        if (value === undefined || (key === "name" && value === null) ||
+            (key === "email" && value !== null &&
+              (value.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)))) {
+          response.status(400).json({ error: `invalid_customer_${key}` }); return;
+        }
+        updates.push({ column: key, value });
+      }
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "customer.update", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
+        const values: unknown[] = updates.map(item => item.value);
+        values.push(id, tenantId);
+        const rows = await transaction.query<{ customer_id: string }>(
+          `UPDATE customers SET ${assignments.join(", ")}, updated_at = now()
+            WHERE customer_id = $${values.length - 1}::uuid AND tenant_id = $${values.length}
+            RETURNING customer_id::text AS customer_id`, values
+        );
+        if (rows.length === 0) return false;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+        }, transaction);
+        return true;
+      }
+    }).then(updated => updated
+      ? response.status(200).json({ status: "updated" })
+      : response.status(404).json({ error: "customer_not_found" }))
+      .catch(error => handleError(response, error));
+  });
+
+  router.post("/store/customers/:customerId/convert", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const id = request.params.customerId;
+    if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+      response.status(400).json({ error: "invalid_customer_id" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "customer.update", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{ record_type: RecordType }>(
+          `UPDATE customers SET record_type = 'customer', updated_at = now()
+            WHERE customer_id = $1::uuid AND tenant_id = $2 AND record_type = 'lead'
+              AND archived_at IS NULL
+            RETURNING record_type`, [id, tenantId]
+        );
+        if (rows.length === 0) return false;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+        }, transaction);
+        return true;
+      }
+    }).then(converted => converted
+      ? response.status(200).json({ status: "converted", recordType: "customer" })
+      : response.status(404).json({ error: "lead_not_found" }))
+      .catch(error => handleError(response, error));
+  });
+
+  router.patch("/store/customers/:customerId/archive", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const id = request.params.customerId;
+    if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+      response.status(400).json({ error: "invalid_customer_id" }); return;
+    }
+    const body = readBody(request);
+    if (!body || typeof body.archived !== "boolean" || Object.keys(body).length !== 1) {
+      response.status(400).json({ error: "invalid_archive_state" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "customer.update", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{ customer_id: string }>(
+          `UPDATE customers SET archived_at = ${body.archived ? "COALESCE(archived_at, now())" : "NULL"},
+                  updated_at = now()
+            WHERE customer_id = $1::uuid AND tenant_id = $2
+            RETURNING customer_id::text AS customer_id`, [id, tenantId]
+        );
+        if (rows.length === 0) return false;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
+        }, transaction);
+        return true;
+      }
+    }).then(updated => updated
+      ? response.status(200).json({ status: body.archived ? "archived" : "restored" })
+      : response.status(404).json({ error: "customer_not_found" }))
+      .catch(error => handleError(response, error));
+  });
+
+  return router;
+}
