@@ -129,7 +129,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     const tenantId = readTenantSelector(request, response);
     if (!tenantId) return;
     const body = readBody(request);
-    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes"]);
+    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes", "campaignId"]);
     if (!body || Object.keys(body).some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_customer" }); return;
     }
@@ -138,9 +138,11 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     const phone = body.phone === undefined ? null : optionalText(body.phone, 32);
     const notes = body.notes === undefined ? null : optionalText(body.notes, 1000);
     const source = body.source === undefined ? "unknown" : readSource(body.source);
+    const campaignId = body.campaignId === undefined || body.campaignId === null ? null : body.campaignId;
     if ((body.recordType !== "lead" && body.recordType !== "customer") ||
         name === undefined || name === null || email === undefined || phone === undefined ||
         notes === undefined || source === undefined ||
+        (campaignId !== null && (typeof campaignId !== "string" || !UUID_PATTERN.test(campaignId))) ||
         (email !== null && (email.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)))) {
       response.status(400).json({ error: "invalid_customer_fields" }); return;
     }
@@ -152,9 +154,9 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       execute: async transaction => {
         await transaction.query(
           `INSERT INTO customers
-             (customer_id, tenant_id, record_type, name, email, phone, source, notes)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
-          [id, tenantId, body.recordType, name, email, phone, source, notes]
+             (customer_id, tenant_id, record_type, name, email, phone, source, notes, campaign_id)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
+          [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
