@@ -20,8 +20,9 @@ Marketing and customer acquisition are the product's primary value. Commission i
 
 - No mandatory monthly subscription for the initial pilot.
 - No substantial fixed onboarding fee for standard self-service onboarding.
-- RINOVYX earns a negotiated commission only on eligible, verified sales attributable to RINOVYX activity.
-- Commission rates are configurable per store/agreement; no universal rate is assumed in the MVP.
+- RINOVYX earns commission only on eligible, verified sales attributable to RINOVYX activity.
+- **Default pilot rate: 5% of eligible net merchandise sales.** This is the standard starting rate unless a different flat rate is explicitly agreed in the individual store contract.
+- Rates are configured per store/agreement and snapshotted for each assessment. Progressive, volume-based or retroactive tiers are excluded from the MVP.
 - Optional managed or custom marketing services may be priced separately only after scope, delivery cost and seller approval are clear. They are not required for pilot participation.
 
 ### 2.2 Eligible sale definition
@@ -40,11 +41,13 @@ The MVP must distinguish **order recorded**, **payment reported**, **payment ver
 
 Use a transparent, auditable formula:
 
-`Commission = agreed rate × eligible net sale amount`
+`Commission = 5% × eligible net merchandise amount` (unless the store's signed contract specifies another flat rate).
 
-The agreement must define the eligible net sale amount, including treatment of discounts, shipping, taxes, partial refunds, returns and chargebacks. These rules must not be silently inferred by the software.
+For the MVP default, eligible net merchandise amount means the merchandise value after store-funded discounts, excluding VAT/sales tax, shipping, delivery and separately stated payment/handling fees, and reduced by cancellations, refunds, returns and chargebacks attributable to the order. The same currency is used; no implicit FX conversion is allowed. Calculate from integer minor units and round once per order using the currency's standard minor-unit precision and a documented half-up rule.
 
-Rates, attribution windows, exclusions and settlement cadence remain commercial configuration decisions until validated with pilot stores and reviewed for applicable legal/accounting requirements.
+A payment-reported order is not commission-eligible. The store must confirm receipt of payment or an approved integration must provide reliable evidence. Refund/return/dispute adjustments must create linked corrections; they must not rewrite a prior assessment. The store contract must state the applicable return/dispute maturity point before a commission becomes payable.
+
+The 5% default is a pilot starting point, not a universal optimum. A different merchant-specific flat rate requires an explicit contract/rule version and must be economically sustainable for that store. Progressive, volume-based, marginal and retroactive tiers are not part of the MVP.
 
 ### 2.4 Settlement
 
@@ -167,7 +170,7 @@ Each such action requires its own explicit Founder approval and the relevant tec
 
 - Initial pilot cohort and store onboarding criteria.
 - Contract language and attribution window.
-- Per-store commission rate and eligible net-sale definition.
+- Store-specific contract deviations from the 5% default, if any, and the agreed return/dispute maturity point.
 - Payment evidence acceptable for commission eligibility.
 - Dispute, refund, return and chargeback handling.
 - Settlement schedule and manual reconciliation owner.
