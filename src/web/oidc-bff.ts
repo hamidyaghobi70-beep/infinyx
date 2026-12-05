@@ -280,7 +280,8 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       if (!claims || claims.iss !== dependencies.configuration.issuer ||
           typeof claims.sub !== "string" || claims.sub.length < 1 ||
           claims.sub.length > 512 || /[\u0000-\u001f\u007f-\u009f]/u.test(claims.sub) ||
-          tokenResponse.token_type !== "bearer" ||
+          typeof tokenResponse.token_type !== "string" ||
+          tokenResponse.token_type.toLowerCase() !== "bearer" ||
           typeof tokenResponse.access_token !== "string" ||
           tokenResponse.access_token.length < 1 || tokenResponse.access_token.length > 16_384 ||
           typeof expiresIn !== "number" || !Number.isSafeInteger(expiresIn) ||
@@ -431,7 +432,8 @@ export async function getSessionAccessToken(
   return dependencies.sessions.getUsableAccessToken(sessionId, async (refreshToken) => {
     const response = await clientApi.refreshTokenGrant(dependencies.client, refreshToken);
     const expiresIn = response.expires_in;
-    if (response.token_type !== "bearer" ||
+    if (typeof response.token_type !== "string" ||
+        response.token_type.toLowerCase() !== "bearer" ||
         typeof response.access_token !== "string" ||
         response.access_token.length < 1 || response.access_token.length > 16_384 ||
         typeof expiresIn !== "number" || !Number.isSafeInteger(expiresIn) ||
