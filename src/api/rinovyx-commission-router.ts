@@ -475,5 +475,56 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).catch(error => fail(response, error));
   });
 
+
+  router.post("/commission/payment-submissions/:paymentSubmissionId/reject", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const paymentSubmissionId = request.params.paymentSubmissionId;
+    if (typeof paymentSubmissionId !== "string" || !UUID.test(paymentSubmissionId)) {
+      response.status(400).json({ error: "invalid_payment_submission_id" }); return;
+    }
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 1 || typeof body.reason !== "string" ||
+        !body.reason.trim() || body.reason.length > 500 || CONTROL.test(body.reason)) {
+      response.status(400).json({ error: "invalid_rejection_reason" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "commission.manage", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{ payment_submission_id: string; state: string }>(
+          `SELECT payment_submission_id::text AS payment_submission_id, state
+             FROM rinovyx_settlement_payment_submissions
+            WHERE tenant_id = $1 AND payment_submission_id = $2::uuid
+            FOR UPDATE`, [tenantId, paymentSubmissionId]
+        );
+        const submission = rows[0];
+        if (!submission) return { kind: "not_found" as const };
+        if (submission.state === "rejected") return { kind: "already_rejected" as const };
+        if (submission.state !== "submitted") return { kind: "not_rejectable" as const };
+        await tx.query(
+          `UPDATE rinovyx_settlement_payment_submissions
+              SET state = 'rejected', rejection_reason = $3
+            WHERE tenant_id = $1 AND payment_submission_id = $2::uuid AND state = 'submitted'`,
+          [tenantId, paymentSubmissionId, body.reason.trim()]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.payment_rejection",
+          resourceId: paymentSubmissionId
+        }, tx);
+        return { kind: "rejected" as const };
+      }
+    }).then(result => {
+      if (result.kind === "not_found") { response.status(404).json({ error: "payment_submission_not_found" }); return; }
+      if (result.kind === "not_rejectable") { response.status(409).json({ error: "payment_submission_not_rejectable" }); return; }
+      response.status(200).json({ rejected: true, idempotent: result.kind === "already_rejected" });
+    }).catch(error => fail(response, error));
+  });
+
   return router;
 }
