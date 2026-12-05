@@ -4,6 +4,7 @@ import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
 import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
+import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 
@@ -26,6 +27,7 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool): Router {
   router.use(createRinovyxDashboardRouter(pool));
   router.use(createRinovyxStoreRouter(pool));
   router.use(createRinovyxCustomerRouter(pool));
+  router.use(createRinovyxFollowUpRouter(pool));
   router.use(createRinovyxOrderRouter(pool));
   return router;
 }
