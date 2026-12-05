@@ -1,12 +1,20 @@
 import { Router } from "express";
 import type { Pool } from "pg";
+import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
+import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
+import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
+import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 
 /**
- * Compose only RINOVYX read endpoints for mounting at /api behind
- * createAuthenticatedApiApp's session and CSRF boundary.
- * The caller retains pool, listener, secrets and runtime lifecycle ownership.
+ * Compose the complete manual RINOVYX MVP API under the authenticated /api
+ * boundary. Every child router independently enforces trusted-principal,
+ * membership, permission, tenant-transaction and RLS checks.
+ *
+ * This factory does not activate the router by itself: the host must mount it
+ * through createAuthenticatedApiApp so session authentication and CSRF run
+ * before route handlers and request-body parsing.
  */
 export function createRinovyxAuthenticatedApiRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -15,5 +23,9 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool): Router {
   const router = Router();
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
+  router.use(createRinovyxStoreRouter(pool));
+  router.use(createRinovyxCustomerRouter(pool));
+  router.use(createRinovyxFollowUpRouter(pool));
+  router.use(createRinovyxOrderRouter(pool));
   return router;
 }
