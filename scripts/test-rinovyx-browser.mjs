@@ -49,6 +49,72 @@ async function newPage(workspaceResponse) {
   const page = await context.newPage();
   let dashboardFailure = null;
   let dashboardRequests = 0;
+  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [] };
+  await page.route("**/auth/session", async route => {
+    await route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+  });
+  await page.route("**/api/store/**", async route => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname;
+    let status = 200;
+    let payload = {};
+    if (method !== "GET") {
+      apiState.mutationHeaders.push(request.headers()["x-infinyx-csrf"] ?? "");
+      if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+        status = 403; payload = { error: "csrf_rejected" };
+      }
+    }
+    if (status === 200 && path === "/api/store/products") {
+      if (method === "GET") payload = { products: apiState.products };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const product = { productId: "product-" + (apiState.products.length + 1), ...body, currencyCode: "USD", archivedAt: null };
+        apiState.products.push(product); status = 201; payload = { productId: product.productId };
+      } else { status = 405; }
+    } else if (status === 200 && path === "/api/store/customers") {
+      if (method === "GET") payload = { customers: apiState.customers };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const customer = { customerId: "customer-" + (apiState.customers.length + 1), ...body, archivedAt: null };
+        apiState.customers.push(customer); status = 201; payload = { customerId: customer.customerId };
+      } else { status = 405; }
+    } else if (status === 200 && path === "/api/store/follow-ups") {
+      if (method === "GET") payload = { followUps: apiState.followUps.filter(item => item.status === "open") };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const followUp = { followUpId: "follow-up-" + (apiState.followUps.length + 1), ...body, status: "open" };
+        apiState.followUps.push(followUp); status = 201; payload = { followUpId: followUp.followUpId };
+      } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/follow-ups/") && method === "PATCH") {
+      const id = path.split("/")[4];
+      const item = apiState.followUps.find(value => value.followUpId === id);
+      if (!item) { status = 404; payload = { error: "follow_up_not_found" }; }
+      else { Object.assign(item, request.postDataJSON()); payload = { status: "updated" }; }
+    } else if (status === 200 && path === "/api/store/orders") {
+      if (method === "GET") payload = { orders: apiState.orders };
+      else if (method === "POST") {
+        const body = request.postDataJSON();
+        const product = apiState.products.find(item => item.productId === body.items[0].productId);
+        const total = (Number(product.price) * body.items[0].quantity).toFixed(2);
+        const order = { orderId: "order-" + (apiState.orders.length + 1), status: "draft",
+          currencyCode: "USD", total, ...body };
+        apiState.orders.push(order); status = 201; payload = { orderId: order.orderId, status: "draft" };
+      } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/orders/") && path.endsWith("/confirm") && method === "POST") {
+      const id = path.split("/")[4];
+      const item = apiState.orders.find(value => value.orderId === id);
+      if (!item) { status = 404; payload = { error: "order_not_found" }; }
+      else { item.status = "confirmed"; payload = { status: "confirmed" }; }
+    } else if (status === 200 && path.includes("/convert") && method === "POST") {
+      const id = path.split("/")[4];
+      const item = apiState.customers.find(value => value.customerId === id);
+      if (!item) { status = 404; payload = { error: "lead_not_found" }; }
+      else { item.recordType = "customer"; payload = { status: "converted", recordType: "customer" }; }
+    } else if (status === 200) { status = 404; payload = { error: "not_found" }; }
+    await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
+  });
   await page.route("**/api/workspaces", async route => {
     await route.fulfill({
       status: workspaceResponse.status,
@@ -70,7 +136,7 @@ async function newPage(workspaceResponse) {
       body: JSON.stringify(dashboard(tenantId === "tenant-b" ? "مشتری فروشگاه ب" : "مشتری فروشگاه الف"))
     });
   });
-  return { context, page, setDashboardFailure: value => { dashboardFailure = value; }, getDashboardRequests: () => dashboardRequests };
+  return { context, page, apiState, setDashboardFailure: value => { dashboardFailure = value; }, getDashboardRequests: () => dashboardRequests };
 }
 
 try {
@@ -94,6 +160,40 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
+
+    // The seller workflow uses authenticated API calls and CSRF for every write.
+    await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
+    await page.locator("#product-form [name=sku]").fill("SKU-TEST");
+    await page.locator("#product-form [name=price]").fill("19.95");
+    await page.locator("#product-form button[type=submit]").click();
+    await page.getByText("با موفقیت ثبت شد.").first().waitFor();
+    await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
+    assert.equal(test.apiState.products.length, 1);
+
+    await page.locator("#customer-form [name=recordType]").selectOption("lead");
+    await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
+    await page.locator("#customer-form [name=source]").selectOption("instagram");
+    await page.locator("#customer-form button[type=submit]").click();
+    await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
+    assert.equal(test.apiState.customers.length, 1);
+
+    await page.locator("#followup-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
+    await page.locator("#followup-form [name=title]").fill("تماس فردا");
+    await page.locator("#followup-form [name=dueAt]").fill("2026-12-07T10:30:00+03:30");
+    await page.locator("#followup-form button[type=submit]").click();
+    await page.locator("#followup-list").getByText("تماس فردا").waitFor();
+    assert.equal(test.apiState.followUps.length, 1);
+
+    await page.locator("#order-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
+    await page.locator("#order-form [name=productId]").selectOption(test.apiState.products[0].productId);
+    await page.locator("#order-form [name=quantity]").fill("2");
+    await page.locator("#order-form button[type=submit]").click();
+    await page.locator("#order-list").getByText("پیش‌نویس").waitFor();
+    await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).click();
+    await page.locator("#order-list").getByText("تأییدشده").waitFor();
+    assert.equal(test.apiState.orders[0].status, "confirmed");
+    assert.equal(test.apiState.mutationHeaders.length, 5);
+    assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
     const localizedDate = await page.locator("#recent-orders tr td").nth(3).textContent();
     assert.ok(localizedDate && localizedDate !== "—", "order timestamps must render in the Store timezone");
     await page.locator("#workspace-select").focus();
