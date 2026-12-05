@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { createSecurityAuditEvent } from "../security/security-audit.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
   TenantAuthorizationError,
@@ -62,6 +63,111 @@ export function createTenantRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
+
+  router.post("/tenant", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+
+    const body = request.body as Record<string, unknown> | undefined;
+    const allowed = new Set(["name", "timezone"]);
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).some(key => !allowed.has(key))) {
+      response.status(400).json({ error: "invalid_tenant" });
+      return;
+    }
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const timezone = body.timezone === undefined ? "UTC" : body.timezone;
+    if (name.length < 1 || name.length > 160 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(name)) {
+      response.status(400).json({ error: "invalid_tenant_name" });
+      return;
+    }
+    if (typeof timezone !== "string" || timezone.length < 1 || timezone.length > 128) {
+      response.status(400).json({ error: "invalid_store_timezone" });
+      return;
+    }
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    } catch {
+      response.status(400).json({ error: "invalid_store_timezone" });
+      return;
+    }
+
+    const tenantId = randomUUID();
+    const correlationId = randomUUID();
+    void (async () => {
+      let client: Awaited<ReturnType<Pool["connect"]>>;
+      try {
+        client = await pool.connect();
+      } catch {
+        response.status(503).json({ error: "tenant_service_unavailable" });
+        return;
+      }
+
+      let transactionOpen = false;
+      let destroyClient = false;
+      try {
+        await client.query("BEGIN");
+        transactionOpen = true;
+        await client.query("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
+        await client.query(
+          "INSERT INTO tenants (id, name, timezone) VALUES ($1, $2, $3)",
+          [tenantId, name, timezone]
+        );
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+        await client.query(
+          `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+           VALUES ($1, $2, $2::uuid, 'owner')`,
+          [tenantId, principal.userId]
+        );
+
+        const event = createSecurityAuditEvent({
+          type: "privileged.action",
+          outcome: "succeeded",
+          correlationId,
+          actorUserId: principal.userId,
+          tenantId,
+          resourceType: "tenant",
+          resourceId: tenantId
+        });
+        await client.query(
+          `INSERT INTO security_audit_events
+             (event_id, event_type, outcome, correlation_id, actor_user_id,
+              tenant_id, resource_type, resource_id, occurred_at)
+           VALUES ($1::uuid, $2, $3, $4::uuid, $5::uuid, $6, $7, $8, $9)`,
+          [event.eventId, event.type, event.outcome, event.correlationId,
+           event.actorUserId, event.tenantId, event.resourceType,
+           event.resourceId, event.occurredAt]
+        );
+
+        await client.query("COMMIT");
+        transactionOpen = false;
+        response.status(201).json({ tenantId, role: "owner" });
+      } catch {
+        if (transactionOpen) {
+          try {
+            await client.query("ROLLBACK");
+          } catch {
+            destroyClient = true;
+          }
+        } else {
+          destroyClient = true;
+        }
+        response.status(503).json({ error: "tenant_service_unavailable" });
+      } finally {
+        try {
+          client.release(
+            destroyClient ? new Error("Discarding an uncertain PostgreSQL client.") : undefined
+          );
+        } catch {
+          // Preserve the transaction result.
+        }
+      }
+    })();
+  });
 
   router.get("/tenant/profile", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
