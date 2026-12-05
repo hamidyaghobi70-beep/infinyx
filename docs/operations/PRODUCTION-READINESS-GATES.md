@@ -157,3 +157,13 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - Pull-request CI run `47467982581`: **9/9 jobs passed** on that exact head.
 - Both workflows passed the PostgreSQL RLS/session/rate-limit integration, dependency audit, Node 22 full verification across Ubuntu/macOS/Windows, Node 24 security-focused verification across Ubuntu/macOS/Windows, and the real Keycloak + PostgreSQL BFF interoperability test.
 - This confirms private CI validation only. The default runtime is not activated; no authenticated business routes are released; all production gates and separate Founder release approval remain in force.
+
+
+## First tenant API route — private integration only
+
+- Added `createTenantRouter(pool)` with a minimal `GET /tenant/profile?tenantId=...` read endpoint. It requires the trusted session principal supplied by the authenticated API middleware; caller-provided user IDs or role claims are never accepted.
+- The tenant selector is treated only as an untrusted resource selector. The operation runs through `runAuthorizedTenantOperation(...)`, verifies active membership and the `tenant.read` permission inside the RLS-scoped PostgreSQL transaction, and records authorization denials through the append-only security audit sink.
+- Cross-tenant and inactive-membership denials return the same not-found response to avoid confirming another tenant's existence. Invalid selectors are rejected before database access; persistence failures fail closed.
+- The router is not mounted by the default `src/server.ts` runtime. It must be supplied to `createAuthenticatedApiApp(...)` by an explicitly configured host. No public listener or production route was enabled.
+- Added boundary tests for missing principals and malformed selectors, plus PostgreSQL integration coverage for own-tenant reads and cross-tenant denial. The latest commit's CI status must be checked before treating these tests as passed.
+- This is the first narrow API vertical slice, not a complete business API. Customer, product, order, marketing, reporting, membership administration, and tenant lifecycle routes remain unimplemented and must each be designed around their specific permission and audit contracts.
