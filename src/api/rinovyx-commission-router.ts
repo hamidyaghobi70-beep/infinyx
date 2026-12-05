@@ -196,7 +196,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
           resourceType: "rinovyx.commission_assessment",
-          resourceId: assessmentId, reasonCode: "seller_confirmed_paid_order_assessed"
+          resourceId: assessmentId
         }, tx);
         return { kind: "created" as const, assessment: inserted[0] };
       }
@@ -290,7 +290,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
           resourceType: "rinovyx.daily_settlement",
-          resourceId: settlementDate, reasonCode: "daily_statement_close_requested"
+          resourceId: settlementDate
         }, tx);
         return { settlementDate, statements };
       }
