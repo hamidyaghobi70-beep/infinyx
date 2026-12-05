@@ -132,8 +132,8 @@ export function createTenantRouter(pool: Pool): Router {
         );
         await client.query(
           `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-           VALUES ($1, $2, $2::uuid, 'owner')`,
-          [tenantId, principal.userId]
+           VALUES ($1, $2::text, $3::uuid, 'owner')`,
+          [tenantId, principal.userId, principal.userId]
         );
 
         const event = createSecurityAuditEvent({
