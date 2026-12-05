@@ -186,5 +186,48 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     }).catch(error => fail(response, error));
   });
 
+
+  router.post("/marketing/campaigns/:campaignId/generate-draft", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const campaignId = request.params.campaignId;
+    if (typeof campaignId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(campaignId)) {
+      response.status(400).json({ error: "invalid_campaign_id" }); return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async tx => {
+        const rows = await tx.query<CampaignRow>(
+          `SELECT campaign_id::text AS campaign_id, name, objective, channel, status,
+                  source_code, content_draft, starts_at, ends_at, created_at, updated_at
+             FROM marketing_campaigns WHERE tenant_id = $1 AND campaign_id = $2::uuid`,
+          [tenantId, campaignId]
+        );
+        const campaign = rows[0];
+        if (!campaign) return null;
+        const copy = campaign.channel === "instagram"
+          ? `[نام محصول یا خدمت]\n\nبرای ${campaign.objective}، این پیشنهاد را بررسی کنید.\n\nبرای دریافت جزئیات و راهنمایی بیشتر، به ما پیام دهید.\n\n[راه ارتباطی فروشگاه]\n\n#معرفی_محصول #خرید_آگاهانه`
+          : campaign.channel === "website"
+            ? `عنوان: [نام محصول یا خدمت]\n\n${campaign.objective}\n\nویژگی‌ها و اطلاعات دقیق محصول را اینجا اضافه کنید.\n\nبرای دریافت اطلاعات بیشتر یا ثبت سفارش، با فروشگاه تماس بگیرید.\n\n[لینک یا راه ارتباطی فروشگاه]`
+            : `[نام محصول یا خدمت]\n\nهدف این پیام: ${campaign.objective}\n\nاطلاعات واقعی محصول، قیمت و شرایط خرید را اضافه کنید.\n\nبرای راهنمایی یا ثبت سفارش با فروشگاه در ارتباط باشید.\n\n[راه ارتباطی فروشگاه]`;
+        const updated = await tx.query<CampaignRow>(
+          `UPDATE marketing_campaigns SET content_draft = $3, updated_at = now()
+            WHERE tenant_id = $1 AND campaign_id = $2::uuid
+            RETURNING campaign_id::text AS campaign_id, name, objective, channel, status,
+                      source_code, content_draft, starts_at, ends_at, created_at, updated_at`,
+          [tenantId, campaignId, copy]
+        );
+        return updated[0] ?? null;
+      }
+    }).then(row => {
+      if (!row) { response.status(404).json({ error: "campaign_not_found" }); return; }
+      response.status(200).json({ campaign: serialize(row), generation: "local-template" });
+    }).catch(error => fail(response, error));
+  });
+
   return router;
 }
