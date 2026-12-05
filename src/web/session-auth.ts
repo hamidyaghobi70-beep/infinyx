@@ -50,23 +50,36 @@ export function createWebSessionAuthMiddleware(
           return;
         }
 
+        const currentTime = now();
+        if (!(currentTime instanceof Date) || !Number.isFinite(currentTime.getTime())) {
+          throw new Error("Invalid clock.");
+        }
+        if (!(session.idleExpiresAt instanceof Date) ||
+            !(session.absoluteExpiresAt instanceof Date) ||
+            !Number.isFinite(session.idleExpiresAt.getTime()) ||
+            !Number.isFinite(session.absoluteExpiresAt.getTime()) ||
+            session.idleExpiresAt.getTime() <= currentTime.getTime() ||
+            session.absoluteExpiresAt.getTime() <= currentTime.getTime()) {
+          reject(request, response, 401, "unauthorized");
+          return;
+        }
+
         const csrf = validateBffCsrf(request, session, options.expectedOrigin);
         if (!csrf.ok) {
           reject(request, response, 403, "csrf_rejected");
           return;
         }
 
-        const currentTime = now();
-        if (!(currentTime instanceof Date) || !Number.isFinite(currentTime.getTime())) {
-          throw new Error("Invalid clock.");
-        }
         const idleExpiresAt = new Date(currentTime.getTime() + IDLE_TIMEOUT_MS);
         if (!await options.sessions.touch(sessionId, idleExpiresAt)) {
           reject(request, response, 401, "unauthorized");
           return;
         }
 
-        const principal = createWebSessionAuthenticatedPrincipal(session, options.audience, currentTime);
+        const principal = createWebSessionAuthenticatedPrincipal(
+          session, options.audience, currentTime,
+          new Date(Math.min(idleExpiresAt.getTime(), session.absoluteExpiresAt.getTime()))
+        );
         response.locals.authenticatedPrincipal = principal;
         next();
       } catch {
