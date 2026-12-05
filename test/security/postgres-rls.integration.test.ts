@@ -134,6 +134,48 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }]);
   });
 
+  it("persists membership-bootstrap denial as a global audit event after tenant rollback", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-without-membership",
+      userId
+    });
+    const correlationId = randomUUID();
+    let protectedWorkCalled = false;
+    const sink = new PostgresSecurityAuditSink(appPool);
+
+    await expect(runAuthorizedTenantOperation({
+      pool: createTenantSqlPool(appPool),
+      principal,
+      tenantId: tenantB,
+      resourceTenantId: tenantB,
+      permission: "order.create",
+      audit: { sink, correlationId },
+      execute: async () => {
+        protectedWorkCalled = true;
+        return "must-not-run";
+      }
+    })).rejects.toBeInstanceOf(TenantAuthorizationError);
+
+    expect(protectedWorkCalled).toBe(false);
+    const persisted = await adminPool.query(
+      `SELECT event_type, outcome, actor_user_id::text AS actor_user_id,
+              tenant_id, resource_type, reason_code
+         FROM security_audit_events
+        WHERE correlation_id = $1::uuid`,
+      [correlationId]
+    );
+    expect(persisted.rows).toEqual([{
+      event_type: "tenant.access.denied",
+      outcome: "denied",
+      actor_user_id: userId,
+      tenant_id: null,
+      resource_type: "tenant.membership",
+      reason_code: "inactive_membership"
+    }]);
+  });
+
   it("enforces active membership, non-owner RLS and cross-tenant read/write isolation", async () => {
     const role = await adminPool.query(
       "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1",
