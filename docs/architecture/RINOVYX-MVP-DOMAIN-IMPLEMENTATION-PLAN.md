@@ -37,7 +37,7 @@ The specification was read back from GitHub and committed on the PR branch. It d
 
 ### Phase 1 — Store profile and Product
 
-Store profile and timezone policy are decided. The MVP profile uses the existing `tenants.name` plus optional business description (maximum 500 characters), public business email, public business phone and website URL; public contact details are separate from account/authentication identifiers. Profile changes use `tenant.settings.manage`, tenant-scoped transactions and privacy-minimized audit records. The Store owner selects an IANA timezone at creation; explicit `UTC` is stored if none is selected. Timestamps remain UTC instants, while local display and calendar/report boundaries use the Store timezone. A later timezone change is protected and auditable and never rewrites stored instants. Product currency/precision decisions must still be resolved and implementation must be explicitly authorized before Phase 1 begins. The SKU policy is decided: SKU is optional, trimmed for uniqueness comparison, compared case-insensitively and unique within its Store. Product deletion policy is decided: Products with no Order references may be permanently deleted; Products referenced by any Order may only be archived, and archival is reversible through an authorized restore that leaves historical Order snapshots unchanged.
+Store profile and timezone policy are decided. The MVP profile uses the existing `tenants.name` plus optional business description (maximum 500 characters), public business email, public business phone and website URL; public contact details are separate from account/authentication identifiers. Profile changes use `tenant.settings.manage`, tenant-scoped transactions and privacy-minimized audit records. The Store owner selects an IANA timezone at creation; explicit `UTC` is stored if none is selected. Timestamps remain UTC instants, while local display and calendar/report boundaries use the Store timezone. A later timezone change is protected and auditable and never rewrites stored instants. Product currency and precision policy is now decided: use the Store's ISO 4217 minor-unit exponent, exact decimal-string API amounts, integer minor-unit persistence paired with currency/exponent, and reject excess fractional precision without rounding. The maximum supported amount/database range remains open. Implementation must still be explicitly authorized before Phase 1 begins. The SKU policy is decided: SKU is optional, trimmed for uniqueness comparison, compared case-insensitively and unique within its Store. Product deletion policy is decided: Products with no Order references may be permanently deleted; Products referenced by any Order may only be archived, and archival is reversible through an authorized restore that leaves historical Order snapshots unchanged.
 
 - Extend the existing `tenants` record additively; do not rename the tenant root.
 - Add tenant-owned Products with forced RLS, least-privilege grants and tenant-scoped indexes.
@@ -62,7 +62,7 @@ Store profile and timezone policy are decided. The MVP profile uses the existing
 
 - Add manual Orders and immutable line-item snapshots.
 - Enforce same-Store references to Products and optional Lead/Customer.
-- Use decimal-safe money and an approved currency/rounding policy.
+- Use exact decimal-string API amounts and integer minor-unit persistence with the Store currency and exponent; reject excess input precision. No rounding is authorized. Any future calculation requiring rounding needs a separately approved policy.
 - An Order is not a payment; do not add payment, refund, commission or payout behavior.
 
 ### Phase 5 — Basic reporting
@@ -115,6 +115,6 @@ Before any future migration:
 
 ## 7. Next gate
 
-Phase 0 documentation is complete and available for review. The next step is to resolve only the Founder decisions listed in the Phase 0 specification. After those decisions, a separate explicit implementation authorization is required before creating Store-profile/Product migrations, repositories or routes.
+Phase 0 documentation is complete and available for review. Product currency/precision policy is decided; the maximum supported amount/database range and the remaining Founder decisions listed in the Phase 0 specification are still open. After those decisions, a separate explicit implementation authorization is required before creating Store-profile/Product migrations, repositories or routes.
 
 PR #143 remains Draft/Open/Unmerged. PR #17 and PR #142 remain untouched and unmerged. No merge, release, deployment or customer-data use is authorized.
