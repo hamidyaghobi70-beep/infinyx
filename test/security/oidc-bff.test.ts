@@ -222,6 +222,27 @@ describe("OIDC-backed Node BFF handlers", () => {
     expect(f.sessions.create).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["duplicate state", (state: string) => `state=${state}&state=${state}&code=synthetic-code`],
+    ["duplicate code", (state: string) => `state=${state}&code=one&code=two`],
+    ["provider error", (state: string) => `state=${state}&error=access_denied`],
+    ["issuer mismatch", (state: string) => `state=${state}&code=synthetic-code&iss=https%3A%2F%2Fevil.example`]
+  ])("rejects ambiguous or mismatched OIDC callback parameters: %s", async (_case, makeQuery) => {
+    const f = setup();
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login`, { redirect: "manual" });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?${makeQuery(f.state)}`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+
+    expect(callback.status).toBe(401);
+    expect(f.pendingTransactions.consume).not.toHaveBeenCalled();
+    expect(f.authorizationCodeGrant).not.toHaveBeenCalled();
+    expect(f.sessions.create).not.toHaveBeenCalled();
+  });
+
   it("denies login when the external identity lifecycle is revoked or missing", async () => {
     const f = setup();
     vi.mocked(f.database.query).mockResolvedValueOnce({ rows: [], rowCount: 0 } as never);
