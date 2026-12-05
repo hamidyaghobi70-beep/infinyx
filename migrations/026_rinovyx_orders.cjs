@@ -86,6 +86,9 @@ exports.up = (pgm) => {
         RAISE EXCEPTION 'Order items can only change while the Order is draft';
       END IF;
       IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+      IF TG_OP = 'UPDATE' AND (NEW.tenant_id, NEW.order_id) IS DISTINCT FROM (OLD.tenant_id, OLD.order_id) THEN
+        RAISE EXCEPTION 'Order item cannot be moved between Orders';
+      END IF;
       IF (NEW.currency_code, NEW.currency_minor_unit_exponent) IS DISTINCT FROM
          (order_row.currency_code, order_row.currency_minor_unit_exponent) THEN
         RAISE EXCEPTION 'Order item currency must match the Order snapshot';
