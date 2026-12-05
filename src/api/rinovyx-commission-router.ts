@@ -299,5 +299,166 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       .catch(error => fail(response, error));
   });
 
+
+  router.post("/commission/statements/:statementId/payment-submissions", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const statementId = request.params.statementId;
+    if (typeof statementId !== "string" || !UUID.test(statementId)) {
+      response.status(400).json({ error: "invalid_statement_id" }); return;
+    }
+    const body = bodyObject(request);
+    const amountText = body?.amountMinorUnits;
+    const currencyCode = body?.currencyCode;
+    const paymentReference = body?.paymentReference;
+    const evidenceNote = body?.evidenceNote;
+    if (!body || Object.keys(body).some(key =>
+      !["amountMinorUnits", "currencyCode", "paymentReference", "evidenceNote"].includes(key)
+    ) || typeof amountText !== "string" || !/^[1-9][0-9]{0,18}$/u.test(amountText) ||
+      typeof currencyCode !== "string" || !/^[A-Z]{3}$/u.test(currencyCode) ||
+      (paymentReference !== undefined && (typeof paymentReference !== "string" || paymentReference.length > 160 || CONTROL.test(paymentReference))) ||
+      (evidenceNote !== undefined && (typeof evidenceNote !== "string" || evidenceNote.length > 1000 || CONTROL.test(evidenceNote)))) {
+      response.status(400).json({ error: "invalid_payment_submission" }); return;
+    }
+    let amount: bigint;
+    try { amount = BigInt(amountText); } catch { response.status(400).json({ error: "invalid_payment_submission" }); return; }
+    if (amount > MAX_BIGINT) { response.status(422).json({ error: "payment_amount_out_of_range" }); return; }
+
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "commission.manage", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{
+          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string;
+        }>(
+          `SELECT statement_id::text AS statement_id, state, currency_code,
+                  amount_due_minor_units::text AS amount_due_minor_units
+             FROM rinovyx_daily_settlement_statements
+            WHERE tenant_id = $1 AND statement_id = $2::uuid
+            FOR UPDATE`, [tenantId, statementId]
+        );
+        const statement = rows[0];
+        if (!statement) return { kind: "not_found" as const };
+        if (statement.state !== "closed" || statement.currency_code !== currencyCode ||
+            BigInt(statement.amount_due_minor_units) !== amount) {
+          return { kind: "amount_or_statement_mismatch" as const };
+        }
+        const pending = await tx.query<{ payment_submission_id: string }>(
+          `SELECT payment_submission_id::text AS payment_submission_id
+             FROM rinovyx_settlement_payment_submissions
+            WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'submitted'
+            LIMIT 1 FOR UPDATE`, [tenantId, statementId]
+        );
+        if (pending[0]) return { kind: "pending_exists" as const };
+        const paymentSubmissionId = randomUUID();
+        const inserted = await tx.query<{ payment_submission_id: string; state: string; submitted_at: Date }>(
+          `INSERT INTO rinovyx_settlement_payment_submissions
+             (payment_submission_id, tenant_id, statement_id, amount_minor_units,
+              currency_code, payment_reference, evidence_note, state)
+           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7, 'submitted')
+           RETURNING payment_submission_id::text AS payment_submission_id, state, submitted_at`,
+          [paymentSubmissionId, tenantId, statementId, amount.toString(), currencyCode,
+            paymentReference ?? null, evidenceNote ?? null]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.payment_submission",
+          resourceId: paymentSubmissionId
+        }, tx);
+        return { kind: "created" as const, submission: inserted[0] };
+      }
+    }).then(result => {
+      if (result.kind === "not_found") { response.status(404).json({ error: "statement_not_found" }); return; }
+      if (result.kind === "amount_or_statement_mismatch") { response.status(409).json({ error: "statement_amount_or_currency_mismatch" }); return; }
+      if (result.kind === "pending_exists") { response.status(409).json({ error: "payment_submission_already_pending" }); return; }
+      response.status(201).json({ submission: result.submission, verificationRequired: true });
+    }).catch(error => fail(response, error));
+  });
+
+  router.post("/commission/payment-submissions/:paymentSubmissionId/verify", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const paymentSubmissionId = request.params.paymentSubmissionId;
+    if (typeof paymentSubmissionId !== "string" || !UUID.test(paymentSubmissionId)) {
+      response.status(400).json({ error: "invalid_payment_submission_id" }); return;
+    }
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "verification_body_must_be_empty" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "commission.manage", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const rows = await tx.query<{
+          payment_submission_id: string; statement_id: string; amount_minor_units: string;
+          currency_code: string; payment_state: string; statement_state: string;
+          amount_due_minor_units: string;
+        }>(
+          `SELECT p.payment_submission_id::text AS payment_submission_id,
+                  p.statement_id::text AS statement_id,
+                  p.amount_minor_units::text AS amount_minor_units,
+                  p.currency_code, p.state AS payment_state,
+                  s.state AS statement_state,
+                  s.amount_due_minor_units::text AS amount_due_minor_units
+             FROM rinovyx_settlement_payment_submissions p
+             JOIN rinovyx_daily_settlement_statements s
+               ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+            WHERE p.tenant_id = $1 AND p.payment_submission_id = $2::uuid
+            FOR UPDATE OF p, s`, [tenantId, paymentSubmissionId]
+        );
+        const submission = rows[0];
+        if (!submission) return { kind: "not_found" as const };
+        if (submission.payment_state === "verified" && submission.statement_state === "settled") {
+          return { kind: "already_verified" as const, statementId: submission.statement_id };
+        }
+        if (submission.payment_state !== "submitted" || submission.statement_state !== "closed" ||
+            BigInt(submission.amount_minor_units) !== BigInt(submission.amount_due_minor_units)) {
+          return { kind: "not_verifiable" as const };
+        }
+        await tx.query(
+          `UPDATE rinovyx_settlement_payment_submissions
+              SET state = 'verified', verified_by_user_id = $3::uuid, verified_at = now()
+            WHERE tenant_id = $1 AND payment_submission_id = $2::uuid AND state = 'submitted'`,
+          [tenantId, paymentSubmissionId, principal.userId]
+        );
+        await tx.query(
+          `UPDATE rinovyx_daily_settlement_statements
+              SET state = 'settled', settled_at = now(), updated_at = now()
+            WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'closed'`,
+          [tenantId, submission.statement_id]
+        );
+        await tx.query(
+          `INSERT INTO rinovyx_financial_ledger
+             (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
+              amount_minor_units, idempotency_key, metadata)
+           VALUES ($1::uuid, $2, 'settlement_verified', $3::uuid, $4, $5::bigint,
+                   $6, jsonb_build_object('paymentSubmissionId', $7::text, 'verifiedByUserId', $8::text))`,
+          [randomUUID(), tenantId, submission.statement_id, submission.currency_code,
+            (-BigInt(submission.amount_minor_units)).toString(),
+            `settlement-verified:${submission.statement_id}`, paymentSubmissionId, principal.userId]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.payment_verification",
+          resourceId: paymentSubmissionId
+        }, tx);
+        return { kind: "verified" as const, statementId: submission.statement_id };
+      }
+    }).then(result => {
+      if (result.kind === "not_found") { response.status(404).json({ error: "payment_submission_not_found" }); return; }
+      if (result.kind === "not_verifiable") { response.status(409).json({ error: "payment_submission_not_verifiable" }); return; }
+      response.status(200).json({ verified: true, idempotent: result.kind === "already_verified", statementId: result.statementId });
+    }).catch(error => fail(response, error));
+  });
+
   return router;
 }
