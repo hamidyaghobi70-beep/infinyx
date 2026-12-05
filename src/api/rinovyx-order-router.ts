@@ -108,6 +108,59 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
+
+  router.get("/store/orders/:orderId", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" }); return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async tx => {
+        const orders = await tx.query<OrderRow>(
+          `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status,
+                  currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
+                  notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
+             FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid`,
+          [tenantId, orderId]
+        );
+        if (!orders[0]) return null;
+        const items = await tx.query<{
+          order_item_id: string; product_id: string; product_name_snapshot: string;
+          sku_snapshot: string | null; quantity: number; unit_price_minor_units: string;
+          line_total_minor_units: string; currency_code: string; currency_minor_unit_exponent: number;
+        }>(
+          `SELECT order_item_id::text AS order_item_id, product_id::text AS product_id,
+                  product_name_snapshot, sku_snapshot, quantity,
+                  unit_price_minor_units::text, line_total_minor_units::text,
+                  currency_code, currency_minor_unit_exponent
+             FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid
+            ORDER BY created_at ASC, order_item_id ASC`,
+          [tenantId, orderId]
+        );
+        return { order: orders[0], items };
+      }
+    }).then(result => {
+      if (!result) { response.status(404).json({ error: "order_not_found" }); return; }
+      response.status(200).json({
+        order: serialize(result.order),
+        items: result.items.map(item => ({
+          orderItemId: item.order_item_id, productId: item.product_id,
+          productName: item.product_name_snapshot, sku: item.sku_snapshot,
+          quantity: item.quantity,
+          unitPrice: formatMinor(item.unit_price_minor_units, item.currency_minor_unit_exponent),
+          lineTotal: formatMinor(item.line_total_minor_units, item.currency_minor_unit_exponent),
+          currencyCode: item.currency_code
+        }))
+      });
+    }).catch(error => fail(response, error));
+  });
+
   router.get("/store/orders", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
