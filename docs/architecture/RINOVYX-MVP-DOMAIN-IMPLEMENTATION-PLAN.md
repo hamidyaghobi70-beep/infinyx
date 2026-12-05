@@ -37,7 +37,7 @@ The specification was read back from GitHub and committed on the PR branch. It d
 
 ### Phase 1 — Store profile and Product
 
-Proceed only after the relevant Store profile, timezone, Product currency/precision and SKU decisions are resolved and implementation is explicitly authorized. Product deletion policy is decided: Products with no Order references may be permanently deleted; Products referenced by any Order may only be archived.
+Proceed only after the relevant Store profile, timezone, Product currency/precision and SKU decisions are resolved and implementation is explicitly authorized. Product deletion policy is decided: Products with no Order references may be permanently deleted; Products referenced by any Order may only be archived, and archival is reversible through an authorized restore that leaves historical Order snapshots unchanged.
 
 - Extend the existing `tenants` record additively; do not rename the tenant root.
 - Add tenant-owned Products with forced RLS, least-privilege grants and tenant-scoped indexes.
