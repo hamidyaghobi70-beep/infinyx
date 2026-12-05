@@ -10,6 +10,7 @@ import {
 import { createTestPrincipal } from "./test-principal.js";
 import { createSecurityAuditEvent, recordSecurityAuditEvent } from "../../src/security/security-audit.js";
 import { PostgresSecurityAuditSink } from "../../src/security/postgres-security-audit-sink.js";
+import { runAuthorizedTenantOperation } from "../../src/security/authorized-tenant-operation.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
