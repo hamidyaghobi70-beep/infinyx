@@ -15,7 +15,11 @@ import { runAuthorizedTenantOperation } from "../../src/security/authorized-tena
 const tenantId = "tenant-policy-test";
 const correlationId = "20000000-0000-4000-8000-000000000001";
 
-function membershipPool(role: string | null, statements: string[] = []): TenantSqlPool {
+function membershipPool(
+  role: string | null,
+  statements: string[] = [],
+  onRelease: () => void = () => {}
+): TenantSqlPool {
   const client: TenantSqlClient = {
     async query<Row = Record<string, unknown>>(
       sql: string
@@ -35,7 +39,7 @@ function membershipPool(role: string | null, statements: string[] = []): TenantS
       }
       return { rows: [], rowCount: 0 };
     },
-    release() {}
+    release() { onRelease(); }
   };
   return { async connect() { return client; } };
 }
@@ -140,7 +144,9 @@ describe("tenant permission guard", () => {
   it("records membership denial globally only after rolling back the untrusted tenant transaction", async () => {
     const identity = await principal();
     const statements: string[] = [];
+    let clientReleased = false;
     const append = vi.fn(async (event: { tenantId: string | null; type: string; reasonCode: string | null }) => {
+      expect(clientReleased).toBe(true);
       expect(statements.at(-1)).toBe("ROLLBACK");
       expect(event).toMatchObject({
         tenantId: null,
@@ -151,7 +157,7 @@ describe("tenant permission guard", () => {
     const sink = { append } as unknown as SecurityAuditSink;
     const execute = vi.fn(async () => "must-not-run");
     await expect(runAuthorizedTenantOperation({
-      pool: membershipPool(null, statements),
+      pool: membershipPool(null, statements, () => { clientReleased = true; }),
       principal: identity,
       tenantId,
       resourceTenantId: tenantId,
