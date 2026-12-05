@@ -254,9 +254,27 @@ jobs:
           retention-days: 30
 
   keycloak-oidc-interoperability:
-    name: Keycloak OIDC Interoperability
+    name: Keycloak OIDC and PostgreSQL BFF Interoperability
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      DATABASE_SSL: disable
+      NODE_ENV: test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -267,5 +285,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Run disposable local Keycloak OIDC integration
+      - name: Apply PostgreSQL security migrations
+        run: npm run db:migrate:up
+      - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
         run: npm run test:keycloak
