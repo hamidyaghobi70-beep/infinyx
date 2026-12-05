@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import type { Options } from "express-rate-limit";
@@ -7,16 +7,17 @@ import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limi
 const connectionString = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const suite = connectionString ? describe : describe.skip;
 const createdKeys: string[] = [];
+const rateLimitHashKey = Buffer.alloc(32, 23);
 let pool: Pool;
 
 function makeStore(windowMs = 60_000) {
-  const store = new PostgresRateLimitStore(pool);
+  const store = new PostgresRateLimitStore(pool, rateLimitHashKey);
   store.init({ windowMs } as Options);
   return store;
 }
 
 function keyHash(key: string): Buffer {
-  return createHash("sha256").update(key, "utf8").digest();
+  return createHmac("sha256", rateLimitHashKey).update(key, "utf8").digest();
 }
 
 suite("PostgreSQL shared rate-limit store integration", () => {
