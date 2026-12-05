@@ -17,7 +17,7 @@ describe("HTTP foundation", () => {
     const securedApp = createApiApp({
       securityBff: (request, response, next) => {
         if (request.path === "/_security-order") {
-          response.status(204).json({ bodyParsed: request.body !== undefined });
+          response.status(200).json({ bodyParsed: request.body !== undefined });
           return;
         }
         next();
@@ -28,8 +28,8 @@ describe("HTTP foundation", () => {
       .post("/_security-order")
       .send({ payload: "must not be parsed before security middleware" });
 
-    expect(response.status).toBe(204);
-    expect(response.body).toEqual({});
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ bodyParsed: false });
   });
 
   it("returns a minimal liveness response", async () => {
