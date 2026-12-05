@@ -10,7 +10,7 @@ ISSUER="https://localhost:${PORT}/realms/${REALM}"
 REDIRECT_URI="https://app.example.test/auth/callback"
 PUBLIC_ORIGIN="https://app.example.test"
 
-for command in docker openssl curl node; do
+for command in docker openssl curl node grep seq; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Missing required command: $command" >&2
     exit 2
@@ -33,6 +33,7 @@ openssl req -x509 -newkey rsa:2048 -nodes \
   -out "$tmp_dir/localhost.crt" \
   -days 1 -subj "/CN=localhost" \
   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
+chmod 644 "$tmp_dir/localhost.key" "$tmp_dir/localhost.crt"
 
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 docker run --detach --name "$CONTAINER" \
