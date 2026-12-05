@@ -88,7 +88,7 @@ Proposed logical fields:
 - `status`: proposed `draft | active | archived`
 - `createdAt`, `updatedAt`, and optimistic concurrency/version metadata
 
-Do not use binary floating point as authoritative money. Do not add inventory, variants, tax, discounts, payment, commission or payout behavior in this phase. Product deletion policy: a Product that has never been referenced by an Order may be permanently deleted. Once a Product has been referenced by at least one Order, permanent deletion is prohibited; it may only be archived so historical Order records remain intact. Order items must snapshot product name/reference, unit price and currency at order time.
+Do not use binary floating point as authoritative money. Do not add inventory, variants, tax, discounts, payment, commission or payout behavior in this phase. Product deletion policy: a Product that has never been referenced by an Order may be permanently deleted. Once a Product has been referenced by at least one Order, permanent deletion is prohibited; it may only be archived so historical Order records remain intact. Archival is reversible: an authorized user may restore an archived Product to the active catalog. Restoring it must not alter historical Order snapshots. Order items must snapshot product name/reference, unit price and currency at order time.
 
 ### 4.3 Lead and Customer
 
@@ -126,7 +126,7 @@ All routes below are proposed under the authenticated API composition boundary. 
 | Product | `POST /products` | `product.create` | Validate fields; server assigns ID and tenant |
 | Product | `GET /products/:productId` | `product.read` | Tenant-scoped lookup; no cross-tenant existence leak |
 | Product | `PATCH /products/:productId` | `product.update` | Allow-listed patch, version check and audit |
-| Product | `DELETE /products/:productId` | `product.delete` | Permanently delete only if no Order references the Product; otherwise reject permanent deletion and use the archive lifecycle operation. |
+| Product | `DELETE /products/:productId` | `product.delete` | Permanently delete only if no Order references the Product; otherwise reject permanent deletion. Provide explicit archive and restore lifecycle operations guarded by the approved Product update permission. |
 | Leads/Customers | `/customers` resource family | matching `customer.*` | Manual CRUD and explicit conversion/link operation |
 | Follow-ups | `/follow-ups` resource family | proposed `followup.*` | Internal tasks only; blocked pending permission approval |
 | Orders | `/orders` resource family | matching `order.*` | Manual orders and items; state transitions validated |
@@ -158,7 +158,7 @@ No migration is created by this specification.
 - Add tenant-scoped indexes for list/status/name access patterns after query design.
 - Enable and FORCE RLS with both `USING` and `WITH CHECK` bound to `current_setting('app.tenant_id', true)`.
 - Add explicit least-privilege database grants; do not assume the migration owner role is the runtime role.
-- Enforce Order-to-Product references so a Product referenced by any Order cannot be permanently deleted (for example, restrictive foreign-key behavior). Products with no Order references may be permanently deleted; referenced Products may only be archived. Preserve immutable Order snapshots.
+- Enforce Order-to-Product references so a Product referenced by any Order cannot be permanently deleted (for example, restrictive foreign-key behavior). Products with no Order references may be permanently deleted; referenced Products may only be archived. Archival must be reversible through an authorized restore operation, without changing historical Order snapshots.
 - Validate up/down behavior, constraints, RLS and cross-tenant isolation in disposable PostgreSQL integration tests.
 
 Migration numbering and registry must be re-read immediately before any future migration. The currently observed highest migration is `022_api_rate_limit_counters.cjs`; this is an observation, not authorization or a reserved migration number.
@@ -168,7 +168,7 @@ Migration numbering and registry must be re-read immediately before any future m
 - Role/permission matrix tests for every exposed operation; unknown permissions fail closed.
 - Missing principal, inactive membership, cross-tenant selector/resource mismatch and unauthorized role cannot invoke protected callbacks.
 - Store profile cannot update identity or security-controlled columns.
-- Product validation, tenant-scoped SKU uniqueness (with approved normalization/case rules), optimistic concurrency, permanent deletion only when no Order references exist, archive-only behavior after an Order reference exists, and immutable Order snapshots.
+- Product validation, tenant-scoped SKU uniqueness (with approved normalization/case rules), optimistic concurrency, permanent deletion only when no Order references exist, reversible archive/restore behavior after an Order reference exists, and immutable Order snapshots.
 - PostgreSQL integration proves cross-tenant reads and writes are blocked under the actual non-owner runtime role with forced RLS.
 - Audit rows are tenant-scoped and append-only; required audit failure fails the operation closed.
 - API tests verify response DTOs, pagination bounds, generic 404 behavior and authentication/CSRF middleware ordering.
@@ -234,6 +234,7 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 
 - Decision: a Product that has never been used in any Order may be permanently deleted.
 - Once a Product has been referenced by at least one Order, it must not be permanently deleted; it may only be archived.
-- Archival preserves the Product's historical relationship and the integrity/readability of existing Order records and their immutable item snapshots.
+- **Archival is reversible:** an authorized user with the applicable Product update permission may restore an archived Product to the active catalog.
+- Restoring a Product does not rewrite, reprice or otherwise alter any historical Order or its immutable item snapshots.
 - The rule is based on whether any Order references the Product, not merely the Product's current status.
-- This is a product-policy decision for the MVP design. It does not implement a DELETE/archive endpoint, database constraint, migration, repository behavior or runtime activation; those require the separately authorized implementation phase.
+- This is a product-policy decision for the MVP design. It does not implement DELETE/archive/restore endpoints, database constraints, migrations, repository behavior or runtime activation; those require the separately authorized implementation phase.
