@@ -10,7 +10,7 @@ function fakePool(missing: readonly string[] = []): Pick<Pool, "query"> {
     query: vi.fn(async (_sql: string, values?: unknown[]) => {
       const names = values?.[0] as string[];
       return {
-        rows: names.map(table_name => ({ table_name, present: !missing.includes(table_name) })),
+        rows: [...names].sort().map(table_name => ({ table_name, present: !missing.includes(table_name) })),
         rowCount: names.length
       };
     })
