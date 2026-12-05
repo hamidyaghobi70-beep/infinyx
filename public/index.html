@@ -244,7 +244,7 @@
       (canManageBusiness ? [{label:"بایگانی",run:async()=>{
         try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
-      }}] : []));
+      }}] : [])));
     const customerList=$("customer-list");customerList.textContent="";
     if(!customers.length)showEmpty(customerList,"مشتری یا سرنخی ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
