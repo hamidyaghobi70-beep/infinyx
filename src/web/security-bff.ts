@@ -174,6 +174,6 @@ export async function createSecurityBffServer(input: {
   return createServer((request, response) => {
     applyBffSecurityHeaders(response);
     void dispatch(request, response, input.configuration.publicOrigin, handlers)
-      .catch(() => sendInternalError(response));
+      .catch(() => failResponse(response));
   });
 }
