@@ -242,8 +242,7 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
         if (!adjustment) return { kind: "not_found" as const };
         if (adjustment.state === "posted") return { kind: "existing" as const };
         if (adjustment.state !== "approved") return { kind: "not_approved" as const };
-        if (adjustment.proposed_by_user_id === principal.userId ||
-            adjustment.approved_by_user_id === principal.userId) return { kind: "actor_separation_required" as const };
+        if (adjustment.proposed_by_user_id === principal.userId) return { kind: "actor_separation_required" as const };
         await tx.query(
           `INSERT INTO rinovyx_financial_ledger
              (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
