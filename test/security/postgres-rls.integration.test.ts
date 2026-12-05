@@ -1333,13 +1333,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const disputedOrderId = randomUUID();
     const futureAssessmentId = randomUUID();
     const futureOrderId = randomUUID();
+    const nextAssessmentId = randomUUID();
+    const nextOrderId = randomUUID();
     await adminPool.query(
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
        VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid),
-              ($4::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
-      [disputedOrderId, tenantA, campaignId, futureOrderId]
+              ($4::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid),
+              ($5::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
+      [disputedOrderId, tenantA, campaignId, futureOrderId, nextOrderId]
     );
     await adminPool.query(
       `INSERT INTO rinovyx_commission_assessments
@@ -1347,8 +1350,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
           commission_minor_units, settlement_date, state)
        VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 16000, 500, 800, '2026-12-03', 'payable'),
-              ($5::uuid, $2, $6::uuid, $4::uuid, 'USD', 2, 20000, 500, 1000, '2026-12-04', 'payable')`,
-      [disputedAssessmentId, tenantA, disputedOrderId, campaignId, futureAssessmentId, futureOrderId]
+              ($5::uuid, $2, $6::uuid, $4::uuid, 'USD', 2, 10000, 500, 500, '2026-12-04', 'payable'),
+              ($7::uuid, $2, $8::uuid, $4::uuid, 'USD', 2, 4000, 500, 200, '2026-12-05', 'payable')`,
+      [disputedAssessmentId, tenantA, disputedOrderId, campaignId, futureAssessmentId, futureOrderId, nextAssessmentId, nextOrderId]
     );
 
     const submitter = await createTestPrincipal({
@@ -1391,7 +1395,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const proposal = await request(app)
       .post(`/api/commission/disputes/${disputeId}/adjustments`)
       .query({ tenantId: tenantA })
-      .send({ amountMinorUnits: "600", reason: "Partial commission credit for the verified returned order." });
+      .send({ amountMinorUnits: "800", reason: "Full commission credit for the verified returned order." });
     expect(proposal.status).toBe(201);
     const adjustmentId = proposal.body.adjustmentId as string;
 
@@ -1438,9 +1442,29 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA]
     );
     expect(statement.rows[0]).toMatchObject({
-      gross_commission_minor_units: "1000",
-      adjustment_minor_units: "-600",
-      amount_due_minor_units: "400",
+      gross_commission_minor_units: "500",
+      adjustment_minor_units: "-500",
+      amount_due_minor_units: "0",
+      state: "closed"
+    });
+    const secondClosed = await request(app)
+      .post("/api/commission/settlements/close")
+      .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-05" });
+    expect(secondClosed.status).toBe(200);
+    const secondStatement = await adminPool.query<{
+      gross_commission_minor_units: string; adjustment_minor_units: string;
+      amount_due_minor_units: string; state: string;
+    }>(
+      `SELECT gross_commission_minor_units::text, adjustment_minor_units::text,
+              amount_due_minor_units::text, state
+         FROM rinovyx_daily_settlement_statements
+        WHERE tenant_id = $1 AND settlement_date = '2026-12-05' AND currency_code = 'USD'`,
+      [tenantA]
+    );
+    expect(secondStatement.rows[0]).toMatchObject({
+      gross_commission_minor_units: "200",
+      adjustment_minor_units: "-200",
+      amount_due_minor_units: "0",
       state: "closed"
     });
     const ledger = await adminPool.query<{ count: number; amount: string }>(
@@ -1450,12 +1474,23 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA, adjustmentId]
     );
     expect(ledger.rows[0]).toMatchObject({ count: 1, amount: "-600" });
-    const allocation = await adminPool.query<{ amount_minor_units: string }>(
-      `SELECT amount_minor_units::text FROM rinovyx_daily_settlement_adjustment_allocations
+    const allocation = await adminPool.query<{ total_allocated: string }>(
+      `SELECT SUM(amount_minor_units)::text AS total_allocated
+         FROM rinovyx_daily_settlement_adjustment_allocations
         WHERE tenant_id = $1 AND adjustment_id = $2::uuid`,
       [tenantA, adjustmentId]
     );
-    expect(allocation.rows[0]?.amount_minor_units).toBe("600");
+    expect(allocation.rows[0]?.total_allocated).toBe("700");
+    const unallocated = await adminPool.query<{ remaining: string }>(
+      `SELECT (a.amount_minor_units - COALESCE(SUM(x.amount_minor_units), 0))::text AS remaining
+         FROM rinovyx_commission_adjustments a
+         LEFT JOIN rinovyx_daily_settlement_adjustment_allocations x
+           ON x.tenant_id = a.tenant_id AND x.adjustment_id = a.adjustment_id
+        WHERE a.tenant_id = $1 AND a.adjustment_id = $2::uuid
+        GROUP BY a.amount_minor_units`,
+      [tenantA, adjustmentId]
+    );
+    expect(unallocated.rows[0]?.remaining).toBe("100");
     await expect(adminPool.query(
       `UPDATE rinovyx_commission_adjustments SET amount_minor_units = 1
         WHERE tenant_id = $1 AND adjustment_id = $2::uuid`,
