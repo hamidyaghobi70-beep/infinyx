@@ -73,6 +73,10 @@ async function newPage(workspaceResponse) {
         const product = { productId: "product-" + (apiState.products.length + 1), ...body, currencyCode: "USD", archivedAt: null };
         apiState.products.push(product); status = 201; payload = { productId: product.productId };
       } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/products/") && path.endsWith("/archive") && method === "PATCH") {
+      const id = path.split("/")[4];
+      apiState.products = apiState.products.filter(item => item.productId !== id);
+      payload = { status: "archived" };
     } else if (status === 200 && path === "/api/store/customers") {
       if (method === "GET") payload = { customers: apiState.customers };
       else if (method === "POST") {
@@ -80,6 +84,10 @@ async function newPage(workspaceResponse) {
         const customer = { customerId: "customer-" + (apiState.customers.length + 1), ...body, archivedAt: null };
         apiState.customers.push(customer); status = 201; payload = { customerId: customer.customerId };
       } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/customers/") && path.endsWith("/archive") && method === "PATCH") {
+      const id = path.split("/")[4];
+      apiState.customers = apiState.customers.filter(item => item.customerId !== id);
+      payload = { status: "archived" };
     } else if (status === 200 && path === "/api/store/follow-ups") {
       if (method === "GET") payload = { followUps: apiState.followUps.filter(item => item.status === "open") };
       else if (method === "POST") {
@@ -102,11 +110,14 @@ async function newPage(workspaceResponse) {
           currencyCode: "USD", total, ...body };
         apiState.orders.push(order); status = 201; payload = { orderId: order.orderId, status: "draft" };
       } else { status = 405; }
-    } else if (status === 200 && path.startsWith("/api/store/orders/") && path.endsWith("/confirm") && method === "POST") {
+    } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
+      /\\/(confirm|fulfill|cancel)$/u.test(path)) {
       const id = path.split("/")[4];
+      const action = path.split("/")[5];
       const item = apiState.orders.find(value => value.orderId === id);
+      const nextStatus = action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled";
       if (!item) { status = 404; payload = { error: "order_not_found" }; }
-      else { item.status = "confirmed"; payload = { status: "confirmed" }; }
+      else { item.status = nextStatus; payload = { status: nextStatus }; }
     } else if (status === 200 && path.includes("/convert") && method === "POST") {
       const id = path.split("/")[4];
       const item = apiState.customers.find(value => value.customerId === id);
@@ -234,6 +245,59 @@ try {
     await test.page.goto(origin);
     await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-a");
+    await test.context.close();
+  }
+
+  // Seller lifecycle controls expose only transitions supported by the API and carry CSRF.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه چرخه عملیات" }
+    ] } });
+    const { page, apiState } = test;
+    apiState.products = [{ productId: "product-1", name: "محصول آزمایشی", sku: "SKU-1", currencyCode: "USD", price: "12.50" }];
+    apiState.customers = [{ customerId: "customer-1", recordType: "lead", name: "سرنخ آزمایشی", source: "manual", email: null, phone: null }];
+    apiState.followUps = [
+      { followUpId: "follow-up-1", customerId: "customer-1", title: "پیگیری تکمیل", dueAt: "2026-12-06T10:00:00.000Z", status: "open" },
+      { followUpId: "follow-up-2", customerId: "customer-1", title: "پیگیری لغو", dueAt: "2026-12-07T10:00:00.000Z", status: "open" }
+    ];
+    apiState.orders = [
+      { orderId: "order-1", status: "draft", currencyCode: "USD", total: "12.50" },
+      { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
+    ];
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.getByText("محصول آزمایشی").waitFor();
+
+    await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.getByText("محصولی ثبت نشده است").waitFor();
+    assert.equal(apiState.products.length, 0);
+
+    await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
+    await page.getByText("سرنخ آزمایشی").waitFor();
+    assert.equal(apiState.customers[0].recordType, "customer");
+    await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    assert.equal(apiState.customers.length, 0);
+
+    await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).click();
+    await page.getByText("پیگیری لغو").waitFor();
+    assert.equal(apiState.followUps[0].status, "completed");
+    await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).click();
+    await page.getByText("پیگیری بازی وجود ندارد").waitFor();
+    assert.equal(apiState.followUps[1].status, "cancelled");
+
+    await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
+    await page.getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].status, "fulfilled");
+    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    assert.equal(apiState.orders[1].status, "cancelled");
+
+    assert.ok(apiState.mutationHeaders.length >= 7);
+    assert.ok(apiState.mutationHeaders.every(value => value === "browser-test-csrf"),
+      "every seller mutation must carry the session CSRF token");
     await test.context.close();
   }
 
