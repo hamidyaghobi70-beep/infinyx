@@ -104,3 +104,16 @@ The repository now includes a repeatable, loopback-only harness:
 - In both runs, the disposable real-Keycloak OIDC interoperability job passed. Its log confirms the pinned Keycloak image digest was pulled and the Authorization Code + PKCE S256 integration test passed (1 test).
 - The same runs passed PostgreSQL RLS integration, dependency audit, Node 22 full verification on Ubuntu/macOS/Windows, and Node 24 security-focused verification on all three operating systems.
 - This evidence applies only to the exact SHA and test scope above. It does not cover the separately listed persistence, internal identity mapping, refresh, logout, key rollover, mounted API lifecycle, or production-readiness gates.
+
+
+## 10. Real BFF + PostgreSQL session lifecycle — verified 2026-12-05
+
+- Extended the disposable Keycloak integration test to provision a synthetic internal INFINYX user and external-identity mapping in an ephemeral PostgreSQL 16 database.
+- The test creates the production createSecurityBffMiddleware(...) against a real discovered Keycloak client, mounts it in Express, and drives the actual /auth/login and /auth/callback routes through Keycloak's browser login form.
+- It verifies the callback creates a durable web_sessions row, /auth/session resolves the authenticated internal user and CSRF token, and logout revokes the persisted session and returns the browser to an anonymous session.
+- The test forces the persisted access token into the refresh window and calls the production getSessionAccessToken(...) path against Keycloak's real refresh endpoint. It verifies a fresh access token is returned and the encrypted token bundle is persisted with the durable refresh reservation cleared.
+- CI now provisions a disposable PostgreSQL 16 service, applies the repository migrations, then runs the pinned loopback-only Keycloak harness. No external provider account, paid service, cloud resource, or public endpoint is used.
+- Exact tested source SHA: 3b6495565fbef28116e628bb6001f29ef94c8235.
+- Push workflow run 47465381671: completed successfully, 9/9 jobs passed. The Keycloak job log reports 2 tests passed, including the real BFF/PostgreSQL login, session persistence, refresh, and logout lifecycle.
+- The preceding integration-only head 6faa3b00496d08db0e3b92a714c982fb5b363de1 also passed 9/9 in run 47465335367; its BFF lifecycle test covered durable session creation, session lookup, and logout.
+- This remains private integration evidence. It does not cover production key management/rotation, JWKS rollover, multi-instance behavior, authenticated business API routes, production Postgres roles/TLS, distributed rate limiting, staging, or a full independent security review. No production readiness or release approval is implied.
