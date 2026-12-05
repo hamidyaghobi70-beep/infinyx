@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
+import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
@@ -30,6 +31,30 @@ describe("HTTP foundation", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ bodyParsed: false });
+  });
+
+  it("mounts protected API authentication before the route-owned JSON parser", async () => {
+    let bodyWasParsedBeforeAuthentication = false;
+    const router = express.Router();
+    router.use(express.json({ limit: "100kb" }));
+    router.post("/protected", (req, res) => res.status(200).json({ body: req.body }));
+
+    const protectedApp = createApiApp({
+      authenticatedApi: {
+        middleware: (req, _res, next) => {
+          bodyWasParsedBeforeAuthentication = req.body !== undefined;
+          next();
+        },
+        router
+      }
+    });
+    const response = await request(protectedApp)
+      .post("/api/protected")
+      .send({ payload: "parsed only after authentication" });
+
+    expect(response.status).toBe(200);
+    expect(bodyWasParsedBeforeAuthentication).toBe(false);
+    expect(response.body).toEqual({ body: { payload: "parsed only after authentication" } });
   });
 
   it("returns a minimal liveness response", async () => {
