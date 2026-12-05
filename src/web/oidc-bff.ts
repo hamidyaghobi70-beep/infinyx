@@ -275,7 +275,13 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         return;
       }
 
-      const claims = tokenResponse.claims();
+      let claims: ReturnType<typeof tokenResponse.claims>;
+      try {
+        claims = tokenResponse.claims();
+      } catch {
+        sendLoginFailure(response, 401, "authentication_failed");
+        return;
+      }
       const expiresIn = tokenResponse.expires_in;
       if (!claims || claims.iss !== dependencies.configuration.issuer ||
           typeof claims.sub !== "string" || claims.sub.length < 1 ||
