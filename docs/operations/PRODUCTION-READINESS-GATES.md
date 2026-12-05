@@ -103,6 +103,7 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - Added `createSecurityBffMiddleware(...)`, which performs OIDC discovery and creates the existing Postgres-backed session/login handlers, then returns an Express-compatible middleware. It does not create or listen on another HTTP server.
 - The middleware only claims the four currently implemented OIDC routes and calls `next()` for unrelated paths, allowing the host application to retain ownership of dashboard, liveness and future API routing.
 - The adapter applies the BFF security headers and rejects logout bodies before handler invocation. It must be mounted before `express.json()` so BFF request bodies are not parsed before route-level rejection.
+- The single Core HTTP server now applies bounded parser/connection settings: 10-second headers timeout, 30-second request timeout, 5-second keep-alive timeout, at most 100 headers and 1,000 requests per socket. Runtime tests assert these values.
 - The existing `createSecurityBffServer(...)` factory remains available for isolated private tests; neither factory is activated by `src/server.ts`.
 - Request-level tests exercise the middleware through an Express app and verify both BFF handling and pass-through to a later route.
 - This is a composability milestone, not runtime activation: startup/shutdown ownership, provider/database/key configuration, distributed rate limiting, authenticated API context and route-level authorization remain open.
