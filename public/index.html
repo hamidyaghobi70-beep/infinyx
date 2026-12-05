@@ -295,6 +295,8 @@
     cell.colSpan = 4; cell.className = "empty";
     cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
     row.append(cell); $("recent-orders").append(row);
+    ["product-status","customer-status","followup-status","order-status"].forEach(id => setFormStatus(id, ""));
+    renderMvpData();
   };
   const dateLabel = (instant, timezone) => {
     const date = new Date(instant);
