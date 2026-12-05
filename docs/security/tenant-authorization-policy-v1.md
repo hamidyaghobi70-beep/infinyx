@@ -44,12 +44,15 @@ This matrix is an initial conservative policy, not a substitute for resource-spe
 - `evaluateTenantPermission(role, permission)` is a pure, default-deny role policy.
 - `authorizeTenantPermission(transaction, principal, permission, resourceTenantId)` resolves the active membership inside the transaction and returns a structured allow/deny decision.
 - `requireTenantPermission(...)` is the throwing guard for domain services.
+- `requireAuditedTenantPermission(...)` persists a structured `authorization.denied` event in the same tenant transaction before rejecting the operation; audit persistence failure also rejects the operation.
 - The guard rejects unknown permissions, missing/inactive membership, role gaps and resource-tenant mismatch.
 - The transaction itself is created by the existing tenant transaction boundary; callers cannot manufacture a trusted transaction context.
 
 ## Tests added
 
 - Role matrix checks for owner, admin, manager, editor and viewer.
+- Denied authorization decisions are audited before the operation fails.
+- Audit persistence failure is fail-closed.
 - Default-deny behavior for unknown permissions.
 - Active manager allowed for a declared order action.
 - Manager denied membership administration.
