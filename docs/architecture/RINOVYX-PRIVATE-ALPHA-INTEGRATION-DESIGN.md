@@ -111,12 +111,11 @@ Already present in source:
 - Store, Product, Customer/Lead, Follow-up and Order routers;
 - read-only dashboard router and Persian RTL static prototype.
 
-Not yet enabled:
-- a trusted browser workspace-discovery/selection contract;
-- default-runtime mounting of the RINOVYX domain routers;
+Not enabled in the default runtime:
+- default-runtime mounting of the RINOVYX authenticated router or OIDC BFF;
 - live database migration application and least-privilege runtime grants;
-- connected dashboard fetches and browser integration tests against an approved runtime;
-- any external provider, customer-data import, public deployment or production launch.
+- provider configuration, external key management and approved runtime secrets;
+- real customer-data processing, public deployment or production launch.
 
 ## 9. Delivery sequence
 
@@ -182,7 +181,7 @@ Use these version-one contracts once the directory service and tests exist:
 - The UI obtains the workspace list, lets the user choose one, and then calls the dashboard route. Every route independently verifies membership and permission.
 - Return a generic non-enumerating not-found/denied response for inaccessible workspace selectors. Never disclose whether a foreign Store exists.
 
-The existing `GET /store/dashboard?tenantId=...` source route is not the browser contract. Keep it unmounted until a versioned authenticated router adapts the path selector to the existing tenant-scoped operation and the integration tests pass.
+The browser-facing dashboard contract is `GET /api/workspaces/:tenantId/dashboard`. The path value remains an untrusted selector; the handler independently verifies active membership and `report.read` inside the tenant transaction. The older `GET /store/dashboard?tenantId=...` route remains available only as an internal compatibility route and is not used by the page.
 
 ## 11. Workspace directory vertical slice — implemented in source
 
@@ -206,3 +205,19 @@ The next code change should be a self-contained source-only vertical slice:
 - documentation and no-store response headers.
 
 Do not combine this first slice with mounting every domain router, applying migrations to a live database, connecting external services, or changing the public deployment. After the directory slice passes CI, implement the authenticated dashboard adapter and UI fetch states as a separate source-only slice.
+
+
+## 13. Authenticated dashboard and workspace-selection slice — implemented in source
+
+- `createRinovyxAuthenticatedApiRouter(pool)` composes only the workspace-directory and read-only dashboard GET routes. A host may pass this router to `createAuthenticatedApiApp({ ... , router })`, which mounts it at `/api` behind the existing session-authentication and CSRF boundary.
+- Browser contract: `GET /api/workspaces`, then `GET /api/workspaces/:tenantId/dashboard`. The selected tenant ID exists only in page memory. Each dashboard request independently verifies membership and `report.read`; the selector is never an authorization claim.
+- The legacy `GET /store/dashboard?tenantId=...` route remains for internal compatibility but is not used by the browser.
+- Both workspace and dashboard responses set `Cache-Control: no-store` and `Pragma: no-cache`.
+- The RTL page now loads workspaces, auto-selects only when exactly one is available, requires explicit choice when multiple exist, and has distinct signed-out, no-workspace, loading, forbidden/not-found, unavailable and invalid-response handling. A retry control is provided. Stale dashboard values are cleared before a new selection or failed request.
+- Dashboard values are rendered as text, not HTML; monetary strings remain exact decimal text, and timestamps are formatted using the Store IANA timezone. No session tokens, tenant IDs, customer records or authorization claims are written to browser storage.
+- The page and composition router remain opt-in source. The default server does not mount them; the current deployment is not connected. No provider, credential, database migration, runtime grant, external service or public endpoint was configured.
+- Unit composition tests and the existing workspace/dashboard route tests are included. Exact-head CI is the verification gate for this slice.
+
+## 14. Current acceptance boundary
+
+This completes the repository-only dashboard integration stage. It does not complete runtime activation. To activate it in a real private environment, an authorized operator must separately configure the approved OIDC issuer/client, PostgreSQL connection and least-privilege runtime grants, session and rate-limit keys, then apply reviewed migrations in the intended environment. Until then, a 404/unavailable state from the static page is expected because the default app deliberately does not mount the protected API.
