@@ -37,10 +37,13 @@ describe("Agent CoreModule lifecycle", () => {
       .resolves.toMatchObject({ status: "rejected" });
   });
 
-  it("requests cooperative cancellation of in-flight work when Core shutdown begins", async () => {
+  it("keeps Core unresolved until a non-cooperative Agent provider actually settles", async () => {
     let release!: (value: string) => void;
     const gate = new Promise<string>((resolve) => { release = resolve; });
-    const core = new CoreEngine();
+    const core = new CoreEngine({
+      policyShutdownTimeoutMs: 20,
+      protectedOperationDrainTimeoutMs: 20
+    });
     const agent = new AgentModule({ modelPort: { complete: () => gate } });
     core.register(agent);
     await core.initialize();
@@ -50,7 +53,8 @@ describe("Agent CoreModule lifecycle", () => {
     await Promise.resolve();
     const stopping = core.stop();
     await expect(pending).resolves.toMatchObject({ status: "cancelled", executionState: "unresolved" });
-    await stopping;
+    await expect(stopping).rejects.toThrow();
+    expect(core.state).toBe("unresolved");
     expect(agent.getTaskStatus("in-flight")).toMatchObject({
       status: "cancelled", executionState: "unresolved"
     });
@@ -61,5 +65,7 @@ describe("Agent CoreModule lifecycle", () => {
     expect(agent.getTaskStatus("in-flight")).toMatchObject({
       status: "cancelled", executionState: "settled"
     });
+    await expect(core.stop()).resolves.toBeUndefined();
+    expect(core.state).toBe("stopped");
   });
 });

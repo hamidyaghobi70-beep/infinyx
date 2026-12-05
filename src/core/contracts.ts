@@ -255,6 +255,8 @@ export interface ModuleContext {
   readonly moduleId: string;
   /** Aborted synchronously when CoreEngine shutdown begins. */
   readonly shutdownSignal?: AbortSignal;
+  /** Shared monotonic Core shutdown deadline; modules must not outlive it silently. */
+  readonly shutdownDeadlineAt?: number;
   readonly events: EventBusPort;
   readonly protectedOperations: ProtectedOperationPort;
   readonly memory?: MemoryPort;

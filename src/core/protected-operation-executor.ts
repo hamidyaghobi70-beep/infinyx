@@ -32,27 +32,71 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
-/** Clone a policy context without invoking getters; reject cycles and exotic values. */
-function cloneContextValue(value: unknown, ancestors: WeakSet<object>): unknown {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+const MAX_SNAPSHOT_DEPTH = 64;
+const MAX_SNAPSHOT_NODES = 10_000;
+const MAX_SNAPSHOT_STRING_LENGTH = 1_000_000;
+const MAX_SNAPSHOT_KEY_LENGTH = 1_024;
+
+interface SnapshotBudget { nodes: number }
+
+/** Clone plain data only, without invoking accessors; reject cycles and oversized graphs. */
+function cloneContextValue(
+  value: unknown,
+  ancestors: WeakSet<object>,
+  depth = 0,
+  budget: SnapshotBudget = { nodes: 0 }
+): unknown {
+  budget.nodes += 1;
+  if (budget.nodes > MAX_SNAPSHOT_NODES || depth > MAX_SNAPSHOT_DEPTH) {
+    throw new TypeError("Snapshot exceeds the permitted complexity.");
+  }
+  if (typeof value === "string") {
+    if (value.length > MAX_SNAPSHOT_STRING_LENGTH) {
+      throw new TypeError("Snapshot string exceeds the permitted length.");
+    }
+    return value;
+  }
+  if (value === null || value === undefined || typeof value === "boolean") return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "object") throw new TypeError("Policy context contains a non-cloneable value.");
-  if (ancestors.has(value)) throw new TypeError("Policy context cycles are not supported.");
+  if (typeof value !== "object") throw new TypeError("Snapshot contains a non-cloneable value.");
+  if (ancestors.has(value)) throw new TypeError("Snapshot cycles are not supported.");
   ancestors.add(value);
   try {
     if (Array.isArray(value)) {
-      const result = value.map((item) => cloneContextValue(item, ancestors));
+      if (Object.getPrototypeOf(value) !== Array.prototype) {
+        throw new TypeError("Snapshot arrays must use the standard array prototype.");
+      }
+      if (Object.getOwnPropertySymbols(value).length) {
+        throw new TypeError("Snapshot symbol keys are not supported.");
+      }
+      const result: unknown[] = [];
+      for (let index = 0; index < value.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+        if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
+          throw new TypeError("Snapshot arrays must contain only dense data properties.");
+        }
+        result.push(cloneContextValue(descriptor.value, ancestors, depth + 1, budget));
+      }
+      if (Reflect.ownKeys(value).length !== value.length + 1) {
+        throw new TypeError("Snapshot arrays cannot contain custom properties.");
+      }
       return result;
     }
-    if (!isPlainRecord(value)) throw new TypeError("Policy context must contain only plain records and arrays.");
-    if (Object.getOwnPropertySymbols(value).length) throw new TypeError("Policy context symbol keys are not supported.");
+    if (!isPlainRecord(value)) throw new TypeError("Snapshot must contain only plain records and arrays.");
+    if (Object.getOwnPropertySymbols(value).length) throw new TypeError("Snapshot symbol keys are not supported.");
+    if (Reflect.ownKeys(value).length !== Object.keys(value).length) {
+      throw new TypeError("Snapshot hidden properties are not supported.");
+    }
     const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const key of Object.keys(value)) {
+      if (key.length > MAX_SNAPSHOT_KEY_LENGTH) {
+        throw new TypeError("Snapshot key exceeds the permitted length.");
+      }
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
-        throw new TypeError("Policy context accessors and hidden properties are not supported.");
+        throw new TypeError("Snapshot accessors and hidden properties are not supported.");
       }
-      result[key] = cloneContextValue(descriptor.value, ancestors);
+      result[key] = cloneContextValue(descriptor.value, ancestors, depth + 1, budget);
     }
     return result;
   } finally {
@@ -67,6 +111,11 @@ function deepFreeze<T>(value: T): T {
     deepFreeze(child);
   }
   return Object.freeze(value);
+}
+
+function snapshotOperationInput<T>(value: T): T {
+  const cloned = cloneContextValue(value, new WeakSet<object>());
+  return deepFreeze(cloned) as T;
 }
 
 function snapshotPolicyContext(value: unknown): PolicyRequest["context"] | undefined {
@@ -166,10 +215,14 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
     };
     if (!isValidPolicyRequest(policyRequestCandidate)) return this.denied("Protected operation caller request is invalid.");
 
+    let inputSnapshot: TInput;
     try {
-      if (!registration.validateInput(input)) return this.denied("Protected operation input is invalid.");
+      inputSnapshot = snapshotOperationInput(input);
+      if (!registration.validateInput(inputSnapshot)) {
+        return this.denied("Protected operation input is invalid.");
+      }
     } catch {
-      return this.denied("Protected operation input validation failed.");
+      return this.denied("Protected operation input is invalid or cannot be safely snapshotted.");
     }
 
     const callerSignal = options?.signal;
@@ -217,7 +270,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       if (!this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
       if (operationController.signal.aborted) return this.denied("Protected operation was cancelled during authorization.");
       if (!isValidPolicyDecision(decision)) return this.denied("Policy returned an invalid decision; protected operation denied.");
-      if (decision.effect !== "allow") return this.denied(decision.reason);
+      if (decision.effect !== "allow") return this.denied("Protected operation denied by policy.");
       if (!this.accepting || !this.isCoreReady()) return this.denied("Core Engine is stopping; protected operation denied.");
 
       // Admission and registration are synchronous with respect to stop().
@@ -226,7 +279,7 @@ export class ProtectedOperationExecutor implements ProtectedOperationPort {
       const settled = new Promise<void>((resolve) => { settleInvocation = resolve; });
       this.activeHandlers.set(invocationId, { controller: operationController, settled });
       try {
-        const value = await registration.handler(input, Object.freeze({
+        const value = await registration.handler(inputSnapshot, Object.freeze({
           operationId: invocationId,
           operationDefinitionId: registration.id,
           signal: operationController.signal
