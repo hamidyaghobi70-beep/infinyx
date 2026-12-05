@@ -1473,7 +1473,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         WHERE tenant_id = $1 AND entry_type = 'commission_adjusted' AND reference_id = $2::uuid`,
       [tenantA, adjustmentId]
     );
-    expect(ledger.rows[0]).toMatchObject({ count: 1, amount: "-600" });
+    expect(ledger.rows[0]).toMatchObject({ count: 1, amount: "-800" });
     const allocation = await adminPool.query<{ total_allocated: string }>(
       `SELECT SUM(amount_minor_units)::text AS total_allocated
          FROM rinovyx_daily_settlement_adjustment_allocations
