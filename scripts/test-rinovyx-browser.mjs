@@ -316,6 +316,59 @@ try {
     await test.context.close();
   }
 
+  // Seller lifecycle controls expose only API-supported transitions and carry CSRF.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه چرخه عملیات" }
+    ] } });
+    const { page, apiState } = test;
+    apiState.products = [{ productId: "product-1", name: "محصول آزمایشی", sku: "SKU-1", currencyCode: "USD", price: "12.50" }];
+    apiState.customers = [{ customerId: "customer-1", recordType: "lead", name: "سرنخ آزمایشی", source: "manual", email: null, phone: null }];
+    apiState.followUps = [
+      { followUpId: "follow-up-1", customerId: "customer-1", title: "پیگیری تکمیل", dueAt: "2026-12-06T10:00:00.000Z", status: "open" },
+      { followUpId: "follow-up-2", customerId: "customer-1", title: "پیگیری لغو", dueAt: "2026-12-07T10:00:00.000Z", status: "open" }
+    ];
+    apiState.orders = [
+      { orderId: "order-1", status: "draft", currencyCode: "USD", total: "12.50" },
+      { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
+    ];
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.getByText("محصول آزمایشی").waitFor();
+
+    await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.getByText("محصولی ثبت نشده است").waitFor();
+    assert.equal(apiState.products.length, 0);
+
+    await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
+    await page.getByText("سرنخ آزمایشی").waitFor();
+    assert.equal(apiState.customers[0].recordType, "customer");
+    await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
+    await page.getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    assert.equal(apiState.customers.length, 0);
+
+    await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).click();
+    await page.getByText("پیگیری لغو").waitFor();
+    assert.equal(apiState.followUps[0].status, "completed");
+    await page.locator("#followup-list").getByRole("button", { name: "لغو پیگیری" }).click();
+    await page.getByText("پیگیری بازی وجود ندارد").waitFor();
+    assert.equal(apiState.followUps[1].status, "cancelled");
+
+    await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
+    await page.getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].status, "fulfilled");
+    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    assert.equal(apiState.orders[1].status, "cancelled");
+
+    assert.ok(apiState.mutationHeaders.length >= 7);
+    assert.ok(apiState.mutationHeaders.every(value => value === "browser-test-csrf"),
+      "every seller mutation must carry the session CSRF token");
+    await test.context.close();
+  }
+
   // Empty workspace list is distinct from an unavailable service.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
