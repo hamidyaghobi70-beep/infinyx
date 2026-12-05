@@ -65,6 +65,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
     await adminPool.query("GRANT INSERT ON TABLE rinovyx_financial_ledger TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
+    await adminPool.query("GRANT SELECT ON TABLE rinovyx_daily_settlement_items TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_assessments TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_disputes TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
