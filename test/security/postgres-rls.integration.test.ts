@@ -60,12 +60,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers, customer_follow_ups, orders, order_items TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
-    await adminPool.query("GRANT SELECT, UPDATE ON TABLE rinovyx_daily_settlement_statements TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_daily_settlement_statements TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_settlement_payment_submissions TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
     await adminPool.query("GRANT INSERT ON TABLE rinovyx_financial_ledger TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
-    await adminPool.query("GRANT SELECT ON TABLE rinovyx_daily_settlement_items TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT ON TABLE rinovyx_daily_settlement_items TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_assessments TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_disputes TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_adjustments TO " + roleName);
