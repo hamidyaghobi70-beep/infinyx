@@ -1,7 +1,7 @@
 import { app } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { loadConfig } from "./core/config.js";
-import { loadRinovyxRuntimeConfig } from "./core/rinovyx-runtime-config.js";
+import { assertRinovyxPrivatePilotHost, loadRinovyxRuntimeConfig } from "./core/rinovyx-runtime-config.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
 import type { CoreEngine } from "./core/core-engine.js";
 import { logger } from "./core/logger.js";
@@ -16,6 +16,7 @@ let application: Express = app;
 let core: CoreEngine;
 
 if (runtimeConfig.mode === "private-pilot") {
+  assertRinovyxPrivatePilotHost(config.HOST);
   const pool = createPostgresPool(process.env);
   try {
     // Fail before opening the HTTP listener if the configured database is not reachable.
