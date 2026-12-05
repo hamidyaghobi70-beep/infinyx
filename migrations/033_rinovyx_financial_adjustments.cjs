@@ -2,6 +2,16 @@ exports.shorthands = undefined;
 
 exports.up = pgm => {
   pgm.sql(`
+    ALTER TABLE rinovyx_commission_disputes
+      DROP CONSTRAINT rinovyx_dispute_state,
+      ADD CONSTRAINT rinovyx_dispute_state CHECK (state IN ('submitted','approved','rejected','adjusted'));
+    ALTER TABLE rinovyx_commission_disputes
+      DROP CONSTRAINT rinovyx_dispute_review_shape,
+      ADD CONSTRAINT rinovyx_dispute_review_shape CHECK (
+        (state = 'submitted' AND reviewed_by_user_id IS NULL AND reviewed_at IS NULL AND review_reason IS NULL) OR
+        (state IN ('approved','rejected','adjusted') AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL AND review_reason IS NOT NULL)
+      );
+
     CREATE TABLE rinovyx_commission_adjustments (
       adjustment_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
