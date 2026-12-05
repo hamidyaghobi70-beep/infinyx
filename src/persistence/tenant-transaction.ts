@@ -287,7 +287,8 @@ export async function withInvitationTenantTransaction<Result>(
       transactionFailed = true;
       throw new TenantPersistenceError();
     }
-    if (!tenantId || tenantId.length > 256) throw new TenantPersistenceError();
+    if (!tenantId) throw new TenantAuthorizationError();
+    if (tenantId.length > 256) throw new TenantPersistenceError();
 
     await controlQuery("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
     transactionActive = true;
