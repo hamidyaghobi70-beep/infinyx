@@ -1447,6 +1447,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA, adjustmentId]
     );
     expect(allocation.rows[0]?.amount_minor_units).toBe("600");
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_adjustments SET amount_minor_units = 1
+        WHERE tenant_id = $1 AND adjustment_id = $2::uuid`,
+      [tenantA, adjustmentId]
+    )).rejects.toThrow(/adjustment terms are immutable/u);
+    await expect(adminPool.query(
+      `DELETE FROM rinovyx_daily_settlement_adjustment_allocations
+        WHERE tenant_id = $1 AND adjustment_id = $2::uuid`,
+      [tenantA, adjustmentId]
+    )).rejects.toThrow(/allocations are immutable/u);
   });
 
 });
