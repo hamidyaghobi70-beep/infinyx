@@ -5,10 +5,10 @@ exports.up = (pgm) => {
     reset_at: { type: "timestamptz", notNull: true },
     created_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") },
     updated_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") }
-  }, {
-    constraints: {
-      check: "total_hits >= 0"
-    }
+  });
+
+  pgm.addConstraint("api_rate_limit_counters", "api_rate_limit_counters_total_hits_nonnegative", {
+    check: "total_hits >= 0"
   });
 
   pgm.createIndex("api_rate_limit_counters", "reset_at", {
