@@ -173,23 +173,25 @@ export interface TenantAuthorizationAuditContext {
  * A denied decision is persisted in the same tenant transaction before the
  * operation is rejected. If audit persistence fails, the operation still fails.
  */
-export async function requireAuditedTenantPermission(
+export async function auditTenantPermissionDecision(
   transaction: TenantTransaction,
   principal: AuthenticatedPrincipal,
   permission: TenantPermission,
   resourceTenantId: string,
   audit: TenantAuthorizationAuditContext
-): Promise<void> {
+): Promise<TenantAuthorizationDecision> {
   const decision = await authorizeTenantPermission(
     transaction, principal, permission, resourceTenantId
   );
-  if (decision.allowed) return;
+  if (decision.allowed) return decision;
 
   const context = getTenantTransactionContext(transaction, principal);
   const reasonCode = decision.reason === "unknown_permission"
     ? "policy_rejected"
     : decision.reason;
 
+  // Do not throw here: the caller must let this transaction commit so the
+  // denial event is durable, then reject the operation after commit.
   await recordSecurityAuditEvent(audit.sink, {
     type: "authorization.denied",
     outcome: "denied",
@@ -201,5 +203,5 @@ export async function requireAuditedTenantPermission(
     reasonCode
   }, transaction);
 
-  throw new TenantAuthorizationError();
+  return decision;
 }
