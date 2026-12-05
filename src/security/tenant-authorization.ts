@@ -4,7 +4,12 @@ import {
   TenantAuthorizationError,
   type TenantRole
 } from "../persistence/tenant-membership.js";
-import type { TenantTransaction } from "../persistence/tenant-transaction.js";
+import { getTenantTransactionContext, type TenantTransaction } from "../persistence/tenant-transaction.js";
+import {
+  recordSecurityAuditEvent,
+  type SecurityAuditSink
+} from "./security-audit.js";
+
 
 /**
  * Operation-level permissions. These names are stable application contracts;
@@ -155,4 +160,46 @@ export async function requireTenantPermission(
     transaction, principal, permission, resourceTenantId
   );
   if (!decision.allowed) throw new TenantAuthorizationError();
+}
+
+
+export interface TenantAuthorizationAuditContext {
+  readonly sink: SecurityAuditSink;
+  readonly correlationId: string;
+}
+
+/**
+ * Audited default-deny guard for protected domain operations.
+ * A denied decision is persisted in the same tenant transaction before the
+ * operation is rejected. If audit persistence fails, the operation still fails.
+ */
+export async function requireAuditedTenantPermission(
+  transaction: TenantTransaction,
+  principal: AuthenticatedPrincipal,
+  permission: TenantPermission,
+  resourceTenantId: string,
+  audit: TenantAuthorizationAuditContext
+): Promise<void> {
+  const decision = await authorizeTenantPermission(
+    transaction, principal, permission, resourceTenantId
+  );
+  if (decision.allowed) return;
+
+  const context = getTenantTransactionContext(transaction, principal);
+  const reasonCode = decision.reason === "unknown_permission"
+    ? "policy_rejected"
+    : decision.reason;
+
+  await recordSecurityAuditEvent(audit.sink, {
+    type: "authorization.denied",
+    outcome: "denied",
+    correlationId: audit.correlationId,
+    actorUserId: principal.userId,
+    tenantId: context.tenantId,
+    resourceType: "authorization",
+    resourceId: permission,
+    reasonCode
+  }, transaction);
+
+  throw new TenantAuthorizationError();
 }
