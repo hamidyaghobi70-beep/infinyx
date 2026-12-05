@@ -208,6 +208,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.create", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        let attributedCampaignId: string | null = null;
         const stores = await tx.query<{ currency_code: string | null; currency_minor_unit_exponent: number | null }>(
           "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1", [tenantId]
         );
@@ -215,11 +216,12 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         const exponent = stores[0]?.currency_minor_unit_exponent;
         if (!currencyCode || exponent === null || exponent === undefined) return "currency_required" as const;
         if (customerId !== null) {
-          const customers = await tx.query<{ customer_id: string }>(
-            "SELECT customer_id::text AS customer_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
+          const customers = await tx.query<{ customer_id: string; campaign_id: string | null }>(
+            "SELECT customer_id::text AS customer_id, campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
             [tenantId, customerId]
           );
           if (customers.length !== 1) return "customer_not_found" as const;
+          attributedCampaignId = customers[0]!.campaign_id;
         }
         const products = await tx.query<ProductSnapshotRow>(
           `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
@@ -242,10 +244,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         });
         await tx.query(
           `INSERT INTO orders
-             (order_id, tenant_id, customer_id, status, currency_code,
+             (order_id, tenant_id, customer_id, campaign_id, status, currency_code,
               currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes)
-           VALUES ($1::uuid, $2, $3::uuid, 'draft', $4, $5, $6, $6, $7)`,
-          [orderId, tenantId, customerId, currencyCode, exponent, subtotal.toString(), notes]
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8)`,
+          [orderId, tenantId, customerId, attributedCampaignId, currencyCode, exponent, subtotal.toString(), notes]
         );
         for (const snapshot of snapshots) {
           await tx.query(
