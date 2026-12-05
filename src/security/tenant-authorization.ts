@@ -86,7 +86,6 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   ...READ_PERMISSIONS,
   "customer.create",
   "customer.update",
-  "customer.followup.manage",
   "product.create",
   "product.update",
   "order.create",
