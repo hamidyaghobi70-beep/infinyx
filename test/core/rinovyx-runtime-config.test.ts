@@ -54,6 +54,12 @@ describe("RINOVYX runtime mode configuration", () => {
     expect(config.transactionEncryptionKey.equals(config.rateLimitHashKey)).toBe(false);
   });
 
+  it("rejects reused keys across session, transaction and rate-limit purposes", () => {
+    const environment = privatePilotEnvironment();
+    environment.RINOVYX_TRANSACTION_ENCRYPTION_KEY_BASE64 = environment.RINOVYX_SESSION_ENCRYPTION_KEY_BASE64;
+    expect(() => loadRinovyxRuntimeConfig(environment)).toThrow(/keys must be distinct/i);
+  });
+
   it("rejects non-canonical or non-32-byte encryption and HMAC keys", () => {
     const environment = privatePilotEnvironment();
     environment.RINOVYX_SESSION_ENCRYPTION_KEY_BASE64 = "abc=";
