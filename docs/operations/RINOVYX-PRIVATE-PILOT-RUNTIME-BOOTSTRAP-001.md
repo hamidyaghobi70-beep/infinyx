@@ -27,7 +27,7 @@ There is no automatic fallback from a malformed `private-pilot` configuration to
 - `PORT`
 - `AUDIT_DB_PATH` (absolute path)
 
-Production `HOST` remains restricted to loopback addresses. Public exposure through a reverse proxy is a separate infrastructure and Founder release decision.
+Private-pilot mode requires `HOST` to be `127.0.0.1`, `::1` or `localhost` in every environment. Production Core mode is also restricted to loopback. Public exposure through a reverse proxy is a separate infrastructure and Founder release decision.
 
 ### PostgreSQL
 
