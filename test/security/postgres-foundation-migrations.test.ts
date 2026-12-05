@@ -40,7 +40,7 @@ describe("PostgreSQL security foundation migrations", () => {
   it("protects tenant membership audit history from mutation", () => {
     const statements: string[] = [];
     migrations[17]![1].up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("BEFORE UPDATE OR DELETE ON tenant_membership_audit_events");
     expect(sql).toContain("Tenant membership audit events are append-only");
   });
