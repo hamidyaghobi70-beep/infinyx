@@ -1413,6 +1413,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA }).send({});
     expect(repeatedPosting.status).toBe(200);
     expect(repeatedPosting.body.idempotent).toBe(true);
+    const resolved = await adminPool.query<{ dispute_state: string; assessment_state: string }>(
+      `SELECT d.state AS dispute_state, a.state AS assessment_state
+         FROM rinovyx_commission_disputes d
+         JOIN rinovyx_commission_assessments a
+           ON a.tenant_id = d.tenant_id AND a.assessment_id = d.assessment_id
+        WHERE d.tenant_id = $1 AND d.dispute_id = $2::uuid`,
+      [tenantA, disputeId]
+    );
+    expect(resolved.rows[0]).toMatchObject({ dispute_state: "adjusted", assessment_state: "payable" });
 
     const closed = await request(app)
       .post("/api/commission/settlements/close")
