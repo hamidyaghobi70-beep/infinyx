@@ -9,8 +9,8 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
-const DATE = /^\\d{4}-\\d{2}-\\d{2}$/u;
-const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 
 function tenantIdFrom(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
