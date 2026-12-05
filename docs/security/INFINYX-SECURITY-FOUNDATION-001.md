@@ -258,3 +258,17 @@ This closes the identified membership-bootstrap audit gap for the application wr
 - The tenant authorization path now uses the exact membership snapshot locked at transaction entry; membership role/generation is not re-read from a potentially newer concurrent membership generation.
 - Missing-membership global audit now runs only after rollback and release of the tenant PostgreSQL client, avoiding pool exhaustion/deadlock with a one-connection pool.
 - The prior exact head `5c7dfa1a49a7999469538e5ffabab7aa7c145992` passed CI run `47457636457` (8/8). The migration 021 and its migration-contract test are later changes; their exact-head CI result is recorded in the next verification entry.
+
+
+## Latest exact-head verification — 2026-12-05
+
+- Exact code head: `3361072ec7b28d52c718fbbcd272771c136d9b4b`.
+- Exact-head GitHub Actions run: `47458265212` — completed successfully, **8/8 jobs passed**.
+- PostgreSQL 16 integration passed, including:
+  - transaction-bound tenant RLS and cross-tenant read/write denial;
+  - committed global denial audit after membership bootstrap rollback;
+  - rejection of UPDATE and DELETE against both tenant membership and tenant invitation audit history, even when the isolated test role is explicitly granted those DML privileges;
+  - durable session refresh reservation/concurrency cases.
+- Node 22 full verification passed on Ubuntu, macOS and Windows. Node 24 security-focused verification, typecheck, build, migration validation, runtime smoke and process lifecycle checks passed on Ubuntu, macOS and Windows.
+- Dependency security audit passed.
+- PR #143 remains Draft/Open/Unmerged. No merge, release, public deployment or live provider activation.
