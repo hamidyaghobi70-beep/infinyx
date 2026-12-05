@@ -147,3 +147,13 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - Exact source/test SHA `78c838972f5c6bc44771bcc7f2aeb6d8ab5944f9` passed push CI run `47467776236`: **9/9 jobs passed**. PostgreSQL integration passed 3 files / 9 tests; the Keycloak/BFF/PostgreSQL integration passed 2/2 tests; all Node 22 platform suites, Node 24 security-focused suites, and dependency audit passed.
 - Production still requires explicit database-role grants for `api_rate_limit_counters` (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), strict TLS, backups and recovery, an approved secret manager and coordinated HMAC/session-key rotation, business route and tenant-operation authorization, privacy/retention decisions, monitoring/on-call, incident response, independent security review, controlled staging, and separate Founder release approval.
 - Push CI is green for the exact source SHA. The corresponding pull-request event was pending when this evidence was recorded; this document does not imply a green PR-event run or production readiness.
+
+
+## Latest exact-head CI result
+
+- Source/test implementation SHA: `78c838972f5c6bc44771bcc7f2aeb6d8ab5944f9`.
+- Latest documentation-inclusive branch head before this evidence note: `7aec7a9d369b104ba46b7cbabb441c97d27bbbac`.
+- Push CI run `47467976537`: **9/9 jobs passed** on that exact head.
+- Pull-request CI run `47467982581`: **9/9 jobs passed** on that exact head.
+- Both workflows passed the PostgreSQL RLS/session/rate-limit integration, dependency audit, Node 22 full verification across Ubuntu/macOS/Windows, Node 24 security-focused verification across Ubuntu/macOS/Windows, and the real Keycloak + PostgreSQL BFF interoperability test.
+- This confirms private CI validation only. The default runtime is not activated; no authenticated business routes are released; all production gates and separate Founder release approval remain in force.
