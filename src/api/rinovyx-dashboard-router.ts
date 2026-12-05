@@ -31,7 +31,7 @@ interface DueFollowUp {
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 
 function tenantSelector(request: Request, response: Response): string | null {
-  const value = request.query.tenantId;
+  const value = request.params.tenantId ?? request.query.tenantId;
   if (typeof value !== "string" || !value.trim() || value.length > 256 || CONTROL.test(value)) {
     response.status(400).json({ error: "invalid_tenant_selector" });
     return null;
@@ -65,7 +65,7 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  router.get("/store/dashboard", (request: Request, response: Response): void => {
+  const dashboardHandler = (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Pragma", "no-cache");
     const principal = getAuthenticatedPrincipal(request);
@@ -176,6 +176,9 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
           createdAt: iso(row.created_at) }))
       });
     }).catch(error => fail(response, error));
-  });
+  };
+  router.get("/workspaces/:tenantId/dashboard", dashboardHandler);
+  // Retain the internal legacy route for existing non-browser integrations.
+  router.get("/store/dashboard", dashboardHandler);
   return router;
 }
