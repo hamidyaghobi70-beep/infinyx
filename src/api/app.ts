@@ -28,10 +28,14 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   // The BFF owns its raw request boundary and must reject unexpected bodies
   // before the general-purpose JSON parser can consume them.
   if (options.securityBff) application.use(options.securityBff);
-  // The protected API middleware must authenticate and enforce CSRF before
-  // the route-owned parser consumes any request body.
+  // Authenticate and enforce CSRF before the app-owned API parser consumes bodies.
   if (options.authenticatedApi) {
-    application.use("/api", options.authenticatedApi.middleware, express.json({ limit: "100kb" }), options.authenticatedApi.router);
+    application.use(
+      "/api",
+      options.authenticatedApi.middleware,
+      express.json({ limit: "100kb" }),
+      options.authenticatedApi.router
+    );
   }
   application.use(express.json({ limit: "100kb" }));
 
