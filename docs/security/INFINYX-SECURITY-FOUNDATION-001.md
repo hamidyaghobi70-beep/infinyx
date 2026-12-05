@@ -226,3 +226,10 @@ The source added so far is not mounted into the live API. It does not activate a
 - An initial default-deny role-to-permission matrix, transaction-bound authorization guard, fail-closed denial audit, and `runAuthorizedTenantOperation` application boundary are implemented in `src/security/`. Tests cover role boundaries, audit persistence failures and prevention of protected callbacks after denial. The latest authorization tests have not yet been executed by CI. This remains an engineering baseline; Founder/domain-owner approval and wiring into each actual protected domain operation and API route remain required.
 - Multi-key encryption-key rotation/key-version registry, external secret-manager integration and production key provisioning are not implemented. Existing encryption primitives use authenticated encryption and separate purpose keys in the BFF assembly, but this is not a complete key-management system.
 - No staging deployment, public bind, production database mutation or release merge has occurred.
+
+
+### Review finding — membership denial audit boundary
+
+The audited operation wrapper records permission and resource denials only after `withTenantTransaction` has established an active membership and created a trusted tenant context. An absent, suspended, malformed or otherwise invalid membership is rejected earlier by the transaction bootstrap, before the authorization callback and tenant-scoped audit sink can run. Therefore those bootstrap denials currently fail closed but are not proven to produce a durable security-audit event.
+
+This is an explicit remaining SF-06/SF-07 gap, not an assertion that all denials are audited. Closing it requires a separately designed global-denial audit path that does not trust a client-supplied tenant ID, does not bypass tenant RLS, and persists only a validated actor/correlation ID plus a safe reason code. Until that is implemented and tested with the least-privilege PostgreSQL role, membership-bootstrap denial auditing remains incomplete.
