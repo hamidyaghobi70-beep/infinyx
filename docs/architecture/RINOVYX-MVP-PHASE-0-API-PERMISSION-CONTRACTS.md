@@ -208,6 +208,15 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - Decision: **the Store owner selects the Store's single currency during Store creation**.
 - The selected currency applies to the Store and all of its Products; Product-level currency selection is not supported in the MVP.
 - The currency must be an explicit owner selection using a valid ISO 4217 currency code. It must not be inferred from the owner's location, device locale, language or IP address.
-- A later change to the Store currency is **not automatic or self-service by default**. It may be considered only through a separately reviewed and explicitly approved change process.
-- Before any such change is implemented, its authorization requirements, impact on existing Products and Orders, historical amount interpretation, audit trail and any required restrictions must be specified and approved.
+- A later change to the Store currency is allowed only while the Store has **no Products and no Orders**, and only after explicit owner confirmation.
+- Once at least one Product or Order has been recorded, changing the Store currency is blocked in the MVP. This protects existing price and Order history from being reinterpreted under a different currency.
+- Any future exception or migration path after Products or Orders exist would require a separately designed and explicitly Founder-approved policy covering authorization, historical amount interpretation, audit trail and data integrity; no such path is approved now.
 - This is a Founder product-policy decision recorded for design. It does not implement a setup flow, currency-change endpoint, migration, conversion, runtime behavior or permission grant.
+
+
+## Founder decision record — Store currency change eligibility
+
+- Decision: **the Store currency may be changed only before the Store has any Products or Orders**, and only with explicit confirmation by the Store owner.
+- If one or more Products or Orders exist, currency change is blocked for the MVP.
+- Rationale: preserve the meaning and integrity of existing product prices and order snapshots; do not silently reinterpret historical amounts or convert them.
+- Any future exception for a Store with existing Products or Orders requires a separately designed and explicitly Founder-approved policy. No exception, conversion flow, migration or runtime behavior is authorized by this decision.
