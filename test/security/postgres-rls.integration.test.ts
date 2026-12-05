@@ -39,6 +39,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
+    // Deliberately grant mutation rights in this isolated test role so database
+    // triggers, not merely missing SQL privileges, prove audit immutability.
+    await adminPool.query(
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenant_membership_audit_events, tenant_invitation_audit_events TO " + roleName
+    );
     await adminPool.query(
       "INSERT INTO tenants (id, name) VALUES ($1, $2), ($3, $4)",
       [tenantA, "Tenant A", tenantB, "Tenant B"]
@@ -174,6 +179,70 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       resource_type: "tenant.membership",
       reason_code: "inactive_membership"
     }]);
+  });
+
+  it("rejects mutation of tenant membership and invitation audit history at the database layer", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "user-subject",
+      userId
+    });
+    const membershipCorrelation = randomUUID();
+    const invitationCorrelation = randomUUID();
+
+    const membershipEvent = await adminPool.query<{ event_id: string }>(
+      `INSERT INTO tenant_membership_audit_events
+         (tenant_id, actor_user_id, target_user_id, requested_status,
+          previous_status, outcome, reason_code, correlation_id)
+       VALUES ($1, $2, $3, 'suspended', 'active', 'denied', 'test_denial', $4::uuid)
+       RETURNING event_id::text AS event_id`,
+      [tenantA, userId, userId, membershipCorrelation]
+    );
+    const invitationEvent = await adminPool.query<{ event_id: string }>(
+      `INSERT INTO tenant_invitation_audit_events
+         (tenant_id, actor_user_id, action, outcome, reason_code, correlation_id)
+       VALUES ($1, $2, 'acceptance_denied', 'denied', 'test_denial', $3::uuid)
+       RETURNING event_id::text AS event_id`,
+      [tenantA, userId, invitationCorrelation]
+    );
+
+    const pool = createTenantSqlPool(appPool);
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "UPDATE tenant_membership_audit_events SET reason_code = 'tampered' WHERE event_id = $1::uuid",
+        [membershipEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_membership_audit_events WHERE event_id = $1::uuid",
+        [membershipEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "UPDATE tenant_invitation_audit_events SET reason_code = 'tampered' WHERE event_id = $1::uuid",
+        [invitationEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    await expect(withTenantTransaction(pool, principal, tenantA, transaction =>
+      transaction.query(
+        "DELETE FROM tenant_invitation_audit_events WHERE event_id = $1::uuid",
+        [invitationEvent.rows[0]!.event_id]
+      )
+    )).rejects.toThrow("Tenant persistence operation failed.");
+
+    const persisted = await adminPool.query(
+      `SELECT
+         (SELECT count(*) FROM tenant_membership_audit_events WHERE event_id = $1::uuid) AS membership_count,
+         (SELECT count(*) FROM tenant_invitation_audit_events WHERE event_id = $2::uuid) AS invitation_count`,
+      [membershipEvent.rows[0]!.event_id, invitationEvent.rows[0]!.event_id]
+    );
+    expect(persisted.rows[0]).toMatchObject({ membership_count: "1", invitation_count: "1" });
   });
 
   it("enforces active membership, non-owner RLS and cross-tenant read/write isolation", async () => {
