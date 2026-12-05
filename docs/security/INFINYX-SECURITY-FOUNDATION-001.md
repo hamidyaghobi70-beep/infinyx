@@ -249,3 +249,12 @@ This closes the identified membership-bootstrap audit gap for the application wr
 - Passed: PostgreSQL 16 RLS/session integration; Node 22 full verification on Ubuntu, macOS and Windows; Node 24 security-focused verification on Ubuntu, macOS and Windows; runtime smoke tests; process lifecycle tests; migration checks; dependency security audit.
 - The PostgreSQL integration test verifies durable global audit persistence for a missing tenant membership after rollback.
 - PR #143 remains Draft/Open/Unmerged. No release or public deployment.
+
+
+### Audit and browser-boundary hardening follow-up
+
+- Added migration 021 to make `tenant_membership_audit_events` append-only at the database layer. The trigger rejects UPDATE and DELETE, and rollback refuses to remove this protection while audit history exists.
+- Session and OIDC login transaction cookie readers now reject duplicate cookie names rather than selecting the first ambiguous value. Regression tests cover single-cookie acceptance and duplicate rejection.
+- The tenant authorization path now uses the exact membership snapshot locked at transaction entry; membership role/generation is not re-read from a potentially newer concurrent membership generation.
+- Missing-membership global audit now runs only after rollback and release of the tenant PostgreSQL client, avoiding pool exhaustion/deadlock with a one-connection pool.
+- The prior exact head `5c7dfa1a49a7999469538e5ffabab7aa7c145992` passed CI run `47457636457` (8/8). The migration 021 and its migration-contract test are later changes; their exact-head CI result is recorded in the next verification entry.
