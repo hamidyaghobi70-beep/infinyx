@@ -17,6 +17,7 @@ import { createTenantRouter } from "../../src/api/tenant-router.js";
 import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
+import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -47,7 +48,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     await adminPool.query("GRANT USAGE ON SCHEMA public TO " + roleName);
     await adminPool.query(
-      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers, customer_follow_ups TO " + roleName
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers, customer_follow_ups, orders, order_items TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
