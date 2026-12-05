@@ -297,3 +297,18 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - Reports expose recorded Order totals only and must not describe them as collected payments, revenue or profit.
 - These are design defaults, not claims of Founder-selected commercial/accounting policy. Any expansion listed above requires separate product, accounting, permission and implementation review.
 - Documentation only: no schema, migration, API, repository, UI, test implementation, provider connection or runtime activation is created by this design record.
+
+
+### 4.4 Internal customer follow-ups
+
+Follow-ups are private operational reminders attached to an active customer record. They are not customer communications and do not trigger email, SMS, push notifications, Instagram messages, external delivery, or background jobs.
+
+- `GET /store/follow-ups`: requires `customer.read`; supports optional `status` and `customerId` filters and returns at most 100 records.
+- `POST /store/follow-ups`: requires `customer.followup.manage`; requires an active customer in the same tenant, a bounded title, an explicit due instant with a UTC offset, and optional bounded notes.
+- `PATCH /store/follow-ups/:followUpId`: requires `customer.followup.manage`; permits title, due instant, notes, and status updates.
+- Statuses are `open`, `completed`, and `cancelled`. Completion timestamps are set by the database operation and cleared when a completed reminder is reopened or cancelled.
+- Reminder instants are stored as PostgreSQL `timestamptz` (UTC instant semantics). The client displays them in the Store's configured IANA timezone; timezone changes do not rewrite the instant.
+- Follow-ups are tenant-scoped with forced RLS and a composite foreign key to the same tenant's customer. Archiving a customer does not delete its follow-up history.
+- Reads use `customer.read`; mutations use the dedicated `customer.followup.manage` permission, granted to owner, admin, manager, and editor roles, but not viewer.
+- Mutation audit records contain the follow-up ID and tenant/actor context only, not customer contact values, reminder title, or notes.
+- No autonomous reminder sender, scheduled worker, external integration, or runtime route mount is enabled by this contract.
