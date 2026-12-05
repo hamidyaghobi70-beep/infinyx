@@ -230,12 +230,19 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
         const rows = await tx.query<{
           state: string; amount_minor_units: string; currency_code: string;
           proposed_by_user_id: string; approved_by_user_id: string | null;
+          dispute_id: string; assessment_id: string; statement_id: string | null;
+          prior_statement_state: string | null;
         }>(
-          `SELECT state, amount_minor_units::text AS amount_minor_units, currency_code,
-                  proposed_by_user_id::text AS proposed_by_user_id,
-                  approved_by_user_id::text AS approved_by_user_id
-             FROM rinovyx_commission_adjustments
-            WHERE tenant_id = $1 AND adjustment_id = $2::uuid FOR UPDATE`,
+          `SELECT a.state, a.amount_minor_units::text AS amount_minor_units, a.currency_code,
+                  a.proposed_by_user_id::text AS proposed_by_user_id,
+                  a.approved_by_user_id::text AS approved_by_user_id,
+                  a.dispute_id::text AS dispute_id, a.assessment_id::text AS assessment_id,
+                  d.statement_id::text AS statement_id, d.prior_statement_state
+             FROM rinovyx_commission_adjustments a
+             JOIN rinovyx_commission_disputes d
+               ON d.tenant_id = a.tenant_id AND d.dispute_id = a.dispute_id
+            WHERE a.tenant_id = $1 AND a.adjustment_id = $2::uuid
+            FOR UPDATE OF a, d`,
           [tenantId, adjustmentId]
         );
         const adjustment = rows[0];
@@ -258,6 +265,29 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND adjustment_id = $2::uuid AND state = 'approved'`,
           [tenantId, adjustmentId, principal.userId]
         );
+        // Release the approved dispute hold only after the credit is durably
+        // posted. Restore the original operational states; financial history
+        // remains unchanged and the credit is consumed by a future close.
+        await tx.query(
+          `UPDATE rinovyx_commission_assessments
+              SET state = 'payable'
+            WHERE tenant_id = $1 AND assessment_id = $2::uuid AND state = 'disputed'`,
+          [tenantId, adjustment.assessment_id]
+        );
+        if (adjustment.statement_id && adjustment.prior_statement_state) {
+          await tx.query(
+            `UPDATE rinovyx_daily_settlement_statements s
+                SET state = $3, updated_at = now()
+              WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid
+                AND s.state = 'disputed'
+                AND NOT EXISTS (
+                  SELECT 1 FROM rinovyx_commission_disputes d
+                   WHERE d.tenant_id = $1 AND d.statement_id = $2::uuid
+                     AND d.dispute_id <> $4::uuid AND d.state IN ('submitted','approved')
+                )`,
+            [tenantId, adjustment.statement_id, adjustment.prior_statement_state, adjustment.dispute_id]
+          );
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
