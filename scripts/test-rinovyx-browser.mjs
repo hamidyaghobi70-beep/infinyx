@@ -47,6 +47,8 @@ const dashboard = (name = "فروشگاه آزمایشی") => ({
 async function newPage(workspaceResponse) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
+  page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
+  page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
