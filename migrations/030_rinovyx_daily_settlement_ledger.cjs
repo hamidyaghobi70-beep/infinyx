@@ -29,7 +29,7 @@ exports.up = (pgm) => {
 
     CREATE TABLE rinovyx_daily_settlement_statements (
       statement_id uuid PRIMARY KEY,
-      tenant_id text NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+      tenant_id text NOT NULL,
       settlement_date date NOT NULL,
       currency_code varchar(3) NOT NULL,
       currency_minor_unit_exponent smallint NOT NULL,
