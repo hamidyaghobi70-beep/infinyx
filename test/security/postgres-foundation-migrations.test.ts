@@ -21,7 +21,8 @@ const migrations = [
   ["015_database_owned_session_revocation_completion.cjs", require("../../migrations/015_database_owned_session_revocation_completion.cjs"), ["complete_identity_session_revocation", "complete_user_account_session_revocation"]],
   ["016_durable_session_refresh_reservation.cjs", require("../../migrations/016_durable_session_refresh_reservation.cjs"), ["refresh_attempt_id"]],
   ["020_security_audit_events.cjs", require("../../migrations/020_security_audit_events.cjs"), ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]],
-  ["021_append_only_tenant_membership_audit.cjs", require("../../migrations/021_append_only_tenant_membership_audit.cjs"), ["tenant_membership_audit_events", "tenant_invitation_audit_events", "tenant_memberships", "tenant_invitations", "append-only", "BEFORE UPDATE OR DELETE", "BEFORE DELETE"]]
+  ["021_append_only_tenant_membership_audit.cjs", require("../../migrations/021_append_only_tenant_membership_audit.cjs"), ["tenant_membership_audit_events", "tenant_invitation_audit_events", "tenant_memberships", "tenant_invitations", "append-only", "BEFORE UPDATE OR DELETE", "BEFORE DELETE"]],
+  ["022_api_rate_limit_counters.cjs", require("../../migrations/022_api_rate_limit_counters.cjs"), ["api_rate_limit_counters", "key_hash", "total_hits", "reset_at", "api_rate_limit_counters_total_hits_nonnegative", "api_rate_limit_counters_reset_at_idx"]]
 ] as const;
 
 describe("PostgreSQL security foundation migrations", () => {
@@ -47,6 +48,16 @@ describe("PostgreSQL security foundation migrations", () => {
     expect(sql).toContain("BEFORE DELETE ON tenant_memberships");
     expect(sql).toContain("BEFORE DELETE ON tenant_invitations");
     expect(sql).toContain("Tenant governance records are retained");
+  });
+
+  it("creates bounded shared API rate-limit counters with a nonnegative counter and expiry index", () => {
+    const statements: string[] = [];
+    migrations[18]![1].up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("CREATE TABLE api_rate_limit_counters");
+    expect(sql).toContain("key_hash");
+    expect(sql).toContain("total_hits >= 0");
+    expect(sql).toContain("api_rate_limit_counters_reset_at_idx");
   });
 
   it("binds tenant tables and security audit rows to transaction-local context with forced RLS", () => {
