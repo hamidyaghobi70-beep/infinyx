@@ -15,6 +15,7 @@ on:
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
+      - release/core-engine-b01-baseline
       - release/**
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
