@@ -20,6 +20,7 @@ exports.up = (pgm) => {
       CONSTRAINT rinovyx_assessment_campaign_fk
         FOREIGN KEY (tenant_id, campaign_id) REFERENCES marketing_campaigns(tenant_id, campaign_id) ON DELETE RESTRICT,
       CONSTRAINT rinovyx_assessment_order_unique UNIQUE (tenant_id, order_id),
+      CONSTRAINT rinovyx_assessment_tenant_id_unique UNIQUE (tenant_id, assessment_id),
       CONSTRAINT rinovyx_assessment_currency CHECK (currency_code ~ '^[A-Z]{3}$' AND currency_minor_unit_exponent BETWEEN 0 AND 3),
       CONSTRAINT rinovyx_assessment_amounts CHECK (eligible_net_minor_units >= 0 AND commission_minor_units >= 0),
       CONSTRAINT rinovyx_assessment_rate CHECK (rate_bps BETWEEN 0 AND 10000),
@@ -42,6 +43,7 @@ exports.up = (pgm) => {
       updated_at timestamptz NOT NULL DEFAULT now(),
       CONSTRAINT rinovyx_statement_tenant_fk FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
       CONSTRAINT rinovyx_statement_unique UNIQUE (tenant_id, settlement_date, currency_code),
+      CONSTRAINT rinovyx_statement_tenant_id_unique UNIQUE (tenant_id, statement_id),
       CONSTRAINT rinovyx_statement_currency CHECK (currency_code ~ '^[A-Z]{3}$' AND currency_minor_unit_exponent BETWEEN 0 AND 3),
       CONSTRAINT rinovyx_statement_amounts CHECK (gross_commission_minor_units >= 0 AND amount_due_minor_units >= 0),
       CONSTRAINT rinovyx_statement_state CHECK (state IN ('open','closed','settled','overdue','disputed'))
