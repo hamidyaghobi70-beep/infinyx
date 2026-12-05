@@ -860,6 +860,45 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
+  it("creates a Store and owner membership under real tenant RLS", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-store-onboarding-rls",
+      userId: directoryUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const response = await request(app).post("/tenant")
+      .send({ name: "RINOVYX onboarding RLS test", timezone: "Asia/Tehran" });
+    expect(response.status).toBe(201);
+    expect(response.body.role).toBe("owner");
+    const created = await adminPool.query(
+      "SELECT id, name, timezone FROM tenants WHERE id = $1",
+      [response.body.tenantId]
+    );
+    expect(created.rows).toEqual([{
+      id: response.body.tenantId, name: "RINOVYX onboarding RLS test", timezone: "Asia/Tehran"
+    }]);
+    const membership = await adminPool.query(
+      "SELECT role, status, internal_user_id::text AS internal_user_id FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2",
+      [response.body.tenantId, directoryUserId]
+    );
+    expect(membership.rows).toEqual([{
+      role: "owner", status: "active", internal_user_id: directoryUserId
+    }]);
+    const workspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), principal);
+    expect(workspaces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ tenantId: response.body.tenantId, name: "RINOVYX onboarding RLS test", role: "owner" })
+    ]));
+  });
+
   it("RINOVYX seller journey — authenticated workspace through dashboard", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
