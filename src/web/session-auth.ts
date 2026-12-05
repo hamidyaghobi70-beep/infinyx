@@ -46,7 +46,7 @@ export function createWebSessionAuthMiddleware(
       try {
         const session = await options.sessions.findActive(sessionId);
         if (!session) {
-          reject(response, 401, "unauthorized");
+          reject(request, response, 401, "unauthorized");
           return;
         }
 
