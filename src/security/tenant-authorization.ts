@@ -89,7 +89,8 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   "product.update",
   "order.create",
   "order.update",
-  "marketing.manage"
+  "marketing.manage",
+  "customer.followup.manage"
 ];
 
 const VIEWER_PERMISSIONS: readonly TenantPermission[] = READ_PERMISSIONS;
