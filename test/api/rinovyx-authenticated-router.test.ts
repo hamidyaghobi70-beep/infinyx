@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 
 describe("RINOVYX authenticated API router", () => {
-  it("composes workspace discovery and dashboard reads under the protected /api mount", () => {
+  it("composes every manual MVP endpoint under the protected /api mount", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const router = createRinovyxAuthenticatedApiRouter(pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
@@ -13,10 +13,32 @@ describe("RINOVYX authenticated API router", () => {
         path: layer.route.path,
         methods: Object.keys(layer.route.methods)
       }));
+
     expect(routes).toEqual([
       { path: "/workspaces", methods: ["get"] },
       { path: "/workspaces/:tenantId/dashboard", methods: ["get"] },
-      { path: "/store/dashboard", methods: ["get"] }
+      { path: "/store/dashboard", methods: ["get"] },
+      { path: "/store/profile", methods: ["get"] },
+      { path: "/store/profile", methods: ["patch"] },
+      { path: "/store/products", methods: ["get"] },
+      { path: "/store/products", methods: ["post"] },
+      { path: "/store/products/:productId", methods: ["patch"] },
+      { path: "/store/products/:productId/archive", methods: ["patch"] },
+      { path: "/store/customers", methods: ["get"] },
+      { path: "/store/customers", methods: ["post"] },
+      { path: "/store/customers/:customerId", methods: ["patch"] },
+      { path: "/store/customers/:customerId/convert", methods: ["post"] },
+      { path: "/store/customers/:customerId/archive", methods: ["patch"] },
+      { path: "/store/follow-ups", methods: ["get"] },
+      { path: "/store/follow-ups", methods: ["post"] },
+      { path: "/store/follow-ups/:followUpId", methods: ["patch"] },
+      { path: "/store/orders/:orderId", methods: ["get"] },
+      { path: "/store/orders", methods: ["get"] },
+      { path: "/store/orders", methods: ["post"] },
+      { path: "/store/orders/:orderId", methods: ["patch"] },
+      { path: "/store/orders/:orderId/confirm", methods: ["post"] },
+      { path: "/store/orders/:orderId/fulfill", methods: ["post"] },
+      { path: "/store/orders/:orderId/cancel", methods: ["post"] }
     ]);
   });
 
