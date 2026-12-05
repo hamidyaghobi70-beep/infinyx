@@ -68,24 +68,6 @@
           <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
         </div>
       </section>
-      <section id="workspace-onboarding" class="panel" hidden aria-labelledby="workspace-onboarding-title">
-        <h2 id="workspace-onboarding-title">ساخت فروشگاه جدید</h2>
-        <p class="panel-sub">فروشگاه و عضویت مالک در یک تراکنش امن ساخته می‌شوند. ارز را آگاهانه انتخاب کنید؛ پس از ثبت محصول یا سفارش، تغییر ارز قفل می‌شود.</p>
-        <form class="mvp-form" id="workspace-create-form">
-          <label>نام فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label>منطقه زمانی
-            <select name="timezone">
-              <option value="UTC" selected>UTC</option>
-              <option value="Asia/Tehran">تهران (Asia/Tehran)</option>
-              <option value="Europe/London">لندن (Europe/London)</option>
-              <option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option>
-              <option value="Asia/Dubai">دبی (Asia/Dubai)</option>
-            </select>
-          </label>
-          <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
-          <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
-        </form>
-      </section>
       <section id="onboarding-section" hidden aria-labelledby="onboarding-title">
         <article class="panel">
           <h2 id="onboarding-title">راه‌اندازی فروشگاه</h2>
@@ -93,9 +75,10 @@
           <form class="mvp-form" id="store-onboarding-form">
             <label>نام فروشگاه<input name="name" maxlength="160" required></label>
             <label>منطقه زمانی فروشگاه<input name="timezone" maxlength="128" value="UTC" required></label>
+            <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
             <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="onboarding-status" role="status"></p></div>
           </form>
-          <p class="mvp-hint">ارز فروشگاه در مرحله بعد باید به‌صورت صریح تعیین شود؛ تا آن زمان ثبت محصول و سفارش فعال نمی‌شود.</p>
+          <p class="mvp-hint">کد ارز را صریح وارد کنید؛ دقت اعشاری از استاندارد همان ارز گرفته می‌شود. پس از ثبت محصول یا سفارش، تغییر ارز قفل خواهد شد.</p>
         </article>
       </section>
       <section id="customers" aria-labelledby="stats-title">
@@ -339,11 +322,11 @@
     button.disabled=true;setFormStatus("onboarding-status","در حال ایجاد فروشگاه…");
     try {
       const data=new FormData(form);
-      await api("/tenant","POST",{name:String(data.get("name")||""),timezone:String(data.get("timezone")||"UTC")});
+      await api("/tenant","POST",{name:String(data.get("name")||""),timezone:String(data.get("timezone")||"UTC"),currencyCode:String(data.get("currencyCode")||"").trim().toUpperCase()});
       form.reset();setFormStatus("onboarding-status","فروشگاه ایجاد شد.","success");
       await loadWorkspaces();
     } catch {
-      setFormStatus("onboarding-status","ایجاد فروشگاه انجام نشد؛ نام، منطقه زمانی و نشست را بررسی کنید.","error");
+      setFormStatus("onboarding-status","ایجاد فروشگاه انجام نشد؛ نام، منطقه زمانی، کد ارز و نشست را بررسی کنید.","error");
     } finally { button.disabled=false; }
   });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
@@ -464,7 +447,6 @@
   function signedOut() {
     requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; $("onboarding-section").hidden = true; clearDashboard();
     select.disabled = true;
-    $("workspace-onboarding").hidden = true;
     setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
   }
   async function loadWorkspaces() {
@@ -485,13 +467,12 @@
       workspaces = body.workspaces;
       select.textContent = "";
       if (!workspaces.length) {
-        $("workspace-onboarding").hidden = false;
+        $("onboarding-section").hidden = false;
         select.disabled = true;
         const option = document.createElement("option"); option.textContent = "فروشگاهی در دسترس نیست"; select.append(option);
         setState("فروشگاه لازم است", "فروشگاه فعالی برای این حساب پیدا نشد", "برای دسترسی، مالک یا مدیر مجاز باید عضویت فعال ایجاد کند.");
         return;
       }
-      $("workspace-onboarding").hidden = true;
       $("onboarding-section").hidden = true;
       workspaces.forEach(item => {
         const option = document.createElement("option");
@@ -506,37 +487,9 @@
       }
     } catch {
       select.disabled = true; clearDashboard();
-      $("workspace-onboarding").hidden = true;
       setState("سرویس موقتاً در دسترس نیست", "فهرست فروشگاه‌ها دریافت نشد", "هیچ اطلاعات قبلی نگهداری نمی‌شود. بعداً دوباره تلاش کنید.");
     }
   }
-  $("workspace-create-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const form = $("workspace-create-form");
-    const button = form.querySelector('button[type="submit"]');
-    const data = new FormData(form);
-    button.disabled = true;
-    setFormStatus("workspace-create-status", "در حال ایجاد فروشگاه…");
-    try {
-      await api("/tenant", "POST", {
-        name: String(data.get("name") || ""),
-        timezone: String(data.get("timezone") || "UTC"),
-        currencyCode: String(data.get("currencyCode") || "").trim().toUpperCase()
-      });
-      setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال بارگذاری فضای کاری…", "success");
-      await loadWorkspaces();
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "";
-      const message = reason === "invalid_store_currency"
-        ? "کد ارز پشتیبانی‌شده ISO 4217 وارد کنید."
-        : reason === "invalid_store_timezone"
-          ? "منطقه زمانی معتبر انتخاب کنید."
-          : "ایجاد فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
-      setFormStatus("workspace-create-status", message, "error");
-    } finally {
-      button.disabled = false;
-    }
-  });
   $("retry-load").addEventListener("click", () => loadWorkspaces());
   select.addEventListener("change", () => {
     if (workspaces.some(item => item.tenantId === select.value)) loadDashboard(select.value);
