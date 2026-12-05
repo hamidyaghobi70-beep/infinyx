@@ -118,12 +118,18 @@ Do not use binary floating point as authoritative money. Do not add inventory, v
 
 ### 4.5 Order
 
-- Manual operational record; an Order is not a payment.
-- Optional Customer/Lead link and Product line items must belong to the same tenant.
-- Line items preserve immutable-at-order snapshots of product name/reference, quantity, unit price and currency.
-- Proposed lifecycle `draft | confirmed | fulfilled | cancelled` remains subject to a reviewed transition policy.
-- No payment credentials, payment gateway, refund, commission, payout, tax or settlement logic.
-- Reports must call these recorded order totals, never collected revenue or profit.
+- An Order is a manually recorded operational commitment, not a payment, invoice, proof of collection or accounting settlement.
+- An Order may optionally link one Customer/Lead. Every linked record and every Product line item must belong to the same tenant; cross-tenant references fail closed.
+- MVP quantity is a positive whole number (integer) per line item. Fractional quantities for weight, length or other measured units are deferred; do not approximate them or introduce implicit rounding.
+- At draft creation, each line item snapshots the selected Product's name/reference, SKU when present, unit price in integer minor units, Store currency code and ISO 4217 minor-unit exponent. Later Product edits, price changes, archival or deletion must not rewrite the snapshot.
+- A line total is exact integer arithmetic: snapshotted unit-price minor units multiplied by the positive integer quantity. Order subtotal/total is the exact sum of line totals.
+- The Order total has no additional components in the MVP: no discount, tax, shipping, service fee, tip, commission or currency conversion. Therefore `total = subtotal = sum(line totals)`.
+- No manual line-price override in the first MVP. If a negotiated price or discount is needed, record it outside the system until a separately designed policy exists; do not mutate the Product price or silently introduce a discount.
+- Reject an Order if any line total or aggregate total exceeds the supported monetary maximum (15 integer digits plus the Store currency's permitted minor-unit precision), if exact integer arithmetic would overflow signed 64-bit storage, or if any input precision is invalid. Never round, clamp or truncate.
+- Draft Orders may have line items added, changed or removed. Once confirmed, the Order's commercial snapshot and totals are immutable. A confirmed Order may be fulfilled or cancelled; cancellation preserves the complete historical record and does not erase or reprice it. Fulfilled and cancelled are terminal in the MVP; no reopen or reverse transition.
+- Proposed lifecycle: `draft -> confirmed -> fulfilled` or `draft -> cancelled`; `confirmed -> cancelled` is also permitted. No other transition is valid.
+- No payment credentials, payment gateway, collection tracking, refund, commission, payout, tax calculation or settlement logic.
+- Reports must call these recorded Order totals, never collected revenue, net revenue or profit.
 
 ## 5. Proposed API contracts (not implemented)
 
@@ -140,8 +146,8 @@ All routes below are proposed under the authenticated API composition boundary. 
 | Product | `DELETE /products/:productId` | `product.delete` | Permanently delete only if no Order references the Product; otherwise reject permanent deletion. Provide explicit archive and restore lifecycle operations guarded by the approved Product update permission. |
 | Leads/Customers | `/customers` resource family | matching `customer.*` | Manual CRUD and explicit conversion/link operation |
 | Follow-ups | `/follow-ups` resource family | proposed `followup.*` | Internal tasks only; blocked pending permission approval |
-| Orders | `/orders` resource family | matching `order.*` | Manual orders and items; state transitions validated |
-| Reports | `GET /reports/summary` | `report.read` | Tenant-scoped counts/totals grouped by currency and status |
+| Orders | `/orders` resource family | matching `order.*` | Manual draft/confirm/fulfil/cancel lifecycle; immutable snapshots after confirmation; exact totals |
+| Reports | `GET /reports/summary` | `report.read` | Tenant-scoped counts and recorded Order totals grouped by the Store's single currency and status; never payment/revenue/profit claims |
 
 API invariants:
 - Authentication must produce a trusted `AuthenticatedPrincipal`; caller-supplied user or tenant identifiers never establish identity.
@@ -163,8 +169,12 @@ No migration is created by this specification.
 - Keep operational identity and membership foreign keys stable.
 - Add field constraints and update metadata only after field and privacy decisions are settled.
 
-### Products
+### Products and Orders
 - Introduce a tenant-owned `products` table with UUID primary key and `tenant_id` foreign key to `tenants(id)`.
+- Introduce tenant-owned `orders` and `order_items` with same-tenant relational integrity. An item references its Product while preserving immutable-at-order product name/reference, optional SKU, unit-price minor units, currency code and minor-unit exponent.
+- Use restrictive Product references so a Product with Order history cannot be permanently deleted. Draft item edits are transactional; confirmed Order snapshots and totals are immutable.
+- Store quantities as positive integers in the MVP. Compute line totals and Order totals using exact integer arithmetic; enforce the supported amount ceiling and signed 64-bit bounds before persistence. No fractional quantities or rounding.
+- No discount, tax, shipping, fees, payment, refund, commission, payout or currency-conversion columns/logic in this increment.
 - Enforce tenant-scoped uniqueness for non-null SKU values, using the approved Store-level uniqueness rule. Define normalization/case-sensitivity and the matching database constraint before implementation.
 - Add tenant-scoped indexes for list/status/name access patterns after query design.
 - Enable and FORCE RLS with both `USING` and `WITH CHECK` bound to `current_setting('app.tenant_id', true)`.
@@ -179,22 +189,24 @@ Migration numbering and registry must be re-read immediately before any future m
 - Role/permission matrix tests for every exposed operation; unknown permissions fail closed.
 - Missing principal, inactive membership, cross-tenant selector/resource mismatch and unauthorized role cannot invoke protected callbacks.
 - Store profile cannot update identity or security-controlled columns.
-- Product validation, tenant-scoped SKU uniqueness (with approved normalization/case rules), optimistic concurrency, permanent deletion only when no Order references exist, reversible archive/restore behavior after an Order reference exists, and immutable Order snapshots.
+- Product validation, tenant-scoped SKU uniqueness (trimmed and case-insensitive), optimistic concurrency, permanent deletion only when no Order references exist, reversible archive/restore behavior after an Order reference exists, and immutable Order snapshots.
+- Order tests cover positive integer quantities, exact line multiplication and summation, currency/exponent snapshots, maximum amount and BIGINT overflow rejection, no rounding, no price override, draft-only item editing, immutable confirmed Orders, permitted lifecycle transitions, and cancellation preserving history.
+- Report tests distinguish recorded Order totals from collected payments, revenue and profit, and group totals by the Store's single currency/status.
 - PostgreSQL integration proves cross-tenant reads and writes are blocked under the actual non-owner runtime role with forced RLS.
 - Audit rows are tenant-scoped and append-only; required audit failure fails the operation closed.
 - API tests verify response DTOs, pagination bounds, generic 404 behavior and authentication/CSRF middleware ordering.
 - No test or API contract introduces external message sending, scraping, payment collection or AI-provider calls.
 
-## 8. Founder decisions still required before schema/API implementation
+## 8. Remaining approval gates before schema/API implementation
 
-These are intentionally not guessed:
-1. Store profile fields: which public contact fields and description should be stored, and whether email/phone verification is required.
-2. Store timezone policy and default; whether the owner selects it during Store setup.
-3. Product monetary representation: maximum supported amount/range and any future non-standard precision requirements remain to be specified before schema implementation.
-4. Follow-up permission names and exact role grants.
-5. Whether AI draft generation is in the first pilot; if yes, approve a dedicated permission, provider, data minimization, retention and spend limit separately.
+The following are still deliberately gated and must not be inferred from the delegated design work:
+1. Follow-up permission names and exact role grants.
+2. Whether AI draft generation is included in the first pilot; if yes, separately approve a dedicated permission, provider, permitted context/data minimization, retention and spend limit.
+3. External provider, hosting, database, key-management, privacy/retention, backup and deployment choices.
+4. Any future fractional Product quantities, negotiated line-price overrides, discounts, tax, shipping, fees, payments, refunds, commissions, payouts, currency conversion or rounding policy.
+5. Contact verification, invitation delivery and other external identity/delivery policies.
 
-No decision above is implied by this document. The existing Founder-approved membership role matrix remains unchanged.
+The Store profile, timezone, currency, SKU, Product lifecycle and Product monetary constraints recorded in the Founder decision sections below are settled as policy. The Order calculation and lifecycle defaults above are engineering design decisions made under the Founder-delegated authority to complete the MVP design; they do not activate code or runtime behavior. The existing Founder-approved membership role matrix remains unchanged.
 
 ## 9. Exit criteria and next gate
 
@@ -273,3 +285,15 @@ PR #143 must remain Draft/Open/Unmerged. No merge, release, public deployment, d
 - Founder decision: the maximum Product price has **15 digits before the decimal separator**, with fractional precision determined by the Store currency's ISO 4217 minor-unit exponent. The amount is rejected if its integer part exceeds 15 digits or its fractional part exceeds the currency exponent; never clamp or round it. With a three-digit exponent, the maximum is `999999999999999.999` (minor-unit integer `999999999999999999`), which fits within a signed 64-bit integer (`BIGINT`). The implementation must still validate positive-range bounds and use exact integer arithmetic.
 - No larger amount, additional precision or per-currency exception is authorized without a separate Founder decision.
 - This is a product/architecture policy decision only. It does not implement money libraries, currency metadata loading, database columns, migrations, validation code, APIs, rounding behavior or runtime activation.
+
+
+## MVP Order calculation and lifecycle — delegated design baseline
+
+- The first MVP supports only positive whole-number quantities. Fractional/measured quantities are deferred to avoid introducing an unapproved precision and rounding model.
+- An Order line snapshots the Product's identity/display data and exact unit price, currency and minor-unit exponent at draft creation. A line total is unit-price minor units multiplied by an integer quantity; Order total is the exact sum of line totals.
+- No discounts, taxes, shipping, fees, tips, price overrides, payment collection, refunds, commissions, payouts or currency conversion are included. In the MVP, total equals subtotal and the sum of line totals.
+- Reject invalid precision, non-positive/non-integer quantities, per-line or aggregate totals above the supported 15-integer-digit amount limit, and any signed 64-bit overflow. Never round, clamp or truncate.
+- Draft items are editable. Confirmation freezes the Order's commercial snapshot and totals. A confirmed Order can be fulfilled or cancelled; draft can be confirmed or cancelled. Fulfilled and cancelled Orders are terminal. Cancellation preserves history.
+- Reports expose recorded Order totals only and must not describe them as collected payments, revenue or profit.
+- These are design defaults, not claims of Founder-selected commercial/accounting policy. Any expansion listed above requires separate product, accounting, permission and implementation review.
+- Documentation only: no schema, migration, API, repository, UI, test implementation, provider connection or runtime activation is created by this design record.
