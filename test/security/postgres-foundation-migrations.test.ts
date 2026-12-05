@@ -23,6 +23,7 @@ const migrations = [
   ["020_security_audit_events.cjs", require("../../migrations/020_security_audit_events.cjs"), ["CREATE TABLE security_audit_events", "append-only", "FORCE ROW LEVEL SECURITY", "current_setting('app.tenant_id', true)"]],
   ["021_append_only_tenant_membership_audit.cjs", require("../../migrations/021_append_only_tenant_membership_audit.cjs"), ["tenant_membership_audit_events", "tenant_invitation_audit_events", "tenant_memberships", "tenant_invitations", "append-only", "BEFORE UPDATE OR DELETE", "BEFORE DELETE"]],
   ["022_api_rate_limit_counters.cjs", require("../../migrations/022_api_rate_limit_counters.cjs"), ["api_rate_limit_counters", "key_hash", "total_hits", "reset_at", "api_rate_limit_counters_total_hits_nonnegative", "api_rate_limit_counters_reset_at_idx"]]
+,  ["028_authenticated_tenant_bootstrap.cjs", require("../../migrations/028_authenticated_tenant_bootstrap.cjs"), ["tenants_authenticated_bootstrap_insert", "FOR INSERT", "current_setting('app.user_id', true)"]]
 ] as const;
 
 describe("PostgreSQL security foundation migrations", () => {
