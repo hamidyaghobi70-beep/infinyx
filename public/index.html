@@ -4,79 +4,124 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <title>INFINYX | پنل خصوصی</title>
+  <meta name="description" content="پیش‌نمایش پنل مدیریت فروشگاه RINOVYX">
+  <title>RINOVYX | داشبورد فروشگاه</title>
   <style>
-    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--text:#edf4ff;--muted:#9aabc2;--cyan:#68d7e8;--green:#57d69a;--amber:#f2c879}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#1d3c54 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;min-height:100vh}
-    .shell{max-width:1120px;margin:auto;padding:28px 20px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:32px}
-    .brand{display:flex;align-items:center;gap:13px}.mark{width:44px;height:44px;border:1px solid #3b7890;border-radius:14px;display:grid;place-items:center;color:var(--cyan);font-size:23px;background:#102b3b}.brand strong{letter-spacing:3px;font-size:17px}.brand small{display:block;color:var(--muted);letter-spacing:0;margin-top:4px}
-    .local{border:1px solid #31516a;border-radius:999px;padding:8px 13px;color:#b9dbe8;font-size:12px;white-space:nowrap}
-    .intro{margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:1px}.intro h1{font-size:clamp(25px,5vw,36px);margin:10px 0}.intro p{color:var(--muted);line-height:1.9;margin:0;max-width:720px}
-    .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.card{background:linear-gradient(145deg,rgba(23,36,56,.96),rgba(16,27,43,.96));border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}.status{grid-column:span 7}.access{grid-column:span 5}.wide{grid-column:span 12}
-    .cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.card h2{font-size:16px;margin:0}.pill{font-size:12px;padding:6px 10px;border-radius:999px;background:#153b32;color:var(--green);border:1px solid #28644e}
-    .statusrow{display:flex;align-items:center;gap:14px}.orb{width:13px;height:13px;border-radius:50%;background:var(--green);box-shadow:0 0 18px #57d69a88;flex:none}.statusrow strong{font-size:20px}.statusrow p{color:var(--muted);margin:7px 0 0;font-size:13px}
-    .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.meta span{background:#0d1929;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:#b8c8dc;font-size:12px;direction:ltr}
-    .access p,.note{color:var(--muted);font-size:13px;line-height:1.9}.disabled{width:100%;margin-top:8px;padding:12px;border:1px solid #46536a;border-radius:11px;background:#263348;color:#9eacc0;font:inherit;cursor:not-allowed}
-    .feature{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.feature div{background:#0e1929;border:1px solid var(--line);border-radius:13px;padding:15px}.feature b{display:block;font-size:14px;margin-bottom:7px}.feature span{color:var(--muted);font-size:12px;line-height:1.8}
-    .footer{color:#73859e;font-size:11px;text-align:center;margin-top:24px;line-height:1.9}.refresh{border:1px solid #31516a;background:#132b3b;color:var(--cyan);border-radius:10px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.refresh:focus-visible,.disabled:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-    @media(max-width:700px){.shell{padding:20px 14px 36px}.top{align-items:flex-start}.local{font-size:10px}.status,.access{grid-column:span 12}.feature{grid-template-columns:1fr}.card{padding:17px}.brand strong{font-size:15px}}
+    :root{color-scheme:dark;--bg:#0b1220;--surface:#111c2d;--surface2:#17253a;--line:#26384f;--text:#eef4fc;--muted:#91a3bb;--cyan:#65d4e5;--green:#65d6a2;--amber:#f0c779;--red:#ee8c8c;--radius:18px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#1b4057 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
+    a{color:inherit;text-decoration:none}button{font:inherit}.layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+    .sidebar{position:sticky;top:0;height:100vh;padding:26px 17px;background:#0d1727;border-left:1px solid var(--line);display:flex;flex-direction:column}
+    .brand{display:flex;align-items:center;gap:12px;padding:2px 8px 30px}.logo{width:43px;height:43px;border-radius:14px;background:#123448;border:1px solid #2b7184;display:grid;place-items:center;color:var(--cyan);font-size:24px}.brand strong{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:0}
+    .nav-label{padding:0 11px 10px;color:#6f829c;font-size:10px;letter-spacing:1px}.nav{display:grid;gap:6px}.nav a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:11px;color:#aebdd0;font-size:13px;transition:background .15s,color .15s}.nav a:hover,.nav a:focus-visible,.nav a.active{background:#172b40;color:#eafaff;outline:none}.nav a.active{box-shadow:inset -3px 0 var(--cyan)}.nav-icon{width:20px;text-align:center;color:var(--cyan);font-size:16px}
+    .side-note{margin-top:auto;padding:14px;border:1px solid var(--line);border-radius:13px;background:#111f31}.side-note b{display:block;font-size:12px;margin-bottom:7px}.side-note p{margin:0;color:var(--muted);font-size:11px;line-height:1.9}
+    main{min-width:0;padding:28px clamp(16px,3vw,42px) 42px;max-width:1500px;width:100%;margin:0 auto}.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:34px}.crumb{color:var(--muted);font-size:12px}.top-actions{display:flex;align-items:center;gap:10px}.mode{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #66532d;border-radius:999px;background:#302818;color:var(--amber);font-size:11px}.mode i{width:7px;height:7px;border-radius:50%;background:var(--amber)}
+    .profile{display:flex;align-items:center;gap:10px;padding:7px 11px;border:1px solid var(--line);border-radius:12px;background:#111d2e;color:#cbd7e6;font-size:12px}.avatar{width:29px;height:29px;border-radius:9px;background:#1c3b50;color:var(--cyan);display:grid;place-items:center;font-weight:bold}
+    .heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:1.3px}.heading h1{font-size:clamp(25px,3vw,34px);margin:9px 0 8px}.heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.9}.date-chip{white-space:nowrap;border:1px solid var(--line);background:#111d2e;color:#b9c9dc;padding:10px 13px;border-radius:11px;font-size:11px}
+    .notice{display:flex;gap:12px;align-items:flex-start;padding:15px 17px;border:1px solid #5c4c2b;border-radius:14px;background:#292316;margin-bottom:22px}.notice-mark{width:25px;height:25px;flex:none;border-radius:8px;display:grid;place-items:center;background:#493a1d;color:var(--amber)}.notice b{display:block;font-size:12px;color:#f4d99f;margin-bottom:5px}.notice p{margin:0;color:#c8b991;font-size:11px;line-height:1.9}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 13px}.section-head h2{font-size:15px;margin:0}.section-head span{font-size:11px;color:var(--muted)}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.stat{padding:17px;background:linear-gradient(145deg,#17263b,#111d2e);border:1px solid var(--line);border-radius:var(--radius);min-width:0}.stat-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.stat-label{font-size:11px;color:#a9bad0}.stat-icon{width:32px;height:32px;border-radius:10px;background:#1b3549;color:var(--cyan);display:grid;place-items:center;font-size:16px}.stat-value{font-size:27px;font-weight:700;margin:17px 0 7px;letter-spacing:.5px}.stat-foot{font-size:10px;color:#8194ac}
+    .columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:14px}.panel{min-width:0;background:linear-gradient(145deg,#15243a,#111c2d);border:1px solid var(--line);border-radius:var(--radius);padding:18px}.panel h3{font-size:13px;margin:0}.panel-sub{color:var(--muted);font-size:10px;margin-top:6px}
+    .order-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:20px}.order-count{padding:12px 9px;border-radius:12px;background:#0d1929;border:1px solid #23354b}.order-count span{display:block;color:var(--muted);font-size:10px}.order-count b{display:block;font-size:20px;margin-top:10px}
+    .totals{margin-top:14px;padding:13px;border:1px dashed #344a63;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}.totals span{font-size:11px;color:#b4c4d8}.totals b{font-size:13px;color:var(--cyan)}
+    .follow-list{display:grid;gap:9px;margin-top:16px}.follow-row{display:flex;align-items:center;gap:10px;padding:11px;border-radius:11px;background:#0e1a2a;border:1px solid #23354b}.follow-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);flex:none}.follow-row span{font-size:11px;color:#b7c6d9}.follow-row b{margin-right:auto;font-size:12px;color:#dce8f5}
+    .table-panel{padding:0;overflow:hidden}.table-title{padding:18px;border-bottom:1px solid var(--line)}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:570px}th,td{text-align:right;padding:14px 17px;border-bottom:1px solid #233247;font-size:11px}th{color:#8194ad;font-weight:400;background:#101b2b}td{color:#c5d2e2}.empty{text-align:center;padding:36px 16px;color:var(--muted);line-height:2}.empty strong{display:block;color:#d6e1ef;font-size:12px;margin-bottom:5px}.empty span{font-size:10px}
+    .footnote{margin-top:20px;padding:12px 14px;border-radius:11px;background:#101b2b;color:#8295ad;font-size:10px;line-height:1.9}.footer{text-align:center;color:#647891;font-size:10px;margin-top:28px}
+    @media(max-width:1100px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+    @media(max-width:760px){.layout{display:block}.sidebar{position:sticky;z-index:5;top:0;height:auto;padding:10px 12px;border-left:0;border-bottom:1px solid var(--line);display:block}.brand{padding:0 3px 10px}.logo{width:34px;height:34px;font-size:19px}.brand strong{font-size:15px}.brand small{font-size:9px}.nav-label,.side-note{display:none}.nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}.nav a{white-space:nowrap;padding:9px 10px;font-size:10px}.nav-icon{font-size:13px;width:auto}.topbar{margin-bottom:25px}.heading{align-items:flex-start;flex-direction:column}.date-chip{display:none}main{padding:19px 14px 30px}.mode{font-size:10px}.profile{font-size:10px}.order-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:390px){.stats{grid-template-columns:1fr 1fr;gap:9px}.stat{padding:13px}.stat-value{font-size:23px}.nav a{padding:8px}.nav-icon{display:none}.top-actions{gap:6px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
   </style>
 </head>
 <body>
-  <main class="shell">
-    <header class="top">
-      <div class="brand"><div class="mark" aria-hidden="true">∞</div><div><strong>INFINYX</strong><small>پنل خصوصی · نسخه آزمایشی</small></div></div>
-      <div class="local">● فقط اتصال محلی</div>
-    </header>
-    <section class="intro">
-      <div class="eyebrow">PRIVATE ALPHA / 0.1.0</div>
-      <h1>مرکز کنترل Infinyx</h1>
-      <p>نمای کلی وضعیت سرویس محلی. این پنل فقط اطلاعاتی را نمایش می‌دهد که API فعلی واقعاً ارائه می‌کند؛ قابلیت‌های هنوز پیاده‌سازی‌نشده فعال یا شبیه‌سازی نمی‌شوند.</p>
-    </section>
-    <section class="grid" aria-label="وضعیت سامانه">
-      <article class="card status">
-        <div class="cardhead"><h2>وضعیت Core Engine</h2><button class="refresh" id="refresh" type="button">بررسی دوباره</button></div>
-        <div class="statusrow"><span class="orb" id="orb" aria-hidden="true"></span><div><strong id="status">در حال بررسی…</strong><p id="detail" role="status" aria-live="polite">درخواست به سرویس محلی ارسال می‌شود.</p></div></div>
-        <div class="meta"><span>GET /health</span><span>127.0.0.1:3000</span><span id="checked">—</span></div>
-      </article>
-      <article class="card access">
-        <div class="cardhead"><h2>دسترسی کاربری</h2><span class="pill" style="background:#3a2d18;color:var(--amber);border-color:#6b5129">هنوز فعال نیست</span></div>
-        <p>احراز هویت و مدیریت حساب در این نسخه پیاده‌سازی نشده است. برای جلوگیری از ورود غیرواقعی، فرم ورود فعلاً غیرفعال است.</p>
-        <button class="disabled" type="button" disabled>ورود به حساب — در دست توسعه</button>
-      </article>
-      <article class="card wide">
-        <div class="cardhead"><h2>وضعیت قابلیت‌ها</h2><span class="note">بر اساس محدوده فعلی Private Alpha</span></div>
-        <div class="feature">
-          <div><b>رابط مدیریتی</b><span>نمایش وضعیت سرویس و این پنل پایه فعال است.</span></div>
-          <div><b>احراز هویت</b><span>پیاده‌سازی نشده؛ ورود کاربران در دسترس نیست.</span></div>
-          <div><b>ماژول‌های عملیاتی</b><span>در این نسخه ثبت یا فعال نشده‌اند.</span></div>
+  <div class="layout">
+    <aside class="sidebar" aria-label="ناوبری اصلی">
+      <a class="brand" href="#overview" aria-label="RINOVYX، صفحه اصلی">
+        <span class="logo" aria-hidden="true">R</span>
+        <span><strong>RINOVYX</strong><small>مدیریت هوشمند فروشگاه</small></span>
+      </a>
+      <div class="nav-label">فضای کاری</div>
+      <nav class="nav">
+        <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
+        <a href="#orders"><span class="nav-icon">▤</span>سفارش‌ها</a>
+        <a href="#customers"><span class="nav-icon">♙</span>مشتریان و سرنخ‌ها</a>
+        <a href="#products"><span class="nav-icon">◇</span>محصولات</a>
+        <a href="#followups"><span class="nav-icon">◷</span>پیگیری‌ها</a>
+      </nav>
+      <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
+        <div class="top-actions">
+          <span class="mode"><i aria-hidden="true"></i>پیش‌نمایش طراحی</span>
+          <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
-      </article>
-    </section>
-    <footer class="footer">INFINYX Private Alpha · فقط برای آزمایش محلی روی همین دستگاه<br>این صفحه مجوز دسترسی عمومی یا استفاده از داده‌های حساس ایجاد نمی‌کند.</footer>
-  </main>
-  <script>
-    const statusEl=document.getElementById("status");
-    const detailEl=document.getElementById("detail");
-    const orb=document.getElementById("orb");
-    const checked=document.getElementById("checked");
-    async function checkHealth(){
-      statusEl.textContent="در حال بررسی…";detailEl.textContent="درخواست به سرویس محلی ارسال می‌شود.";orb.style.background="#f2c879";orb.style.boxShadow="none";
-      try{
-        const response=await fetch("/health",{headers:{accept:"application/json"},cache:"no-store"});
-        const data=await response.json();
-        if(response.ok&&data.status==="ok"){
-          statusEl.textContent="سرویس در دسترس است";detailEl.textContent="پاسخ موفق از endpoint سلامت دریافت شد.";
-          orb.style.background="#57d69a";orb.style.boxShadow="0 0 18px #57d69a88";
-        }else{throw new Error("unexpected health response")}
-      }catch{
-        statusEl.textContent="عدم دسترسی به سرویس";detailEl.textContent="ارتباط با endpoint سلامت برقرار نشد.";
-        orb.style.background="#f17c7c";orb.style.boxShadow="0 0 18px #f17c7c66";
-      }
-      checked.textContent=new Date().toLocaleTimeString("fa-IR");
-    }
-    document.getElementById("refresh").addEventListener("click",checkHealth);
-    checkHealth();
-  </script>
+      </header>
+      <section id="overview" aria-labelledby="page-title">
+        <div class="heading">
+          <div><div class="eyebrow">STORE OVERVIEW</div><h1 id="page-title">نمای کلی فروشگاه</h1><p>وضعیت مشتریان، محصولات، سفارش‌ها و کارهای پیگیری در یک نگاه.</p></div>
+          <div class="date-chip">نمایش بر اساس منطقه زمانی فروشگاه</div>
+        </div>
+        <div class="notice" role="status">
+          <span class="notice-mark" aria-hidden="true">!</span>
+          <div><b>اتصال امن داده‌ها هنوز فعال نشده است</b><p>این نسخه، طراحی رابط کاربری است. برای جلوگیری از نمایش اطلاعات ساختگی، آمار و فهرست‌ها تا زمان اتصال احراز هویت، پایگاه داده و API با علامت «—» یا وضعیت خالی نشان داده می‌شوند.</p></div>
+        </div>
+      </section>
+      <section id="customers" aria-labelledby="stats-title">
+        <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
+        <div class="stats">
+          <article class="stat"><div class="stat-top"><span class="stat-label">سرنخ‌های فعال</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
+          <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
+        </div>
+      </section>
+      <section id="orders" aria-labelledby="orders-title">
+        <div class="section-head"><h2 id="orders-title">وضعیت سفارش‌ها</h2><span>چرخه سفارش فروشگاه</span></div>
+        <div class="columns">
+          <article class="panel">
+            <h3>وضعیت سفارش‌ها</h3><div class="panel-sub">تفکیک بر اساس مرحله ثبت‌شده سفارش</div>
+            <div class="order-counts">
+              <div class="order-count"><span>پیش‌نویس</span><b>—</b></div>
+              <div class="order-count"><span>تأییدشده</span><b>—</b></div>
+              <div class="order-count"><span>تکمیل‌شده</span><b>—</b></div>
+              <div class="order-count"><span>لغوشده</span><b>—</b></div>
+            </div>
+          </article>
+          <article class="panel">
+            <h3>مبالغ ثبت‌شده سفارش‌ها</h3><div class="panel-sub">فقط سفارش‌های تأییدشده و تکمیل‌شده</div>
+            <div class="totals"><span>جمع مبالغ ثبت‌شده</span><b>—</b></div>
+            <div class="footnote">این شاخص به معنی پرداخت دریافت‌شده، درآمد قطعی، سود یا موجودی حساب نیست.</div>
+          </article>
+        </div>
+      </section>
+      <section id="followups" aria-labelledby="followups-title">
+        <div class="section-head"><h2 id="followups-title">پیگیری‌های مشتریان</h2><span>کارهای نزدیک و سررسیدگذشته</span></div>
+        <div class="columns">
+          <article class="panel">
+            <h3>پیگیری‌های پیش‌رو</h3><div class="panel-sub">نزدیک‌ترین کارهای باز فروشگاه</div>
+            <div class="follow-list"><div class="empty"><strong>هنوز داده‌ای متصل نیست</strong><span>پس از اتصال امن API، پیگیری‌های واقعی این بخش را پر می‌کنند.</span></div></div>
+          </article>
+          <article class="panel">
+            <h3>نمای وضعیت پیگیری</h3><div class="panel-sub">برای برنامه‌ریزی کارهای روزانه</div>
+            <div class="order-counts">
+              <div class="order-count"><span>باز</span><b>—</b></div>
+              <div class="order-count"><span>سررسیدگذشته</span><b>—</b></div>
+              <div class="order-count"><span>۷ روز آینده</span><b>—</b></div>
+              <div class="order-count"><span>انجام‌شده</span><b>—</b></div>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section aria-labelledby="recent-title">
+        <div class="section-head"><h2 id="recent-title">آخرین سفارش‌ها</h2><span>۸ سفارش اخیر</span></div>
+        <div class="panel table-panel">
+          <div class="table-title"><h3>سوابق سفارش</h3><div class="panel-sub">اطلاعات پس از احراز هویت و مجوز report.read نمایش داده می‌شود.</div></div>
+          <div class="table-wrap"><table><thead><tr><th>شناسه سفارش</th><th>وضعیت</th><th>مبلغ ثبت‌شده</th><th>زمان ثبت</th></tr></thead><tbody><tr><td class="empty" colspan="4"><strong>سفارشی برای نمایش بارگذاری نشده است</strong><span>این پیش‌نمایش به داده آزمایشی یا ساختگی متصل نیست.</span></td></tr></tbody></table></div>
+        </div>
+      </section>
+      <footer class="footer">RINOVYX · پیش‌نمایش رابط کاربری Private Alpha · بدون اتصال به داده واقعی فروشگاه</footer>
+    </main>
+  </div>
 </body>
 </html>
