@@ -11,6 +11,7 @@ import {
   type TenantSqlPool
 } from "../../src/persistence/tenant-transaction.js";
 import type { SecurityAuditSink } from "../../src/security/security-audit.js";
+import { runAuthorizedTenantOperation } from "../../src/security/authorized-tenant-operation.js";
 
 const tenantId = "tenant-policy-test";
 const correlationId = "20000000-0000-4000-8000-000000000001";
@@ -125,5 +126,39 @@ describe("tenant permission guard", () => {
         { sink, correlationId }
       )
     )).rejects.toThrow("Security audit persistence failed.");
+  });
+  it("runs protected work only after transaction, membership and permission checks", async () => {
+    const identity = await principal();
+    const execute = vi.fn(async () => "protected-result");
+    const sink = { append: vi.fn(async () => undefined) } as unknown as SecurityAuditSink;
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("manager"),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "order.create",
+      audit: { sink, correlationId },
+      execute
+    })).resolves.toBe("protected-result");
+    expect(execute).toHaveBeenCalledOnce();
+    expect(sink.append).not.toHaveBeenCalled();
+  });
+
+  it("never invokes protected work when permission is denied", async () => {
+    const identity = await principal();
+    const execute = vi.fn(async () => "must-not-run");
+    const append = vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => undefined);
+    const sink = { append } as unknown as SecurityAuditSink;
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("viewer"),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "order.cancel",
+      audit: { sink, correlationId },
+      execute
+    })).rejects.toThrow("Tenant authorization failed.");
+    expect(execute).not.toHaveBeenCalled();
+    expect(append).toHaveBeenCalledOnce();
   });
 });
