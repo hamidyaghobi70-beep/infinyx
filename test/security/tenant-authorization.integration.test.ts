@@ -91,7 +91,7 @@ describe("tenant permission guard", () => {
 
   it("persists an authorization-denied audit event before rejecting the operation", async () => {
     const identity = await principal();
-    const append = vi.fn(async () => undefined);
+    const append = vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => undefined);
     const sink = { append } as unknown as SecurityAuditSink;
     await expect(withTenantTransaction(
       membershipPool("manager"), identity, tenantId,
@@ -116,7 +116,7 @@ describe("tenant permission guard", () => {
   it("fails closed when the authorization-denied audit write fails", async () => {
     const identity = await principal();
     const sink = {
-      append: vi.fn(async () => { throw new Error("storage unavailable"); })
+      append: vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => { throw new Error("storage unavailable"); })
     } as unknown as SecurityAuditSink;
     await expect(withTenantTransaction(
       membershipPool("manager"), identity, tenantId,
