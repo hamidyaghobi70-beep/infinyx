@@ -19,7 +19,7 @@ export function createWebSessionAuthMiddleware(
 ): RequestHandler {
   if (!options || typeof options.audience !== "string" ||
       options.audience.trim().length < 1 || options.audience !== options.audience.trim() ||
-      options.audience.length > 256 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(options.audience)) {
+      options.audience.length > 256 || /[\u0000-\u001f\u007f-\u009f]/u.test(options.audience)) {
     throw new TypeError("Invalid web-session authentication configuration.");
   }
   let origin: URL;
