@@ -89,6 +89,22 @@ describe("PostgreSQL web-session authentication middleware", () => {
     expect(sessions.touch).toHaveBeenCalledTimes(2);
   });
 
+  it("treats malformed persisted identity claims as unauthenticated", async () => {
+    const { session } = makeSession();
+    const malformed = markVerifiedWebSession({
+      ...session,
+      issuer: issuer + " "
+    } as StoredWebSession);
+    const sessions = {
+      findActive: vi.fn(async () => malformed),
+      touch: vi.fn(async () => true)
+    } as unknown as PostgresWebSessionStore;
+    const app = makeApp(sessions);
+    const cookie = createSessionCookie(createOpaqueSessionId(), { secure: true }).split(";")[0]!;
+
+    await request(app).get("/protected").set("Cookie", cookie).expect(401);
+  });
+
   it("returns a generic unavailable response when the session store fails", async () => {
     const sessions = {
       findActive: vi.fn(async () => { throw new Error("private database detail"); }),
