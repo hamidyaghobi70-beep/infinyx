@@ -139,3 +139,12 @@ The repository now includes a repeatable, loopback-only harness:
 - PostgreSQL integration job completed **3 test files / 9 tests passed**, including shared rate-limit counter concurrency, cross-instance visibility, expiry, decrement/reset, and bounded cleanup. Node 22 full verification passed on Ubuntu/macOS/Windows; Node 24 security-focused verification passed on all three platforms; dependency audit passed.
 - Pull-request CI for the exact source SHA was still pending at the time this evidence was recorded. No PR-event green claim is made until that workflow completes.
 - These are private validation results only. The default runtime is not activated, no authenticated business routes are defined, and production readiness remains blocked on production DB role/TLS/backups, external secret manager and coordinated HMAC/session key rotation, distributed operations/monitoring, privacy/retention, incident response, independent security review, controlled staging, and separate Founder release approval.
+
+
+## 13. Latest branch-head verification including this evidence update
+
+- Source/test SHA `78c838972f5c6bc44771bcc7f2aeb6d8ab5944f9` is the tested implementation state; the current branch head `7aec7a9d369b104ba46b7cbabb441c97d27bbbac` adds only documentation updates after that source SHA.
+- Push CI run `47467976537` completed successfully on the exact branch head: **9/9 jobs passed**.
+- Pull-request CI run `47467982581` completed successfully on the exact branch head: **9/9 jobs passed**.
+- Both workflows passed PostgreSQL RLS/session/rate-limit integration, dependency audit, Node 22 full verification on Ubuntu/macOS/Windows, Node 24 security-focused verification on Ubuntu/macOS/Windows, and the disposable real Keycloak + PostgreSQL BFF interoperability job.
+- The Keycloak job log confirms 2/2 tests passed; the PostgreSQL integration job confirms 3 test files / 9 tests passed. This remains private validation, not production readiness or release approval.
