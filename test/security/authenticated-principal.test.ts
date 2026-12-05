@@ -295,6 +295,25 @@ describe("personal memory scope", () => {
     )).toThrow(AuthenticationError);
   });
 
+  it("rejects non-canonical issuer and blank subject values in verified sessions", () => {
+    const currentTime = new Date("2026-12-05T00:00:00.000Z");
+    const validSession = {
+      userId: internalUserId,
+      issuer,
+      subject: "provider-subject-1",
+      idleExpiresAt: new Date("2026-12-05T00:30:00.000Z"),
+      absoluteExpiresAt: new Date("2026-12-06T00:00:00.000Z")
+    };
+    expect(() => createWebSessionAuthenticatedPrincipal(
+      markVerifiedWebSession({ ...validSession, issuer: issuer + " " }),
+      "infinyx-api", currentTime
+    )).toThrow(AuthenticationError);
+    expect(() => createWebSessionAuthenticatedPrincipal(
+      markVerifiedWebSession({ ...validSession, subject: "   " }),
+      "infinyx-api", currentTime
+    )).toThrow(AuthenticationError);
+  });
+
   it("rejects a caller-constructed web-session-shaped object as an unverified principal source", () => {
     const forgedSession = {
       userId: internalUserId,
