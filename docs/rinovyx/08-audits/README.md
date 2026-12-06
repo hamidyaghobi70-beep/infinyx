@@ -23,3 +23,5 @@ Independent technical audits, integrated reviews, findings, remediation evidence
 - [External identity session revocation audit 038 R0.2](RINOVYX-EXTERNAL-IDENTITY-SESSION-REVOCATION-AUDIT-038-R0.2.md) — current-head independent audit of commit `da85ba7ae02310d40dbdab4ed6642e7f222a5961`; pass with operational preconditions. Confirms Runtime cannot directly execute the internal user-lock helper; Push and PR CI both passed 9/9. PR #156 remains Draft/Open/Unmerged.
 
 Audit outcomes do not grant merge, migration, provisioning, deployment, release, or financial-operation authority. See each report for its exact scope and conditions.
+
+- [Financial RLS and DML grant reconciliation R0.1](RINOVYX-FINANCIAL-RLS-AND-DML-GRANT-RECONCILIATION-001-R0.1.md) — reconciles all inspected financial API DML with migrations 030–037 and tenant RLS policies; proposes API-role minimums and catalog/negative-test gates; draft, read-only, not Founder-approved.
