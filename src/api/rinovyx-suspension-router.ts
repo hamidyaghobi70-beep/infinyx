@@ -9,7 +9,6 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 
 function tenantIdFrom(request: Request, response: Response): string | null {
@@ -24,11 +23,6 @@ function fail(response: Response, error: unknown): void {
   if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found_or_forbidden" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
-}
-function validDate(value: unknown): value is string {
-  if (typeof value !== "string" || !DATE.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 /**
@@ -51,16 +45,11 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
       ? request.body as Record<string, unknown> : null;
-    if (!body || Object.keys(body).length !== 1 || !validDate(body.settlementDate)) {
-      response.status(400).json({ error: "invalid_settlement_date" }); return;
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "empty_body_required" }); return;
     }
 
-    const settlementDate = body.settlementDate;
-    const cutoff = getRinovyxSettlementCutoff(settlementDate);
     const now = new Date();
-    if (now.getTime() < cutoff.getTime()) {
-      response.status(409).json({ error: "settlement_cutoff_not_reached" }); return;
-    }
 
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
@@ -97,8 +86,13 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
         if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
 
-        // The minimum duration is anchored to the Tehran settlement cutoff,
-        // not to the time an operator eventually runs this command.
+        // Anchor suspension to the newest unpaid statement, never to a
+        // caller-supplied date or an older statement that could shorten the
+        // required 24-hour period for a later unpaid balance.
+        const latestOverdue = overdue[overdue.length - 1]!;
+        const cutoff = getRinovyxSettlementCutoff(latestOverdue.settlement_date);
+        if (now.getTime() < cutoff.getTime()) return { kind: "cutoff_not_reached" as const };
+
         const suspendedAt = new Date();
         const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(cutoff);
         const suspensionId = randomUUID();
@@ -130,6 +124,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
       if (result.kind === "dispute_review_required") { response.status(409).json({ error: "dispute_review_required" }); return; }
       if (result.kind === "statement_not_closed") { response.status(409).json({ error: "statement_not_closed" }); return; }
       if (result.kind === "no_undisputed_overdue_balance") { response.status(409).json({ error: "no_undisputed_overdue_balance" }); return; }
+      if (result.kind === "cutoff_not_reached") { response.status(409).json({ error: "settlement_cutoff_not_reached" }); return; }
       response.status(200).json({ suspended: true, idempotent: result.kind === "already_suspended",
         suspensionId: result.suspensionId,
         ...(result.kind === "suspended" ? { suspendedAt: result.suspendedAt, minimumUntil: result.minimumUntil } : {}) });
