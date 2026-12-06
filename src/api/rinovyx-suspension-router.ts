@@ -96,12 +96,10 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
         if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
 
-        // The cutoff determines when a balance becomes overdue, but the
-        // minimum duration must start when this manual command actually enforces
-        // the suspension. Otherwise a late operator action could create a
-        // suspension whose 24-hour minimum had already elapsed.
+        // Policy anchors the minimum suspension duration to the Tehran
+        // settlement cutoff, not to the time an operator eventually runs this command.
         const suspendedAt = new Date();
-        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(suspendedAt);
+        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(cutoff);
         const suspensionId = randomUUID();
         const inserted = await tx.query<{ suspension_id: string }>(
           `INSERT INTO rinovyx_merchant_service_suspensions
