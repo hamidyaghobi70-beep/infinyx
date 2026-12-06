@@ -185,3 +185,22 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The migration test now asserts the shared counter table, hashed key column, nonnegative hit constraint and expiry index, in addition to the existing reversible-migration checks.
 - This closes a test-coverage omission: migration 022 already existed and was exercised by the live PostgreSQL workflow, but was not included in the unit-level migration contract registry.
 - Exact-head CI evidence is recorded only after the current commit's push and pull-request workflows complete.
+
+
+## Private authenticated runtime wiring — implementation in draft (2026-12-06)
+
+- `src/server.ts` now has an explicit opt-in path controlled by `RINOVYX_AUTHENTICATED_API_ENABLED=true`. The default remains disabled and continues to start the existing Private Alpha app.
+- Opt-in activation is rejected in `NODE_ENV=production` and requires a loopback host. It requires explicit PostgreSQL, OIDC, API-audience and three independent 32-byte key values; malformed key encodings and mismatched HTTPS callback origins fail configuration validation.
+- The enabled path creates one PostgreSQL pool, verifies database connectivity before accepting HTTP traffic, and composes `createRinovyxAuthenticatedApiApp(...)`. That factory mounts the OIDC BFF, PostgreSQL session authentication, CSRF checks, shared PostgreSQL rate limiting and the RINOVYX authenticated router into the existing Express application. No second listener is created.
+- The PostgreSQL pool is registered as a Core lifecycle resource. The existing runtime drains HTTP before Core shutdown; the pool is then closed through the Core resource cleanup path. Startup failures close the pool without masking the original error.
+- The runtime does not apply migrations. The disposable database must be migrated separately before the private authenticated app is used. No production provider, production database, external secret manager, staging account, DNS, TLS ingress or public endpoint was provisioned. No live financial operation or customer-data onboarding is enabled.
+- The opt-in path is restricted to private development/test execution. The CI Keycloak and PostgreSQL services are disposable test infrastructure and are not production provider activation.
+
+### Exact-head verification for runtime wiring
+
+- Source/config/test head: `6a8c00d3df114bc8d7bc7ada5a9e852319efdefb`.
+- Push CI run `47659618034`: **9/9 jobs passed**.
+- Pull-request CI run `47659623046`: **9/9 jobs passed**.
+- Push Browser E2E run `47659617996` and Pull Request Browser E2E run `47659623084`: both passed.
+- The Keycloak + PostgreSQL BFF interoperability job passed **2/2 tests** on the push run. PostgreSQL RLS integration, dependency audit, Node 22 full verification across Ubuntu/macOS/Windows and Node 24 security-focused verification across Ubuntu/macOS/Windows also passed.
+- This verifies repository code and disposable CI infrastructure only. It does not establish a separately provisioned private staging environment or production readiness. PR #143 remains Draft/Open/Unmerged; merge, release and public deployment remain separately gated by Founder approval.
