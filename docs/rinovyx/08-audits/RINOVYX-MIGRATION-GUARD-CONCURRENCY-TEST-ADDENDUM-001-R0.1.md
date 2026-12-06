@@ -1,7 +1,7 @@
 # RINOVYX — Migration Guard Concurrency Test Addendum
 
 - Document ID: RINOVYX-MIGRATION-GUARD-CONCURRENCY-ADDENDUM-001
-- Revision: R0.1
+- Revision: R0.2
 - Status: DRAFT — READ-ONLY TEST DESIGN; NOT FOUNDER-APPROVED
 - Exact code baseline: PR #143 head `a822257c4fd3bc3f119e199c0e299d393fc8fa1c`
 - Review date: 2026-12-07
@@ -110,3 +110,45 @@ Source inspection confirms the exact down-paths and table identifiers listed abo
 **Status: HOLD — SOURCE REVIEW COMPLETE; CONCURRENCY IMPLEMENTATION AND TWO-SESSION EXECUTION EVIDENCE MISSING.**
 
 No migration, test, application code, database, deployment, merge, release, provider or financial operation is authorized by this document. The separate Migration 038 authorization does not extend to migrations 030–037.
+
+
+## 8. Dependency-valid synthetic fixture graph
+
+The following minimum fixture graph is derived from the exact migration 001, 023, 026, 029 and 030–037 definitions. Use fixed deterministic UUIDs and one synthetic tenant per isolated database. The actual tests must satisfy all constraints and triggers, not merely insert rows with disabled constraints.
+
+### Parent setup
+
+1. Insert one tenant row in `tenants` with a stable text ID. This satisfies tenant FKs and RLS context.
+2. Create one order in `orders` for that tenant. A draft order can use no customer, no campaign, zero subtotal/total and valid currency fields; no product/order-item rows are required merely to satisfy migration 030's assessment FK.
+3. Create one assessment in `rinovyx_commission_assessments` referencing the tenant/order composite key. Set `campaign_id = NULL` unless a campaign-specific case is explicitly being tested. Use valid currency exponent, nonnegative eligible amount/commission and rate 0–10000.
+4. Create one settlement statement in `rinovyx_daily_settlement_statements` for the tenant and currency. Set `amount_due_minor_units` to a valid nonnegative amount and use a unique tenant/date/currency tuple.
+
+### 030 independent table fixtures
+
+Run each case in a separate fresh database, with the common parent setup above where required:
+
+- Assessment: tenant + order + assessment.
+- Statement: tenant + statement.
+- Settlement item: tenant + order + assessment + statement + one item referencing both.
+- Payment submission: tenant + statement + one valid submitted payment; for 031-era tests also supply valid idempotency key.
+- Suspension: tenant + statement + one suspension with `minimum_until >= suspended_at`; after migration 035, also supply `cutoff_at <= minimum_until`.
+- Reminder log: tenant + one valid reminder with allowed kind/state and unique idempotency key.
+- Ledger: tenant + one nonzero amount, valid entry type/currency, unique idempotency key and object-valued metadata. Do not attempt UPDATE/DELETE because migration 030's append-only trigger rejects mutation.
+
+### 031–037 fixtures
+
+- 031 payment idempotency: create a valid payment submission and set a nonblank key of 1–200 characters. For the active-suspension invariant case, create one active suspension (`lifted_at IS NULL`) and no payment submission.
+- 032 disputes: create the assessment and optionally a statement first; insert dispute with valid reason code, description length at least 20, prior state `payable`, and either submitted review shape (no reviewer fields) or approved/rejected shape (reviewer, timestamp and reason all present).
+- 033 adjustment: create a submitted/approved dispute as appropriate, then a valid adjustment with required proposer and immutable terms. For allocation, create a statement and adjustment, then an allocation with positive amount. For the adjusted-dispute-without-adjustment negative case, set dispute state to `adjusted` with valid review metadata and intentionally create no adjustment/allocation row.
+- 034 rate history: tenant plus one rate row with version > 0, rate 0–10000 and reason length 5–500.
+- 035 cutoff semantics: create suspension with `minimum_until >= cutoff_at`; test both equality and a future cutoff with minimum time at or after it.
+- 036 disputed amount: create statement with `amount_due_minor_units` large enough for the test; test nonzero amount within due and zero amount separately.
+- 037 submitter attribution: create payment row with valid submitted/verified state shape. Test non-NULL submitter distinct from verifier, and NULL submitter separately. The CHECK permits NULL submitter even when verifier is set, so this fixture must reflect the actual legacy compatibility semantics.
+
+### Fixture integrity controls
+
+- Do not disable triggers, foreign keys, CHECK constraints, RLS or unique indexes to make a fixture easier.
+- Use the migration role or a dedicated fixture role with explicitly recorded privileges. If a privileged fixture role is required to seed tenant-scoped tables, record that distinction; do not treat the fixture role as proof of runtime authorization.
+- For each row, record the exact parent keys and the migration that introduced each required column/constraint.
+- Keep each populated-data refusal test isolated; do not allow a fixture row for one test to accidentally trigger an earlier guard and mask the intended predicate.
+- For the 030 per-table coverage, use separate databases or clean snapshots so exactly one of the seven target tables is populated (apart from the required parent rows outside the seven).
