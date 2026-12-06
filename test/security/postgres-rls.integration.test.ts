@@ -1255,7 +1255,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const assessmentIds = [randomUUID(), randomUUID()];
     const statementIds = [randomUUID(), randomUUID()];
     const assessmentAmounts = ["300", "200"];
-    const settlementDates = ["2026-12-01", "2026-12-02"];
+    const settlementDates = ["2026-12-07", "2026-12-08"];
     for (let index = 0; index < assessmentIds.length; index += 1) {
       const assessmentId = assessmentIds[index]!;
       const orderId = randomUUID();
