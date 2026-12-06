@@ -26,6 +26,8 @@ Independent technical audits, integrated reviews, findings, remediation evidence
 
 - [Identity revocation producer and BFF wiring gap R0.1](RINOVYX-IDENTITY-REVOCATION-PRODUCER-AND-BFF-WIRING-GAP-001-R0.1.md) — distinguishes account-security Outbox production from the identity Outbox schema, identifies the unmounted identity link/unlink handler gap and potential stale-session reactivation; read-only source audit, HOLD, not Founder-approved.
 
+- [Identity lifecycle session race and reactivation gap R0.1](RINOVYX-IDENTITY-LIFECYCLE-SESSION-RACE-AND-REACTIVATION-GAP-001-R0.1.md) — analyzes lifecycle/session interleavings, callback and session-store rechecks, refresh reservation behavior, and stale-session reactivation risk; read-only source audit, HOLD, not Founder-approved.
+
 Audit outcomes do not grant merge, migration, provisioning, deployment, release, or financial-operation authority. See each report for its exact scope and conditions.
 
 - [Financial RLS and DML grant reconciliation R0.1](RINOVYX-FINANCIAL-RLS-AND-DML-GRANT-RECONCILIATION-001-R0.1.md) — reconciles all inspected financial API DML with migrations 030–037 and tenant RLS policies; proposes API-role minimums and catalog/negative-test gates; draft, read-only, not Founder-approved.
