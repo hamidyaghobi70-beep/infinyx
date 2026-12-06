@@ -1177,6 +1177,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
 
+    const repeatedPayment = await request(app)
+      .post(`/api/commission/statements/${statementId}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({
+        amountMinorUnits: "500",
+        currencyCode: "USD",
+        paymentReference: "bank-transfer-test",
+        idempotencyKey: "test-suspension-payment-500"
+      });
+    expect(repeatedPayment.status).toBe(200);
+    expect(repeatedPayment.body.idempotent).toBe(true);
+    expect(repeatedPayment.body.verificationRequired).toBe(false);
+
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
     expect(reactivated.status).toBe(200);
