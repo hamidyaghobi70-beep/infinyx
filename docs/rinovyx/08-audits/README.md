@@ -32,6 +32,7 @@ Independent technical audits, integrated reviews, findings, remediation evidence
 
 - [PR #156 identity session revocation test coverage addendum R0.1](RINOVYX-PR156-IDENTITY-SESSION-REVOCATION-TEST-COVERAGE-ADDENDUM-R0.1.md) — independent review of Migration 038 and real-PostgreSQL tests; stale-session remediation assessed PASS WITH TEST/OPERATIONAL GAPS, PR remains Draft/Unmerged and not approved.
 
+- [PR #156 concurrency and test-isolation protocol R0.1](RINOVYX-PR156-CONCURRENCY-AND-TEST-ISOLATION-PROTOCOL-001-R0.1.md) — deterministic PostgreSQL acceptance tests for both lock orders, lookup/touch, refresh reservation, multi-identity contention, runtime-role grants and disposable test isolation; specification only, not test evidence.
 - [PR #156 remaining closure gates R0.1](RINOVYX-PR156-REMAINING-CLOSURE-GATES-001-R0.1.md) — refines the runtime-role grant finding against the staging runbook and ranks the remaining reverse-order race, lookup/touch, refresh contention and live-role verification gates; read-only, not merge approval.
 
 Audit outcomes do not grant merge, migration, provisioning, deployment, release, or financial-operation authority. See each report for its exact scope and conditions.
