@@ -37,12 +37,20 @@ describe("RINOVYX suspension API boundary", () => {
     expect(response.body).toEqual({ error: "unauthorized" });
   });
 
-  it("rejects malformed settlement dates before database access", async () => {
+  it("rejects caller-controlled settlement dates before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/suspensions/start")
-      .query({ tenantId: "tenant-a" }).send({ settlementDate: "2026-02-30" });
+      .query({ tenantId: "tenant-a" }).send({ settlementDate: "2020-01-01" });
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_settlement_date" });
+    expect(response.body).toEqual({ error: "empty_body_required" });
+  });
+
+  it("resolves suspension eligibility from persisted statements, not request dates", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app).post("/commission/suspensions/start")
+      .query({ tenantId: "tenant-a" }).send({});
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
   });
 
   it("rejects unexpected fields on suspension commands", async () => {
