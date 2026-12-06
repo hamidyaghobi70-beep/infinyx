@@ -154,8 +154,8 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       execute: async transaction => {
         let campaignId: string | null = null;
         if (sourceCode !== null) {
-          // Serialize acquisition against suspension enforcement. Manual customer
-          // records remain available; only new campaign-attributed acquisition is blocked.
+          // Serialize attributed acquisition against suspension enforcement.
+          // Manual customer records remain available while suspended.
           await transaction.query(
             "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
             ["rinovyx-service:" + tenantId]
