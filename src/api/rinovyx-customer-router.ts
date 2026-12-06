@@ -129,7 +129,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     const tenantId = readTenantSelector(request, response);
     if (!tenantId) return;
     const body = readBody(request);
-    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes", "campaignId"]);
+    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes", "sourceCode"]);
     if (!body || Object.keys(body).some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_customer" }); return;
     }
@@ -138,11 +138,11 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     const phone = body.phone === undefined ? null : optionalText(body.phone, 32);
     const notes = body.notes === undefined ? null : optionalText(body.notes, 1000);
     const source = body.source === undefined ? "unknown" : readSource(body.source);
-    const campaignId = body.campaignId === undefined || body.campaignId === null ? null : body.campaignId;
+    const sourceCode = body.sourceCode === undefined || body.sourceCode === null ? null : body.sourceCode;
     if ((body.recordType !== "lead" && body.recordType !== "customer") ||
         name === undefined || name === null || email === undefined || phone === undefined ||
         notes === undefined || source === undefined ||
-        (campaignId !== null && (typeof campaignId !== "string" || !UUID_PATTERN.test(campaignId))) ||
+        (sourceCode !== null && (typeof sourceCode !== "string" || !/^[A-Z0-9]{6,32}$/u.test(sourceCode))) ||
         (email !== null && (email.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)))) {
       response.status(400).json({ error: "invalid_customer_fields" }); return;
     }
@@ -152,6 +152,20 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        let campaignId: string | null = null;
+        if (sourceCode !== null) {
+          const campaigns = await transaction.query<{ campaign_id: string }>(
+            `SELECT campaign_id::text AS campaign_id
+               FROM marketing_campaigns
+              WHERE tenant_id = $1 AND source_code = $2 AND status = $3
+                AND (starts_at IS NULL OR starts_at <= now())
+                AND (ends_at IS NULL OR ends_at > now())
+              FOR SHARE`,
+            [tenantId, sourceCode, "active"]
+          );
+          if (campaigns.length !== 1) return "campaign_not_attributable" as const;
+          campaignId = campaigns[0]!.campaign_id;
+        }
         await transaction.query(
           `INSERT INTO customers
              (customer_id, tenant_id, record_type, name, email, phone, source, notes, campaign_id)
@@ -163,8 +177,13 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
           actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
         }, transaction);
       }
-    }).then(() => response.status(201).json({ customerId: id }))
-      .catch(error => handleError(response, error));
+    }).then(result => {
+      if (result === "campaign_not_attributable") {
+        response.status(422).json({ error: "campaign_not_attributable" });
+        return;
+      }
+      response.status(201).json({ customerId: id });
+    }).catch(error => handleError(response, error));
   });
 
   router.patch("/store/customers/:customerId", (request: Request, response: Response): void => {
