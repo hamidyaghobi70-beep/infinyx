@@ -21,6 +21,7 @@ import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js"
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
+import { getRinovyxSettlementCutoff } from "../../src/core/rinovyx-daily-settlement-policy.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -2279,9 +2280,15 @@ const fixtureClient = await adminPool.connect();
       customer_campaign_id: campaignId, order_campaign_id: campaignId
     }]);
 
-    const closed = await request(app).post("/api/commission/settlements/close")
-      .query({ tenantId: tenantA }).send({ settlementDate: assessment.settlement_date });
-    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    const closeResponses = await Promise.all([
+      request(app).post("/api/commission/settlements/close")
+        .query({ tenantId: tenantA }).send({ settlementDate: assessment.settlement_date }),
+      request(app).post("/api/commission/settlements/close")
+        .query({ tenantId: tenantA }).send({ settlementDate: assessment.settlement_date })
+    ]);
+    expect(closeResponses.every(response => response.status === 200)).toBe(true);
+    expect(closeResponses[0]!.body.statements).toEqual(closeResponses[1]!.body.statements);
+    const closed = closeResponses[0]!;
     const statementId = closed.body.statements.find(
       (item: { currencyCode: string }) => item.currencyCode === "USD"
     )?.statementId as string | undefined;
@@ -2298,19 +2305,53 @@ const fixtureClient = await adminPool.connect();
     expect(statement).toBeDefined();
     expect(BigInt(statement!.payable_amount_minor_units)).toBeGreaterThan(0n);
 
+    const paymentIdempotencyKey = `revenue-flow-${randomUUID()}`;
+    const paymentSubmissionRequest = {
+      amountMinorUnits: statement!.payable_amount_minor_units,
+      currencyCode: "USD",
+      paymentReference: "synthetic-manual-verification",
+      idempotencyKey: paymentIdempotencyKey
+    };
     const paymentSubmission = await request(app)
       .post(`/api/commission/statements/${statementId}/payment-submissions`)
-      .query({ tenantId: tenantA })
-      .send({
-        amountMinorUnits: statement!.payable_amount_minor_units,
-        currencyCode: "USD",
-        paymentReference: "synthetic-manual-verification",
-        idempotencyKey: `revenue-flow-${randomUUID()}`
-      });
+      .query({ tenantId: tenantA }).send(paymentSubmissionRequest);
     expect(paymentSubmission.status, JSON.stringify(paymentSubmission.body)).toBe(201);
     const paymentSubmissionId = paymentSubmission.body.submission.payment_submission_id as string;
 
-    const verified = await request(app)
+    const replayedSubmission = await request(app)
+      .post(`/api/commission/statements/${statementId}/payment-submissions`)
+      .query({ tenantId: tenantA }).send(paymentSubmissionRequest);
+    expect(replayedSubmission.status, JSON.stringify(replayedSubmission.body)).toBe(200);
+    expect(replayedSubmission.body.idempotent).toBe(true);
+    expect(replayedSubmission.body.submission.payment_submission_id).toBe(paymentSubmissionId);
+
+    const selfVerification = await request(app)
+      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(selfVerification.status, JSON.stringify(selfVerification.body)).toBe(409);
+    expect(selfVerification.body).toEqual({ error: "payment_submission_not_verifiable" });
+
+    // A distinct tenant administrator is the independent reconciliation actor.
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'admin')`,
+      [tenantA, directoryUserId]
+    );
+    const verifierPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-independent-payment-verifier",
+      userId: directoryUserId
+    });
+    const verifierApp = express();
+    verifierApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = verifierPrincipal;
+      next();
+    });
+    verifierApp.use(express.json());
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const verified = await request(verifierApp)
       .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(verified.status, JSON.stringify(verified.body)).toBe(200);
