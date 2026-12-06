@@ -98,7 +98,7 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
-  it("rejects staging outside NODE_ENV=development", () => {
+  it("rejects private staging outside NODE_ENV=staging", () => {
     for (const nodeEnvironment of ["development", "test", "production"]) {
       expect(() => loadConfig({
         ...privateStagingEnvironment(),
