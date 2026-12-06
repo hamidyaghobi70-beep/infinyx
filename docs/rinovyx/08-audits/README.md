@@ -6,6 +6,7 @@ Independent technical audits, integrated reviews, findings, remediation evidence
 
 - [Documentation and project baseline R0.1](RINOVYX-DOCUMENTATION-AND-PROJECT-BASELINE-R0.1.md) — read-only baseline; not a release approval.
 - [Release readiness and open findings R0.1](RINOVYX-RELEASE-READINESS-AND-OPEN-FINDINGS-R0.1.md) — consolidated review; release hold.
+- [Financial remediation and acceptance matrix R0.1](RINOVYX-FINANCIAL-REMEDIATION-ACCEPTANCE-001-R0.1.md) — financial transaction failure tests, migration rollback safeguards, runtime-role verification and closure priorities; draft, read-only, not Founder-approved.
 - [External identity session revocation audit 038 R0.1](RINOVYX-EXTERNAL-IDENTITY-SESSION-REVOCATION-AUDIT-038-R0.1.md) — independent audit of exact commit `6c317d6a4ff815a030718caac1d457bf6e6826b8`; pass with operational preconditions. The remediation branch is separate and unmerged.
 - [External identity session revocation audit 038 R0.2](RINOVYX-EXTERNAL-IDENTITY-SESSION-REVOCATION-AUDIT-038-R0.2.md) — current-head independent audit of commit `da85ba7ae02310d40dbdab4ed6642e7f222a5961`; pass with operational preconditions. Confirms Runtime cannot directly execute the internal user-lock helper; Push and PR CI both passed 9/9. PR #156 remains Draft/Open/Unmerged.
 
