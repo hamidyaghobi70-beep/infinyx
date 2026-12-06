@@ -197,6 +197,22 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.dispute.review", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        // Serialize rejection/restoration with the same tenant/date lock used by
+        // settlement close and dispute intake before taking any row locks.
+        const dateRows = await tx.query<{ settlement_date: string }>(
+          `SELECT a.settlement_date::text AS settlement_date
+             FROM rinovyx_commission_disputes d
+             JOIN rinovyx_commission_assessments a
+               ON a.tenant_id = d.tenant_id AND a.assessment_id = d.assessment_id
+            WHERE d.tenant_id = $1 AND d.dispute_id = $2::uuid`,
+          [tenantId, disputeId]
+        );
+        const settlementDate = dateRows[0]?.settlement_date;
+        if (!settlementDate) return { kind: "not_found" as const };
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-settlement:${tenantId}:${settlementDate}`]
+        );
         const rows = await tx.query<{
           assessment_id: string; statement_id: string | null; submitted_by_user_id: string;
           state: string; prior_assessment_state: string; prior_statement_state: string | null;
