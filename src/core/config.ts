@@ -92,6 +92,26 @@ const environmentSchema = z.object({
     }
   }
 
+  const configuredKeys = [
+    config.SESSION_ENCRYPTION_KEY_BASE64,
+    config.TRANSACTION_ENCRYPTION_KEY_BASE64,
+    config.RATE_LIMIT_HASH_KEY_BASE64
+  ];
+  if (configuredKeys.every((value) => typeof value === "string") &&
+      new Set(configuredKeys).size !== configuredKeys.length) {
+    for (const key of [
+      "SESSION_ENCRYPTION_KEY_BASE64",
+      "TRANSACTION_ENCRYPTION_KEY_BASE64",
+      "RATE_LIMIT_HASH_KEY_BASE64"
+    ] as const) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Session, transaction and rate-limit keys must be independent values."
+      });
+    }
+  }
+
   if (config.OIDC_ISSUER && config.OIDC_REDIRECT_URI && config.PUBLIC_ORIGIN) {
     try {
       const issuer = new URL(config.OIDC_ISSUER);
