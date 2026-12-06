@@ -1,12 +1,13 @@
 # RINOVYX — Migration Rollback Test Matrix
 
 - Document ID: RINOVYX-MIGRATION-ROLLBACK-TEST-001
-- Revision: R0.1
+- Revision: R0.2
 - Status: DRAFT — READ-ONLY TEST DESIGN; NOT FOUNDER-APPROVED
 - Code baseline: PR #143 head `a822257c4fd3bc3f119e199c0e299d393fc8fa1c`
 - Runner audit: `RINOVYX-MIGRATION-TRANSACTION-SEMANTICS-001 R0.1`
 - Remediation specification: `RINOVYX-MIGRATION-REMEDIATION-001 R0.1`
 - Review date: 2026-12-07
+- Dependency and concurrency audit: `RINOVYX-MIGRATION-DEPENDENCY-AUDIT-001 R0.1`
 
 ## 1. Purpose
 
@@ -17,7 +18,7 @@ This matrix turns the migration rollback requirements into executable acceptance
 1. Use the same PostgreSQL major version as CI (currently PostgreSQL 16).
 2. Start from the exact application baseline and run the checked-in `npm run db:migrate:up` CLI command to create a fully migrated disposable database.
 3. For each populated-data guard scenario, create a fresh database from a known migrated baseline (restore a fixture snapshot or recreate it). Do not reuse a database after a failed or successful down test.
-4. Execute the target down migration through the pinned CLI, selecting the exact migration file. Capture exit status, stderr, database schema, data, and `pgmigrations` contents before and after.
+4. For a target-specific test, create a temporary migration directory containing the original ordered migration files only through the target migration. Apply that directory with the pinned CLI, seed fixtures, then run one `down` so the target is the latest applied migration. The documented CLI supports `down` and `down N`; do not assume an arbitrary filename selector. Capture exit status, stderr, database schema, data, and `pgmigrations` contents before and after.
 5. Never run these tests against persistent staging or production. Do not use customer or live financial data.
 6. Tests that assert an expected refusal must prove the migration history row remains present and all pre-test data and schema objects remain intact.
 7. A test is not passing merely because the CLI exits non-zero: it must prove no partial DDL/DML or migration-history mutation occurred.
@@ -35,7 +36,7 @@ The fixture directory must be created in a temporary OS directory and removed in
 
 ## 4. Per-migration populated-data refusal matrix
 
-Every case starts from a fresh fully migrated disposable database. Seed only the minimum dependency-valid rows required for the case. Run the exact target `down` through the CLI with the target filename. Before running, snapshot the relevant rows and object definitions.
+Every case starts from a fresh disposable database. Construct a temporary migration directory from the repository's original ordered migration files through the target migration only; apply it with the pinned CLI, then seed minimum dependency-valid rows and run one `down` (the target is now the latest applied migration). This avoids relying on an arbitrary filename selector that is not documented by the pinned CLI and prevents later migrations' guards from masking the target. Before running, snapshot relevant rows and object definitions.
 
 | ID | Target | Synthetic data fixture | Expected refusal | Post-refusal proof |
 |---|---|---|---|---|
@@ -58,7 +59,24 @@ Every case starts from a fresh fully migrated disposable database. Seed only the
 
 **Important:** 030, 031, 032, 034, 036 and 037 currently lack the required data-preservation guards. Their expected refusal cases are intentionally **failing acceptance criteria until implementation is separately authorized and verified**. 033-C is also an expected failing case until the adjusted-dispute precondition exists. Do not misreport these as passing tests.
 
-## 5. Empty-database reverse-chain and re-apply
+## 5. Guard concurrency scenarios
+
+A data-preservation guard must serialize with writes. A plain `IF EXISTS` followed by destructive DDL is vulnerable to a time-of-check/time-of-use race: a concurrent insert can commit after the predicate and before the destructive DDL obtains its lock. The migration transaction alone does not prevent this.
+
+| ID | Scenario | Procedure | Required assertions |
+|---|---|---|---|
+| CONC-030 | Core financial tables | Hold an uncommitted insert into one protected 030 table; start down concurrently. | Guard waits for writer, then sees committed row and refuses; row and schema remain. |
+| CONC-031 | Payment/suspension invariants | Race payment submission and active suspension writes against down. | Guard serializes with writes and does not erase committed rows or uniqueness invariant. |
+| CONC-032 | Dispute creation | Race dispute insert against down. | No committed dispute can appear after a stale empty predicate and then be dropped. |
+| CONC-033 | Adjustment/dispute state | Race adjustment/allocation inserts and `adjusted` state transition against down. | Guard refuses if protected state commits first; all three tables are protected. |
+| CONC-034 | Rate history | Race rate-rule insertion against down. | Guard cannot pass on a stale empty observation and erase the committed rate. |
+| CONC-036 | Disputed amount | Race disputed-amount update against down. | Nonzero committed value is preserved and causes refusal. |
+| CONC-037 | Submitter attribution | Race submitter attribution update against down. | Non-NULL committed attribution is preserved and causes refusal. |
+| CONC-LOCK-01 | Multi-table lock order | Run competing guarded operations with documented deterministic table-lock order. | No unreviewed lock-order inversion; expected deadlock/retry behavior documented. |
+
+Candidate implementation pattern: acquire write-conflicting table locks (for example, `SHARE ROW EXCLUSIVE`) on all guarded tables in a deterministic order before evaluating predicates; keep locks through the migration transaction. Exact lock mode and ordering require disposable PostgreSQL concurrency proof. For 030 lock all seven tables before checking any; for 033 lock disputes, adjustments and allocations before both child-row and `adjusted`-state checks. A controlled maintenance window/drain remains required; database locks do not replace operational write quiescence.
+
+## 6. Empty-database reverse-chain and re-apply
 
 | ID | Scenario | Procedure | Required assertions |
 |---|---|---|---|
@@ -69,7 +87,7 @@ Every case starts from a fresh fully migrated disposable database. Seed only the
 
 Do not combine the populated refusal scenarios with the empty full-chain rollback database. They have different fixtures and acceptance purposes.
 
-## 6. Required schema/data snapshots
+## 7. Required schema/data snapshots
 
 For each refusal test, compare before/after:
 - target table row counts and primary business fields;
@@ -80,7 +98,7 @@ For each refusal test, compare before/after:
 
 The snapshot should be generated from PostgreSQL catalogs and explicit fixture queries, not from expected migration source strings alone.
 
-## 7. Execution order and gates
+## 8. Execution order and gates
 
 1. Implement fail-closed guards only after separate Founder authorization for migrations 030–037.
 2. Implement tests for each guard independently.
@@ -90,9 +108,12 @@ The snapshot should be generated from PostgreSQL catalogs and explicit fixture q
 6. Have an independent reviewer inspect test source, SQL catalog assertions, CI logs and exact commit SHA.
 7. Update the remediation specification with observed results; do not infer PASS from test design or CI syntax checks.
 
-## 8. Current evidence and disposition
+## 9. Current evidence and disposition
 
 - Runner: node-pg-migrate 7.6.1 CLI uses `single-transaction=true` by default in the pinned upstream version; current repository command does not opt out.
+- CLI down selection: documented `down` and `down N` operate on latest applied migration(s); arbitrary filename selection is not documented. Target tests now apply only through the target and run one `down`.
+- Reverse dependency order is 037 → 036 → 035 → 034 → 033 → 032 → 031 → 030.
+- Data guard concurrency: a predicate without a prior write-conflicting lock is not race-safe; table-lock and two-session concurrency tests are required.
 - Existing CI runs migration-up against disposable PostgreSQL 16 services, but does not currently provide a dedicated down/rollback rehearsal job for 030–037.
 - Existing `db:migrate:check` performs JavaScript syntax checks only; it is not a rollback safety test.
 - Existing migrations 030, 031, 032, 034, 036 and 037 have no populated-data down guards in the reviewed baseline.
@@ -101,6 +122,8 @@ The snapshot should be generated from PostgreSQL catalogs and explicit fixture q
 
 **Overall status: HOLD — TEST DESIGN READY; IMPLEMENTATION AND EXECUTION EVIDENCE MISSING.**
 
-## 9. Authorization boundary
+R0.2 corrects the target-selection method for the pinned CLI and adds mandatory concurrency/race scenarios. No database tests have been run.
+
+## 10. Authorization boundary
 
 This document authorizes no code/test/migration implementation or execution. The previously granted Migration 038 remediation scope does not authorize edits to migrations 030–037. Any implementation requires separate explicit Founder authorization. All database tests described here must use disposable PostgreSQL and synthetic data only. No persistent staging or production migration, database provisioning, deployment, merge, release, provider activation or financial operation is authorized.
