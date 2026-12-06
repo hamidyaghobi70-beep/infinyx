@@ -35,6 +35,22 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.status).toBe(401);
   });
 
+  it("rejects invalid commission rate rules before database access", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app).post("/commission/rates")
+      .query({ tenantId: "tenant-a" }).send({ rateBps: 10001, reason: "Invalid rate" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_commission_rate_rule" });
+  });
+
+  it("requires an audited reason when setting a commission rate", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app).post("/commission/rates")
+      .query({ tenantId: "tenant-a" }).send({ rateBps: 750 });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_commission_rate_rule" });
+  });
+
   it("validates seller payment confirmation before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app)

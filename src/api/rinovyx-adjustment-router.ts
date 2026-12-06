@@ -243,18 +243,21 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
           state: string; amount_minor_units: string; currency_code: string;
           proposed_by_user_id: string; approved_by_user_id: string | null;
           dispute_id: string; assessment_id: string; statement_id: string | null;
-          prior_statement_state: string | null;
+          prior_statement_state: string | null; commission_minor_units: string;
         }>(
           `SELECT a.state, a.amount_minor_units::text AS amount_minor_units, a.currency_code,
                   a.proposed_by_user_id::text AS proposed_by_user_id,
                   a.approved_by_user_id::text AS approved_by_user_id,
                   a.dispute_id::text AS dispute_id, a.assessment_id::text AS assessment_id,
-                  d.statement_id::text AS statement_id, d.prior_statement_state
+                  d.statement_id::text AS statement_id, d.prior_statement_state,
+                  ca.commission_minor_units::text AS commission_minor_units
              FROM rinovyx_commission_adjustments a
              JOIN rinovyx_commission_disputes d
                ON d.tenant_id = a.tenant_id AND d.dispute_id = a.dispute_id
+             JOIN rinovyx_commission_assessments ca
+               ON ca.tenant_id = a.tenant_id AND ca.assessment_id = a.assessment_id
             WHERE a.tenant_id = $1 AND a.adjustment_id = $2::uuid
-            FOR UPDATE OF a, d`,
+            FOR UPDATE OF a, d, ca`,
           [tenantId, adjustmentId]
         );
         const adjustment = rows[0];
@@ -292,18 +295,41 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND assessment_id = $2::uuid AND state = 'disputed'`,
           [tenantId, adjustment.assessment_id]
         );
-        if (adjustment.statement_id && adjustment.prior_statement_state) {
+        if (adjustment.statement_id &&
+            (adjustment.prior_statement_state === "closed" || adjustment.prior_statement_state === "overdue")) {
+          // Legacy whole-statement disputes used state='disputed'. Restore that
+          // state separately; current line-level holds keep the statement state.
           await tx.query(
-            `UPDATE rinovyx_daily_settlement_statements s
+            `UPDATE rinovyx_daily_settlement_statements
                 SET state = $3, updated_at = now()
+              WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'disputed'`,
+            [tenantId, adjustment.statement_id, adjustment.prior_statement_state]
+          );
+          // Release the exact assessment hold only after the credit is durably
+          // posted. If the undisputed portion was already paid, reopen only the
+          // remaining amount; the posted credit is still allocated to future days.
+          await tx.query(
+            `WITH verified AS (
+               SELECT COALESCE(SUM(amount_minor_units), 0)::bigint AS paid_minor_units
+                 FROM rinovyx_settlement_payment_submissions
+                WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'verified'
+             )
+             UPDATE rinovyx_daily_settlement_statements s
+                SET disputed_amount_minor_units = s.disputed_amount_minor_units - $3::bigint,
+                    state = CASE
+                      WHEN s.state = 'settled'
+                       AND s.amount_due_minor_units - (s.disputed_amount_minor_units - $3::bigint) > verified.paid_minor_units
+                      THEN 'closed' ELSE s.state END,
+                    settled_at = CASE
+                      WHEN s.state = 'settled'
+                       AND s.amount_due_minor_units - (s.disputed_amount_minor_units - $3::bigint) > verified.paid_minor_units
+                      THEN NULL ELSE s.settled_at END,
+                    updated_at = now()
+               FROM verified
               WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid
-                AND s.state = 'disputed'
-                AND NOT EXISTS (
-                  SELECT 1 FROM rinovyx_commission_disputes d
-                   WHERE d.tenant_id = $1 AND d.statement_id = $2::uuid
-                     AND d.dispute_id <> $4::uuid AND d.state IN ('submitted','approved')
-                )`,
-            [tenantId, adjustment.statement_id, adjustment.prior_statement_state, adjustment.dispute_id]
+                AND s.state IN ('closed','overdue','settled')
+                AND s.disputed_amount_minor_units >= $3::bigint`,
+            [tenantId, adjustment.statement_id, adjustment.commission_minor_units]
           );
         }
         await recordSecurityAuditEvent(auditSink, {

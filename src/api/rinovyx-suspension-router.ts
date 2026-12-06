@@ -33,8 +33,8 @@ function validDate(value: unknown): value is string {
 
 /**
  * Manual, owner-authorized suspension commands. No scheduler or background
- * worker is started by this router. Disputed statements fail closed because
- * this release has no line-level dispute model.
+ * worker is started by this router. Only undisputed payable balances can
+ * trigger suspension; legacy whole-statement disputes fail closed.
  */
 export function createRinovyxSuspensionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -83,7 +83,8 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
                   amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
             WHERE tenant_id = $1
-              AND amount_due_minor_units > 0 AND state IN ('open','closed','overdue','disputed')
+              AND state IN ('open','closed','overdue','disputed')
+               AND (state = 'disputed' OR amount_due_minor_units > disputed_amount_minor_units)
             ORDER BY settlement_date ASC, currency_code ASC
             FOR UPDATE`, [tenantId]
         );
@@ -96,20 +97,18 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
         if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
 
-        // The cutoff determines when a balance becomes overdue, but the
-        // minimum duration must start when this manual command actually enforces
-        // the suspension. Otherwise a late operator action could create a
-        // suspension whose 24-hour minimum had already elapsed.
+        // The minimum duration is anchored to the Tehran settlement cutoff,
+        // not to the time an operator eventually runs this command.
         const suspendedAt = new Date();
-        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(suspendedAt);
+        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(cutoff);
         const suspensionId = randomUUID();
         const inserted = await tx.query<{ suspension_id: string }>(
           `INSERT INTO rinovyx_merchant_service_suspensions
-             (suspension_id, tenant_id, statement_id, suspended_at, minimum_until)
-           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz)
+             (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
+           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz, $6::timestamptz)
            ON CONFLICT (tenant_id) WHERE lifted_at IS NULL DO NOTHING
            RETURNING suspension_id::text AS suspension_id`,
-          [suspensionId, tenantId, overdue[0]!.statement_id, suspendedAt.toISOString(), effectiveMinimumUntil.toISOString()]
+          [suspensionId, tenantId, overdue[0]!.statement_id, suspendedAt.toISOString(), cutoff.toISOString(), effectiveMinimumUntil.toISOString()]
         );
         if (!inserted[0]) {
           const current = await tx.query<{ suspension_id: string }>(
@@ -168,8 +167,8 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const unpaid = await tx.query<{ state: string; amount_due_minor_units: string }>(
           `SELECT state, amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1 AND amount_due_minor_units > 0
-              AND state IN ('closed','overdue','disputed')
+            WHERE tenant_id = $1 AND state IN ('closed','overdue','disputed')
+               AND (state = 'disputed' OR amount_due_minor_units > disputed_amount_minor_units)
             FOR UPDATE`, [tenantId]
         );
         if (unpaid.some(row => row.state === "disputed")) return { kind: "dispute_review_required" as const };

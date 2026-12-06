@@ -78,6 +78,54 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
+  router.post("/commission/rates", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const body = bodyObject(request);
+    const rateBps = body?.rateBps;
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (!body || Object.keys(body).some(key => key !== "rateBps" && key !== "reason") ||
+        !Number.isSafeInteger(rateBps) || (rateBps as number) < 0 || (rateBps as number) > 10000 ||
+        reason.length < 5 || reason.length > 500 || CONTROL.test(reason)) {
+      response.status(400).json({ error: "invalid_commission_rate_rule" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "commission.manage", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          ["rinovyx-commission-rate:" + tenantId]
+        );
+        const versions = await tx.query<{ next_version: number }>(
+          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+             FROM rinovyx_store_commission_rate_rules
+            WHERE tenant_id = $1`, [tenantId]
+        );
+        const version = versions[0]?.next_version;
+        if (!version || !Number.isSafeInteger(version)) throw new Error("Unable to allocate commission rate version.");
+        const rateRuleId = randomUUID();
+        const inserted = await tx.query<{ version: number; rate_bps: number; effective_at: Date | string }>(
+          `INSERT INTO rinovyx_store_commission_rate_rules
+             (rate_rule_id, tenant_id, version, rate_bps, created_by_user_id, reason)
+           VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6)
+           RETURNING version, rate_bps, effective_at`,
+          [rateRuleId, tenantId, version, rateBps, principal.userId, reason]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.commission_rate_rule", resourceId: rateRuleId
+        }, tx);
+        return inserted[0];
+      }
+    }).then(rule => response.status(201).json({ rule }))
+      .catch(error => fail(response, error));
+  });
+
   router.get("/commission/statements", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
@@ -92,6 +140,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                 gross_commission_minor_units::text AS gross_commission_minor_units,
                 adjustment_minor_units::text AS adjustment_minor_units,
                 amount_due_minor_units::text AS amount_due_minor_units,
+                disputed_amount_minor_units::text AS disputed_amount_minor_units,
+                (amount_due_minor_units - disputed_amount_minor_units - COALESCE((
+                   SELECT SUM(p.amount_minor_units)
+                     FROM rinovyx_settlement_payment_submissions p
+                    WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                      AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                      AND p.state = 'verified'
+                 ), 0))::text AS payable_amount_minor_units,
                 state, closed_at, settled_at
            FROM rinovyx_daily_settlement_statements
           WHERE tenant_id = $1
@@ -146,10 +202,16 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
 
-        const eligible = BigInt(order.total_minor_units);
-        const commission = calculateRinovyxCommissionMinorUnits(
-          eligible, DEFAULT_RINOVYX_COMMISSION_RATE_BPS
+        const rateRows = await tx.query<{ rate_bps: number }>(
+          `SELECT rate_bps
+             FROM rinovyx_store_commission_rate_rules
+            WHERE tenant_id = $1 AND effective_at <= now()
+            ORDER BY version DESC
+            LIMIT 1`, [tenantId]
         );
+        const commissionRateBps = rateRows[0]?.rate_bps ?? DEFAULT_RINOVYX_COMMISSION_RATE_BPS;
+        const eligible = BigInt(order.total_minor_units);
+        const commission = calculateRinovyxCommissionMinorUnits(eligible, commissionRateBps);
         if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
         if (eligible > MAX_BIGINT || commission > MAX_BIGINT) {
           return { kind: "amount_out_of_range" as const };
@@ -183,7 +245,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                      settlement_date::text AS settlement_date, state`,
           [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
             order.currency_minor_unit_exponent, eligible.toString(),
-            DEFAULT_RINOVYX_COMMISSION_RATE_BPS, commission.toString(), settlementDate]
+            commissionRateBps, commission.toString(), settlementDate]
         );
         if (!inserted[0]) {
           const raced = await tx.query<AssessmentRow>(
@@ -201,9 +263,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
              (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
               amount_minor_units, idempotency_key, metadata)
            VALUES ($1::uuid, $2, 'commission_assessed', $3::uuid, $4, $5::bigint,
-                   $6, jsonb_build_object('orderId', $3::text, 'rateBps', $7))`,
+                   $6, jsonb_build_object('orderId', $3::text, 'rateBps', $7::integer))`,
           [randomUUID(), tenantId, assessmentId, order.currency_code, commission.toString(),
-            `commission-assessed:${orderId}`, DEFAULT_RINOVYX_COMMISSION_RATE_BPS]
+            `commission-assessed:${orderId}`, commissionRateBps]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -414,11 +476,30 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             : { kind: "idempotency_conflict" as const };
         }
 
+        const settlementDateRows = await tx.query<{ settlement_date: string }>(
+          `SELECT settlement_date::text AS settlement_date
+             FROM rinovyx_daily_settlement_statements
+            WHERE tenant_id = $1 AND statement_id = $2::uuid`,
+          [tenantId, statementId]
+        );
+        if (!settlementDateRows[0]) return { kind: "not_found" as const };
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-settlement:${tenantId}:${settlementDateRows[0].settlement_date}`]
+        );
         const rows = await tx.query<{
-          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string;
+          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string;
         }>(
           `SELECT statement_id::text AS statement_id, state, currency_code,
-                  amount_due_minor_units::text AS amount_due_minor_units
+                  amount_due_minor_units::text AS amount_due_minor_units,
+                  disputed_amount_minor_units::text AS disputed_amount_minor_units,
+                  COALESCE((
+                    SELECT SUM(p.amount_minor_units)::text
+                      FROM rinovyx_settlement_payment_submissions p
+                     WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                       AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                       AND p.state = 'verified'
+                  ), '0') AS verified_amount_minor_units
              FROM rinovyx_daily_settlement_statements
             WHERE tenant_id = $1 AND statement_id = $2::uuid
             FOR UPDATE`, [tenantId, statementId]
@@ -426,7 +507,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const statement = rows[0];
         if (!statement) return { kind: "not_found" as const };
         if (statement.state !== "closed" || statement.currency_code !== currencyCode ||
-            BigInt(statement.amount_due_minor_units) !== amount) {
+            (BigInt(statement.amount_due_minor_units) - BigInt(statement.disputed_amount_minor_units) - BigInt(statement.verified_amount_minor_units)) !== amount) {
           return { kind: "amount_or_statement_mismatch" as const };
         }
         const pending = await tx.query<{ payment_submission_id: string }>(
@@ -490,17 +571,37 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        const settlementDateRows = await tx.query<{ settlement_date: string }>(
+          `SELECT s.settlement_date::text AS settlement_date
+             FROM rinovyx_settlement_payment_submissions p
+             JOIN rinovyx_daily_settlement_statements s
+               ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+            WHERE p.tenant_id = $1 AND p.payment_submission_id = $2::uuid`,
+          [tenantId, paymentSubmissionId]
+        );
+        if (!settlementDateRows[0]) return { kind: "not_found" as const };
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-settlement:${tenantId}:${settlementDateRows[0].settlement_date}`]
+        );
         const rows = await tx.query<{
           payment_submission_id: string; statement_id: string; amount_minor_units: string;
           currency_code: string; payment_state: string; statement_state: string;
-          amount_due_minor_units: string;
+          amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string;
         }>(
           `SELECT p.payment_submission_id::text AS payment_submission_id,
                   p.statement_id::text AS statement_id,
                   p.amount_minor_units::text AS amount_minor_units,
                   p.currency_code, p.state AS payment_state,
                   s.state AS statement_state,
-                  s.amount_due_minor_units::text AS amount_due_minor_units
+                  s.amount_due_minor_units::text AS amount_due_minor_units,
+                  s.disputed_amount_minor_units::text AS disputed_amount_minor_units,
+                  COALESCE((
+                    SELECT SUM(v.amount_minor_units)::text
+                      FROM rinovyx_settlement_payment_submissions v
+                     WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                       AND v.state = 'verified'
+                  ), '0') AS verified_amount_minor_units
              FROM rinovyx_settlement_payment_submissions p
              JOIN rinovyx_daily_settlement_statements s
                ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
@@ -509,11 +610,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const submission = rows[0];
         if (!submission) return { kind: "not_found" as const };
-        if (submission.payment_state === "verified" && submission.statement_state === "settled") {
+        if (submission.payment_state === "verified") {
           return { kind: "already_verified" as const, statementId: submission.statement_id };
         }
         if (submission.payment_state !== "submitted" || submission.statement_state !== "closed" ||
-            BigInt(submission.amount_minor_units) !== BigInt(submission.amount_due_minor_units)) {
+            BigInt(submission.amount_minor_units) !== (BigInt(submission.amount_due_minor_units) - BigInt(submission.disputed_amount_minor_units) - BigInt(submission.verified_amount_minor_units))) {
           return { kind: "not_verifiable" as const };
         }
         await tx.query(
@@ -523,9 +624,27 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           [tenantId, paymentSubmissionId, principal.userId]
         );
         await tx.query(
-          `UPDATE rinovyx_daily_settlement_statements
-              SET state = 'settled', settled_at = now(), updated_at = now()
-            WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'closed'`,
+          `UPDATE rinovyx_daily_settlement_statements s
+              SET state = CASE
+                    WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
+                      SELECT COALESCE(SUM(v.amount_minor_units), 0)
+                        FROM rinovyx_settlement_payment_submissions v
+                       WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                         AND v.state = 'verified'
+                    ) THEN 'settled'
+                    ELSE 'closed'
+                  END,
+                  settled_at = CASE
+                    WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
+                      SELECT COALESCE(SUM(v.amount_minor_units), 0)
+                        FROM rinovyx_settlement_payment_submissions v
+                       WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                         AND v.state = 'verified'
+                    ) THEN now()
+                    ELSE NULL
+                  END,
+                  updated_at = now()
+            WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid AND s.state = 'closed'`,
           [tenantId, submission.statement_id]
         );
         await tx.query(
@@ -536,7 +655,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                    $6, jsonb_build_object('paymentSubmissionId', $7::text, 'verifiedByUserId', $8::text))`,
           [randomUUID(), tenantId, submission.statement_id, submission.currency_code,
             (-BigInt(submission.amount_minor_units)).toString(),
-            `settlement-verified:${submission.statement_id}`, paymentSubmissionId, principal.userId]
+            `settlement-verified:${submission.statement_id}:${paymentSubmissionId}`, paymentSubmissionId, principal.userId]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
