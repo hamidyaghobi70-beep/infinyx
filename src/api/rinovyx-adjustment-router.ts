@@ -223,6 +223,22 @@ export function createRinovyxAdjustmentRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        // Use the same tenant/date advisory lock as daily close and dispute intake
+        // before taking row locks. This prevents posting from racing a statement close.
+        const dateRows = await tx.query<{ settlement_date: string }>(
+          `SELECT a.assessment_id, ca.settlement_date::text AS settlement_date
+             FROM rinovyx_commission_adjustments a
+             JOIN rinovyx_commission_assessments ca
+               ON ca.tenant_id = a.tenant_id AND ca.assessment_id = a.assessment_id
+            WHERE a.tenant_id = $1 AND a.adjustment_id = $2::uuid`,
+          [tenantId, adjustmentId]
+        );
+        const settlementDate = dateRows[0]?.settlement_date;
+        if (!settlementDate) return { kind: "not_found" as const };
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-settlement:${tenantId}:${settlementDate}`]
+        );
         const rows = await tx.query<{
           state: string; amount_minor_units: string; currency_code: string;
           proposed_by_user_id: string; approved_by_user_id: string | null;
