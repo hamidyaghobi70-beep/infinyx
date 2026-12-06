@@ -257,7 +257,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
              (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
               amount_minor_units, idempotency_key, metadata)
            VALUES ($1::uuid, $2, 'commission_assessed', $3::uuid, $4, $5::bigint,
-                   $6, jsonb_build_object('orderId', $3::text, 'rateBps', $7))`,
+                   $6, jsonb_build_object('orderId', $3::text, 'rateBps', $7::integer))`,
           [randomUUID(), tenantId, assessmentId, order.currency_code, commission.toString(),
             `commission-assessed:${orderId}`, commissionRateBps]
         );
