@@ -1265,8 +1265,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         `INSERT INTO orders
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, campaign_id)
-         VALUES ($1::uuid, $2, 'draft', 'USD', 2, $3::bigint, $3::bigint, $4::uuid)`,
-        [orderId, tenantA, String(Number(amount) * 2), campaignId]
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0, $3::uuid)`,
+        [orderId, tenantA, campaignId]
       );
       await adminPool.query(
         `INSERT INTO order_items
@@ -1276,6 +1276,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Dispute fixture product',
                  NULL, 1, $5::bigint, $5::bigint, 'USD', 2)`,
         [randomUUID(), tenantA, orderId, disputeProductId, String(Number(amount) * 2)]
+      );
+      await adminPool.query(
+        `UPDATE orders SET subtotal_minor_units = $3::bigint, total_minor_units = $3::bigint
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantA, orderId, String(Number(amount) * 2)]
       );
       await adminPool.query(
         `UPDATE orders SET status = 'fulfilled', confirmed_at = now(), fulfilled_at = now()
@@ -1436,7 +1441,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, campaign_id)
-       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
+       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0, $3::uuid)`,
       [orderId, tenantA, campaignId]
     );
     await adminPool.query(
@@ -1447,6 +1452,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Rate fixture product',
                NULL, 1, 10000, 10000, 'USD', 2)`,
       [randomUUID(), tenantA, orderId, rateProductId]
+    );
+    await adminPool.query(
+      `UPDATE orders SET subtotal_minor_units = 10000, total_minor_units = 10000
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantA, orderId]
     );
     await adminPool.query(
       `UPDATE orders SET status = 'fulfilled', confirmed_at = now(), fulfilled_at = now()
