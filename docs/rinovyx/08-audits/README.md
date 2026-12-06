@@ -30,6 +30,8 @@ Independent technical audits, integrated reviews, findings, remediation evidence
 
 - [Identity session race acceptance test protocol R0.1](RINOVYX-IDENTITY-SESSION-RACE-ACCEPTANCE-TEST-PROTOCOL-001-R0.1.md) — deterministic real-PostgreSQL test cases for suspend/reactivate, session creation/lookup races, refresh, Outbox atomicity and least-privilege runtime; specification only, not executed, HOLD.
 
+- [PR #156 identity session revocation test coverage addendum R0.1](RINOVYX-PR156-IDENTITY-SESSION-REVOCATION-TEST-COVERAGE-ADDENDUM-R0.1.md) — independent review of Migration 038 and real-PostgreSQL tests; stale-session remediation assessed PASS WITH TEST/OPERATIONAL GAPS, PR remains Draft/Unmerged and not approved.
+
 Audit outcomes do not grant merge, migration, provisioning, deployment, release, or financial-operation authority. See each report for its exact scope and conditions.
 
 - [Financial RLS and DML grant reconciliation R0.1](RINOVYX-FINANCIAL-RLS-AND-DML-GRANT-RECONCILIATION-001-R0.1.md) — reconciles all inspected financial API DML with migrations 030–037 and tenant RLS policies; proposes API-role minimums and catalog/negative-test gates; draft, read-only, not Founder-approved.
