@@ -361,13 +361,13 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         firstTransactionOpen = true;
         firstTransitionPending = firstTransition.query(transitionSql, [
           firstIdentityId!, userId, "security_test_concurrent_identity_a", randomUUID()
-        ]);
+        ]).then(() => null, error => error);
 
         await secondTransition.query("BEGIN");
         secondTransactionOpen = true;
         secondTransitionPending = secondTransition.query(transitionSql, [
           secondIdentityId!, userId, "security_test_concurrent_identity_b", randomUUID()
-        ]);
+        ]).then(() => null, error => error);
 
         let bothTransitionsWaitingForUserLock = false;
         for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -388,7 +388,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
 
         await blocker.query("COMMIT");
         blockerOpen = false;
-        await Promise.all([firstTransitionPending, secondTransitionPending]);
+        const transitionErrors = await Promise.all([firstTransitionPending, secondTransitionPending]);
+        expect(transitionErrors).toEqual([null, null]);
         await firstTransition.query("COMMIT");
         firstTransactionOpen = false;
         await secondTransition.query("COMMIT");
