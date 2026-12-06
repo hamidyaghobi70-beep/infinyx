@@ -1,0 +1,21 @@
+import type { Express } from "express";
+import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
+import { createAuthenticatedApiApp } from "./authenticated-app.js";
+import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
+
+export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
+
+/**
+ * One-step composition of the RINOVYX manual MVP API behind the OIDC BFF,
+ * PostgreSQL session authentication and CSRF boundary.
+ *
+ * The caller still owns database pool lifecycle, secrets, listener lifecycle,
+ * provider configuration and deployment. This factory never listens or applies
+ * migrations.
+ */
+export async function createRinovyxAuthenticatedApiApp(
+  options: RinovyxAuthenticatedApiAppOptions
+): Promise<Express> {
+  const router = createRinovyxAuthenticatedApiRouter(options.pool);
+  return createAuthenticatedApiApp({ ...options, router });
+}
