@@ -1327,6 +1327,13 @@ const fixtureClient = await adminPool.connect();
       );
     }
 
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_items
+         (tenant_id, statement_id, assessment_id, amount_minor_units)
+       VALUES ($1, $2::uuid, $3::uuid, 800)`,
+      [tenantA, disputedStatementId, disputedAssessmentId]
+    );
+
     const submitter = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -1691,13 +1698,6 @@ const fixtureClient = await adminPool.connect();
        VALUES ($1::uuid, $2, '2026-12-03', 'USD', 2, 800, 800, 'closed', now())`,
       [disputedStatementId, tenantA]
     );
-    await adminPool.query(
-      `INSERT INTO rinovyx_daily_settlement_items
-         (tenant_id, statement_id, assessment_id, amount_minor_units)
-       VALUES ($1, $2::uuid, $3::uuid, 800)`,
-      [tenantA, disputedStatementId, disputedAssessmentId]
-    );
-
     await adminPool.query(
       `INSERT INTO rinovyx_commission_assessments
          (assessment_id, tenant_id, order_id, campaign_id, currency_code,
