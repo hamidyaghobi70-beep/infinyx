@@ -1,0 +1,31 @@
+# RINOVYX Documentation Hub
+
+This directory is the organized documentation area for RINOVYX.
+
+## Status rules
+- `APPROVED`: explicit Founder approval is recorded in the document or authoritative decision record.
+- `DRAFT`: incomplete or not approved; not an implementation authority.
+- `UNDER_REVIEW`: technical or integrated review is pending.
+- `SUPERSEDED`: retained for history and replaced by a later identified version.
+- `IMPORTED — STATUS UNVERIFIED`: copied from a verified repository snapshot; import does not imply technical approval or Founder approval.
+
+No document in this hub becomes approved merely by being copied here. Preserve source history and version lineage. Do not delete legacy documents.
+
+## Categories
+- [00 — Governance](00-governance/README.md)
+- [01 — Product](01-product/README.md)
+- [02 — Architecture](02-architecture/README.md)
+- [03 — Infrastructure](03-infrastructure/README.md)
+- [04 — Operations](04-operations/README.md)
+- [05 — Finance](05-finance/README.md)
+- [06 — Security](06-security/README.md)
+- [07 — Testing](07-testing/README.md)
+- [08 — Audits](08-audits/README.md)
+- [09 — Roadmap](09-roadmap/README.md)
+- [99 — Archive](99-archive/README.md)
+
+## Import provenance
+The initial set of 20 RINOVYX-named documents was copied without content changes from repository commit `a822257c4fd3bc3f119e199c0e299d393fc8fa1c` (the merged PR #155 snapshot). Their approval state remains unverified until individually reconciled against the authoritative Founder decisions and current technical state.
+
+## Governance boundary
+This branch is documentation-only. It does not authorize code changes, merge to `main`, provisioning, migrations, deployment, release, real customer data, Provider/Agent activation, or real financial operations.
