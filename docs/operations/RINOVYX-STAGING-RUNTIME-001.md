@@ -27,20 +27,32 @@ Required settings:
 
 The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder.
 
-## 3. Railway staging configuration
+## 3. Railway service settings (not provisioned)
 
-The repository includes a Railway build/start/health-check configuration. Before any deployment, an operator must separately:
+For a new Railway service, configure the service in the Railway dashboard or use Railway Infrastructure as Code. Railway's legacy `railway.toml` / `railway.json` Config-as-Code mechanism is deprecated and cannot be used to configure new services; see [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code/reference).
 
-1. Create a dedicated Railway service and private staging project/environment.
+Required service settings:
+
+- Source: this repository and the approved staging branch.
+- Build command: `npm ci && npm run build`.
+- Start command: `npm start`.
+- Health-check path: `/health`.
+- Application replicas: exactly one.
+- Persistent volume mount: `/data`.
+- Service variables: set the required environment values in Railway's secret/environment settings; never commit secrets.
+
+Before any deployment, an operator must separately:
+
+1. Create a dedicated Railway project/environment and service for Private Staging.
 2. Attach a persistent volume mounted at `/data`.
 3. Set `AUDIT_DB_PATH=/data/audit.sqlite`.
 4. Set exactly one application replica. SQLite Audit persistence is a single-process, single-writer store and is not suitable for multiple replicas or ephemeral storage.
-5. Configure all required variables in the Railway secret/environment settings. Never commit secrets.
+5. Configure all required variables in the Railway secret/environment settings.
 6. Use a dedicated PostgreSQL database and a dedicated OIDC client/realm. They must not reuse production credentials, database, issuer client, encryption keys, or customer data.
 7. Configure the OIDC redirect URI to exactly match `PUBLIC_ORIGIN` plus `/auth/callback`.
 8. Confirm the PostgreSQL CA and DNS server name match the database provider's TLS certificate.
 
-No Railway service, volume, secret, database, DNS, domain, or deployment is created by this code change.
+No Railway project, service, volume, secret, database, DNS, domain, or deployment is created by this code change.
 
 ## 4. Database migrations
 
