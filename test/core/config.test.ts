@@ -95,6 +95,13 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("requires independent session, transaction and rate-limit keys", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      TRANSACTION_ENCRYPTION_KEY_BASE64: testKey
+    })).toThrow();
+  });
+
   it("rejects an OIDC callback outside the configured HTTPS origin", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
