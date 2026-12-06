@@ -27,3 +27,5 @@ Audit outcomes do not grant merge, migration, provisioning, deployment, release,
 - [Financial RLS and DML grant reconciliation R0.1](RINOVYX-FINANCIAL-RLS-AND-DML-GRANT-RECONCILIATION-001-R0.1.md) — reconciles all inspected financial API DML with migrations 030–037 and tenant RLS policies; proposes API-role minimums and catalog/negative-test gates; draft, read-only, not Founder-approved.
 
 - [Runtime database role verification protocol R0.1](RINOVYX-RUNTIME-DATABASE-ROLE-VERIFICATION-PROTOCOL-001-R0.1.md) — read-only catalog and exact-Runtime positive/negative test protocol covering financial tables, security audit persistence, tenant membership/RLS, function privileges and role escalation; draft, not Founder-approved.
+
+- [Runtime database consumer and role matrix R0.1](RINOVYX-RUNTIME-DATABASE-CONSUMER-AND-ROLE-MATRIX-001-R0.1.md) — expands Runtime source inventory to tenant bootstrap/membership, workspace directory, audit, OIDC sessions, rate limiting, identity/revocation, invitation and recovery dependencies; read-only draft, not Founder-approved.
