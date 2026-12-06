@@ -134,11 +134,11 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
         if (statement && (statement.state === "closed" || statement.state === "overdue")) {
           const held = await tx.query<{ statement_id: string }>(
             `UPDATE rinovyx_daily_settlement_statements
-                SET amount_due_minor_units = amount_due_minor_units - $3::bigint,
+                SET disputed_amount_minor_units = disputed_amount_minor_units + $3::bigint,
                     updated_at = now()
               WHERE tenant_id = $1 AND statement_id = $2::uuid
                 AND state IN ('closed','overdue')
-                AND amount_due_minor_units >= $3::bigint
+                AND disputed_amount_minor_units + $3::bigint <= amount_due_minor_units
               RETURNING statement_id::text AS statement_id`,
             [tenantId, statement.statement_id, assessment.commission_minor_units]
           );
@@ -265,10 +265,11 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
               (dispute.prior_statement_state === "closed" || dispute.prior_statement_state === "overdue")) {
             await tx.query(
               `UPDATE rinovyx_daily_settlement_statements
-                  SET amount_due_minor_units = amount_due_minor_units + $3::bigint,
+                  SET disputed_amount_minor_units = disputed_amount_minor_units - $3::bigint,
                       updated_at = now()
                 WHERE tenant_id = $1 AND statement_id = $2::uuid
-                  AND state IN ('closed','overdue')`,
+                  AND state IN ('closed','overdue')
+                  AND disputed_amount_minor_units >= $3::bigint`,
               [tenantId, dispute.statement_id, dispute.commission_minor_units]
             );
           }
