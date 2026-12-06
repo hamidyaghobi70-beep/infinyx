@@ -82,10 +82,10 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
           `SELECT statement_id::text AS statement_id, settlement_date::text AS settlement_date, state,
                   amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1 AND settlement_date <= $2::date
+            WHERE tenant_id = $1
               AND amount_due_minor_units > 0 AND state IN ('open','closed','overdue','disputed')
             ORDER BY settlement_date ASC, currency_code ASC
-            FOR UPDATE`, [tenantId, settlementDate]
+            FOR UPDATE`, [tenantId]
         );
         if (statements.some(row => row.state === "disputed")) {
           return { kind: "dispute_review_required" as const };
