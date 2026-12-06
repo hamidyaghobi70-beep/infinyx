@@ -57,12 +57,18 @@ exports.up = (pgm) => {
       p_issuer text,
       p_subject text
     )
-    RETURNS TABLE(identity_id uuid, version integer)
-    LANGUAGE sql
+    RETURNS TABLE(identity_id uuid, version integer, session_security_generation integer)
+    LANGUAGE plpgsql
     SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
+    DECLARE
+      locked_identity_id uuid;
+      locked_version integer;
+      locked_generation integer;
+    BEGIN
       SELECT external_identity.identity_id, lifecycle.version
+        INTO locked_identity_id, locked_version
         FROM public.user_external_identities AS external_identity
         INNER JOIN public.user_external_identity_lifecycle AS lifecycle
           ON lifecycle.identity_id = external_identity.identity_id
@@ -70,7 +76,17 @@ exports.up = (pgm) => {
          AND external_identity.issuer = p_issuer
          AND external_identity.subject = p_subject
          AND lifecycle.status = 'active'
-       FOR SHARE OF lifecycle
+       FOR SHARE OF lifecycle;
+
+      IF NOT FOUND THEN
+        RETURN;
+      END IF;
+
+      -- Keep the lock order lifecycle -> user inside this SECURITY DEFINER
+      -- boundary. The application role never receives direct helper access.
+      locked_generation := public.lock_user_session_security(p_user_id, locked_identity_id);
+      RETURN QUERY SELECT locked_identity_id, locked_version, locked_generation;
+    END;
     $function$;
 
     CREATE FUNCTION public.user_session_security_generation_matches(
@@ -192,7 +208,6 @@ exports.up = (pgm) => {
       IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
         GRANT EXECUTE ON FUNCTION public.user_session_security_generation_matches(uuid, integer) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.lock_active_external_identity_lifecycle(uuid, text, text) TO infinyx_app;
-        GRANT EXECUTE ON FUNCTION public.lock_user_session_security(uuid, uuid) TO infinyx_app;
       END IF;
     END;
     $privileges$;
