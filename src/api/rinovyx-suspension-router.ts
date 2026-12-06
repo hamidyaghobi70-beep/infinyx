@@ -33,8 +33,8 @@ function validDate(value: unknown): value is string {
 
 /**
  * Manual, owner-authorized suspension commands. No scheduler or background
- * worker is started by this router. Disputed statements fail closed because
- * this release has no line-level dispute model.
+ * worker is started by this router. Only undisputed payable balances can
+ * trigger suspension; legacy whole-statement disputes fail closed.
  */
 export function createRinovyxSuspensionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -83,7 +83,8 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
                   amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
             WHERE tenant_id = $1
-              AND amount_due_minor_units > 0 AND state IN ('open','closed','overdue','disputed')
+              AND state IN ('open','closed','overdue','disputed')
+               AND (state = 'disputed' OR amount_due_minor_units > disputed_amount_minor_units)
             ORDER BY settlement_date ASC, currency_code ASC
             FOR UPDATE`, [tenantId]
         );
@@ -166,8 +167,8 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const unpaid = await tx.query<{ state: string; amount_due_minor_units: string }>(
           `SELECT state, amount_due_minor_units::text AS amount_due_minor_units
              FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1 AND amount_due_minor_units > 0
-              AND state IN ('closed','overdue','disputed')
+            WHERE tenant_id = $1 AND state IN ('closed','overdue','disputed')
+               AND (state = 'disputed' OR amount_due_minor_units > disputed_amount_minor_units)
             FOR UPDATE`, [tenantId]
         );
         if (unpaid.some(row => row.state === "disputed")) return { kind: "dispute_review_required" as const };
