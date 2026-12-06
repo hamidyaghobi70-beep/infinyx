@@ -46,7 +46,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 try {
   const role = process.env.RUNTIME_TEST_ROLE;
   if (!/^[a-z0-9_]+$/.test(role ?? "")) process.exit(0);
-  const result = await pool.query("SELECT format('DROP ROLE IF EXISTS %I', $1) AS statement", [role]);
+  const result = await pool.query("SELECT format('DROP ROLE IF EXISTS %I', $1::text) AS statement", [role]);
   await pool.query(result.rows[0].statement);
 } finally {
   await pool.end();
@@ -206,11 +206,26 @@ try {
   await admin.query(
     `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT`
   );
-  const grant = await admin.query(
-    "SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), $1::text) AS statement",
-    [role]
+  const grants = [
+    "GRANT CONNECT ON DATABASE %I TO %I",
+    "GRANT USAGE ON SCHEMA public TO %I",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.api_rate_limit_counters TO %I"
+  ];
+  const databaseGrant = await admin.query(
+    "SELECT format($1::text, current_database(), $2::text) AS statement",
+    [grants[0], role]
   );
-  await admin.query(grant.rows[0].statement);
+  await admin.query(databaseGrant.rows[0].statement);
+  const schemaGrant = await admin.query(
+    "SELECT format($1::text, $2::text) AS statement",
+    [grants[1], role]
+  );
+  await admin.query(schemaGrant.rows[0].statement);
+  const tableGrant = await admin.query(
+    "SELECT format($1::text, $2::text) AS statement",
+    [grants[2], role]
+  );
+  await admin.query(tableGrant.rows[0].statement);
   const appUrl = new URL(process.env.DATABASE_URL);
   appUrl.username = role;
   appUrl.password = password;
