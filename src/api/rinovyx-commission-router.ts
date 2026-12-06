@@ -140,6 +140,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                 gross_commission_minor_units::text AS gross_commission_minor_units,
                 adjustment_minor_units::text AS adjustment_minor_units,
                 amount_due_minor_units::text AS amount_due_minor_units,
+                disputed_amount_minor_units::text AS disputed_amount_minor_units,
+                (amount_due_minor_units - disputed_amount_minor_units)::text AS payable_amount_minor_units,
                 state, closed_at, settled_at
            FROM rinovyx_daily_settlement_statements
           WHERE tenant_id = $1
@@ -257,7 +259,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, 'commission_assessed', $3::uuid, $4, $5::bigint,
                    $6, jsonb_build_object('orderId', $3::text, 'rateBps', $7))`,
           [randomUUID(), tenantId, assessmentId, order.currency_code, commission.toString(),
-            `commission-assessed:${orderId}`, DEFAULT_RINOVYX_COMMISSION_RATE_BPS]
+            `commission-assessed:${orderId}`, commissionRateBps]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -469,10 +471,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         }
 
         const rows = await tx.query<{
-          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string;
+          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string; disputed_amount_minor_units: string;
         }>(
           `SELECT statement_id::text AS statement_id, state, currency_code,
-                  amount_due_minor_units::text AS amount_due_minor_units
+                  amount_due_minor_units::text AS amount_due_minor_units,
+                  disputed_amount_minor_units::text AS disputed_amount_minor_units
              FROM rinovyx_daily_settlement_statements
             WHERE tenant_id = $1 AND statement_id = $2::uuid
             FOR UPDATE`, [tenantId, statementId]
@@ -480,7 +483,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const statement = rows[0];
         if (!statement) return { kind: "not_found" as const };
         if (statement.state !== "closed" || statement.currency_code !== currencyCode ||
-            BigInt(statement.amount_due_minor_units) !== amount) {
+            (BigInt(statement.amount_due_minor_units) - BigInt(statement.disputed_amount_minor_units)) !== amount) {
           return { kind: "amount_or_statement_mismatch" as const };
         }
         const pending = await tx.query<{ payment_submission_id: string }>(
@@ -547,14 +550,15 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const rows = await tx.query<{
           payment_submission_id: string; statement_id: string; amount_minor_units: string;
           currency_code: string; payment_state: string; statement_state: string;
-          amount_due_minor_units: string;
+          amount_due_minor_units: string; disputed_amount_minor_units: string;
         }>(
           `SELECT p.payment_submission_id::text AS payment_submission_id,
                   p.statement_id::text AS statement_id,
                   p.amount_minor_units::text AS amount_minor_units,
                   p.currency_code, p.state AS payment_state,
                   s.state AS statement_state,
-                  s.amount_due_minor_units::text AS amount_due_minor_units
+                  s.amount_due_minor_units::text AS amount_due_minor_units,
+                  s.disputed_amount_minor_units::text AS disputed_amount_minor_units
              FROM rinovyx_settlement_payment_submissions p
              JOIN rinovyx_daily_settlement_statements s
                ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
@@ -567,7 +571,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           return { kind: "already_verified" as const, statementId: submission.statement_id };
         }
         if (submission.payment_state !== "submitted" || submission.statement_state !== "closed" ||
-            BigInt(submission.amount_minor_units) !== BigInt(submission.amount_due_minor_units)) {
+            BigInt(submission.amount_minor_units) !== (BigInt(submission.amount_due_minor_units) - BigInt(submission.disputed_amount_minor_units))) {
           return { kind: "not_verifiable" as const };
         }
         await tx.query(
