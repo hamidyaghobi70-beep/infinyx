@@ -368,10 +368,13 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     const currencyCode = body?.currencyCode;
     const paymentReference = body?.paymentReference;
     const evidenceNote = body?.evidenceNote;
+    const idempotencyKey = body?.idempotencyKey;
     if (!body || Object.keys(body).some(key =>
-      !["amountMinorUnits", "currencyCode", "paymentReference", "evidenceNote"].includes(key)
+      !["amountMinorUnits", "currencyCode", "paymentReference", "evidenceNote", "idempotencyKey"].includes(key)
     ) || typeof amountText !== "string" || !/^[1-9][0-9]{0,18}$/u.test(amountText) ||
       typeof currencyCode !== "string" || !/^[A-Z]{3}$/u.test(currencyCode) ||
+      typeof idempotencyKey !== "string" || idempotencyKey.trim() !== idempotencyKey ||
+      idempotencyKey.length < 1 || idempotencyKey.length > 200 || CONTROL.test(idempotencyKey) ||
       (paymentReference !== undefined && (typeof paymentReference !== "string" || paymentReference.length > 160 || CONTROL.test(paymentReference))) ||
       (evidenceNote !== undefined && (typeof evidenceNote !== "string" || evidenceNote.length > 1000 || CONTROL.test(evidenceNote)))) {
       response.status(400).json({ error: "invalid_payment_submission" }); return;
@@ -400,6 +403,31 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             BigInt(statement.amount_due_minor_units) !== amount) {
           return { kind: "amount_or_statement_mismatch" as const };
         }
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-payment-submission:${tenantId}:${idempotencyKey}`]
+        );
+        const prior = await tx.query<{
+          payment_submission_id: string; statement_id: string; amount_minor_units: string;
+          currency_code: string; payment_reference: string | null; evidence_note: string | null;
+          state: string; submitted_at: Date;
+        }>(
+          `SELECT payment_submission_id::text AS payment_submission_id,
+                  statement_id::text AS statement_id, amount_minor_units::text AS amount_minor_units,
+                  currency_code, payment_reference, evidence_note, state, submitted_at
+             FROM rinovyx_settlement_payment_submissions
+            WHERE tenant_id = $1 AND idempotency_key = $2
+            FOR UPDATE`, [tenantId, idempotencyKey]
+        );
+        if (prior[0]) {
+          const sameRequest = prior[0].statement_id === statementId &&
+            BigInt(prior[0].amount_minor_units) === amount && prior[0].currency_code === currencyCode &&
+            prior[0].payment_reference === (paymentReference ?? null) &&
+            prior[0].evidence_note === (evidenceNote ?? null);
+          return sameRequest
+            ? { kind: "existing" as const, submission: prior[0] }
+            : { kind: "idempotency_conflict" as const };
+        }
         const pending = await tx.query<{ payment_submission_id: string }>(
           `SELECT payment_submission_id::text AS payment_submission_id
              FROM rinovyx_settlement_payment_submissions
@@ -411,11 +439,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const inserted = await tx.query<{ payment_submission_id: string; state: string; submitted_at: Date }>(
           `INSERT INTO rinovyx_settlement_payment_submissions
              (payment_submission_id, tenant_id, statement_id, amount_minor_units,
-              currency_code, payment_reference, evidence_note, state)
-           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7, 'submitted')
+              currency_code, payment_reference, evidence_note, idempotency_key, state)
+           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7, $8, 'submitted')
            RETURNING payment_submission_id::text AS payment_submission_id, state, submitted_at`,
           [paymentSubmissionId, tenantId, statementId, amount.toString(), currencyCode,
-            paymentReference ?? null, evidenceNote ?? null]
+            paymentReference ?? null, evidenceNote ?? null, idempotencyKey]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -429,7 +457,10 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       if (result.kind === "not_found") { response.status(404).json({ error: "statement_not_found" }); return; }
       if (result.kind === "amount_or_statement_mismatch") { response.status(409).json({ error: "statement_amount_or_currency_mismatch" }); return; }
       if (result.kind === "pending_exists") { response.status(409).json({ error: "payment_submission_already_pending" }); return; }
-      response.status(201).json({ submission: result.submission, verificationRequired: true });
+      if (result.kind === "idempotency_conflict") { response.status(409).json({ error: "idempotency_key_reused_with_different_request" }); return; }
+      response.status(result.kind === "existing" ? 200 : 201).json({
+        submission: result.submission, verificationRequired: true, idempotent: result.kind === "existing"
+      });
     }).catch(error => fail(response, error));
   });
 
