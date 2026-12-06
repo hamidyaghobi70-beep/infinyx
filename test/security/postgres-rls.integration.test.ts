@@ -69,6 +69,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_assessments TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_disputes TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_adjustments TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT ON TABLE rinovyx_store_commission_rate_rules TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT ON TABLE rinovyx_daily_settlement_adjustment_allocations TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
@@ -1246,22 +1247,42 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
 
     const assessmentIds = [randomUUID(), randomUUID()];
-    for (const assessmentId of assessmentIds) {
+    const statementIds = [randomUUID(), randomUUID()];
+    const assessmentAmounts = ["300", "200"];
+    const settlementDates = ["2026-12-01", "2026-12-02"];
+    for (let index = 0; index < assessmentIds.length; index += 1) {
+      const assessmentId = assessmentIds[index]!;
       const orderId = randomUUID();
+      const amount = assessmentAmounts[index]!;
+      const settlementDate = settlementDates[index]!;
       await adminPool.query(
         `INSERT INTO orders
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
-         VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
-        [orderId, tenantA, campaignId]
+         VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, $3::bigint, $3::bigint, now(), now(), $4::uuid)`,
+        [orderId, tenantA, String(Number(amount) * 2), campaignId]
       );
       await adminPool.query(
         `INSERT INTO rinovyx_commission_assessments
            (assessment_id, tenant_id, order_id, campaign_id, currency_code,
             currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
             commission_minor_units, settlement_date, state)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 0, 500, 0, '2026-12-01', 'payable')`,
-        [assessmentId, tenantA, orderId, campaignId]
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, $5::bigint, 500, $6::bigint, $7::date, 'payable')`,
+        [assessmentId, tenantA, orderId, campaignId, String(Number(amount) * 2), amount, settlementDate]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_daily_settlement_statements
+           (statement_id, tenant_id, settlement_date, currency_code,
+            currency_minor_unit_exponent, gross_commission_minor_units,
+            amount_due_minor_units, state, closed_at)
+         VALUES ($1::uuid, $2, $3::date, 'USD', 2, 1000, 1000, 'closed', now())`,
+        [statementIds[index], tenantA, settlementDate]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_daily_settlement_items
+           (tenant_id, statement_id, assessment_id, amount_minor_units)
+         VALUES ($1, $2::uuid, $3::uuid, $4::bigint)`,
+        [tenantA, statementIds[index], assessmentId, amount]
       );
     }
 
@@ -1307,6 +1328,23 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(approved.status).toBe(200);
     expect(approved.body).toMatchObject({ state: "approved", financialAdjustmentPosted: false });
 
+    const approvedStatement = await adminPool.query<{
+      amount_due_minor_units: string; disputed_amount_minor_units: string;
+      payable_amount_minor_units: string;
+    }>(
+      `SELECT amount_due_minor_units::text AS amount_due_minor_units,
+              disputed_amount_minor_units::text AS disputed_amount_minor_units,
+              (amount_due_minor_units - disputed_amount_minor_units)::text AS payable_amount_minor_units
+         FROM rinovyx_daily_settlement_statements
+        WHERE tenant_id = $1 AND statement_id = $2::uuid`,
+      [tenantA, statementIds[0]]
+    );
+    expect(approvedStatement.rows[0]).toEqual({
+      amount_due_minor_units: "1000",
+      disputed_amount_minor_units: "300",
+      payable_amount_minor_units: "700"
+    });
+
     currentPrincipal = submitter;
     const rejectedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[1]}/disputes`)
@@ -1321,6 +1359,23 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .send({ decision: "reject", reason: "The submitted evidence does not support a commission correction." });
     expect(rejected.status).toBe(200);
     expect(rejected.body.state).toBe("rejected");
+
+    const rejectedStatement = await adminPool.query<{
+      amount_due_minor_units: string; disputed_amount_minor_units: string;
+      payable_amount_minor_units: string;
+    }>(
+      `SELECT amount_due_minor_units::text AS amount_due_minor_units,
+              disputed_amount_minor_units::text AS disputed_amount_minor_units,
+              (amount_due_minor_units - disputed_amount_minor_units)::text AS payable_amount_minor_units
+         FROM rinovyx_daily_settlement_statements
+        WHERE tenant_id = $1 AND statement_id = $2::uuid`,
+      [tenantA, statementIds[1]]
+    );
+    expect(rejectedStatement.rows[0]).toEqual({
+      amount_due_minor_units: "1000",
+      disputed_amount_minor_units: "0",
+      payable_amount_minor_units: "1000"
+    });
 
     const states = await adminPool.query(
       `SELECT assessment_id::text AS assessment_id, state
@@ -1339,6 +1394,76 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA, assessmentIds]
     );
     expect(financialEntries.rows[0]!.count).toBe(0);
+  });
+
+
+  it("applies a versioned store commission rate to an assessment and its ledger metadata", async () => {
+    const campaignId = randomUUID();
+    const orderId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO marketing_campaigns
+         (campaign_id, tenant_id, name, objective, channel, status, source_code)
+       VALUES ($1::uuid, $2, 'Rate integration fixture', 'Versioned rate test', 'other', 'draft', $3)`,
+      [campaignId, tenantA, "RATE" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
+    );
+    await adminPool.query(
+      `INSERT INTO orders
+         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
+       VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 10000, 10000, now(), now(), $3::uuid)`,
+      [orderId, tenantA, campaignId]
+    );
+
+    const owner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-rate-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = owner;
+      next();
+    });
+    app.use(express.json());
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const configured = await request(app)
+      .post("/api/commission/rates")
+      .query({ tenantId: tenantA })
+      .send({ rateBps: 750, reason: "Founder-approved store rate test" });
+    expect(configured.status).toBe(201);
+    expect(configured.body.rule).toMatchObject({ rate_bps: 750, version: 1 });
+
+    const assessed = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: tenantA })
+      .send({ salePaymentConfirmed: true });
+    expect(assessed.status).toBe(201);
+    expect(assessed.body.assessment).toMatchObject({
+      rate_bps: 750,
+      eligible_net_minor_units: "10000",
+      commission_minor_units: "750"
+    });
+
+    const persisted = await adminPool.query<{
+      rate_bps: number; commission_minor_units: string; ledger_rate_bps: string;
+    }>(
+      `SELECT a.rate_bps, a.commission_minor_units::text AS commission_minor_units,
+              l.metadata->>'rateBps' AS ledger_rate_bps
+         FROM rinovyx_commission_assessments a
+         JOIN rinovyx_financial_ledger l
+           ON l.tenant_id = a.tenant_id
+          AND l.reference_id = a.assessment_id
+          AND l.entry_type = 'commission_assessed'
+        WHERE a.tenant_id = $1 AND a.order_id = $2::uuid`,
+      [tenantA, orderId]
+    );
+    expect(persisted.rows).toEqual([{
+      rate_bps: 750,
+      commission_minor_units: "750",
+      ledger_rate_bps: "750"
+    }]);
   });
 
 
