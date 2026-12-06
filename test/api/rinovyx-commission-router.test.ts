@@ -94,6 +94,16 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_payment_submission" });
   });
 
+  it("requires a stable idempotency key for payment submissions", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/commission/statements/00000000-0000-4000-8000-000000000010/payment-submissions")
+      .query({ tenantId: "tenant-a" })
+      .send({ amountMinorUnits: "100", currencyCode: "IRR" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_payment_submission" });
+  });
+
   it("rejects malformed payment submission identifiers before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
