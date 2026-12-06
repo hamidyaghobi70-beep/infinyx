@@ -8,8 +8,9 @@ This directory is the organized documentation area for RINOVYX.
 - `UNDER_REVIEW`: technical or integrated review is pending.
 - `SUPERSEDED`: retained for history and replaced by a later identified version.
 - `IMPORTED — STATUS UNVERIFIED`: copied from a verified repository snapshot; import does not imply technical approval or Founder approval.
+- `READ-ONLY AUDIT`: records findings from repository evidence; it does not implement remediation.
 
-No document in this hub becomes approved merely by being copied here. Preserve source history and version lineage. Do not delete legacy documents.
+No document becomes approved merely by being copied here. Preserve source history and version lineage. Do not delete legacy documents.
 
 ## Categories
 - [00 — Governance](00-governance/README.md)
@@ -24,8 +25,8 @@ No document in this hub becomes approved merely by being copied here. Preserve s
 - [09 — Roadmap](09-roadmap/README.md)
 - [99 — Archive](99-archive/README.md)
 
-## Import provenance
-The initial set of 20 RINOVYX-named documents was copied without content changes from repository commit `a822257c4fd3bc3f119e199c0e299d393fc8fa1c` (the merged PR #155 snapshot). Their approval state remains unverified until individually reconciled against the authoritative Founder decisions and current technical state.
+## Import and registration provenance
+The initial set of 20 RINOVYX-named documents was copied without content changes from repository commit `a822257c4fd3bc3f119e199c0e299d393fc8fa1c` (merged PR #155 snapshot). Eight additional source/audit/design records were added from separately identified branches or current read-only reviews. See [DOCUMENT-REGISTER.md](DOCUMENT-REGISTER.md) for exact paths, status and source provenance.
 
 ## Governance boundary
-This branch is documentation-only. It does not authorize code changes, merge to `main`, provisioning, migrations, deployment, release, real customer data, Provider/Agent activation, or real financial operations.
+This branch is documentation-only and remains separate from `main`. It does not authorize code changes, PR #143 merge, provisioning, migrations, deployment, release, real customer data, Provider/Agent activation or real financial operations.
