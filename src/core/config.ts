@@ -1,8 +1,9 @@
-import { isAbsolute } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { z } from "zod";
 
 const environmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging"]).default("local"),
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -22,8 +23,8 @@ const environmentSchema = z.object({
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   RATE_LIMIT_HASH_KEY_BASE64: z.string().optional()
 }).superRefine((config, context) => {
-  // The production runtime remains loopback-only. Authenticated runtime wiring
-  // is deliberately restricted to isolated development/test environments.
+  // Production remains loopback-only. Private Staging has its own explicit
+  // deployment mode and does not weaken any Production validation.
   if (config.NODE_ENV === "production" &&
       !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
@@ -31,6 +32,47 @@ const environmentSchema = z.object({
       path: ["HOST"],
       message: "Production Core/API must bind to loopback until authenticated route integration is approved."
     });
+  }
+
+  if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging") {
+    if (config.NODE_ENV !== "development") {
+      context.addIssue({
+        code: "custom",
+        path: ["NODE_ENV"],
+        message: "Private Staging requires NODE_ENV=development; Production settings remain isolated."
+      });
+    }
+    if (config.HOST !== "0.0.0.0") {
+      context.addIssue({
+        code: "custom",
+        path: ["HOST"],
+        message: "Private Staging must bind to 0.0.0.0 for the platform ingress."
+      });
+    }
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
+        message: "Private Staging requires the authenticated RINOVYX API."
+      });
+    }
+    const auditRelativePath = relative("/data", resolve(config.AUDIT_DB_PATH));
+    if (!auditRelativePath || auditRelativePath === "." ||
+        auditRelativePath.startsWith("..") || isAbsolute(auditRelativePath)) {
+      context.addIssue({
+        code: "custom",
+        path: ["AUDIT_DB_PATH"],
+        message: "Private Staging Audit database must be stored under the persistent /data mount."
+      });
+    }
+    if (config.DATABASE_SSL === "disable" || !config.DATABASE_SSL_CA ||
+        !config.DATABASE_SSL_SERVERNAME) {
+      context.addIssue({
+        code: "custom",
+        path: ["DATABASE_SSL"],
+        message: "Private Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
+      });
+    }
   }
 
   if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) return;
@@ -42,11 +84,12 @@ const environmentSchema = z.object({
       message: "Authenticated RINOVYX runtime activation is restricted to private development/test environments."
     });
   }
-  if (!["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
+  if (config.RINOVYX_DEPLOYMENT_ENV !== "private-staging" &&
+      !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
       code: "custom",
       path: ["HOST"],
-      message: "Private authenticated runtime must bind to loopback."
+      message: "Private authenticated runtime must bind to loopback unless explicit Private Staging mode is selected."
     });
   }
 
