@@ -1141,6 +1141,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(start.status).toBe(200);
     expect(start.body.suspended).toBe(true);
     expect(start.body.idempotent).toBe(false);
+    const suspensionTiming = await adminPool.query<{ suspended_at: Date; minimum_until: Date }>(
+      `SELECT suspended_at, minimum_until
+         FROM rinovyx_merchant_service_suspensions
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantA, start.body.suspensionId]
+    );
+    expect(suspensionTiming.rows).toHaveLength(1);
+    expect(suspensionTiming.rows[0]!.minimum_until.getTime() -
+      suspensionTiming.rows[0]!.suspended_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
 
     const repeatedStart = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-01" });
@@ -1190,6 +1199,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(repeatedPayment.body.idempotent).toBe(true);
     expect(repeatedPayment.body.verificationRequired).toBe(false);
 
+    const earlyReactivation = await request(app).post("/api/commission/suspensions/reactivate")
+      .query({ tenantId: tenantA }).send({});
+    expect(earlyReactivation.status).toBe(409);
+    expect(earlyReactivation.body).toMatchObject({
+      error: "reactivation_conditions_not_met",
+      allStatementsPaid: true
+    });
+    // Simulate the passage of the required 24 hours without sleeping in CI.
+    await adminPool.query(
+      `UPDATE rinovyx_merchant_service_suspensions
+          SET minimum_until = now() - interval '1 second'
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantA, start.body.suspensionId]
+    );
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
     expect(reactivated.status).toBe(200);
