@@ -1164,7 +1164,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const payment = await request(app).post(`/api/commission/statements/${statementId}/payment-submissions`)
       .query({ tenantId: tenantA })
-      .send({ amountMinorUnits: "500", currencyCode: "USD", paymentReference: "bank-transfer-test" });
+      .send({ amountMinorUnits: "500", currencyCode: "USD", paymentReference: "bank-transfer-test", idempotencyKey: "test-suspension-payment-500" });
     expect(payment.status).toBe(201);
     expect(payment.body.verificationRequired).toBe(true);
     const paymentSubmissionId = payment.body.submission.payment_submission_id as string;
