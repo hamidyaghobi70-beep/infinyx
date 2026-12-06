@@ -366,6 +366,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       expect(sessions.rows.every(row => row.revoked_at !== null)).toBe(true);
       await expect(store.findActive(firstSession.sessionId)).resolves.toBeNull();
       await expect(store.findActive(secondSession.sessionId)).resolves.toBeNull();
+      await expect(store.touch(firstSession.sessionId, new Date(Date.now() + 60_000))).resolves.toBe(false);
+      await expect(store.touch(secondSession.sessionId, new Date(Date.now() + 60_000))).resolves.toBe(false);
     } finally {
       // Identity lifecycle and identity rows are immutable/restricted by
       // design; this suite runs against a disposable CI PostgreSQL database.
