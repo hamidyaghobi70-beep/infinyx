@@ -7,12 +7,12 @@
 
 ## Implemented boundary
 
-- Manual owner-authorized start command accepts a Tehran settlement date and refuses to act before that date's next Tehran midnight.
-- The suspension start instant is the actual calendar cutoff, not the time an operator runs the command. The minimum end is exactly 24 elapsed hours after that cutoff.
+- Manual owner-authorized start command accepts no caller-supplied settlement date. It derives eligibility from persisted unpaid statements and anchors the cutoff to the latest overdue statement.
+- A request cannot accelerate suspension by supplying an older date. The minimum end is exactly 24 elapsed hours after the latest unpaid statement's Tehran cutoff.
 - A partial unique index permits at most one active suspension per tenant.
 - Repeated start commands are idempotent and return the existing active suspension.
 - Reactivation requires the minimum instant to have elapsed and every non-settled positive-balance statement to be cleared by the existing verified-payment workflow.
-- Disputed statements fail closed. This schema revision has only statement-level dispute state; it has no line-level dispute records or dispute-resolution workflow. The runtime therefore refuses suspension/reactivation when a positive-balance statement is marked disputed rather than guessing the undisputed amount.
+- Disputed balances fail closed for suspension/reactivation until the dispute workflow establishes the payable undisputed amount.
 - Privileged start/reactivation operations write security audit events.
 - Marketing campaign creation, campaign activation and local draft generation are blocked while a merchant has an active suspension. Read-only dashboard, statement, support and payment-submission paths are not blocked by this guard. Campaign pausing and non-activation edits remain available.
 
@@ -20,14 +20,13 @@
 
 - No scheduler, worker, reminder delivery or automatic cutoff execution.
 - No automatic suspension of all marketing channels or external social-platform execution; the current marketing runtime is local campaign workspace/template functionality only.
-- No line-level disputes, partial undisputed-balance calculation, refund/chargeback adjustments or dispute-resolution UI.
-- No automated payment verification. A bank transfer must still be independently verified by an authorized owner.
+- No automated bank/payment verification. A bank-transfer claim must be verified by a different authorized user from the submitter. The dedicated `commission.payment.verify` permission is granted to tenant owners and administrators; legacy submissions without a recorded submitter fail closed.
 - No production financial execution, provider integration, deployment or release.
 
 ## Required before a real pilot
 
 1. Add line-level dispute/adjustment records and a documented dispute resolution process.
-2. Add PostgreSQL integration tests for start/reactivation races, tenant RLS, idempotency and audit atomicity.
+2. Keep PostgreSQL integration coverage green for latest-unpaid cutoff selection, tenant RLS, payment separation, idempotency and audit atomicity.
 3. Add an operational scheduler only after manual command behavior and monitoring are accepted.
 4. Review suspension notices, grace periods and merchant contract language with legal/accounting reviewers.
 
