@@ -39,7 +39,7 @@ The following 20 RINOVYX-named documents were copied without content edits. Thei
 - `06-security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md`
 
 ## Pending registration / reconciliation
-- `RINOVYX-OPS-PRIVATE-STAGING-001` version 0.5: Founder approval was provided in the conversation, but the exact complete approved text was not present in the retrievable repository snapshot or available document content during this registration pass. It is **not** recreated from memory and has **not** been registered. Register only from the exact approved artifact.
+- `04-operations/RINOVYX-OPS-PRIVATE-STAGING-001-R0.5.md`: registered in this branch after Founder approval of the revised document. Status: **FOUNDER-APPROVED DOCUMENT — IMPLEMENTATION NOT AUTHORIZED**. Technical readiness gates remain open; no hosting, provisioning, migration, deployment, release, Provider or Agent activation is authorized.
 - Additional RINOVYX records on other branches may exist beyond this source snapshot. This register is complete for the RINOVYX-named documents discovered in the verified PR #155 merge snapshot, not a claim that every historical branch has been exhaustively reconciled.
 
 ## Next governance actions
