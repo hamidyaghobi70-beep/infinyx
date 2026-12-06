@@ -207,7 +207,7 @@ try {
     `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT`
   );
   const grant = await admin.query(
-    "SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), $1) AS statement",
+    "SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), $1::text) AS statement",
     [role]
   );
   await admin.query(grant.rows[0].statement);
