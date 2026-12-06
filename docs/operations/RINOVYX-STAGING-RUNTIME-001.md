@@ -1,0 +1,75 @@
+# RINOVYX Private Staging Runtime — R0.1
+
+- ID: RINOVYX-STAGING-RUNTIME-001
+- Status: IMPLEMENTATION CANDIDATE — PRIVATE STAGING NOT PROVISIONED
+- Approval boundary: code and test changes only
+- Runtime environment: `RINOVYX_DEPLOYMENT_ENV=private-staging`
+- Node environment: `NODE_ENV=development`
+
+## 1. Purpose
+
+Provide an isolated, non-production runtime for acceptance testing with synthetic data. This configuration does not authorize public launch, production traffic, customer-data onboarding, financial execution, provider activation, or agent activation.
+
+## 2. Runtime safeguards
+
+Private Staging is an explicit deployment mode. It does not change the Production loopback restriction and does not make authenticated API activation available in Production.
+
+Required settings:
+
+- `RINOVYX_DEPLOYMENT_ENV=private-staging`
+- `NODE_ENV=development`
+- `HOST=0.0.0.0` (accepted only in the explicit Private Staging mode)
+- `RINOVYX_AUTHENTICATED_API_ENABLED=true`
+- `AUDIT_DB_PATH=/data/audit.sqlite` (inside the persistent volume)
+- `DATABASE_SSL=require`
+- `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME` for verified PostgreSQL TLS
+- Independent staging-only PostgreSQL database, OIDC client, OIDC issuer/realm, redirect URI, API audience, and three independent 32-byte encryption/hash keys.
+
+The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder.
+
+## 3. Railway staging configuration
+
+The repository includes a Railway build/start/health-check configuration. Before any deployment, an operator must separately:
+
+1. Create a dedicated Railway service and private staging project/environment.
+2. Attach a persistent volume mounted at `/data`.
+3. Set `AUDIT_DB_PATH=/data/audit.sqlite`.
+4. Set exactly one application replica. SQLite Audit persistence is a single-process, single-writer store and is not suitable for multiple replicas or ephemeral storage.
+5. Configure all required variables in the Railway secret/environment settings. Never commit secrets.
+6. Use a dedicated PostgreSQL database and a dedicated OIDC client/realm. They must not reuse production credentials, database, issuer client, encryption keys, or customer data.
+7. Configure the OIDC redirect URI to exactly match `PUBLIC_ORIGIN` plus `/auth/callback`.
+8. Confirm the PostgreSQL CA and DNS server name match the database provider's TLS certificate.
+
+No Railway service, volume, secret, database, DNS, domain, or deployment is created by this code change.
+
+## 4. Database migrations
+
+The runtime does not automatically run migrations. An operator must review the target database identity and backup state, then run `npm run db:migrate:up` as a separate, manually authorized staging operation. Do not point this command at Production.
+
+## 5. Acceptance tests
+
+- STG-01: incomplete staging configuration fails before listener startup.
+- STG-02: public bind is accepted only with explicit Private Staging mode and authenticated API enabled.
+- STG-03: Production remains loopback-only and authenticated API remains blocked.
+- STG-04: Audit SQLite path is constrained to the persistent `/data` mount.
+- STG-05: PostgreSQL TLS requires a CA and explicit DNS server identity.
+- STG-06: OIDC issuer, public origin, and callback remain HTTPS and same-origin.
+- STG-07: session, transaction, and rate-limit keys remain distinct 32-byte values.
+- STG-08: PostgreSQL connectivity is checked before HTTP traffic is accepted.
+- STG-09: migrations remain a separate manual operation.
+- STG-10: shutdown drains HTTP before Core-owned PostgreSQL/SQLite resources close.
+
+## 6. Explicit non-goals
+
+No production configuration change, no automatic migration, no external payment operation, no provider activation, no real customer data, no marketing message dispatch, no agent activation, no deployment, and no release.
+
+## 7. Provisioning checklist (not yet executed)
+
+- [ ] Create isolated Railway staging service/environment.
+- [ ] Attach persistent volume at `/data`.
+- [ ] Configure independent staging PostgreSQL and TLS trust material.
+- [ ] Configure independent OIDC staging realm/client and callback.
+- [ ] Generate and store independent secrets in the platform secret manager.
+- [ ] Confirm one replica and no production resource references.
+- [ ] Review backup/restore and incident response procedures.
+- [ ] Obtain separate Founder authorization before provisioning/deployment.
