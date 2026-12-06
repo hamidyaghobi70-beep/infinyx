@@ -362,7 +362,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         "SELECT session_id_hash, revoked_at FROM web_sessions WHERE user_id = $1::uuid",
         [userId]
       );
-      expect(sessions).toHaveLength(2);
+      expect(sessions.rows).toHaveLength(2);
       expect(sessions.rows.every(row => row.revoked_at !== null)).toBe(true);
       await expect(store.findActive(firstSession.sessionId)).resolves.toBeNull();
       await expect(store.findActive(secondSession.sessionId)).resolves.toBeNull();
