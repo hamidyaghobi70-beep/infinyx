@@ -251,9 +251,10 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     if (!tenantId) return;
     const campaignId = request.params.campaignId;
     if (typeof campaignId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(campaignId)) {
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/iu.test(campaignId)) {
       response.status(400).json({ error: "invalid_campaign_id" }); return;
     }
+    const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.manage", audit: { sink: auditSink, correlationId },
