@@ -389,23 +389,40 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
 
         await blocker.query("COMMIT");
         blockerOpen = false;
-        const transitionErrors = await Promise.all([firstTransitionPending, secondTransitionPending]);
-        expect(transitionErrors).toEqual([null, null]);
-        await firstTransition.query("COMMIT");
-        firstTransactionOpen = false;
-        await secondTransition.query("COMMIT");
-        secondTransactionOpen = false;
+        const firstOutcome = firstTransitionPending.then(error => ({ which: "first" as const, error }));
+        const secondOutcome = secondTransitionPending.then(error => ({ which: "second" as const, error }));
+        const firstCompleted = await Promise.race([firstOutcome, secondOutcome]);
+        expect(firstCompleted.error).toBeNull();
+
+        // The first UPDATE retains the shared user-row lock until its
+        // transaction commits. Commit whichever transition completes first
+        // before waiting for the other transition to finish.
+        if (firstCompleted.which === "first") {
+          await firstTransition.query("COMMIT");
+          firstTransactionOpen = false;
+          const secondCompleted = await secondOutcome;
+          expect(secondCompleted.error).toBeNull();
+          await secondTransition.query("COMMIT");
+          secondTransactionOpen = false;
+        } else {
+          await secondTransition.query("COMMIT");
+          secondTransactionOpen = false;
+          const firstCompletedNext = await firstOutcome;
+          expect(firstCompletedNext.error).toBeNull();
+          await firstTransition.query("COMMIT");
+          firstTransactionOpen = false;
+        }
       } finally {
         if (blockerOpen) {
           try { await blocker.query("ROLLBACK"); } catch { /* preserve test result */ }
         }
-        await Promise.allSettled([firstTransitionPending, secondTransitionPending].filter(Boolean) as Promise<unknown>[]);
         if (firstTransactionOpen) {
           try { await firstTransition.query("ROLLBACK"); } catch { /* preserve test result */ }
         }
         if (secondTransactionOpen) {
           try { await secondTransition.query("ROLLBACK"); } catch { /* preserve test result */ }
         }
+        await Promise.allSettled([firstTransitionPending, secondTransitionPending].filter(Boolean) as Promise<unknown>[]);
         blocker.release();
         firstTransition.release();
         secondTransition.release();
