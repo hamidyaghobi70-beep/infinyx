@@ -29,7 +29,7 @@ function privateRuntimeEnvironment() {
 function privateStagingEnvironment() {
   return {
     ...privateRuntimeEnvironment(),
-    NODE_ENV: "development",
+    NODE_ENV: "staging",
     RINOVYX_DEPLOYMENT_ENV: "private-staging",
     HOST: "0.0.0.0",
     AUDIT_DB_PATH: "/data/audit.sqlite",
@@ -83,7 +83,7 @@ describe("Private Alpha runtime configuration", () => {
 
   it("accepts only the explicit, fully configured private staging deployment mode", () => {
     expect(loadConfig(privateStagingEnvironment())).toMatchObject({
-      NODE_ENV: "development",
+      NODE_ENV: "staging",
       RINOVYX_DEPLOYMENT_ENV: "private-staging",
       RINOVYX_AUTHENTICATED_API_ENABLED: true,
       HOST: "0.0.0.0",
@@ -99,7 +99,7 @@ describe("Private Alpha runtime configuration", () => {
   });
 
   it("rejects staging outside NODE_ENV=development", () => {
-    for (const nodeEnvironment of ["test", "production"]) {
+    for (const nodeEnvironment of ["development", "test", "production"]) {
       expect(() => loadConfig({
         ...privateStagingEnvironment(),
         NODE_ENV: nodeEnvironment
