@@ -103,11 +103,11 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const suspensionId = randomUUID();
         const inserted = await tx.query<{ suspension_id: string }>(
           `INSERT INTO rinovyx_merchant_service_suspensions
-             (suspension_id, tenant_id, statement_id, suspended_at, minimum_until)
-           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz)
+             (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
+           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz, $6::timestamptz)
            ON CONFLICT (tenant_id) WHERE lifted_at IS NULL DO NOTHING
            RETURNING suspension_id::text AS suspension_id`,
-          [suspensionId, tenantId, overdue[0]!.statement_id, suspendedAt.toISOString(), effectiveMinimumUntil.toISOString()]
+          [suspensionId, tenantId, overdue[0]!.statement_id, suspendedAt.toISOString(), cutoff.toISOString(), effectiveMinimumUntil.toISOString()]
         );
         if (!inserted[0]) {
           const current = await tx.query<{ suspension_id: string }>(
