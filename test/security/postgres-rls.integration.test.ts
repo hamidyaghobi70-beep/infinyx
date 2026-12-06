@@ -1394,6 +1394,21 @@ const fixtureClient = await adminPool.connect();
     expect(rejectedSubmission.status).toBe(201);
     const rejectedId = rejectedSubmission.body.disputeId as string;
     currentPrincipal = owner;
+    const partialPayment = await request(app)
+      .post(`/api/commission/statements/${statementIds[1]}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({
+        amountMinorUnits: "800",
+        currencyCode: "USD",
+        paymentReference: "undisputed-balance",
+        idempotencyKey: "dispute-undisputed-payment-800"
+      });
+    expect(partialPayment.status).toBe(201);
+    const partialVerification = await request(app)
+      .post(`/api/commission/payment-submissions/${partialPayment.body.submission.payment_submission_id}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(partialVerification.status).toBe(200);
+
     const rejected = await request(app)
       .post(`/api/commission/disputes/${rejectedId}/review`)
       .query({ tenantId: tenantA })
@@ -1407,7 +1422,14 @@ const fixtureClient = await adminPool.connect();
     }>(
       `SELECT amount_due_minor_units::text AS amount_due_minor_units,
               disputed_amount_minor_units::text AS disputed_amount_minor_units,
-              (amount_due_minor_units - disputed_amount_minor_units)::text AS payable_amount_minor_units
+              (amount_due_minor_units - disputed_amount_minor_units - COALESCE((
+                SELECT SUM(p.amount_minor_units)
+                  FROM rinovyx_settlement_payment_submissions p
+                 WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                   AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                   AND p.state = 'verified'
+              ), 0))::text AS payable_amount_minor_units,
+              state
          FROM rinovyx_daily_settlement_statements
         WHERE tenant_id = $1 AND statement_id = $2::uuid`,
       [tenantA, statementIds[1]]
@@ -1415,7 +1437,41 @@ const fixtureClient = await adminPool.connect();
     expect(rejectedStatement.rows[0]).toEqual({
       amount_due_minor_units: "1000",
       disputed_amount_minor_units: "0",
-      payable_amount_minor_units: "1000"
+      payable_amount_minor_units: "200",
+      state: "closed"
+    });
+
+    const remainderPayment = await request(app)
+      .post(`/api/commission/statements/${statementIds[1]}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({
+        amountMinorUnits: "200",
+        currencyCode: "USD",
+        paymentReference: "released-dispute-balance",
+        idempotencyKey: "dispute-released-payment-200"
+      });
+    expect(remainderPayment.status).toBe(201);
+    const remainderVerification = await request(app)
+      .post(`/api/commission/payment-submissions/${remainderPayment.body.submission.payment_submission_id}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(remainderVerification.status).toBe(200);
+    const finalStatement = await adminPool.query(
+      `SELECT state, disputed_amount_minor_units::text AS disputed_amount_minor_units,
+              (amount_due_minor_units - disputed_amount_minor_units - COALESCE((
+                SELECT SUM(p.amount_minor_units)
+                  FROM rinovyx_settlement_payment_submissions p
+                 WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                   AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                   AND p.state = 'verified'
+              ), 0))::text AS payable_amount_minor_units
+         FROM rinovyx_daily_settlement_statements
+        WHERE tenant_id = $1 AND statement_id = $2::uuid`,
+      [tenantA, statementIds[1]]
+    );
+    expect(finalStatement.rows[0]).toEqual({
+      state: "settled",
+      disputed_amount_minor_units: "0",
+      payable_amount_minor_units: "0"
     });
 
     const states = await adminPool.query(
