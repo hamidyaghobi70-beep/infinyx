@@ -78,6 +78,54 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
+  router.post("/commission/rates", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const body = bodyObject(request);
+    const rateBps = body?.rateBps;
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (!body || Object.keys(body).some(key => key !== "rateBps" && key !== "reason") ||
+        !Number.isSafeInteger(rateBps) || (rateBps as number) < 0 || (rateBps as number) > 10000 ||
+        reason.length < 5 || reason.length > 500 || CONTROL.test(reason)) {
+      response.status(400).json({ error: "invalid_commission_rate_rule" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "commission.manage", audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          ["rinovyx-commission-rate:" + tenantId]
+        );
+        const versions = await tx.query<{ next_version: number }>(
+          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+             FROM rinovyx_store_commission_rate_rules
+            WHERE tenant_id = $1`, [tenantId]
+        );
+        const version = versions[0]?.next_version;
+        if (!version || !Number.isSafeInteger(version)) throw new Error("Unable to allocate commission rate version.");
+        const rateRuleId = randomUUID();
+        const inserted = await tx.query<{ version: number; rate_bps: number; effective_at: Date | string }>(
+          `INSERT INTO rinovyx_store_commission_rate_rules
+             (rate_rule_id, tenant_id, version, rate_bps, created_by_user_id, reason)
+           VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6)
+           RETURNING version, rate_bps, effective_at`,
+          [rateRuleId, tenantId, version, rateBps, principal.userId, reason]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.commission_rate_rule", resourceId: rateRuleId
+        }, tx);
+        return inserted[0];
+      }
+    }).then(rule => response.status(201).json({ rule }))
+      .catch(error => fail(response, error));
+  });
+
   router.get("/commission/statements", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
