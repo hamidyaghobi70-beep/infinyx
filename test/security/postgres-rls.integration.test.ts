@@ -1140,7 +1140,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
     const start = await request(app).post("/api/commission/suspensions/start")
-      .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-01" });
+      .query({ tenantId: tenantA }).send({});
     expect(start.status).toBe(200);
     expect(start.body.suspended).toBe(true);
     expect(start.body.idempotent).toBe(false);
@@ -1159,7 +1159,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .toBeGreaterThan(suspensionTiming.rows[0]!.minimum_until.getTime());
 
     const repeatedStart = await request(app).post("/api/commission/suspensions/start")
-      .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-01" });
+      .query({ tenantId: tenantA }).send({});
     expect(repeatedStart.status).toBe(200);
     expect(repeatedStart.body.idempotent).toBe(true);
     expect(repeatedStart.body.suspensionId).toBe(start.body.suspensionId);
@@ -1187,7 +1187,28 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(payment.body.verificationRequired).toBe(true);
     const paymentSubmissionId = payment.body.submission.payment_submission_id as string;
 
-    const verified = await request(app)
+    const verifierId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'admin')`,
+      [tenantA, verifierId]
+    );
+    const verifierPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-suspension-payment-verifier",
+      userId: verifierId
+    });
+    const verifierApp = express();
+    verifierApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = verifierPrincipal;
+      next();
+    });
+    verifierApp.use(express.json());
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const verified = await request(verifierApp)
       .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(verified.status).toBe(200);
@@ -1340,6 +1361,19 @@ const fixtureClient = await adminPool.connect();
       subject: "rinovyx-dispute-reviewer",
       userId: adminUserId
     });
+    const verifierId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'admin')`,
+      [tenantA, verifierId]
+    );
+    const verifier = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-dispute-payment-verifier",
+      userId: verifierId
+    });
     const app = express();
     let currentPrincipal = submitter;
     app.use((_request, response, next) => {
@@ -1405,10 +1439,12 @@ const fixtureClient = await adminPool.connect();
         idempotencyKey: "dispute-undisputed-payment-800"
       });
     expect(partialPayment.status).toBe(201);
+    currentPrincipal = verifier;
     const partialVerification = await request(app)
       .post(`/api/commission/payment-submissions/${partialPayment.body.submission.payment_submission_id}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(partialVerification.status).toBe(200);
+    currentPrincipal = owner;
 
     const rejected = await request(app)
       .post(`/api/commission/disputes/${rejectedId}/review`)
@@ -1452,10 +1488,12 @@ const fixtureClient = await adminPool.connect();
         idempotencyKey: "dispute-released-payment-200"
       });
     expect(remainderPayment.status).toBe(201);
+    currentPrincipal = verifier;
     const remainderVerification = await request(app)
       .post(`/api/commission/payment-submissions/${remainderPayment.body.submission.payment_submission_id}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(remainderVerification.status).toBe(200);
+    currentPrincipal = owner;
     const finalStatement = await adminPool.query(
       `SELECT state, disputed_amount_minor_units::text AS disputed_amount_minor_units,
               (amount_due_minor_units - disputed_amount_minor_units - COALESCE((
@@ -1527,7 +1565,7 @@ const fixtureClient = await adminPool.connect();
     const response = await request(app)
       .post("/api/commission/suspensions/start")
       .query({ tenantId: tenantB })
-      .send({ settlementDate: "2026-11-30" });
+      .send({});
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: "no_undisputed_overdue_balance" });
 
@@ -2379,81 +2417,6 @@ const fixtureClient = await adminPool.connect();
     ]));
   });
 
-
-  it("anchors the 24-hour suspension to the latest unpaid statement, not a caller date", async () => {
-    const suspensionTenant = `suspension-${randomUUID()}`;
-    await adminPool.query(
-      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
-      [suspensionTenant, "Suspension integration tenant"]
-    );
-    await adminPool.query(
-      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'owner')`,
-      [suspensionTenant, adminUserId]
-    );
-
-    const today = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit"
-    }).format(new Date());
-    const [year, month, day] = today.split("-").map(Number);
-    const latestDate = new Date(Date.UTC(year!, month! - 1, day! - 1)).toISOString().slice(0, 10);
-    const olderDate = new Date(Date.UTC(year!, month! - 1, day! - 2)).toISOString().slice(0, 10);
-    const olderStatementId = randomUUID();
-    const latestStatementId = randomUUID();
-    await adminPool.query(
-      `INSERT INTO rinovyx_daily_settlement_statements
-         (statement_id, tenant_id, settlement_date, currency_code,
-          currency_minor_unit_exponent, gross_commission_minor_units,
-          adjustment_minor_units, amount_due_minor_units, state, closed_at)
-       VALUES
-         ($1::uuid, $2, $3::date, 'USD', 2, 100, 0, 100, 'closed', now()),
-         ($4::uuid, $2, $5::date, 'USD', 2, 200, 0, 200, 'closed', now())`,
-      [olderStatementId, suspensionTenant, olderDate, latestStatementId, latestDate]
-    );
-
-    const principal = await createTestPrincipal({
-      issuer: "https://issuer.infinyx.test",
-      audience: "infinyx-test",
-      subject: "rinovyx-suspension-owner",
-      userId: adminUserId
-    });
-    const app = express();
-    app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = principal;
-      next();
-    });
-    app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
-
-    const callerDateAttempt = await request(app)
-      .post("/api/commission/suspensions/start")
-      .query({ tenantId: suspensionTenant })
-      .send({ settlementDate: olderDate });
-    expect(callerDateAttempt.status).toBe(400);
-    expect(callerDateAttempt.body).toEqual({ error: "empty_body_required" });
-
-    const started = await request(app)
-      .post("/api/commission/suspensions/start")
-      .query({ tenantId: suspensionTenant })
-      .send({});
-    expect(started.status, JSON.stringify(started.body)).toBe(200);
-    expect(started.body.suspended).toBe(true);
-
-    const persisted = await adminPool.query<{
-      statement_id: string; cutoff_at: Date; minimum_until: Date;
-    }>(
-      `SELECT statement_id::text AS statement_id, cutoff_at, minimum_until
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND lifted_at IS NULL`,
-      [suspensionTenant]
-    );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]!.statement_id).toBe(latestStatementId);
-    const expectedCutoff = getRinovyxSettlementCutoff(latestDate);
-    expect(new Date(persisted.rows[0]!.cutoff_at).getTime()).toBe(expectedCutoff.getTime());
-    expect(new Date(persisted.rows[0]!.minimum_until).getTime())
-      .toBe(expectedCutoff.getTime() + 24 * 60 * 60 * 1000);
-  });
 
   it("anchors suspension to the latest unpaid statement and enforces the full 24 hours", async () => {
     const suspensionTenant = `suspension-${randomUUID()}`;
