@@ -37,6 +37,7 @@ export const TENANT_PERMISSIONS = [
   "marketing.manage",
   "commission.read",
   "commission.manage",
+  "commission.payment.verify",
   "commission.dispute.submit",
   "commission.dispute.review",
   "commission.adjustment.propose",
