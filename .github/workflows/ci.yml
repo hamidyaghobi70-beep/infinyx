@@ -11,15 +11,17 @@ on:
       - feature/rinovyx-daily-settlement-mvp
       - feature/rinovyx-settlement-runtime-mvp
       - feature/rinovyx-suspension-enforcement-mvp
+      - feature/rinovyx-dispute-workflow-mvp
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
-      - feature/rinovyx-suspension-enforcement-mvp
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
+      - feature/rinovyx-suspension-enforcement-mvp
+      - feature/rinovyx-dispute-workflow-mvp
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
