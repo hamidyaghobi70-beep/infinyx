@@ -140,8 +140,42 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Provision intended runtime role before migrations
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            await admin.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+          } finally {
+            await admin.end();
+          }
+          NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
+      - name: Verify migration-time runtime helper grants
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            const result = await admin.query(`
+              SELECT
+                has_function_privilege('infinyx_app', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') AS can_check_generation,
+                has_function_privilege('infinyx_app', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') AS can_lock_active_lifecycle,
+                has_function_privilege('infinyx_app', 'public.lock_user_session_security(uuid, uuid)', 'EXECUTE') AS can_call_internal_user_lock
+            `);
+            const grants = result.rows[0];
+            if (grants?.can_check_generation !== true ||
+                grants?.can_lock_active_lifecycle !== true ||
+                grants?.can_call_internal_user_lock !== false) {
+              throw new Error(`Unexpected infinyx_app migration grants: ${JSON.stringify(grants)}`);
+            }
+            console.log("Runtime role received only the intended Migration 038 helper grants.");
+          } finally {
+            await admin.end();
+          }
+          NODE
       - name: Provision isolated least-privilege session test role
         run: |
           node --input-type=module <<'NODE'
