@@ -26,6 +26,23 @@ function privateRuntimeEnvironment() {
   };
 }
 
+function privateStagingEnvironment() {
+  return {
+    ...privateRuntimeEnvironment(),
+    NODE_ENV: "staging",
+    RINOVYX_DEPLOYMENT_ENV: "private-staging",
+    HOST: "0.0.0.0",
+    AUDIT_DB_PATH: "/data/audit.sqlite",
+    DATABASE_URL: "postgresql://rinovyx_stage:stage-only@db.staging.example.test:5432/rinovyx_stage",
+    DATABASE_SSL: "require",
+    DATABASE_SSL_CA: "-----BEGIN CERTIFICATE-----\\nSTAGING-CA\\n-----END CERTIFICATE-----",
+    DATABASE_SSL_SERVERNAME: "db.staging.example.test",
+    OIDC_ISSUER: "https://identity.staging.example.test/realms/rinovyx",
+    OIDC_REDIRECT_URI: "https://staging.example.test/auth/callback",
+    PUBLIC_ORIGIN: "https://staging.example.test"
+  };
+}
+
 describe("Private Alpha runtime configuration", () => {
   it("requires an explicitly configured absolute Audit database path", () => {
     expect(() => loadConfig({})).toThrow();
@@ -64,23 +81,80 @@ describe("Private Alpha runtime configuration", () => {
       .toMatchObject({ RINOVYX_AUTHENTICATED_API_ENABLED: true, HOST: "127.0.0.1" });
   });
 
+  it("accepts only the explicit, fully configured private staging deployment mode", () => {
+    expect(loadConfig(privateStagingEnvironment())).toMatchObject({
+      NODE_ENV: "staging",
+      RINOVYX_DEPLOYMENT_ENV: "private-staging",
+      RINOVYX_AUTHENTICATED_API_ENABLED: true,
+      HOST: "0.0.0.0",
+      AUDIT_DB_PATH: "/data/audit.sqlite"
+    });
+  });
+
+  it("rejects staging unless authenticated API is explicitly enabled", () => {
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_AUTHENTICATED_API_ENABLED: "false"
+    })).toThrow();
+  });
+
+  it("rejects private staging outside NODE_ENV=staging", () => {
+    for (const nodeEnvironment of ["development", "test", "production"]) {
+      expect(() => loadConfig({
+        ...privateStagingEnvironment(),
+        NODE_ENV: nodeEnvironment
+      })).toThrow();
+    }
+  });
+
+  it("rejects staging bind addresses other than 0.0.0.0", () => {
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      HOST: "127.0.0.1"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      HOST: "::"
+    })).toThrow();
+  });
+
+  it("requires the Audit SQLite file to live inside the persistent /data mount", () => {
+    for (const path of ["/tmp/audit.sqlite", "/data/../tmp/audit.sqlite", "/audit.sqlite"]) {
+      expect(() => loadConfig({
+        ...privateStagingEnvironment(),
+        AUDIT_DB_PATH: path
+      })).toThrow();
+    }
+  });
+
+  it("requires PostgreSQL TLS and explicit trust material in staging", () => {
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      DATABASE_SSL: "disable"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      DATABASE_SSL_CA: ""
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      DATABASE_SSL_SERVERNAME: ""
+    })).toThrow();
+  });
+
+  it("does not allow authenticated local runtime to bind publicly without staging mode", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      HOST: "0.0.0.0"
+    })).toThrow();
+  });
+
   it("rejects authenticated runtime activation without all required configuration", () => {
     expect(() => loadConfig({
       NODE_ENV: "development",
       HOST: "127.0.0.1",
       AUDIT_DB_PATH: auditPath,
       RINOVYX_AUTHENTICATED_API_ENABLED: "true"
-    })).toThrow();
-  });
-
-  it("rejects authenticated runtime activation outside loopback/private environments", () => {
-    expect(() => loadConfig({
-      ...privateRuntimeEnvironment(),
-      HOST: "0.0.0.0"
-    })).toThrow();
-    expect(() => loadConfig({
-      ...privateRuntimeEnvironment(),
-      NODE_ENV: "production"
     })).toThrow();
   });
 
