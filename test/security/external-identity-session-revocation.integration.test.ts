@@ -332,25 +332,82 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       const initialGeneration = before.rows[0]?.generation;
       expect(initialGeneration).toBeGreaterThanOrEqual(1);
 
-      const transition = (identityId: string, reason: string) => adminPool.query(
-        `UPDATE user_external_identity_lifecycle
-            SET status = 'suspended',
-                version = version + 1,
-                updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
-                status_changed_by = $2::uuid,
-                status_change_reason = $3,
-                status_change_correlation_id = $4::uuid
-          WHERE identity_id = $1::uuid`,
-        [identityId, userId, reason, randomUUID()]
-      );
+      const blocker = await adminPool.connect();
+      const firstTransition = await adminPool.connect();
+      const secondTransition = await adminPool.connect();
+      let blockerOpen = false;
+      let firstTransactionOpen = false;
+      let secondTransactionOpen = false;
+      let firstTransitionPending: Promise<unknown> | undefined;
+      let secondTransitionPending: Promise<unknown> | undefined;
 
-      // Both transactions hold different lifecycle rows before contending on
-      // the same user row. The common lifecycle -> user lock order must
-      // serialize them without a deadlock and advance the generation twice.
-      await Promise.all([
-        transition(firstIdentityId!, "security_test_concurrent_identity_a"),
-        transition(secondIdentityId!, "security_test_concurrent_identity_b")
-      ]);
+      const transitionSql = `UPDATE user_external_identity_lifecycle
+          SET status = 'suspended',
+              version = version + 1,
+              updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
+              status_changed_by = $2::uuid,
+              status_change_reason = $3,
+              status_change_correlation_id = $4::uuid
+        WHERE identity_id = $1::uuid`;
+
+      try {
+        // Hold the shared user row first. Each transition can then acquire and
+        // retain its own lifecycle-row lock while both wait at the user row.
+        await blocker.query("BEGIN");
+        blockerOpen = true;
+        await blocker.query("SELECT id FROM users WHERE id = $1::uuid FOR UPDATE", [userId]);
+
+        await firstTransition.query("BEGIN");
+        firstTransactionOpen = true;
+        firstTransitionPending = firstTransition.query(transitionSql, [
+          firstIdentityId!, userId, "security_test_concurrent_identity_a", randomUUID()
+        ]);
+
+        await secondTransition.query("BEGIN");
+        secondTransactionOpen = true;
+        secondTransitionPending = secondTransition.query(transitionSql, [
+          secondIdentityId!, userId, "security_test_concurrent_identity_b", randomUUID()
+        ]);
+
+        let bothTransitionsWaitingForUserLock = false;
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          const waiting = await blocker.query<{ waiting_count: number }>(
+            `SELECT count(*)::integer AS waiting_count
+               FROM pg_stat_activity
+              WHERE pid <> pg_backend_pid()
+                AND wait_event_type = 'Lock'
+                AND query ILIKE 'UPDATE user_external_identity_lifecycle%'`
+          );
+          if ((waiting.rows[0]?.waiting_count ?? 0) >= 2) {
+            bothTransitionsWaitingForUserLock = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 25));
+        }
+        expect(bothTransitionsWaitingForUserLock).toBe(true);
+
+        await blocker.query("COMMIT");
+        blockerOpen = false;
+        await Promise.all([firstTransitionPending, secondTransitionPending]);
+        await firstTransition.query("COMMIT");
+        firstTransactionOpen = false;
+        await secondTransition.query("COMMIT");
+        secondTransactionOpen = false;
+      } finally {
+        if (blockerOpen) {
+          try { await blocker.query("ROLLBACK"); } catch { /* preserve test result */ }
+        }
+        await Promise.allSettled([firstTransitionPending, secondTransitionPending].filter(Boolean) as Promise<unknown>[]);
+        if (firstTransactionOpen) {
+          try { await firstTransition.query("ROLLBACK"); } catch { /* preserve test result */ }
+        }
+        if (secondTransactionOpen) {
+          try { await secondTransition.query("ROLLBACK"); } catch { /* preserve test result */ }
+        }
+        blocker.release();
+        firstTransition.release();
+        secondTransition.release();
+      }
 
       const after = await adminPool.query<{ generation: number }>(
         "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
