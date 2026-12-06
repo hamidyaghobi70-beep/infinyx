@@ -48,7 +48,6 @@ This register distinguishes imported historical artifacts from newly prepared au
 - `05-finance/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-POLICY-CODE-RECONCILIATION-R0.1.md` — **READ-ONLY AUDIT — OPEN FINDINGS**.
 
 ## 99 — Archive
-
 - `99-archive/RINOVYX-BRAND-ASSET-REGISTER-001-HISTORICAL.md` — **HISTORICAL / SUPERSEDED**; original register incorrectly states `rinovyx.ir` is not verified as purchased; superseded by `03-infrastructure/RINOVYX-DOMAIN-001.md`; source blob `0a4efc7d9ea3772854a98e4ee2aa47fd65b2cf5f`.
 - `99-archive/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.1.md` — **HISTORICAL / SUPERSEDED BY R0.2**; preserved for decision history; source blob `22f50aa5adc4283c02909fbcc4dea802b3b01b82`.
 
@@ -58,6 +57,7 @@ This register distinguishes imported historical artifacts from newly prepared au
 ## 08 — Audits
 - `08-audits/RINOVYX-DOCUMENTATION-AND-PROJECT-BASELINE-R0.1.md` — **DOCUMENTATION BASELINE — READ-ONLY; NOT A RELEASE APPROVAL**; consolidated snapshot dated 2026-12-06.
 - `08-audits/RINOVYX-RELEASE-READINESS-AND-OPEN-FINDINGS-R0.1.md` — **CONSOLIDATED READ-ONLY REVIEW; RELEASE HOLD**.
+- `08-audits/RINOVYX-EXTERNAL-IDENTITY-SESSION-REVOCATION-AUDIT-038-R0.1.md` — **INDEPENDENT TECHNICAL AUDIT — PASS WITH OPERATIONAL PRECONDITIONS**; exact reviewed commit `6c317d6a4ff815a030718caac1d457bf6e6826b8`; remediation remains on a separate unmerged branch.
 
 ## Reconciliation limits
 The 20 initial imported documents were copied from the PR #155 merge snapshot. A read-only branch comparison identified 13 additional RINOVYX-named branches. Only RINOVYX documentation was selectively imported; source code, migrations, tests, workflows and unrelated INFINYX documentation were deliberately excluded. Duplicate copies of shared documents across implementation branches were not re-imported. R0.1 settlement policy and the stale brand asset register are retained under 99-archive with explicit supersession notes in this register. This is a scoped reconciliation of the identified RINOVYX branches, not a claim that every historical repository artifact has been exhaustively inventoried.
