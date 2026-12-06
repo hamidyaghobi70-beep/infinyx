@@ -337,8 +337,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
 
   it("does not reserve a provider refresh when lifecycle suspension wins the row-lock race", async () => {
     const userId = randomUUID();
-    const issuer = \`https://lifecycle-refresh-reservation-\${randomUUID()}.example.test\`;
-    const subject = \`subject-\${randomUUID()}\`;
+    const issuer = `https://lifecycle-refresh-reservation-${randomUUID()}.example.test`;
+    const subject = `subject-${randomUUID()}`;
     const session = newSession(userId, issuer, subject, Date.now() - 1, "single-use-refresh-token");
     const store = new PostgresWebSessionStore(appPool, encryptionKey);
     const blocker = await adminPool.connect();
@@ -354,6 +354,10 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         [userId, issuer, subject]
       );
       await store.create(session);
+      const initialBundle = await adminPool.query<{ encrypted_token_bundle: Buffer }>(
+        "SELECT encrypted_token_bundle FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(session.sessionId)]
+      );
 
       await blocker.query("BEGIN");
       blockerOpen = true;
@@ -363,24 +367,24 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       );
 
       transitionPending = adminPool.query(
-        \`UPDATE user_external_identity_lifecycle
+        `UPDATE user_external_identity_lifecycle
             SET status = 'suspended',
                 version = version + 1,
                 updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
                 status_changed_by = $2::uuid,
                 status_change_reason = 'security_test_refresh_reservation_race',
                 status_change_correlation_id = $3::uuid
-          WHERE identity_id = $1::uuid\`,
+          WHERE identity_id = $1::uuid`,
         [identity.rows[0]!.identity_id, userId, randomUUID()]
       ).then(() => null, error => error);
 
       let transitionWaiting = false;
       for (let attempt = 0; attempt < 100; attempt += 1) {
         const waiting = await adminPool.query(
-          \`SELECT 1 FROM pg_stat_activity
+          `SELECT 1 FROM pg_stat_activity
             WHERE wait_event_type = 'Lock'
               AND query ILIKE 'UPDATE user_external_identity_lifecycle%'
-            LIMIT 1\`
+            LIMIT 1`
         );
         if (waiting.rows.length === 1) {
           transitionWaiting = true;
@@ -402,10 +406,10 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       let reservationWaiting = false;
       for (let attempt = 0; attempt < 100; attempt += 1) {
         const waiting = await adminPool.query(
-          \`SELECT 1 FROM pg_stat_activity
+          `SELECT 1 FROM pg_stat_activity
             WHERE wait_event_type = 'Lock'
               AND query ILIKE '%SET refresh_attempt_id = $2%'
-            LIMIT 1\`
+            LIMIT 1`
         );
         if (waiting.rows.length === 1) {
           reservationWaiting = true;
