@@ -1265,8 +1265,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         `INSERT INTO orders
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, campaign_id)
-         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0, $3::uuid)`,
-        [orderId, tenantA, campaignId]
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, $4::bigint, $4::bigint, $3::uuid)`,
+        [orderId, tenantA, campaignId, String(Number(amount) * 2)]
       );
       await adminPool.query(
         `INSERT INTO order_items
@@ -1441,7 +1441,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, campaign_id)
-       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0, $3::uuid)`,
+       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
       [orderId, tenantA, campaignId]
     );
     await adminPool.query(
