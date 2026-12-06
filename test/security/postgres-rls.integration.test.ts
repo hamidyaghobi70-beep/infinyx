@@ -1143,7 +1143,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .post("/api/store/customers")
       .query({ tenantId: tenantA })
       .send({ recordType: "lead", name: "Campaign attributed lead", sourceCode });
-    expect(lead.status).toBe(201);
+    expect(lead.status, JSON.stringify(lead.body)).toBe(201);
     const customerId = lead.body.customerId as string;
 
     const order = await request(app)
