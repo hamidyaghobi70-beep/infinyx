@@ -263,7 +263,24 @@ NODE
     exit 1
   fi
 
+  echo "Authenticated RINOVYX runtime reached /health; requesting graceful shutdown."
   kill -TERM "$runtime_pid"
+  shutdown_complete=0
+  for attempt in $(seq 1 20); do
+    if ! kill -0 "$runtime_pid" 2>/dev/null; then
+      shutdown_complete=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$shutdown_complete" != "1" ]]; then
+    cat "$tmp_dir/authenticated-runtime.log" >&2
+    echo "Authenticated RINOVYX runtime did not exit within 20 seconds after SIGTERM." >&2
+    kill -KILL "$runtime_pid" >/dev/null 2>&1 || true
+    wait "$runtime_pid" >/dev/null 2>&1 || true
+    runtime_pid=""
+    exit 1
+  fi
   wait "$runtime_pid"
   runtime_pid=""
   echo "Authenticated RINOVYX runtime startup, health check and graceful shutdown passed."
