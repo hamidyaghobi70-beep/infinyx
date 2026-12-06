@@ -1113,7 +1113,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          (statement_id, tenant_id, settlement_date, currency_code,
           currency_minor_unit_exponent, gross_commission_minor_units,
           amount_due_minor_units, state, closed_at)
-       VALUES ($1::uuid, $2, '2026-12-05', 'USD', 2, 500, 500, 'closed', now())`,
+       VALUES ($1::uuid, $2, '2026-12-02', 'USD', 2, 500, 500, 'closed', now())`,
       [statementId, tenantA]
     );
 
