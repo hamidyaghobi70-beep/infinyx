@@ -75,19 +75,19 @@ export class PostgresWebSessionStore {
 
       // Lock order is lifecycle row -> user row. The lifecycle transition
       // trigger uses the same order before revoking every local session.
-      const identity = await client.query<{ identity_id: string; version: number }>(
-        `SELECT identity_id::text AS identity_id, version
+      const identity = await client.query<{
+        identity_id: string;
+        version: number;
+        session_security_generation: number;
+      }>(
+        `SELECT identity_id::text AS identity_id, version, session_security_generation
            FROM public.lock_active_external_identity_lifecycle($1::uuid, $2, $3)`,
         [input.userId, input.issuer, input.subject]
       );
       const lifecycle = identity.rows[0];
       if (!lifecycle) throw new WebSessionStoreError();
 
-      const lockedUser = await client.query<{ session_security_generation: number }>(
-        "SELECT public.lock_user_session_security($1::uuid, $2::uuid) AS session_security_generation",
-        [input.userId, lifecycle.identity_id]
-      );
-      const userGeneration = lockedUser.rows[0]?.session_security_generation;
+      const userGeneration = lifecycle.session_security_generation;
       if (typeof userGeneration !== "number" || !Number.isSafeInteger(userGeneration) || userGeneration < 1) {
         throw new WebSessionStoreError();
       }
