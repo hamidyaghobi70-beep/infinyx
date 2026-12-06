@@ -521,11 +521,12 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const inserted = await tx.query<{ payment_submission_id: string; state: string; submitted_at: Date }>(
           `INSERT INTO rinovyx_settlement_payment_submissions
              (payment_submission_id, tenant_id, statement_id, amount_minor_units,
-              currency_code, payment_reference, evidence_note, idempotency_key, state)
-           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7, $8, 'submitted')
+              currency_code, payment_reference, evidence_note, idempotency_key,
+              submitted_by_user_id, state)
+           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7, $8, $9::uuid, 'submitted')
            RETURNING payment_submission_id::text AS payment_submission_id, state, submitted_at`,
           [paymentSubmissionId, tenantId, statementId, amount.toString(), currencyCode,
-            paymentReference ?? null, evidenceNote ?? null, idempotencyKey]
+            paymentReference ?? null, evidenceNote ?? null, idempotencyKey, principal.userId]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -569,7 +570,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "commission.manage", audit: { sink: auditSink, correlationId },
+      permission: "commission.payment.verify", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const settlementDateRows = await tx.query<{ settlement_date: string }>(
           `SELECT s.settlement_date::text AS settlement_date
@@ -586,13 +587,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const rows = await tx.query<{
           payment_submission_id: string; statement_id: string; amount_minor_units: string;
-          currency_code: string; payment_state: string; statement_state: string;
+          currency_code: string; payment_state: string; submitted_by_user_id: string | null; statement_state: string;
           amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string;
         }>(
           `SELECT p.payment_submission_id::text AS payment_submission_id,
                   p.statement_id::text AS statement_id,
                   p.amount_minor_units::text AS amount_minor_units,
                   p.currency_code, p.state AS payment_state,
+                  p.submitted_by_user_id::text AS submitted_by_user_id,
                   s.state AS statement_state,
                   s.amount_due_minor_units::text AS amount_due_minor_units,
                   s.disputed_amount_minor_units::text AS disputed_amount_minor_units,
@@ -613,7 +615,10 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         if (submission.payment_state === "verified") {
           return { kind: "already_verified" as const, statementId: submission.statement_id };
         }
-        if (submission.payment_state !== "submitted" || submission.statement_state !== "closed" ||
+        if (submission.payment_state !== "submitted" ||
+            !submission.submitted_by_user_id ||
+            submission.submitted_by_user_id === principal.userId ||
+            submission.statement_state !== "closed" ||
             BigInt(submission.amount_minor_units) !== (BigInt(submission.amount_due_minor_units) - BigInt(submission.disputed_amount_minor_units) - BigInt(submission.verified_amount_minor_units))) {
           return { kind: "not_verifiable" as const };
         }
