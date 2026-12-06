@@ -2287,11 +2287,22 @@ const fixtureClient = await adminPool.connect();
     )?.statementId as string | undefined;
     expect(statementId).toBeTruthy();
 
+    // Posted adjustment credits are carried forward FIFO and reduce the amount
+    // payable. Submit the statement's actual remaining balance, not gross commission.
+    const statementRead = await request(app)
+      .get("/api/commission/statements").query({ tenantId: tenantA });
+    expect(statementRead.status, JSON.stringify(statementRead.body)).toBe(200);
+    const statement = statementRead.body.statements.find(
+      (item: { statement_id: string }) => item.statement_id === statementId
+    ) as { payable_amount_minor_units: string } | undefined;
+    expect(statement).toBeDefined();
+    expect(BigInt(statement!.payable_amount_minor_units)).toBeGreaterThan(0n);
+
     const paymentSubmission = await request(app)
       .post(`/api/commission/statements/${statementId}/payment-submissions`)
       .query({ tenantId: tenantA })
       .send({
-        amountMinorUnits: assessment.commission_minor_units,
+        amountMinorUnits: statement!.payable_amount_minor_units,
         currencyCode: "USD",
         paymentReference: "synthetic-manual-verification",
         idempotencyKey: `revenue-flow-${randomUUID()}`
