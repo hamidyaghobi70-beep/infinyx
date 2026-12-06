@@ -42,7 +42,11 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/orders/:orderId", methods: ["patch"] },
       { path: "/store/orders/:orderId/confirm", methods: ["post"] },
       { path: "/store/orders/:orderId/fulfill", methods: ["post"] },
-      { path: "/store/orders/:orderId/cancel", methods: ["post"] }
+      { path: "/store/orders/:orderId/cancel", methods: ["post"] },
+      { path: "/marketing/campaigns", methods: ["get"] },
+      { path: "/marketing/campaigns", methods: ["post"] },
+      { path: "/marketing/campaigns/:campaignId", methods: ["patch"] },
+      { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] }
     ]);
   });
 
