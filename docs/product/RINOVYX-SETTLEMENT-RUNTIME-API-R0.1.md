@@ -8,7 +8,7 @@
 
 All endpoints are mounted beneath the existing authenticated RINOVYX API router. The host must mount that router through the authenticated API app so session authentication and CSRF checks run first. Each operation independently resolves the authenticated principal, verifies active tenant membership, checks the `commission.read` or `commission.manage` permission, establishes transaction-scoped PostgreSQL RLS, and writes security audit events.
 
-The current permission matrix reserves `commission.manage` for the tenant owner. This intentionally keeps financial actions owner-only in the pilot.
+The current permission matrix reserves `commission.manage` for the tenant owner. Payment verification uses the separate `commission.payment.verify` permission, granted to owners and tenant administrators. The submitter and verifier must be different users; legacy submissions without a recorded submitter fail closed and must be resubmitted before verification.
 
 ## Endpoints
 
@@ -18,7 +18,7 @@ The current permission matrix reserves `commission.manage` for the tenant owner.
 | `POST /commission/orders/:orderId/assess?tenantId=...` | `commission.manage` | Assess commission for a fulfilled, campaign-attributed order |
 | `POST /commission/settlements/close?tenantId=...` | `commission.manage` | Close a past Tehran calendar day |
 | `POST /commission/statements/:statementId/payment-submissions?tenantId=...` | `commission.manage` | Submit a manual bank-transfer claim |
-| `POST /commission/payment-submissions/:paymentSubmissionId/verify?tenantId=...` | `commission.manage` | Verify payment and settle the statement |
+| `POST /commission/payment-submissions/:paymentSubmissionId/verify?tenantId=...` | `commission.payment.verify` | Independently verify payment and settle the statement |
 | `POST /commission/payment-submissions/:paymentSubmissionId/reject?tenantId=...` | `commission.manage` | Reject an invalid or unverifiable payment claim |
 
 ### Commission assessment
