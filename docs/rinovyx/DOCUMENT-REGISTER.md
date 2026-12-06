@@ -2,48 +2,57 @@
 
 **Branch:** `docs/rinovyx-documentation-reorganization`  
 **Baseline:** `main` at `c665efefdbc257b045d39fd8e5a808db700a52c8`  
-**Imported source snapshot:** `a822257c4fd3bc3f119e199c0e299d393fc8fa1c` (merged PR #155)
+**Initial imported source snapshot:** `a822257c4fd3bc3f119e199c0e299d393fc8fa1c` (merged PR #155)
 
-The following 20 RINOVYX-named documents were copied without content edits. Their status is **IMPORTED — STATUS UNVERIFIED**. This is not a technical approval or Founder approval.
+This register distinguishes imported historical artifacts from newly prepared audit/design records. Import or registration does not itself confer technical approval or implementation authorization.
 
-## Product
-- `01-product/RINOVYX-MVP-DOMAIN-MODEL-AUTHORIZATION.md`
-- `01-product/RINOVYX-MVP-PRODUCT-ROADMAP.md`
-- `01-product/RINOVYX-MVP-ROADMAP-RECONCILIATION-001.md`
+## 00 — Governance
+- `00-governance/RINOVYX-BRAND-TRANSITION-AND-NAMING-POLICY-001.md` — **FOUNDER APPROVED — DOCUMENTATION TRANSITION AUTHORIZED**; source blob `1889644a843e2f08ed2ca380434a4ec682d081f4`.
 
-## Architecture
-- `02-architecture/RINOVYX-MVP-DOMAIN-IMPLEMENTATION-PLAN.md`
-- `02-architecture/RINOVYX-MVP-END-TO-END-TESTING-PHASE-2.md`
-- `02-architecture/RINOVYX-MVP-INTEGRATION-AUDIT-PHASE-1.md`
-- `02-architecture/RINOVYX-MVP-PHASE-0-API-PERMISSION-CONTRACTS.md`
-- `02-architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md`
-- `02-architecture/RINOVYX-PRIVATE-ALPHA-INTEGRATION-DESIGN.md`
-- `02-architecture/RINOVYX-STORE-DASHBOARD-MVP-CONTRACT.md`
+## 01 — Product
+- `01-product/RINOVYX-MVP-DOMAIN-MODEL-AUTHORIZATION.md` — IMPORTED — STATUS UNVERIFIED.
+- `01-product/RINOVYX-MVP-PRODUCT-ROADMAP.md` — IMPORTED — HISTORICAL; superseded as forward planning reference by R0.2.
+- `01-product/RINOVYX-MVP-ROADMAP-RECONCILIATION-001.md` — IMPORTED — HISTORICAL; superseded as forward planning reference by R0.2.
+- `01-product/RINOVYX-REVENUE-FIRST-MVP-ROADMAP-R0.2.md` — **DRAFT — PENDING FOUNDER REVIEW**.
+- `01-product/RINOVYX-LEAN-OPERATING-REVENUE-MODEL.md` — **DRAFT — NOT APPROVED FOR PRODUCTION**; source blob `e8906c60b2e6dcb3cc5b2bab7c75095fefc10849`.
 
-## Infrastructure
-- `03-infrastructure/RINOVYX-DOMAIN-001.md`
+## 02 — Architecture
+- `02-architecture/RINOVYX-MVP-DOMAIN-IMPLEMENTATION-PLAN.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-MVP-END-TO-END-TESTING-PHASE-2.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-MVP-INTEGRATION-AUDIT-PHASE-1.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-MVP-PHASE-0-API-PERMISSION-CONTRACTS.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-PRIVATE-ALPHA-INTEGRATION-DESIGN.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-STORE-DASHBOARD-MVP-CONTRACT.md` — IMPORTED — STATUS UNVERIFIED.
+- `02-architecture/RINOVYX-IDENTITY-SESSION-REVOCATION-REMEDIATION-DESIGN-R0.1.md` — **TECHNICAL DESIGN — NOT IMPLEMENTED**.
+- `02-architecture/RINOVYX-DATABASE-RUNTIME-LEAST-PRIVILEGE-REVIEW-R0.1.md` — **READ-ONLY AUDIT FINDINGS — REMEDIATION REQUIRED**.
 
-## Operations
-- `04-operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md`
-- `04-operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md`
-- `04-operations/RINOVYX-STAGING-RUNTIME-001.md`
+## 03 — Infrastructure
+- `03-infrastructure/RINOVYX-DOMAIN-001.md` — REGISTERED — IMPLEMENTATION PENDING; domain/holder details are Founder-reported and registry verification remains pending.
 
-## Finance
-- `05-finance/RINOVYX-COMMISSION-DISPUTE-R0.1.md`
-- `05-finance/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`
-- `05-finance/RINOVYX-FINANCIAL-ADJUSTMENT-R0.1.md`
-- `05-finance/RINOVYX-SETTLEMENT-RUNTIME-API-R0.1.md`
-- `05-finance/RINOVYX-SUSPENSION-RUNTIME-R0.1.md`
+## 04 — Operations
+- `04-operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md` — IMPORTED — STATUS UNVERIFIED.
+- `04-operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md` — IMPORTED — STATUS UNVERIFIED.
+- `04-operations/RINOVYX-STAGING-RUNTIME-001.md` — IMPORTED — STATUS UNVERIFIED.
+- `04-operations/RINOVYX-OPS-PRIVATE-STAGING-001-R0.5.md` — **FOUNDER-APPROVED DOCUMENT — IMPLEMENTATION NOT AUTHORIZED**.
 
-## Security
-- `06-security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md`
+## 05 — Finance
+- `05-finance/RINOVYX-COMMISSION-DISPUTE-R0.1.md` — IMPORTED — STATUS UNVERIFIED.
+- `05-finance/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md` — IMPORTED — DRAFT FOR CONTRACT / LEGAL / ACCOUNTING REVIEW; financial execution NOT AUTHORIZED.
+- `05-finance/RINOVYX-FINANCIAL-ADJUSTMENT-R0.1.md` — IMPORTED — STATUS UNVERIFIED.
+- `05-finance/RINOVYX-SETTLEMENT-RUNTIME-API-R0.1.md` — IMPORTED — STATUS UNVERIFIED.
+- `05-finance/RINOVYX-SUSPENSION-RUNTIME-R0.1.md` — IMPORTED — STATUS UNVERIFIED.
+- `05-finance/RINOVYX-COMMISSION-RATE-POLICY-R0.1.md` — **DRAFT FOR CONTRACT / LEGAL / ACCOUNTING REVIEW**; source blob `b29a80a2bb983874dfb9a9e5360fba744f8f15cb`.
+- `05-finance/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-POLICY-CODE-RECONCILIATION-R0.1.md` — **READ-ONLY AUDIT — OPEN FINDINGS**.
 
-## Pending registration / reconciliation
-- `04-operations/RINOVYX-OPS-PRIVATE-STAGING-001-R0.5.md`: registered in this branch after Founder approval of the revised document. Status: **FOUNDER-APPROVED DOCUMENT — IMPLEMENTATION NOT AUTHORIZED**. Technical readiness gates remain open; no hosting, provisioning, migration, deployment, release, Provider or Agent activation is authorized.
-- Additional RINOVYX records on other branches may exist beyond this source snapshot. This register is complete for the RINOVYX-named documents discovered in the verified PR #155 merge snapshot, not a claim that every historical branch has been exhaustively reconciled.
+## 06 — Security
+- `06-security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md` — IMPORTED — STATUS UNVERIFIED.
 
-## Next governance actions
-1. Reconcile each imported document's version, current validity, technical review, and Founder approval.
-2. Record explicit `APPROVED`, `DRAFT`, `UNDER_REVIEW`, or `SUPERSEDED` status only with evidence.
-3. Register the exact approved version 0.5 artifact.
-4. Keep this branch separate; no merge to `main` is included in this authorization.
+## 08 — Audits
+- `08-audits/RINOVYX-RELEASE-READINESS-AND-OPEN-FINDINGS-R0.1.md` — **CONSOLIDATED READ-ONLY REVIEW; RELEASE HOLD**.
+
+## Reconciliation limits
+The 20 initial imported documents were copied from the PR #155 merge snapshot. Additional source documents were discovered on other branches and are being added with provenance. This register does not claim that every historical branch or every RINOVYX-related file has been exhaustively inventoried. Documents not yet copied or independently verified must not be treated as registered or approved.
+
+## Governance and release boundary
+This branch remains separate from `main`. Registration does not authorize source-code changes, PR #143 merge, migrations, infrastructure provisioning, paid services, deployment, release, Provider/Agent activation, real customer data or real financial operations. Each remains subject to its own explicit Founder authorization.
