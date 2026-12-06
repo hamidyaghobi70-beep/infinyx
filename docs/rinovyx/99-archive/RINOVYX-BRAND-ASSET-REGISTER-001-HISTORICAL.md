@@ -1,3 +1,6 @@
+> **ARCHIVE NOTICE — SUPERSEDED (2026-12-06)**  
+> This is a preserved historical snapshot. Its domain row is stale and must not be used as the current ownership record. Refer to [`03-infrastructure/RINOVYX-DOMAIN-001.md`](../03-infrastructure/RINOVYX-DOMAIN-001.md) for the later Founder-reported registration state; direct registry verification remains pending.
+
 # RINOVYX Brand Asset Register
 
 **Document ID:** RINOVYX-BRAND-ASSET-REGISTER-001  
