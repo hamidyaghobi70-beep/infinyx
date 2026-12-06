@@ -413,7 +413,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           resourceType: "rinovyx.payment_submission",
           resourceId: paymentSubmissionId
         }, tx);
-        return { kind: "created" as const, submission: inserted[0] };
+        const submission = inserted[0];
+        if (!submission) throw new Error("Payment submission insert returned no row.");
+        return { kind: "created" as const, submission };
       }
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "statement_not_found" }); return; }
