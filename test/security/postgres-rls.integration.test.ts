@@ -1142,15 +1142,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(start.status).toBe(200);
     expect(start.body.suspended).toBe(true);
     expect(start.body.idempotent).toBe(false);
-    const suspensionTiming = await adminPool.query<{ suspended_at: Date; minimum_until: Date }>(
-      `SELECT suspended_at, minimum_until
+    const suspensionTiming = await adminPool.query<{ suspended_at: Date; cutoff_at: Date; minimum_until: Date }>(
+      `SELECT suspended_at, cutoff_at, minimum_until
          FROM rinovyx_merchant_service_suspensions
         WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
       [tenantA, start.body.suspensionId]
     );
     expect(suspensionTiming.rows).toHaveLength(1);
     expect(suspensionTiming.rows[0]!.minimum_until.getTime() -
-      suspensionTiming.rows[0]!.suspended_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+      suspensionTiming.rows[0]!.cutoff_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    // This historical settlement date proves that a command run more than
+    // 24 hours after cutoff remains valid without shifting the policy clock.
+    expect(suspensionTiming.rows[0]!.suspended_at.getTime())
+      .toBeGreaterThan(suspensionTiming.rows[0]!.minimum_until.getTime());
 
     const repeatedStart = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-01" });
