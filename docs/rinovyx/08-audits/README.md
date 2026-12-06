@@ -32,6 +32,8 @@ Independent technical audits, integrated reviews, findings, remediation evidence
 
 - [PR #156 identity session revocation test coverage addendum R0.1](RINOVYX-PR156-IDENTITY-SESSION-REVOCATION-TEST-COVERAGE-ADDENDUM-R0.1.md) — independent review of Migration 038 and real-PostgreSQL tests; stale-session remediation assessed PASS WITH TEST/OPERATIONAL GAPS, PR remains Draft/Unmerged and not approved.
 
+- [PR #156 remaining closure gates R0.1](RINOVYX-PR156-REMAINING-CLOSURE-GATES-001-R0.1.md) — refines the runtime-role grant finding against the staging runbook and ranks the remaining reverse-order race, lookup/touch, refresh contention and live-role verification gates; read-only, not merge approval.
+
 Audit outcomes do not grant merge, migration, provisioning, deployment, release, or financial-operation authority. See each report for its exact scope and conditions.
 
 - [Financial RLS and DML grant reconciliation R0.1](RINOVYX-FINANCIAL-RLS-AND-DML-GRANT-RECONCILIATION-001-R0.1.md) — reconciles all inspected financial API DML with migrations 030–037 and tenant RLS policies; proposes API-role minimums and catalog/negative-test gates; draft, read-only, not Founder-approved.
