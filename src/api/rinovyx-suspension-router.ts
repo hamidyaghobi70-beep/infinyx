@@ -102,7 +102,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz, $6::timestamptz)
            ON CONFLICT (tenant_id) WHERE lifted_at IS NULL DO NOTHING
            RETURNING suspension_id::text AS suspension_id`,
-          [suspensionId, tenantId, overdue[0]!.statement_id, suspendedAt.toISOString(), cutoff.toISOString(), effectiveMinimumUntil.toISOString()]
+          [suspensionId, tenantId, latestOverdue.statement_id, suspendedAt.toISOString(), cutoff.toISOString(), effectiveMinimumUntil.toISOString()]
         );
         if (!inserted[0]) {
           const current = await tx.query<{ suspension_id: string }>(
