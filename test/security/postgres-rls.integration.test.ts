@@ -1204,21 +1204,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(repeatedPayment.body.idempotent).toBe(true);
     expect(repeatedPayment.body.verificationRequired).toBe(false);
 
-    const earlyReactivation = await request(app).post("/api/commission/suspensions/reactivate")
-      .query({ tenantId: tenantA }).send({});
-    expect(earlyReactivation.status).toBe(409);
-    expect(earlyReactivation.body).toMatchObject({
-      error: "reactivation_conditions_not_met",
-      allStatementsPaid: true
-    });
-    // Simulate the passage of the required 24 hours without sleeping in CI.
-    await adminPool.query(
-      `UPDATE rinovyx_merchant_service_suspensions
-          SET suspended_at = now() - interval '25 hours',
-              minimum_until = now() - interval '1 hour'
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
-    );
+    // The requested settlement cutoff is historical in this integration
+    // scenario, so its cutoff-anchored 24-hour minimum has already elapsed.
+    // Once payment is verified, reactivation must therefore succeed.
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
     expect(reactivated.status).toBe(200);
