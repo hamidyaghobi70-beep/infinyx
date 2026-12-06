@@ -297,4 +297,80 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
     }
   });
+
+  it("serializes concurrent lifecycle transitions for two identities owned by the same user", async () => {
+    const userId = randomUUID();
+    const firstIssuer = `https://lifecycle-contention-a-${randomUUID()}.example.test`;
+    const secondIssuer = `https://lifecycle-contention-b-${randomUUID()}.example.test`;
+    const firstSubject = `subject-${randomUUID()}`;
+    const secondSubject = `subject-${randomUUID()}`;
+    const store = new PostgresWebSessionStore(appPool, encryptionKey);
+    const firstSession = newSession(userId, firstIssuer, firstSubject);
+    const secondSession = newSession(userId, secondIssuer, secondSubject);
+    let firstIdentityId: string | undefined;
+    let secondIdentityId: string | undefined;
+
+    try {
+      await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
+      const firstIdentity = await adminPool.query<{ identity_id: string }>(
+        "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3) RETURNING identity_id::text",
+        [userId, firstIssuer, firstSubject]
+      );
+      firstIdentityId = firstIdentity.rows[0]!.identity_id;
+      const secondIdentity = await adminPool.query<{ identity_id: string }>(
+        "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3) RETURNING identity_id::text",
+        [userId, secondIssuer, secondSubject]
+      );
+      secondIdentityId = secondIdentity.rows[0]!.identity_id;
+
+      await store.create(firstSession);
+      await store.create(secondSession);
+      const before = await adminPool.query<{ generation: number }>(
+        "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
+        [userId]
+      );
+      const initialGeneration = before.rows[0]?.generation;
+      expect(initialGeneration).toBeGreaterThanOrEqual(1);
+
+      const transition = (identityId: string, reason: string) => adminPool.query(
+        `UPDATE user_external_identity_lifecycle
+            SET status = 'suspended',
+                version = version + 1,
+                updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
+                status_changed_by = $2::uuid,
+                status_change_reason = $3,
+                status_change_correlation_id = $4::uuid
+          WHERE identity_id = $1::uuid`,
+        [identityId, userId, reason, randomUUID()]
+      );
+
+      // Both transactions hold different lifecycle rows before contending on
+      // the same user row. The common lifecycle -> user lock order must
+      // serialize them without a deadlock and advance the generation twice.
+      await Promise.all([
+        transition(firstIdentityId!, "security_test_concurrent_identity_a"),
+        transition(secondIdentityId!, "security_test_concurrent_identity_b")
+      ]);
+
+      const after = await adminPool.query<{ generation: number }>(
+        "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
+        [userId]
+      );
+      expect(after.rows[0]?.generation).toBe(initialGeneration! + 2);
+
+      const sessions = await adminPool.query<{ session_id_hash: Buffer; revoked_at: Date | null }>(
+        "SELECT session_id_hash, revoked_at FROM web_sessions WHERE user_id = $1::uuid",
+        [userId]
+      );
+      expect(sessions).toHaveLength(2);
+      expect(sessions.rows.every(row => row.revoked_at !== null)).toBe(true);
+      await expect(store.findActive(firstSession.sessionId)).resolves.toBeNull();
+      await expect(store.findActive(secondSession.sessionId)).resolves.toBeNull();
+    } finally {
+      // Identity lifecycle and identity rows are immutable/restricted by
+      // design; this suite runs against a disposable CI PostgreSQL database.
+      await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+    }
+  });
+
 });
