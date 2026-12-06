@@ -61,6 +61,16 @@ No Railway project, service, volume, secret, database, DNS, domain, or deploymen
 
 The runtime does not automatically run migrations. An operator must review the target database identity and backup state, then run `npm run db:migrate:up` as a separate, manually authorized staging operation. Do not point this command at Production.
 
+Migration 038 establishes the external-identity session-revocation boundary:
+
+- Applying it revokes all pre-existing web sessions and marks their stored user generation as zero, which can never match a live generation even if a revoked flag is accidentally cleared; users must authenticate again after the migration.
+- Every external-identity lifecycle status transition revokes all local sessions for that user in the same database transaction. Reactivation never restores an earlier session.
+- Session creation and lifecycle transitions serialize using the lifecycle-row then user-row lock order. Each user has a monotonically increasing session-security generation; every external-identity transition advances it and invalidates all of that user's existing sessions. Sessions also store their specific identity lifecycle version, and both values are validated on reads and token refresh.
+- Migration 038 is forward-only. Do not run a down migration or attempt to restore pre-migration session rows.
+- The runtime database role must have EXECUTE on `public.lock_active_external_identity_lifecycle(uuid, text, text)`, `public.lock_user_session_security(uuid, uuid)`, and `public.user_session_security_generation_matches(uuid, integer)`. Migration 038 grants these conditionally when `infinyx_app` already exists; if the role is created later, the migration operator must grant them explicitly before authenticated traffic is enabled.
+
+No migration is run by this code change. The database migration remains a separately authorized staging operation.
+
 ## 5. Acceptance tests
 
 - STG-01: incomplete staging configuration fails before listener startup.

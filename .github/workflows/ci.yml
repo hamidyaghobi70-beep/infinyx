@@ -6,6 +6,7 @@ on:
       - foundation/repository-foundation
       - release/**
       - remediation/**
+      - fix/external-identity-session-revocation-038
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
@@ -155,6 +156,9 @@ jobs:
             await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
             await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
             await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION user_session_security_generation_matches(uuid, integer) TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION lock_active_external_identity_lifecycle(uuid, text, text) TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION lock_user_session_security(uuid, uuid) TO ${role}`);
             const appUrl = new URL(process.env.DATABASE_URL);
             appUrl.username = role;
             appUrl.password = password;

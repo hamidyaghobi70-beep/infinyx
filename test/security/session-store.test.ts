@@ -368,6 +368,8 @@ describe("serialized web-session access-token refresh", () => {
       expect(sql).toContain("user_external_identities");
       expect(sql).toContain("user_external_identity_lifecycle");
       expect(sql).toContain("lifecycle.status = 'active'");
+      expect(sql).toContain("identity_lifecycle_version");
+      expect(sql).toContain("user_session_security_generation_matches");
       expect(sql).toContain("user_account_session_revocation_outbox");
       expect(sql).toContain("account_security.status = 'active'");
       expect(sql).not.toContain("refresh_attempt_id IS NULL");
@@ -392,18 +394,21 @@ describe("serialized web-session access-token refresh", () => {
     expect(fake.stored.refresh_attempt_id).toBe("4c4d8c1b-1e8f-4aab-9b61-40a6a32caa41");
   });
 
-  it("refuses to create a session unless the account is active and both revocation barriers are clear", async () => {
-    const pool = {
+  it("fails closed when the requested external identity is not active", async () => {
+    const queries: string[] = [];
+    const client = {
       query: vi.fn(async (sql: string) => {
-        expect(sql).toContain("user_account_security");
-        expect(sql).toContain("user_external_identities");
-        expect(sql).toContain("user_external_identity_lifecycle");
-        expect(sql).toContain("lifecycle.status = 'active'");
-        expect(sql).toContain("user_account_session_revocation_outbox");
-        expect(sql).toContain("identity_session_revocation_outbox");
+        queries.push(sql);
+        if (sql === "BEGIN" || sql === "ROLLBACK") return { rows: [], rowCount: null };
+        if (sql.includes("lock_active_external_identity_lifecycle")) {
+          expect(sql).toContain("lock_active_external_identity_lifecycle");
+          return { rows: [], rowCount: 0 };
+        }
         return { rows: [], rowCount: 0 };
-      })
-    } as unknown as Pool;
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
     const store = new PostgresWebSessionStore(pool, key, () => now);
 
     await expect(store.create({
@@ -412,13 +417,14 @@ describe("serialized web-session access-token refresh", () => {
       userId,
       issuer,
       subject: "subject-1",
-      tokenBundle: {
-        accessToken: "access-token",
-        accessTokenExpiresAt: now.getTime() + 300_000
-      },
+      tokenBundle: { accessToken: "access-token", accessTokenExpiresAt: now.getTime() + 300_000 },
       idleExpiresAt: new Date(now.getTime() + 1_800_000),
       absoluteExpiresAt: new Date(now.getTime() + 28_800_000)
     })).rejects.toThrow("Web session operation failed");
+
+    expect(queries).toContain("BEGIN");
+    expect(queries).toContain("ROLLBACK");
+    expect(client.release).toHaveBeenCalledOnce();
   });
 
 
