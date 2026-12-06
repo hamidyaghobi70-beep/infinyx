@@ -1682,6 +1682,22 @@ const fixtureClient = await adminPool.connect();
               ($5::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
       [disputedOrderId, tenantA, campaignId, futureOrderId, nextOrderId]
     );
+    const disputedStatementId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, '2026-12-03', 'USD', 2, 800, 800, 'closed', now())`,
+      [disputedStatementId, tenantA]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_items
+         (tenant_id, statement_id, assessment_id, amount_minor_units)
+       VALUES ($1, $2::uuid, $3::uuid, 800)`,
+      [tenantA, disputedStatementId, disputedAssessmentId]
+    );
+
     await adminPool.query(
       `INSERT INTO rinovyx_commission_assessments
          (assessment_id, tenant_id, order_id, campaign_id, currency_code,
@@ -1764,6 +1780,16 @@ const fixtureClient = await adminPool.connect();
       [tenantA, disputeId]
     );
     expect(resolved.rows[0]).toMatchObject({ dispute_state: "adjusted", assessment_state: "payable" });
+    const releasedHold = await adminPool.query(
+      `SELECT state, disputed_amount_minor_units::text AS disputed_amount_minor_units
+         FROM rinovyx_daily_settlement_statements
+        WHERE tenant_id = $1 AND statement_id = $2::uuid`,
+      [tenantA, disputedStatementId]
+    );
+    expect(releasedHold.rows[0]).toEqual({
+      state: "closed",
+      disputed_amount_minor_units: "0"
+    });
 
     const closed = await request(app)
       .post("/api/commission/settlements/close")
