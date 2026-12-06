@@ -57,7 +57,11 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/commission/suspensions/reactivate", methods: ["post"] },
       { path: "/commission/disputes", methods: ["get"] },
       { path: "/commission/assessments/:assessmentId/disputes", methods: ["post"] },
-      { path: "/commission/disputes/:disputeId/review", methods: ["post"] }
+      { path: "/commission/disputes/:disputeId/review", methods: ["post"] },
+      { path: "/commission/adjustments", methods: ["get"] },
+      { path: "/commission/disputes/:disputeId/adjustments", methods: ["post"] },
+      { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
+      { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
   });
 
