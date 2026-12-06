@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, posix } from "node:path";
 import { z } from "zod";
 
 const environmentSchema = z.object({
@@ -56,7 +56,7 @@ const environmentSchema = z.object({
         message: "Private Staging requires the authenticated RINOVYX API."
       });
     }
-    const auditRelativePath = relative("/data", resolve(config.AUDIT_DB_PATH));
+    const auditRelativePath = posix.relative("/data", posix.resolve(config.AUDIT_DB_PATH));
     if (!auditRelativePath || auditRelativePath === "." ||
         auditRelativePath.startsWith("..") || isAbsolute(auditRelativePath)) {
       context.addIssue({
