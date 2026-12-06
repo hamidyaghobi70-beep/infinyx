@@ -241,7 +241,7 @@ NODE
   TRANSACTION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
   RATE_LIMIT_HASH_KEY_BASE64="$(openssl rand -base64 32)" \
   NODE_EXTRA_CA_CERTS="$tmp_dir/localhost.crt" \
-  npm start >"$tmp_dir/authenticated-runtime.log" 2>&1 &
+  node dist/server.js >"$tmp_dir/authenticated-runtime.log" 2>&1 &
   runtime_pid=$!
 
   runtime_ready=0
