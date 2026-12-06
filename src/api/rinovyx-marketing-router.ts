@@ -206,7 +206,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
       if (!result) { response.status(404).json({ error: "campaign_not_found" }); return; }
       if ("error" in result) { response.status(409).json({ error: result.error }); return; }
       response.status(200).json({ campaign: serialize(result.campaign) });
-    })    }).catch(error => fail(response, error));
+    }).catch(error => fail(response, error));
   });
 
 
