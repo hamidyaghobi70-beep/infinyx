@@ -48,6 +48,13 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     if (adminPool) await adminPool.end();
   });
 
+  it("does not expose the internal user-lock helper to the runtime database role", async () => {
+    const privilege = await appPool.query<{ can_execute: boolean }>(
+      "SELECT has_function_privilege(current_user, 'public.lock_user_session_security(uuid, uuid)', 'EXECUTE') AS can_execute"
+    );
+    expect(privilege.rows[0]?.can_execute).toBe(false);
+  });
+
   it("revokes sessions on suspend and keeps them revoked after reactivation", async () => {
     const userId = randomUUID();
     const issuer = `https://lifecycle-${randomUUID()}.example.test`;
