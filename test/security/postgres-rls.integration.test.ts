@@ -1286,7 +1286,12 @@ const fixtureClient = await adminPool.connect();
         [tenantA, orderId, String(Number(amount) * 2)]
       );
       await fixtureClient.query(
-        `UPDATE orders SET status = 'fulfilled', confirmed_at = now(), fulfilled_at = now()
+        `UPDATE orders SET status = 'confirmed', confirmed_at = now()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantA, orderId]
+      );
+      await fixtureClient.query(
+        `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantA, orderId]
       );
@@ -1473,7 +1478,12 @@ const fixtureClient = await adminPool.connect();
       [tenantA, orderId]
     );
     await fixtureClient.query(
-      `UPDATE orders SET status = 'fulfilled', confirmed_at = now(), fulfilled_at = now()
+      `UPDATE orders SET status = 'confirmed', confirmed_at = now()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantA, orderId]
+    );
+    await fixtureClient.query(
+      `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantA, orderId]
     );
