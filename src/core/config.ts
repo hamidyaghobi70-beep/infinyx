@@ -2,7 +2,7 @@ import { isAbsolute, posix } from "node:path";
 import { z } from "zod";
 
 const environmentSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
   RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging"]).default("local"),
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
@@ -35,11 +35,11 @@ const environmentSchema = z.object({
   }
 
   if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging") {
-    if (config.NODE_ENV !== "development") {
+    if (config.NODE_ENV !== "staging") {
       context.addIssue({
         code: "custom",
         path: ["NODE_ENV"],
-        message: "Private Staging requires NODE_ENV=development; Production settings remain isolated."
+        message: "Private Staging requires NODE_ENV=staging; Production settings remain isolated."
       });
     }
     if (config.HOST !== "0.0.0.0") {
