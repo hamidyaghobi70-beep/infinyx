@@ -257,6 +257,10 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         [userId, issuer, subject]
       );
       await store.create(session);
+      const initialBundle = await adminPool.query<{ encrypted_token_bundle: Buffer }>(
+        "SELECT encrypted_token_bundle FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(session.sessionId)]
+      );
 
       await blocker.query("BEGIN");
       blockerOpen = true;
@@ -427,9 +431,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       );
       expect(stored.rows[0]?.revoked_at).not.toBeNull();
       expect(stored.rows[0]?.refresh_attempt_id).toBeNull();
-      expect(stored.rows[0]?.encrypted_token_bundle).toEqual(
-        encryptSessionTokenBundle({ ...session.tokenBundle, csrfToken: session.csrfToken }, encryptionKey)
-      );
+      expect(stored.rows[0]?.encrypted_token_bundle).toEqual(initialBundle.rows[0]?.encrypted_token_bundle);
       await expect(store.findActive(session.sessionId)).resolves.toBeNull();
     } finally {
       if (blockerOpen) {
