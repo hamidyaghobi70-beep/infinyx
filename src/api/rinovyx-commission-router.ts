@@ -141,7 +141,13 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                 adjustment_minor_units::text AS adjustment_minor_units,
                 amount_due_minor_units::text AS amount_due_minor_units,
                 disputed_amount_minor_units::text AS disputed_amount_minor_units,
-                (amount_due_minor_units - disputed_amount_minor_units)::text AS payable_amount_minor_units,
+                (amount_due_minor_units - disputed_amount_minor_units - COALESCE((
+                   SELECT SUM(p.amount_minor_units)
+                     FROM rinovyx_settlement_payment_submissions p
+                    WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                      AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                      AND p.state = 'verified'
+                 ), 0))::text AS payable_amount_minor_units,
                 state, closed_at, settled_at
            FROM rinovyx_daily_settlement_statements
           WHERE tenant_id = $1
@@ -471,11 +477,18 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         }
 
         const rows = await tx.query<{
-          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string; disputed_amount_minor_units: string;
+          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string; verified_amount_minor_units: string;
         }>(
           `SELECT statement_id::text AS statement_id, state, currency_code,
                   amount_due_minor_units::text AS amount_due_minor_units,
-                  disputed_amount_minor_units::text AS disputed_amount_minor_units
+                  disputed_amount_minor_units::text AS disputed_amount_minor_units,
+                  COALESCE((
+                    SELECT SUM(p.amount_minor_units)::text
+                      FROM rinovyx_settlement_payment_submissions p
+                     WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                       AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                       AND p.state = 'verified'
+                  ), '0') AS verified_amount_minor_units
              FROM rinovyx_daily_settlement_statements
             WHERE tenant_id = $1 AND statement_id = $2::uuid
             FOR UPDATE`, [tenantId, statementId]
@@ -483,7 +496,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const statement = rows[0];
         if (!statement) return { kind: "not_found" as const };
         if (statement.state !== "closed" || statement.currency_code !== currencyCode ||
-            (BigInt(statement.amount_due_minor_units) - BigInt(statement.disputed_amount_minor_units)) !== amount) {
+            (BigInt(statement.amount_due_minor_units) - BigInt(statement.disputed_amount_minor_units) - BigInt(statement.verified_amount_minor_units)) !== amount) {
           return { kind: "amount_or_statement_mismatch" as const };
         }
         const pending = await tx.query<{ payment_submission_id: string }>(
@@ -558,7 +571,13 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                   p.currency_code, p.state AS payment_state,
                   s.state AS statement_state,
                   s.amount_due_minor_units::text AS amount_due_minor_units,
-                  s.disputed_amount_minor_units::text AS disputed_amount_minor_units
+                  s.disputed_amount_minor_units::text AS disputed_amount_minor_units,
+                  COALESCE((
+                    SELECT SUM(v.amount_minor_units)::text
+                      FROM rinovyx_settlement_payment_submissions v
+                     WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                       AND v.state = 'verified'
+                  ), '0') AS verified_amount_minor_units
              FROM rinovyx_settlement_payment_submissions p
              JOIN rinovyx_daily_settlement_statements s
                ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
@@ -567,11 +586,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const submission = rows[0];
         if (!submission) return { kind: "not_found" as const };
-        if (submission.payment_state === "verified" && submission.statement_state === "settled") {
+        if (submission.payment_state === "verified") {
           return { kind: "already_verified" as const, statementId: submission.statement_id };
         }
         if (submission.payment_state !== "submitted" || submission.statement_state !== "closed" ||
-            BigInt(submission.amount_minor_units) !== (BigInt(submission.amount_due_minor_units) - BigInt(submission.disputed_amount_minor_units))) {
+            BigInt(submission.amount_minor_units) !== (BigInt(submission.amount_due_minor_units) - BigInt(submission.disputed_amount_minor_units) - BigInt(submission.verified_amount_minor_units))) {
           return { kind: "not_verifiable" as const };
         }
         await tx.query(
@@ -581,9 +600,27 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           [tenantId, paymentSubmissionId, principal.userId]
         );
         await tx.query(
-          `UPDATE rinovyx_daily_settlement_statements
-              SET state = 'settled', settled_at = now(), updated_at = now()
-            WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'closed'`,
+          `UPDATE rinovyx_daily_settlement_statements s
+              SET state = CASE
+                    WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
+                      SELECT COALESCE(SUM(v.amount_minor_units), 0)
+                        FROM rinovyx_settlement_payment_submissions v
+                       WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                         AND v.state = 'verified'
+                    ) THEN 'settled'
+                    ELSE 'closed'
+                  END,
+                  settled_at = CASE
+                    WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
+                      SELECT COALESCE(SUM(v.amount_minor_units), 0)
+                        FROM rinovyx_settlement_payment_submissions v
+                       WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                         AND v.state = 'verified'
+                    ) THEN now()
+                    ELSE NULL
+                  END,
+                  updated_at = now()
+            WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid AND s.state = 'closed'`,
           [tenantId, submission.statement_id]
         );
         await tx.query(
@@ -594,7 +631,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                    $6, jsonb_build_object('paymentSubmissionId', $7::text, 'verifiedByUserId', $8::text))`,
           [randomUUID(), tenantId, submission.statement_id, submission.currency_code,
             (-BigInt(submission.amount_minor_units)).toString(),
-            `settlement-verified:${submission.statement_id}`, paymentSubmissionId, principal.userId]
+            `settlement-verified:${submission.statement_id}:${paymentSubmissionId}`, paymentSubmissionId, principal.userId]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
