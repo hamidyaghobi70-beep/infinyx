@@ -239,6 +239,97 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     }
   });
 
+  it("rejects a touch queued behind an uncommitted lifecycle revocation", async () => {
+    const userId = randomUUID();
+    const issuer = \`https://lifecycle-touch-race-\${randomUUID()}.example.test\`;
+    const subject = \`subject-\${randomUUID()}\`;
+    const session = newSession(userId, issuer, subject);
+    const store = new PostgresWebSessionStore(appPool, encryptionKey);
+    const blocker = await adminPool.connect();
+    let blockerOpen = false;
+    let transitionPending: Promise<unknown> | undefined;
+
+    try {
+      await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
+      const identity = await adminPool.query<{ identity_id: string }>(
+        "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3) RETURNING identity_id::text",
+        [userId, issuer, subject]
+      );
+      await store.create(session);
+
+      await blocker.query("BEGIN");
+      blockerOpen = true;
+      await blocker.query(
+        "SELECT session_id_hash FROM web_sessions WHERE session_id_hash = $1 FOR UPDATE",
+        [hashOpaqueSecret(session.sessionId)]
+      );
+
+      transitionPending = adminPool.query(
+        \`UPDATE user_external_identity_lifecycle
+            SET status = 'suspended',
+                version = version + 1,
+                updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
+                status_changed_by = $2::uuid,
+                status_change_reason = 'security_test_touch_race',
+                status_change_correlation_id = $3::uuid
+          WHERE identity_id = $1::uuid\`,
+        [identity.rows[0]!.identity_id, userId, randomUUID()]
+      ).then(() => null, error => error);
+
+      let transitionWaiting = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const waiting = await adminPool.query(
+          \`SELECT 1 FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock'
+              AND query ILIKE 'UPDATE user_external_identity_lifecycle%'
+            LIMIT 1\`
+        );
+        if (waiting.rows.length === 1) {
+          transitionWaiting = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(transitionWaiting).toBe(true);
+
+      const touchPending = store.touch(session.sessionId, new Date(Date.now() + 120_000));
+      let touchWaiting = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const waiting = await adminPool.query(
+          \`SELECT 1 FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock'
+              AND query ILIKE 'UPDATE web_sessions SET last_seen_at%'
+            LIMIT 1\`
+        );
+        if (waiting.rows.length === 1) {
+          touchWaiting = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(touchWaiting).toBe(true);
+
+      await blocker.query("COMMIT");
+      blockerOpen = false;
+      expect(await transitionPending).toBeNull();
+      await expect(touchPending).resolves.toBe(false);
+      await expect(store.findActive(session.sessionId)).resolves.toBeNull();
+
+      const stored = await adminPool.query<{ revoked_at: Date | null }>(
+        "SELECT revoked_at FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(session.sessionId)]
+      );
+      expect(stored.rows[0]?.revoked_at).not.toBeNull();
+    } finally {
+      if (blockerOpen) {
+        try { await blocker.query("ROLLBACK"); } catch { /* preserve test result */ }
+      }
+      if (transitionPending) await Promise.allSettled([transitionPending]);
+      blocker.release();
+      await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+    }
+  }, 15_000);
+
   it("does not persist an in-flight provider refresh after lifecycle revocation", async () => {
     const userId = randomUUID();
     const issuer = `https://lifecycle-refresh-${randomUUID()}.example.test`;
