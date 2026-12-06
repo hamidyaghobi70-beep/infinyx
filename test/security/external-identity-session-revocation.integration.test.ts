@@ -248,6 +248,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     const blocker = await adminPool.connect();
     let blockerOpen = false;
     let transitionPending: Promise<unknown> | undefined;
+    let touchPending: Promise<boolean> | undefined;
 
     try {
       await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
@@ -292,13 +293,13 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       }
       expect(transitionWaiting).toBe(true);
 
-      const touchPending = store.touch(session.sessionId, new Date(Date.now() + 120_000));
+      touchPending = store.touch(session.sessionId, new Date(Date.now() + 120_000));
       let touchWaiting = false;
       for (let attempt = 0; attempt < 100; attempt += 1) {
         const waiting = await adminPool.query(
           `SELECT 1 FROM pg_stat_activity
             WHERE wait_event_type = 'Lock'
-              AND query ILIKE 'UPDATE web_sessions SET last_seen_at%'
+              AND query ILIKE 'UPDATE web_sessions%SET last_seen_at%'
             LIMIT 1`
         );
         if (waiting.rows.length === 1) {
@@ -312,7 +313,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       await blocker.query("COMMIT");
       blockerOpen = false;
       expect(await transitionPending).toBeNull();
-      await expect(touchPending).resolves.toBe(false);
+      await expect(touchPending!).resolves.toBe(false);
       await expect(store.findActive(session.sessionId)).resolves.toBeNull();
 
       const stored = await adminPool.query<{ revoked_at: Date | null }>(
@@ -324,7 +325,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       if (blockerOpen) {
         try { await blocker.query("ROLLBACK"); } catch { /* preserve test result */ }
       }
-      if (transitionPending) await Promise.allSettled([transitionPending]);
+      await Promise.allSettled([transitionPending, touchPending].filter(Boolean) as Promise<unknown>[]);
       blocker.release();
       await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
     }
