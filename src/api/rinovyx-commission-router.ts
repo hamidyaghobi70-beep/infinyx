@@ -349,21 +349,6 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        const rows = await tx.query<{
-          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string;
-        }>(
-          `SELECT statement_id::text AS statement_id, state, currency_code,
-                  amount_due_minor_units::text AS amount_due_minor_units
-             FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1 AND statement_id = $2::uuid
-            FOR UPDATE`, [tenantId, statementId]
-        );
-        const statement = rows[0];
-        if (!statement) return { kind: "not_found" as const };
-        if (statement.state !== "closed" || statement.currency_code !== currencyCode ||
-            BigInt(statement.amount_due_minor_units) !== amount) {
-          return { kind: "amount_or_statement_mismatch" as const };
-        }
         await tx.query(
           "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
           [`rinovyx-payment-submission:${tenantId}:${idempotencyKey}`]
@@ -388,6 +373,22 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           return sameRequest
             ? { kind: "existing" as const, submission: prior[0] }
             : { kind: "idempotency_conflict" as const };
+        }
+
+        const rows = await tx.query<{
+          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string;
+        }>(
+          `SELECT statement_id::text AS statement_id, state, currency_code,
+                  amount_due_minor_units::text AS amount_due_minor_units
+             FROM rinovyx_daily_settlement_statements
+            WHERE tenant_id = $1 AND statement_id = $2::uuid
+            FOR UPDATE`, [tenantId, statementId]
+        );
+        const statement = rows[0];
+        if (!statement) return { kind: "not_found" as const };
+        if (statement.state !== "closed" || statement.currency_code !== currencyCode ||
+            BigInt(statement.amount_due_minor_units) !== amount) {
+          return { kind: "amount_or_statement_mismatch" as const };
         }
         const pending = await tx.query<{ payment_submission_id: string }>(
           `SELECT payment_submission_id::text AS payment_submission_id
@@ -420,7 +421,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       if (result.kind === "pending_exists") { response.status(409).json({ error: "payment_submission_already_pending" }); return; }
       if (result.kind === "idempotency_conflict") { response.status(409).json({ error: "idempotency_key_reused_with_different_request" }); return; }
       response.status(result.kind === "existing" ? 200 : 201).json({
-        submission: result.submission, verificationRequired: true, idempotent: result.kind === "existing"
+        submission: result.submission,
+        verificationRequired: result.submission.state === "submitted",
+        idempotent: result.kind === "existing"
       });
     }).catch(error => fail(response, error));
   });
