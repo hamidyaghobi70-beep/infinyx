@@ -41,6 +41,14 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const CHANNELS = new Set<CampaignChannel>(["instagram", "website", "referral", "offline", "other"]);
 const STATUSES = new Set<CampaignStatus>(["draft", "active", "paused", "completed"]);
 
+function canTransitionCampaign(from: CampaignStatus, to: CampaignStatus): boolean {
+  if (from === to) return true;
+  if (from === "draft") return to === "active";
+  if (from === "active") return to === "paused" || to === "completed";
+  if (from === "paused") return to === "active" || to === "completed";
+  return false;
+}
+
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
   if (typeof value !== "string" || !value.trim() || value.length > 256 || CONTROL.test(value)) {
@@ -183,6 +191,20 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
       permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
         if (body.status === "active") await assertMarketingServiceNotSuspended(tx, tenantId);
+        const currentRows = await tx.query<CampaignRow>(
+          `SELECT campaign_id::text AS campaign_id, name, objective, channel, status,
+                  source_code, content_draft, starts_at, ends_at, created_at, updated_at
+             FROM marketing_campaigns
+            WHERE tenant_id = $1 AND campaign_id = $2::uuid
+            FOR UPDATE`,
+          [tenantId, campaignId]
+        );
+        const current = currentRows[0];
+        if (!current) return null;
+        if (body.status !== undefined &&
+            !canTransitionCampaign(current.status, body.status as CampaignStatus)) {
+          return { error: "invalid_campaign_transition" } as const;
+        }
         const rows = await tx.query<CampaignRow>(
           `UPDATE marketing_campaigns
               SET name = COALESCE($3, name),
@@ -196,11 +218,12 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
           [tenantId, campaignId, name ?? null, objective ?? null, body.status ?? null,
             body.contentDraft !== undefined, contentDraft ?? null]
         );
-        return rows[0] ?? null;
+        return rows[0] ? { campaign: rows[0] } : null;
       }
-    }).then(row => {
-      if (!row) { response.status(404).json({ error: "campaign_not_found" }); return; }
-      response.status(200).json({ campaign: serialize(row) });
+    }).then(result => {
+      if (!result) { response.status(404).json({ error: "campaign_not_found" }); return; }
+      if ("error" in result) { response.status(409).json({ error: result.error }); return; }
+      response.status(200).json({ campaign: serialize(result.campaign) });
     }).catch(error => fail(response, error));
   });
 
