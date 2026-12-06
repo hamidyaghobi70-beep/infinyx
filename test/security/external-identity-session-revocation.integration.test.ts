@@ -241,8 +241,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
 
   it("rejects a touch queued behind an uncommitted lifecycle revocation", async () => {
     const userId = randomUUID();
-    const issuer = \`https://lifecycle-touch-race-\${randomUUID()}.example.test\`;
-    const subject = \`subject-\${randomUUID()}\`;
+    const issuer = `https://lifecycle-touch-race-${randomUUID()}.example.test`;
+    const subject = `subject-${randomUUID()}`;
     const session = newSession(userId, issuer, subject);
     const store = new PostgresWebSessionStore(appPool, encryptionKey);
     const blocker = await adminPool.connect();
@@ -265,24 +265,24 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       );
 
       transitionPending = adminPool.query(
-        \`UPDATE user_external_identity_lifecycle
+        `UPDATE user_external_identity_lifecycle
             SET status = 'suspended',
                 version = version + 1,
                 updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
                 status_changed_by = $2::uuid,
                 status_change_reason = 'security_test_touch_race',
                 status_change_correlation_id = $3::uuid
-          WHERE identity_id = $1::uuid\`,
+          WHERE identity_id = $1::uuid`,
         [identity.rows[0]!.identity_id, userId, randomUUID()]
       ).then(() => null, error => error);
 
       let transitionWaiting = false;
       for (let attempt = 0; attempt < 100; attempt += 1) {
         const waiting = await adminPool.query(
-          \`SELECT 1 FROM pg_stat_activity
+          `SELECT 1 FROM pg_stat_activity
             WHERE wait_event_type = 'Lock'
               AND query ILIKE 'UPDATE user_external_identity_lifecycle%'
-            LIMIT 1\`
+            LIMIT 1`
         );
         if (waiting.rows.length === 1) {
           transitionWaiting = true;
@@ -296,10 +296,10 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       let touchWaiting = false;
       for (let attempt = 0; attempt < 100; attempt += 1) {
         const waiting = await adminPool.query(
-          \`SELECT 1 FROM pg_stat_activity
+          `SELECT 1 FROM pg_stat_activity
             WHERE wait_event_type = 'Lock'
               AND query ILIKE 'UPDATE web_sessions SET last_seen_at%'
-            LIMIT 1\`
+            LIMIT 1`
         );
         if (waiting.rows.length === 1) {
           touchWaiting = true;
