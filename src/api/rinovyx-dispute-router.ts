@@ -103,8 +103,9 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
           "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
           ["rinovyx-settlement:" + tenantId + ":" + initial[0].settlement_date]
         );
-        const assessments = await tx.query<{ state: string; settlement_date: string }>(
-          `SELECT state, settlement_date::text AS settlement_date
+        const assessments = await tx.query<{ state: string; settlement_date: string; commission_minor_units: string }>(
+          `SELECT state, settlement_date::text AS settlement_date,
+                  commission_minor_units::text AS commission_minor_units
              FROM rinovyx_commission_assessments
             WHERE tenant_id = $1 AND assessment_id = $2::uuid
             FOR UPDATE`, [tenantId, assessmentId]
@@ -148,14 +149,18 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND assessment_id = $2::uuid AND state = 'payable'`,
           [tenantId, assessmentId]
         );
-        if (statement) {
-          await tx.query(
+        if (statement && (statement.state === "closed" || statement.state === "overdue")) {
+          const held = await tx.query<{ statement_id: string }>(
             `UPDATE rinovyx_daily_settlement_statements
-                SET state = 'disputed', updated_at = now()
+                SET amount_due_minor_units = amount_due_minor_units - $3::bigint,
+                    updated_at = now()
               WHERE tenant_id = $1 AND statement_id = $2::uuid
-                AND state IN ('open','closed','overdue')`,
-            [tenantId, statement.statement_id]
+                AND state IN ('closed','overdue')
+                AND amount_due_minor_units >= $3::bigint
+              RETURNING statement_id::text AS statement_id`,
+            [tenantId, statement.statement_id, assessment.commission_minor_units]
           );
+          if (held.length !== 1) return { kind: "statement_balance_inconsistent" as const };
         }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
@@ -170,6 +175,7 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
       if (result.kind === "already_settled") { response.status(409).json({ error: "statement_already_settled" }); return; }
       if (result.kind === "statement_already_disputed") { response.status(409).json({ error: "statement_already_disputed" }); return; }
       if (result.kind === "statement_not_disputable") { response.status(409).json({ error: "statement_not_disputable" }); return; }
+      if (result.kind === "statement_balance_inconsistent") { response.status(409).json({ error: "statement_balance_inconsistent" }); return; }
       response.status(201).json({ disputeId: result.disputeId, statementId: result.statementId, state: "submitted", financialAdjustmentPosted: false });
     }).catch(error => fail(response, error));
   });
@@ -216,13 +222,17 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
         const rows = await tx.query<{
           assessment_id: string; statement_id: string | null; submitted_by_user_id: string;
           state: string; prior_assessment_state: string; prior_statement_state: string | null;
+          commission_minor_units: string;
         }>(
-          `SELECT assessment_id::text AS assessment_id, statement_id::text AS statement_id,
-                  submitted_by_user_id::text AS submitted_by_user_id, state,
-                  prior_assessment_state, prior_statement_state
-             FROM rinovyx_commission_disputes
-            WHERE tenant_id = $1 AND dispute_id = $2::uuid
-            FOR UPDATE`, [tenantId, disputeId]
+          `SELECT d.assessment_id::text AS assessment_id, d.statement_id::text AS statement_id,
+                  d.submitted_by_user_id::text AS submitted_by_user_id, d.state,
+                  d.prior_assessment_state, d.prior_statement_state,
+                  a.commission_minor_units::text AS commission_minor_units
+             FROM rinovyx_commission_disputes d
+             JOIN rinovyx_commission_assessments a
+               ON a.tenant_id = d.tenant_id AND a.assessment_id = d.assessment_id
+            WHERE d.tenant_id = $1 AND d.dispute_id = $2::uuid
+            FOR UPDATE OF d, a`, [tenantId, disputeId]
         );
         const dispute = rows[0];
         if (!dispute) return { kind: "not_found" as const };
@@ -251,18 +261,15 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
                 )`,
             [tenantId, dispute.assessment_id, dispute.prior_assessment_state, disputeId]
           );
-          if (dispute.statement_id && dispute.prior_statement_state) {
+          if (dispute.statement_id &&
+              (dispute.prior_statement_state === "closed" || dispute.prior_statement_state === "overdue")) {
             await tx.query(
-              `UPDATE rinovyx_daily_settlement_statements s
-                  SET state = $3, updated_at = now()
-                WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid
-                  AND s.state = 'disputed'
-                  AND NOT EXISTS (
-                    SELECT 1 FROM rinovyx_commission_disputes d
-                     WHERE d.tenant_id = $1 AND d.statement_id = $2::uuid
-                       AND d.dispute_id <> $4::uuid AND d.state IN ('submitted','approved')
-                  )`,
-              [tenantId, dispute.statement_id, dispute.prior_statement_state, disputeId]
+              `UPDATE rinovyx_daily_settlement_statements
+                  SET amount_due_minor_units = amount_due_minor_units + $3::bigint,
+                      updated_at = now()
+                WHERE tenant_id = $1 AND statement_id = $2::uuid
+                  AND state IN ('closed','overdue')`,
+              [tenantId, dispute.statement_id, dispute.commission_minor_units]
             );
           }
         }
