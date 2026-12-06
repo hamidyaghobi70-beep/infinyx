@@ -1,7 +1,7 @@
 # RINOVYX — Runtime Database Consumer and Role Matrix
 
 - Document ID: RINOVYX-RUNTIME-DB-CONSUMER-MATRIX-001
-- Revision: R0.1
+- Revision: R0.2
 - Status: DRAFT — READ-ONLY SOURCE INVENTORY; NOT FOUNDER-APPROVED
 - Source baseline: PR #143 head `a822257c4fd3bc3f119e199c0e299d393fc8fa1c`
 - Review date: 2026-12-07
@@ -110,10 +110,47 @@ This is an architecture recommendation only. It requires code/configuration desi
 10. Trace invitation, recovery, outbox and reminder-log callers. Until proven, do not grant access to their tables or completion functions.
 11. Repeat positive and negative tests using the exact intended Runtime login, not a test role that merely resembles it.
 
-## 6. Disposition
+## 6. Test evidence reconciliation (R0.2)
 
 The inspected application has a single shared Pool composition and therefore a broad combined persistence surface. Financial DML alone is not a complete Runtime privilege specification.
 
 **HOLD — SOURCE CONSUMERS EXPANDED; ACTUAL ROLE IDENTITY, EFFECTIVE ACLs, FUNCTION OWNERSHIP/EXECUTE, AND DATABASE TEST EVIDENCE NOT VERIFIED.**
+
+No database query, GRANT/REVOKE, role provisioning, credential change, migration execution, infrastructure provisioning, staging deployment, merge, release, provider activation or financial operation is authorized by this document.
+
+
+### 6.1 PostgreSQL RLS integration role
+
+The inspected `test/security/postgres-rls.integration.test.ts` creates a fresh role per test run with `LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`, grants schema usage and selected table privileges, then constructs the application pool using that role's credentials. The test explicitly verifies `rolsuper=false` and `rolbypassrls=false`.
+
+This is meaningful evidence that RLS and multiple tenant workflows work under a restricted, non-bypass role. It is not evidence that the deployed Runtime role has the same identity, grants, memberships or ownership posture.
+
+The test role receives broad DML on `tenants`, `tenant_memberships`, `tenant_invitations` and several application tables. It is deliberately granted SELECT/INSERT/UPDATE/DELETE on `tenant_membership_audit_events` and `tenant_invitation_audit_events` so the test can prove that database triggers reject tampering. Those deliberately broad test-only grants must not be copied into production Runtime grants.
+
+### 6.2 Covered workflows confirmed in test source
+
+- Cross-tenant read/write isolation and active-membership enforcement are tested under the restricted PostgreSQL role.
+- Workspace directory is tested under real PostgreSQL RLS for two different users and multiple workspaces; inactive memberships are excluded.
+- Tenant bootstrap is tested under forced RLS; the test verifies the tenant row, owner membership and privileged-action audit event persisted.
+- Tenant membership audit immutability is tested by attempting UPDATE and DELETE under a role that has those privileges, proving the trigger rather than ACL denies mutation.
+- The rate-limit store has a PostgreSQL integration suite covering shared atomic counters, concurrency, decrement, reset and bounded expired-row cleanup. The inspected test uses its configured integration Pool; it does not establish that the restricted RLS test role is the same role or that the deployed Runtime login has the required grants.
+- Web session refresh has PostgreSQL integration coverage for durable refresh reservation and token persistence. The inspected test creates an application Pool and a separate admin Pool, but does not establish use of the final deployed Runtime identity.
+- OIDC login transaction unit tests verify SQL shape and store behavior with a test double; this is not an exact-Runtime PostgreSQL ACL test.
+
+### 6.3 Remaining proof gaps after test reconciliation
+
+1. The ephemeral RLS role is not a deployment identity and is created with test-specific grants. Its exact ACL set is not a final Runtime grant specification.
+2. No test evidence in the inspected files proves the exact deployed Runtime login's effective `pg_roles`, inherited memberships, object ownership, PUBLIC grants, default privileges or SECURITY DEFINER EXECUTE rights.
+3. The restricted RLS role's grants are not a least-privilege template: it includes extra tenant/invitation DML and deliberately broad audit-table DML for trigger testing.
+4. No integrated exact-Runtime test currently demonstrates all shared-pool consumers together: tenant/bootstrap + domain financial routes + OIDC login/session lifecycle + rate limiter + global/tenant audit persistence.
+5. The rate-limit and web-session integration suites use separately configured pools and credentials; their connection role must be identified before these suites can be accepted as Runtime ACL evidence.
+6. The conditional `infinyx_app` grants in Migration 015 remain unproven for the actual application login.
+7. Invitation delivery, recovery and outbox completion ownership remain unresolved; no unverified worker grant should be issued.
+
+## 7. Updated disposition
+
+The source-derived Runtime consumer inventory is expanded and test evidence is now distinguished from production-role proof. Existing PostgreSQL tests provide real evidence for RLS, workspace isolation, tenant bootstrap, membership audit immutability, rate limiting and session refresh under their respective test configurations.
+
+**HOLD — INTEGRATION COVERAGE EXISTS, BUT THE EXACT DEPLOYED RUNTIME ROLE, EFFECTIVE PRIVILEGES, AND A COMPLETE SHARED-POOL ROLE TEST REMAIN UNVERIFIED.**
 
 No database query, GRANT/REVOKE, role provisioning, credential change, migration execution, infrastructure provisioning, staging deployment, merge, release, provider activation or financial operation is authorized by this document.
