@@ -81,7 +81,7 @@ const environmentSchema = z.object({
     context.addIssue({
       code: "custom",
       path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
-      message: "Authenticated RINOVYX runtime activation is restricted to private development/test environments."
+      message: "Authenticated RINOVYX runtime activation is restricted to non-production environments."
     });
   }
   if (config.RINOVYX_DEPLOYMENT_ENV !== "private-staging" &&
