@@ -96,8 +96,12 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
         if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
 
-        const effectiveCutoff = getRinovyxSettlementCutoff(overdue[0]!.settlement_date);
-        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(effectiveCutoff);
+        // The cutoff determines when a balance becomes overdue, but the
+        // minimum duration must start when this manual command actually enforces
+        // the suspension. Otherwise a late operator action could create a
+        // suspension whose 24-hour minimum had already elapsed.
+        const suspendedAt = new Date();
+        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(suspendedAt);
         const suspensionId = randomUUID();
         const inserted = await tx.query<{ suspension_id: string }>(
           `INSERT INTO rinovyx_merchant_service_suspensions
@@ -105,7 +109,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz)
            ON CONFLICT (tenant_id) WHERE lifted_at IS NULL DO NOTHING
            RETURNING suspension_id::text AS suspension_id`,
-          [suspensionId, tenantId, overdue[0]!.statement_id, effectiveCutoff.toISOString(), effectiveMinimumUntil.toISOString()]
+          [suspensionId, tenantId, overdue[0]!.statement_id, suspendedAt.toISOString(), effectiveMinimumUntil.toISOString()]
         );
         if (!inserted[0]) {
           const current = await tx.query<{ suspension_id: string }>(
@@ -121,7 +125,7 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
           resourceType: "rinovyx.merchant_suspension",
           resourceId: suspensionId
         }, tx);
-        return { kind: "suspended" as const, suspensionId, suspendedAt: effectiveCutoff.toISOString(), minimumUntil: effectiveMinimumUntil.toISOString() };
+        return { kind: "suspended" as const, suspensionId, suspendedAt: suspendedAt.toISOString(), minimumUntil: effectiveMinimumUntil.toISOString() };
       }
     }).then(result => {
       if (result.kind === "dispute_review_required") { response.status(409).json({ error: "dispute_review_required" }); return; }
