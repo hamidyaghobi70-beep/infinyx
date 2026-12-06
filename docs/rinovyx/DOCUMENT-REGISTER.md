@@ -46,6 +46,12 @@ This register distinguishes imported historical artifacts from newly prepared au
 - `05-finance/RINOVYX-COMMISSION-RATE-POLICY-R0.1.md` — **DRAFT FOR CONTRACT / LEGAL / ACCOUNTING REVIEW**; source blob `b29a80a2bb983874dfb9a9e5360fba744f8f15cb`.
 - `05-finance/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-POLICY-CODE-RECONCILIATION-R0.1.md` — **READ-ONLY AUDIT — OPEN FINDINGS**.
 
+## 99 — Archive
+
+- `04-operations/RINOVYX-PRIVATE-PILOT-RUNTIME-BOOTSTRAP-001.md` — **DRAFT IMPLEMENTATION DESIGN — NOT MERGED / NOT RELEASE-APPROVED**; imported from `feat/rinovyx-private-pilot-runtime-bootstrap`, source blob `528adfd287cf530dbba800427d927606909469e3`.
+- `99-archive/RINOVYX-BRAND-ASSET-REGISTER-001-HISTORICAL.md` — **HISTORICAL / SUPERSEDED**; original register incorrectly states `rinovyx.ir` is not verified as purchased; superseded by `03-infrastructure/RINOVYX-DOMAIN-001.md`; source blob `0a4efc7d9ea3772854a98e4ee2aa47fd65b2cf5f`.
+- `99-archive/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.1.md` — **HISTORICAL / SUPERSEDED BY R0.2**; preserved for decision history; source blob `22f50aa5adc4283c02909fbcc4dea802b3b01b82`.
+
 ## 06 — Security
 - `06-security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md` — IMPORTED — STATUS UNVERIFIED.
 
@@ -53,7 +59,7 @@ This register distinguishes imported historical artifacts from newly prepared au
 - `08-audits/RINOVYX-RELEASE-READINESS-AND-OPEN-FINDINGS-R0.1.md` — **CONSOLIDATED READ-ONLY REVIEW; RELEASE HOLD**.
 
 ## Reconciliation limits
-The 20 initial imported documents were copied from the PR #155 merge snapshot. Additional source documents were discovered on other branches and are being added with provenance. This register does not claim that every historical branch or every RINOVYX-related file has been exhaustively inventoried. Documents not yet copied or independently verified must not be treated as registered or approved.
+The 20 initial imported documents were copied from the PR #155 merge snapshot. A read-only branch comparison identified 13 additional RINOVYX-named branches. Only RINOVYX documentation was selectively imported; source code, migrations, tests, workflows and unrelated INFINYX documentation were deliberately excluded. Duplicate copies of shared documents across implementation branches were not re-imported. R0.1 settlement policy and the stale brand asset register are retained under 99-archive with explicit supersession notes in this register. This is a scoped reconciliation of the identified RINOVYX branches, not a claim that every historical repository artifact has been exhaustively inventoried.
 
 ## Governance and release boundary
 This branch remains separate from `main`. Registration does not authorize source-code changes, PR #143 merge, migrations, infrastructure provisioning, paid services, deployment, release, Provider/Agent activation, real customer data or real financial operations. Each remains subject to its own explicit Founder authorization.
