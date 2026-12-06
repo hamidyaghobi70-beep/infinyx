@@ -264,12 +264,26 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
           if (dispute.statement_id &&
               (dispute.prior_statement_state === "closed" || dispute.prior_statement_state === "overdue")) {
             await tx.query(
-              `UPDATE rinovyx_daily_settlement_statements
-                  SET disputed_amount_minor_units = disputed_amount_minor_units - $3::bigint,
+              `WITH verified AS (
+                 SELECT COALESCE(SUM(amount_minor_units), 0)::bigint AS paid_minor_units
+                   FROM rinovyx_settlement_payment_submissions
+                  WHERE tenant_id = $1 AND statement_id = $2::uuid AND state = 'verified'
+               )
+               UPDATE rinovyx_daily_settlement_statements s
+                  SET disputed_amount_minor_units = s.disputed_amount_minor_units - $3::bigint,
+                      state = CASE
+                        WHEN s.state = 'settled'
+                         AND s.amount_due_minor_units - (s.disputed_amount_minor_units - $3::bigint) > verified.paid_minor_units
+                        THEN 'closed' ELSE s.state END,
+                      settled_at = CASE
+                        WHEN s.state = 'settled'
+                         AND s.amount_due_minor_units - (s.disputed_amount_minor_units - $3::bigint) > verified.paid_minor_units
+                        THEN NULL ELSE s.settled_at END,
                       updated_at = now()
-                WHERE tenant_id = $1 AND statement_id = $2::uuid
-                  AND state IN ('closed','overdue')
-                  AND disputed_amount_minor_units >= $3::bigint`,
+                 FROM verified
+                WHERE s.tenant_id = $1 AND s.statement_id = $2::uuid
+                  AND s.state IN ('closed','overdue','settled')
+                  AND s.disputed_amount_minor_units >= $3::bigint`,
               [tenantId, dispute.statement_id, dispute.commission_minor_units]
             );
           }
