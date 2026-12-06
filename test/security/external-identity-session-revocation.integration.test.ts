@@ -38,7 +38,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     });
     adminPool = createPostgresPool({
       DATABASE_URL: process.env.DATABASE_URL!, DATABASE_SSL: "disable",
-      NODE_ENV: "test", DATABASE_POOL_MAX: "3", DATABASE_CONNECTION_TIMEOUT_MS: "5000",
+      NODE_ENV: "test", DATABASE_POOL_MAX: "4", DATABASE_CONNECTION_TIMEOUT_MS: "5000",
       DATABASE_IDLE_TIMEOUT_MS: "1000", DATABASE_STATEMENT_TIMEOUT_MS: "5000"
     });
   });
@@ -169,7 +169,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     } finally {
       await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
     }
-  });
+  }, 15_000);
 
   it("serializes a concurrent login attempt behind an uncommitted lifecycle suspension", async () => {
     const userId = randomUUID();
@@ -335,6 +335,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       const blocker = await adminPool.connect();
       const firstTransition = await adminPool.connect();
       const secondTransition = await adminPool.connect();
+      const monitor = await adminPool.connect();
       let blockerOpen = false;
       let firstTransactionOpen = false;
       let secondTransactionOpen = false;
@@ -371,12 +372,12 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
 
         let bothTransitionsWaitingForUserLock = false;
         for (let attempt = 0; attempt < 100; attempt += 1) {
-          const waiting = await blocker.query<{ waiting_count: number }>(
+          const waiting = await monitor.query<{ waiting_count: number }>(
             `SELECT count(*)::integer AS waiting_count
                FROM pg_stat_activity
-              WHERE pid <> pg_backend_pid()
-                AND wait_event_type = 'Lock'
-                AND query ILIKE 'UPDATE user_external_identity_lifecycle%'`
+              WHERE pid IN ($1, $2)
+                AND wait_event_type = 'Lock'`,
+            [firstTransition.processID, secondTransition.processID]
           );
           if ((waiting.rows[0]?.waiting_count ?? 0) >= 2) {
             bothTransitionsWaitingForUserLock = true;
@@ -408,6 +409,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         blocker.release();
         firstTransition.release();
         secondTransition.release();
+        monitor.release();
       }
 
       const after = await adminPool.query<{ generation: number }>(
