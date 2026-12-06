@@ -2177,4 +2177,154 @@ const fixtureClient = await adminPool.connect();
   });
 
 
+
+  it("completes the campaign-to-order-to-commission-and-manual-settlement journey under real PostgreSQL RLS", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-revenue-flow-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(appPool));
+    app.use(createRinovyxCustomerRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const createdCampaign = await request(app)
+      .post("/api/marketing/campaigns").query({ tenantId: tenantA })
+      .send({ name: "Revenue flow campaign", objective: "Verify attributed sale and commission", channel: "instagram" });
+    expect(createdCampaign.status, JSON.stringify(createdCampaign.body)).toBe(201);
+    const campaignId = createdCampaign.body.campaign.campaignId as string;
+    const sourceCode = createdCampaign.body.campaign.sourceCode as string;
+
+    const activated = await request(app)
+      .patch(`/api/marketing/campaigns/${campaignId}`).query({ tenantId: tenantA })
+      .send({ status: "active" });
+    expect(activated.status, JSON.stringify(activated.body)).toBe(200);
+
+    const draft = await request(app)
+      .post(`/api/marketing/campaigns/${campaignId}/generate-draft`).query({ tenantId: tenantA })
+      .send({});
+    expect(draft.status, JSON.stringify(draft.body)).toBe(200);
+    expect(draft.body.campaign.contentDraft).toEqual(expect.any(String));
+
+    const marketingAudit = await adminPool.query<{
+      event_type: string; outcome: string; resource_id: string;
+    }>(
+      `SELECT event_type, outcome, resource_id
+         FROM security_audit_events
+        WHERE tenant_id = $1 AND resource_type = 'rinovyx.marketing_campaign'
+          AND resource_id = $2
+        ORDER BY occurred_at ASC`,
+      [tenantA, campaignId]
+    );
+    expect(marketingAudit.rows).toHaveLength(3);
+    expect(marketingAudit.rows.every(row =>
+      row.event_type === "privileged.action" && row.outcome === "succeeded"
+    )).toBe(true);
+
+    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+      .send({ name: "Revenue flow product", sku: `REV-${randomUUID()}`, price: "100.00" });
+    expect(product.status).toBe(201);
+    const productId = product.body.productId as string;
+
+    const lead = await request(app).post("/store/customers").query({ tenantId: tenantA })
+      .send({ recordType: "lead", name: "Campaign-attributed lead", sourceCode });
+    expect(lead.status, JSON.stringify(lead.body)).toBe(201);
+    const customerId = lead.body.customerId as string;
+
+    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ customerId, items: [{ productId, quantity: 1 }] });
+    expect(order.status, JSON.stringify(order.body)).toBe(201);
+    const orderId = order.body.orderId as string;
+
+    const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(confirmed.status).toBe(200);
+    const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
+      .query({ tenantId: tenantA }).send({});
+    expect(fulfilled.status).toBe(200);
+
+    // Backdate only the synthetic fixture so the daily close endpoint accepts it.
+    const fulfilledAt = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    await adminPool.query(
+      "UPDATE orders SET fulfilled_at = $3 WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantA, orderId, fulfilledAt]
+    );
+
+    const assessmentResponse = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
+      .send({ salePaymentConfirmed: true });
+    expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(201);
+    const assessment = assessmentResponse.body.assessment as {
+      assessment_id: string; commission_minor_units: string; settlement_date: string; state: string;
+    };
+    expect(assessment.state).toBe("payable");
+    expect(BigInt(assessment.commission_minor_units)).toBeGreaterThan(0n);
+
+    const attribution = await adminPool.query(
+      `SELECT c.campaign_id::text AS customer_campaign_id, o.campaign_id::text AS order_campaign_id
+         FROM customers c JOIN orders o
+           ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
+        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid AND o.order_id = $3::uuid`,
+      [tenantA, customerId, orderId]
+    );
+    expect(attribution.rows).toEqual([{
+      customer_campaign_id: campaignId, order_campaign_id: campaignId
+    }]);
+
+    const closed = await request(app).post("/api/commission/settlements/close")
+      .query({ tenantId: tenantA }).send({ settlementDate: assessment.settlement_date });
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    const statementId = closed.body.statements.find(
+      (item: { currencyCode: string }) => item.currencyCode === "USD"
+    )?.statementId as string | undefined;
+    expect(statementId).toBeTruthy();
+
+    const paymentSubmission = await request(app)
+      .post(`/api/commission/statements/${statementId}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({
+        amountMinorUnits: assessment.commission_minor_units,
+        currencyCode: "USD",
+        paymentReference: "synthetic-manual-verification",
+        idempotencyKey: `revenue-flow-${randomUUID()}`
+      });
+    expect(paymentSubmission.status, JSON.stringify(paymentSubmission.body)).toBe(201);
+    const paymentSubmissionId = paymentSubmission.body.submission.payment_submission_id as string;
+
+    const verified = await request(app)
+      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(verified.status, JSON.stringify(verified.body)).toBe(200);
+    expect(verified.body.verified).toBe(true);
+
+    const financialEvidence = await adminPool.query<{
+      entry_type: string; amount_minor_units: string;
+    }>(
+      `SELECT entry_type, amount_minor_units::text AS amount_minor_units
+         FROM rinovyx_financial_ledger
+        WHERE tenant_id = $1 AND (
+          (entry_type = 'commission_assessed' AND reference_id = $2::uuid) OR
+          (entry_type = 'settlement_verified' AND reference_id = $3::uuid)
+        )
+        ORDER BY entry_type`,
+      [tenantA, assessment.assessment_id, statementId]
+    );
+    expect(financialEvidence.rows.map(row => row.entry_type).sort())
+      .toEqual(["commission_assessed", "settlement_verified"]);
+    const finalStatement = await request(app).get("/api/commission/statements")
+      .query({ tenantId: tenantA });
+    expect(finalStatement.status).toBe(200);
+    expect(finalStatement.body.statements).toEqual(expect.arrayContaining([
+      expect.objectContaining({ statement_id: statementId, state: "settled" })
+    ]));
+  });
+
 });
