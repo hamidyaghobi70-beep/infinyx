@@ -23,7 +23,10 @@ Required settings:
 - `AUDIT_DB_PATH=/data/audit.sqlite` (inside the persistent volume)
 - `DATABASE_SSL=require`
 - `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME` for verified PostgreSQL TLS
-- Independent staging-only PostgreSQL database, OIDC client, OIDC issuer/realm, redirect URI, API audience, and three independent 32-byte encryption/hash keys.
+- `DATABASE_URL` for a dedicated staging-only PostgreSQL database.
+- `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `PUBLIC_ORIGIN`, and `API_AUDIENCE` for a dedicated staging OIDC realm/client.
+- `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.
+- `PORT` may be supplied by Railway; otherwise the runtime default is 3000.
 
 The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder.
 
