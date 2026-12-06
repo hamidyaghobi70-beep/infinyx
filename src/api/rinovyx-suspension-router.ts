@@ -96,8 +96,8 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
         const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
         if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
 
-        // Policy anchors the minimum suspension duration to the Tehran
-        // settlement cutoff, not to the time an operator eventually runs this command.
+        // The minimum duration is anchored to the Tehran settlement cutoff,
+        // not to the time an operator eventually runs this command.
         const suspendedAt = new Date();
         const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(cutoff);
         const suspensionId = randomUUID();
