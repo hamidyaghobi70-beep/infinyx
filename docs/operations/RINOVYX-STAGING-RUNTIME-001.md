@@ -4,7 +4,7 @@
 - Status: IMPLEMENTATION CANDIDATE — PRIVATE STAGING NOT PROVISIONED
 - Approval boundary: code and test changes only
 - Runtime environment: `RINOVYX_DEPLOYMENT_ENV=private-staging`
-- Node environment: `NODE_ENV=development`
+- Node environment: `NODE_ENV=staging`
 
 ## 1. Purpose
 
@@ -17,7 +17,7 @@ Private Staging is an explicit deployment mode. It does not change the Productio
 Required settings:
 
 - `RINOVYX_DEPLOYMENT_ENV=private-staging`
-- `NODE_ENV=development`
+- `NODE_ENV=staging`
 - `HOST=0.0.0.0` (accepted only in the explicit Private Staging mode)
 - `RINOVYX_AUTHENTICATED_API_ENABLED=true`
 - `AUDIT_DB_PATH=/data/audit.sqlite` (inside the persistent volume)
