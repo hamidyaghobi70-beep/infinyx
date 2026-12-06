@@ -5,7 +5,7 @@
 - Supersedes: R0.1
 - Status: FOUNDER-DIRECTED PRODUCT POLICY — DRAFT FOR CONTRACT / LEGAL / ACCOUNTING REVIEW
 - Time zone: Asia/Tehran
-- Runtime status: PARTIALLY IMPLEMENTED — SCHEMA AND PURE POLICY HELPERS ONLY
+- Runtime status: PRIVATE MVP PARTIALLY IMPLEMENTED — MANUAL ROUTES, POSTGRESQL RLS, LEDGER AND INTEGRATION TESTS; PRIVATE STAGING NOT PROVISIONED
 - Financial execution: NOT AUTHORIZED
 
 ## 1. Daily settlement window
@@ -42,7 +42,7 @@ A later return, refund or chargeback creates a linked adjustment in a later stat
 - Reminders are idempotent and do not create a new payable or duplicate ledger entry.
 - The merchant pays the full undisputed daily amount by the 00:00 cutoff.
 - A submitted screenshot or payment reference is not proof of receipt.
-- Only an authorized reconciliation actor may verify a payment.
+- Only an authorized reconciliation actor, different from the submitter, may verify a payment. The runtime enforces a dedicated owner/admin permission and fails closed for legacy submissions with no recorded submitter.
 - Partial payments remain recorded but do not settle the statement or prevent suspension unless a separately approved contract rule says otherwise.
 
 ## 4. Suspension — minimum 24 elapsed hours
@@ -74,6 +74,7 @@ Suspension blocks new campaign activation/execution, new RINOVYX-sourced acquisi
 - Persist instants in UTC; derive statement dates using Asia/Tehran.
 - Statements are unique by tenant, Tehran settlement date and currency.
 - Assessment, statement, payment, suspension and ledger records are tenant-scoped and protected by forced PostgreSQL RLS.
+- Suspension cutoff is derived from the latest overdue statement in the database; callers cannot supply a date to shorten the 24-hour minimum.
 - The financial ledger is append-only.
 - Every command is idempotent and every financial transition is auditable.
 - No wallet custody, automatic deduction, customer-fund custody, payment initiation or payout is part of the MVP.
