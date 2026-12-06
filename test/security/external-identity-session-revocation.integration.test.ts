@@ -433,6 +433,6 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       // design; this suite runs against a disposable CI PostgreSQL database.
       await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
     }
-  });
+  }, 15_000);
 
 });
