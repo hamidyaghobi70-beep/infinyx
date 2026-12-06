@@ -28,5 +28,9 @@ No document becomes approved merely by being copied here. Preserve source histor
 ## Import and registration provenance
 The initial set of 20 RINOVYX-named documents was copied without content changes from repository commit `a822257c4fd3bc3f119e199c0e299d393fc8fa1c` (merged PR #155 snapshot). Thirteen additional source/audit/design records were selectively reconciled from identified branches and read-only reviews. Duplicate branch copies were not imported; superseded records are retained in `99-archive/`. See [DOCUMENT-REGISTER.md](DOCUMENT-REGISTER.md) for exact paths, status and source provenance.
 
+## Current baseline
+
+See [RINOVYX-DOCUMENTATION-AND-PROJECT-BASELINE-R0.1.md](08-audits/RINOVYX-DOCUMENTATION-AND-PROJECT-BASELINE-R0.1.md) for the consolidated status, approvals, implementation evidence and open findings as of 2026-12-06.
+
 ## Governance boundary
 This branch is documentation-only and remains separate from `main`. It does not authorize code changes, PR #143 merge, provisioning, migrations, deployment, release, real customer data, Provider/Agent activation or real financial operations.
