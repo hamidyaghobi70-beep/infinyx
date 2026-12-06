@@ -17,11 +17,21 @@
 
 ## Financial boundary
 
-Approval is not a posted adjustment and does not change the ledger, commission amount, or statement balance. No refund amount is calculated from an unverified claim. The next financial stage must create an immutable adjustment proposal, require an explicit posting action, and apply only POSTED adjustments to a future settlement statement. A rejected or merely approved adjustment must not change financial totals.
+Approval is not a posted adjustment and does not change the ledger, commission amount, or statement balance. No refund amount is calculated from an unverified claim. The separate Draft implementation in PR #152 creates an immutable adjustment proposal, requires owner approval and explicit posting, and applies only POSTED adjustments to future settlement statements. A rejected or merely approved adjustment does not change financial totals.
 
 ## Not implemented
 
 - No automated refund, bank verification, payment provider, customer-money custody, or external evidence-file processing.
 - No automatic dispute deadlines, notifications, arbitration, or legal adjudication.
-- No financial adjustment posting or credit carry-forward yet.
+- Financial adjustment posting and future-credit carry-forward are implemented in Draft PR #152; they are not merged or production-enabled.
 - No production deployment, release, or merge.
+
+
+## Financial adjustment runtime (PR #152)
+
+- Adjustment proposals are available only for an approved dispute and must be raised by a different tenant member than the dispute submitter.
+- One adjustment is allowed per dispute. The proposed amount is reserved against the assessment's remaining commission so concurrent proposals cannot over-credit the same assessment.
+- Lifecycle is `proposed -> approved -> posted`. Approval is financially inert. Only POSTED appends a negative `commission_adjusted` ledger entry.
+- The posting action is owner-authorized and requires an actor distinct from the proposal author. The owner independently confirms the refund/return evidence before approval and posting.
+- Posted credit is allocated FIFO to future daily statements in the same currency. The allocation reduces that future statement's amount due without rewriting any earlier or settled statement. Unused credit carries forward.
+- Statement balances remain non-negative; a credit larger than a future statement is partially allocated and the remainder stays available.

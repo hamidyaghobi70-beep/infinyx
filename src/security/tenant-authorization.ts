@@ -39,6 +39,7 @@ export const TENANT_PERMISSIONS = [
   "commission.manage",
   "commission.dispute.submit",
   "commission.dispute.review",
+  "commission.adjustment.propose",
   "report.read",
   "security.audit.read",
   "integration.manage"
@@ -82,6 +83,7 @@ const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
   "marketing.manage",
   "commission.read",
   "commission.dispute.submit",
+  "commission.adjustment.propose",
   "report.read"
 ];
 
@@ -95,7 +97,8 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   "order.update",
   "marketing.manage",
   "customer.followup.manage",
-  "commission.dispute.submit"
+  "commission.dispute.submit",
+  "commission.adjustment.propose"
 ];
 
 const VIEWER_PERMISSIONS: readonly TenantPermission[] = READ_PERMISSIONS;

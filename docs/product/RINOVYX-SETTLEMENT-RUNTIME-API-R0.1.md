@@ -67,7 +67,7 @@ The verification endpoint accepts an empty JSON object. The rejection endpoint r
 - The current order schema does not expose separate tax, shipping, or delivery components. The current order total is therefore used as the eligible merchandise basis. This must be changed before those charges are introduced.
 - The 5% rate remains a pilot default and requires final contractual/legal approval.
 - The API does not hold customer funds, initiate transfers, integrate a payment provider, or operate a wallet.
-- Refund/return financial adjustments are not yet posted by the runtime. Dispute intake/review is implemented separately in RINOVYX-COMMISSION-DISPUTE-001; approved disputes remain frozen until a separately audited adjustment is posted. Payment rejection and service suspension/reactivation are implemented in separate runtime routes. Reminder delivery and a scheduled daily close remain unimplemented.
+- Refund/return financial adjustments are implemented in separate Draft PR #152, stacked on the dispute workflow. They remain unmerged and are not production-enabled. Payment rejection and service suspension/reactivation are implemented in separate runtime routes. Reminder delivery and a scheduled daily close remain unimplemented.
 - A statement can be paid only by exact full amount in this MVP. Partial payments and overpayments are rejected.
 - No production deployment or real financial operation is authorized by this draft.
 
@@ -76,4 +76,11 @@ The verification endpoint accepts an empty JSON object. The rejection endpoint r
 - Run all GitHub Actions checks on the exact PR head.
 - Add PostgreSQL-backed integration tests for the complete assessment, close, submit, verify, rollback, RLS, idempotency and concurrent-close flows.
 - Review the order-total eligibility basis with product/accounting before any real merchant pilot.
-- Complete refund/adjustment and overdue suspension policies before charging live commissions.
+- Complete independent technical review, reconciliation coverage, and contractual/legal approval of refund and commission-adjustment treatment before charging live commissions.
+
+
+## Financial adjustment and future-credit allocation
+
+The adjustment API adds owner-reviewed financial correction without mutating historical statements. A proposal is tied to an approved dispute and capped by the assessment's remaining commission amount. `approved` does not affect the ledger. The explicit `posted` action appends a negative `commission_adjusted` ledger entry exactly once. At the next eligible daily close, posted credits are allocated FIFO within the same currency against that day's gross commission. The statement records the applied credit as a negative adjustment and its amount due is floored at zero; unallocated credit remains available for later statements. Settled and closed historical statements are never rewritten.
+
+The MVP still requires human evidence review. It does not verify bank refunds automatically, calculate partial customer refunds, or transfer money. A proposal/approval/posting chain is a record of the merchant's commission correction, not proof of a customer refund.
