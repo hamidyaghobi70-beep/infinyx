@@ -37,6 +37,8 @@ export const TENANT_PERMISSIONS = [
   "marketing.manage",
   "commission.read",
   "commission.manage",
+  "commission.dispute.submit",
+  "commission.dispute.review",
   "report.read",
   "security.audit.read",
   "integration.manage"
@@ -63,6 +65,7 @@ const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
   ...TENANT_PERMISSIONS.filter(permission =>
     permission !== "security.audit.read" &&
     permission !== "commission.manage" &&
+    permission !== "commission.dispute.review" &&
     permission !== "integration.manage"
   )
 ];
@@ -78,6 +81,7 @@ const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
   "order.cancel",
   "marketing.manage",
   "commission.read",
+  "commission.dispute.submit",
   "report.read"
 ];
 
@@ -90,7 +94,8 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   "order.create",
   "order.update",
   "marketing.manage",
-  "customer.followup.manage"
+  "customer.followup.manage",
+  "commission.dispute.submit"
 ];
 
 const VIEWER_PERMISSIONS: readonly TenantPermission[] = READ_PERMISSIONS;
