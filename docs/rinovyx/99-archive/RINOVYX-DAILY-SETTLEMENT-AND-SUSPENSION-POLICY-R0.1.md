@@ -1,3 +1,6 @@
+> **ARCHIVE NOTICE — SUPERSEDED BY R0.2 (2026-12-06)**  
+> This version is retained only for decision history. Do not use it as the current product-policy reference. Refer to [`05-finance/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`](../05-finance/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md). R0.2 also remains subject to contract, legal and accounting review; financial execution is not authorized.
+
 # RINOVYX — Daily Settlement & Merchant Suspension Policy
 
 - Document ID: RINOVYX-SETTLEMENT-POLICY-001
