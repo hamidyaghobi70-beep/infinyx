@@ -476,8 +476,19 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             : { kind: "idempotency_conflict" as const };
         }
 
+        const settlementDateRows = await tx.query<{ settlement_date: string }>(
+          `SELECT settlement_date::text AS settlement_date
+             FROM rinovyx_daily_settlement_statements
+            WHERE tenant_id = $1 AND statement_id = $2::uuid`,
+          [tenantId, statementId]
+        );
+        if (!settlementDateRows[0]) return { kind: "not_found" as const };
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-settlement:${tenantId}:${settlementDateRows[0].settlement_date}`]
+        );
         const rows = await tx.query<{
-          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string; verified_amount_minor_units: string;
+          statement_id: string; state: string; currency_code: string; amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string;
         }>(
           `SELECT statement_id::text AS statement_id, state, currency_code,
                   amount_due_minor_units::text AS amount_due_minor_units,
@@ -560,10 +571,23 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        const settlementDateRows = await tx.query<{ settlement_date: string }>(
+          `SELECT s.settlement_date::text AS settlement_date
+             FROM rinovyx_settlement_payment_submissions p
+             JOIN rinovyx_daily_settlement_statements s
+               ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+            WHERE p.tenant_id = $1 AND p.payment_submission_id = $2::uuid`,
+          [tenantId, paymentSubmissionId]
+        );
+        if (!settlementDateRows[0]) return { kind: "not_found" as const };
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-settlement:${tenantId}:${settlementDateRows[0].settlement_date}`]
+        );
         const rows = await tx.query<{
           payment_submission_id: string; statement_id: string; amount_minor_units: string;
           currency_code: string; payment_state: string; statement_state: string;
-          amount_due_minor_units: string; disputed_amount_minor_units: string;
+          amount_due_minor_units: string; disputed_amount_minor_units: string; verified_amount_minor_units: string;
         }>(
           `SELECT p.payment_submission_id::text AS payment_submission_id,
                   p.statement_id::text AS statement_id,
