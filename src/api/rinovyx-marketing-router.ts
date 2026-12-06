@@ -6,6 +6,7 @@ import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
+import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 class MerchantServiceSuspendedError extends Error {
   constructor() { super("RINOVYX merchant services are suspended."); }
@@ -144,9 +145,10 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     }
     const campaignId = randomUUID();
     const sourceCode = randomUUID().replace(/-/gu, "").slice(0, 12).toUpperCase();
+    const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
+      permission: "marketing.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         await assertMarketingServiceNotSuspended(tx, tenantId);
         const rows = await tx.query<CampaignRow>(
@@ -157,7 +159,13 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
                      source_code, content_draft, starts_at, ends_at, created_at, updated_at`,
           [campaignId, tenantId, name, objective, body.channel, sourceCode, contentDraft]
         );
-        return rows[0]!;
+        const row = rows[0]!;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.marketing_campaign", resourceId: campaignId
+        }, tx);
+        return row;
       }
     }).then(row => response.status(201).json({ campaign: serialize(row) }))
       .catch(error => fail(response, error));
@@ -186,9 +194,10 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
         (body.status !== undefined && (typeof body.status !== "string" || !STATUSES.has(body.status as CampaignStatus)))) {
       response.status(400).json({ error: "invalid_campaign_fields" }); return;
     }
+    const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
+      permission: "marketing.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         if (body.status === "active") await assertMarketingServiceNotSuspended(tx, tenantId);
         const currentRows = await tx.query<CampaignRow>(
@@ -218,7 +227,14 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
           [tenantId, campaignId, name ?? null, objective ?? null, body.status ?? null,
             body.contentDraft !== undefined, contentDraft ?? null]
         );
-        return rows[0] ? { campaign: rows[0] } : null;
+        const row = rows[0];
+        if (!row) return null;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.marketing_campaign", resourceId: campaignId
+        }, tx);
+        return { campaign: row };
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "campaign_not_found" }); return; }
@@ -240,7 +256,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     }
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
+      permission: "marketing.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         await assertMarketingServiceNotSuspended(tx, tenantId);
         const rows = await tx.query<CampaignRow>(
@@ -263,7 +279,14 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
                       source_code, content_draft, starts_at, ends_at, created_at, updated_at`,
           [tenantId, campaignId, copy]
         );
-        return updated[0] ?? null;
+        const row = updated[0];
+        if (!row) return null;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.marketing_campaign", resourceId: campaignId
+        }, tx);
+        return row;
       }
     }).then(row => {
       if (!row) { response.status(404).json({ error: "campaign_not_found" }); return; }
