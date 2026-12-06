@@ -60,6 +60,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers, customer_follow_ups, orders, order_items TO " + roleName
     );
     await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
+    await adminPool.query("GRANT SELECT, UPDATE ON TABLE rinovyx_daily_settlement_statements TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_settlement_payment_submissions TO " + roleName);
+    await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
+    await adminPool.query("GRANT INSERT ON TABLE rinovyx_financial_ledger TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
     // Deliberately grant mutation rights in this isolated test role so database
     // triggers, not merely missing SQL privileges, prove audit immutability.
@@ -1099,6 +1103,130 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(workspaces).toEqual(expect.arrayContaining([
       expect.objectContaining({ tenantId, name: "RLS Bootstrap Store", role: "owner" })
     ]));
+  });
+
+
+  it("enforces the complete manual suspension, payment and reactivation path under real PostgreSQL RLS", async () => {
+    const statementId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, '2026-12-02', 'USD', 2, 500, 500, 'closed', now())`,
+      [statementId, tenantA]
+    );
+
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-suspension-postgres-integration",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const start = await request(app).post("/api/commission/suspensions/start")
+      .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-01" });
+    expect(start.status).toBe(200);
+    expect(start.body.suspended).toBe(true);
+    expect(start.body.idempotent).toBe(false);
+    const suspensionTiming = await adminPool.query<{ suspended_at: Date; minimum_until: Date }>(
+      `SELECT suspended_at, minimum_until
+         FROM rinovyx_merchant_service_suspensions
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantA, start.body.suspensionId]
+    );
+    expect(suspensionTiming.rows).toHaveLength(1);
+    expect(suspensionTiming.rows[0]!.minimum_until.getTime() -
+      suspensionTiming.rows[0]!.suspended_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+
+    const repeatedStart = await request(app).post("/api/commission/suspensions/start")
+      .query({ tenantId: tenantA }).send({ settlementDate: "2026-12-01" });
+    expect(repeatedStart.status).toBe(200);
+    expect(repeatedStart.body.idempotent).toBe(true);
+    expect(repeatedStart.body.suspensionId).toBe(start.body.suspensionId);
+
+    const statements = await request(app).get("/api/commission/statements")
+      .query({ tenantId: tenantA });
+    expect(statements.status).toBe(200);
+    expect(statements.body.statements).toEqual(expect.arrayContaining([
+      expect.objectContaining({ statement_id: statementId })
+    ]));
+
+    const blockedCampaign = await request(app).post("/api/marketing/campaigns")
+      .query({ tenantId: tenantA })
+      .send({ name: "Suspended campaign", objective: "Test suspension enforcement", channel: "instagram" });
+    expect(blockedCampaign.status).toBe(423);
+    expect(blockedCampaign.body).toEqual({ error: "merchant_services_suspended" });
+
+    const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
+    expect(dashboard.status).toBe(200);
+
+    const payment = await request(app).post(`/api/commission/statements/${statementId}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({ amountMinorUnits: "500", currencyCode: "USD", paymentReference: "bank-transfer-test", idempotencyKey: "test-suspension-payment-500" });
+    expect(payment.status).toBe(201);
+    expect(payment.body.verificationRequired).toBe(true);
+    const paymentSubmissionId = payment.body.submission.payment_submission_id as string;
+
+    const verified = await request(app)
+      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(verified.status).toBe(200);
+    expect(verified.body.verified).toBe(true);
+
+    const repeatedPayment = await request(app)
+      .post(`/api/commission/statements/${statementId}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({
+        amountMinorUnits: "500",
+        currencyCode: "USD",
+        paymentReference: "bank-transfer-test",
+        idempotencyKey: "test-suspension-payment-500"
+      });
+    expect(repeatedPayment.status).toBe(200);
+    expect(repeatedPayment.body.idempotent).toBe(true);
+    expect(repeatedPayment.body.verificationRequired).toBe(false);
+
+    const earlyReactivation = await request(app).post("/api/commission/suspensions/reactivate")
+      .query({ tenantId: tenantA }).send({});
+    expect(earlyReactivation.status).toBe(409);
+    expect(earlyReactivation.body).toMatchObject({
+      error: "reactivation_conditions_not_met",
+      allStatementsPaid: true
+    });
+    // Simulate the passage of the required 24 hours without sleeping in CI.
+    await adminPool.query(
+      `UPDATE rinovyx_merchant_service_suspensions
+          SET suspended_at = now() - interval '25 hours',
+              minimum_until = now() - interval '1 hour'
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantA, start.body.suspensionId]
+    );
+    const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
+      .query({ tenantId: tenantA }).send({});
+    expect(reactivated.status).toBe(200);
+    expect(reactivated.body.reactivated).toBe(true);
+
+    const campaignAfterReactivation = await request(app).post("/api/marketing/campaigns")
+      .query({ tenantId: tenantA })
+      .send({ name: "Reactivated campaign", objective: "Test resumed service", channel: "instagram" });
+    expect(campaignAfterReactivation.status).toBe(201);
+
+    const persisted = await adminPool.query(
+      `SELECT suspension_id::text AS suspension_id, lifted_at
+         FROM rinovyx_merchant_service_suspensions
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantA, start.body.suspensionId]
+    );
+    expect(persisted.rows).toHaveLength(1);
+    expect(persisted.rows[0]!.lifted_at).not.toBeNull();
   });
 
   it("propagates an active tenant campaign source from lead to order and rejects another tenant's source", async () => {

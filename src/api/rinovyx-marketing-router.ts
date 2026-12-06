@@ -7,6 +7,21 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 
+class MerchantServiceSuspendedError extends Error {
+  constructor() { super("RINOVYX merchant services are suspended."); }
+}
+
+async function assertMarketingServiceNotSuspended(tx: import("../persistence/tenant-transaction.js").TenantTransaction, tenantId: string): Promise<void> {
+  await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["rinovyx-service:" + tenantId]);
+  const active = await tx.query<{ suspension_id: string }>(
+    `SELECT suspension_id::text AS suspension_id
+       FROM rinovyx_merchant_service_suspensions
+      WHERE tenant_id = $1 AND lifted_at IS NULL
+      LIMIT 1`, [tenantId]
+  );
+  if (active[0]) throw new MerchantServiceSuspendedError();
+}
+
 type CampaignChannel = "instagram" | "website" | "referral" | "offline" | "other";
 type CampaignStatus = "draft" | "active" | "paused" | "completed";
 interface CampaignRow {
@@ -63,7 +78,8 @@ function serialize(row: CampaignRow) {
   };
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantServiceSuspendedError) response.status(423).json({ error: "merchant_services_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
@@ -124,6 +140,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
+        await assertMarketingServiceNotSuspended(tx, tenantId);
         const rows = await tx.query<CampaignRow>(
           `INSERT INTO marketing_campaigns
              (campaign_id, tenant_id, name, objective, channel, source_code, content_draft)
@@ -165,6 +182,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
+        if (body.status === "active") await assertMarketingServiceNotSuspended(tx, tenantId);
         const rows = await tx.query<CampaignRow>(
           `UPDATE marketing_campaigns
               SET name = COALESCE($3, name),
@@ -201,6 +219,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.manage", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
+        await assertMarketingServiceNotSuspended(tx, tenantId);
         const rows = await tx.query<CampaignRow>(
           `SELECT campaign_id::text AS campaign_id, name, objective, channel, status,
                   source_code, content_draft, starts_at, ends_at, created_at, updated_at

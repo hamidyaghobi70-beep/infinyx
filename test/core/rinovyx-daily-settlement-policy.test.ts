@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canReactivateRinovyxMerchant,
+  getRinovyxSettlementCutoff,
   getRinovyxMinimumSuspensionUntil,
   getRinovyxNextSettlementDate,
   getRinovyxSettlementDate,
@@ -47,6 +48,15 @@ describe("RINOVYX daily settlement policy", () => {
       minimumSuspensionUntil,
       allUndisputedStatementsVerifiedPaid: true
     })).toBe(true);
+  });
+
+  it("resolves the next Tehran midnight as the settlement cutoff", () => {
+    expect(getRinovyxSettlementCutoff("2026-12-06").toISOString())
+      .toBe("2026-12-06T20:30:00.000Z");
+  });
+
+  it("rejects invalid settlement dates when resolving a cutoff", () => {
+    expect(() => getRinovyxSettlementCutoff("2026-02-30")).toThrow(TypeError);
   });
 
   it("rejects invalid timestamps", () => {
