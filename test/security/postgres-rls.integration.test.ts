@@ -2252,7 +2252,7 @@ const fixtureClient = await adminPool.connect();
     expect(fulfilled.status).toBe(200);
 
     // Backdate only the synthetic fixture so the daily close endpoint accepts it.
-    const fulfilledAt = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const fulfilledAt = new Date("2025-01-15T12:00:00.000Z");
     await adminPool.query(
       "UPDATE orders SET fulfilled_at = $3 WHERE tenant_id = $1 AND order_id = $2::uuid",
       [tenantA, orderId, fulfilledAt]
