@@ -1261,14 +1261,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       const orderId = randomUUID();
       const amount = assessmentAmounts[index]!;
       const settlementDate = settlementDates[index]!;
-      await adminPool.query(
+const fixtureClient = await adminPool.connect();
+    try {
+      await fixtureClient.query("BEGIN");
+      await fixtureClient.query(
         `INSERT INTO orders
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, campaign_id)
          VALUES ($1::uuid, $2, 'draft', 'USD', 2, $4::bigint, $4::bigint, $3::uuid)`,
         [orderId, tenantA, campaignId, String(Number(amount) * 2)]
       );
-      await adminPool.query(
+      await fixtureClient.query(
         `INSERT INTO order_items
            (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
             sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
@@ -1277,16 +1280,24 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
                  NULL, 1, $5::bigint, $5::bigint, 'USD', 2)`,
         [randomUUID(), tenantA, orderId, disputeProductId, String(Number(amount) * 2)]
       );
-      await adminPool.query(
+      await fixtureClient.query(
         `UPDATE orders SET subtotal_minor_units = $3::bigint, total_minor_units = $3::bigint
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantA, orderId, String(Number(amount) * 2)]
       );
-      await adminPool.query(
+      await fixtureClient.query(
         `UPDATE orders SET status = 'fulfilled', confirmed_at = now(), fulfilled_at = now()
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantA, orderId]
       );
+      await fixtureClient.query("COMMIT");
+    } catch (error) {
+      await fixtureClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      fixtureClient.release();
+    }
+
       await adminPool.query(
         `INSERT INTO rinovyx_commission_assessments
            (assessment_id, tenant_id, order_id, campaign_id, currency_code,
@@ -1437,14 +1448,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        VALUES ($1::uuid, $2, 'Rate integration fixture', 'Versioned rate test', 'other', 'draft', $3)`,
       [campaignId, tenantA, "RATE" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
     );
-    await adminPool.query(
+const fixtureClient = await adminPool.connect();
+    try {
+      await fixtureClient.query("BEGIN");
+    await fixtureClient.query(
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, campaign_id)
        VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
       [orderId, tenantA, campaignId]
     );
-    await adminPool.query(
+    await fixtureClient.query(
       `INSERT INTO order_items
          (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
           sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
@@ -1453,16 +1467,24 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
                NULL, 1, 10000, 10000, 'USD', 2)`,
       [randomUUID(), tenantA, orderId, rateProductId]
     );
-    await adminPool.query(
+    await fixtureClient.query(
       `UPDATE orders SET subtotal_minor_units = 10000, total_minor_units = 10000
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantA, orderId]
     );
-    await adminPool.query(
+    await fixtureClient.query(
       `UPDATE orders SET status = 'fulfilled', confirmed_at = now(), fulfilled_at = now()
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantA, orderId]
     );
+
+      await fixtureClient.query("COMMIT");
+    } catch (error) {
+      await fixtureClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      fixtureClient.release();
+    }
 
     const owner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
