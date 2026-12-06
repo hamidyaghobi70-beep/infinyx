@@ -1532,15 +1532,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
     const campaignId = randomUUID();
+    const secondCampaignId = randomUUID();
     const foreignCampaignId = randomUUID();
     const sourceCode = "ATTR" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
+    const secondSourceCode = "ATTR" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
     const foreignSourceCode = "FOREIGN" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
     await adminPool.query(
       `INSERT INTO marketing_campaigns
          (campaign_id, tenant_id, name, objective, channel, status, source_code)
        VALUES ($1::uuid, $2, 'Attribution integration', 'Verify source to order', 'other', 'active', $3),
-              ($4::uuid, $5, 'Foreign attribution integration', 'Reject cross-tenant source', 'other', 'active', $6)`,
-      [campaignId, tenantA, sourceCode, foreignCampaignId, tenantB, foreignSourceCode]
+              ($4::uuid, $2, 'Second attribution integration', 'Verify customer reassignment', 'other', 'active', $5),
+              ($6::uuid, $7, 'Foreign attribution integration', 'Reject cross-tenant source', 'other', 'active', $8)`,
+      [campaignId, tenantA, sourceCode, secondCampaignId, secondSourceCode,
+        foreignCampaignId, tenantB, foreignSourceCode]
     );
 
     const productId = randomUUID();
@@ -1578,6 +1582,33 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(attribution.rows[0]).toEqual({
       customer_campaign_id: campaignId,
       order_campaign_id: campaignId
+    });
+
+    const secondLead = await request(app)
+      .post("/api/store/customers")
+      .query({ tenantId: tenantA })
+      .send({ recordType: "lead", name: "Second campaign lead", sourceCode: secondSourceCode });
+    expect(secondLead.status).toBe(201);
+    const reassigned = await request(app)
+      .patch(`/api/store/orders/${order.body.orderId}`)
+      .query({ tenantId: tenantA })
+      .send({ customerId: secondLead.body.customerId });
+    expect(reassigned.status).toBe(200);
+    const reassignedAttribution = await adminPool.query<{
+      customer_campaign_id: string | null;
+      order_campaign_id: string | null;
+    }>(
+      `SELECT c.campaign_id::text AS customer_campaign_id,
+              o.campaign_id::text AS order_campaign_id
+         FROM customers c
+         JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
+        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
+      [tenantA, secondLead.body.customerId]
+    );
+    expect(reassignedAttribution.rows).toHaveLength(1);
+    expect(reassignedAttribution.rows[0]).toEqual({
+      customer_campaign_id: secondCampaignId,
+      order_campaign_id: secondCampaignId
     });
 
     const crossTenant = await request(app)
