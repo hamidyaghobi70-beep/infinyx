@@ -1209,7 +1209,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     // Simulate the passage of the required 24 hours without sleeping in CI.
     await adminPool.query(
       `UPDATE rinovyx_merchant_service_suspensions
-          SET minimum_until = now() - interval '1 second'
+          SET suspended_at = now() - interval '25 hours',
+              minimum_until = now() - interval '1 hour'
         WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
       [tenantA, start.body.suspensionId]
     );
