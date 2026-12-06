@@ -69,7 +69,7 @@ const environmentSchema = z.object({
 
   if (config.API_AUDIENCE !== undefined &&
       (config.API_AUDIENCE !== config.API_AUDIENCE.trim() ||
-       /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(config.API_AUDIENCE))) {
+       /[\u0000-\u001f\u007f-\u009f]/u.test(config.API_AUDIENCE))) {
     context.addIssue({ code: "custom", path: ["API_AUDIENCE"], message: "API_AUDIENCE is invalid." });
   }
 
