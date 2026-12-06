@@ -459,6 +459,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       if (result.kind === "amount_or_statement_mismatch") { response.status(409).json({ error: "statement_amount_or_currency_mismatch" }); return; }
       if (result.kind === "pending_exists") { response.status(409).json({ error: "payment_submission_already_pending" }); return; }
       if (result.kind === "idempotency_conflict") { response.status(409).json({ error: "idempotency_key_reused_with_different_request" }); return; }
+      if (result.kind !== "created" && result.kind !== "existing") {
+        response.status(500).json({ error: "internal_error" }); return;
+      }
       response.status(result.kind === "existing" ? 200 : 201).json({
         submission: result.submission,
         verificationRequired: result.submission.state === "submitted",
