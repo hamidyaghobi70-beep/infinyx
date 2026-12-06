@@ -71,7 +71,9 @@ try {
     logger,
     host: config.HOST,
     port: config.PORT,
-    environment: config.NODE_ENV,
+    environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging"
+      ? "private-staging"
+      : config.NODE_ENV,
     shutdownBudgetMs: 30_000
   });
 } catch (error) {
