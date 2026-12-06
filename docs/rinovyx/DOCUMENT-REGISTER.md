@@ -56,6 +56,7 @@ This register distinguishes imported historical artifacts from newly prepared au
 - `06-security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md` — IMPORTED — STATUS UNVERIFIED.
 
 ## 08 — Audits
+- `08-audits/RINOVYX-DOCUMENTATION-AND-PROJECT-BASELINE-R0.1.md` — **DOCUMENTATION BASELINE — READ-ONLY; NOT A RELEASE APPROVAL**; consolidated snapshot dated 2026-12-06.
 - `08-audits/RINOVYX-RELEASE-READINESS-AND-OPEN-FINDINGS-R0.1.md` — **CONSOLIDATED READ-ONLY REVIEW; RELEASE HOLD**.
 
 ## Reconciliation limits
