@@ -46,7 +46,22 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/campaigns", methods: ["get"] },
       { path: "/marketing/campaigns", methods: ["post"] },
       { path: "/marketing/campaigns/:campaignId", methods: ["patch"] },
-      { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] }
+      { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
+      { path: "/commission/statements", methods: ["get"] },
+      { path: "/commission/orders/:orderId/assess", methods: ["post"] },
+      { path: "/commission/settlements/close", methods: ["post"] },
+      { path: "/commission/statements/:statementId/payment-submissions", methods: ["post"] },
+      { path: "/commission/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
+      { path: "/commission/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
+      { path: "/commission/suspensions/start", methods: ["post"] },
+      { path: "/commission/suspensions/reactivate", methods: ["post"] },
+      { path: "/commission/disputes", methods: ["get"] },
+      { path: "/commission/assessments/:assessmentId/disputes", methods: ["post"] },
+      { path: "/commission/disputes/:disputeId/review", methods: ["post"] },
+      { path: "/commission/adjustments", methods: ["get"] },
+      { path: "/commission/disputes/:disputeId/adjustments", methods: ["post"] },
+      { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
+      { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
   });
 
