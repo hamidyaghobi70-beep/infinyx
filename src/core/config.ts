@@ -6,11 +6,24 @@ const environmentSchema = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path")
+  AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path"),
+  RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  DATABASE_URL: z.string().min(1).max(4096).optional(),
+  DATABASE_SSL: z.enum(["require", "disable"]).optional(),
+  DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
+  DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
+  OIDC_ISSUER: z.string().min(1).max(2048).optional(),
+  OIDC_CLIENT_ID: z.string().min(1).max(256).optional(),
+  OIDC_CLIENT_SECRET: z.string().min(1).max(4096).optional(),
+  OIDC_REDIRECT_URI: z.string().min(1).max(2048).optional(),
+  PUBLIC_ORIGIN: z.string().min(1).max(2048).optional(),
+  API_AUDIENCE: z.string().min(1).max(256).optional(),
+  SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
+  TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
+  RATE_LIMIT_HASH_KEY_BASE64: z.string().optional()
 }).superRefine((config, context) => {
-  // The current Core/API runtime does not yet mount the authenticated BFF or
-  // protected-route authorization. Keep production binds private until that
-  // integration and its release gates are complete.
+  // The production runtime remains loopback-only. Authenticated runtime wiring
+  // is deliberately restricted to isolated development/test environments.
   if (config.NODE_ENV === "production" &&
       !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
@@ -18,6 +31,88 @@ const environmentSchema = z.object({
       path: ["HOST"],
       message: "Production Core/API must bind to loopback until authenticated route integration is approved."
     });
+  }
+
+  if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) return;
+
+  if (config.NODE_ENV === "production") {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
+      message: "Authenticated RINOVYX runtime activation is restricted to private development/test environments."
+    });
+  }
+  if (!["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
+    context.addIssue({
+      code: "custom",
+      path: ["HOST"],
+      message: "Private authenticated runtime must bind to loopback."
+    });
+  }
+
+  const required: Array<keyof typeof config> = [
+    "DATABASE_URL", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET",
+    "OIDC_REDIRECT_URI", "PUBLIC_ORIGIN", "API_AUDIENCE",
+    "SESSION_ENCRYPTION_KEY_BASE64", "TRANSACTION_ENCRYPTION_KEY_BASE64",
+    "RATE_LIMIT_HASH_KEY_BASE64"
+  ];
+  for (const key of required) {
+    const value = config[key];
+    if (typeof value !== "string" || value.length === 0) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Required when authenticated RINOVYX runtime is enabled."
+      });
+    }
+  }
+
+  if (config.API_AUDIENCE !== undefined &&
+      (config.API_AUDIENCE !== config.API_AUDIENCE.trim() ||
+       /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(config.API_AUDIENCE))) {
+    context.addIssue({ code: "custom", path: ["API_AUDIENCE"], message: "API_AUDIENCE is invalid." });
+  }
+
+  for (const key of [
+    "SESSION_ENCRYPTION_KEY_BASE64",
+    "TRANSACTION_ENCRYPTION_KEY_BASE64",
+    "RATE_LIMIT_HASH_KEY_BASE64"
+  ] as const) {
+    const value = config[key];
+    if (value === undefined) continue;
+    const decoded = Buffer.from(value, "base64");
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(value) ||
+        decoded.length !== 32 ||
+        decoded.toString("base64") !== value) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Key must be canonical base64 encoding of exactly 32 bytes."
+      });
+    }
+  }
+
+  if (config.OIDC_ISSUER && config.OIDC_REDIRECT_URI && config.PUBLIC_ORIGIN) {
+    try {
+      const issuer = new URL(config.OIDC_ISSUER);
+      const redirect = new URL(config.OIDC_REDIRECT_URI);
+      const origin = new URL(config.PUBLIC_ORIGIN);
+      if (issuer.protocol !== "https:" || issuer.username || issuer.password ||
+          issuer.search || issuer.hash ||
+          origin.protocol !== "https:" || origin.origin !== config.PUBLIC_ORIGIN ||
+          origin.pathname !== "/" || origin.search || origin.hash ||
+          redirect.protocol !== "https:" || redirect.origin !== origin.origin ||
+          redirect.pathname !== "/auth/callback" || redirect.search || redirect.hash ||
+          redirect.username || redirect.password) {
+        throw new Error("Invalid OIDC endpoint relationship.");
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["OIDC_ISSUER"],
+        message: "OIDC issuer, public origin and callback must be valid HTTPS endpoints on the configured origin."
+      });
+    }
   }
 });
 
