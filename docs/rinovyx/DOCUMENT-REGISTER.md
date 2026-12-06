@@ -31,6 +31,7 @@ This register distinguishes imported historical artifacts from newly prepared au
 - `03-infrastructure/RINOVYX-DOMAIN-001.md` — REGISTERED — IMPLEMENTATION PENDING; domain/holder details are Founder-reported and registry verification remains pending.
 
 ## 04 — Operations
+- `04-operations/RINOVYX-PRIVATE-PILOT-RUNTIME-BOOTSTRAP-001.md` — **DRAFT IMPLEMENTATION DESIGN — NOT MERGED / NOT RELEASE-APPROVED**; imported from `feat/rinovyx-private-pilot-runtime-bootstrap`, source blob `528adfd287cf530dbba800427d927606909469e3`.
 - `04-operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md` — IMPORTED — STATUS UNVERIFIED.
 - `04-operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md` — IMPORTED — STATUS UNVERIFIED.
 - `04-operations/RINOVYX-STAGING-RUNTIME-001.md` — IMPORTED — STATUS UNVERIFIED.
@@ -48,7 +49,6 @@ This register distinguishes imported historical artifacts from newly prepared au
 
 ## 99 — Archive
 
-- `04-operations/RINOVYX-PRIVATE-PILOT-RUNTIME-BOOTSTRAP-001.md` — **DRAFT IMPLEMENTATION DESIGN — NOT MERGED / NOT RELEASE-APPROVED**; imported from `feat/rinovyx-private-pilot-runtime-bootstrap`, source blob `528adfd287cf530dbba800427d927606909469e3`.
 - `99-archive/RINOVYX-BRAND-ASSET-REGISTER-001-HISTORICAL.md` — **HISTORICAL / SUPERSEDED**; original register incorrectly states `rinovyx.ir` is not verified as purchased; superseded by `03-infrastructure/RINOVYX-DOMAIN-001.md`; source blob `0a4efc7d9ea3772854a98e4ee2aa47fd65b2cf5f`.
 - `99-archive/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.1.md` — **HISTORICAL / SUPERSEDED BY R0.2**; preserved for decision history; source blob `22f50aa5adc4283c02909fbcc4dea802b3b01b82`.
 
