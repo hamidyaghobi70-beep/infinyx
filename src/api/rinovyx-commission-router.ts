@@ -146,10 +146,16 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
 
-        const eligible = BigInt(order.total_minor_units);
-        const commission = calculateRinovyxCommissionMinorUnits(
-          eligible, DEFAULT_RINOVYX_COMMISSION_RATE_BPS
+        const rateRows = await tx.query<{ rate_bps: number }>(
+          `SELECT rate_bps
+             FROM rinovyx_store_commission_rate_rules
+            WHERE tenant_id = $1 AND effective_at <= now()
+            ORDER BY version DESC
+            LIMIT 1`, [tenantId]
         );
+        const commissionRateBps = rateRows[0]?.rate_bps ?? DEFAULT_RINOVYX_COMMISSION_RATE_BPS;
+        const eligible = BigInt(order.total_minor_units);
+        const commission = calculateRinovyxCommissionMinorUnits(eligible, commissionRateBps);
         if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
         if (eligible > MAX_BIGINT || commission > MAX_BIGINT) {
           return { kind: "amount_out_of_range" as const };
@@ -183,7 +189,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                      settlement_date::text AS settlement_date, state`,
           [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
             order.currency_minor_unit_exponent, eligible.toString(),
-            DEFAULT_RINOVYX_COMMISSION_RATE_BPS, commission.toString(), settlementDate]
+            commissionRateBps, commission.toString(), settlementDate]
         );
         if (!inserted[0]) {
           const raced = await tx.query<AssessmentRow>(
