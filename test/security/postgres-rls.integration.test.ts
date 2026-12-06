@@ -1438,6 +1438,51 @@ const fixtureClient = await adminPool.connect();
   });
 
 
+  it("does not suspend a store for a fully disputed statement balance", async () => {
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantB, adminUserId]
+    );
+    const statementId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, disputed_amount_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, '2026-11-30', 'USD', 2, 100, 100, 100, 'closed', now())`,
+      [statementId, tenantB]
+    );
+    const owner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-full-dispute-suspension-owner",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = owner;
+      next();
+    });
+    app.use(express.json());
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+
+    const response = await request(app)
+      .post("/api/commission/suspensions/start")
+      .query({ tenantId: tenantB })
+      .send({ settlementDate: "2026-11-30" });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "no_undisputed_overdue_balance" });
+
+    const suspensions = await adminPool.query(
+      `SELECT count(*)::int AS count
+         FROM rinovyx_merchant_service_suspensions
+        WHERE tenant_id = $1 AND lifted_at IS NULL`,
+      [tenantB]
+    );
+    expect(suspensions.rows[0]!.count).toBe(0);
+  });
+
   it("applies a versioned store commission rate to an assessment and its ledger metadata", async () => {
     const campaignId = randomUUID();
     const orderId = randomUUID();
