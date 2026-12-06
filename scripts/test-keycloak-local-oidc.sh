@@ -40,14 +40,36 @@ cleanup() {
     wait "$runtime_pid" >/dev/null 2>&1 || true
   fi
   if [[ -n "$runtime_role" && -n "${DATABASE_URL:-}" ]]; then
-    RUNTIME_TEST_ROLE="$runtime_role" node --input-type=module <<'NODE' >/dev/null 2>&1 || true
+    RUNTIME_TEST_ROLE="$runtime_role" node --input-type=module <<'NODE'
 import { Pool } from "pg";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 try {
   const role = process.env.RUNTIME_TEST_ROLE;
-  if (!/^[a-z0-9_]+$/.test(role ?? "")) process.exit(0);
-  const result = await pool.query("SELECT format('DROP ROLE IF EXISTS %I', $1::text) AS statement", [role]);
-  await pool.query(result.rows[0].statement);
+  if (!/^[a-z0-9_]+$/.test(role ?? "")) throw new Error("Invalid disposable runtime role name");
+
+  const databaseRevoke = await pool.query(
+    "SELECT format('REVOKE ALL PRIVILEGES ON DATABASE %I FROM %I', current_database(), $1::text) AS statement",
+    [role]
+  );
+  await pool.query(databaseRevoke.rows[0].statement);
+
+  const schemaRevoke = await pool.query(
+    "SELECT format('REVOKE ALL PRIVILEGES ON SCHEMA public FROM %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(schemaRevoke.rows[0].statement);
+
+  const tableRevoke = await pool.query(
+    "SELECT format('REVOKE ALL PRIVILEGES ON TABLE public.api_rate_limit_counters FROM %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(tableRevoke.rows[0].statement);
+
+  const dropRole = await pool.query(
+    "SELECT format('DROP ROLE IF EXISTS %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(dropRole.rows[0].statement);
 } finally {
   await pool.end();
 }
