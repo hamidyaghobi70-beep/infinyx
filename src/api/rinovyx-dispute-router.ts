@@ -131,6 +131,19 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
           return { kind: "statement_not_disputable" as const };
         }
 
+        if (statement && (statement.state === "closed" || statement.state === "overdue")) {
+          const held = await tx.query<{ statement_id: string }>(
+            `UPDATE rinovyx_daily_settlement_statements
+                SET amount_due_minor_units = amount_due_minor_units - $3::bigint,
+                    updated_at = now()
+              WHERE tenant_id = $1 AND statement_id = $2::uuid
+                AND state IN ('closed','overdue')
+                AND amount_due_minor_units >= $3::bigint
+              RETURNING statement_id::text AS statement_id`,
+            [tenantId, statement.statement_id, assessment.commission_minor_units]
+          );
+          if (held.length !== 1) return { kind: "statement_balance_inconsistent" as const };
+        }
         const disputeId = randomUUID();
         await tx.query(
           `INSERT INTO rinovyx_commission_disputes
@@ -149,19 +162,6 @@ export function createRinovyxDisputeRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND assessment_id = $2::uuid AND state = 'payable'`,
           [tenantId, assessmentId]
         );
-        if (statement && (statement.state === "closed" || statement.state === "overdue")) {
-          const held = await tx.query<{ statement_id: string }>(
-            `UPDATE rinovyx_daily_settlement_statements
-                SET amount_due_minor_units = amount_due_minor_units - $3::bigint,
-                    updated_at = now()
-              WHERE tenant_id = $1 AND statement_id = $2::uuid
-                AND state IN ('closed','overdue')
-                AND amount_due_minor_units >= $3::bigint
-              RETURNING statement_id::text AS statement_id`,
-            [tenantId, statement.statement_id, assessment.commission_minor_units]
-          );
-          if (held.length !== 1) return { kind: "statement_balance_inconsistent" as const };
-        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
