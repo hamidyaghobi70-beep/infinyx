@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-SPEC-STAGE4-WP1-001`
 - **Version:** 1.0
-- **Status:** DRAFT — FOUNDER DECISIONS REQUIRED
+- **Status:** FOUNDER POLICY DECISION RECORDED — RETENTION DETAILS PENDING
 - **Work package:** WP1 — Data contract and classification
 - **Related architecture:** `RINOVYX-ARCH-STAGE4-001`
 - **Implementation authorization:** NOT GRANTED
@@ -131,10 +131,10 @@ The following choices remain proposals, not approved policy:
 
 | Decision | Proposed default | Status |
 |---|---|---|
-| Initial payload scope | Non-sensitive, system-generated operational state only | PENDING |
-| Customer/personal data | Prohibited | PENDING CONFIRMATION |
-| Raw messages and conversation histories | Prohibited | PENDING CONFIRMATION |
-| Credentials, tokens, payment/bank data, health data | Prohibited | PENDING CONFIRMATION |
+| Initial payload scope | Non-sensitive, system-generated operational state only | APPROVED |
+| Customer/personal data | Prohibited | APPROVED |
+| Raw messages and conversation histories | Prohibited | APPROVED |
+| Credentials, tokens, payment/bank data, health data | Prohibited | APPROVED |
 | Record envelope | Version 1 with type, classification, timestamps, expiry, payload | PENDING |
 | Expiry | Mandatory per record | PENDING |
 | Maximum retention | Founder-defined; no indefinite retention | PENDING |
@@ -143,8 +143,15 @@ The following choices remain proposals, not approved policy:
 ## 10. Governance
 
 - This document is a proposal, not a production data policy.
-- Founder approval of the architecture does not approve this proposed allowlist or retention schedule.
+- Founder approved the initial non-sensitive operational-state scope and the prohibited-data categories recorded in the decision section below. The exact record-type allowlist and retention schedule remain pending.
 - No source code, schema, database, or runtime configuration is changed by this proposal.
 - No real customer data may be introduced under this proposal.
 - Implementation authorization remains **NOT GRANTED**.
 - Merge, release, deployment, and runtime activation remain **HOLD**.
+
+
+## 11. Founder decision record — 2026-12-07
+
+**Decision: APPROVED (policy boundary only).** The Founder approves an initial Memory policy limited to explicitly allowlisted, non-sensitive, system-generated operational state. The following are prohibited: personal/customer-identifying data; raw customer messages, DMs, emails, transcripts, uploads, and unrestricted conversation histories; passwords, API keys, access/refresh tokens, sessions, private/signing/encryption keys, authentication assertions, MFA secrets and recovery codes; bank, payment, payout, and financial records; health, biometric, and special-category personal data; and any unknown or unclassified data. Unknown record types and unclassified payloads must be rejected by default.
+
+This decision does not approve any particular record type until it is explicitly allowlisted and schema-validated. Mandatory expiry remains a proposal; maximum retention, expiry renewal, backup retention/purge, and tombstone duration remain pending. Implementation authorization remains **NOT GRANTED**.
