@@ -1273,6 +1273,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     verifierApp.use(express.json());
     verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
+    const paymentQueue = await request(verifierApp)
+      .get("/api/platform/finance/payment-submissions");
+    expect(paymentQueue.status).toBe(200);
+    expect(paymentQueue.body.submissions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ paymentSubmissionId })
+    ]));
+
     const verified = await request(verifierApp)
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
