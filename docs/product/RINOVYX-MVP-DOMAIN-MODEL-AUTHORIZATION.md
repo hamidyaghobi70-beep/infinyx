@@ -75,6 +75,10 @@ Lifecycle:
 - Active → archived.
 - Restore from archived only through an authorized operation.
 
+### Persian interface terminology
+
+Use «فرصت خرید و فروش» for the `Lead` concept and «مشتری» for `Customer` in Persian UI labels. A Lead is a potential buyer who has expressed interest but has not yet become a customer. Keep `lead` as the internal record type/API value; localization must not rename stored values or break existing integrations.
+
 ### 2.3 Lead and Customer
 
 **Purpose:** Represent an inquiry and, when appropriate, the person or organization associated with it.
