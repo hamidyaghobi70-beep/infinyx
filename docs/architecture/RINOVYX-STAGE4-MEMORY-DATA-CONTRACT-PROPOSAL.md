@@ -155,3 +155,10 @@ The following choices remain proposals, not approved policy:
 **Decision: APPROVED (policy boundary only).** The Founder approves an initial Memory policy limited to explicitly allowlisted, non-sensitive, system-generated operational state. The following are prohibited: personal/customer-identifying data; raw customer messages, DMs, emails, transcripts, uploads, and unrestricted conversation histories; passwords, API keys, access/refresh tokens, sessions, private/signing/encryption keys, authentication assertions, MFA secrets and recovery codes; bank, payment, payout, and financial records; health, biometric, and special-category personal data; and any unknown or unclassified data. Unknown record types and unclassified payloads must be rejected by default.
 
 This decision does not approve any particular record type until it is explicitly allowlisted and schema-validated. Mandatory expiry remains a proposal; maximum retention, expiry renewal, backup retention/purge, and tombstone duration remain pending. Implementation authorization remains **NOT GRANTED**.
+
+
+## 12. Founder decision update — 2026-12-07
+
+**APPROVED:** The initial application-record allowlist is intentionally empty. No generic or concrete application record type is approved for persistence. Future record types require a separate explicit Founder approval and a complete named schema/admission record. The logical envelope v1 fields are approved: format, schemaVersion, recordType, classification, createdAt, updatedAt, expiresAt, payload. Expiry is mandatory. Default TTL is 7 days; maximum TTL is 30 days; shorter per-type TTL is permitted; renewal is allowed only by explicit per-type policy; implicit refresh-on-read is prohibited. Tombstones must remain until stale-writer risk is bounded. Backup retention is seven daily encrypted recovery points, with expired/deleted data purged under a documented schedule; restored records must have expiry re-enforced before being served.
+
+The existing prohibited-data boundary remains in force. This approval does not authorize implementation, database creation, migration, or runtime activation.
