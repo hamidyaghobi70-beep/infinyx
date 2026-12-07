@@ -41,7 +41,7 @@ Proposed permissions:
 - `platform.finance.payment.read`
 - `platform.finance.payment.verify`
 - `platform.finance.payment.reject`
-- `platform.finance.access.manage`
+- `platform.access.manage`
 - `platform.security.audit.read`
 
 All decisions are default-deny. Role-to-permission mapping is an explicit allow-list. Tenant roles never imply platform permissions; platform roles never imply tenant permissions.
