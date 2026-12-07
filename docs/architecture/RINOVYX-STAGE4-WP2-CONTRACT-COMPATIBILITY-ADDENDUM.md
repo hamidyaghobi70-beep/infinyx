@@ -131,12 +131,12 @@ The decorator must surface cryptographic/backend failures as rejected operations
 ## 8. WP2 disposition
 
 This addendum resolves the adapter placement and contract compatibility question at design level. It does not resolve:
-- Founder approval of the WP1 record allowlist and prohibited-data policy;
+- exact WP1 record-type allowlist and per-type schemas (the prohibited-data policy boundary is Founder-approved);
 - retention duration and expiry exceptions;
 - Node.js minimum-version decision;
 - key provider and recovery custodian;
 - backup retention, RPO/RTO, and filesystem operator controls.
 
-WP2 remains a draft until these policy and operational decisions are recorded.
+WP2 remains a draft until the exact record allowlist and remaining operational decisions are recorded.
 
 No source code, package manifest, database, key, migration, or runtime configuration was changed. No implementation authorization is granted.
