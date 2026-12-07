@@ -125,10 +125,16 @@ exports.up = (pgm) => {
       public.platform_role_permissions, public.platform_staff_role_assignments,
       public.user_account_security, public.rinovyx_settlement_payment_submissions,
       public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
-    GRANT UPDATE ON public.rinovyx_settlement_payment_submissions,
-      public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
-    GRANT INSERT ON public.rinovyx_financial_ledger,
-      public.security_audit_events TO infinyx_platform_finance_executor;
+    GRANT UPDATE (state, verified_by_user_id, verified_at, rejection_reason)
+      ON public.rinovyx_settlement_payment_submissions TO infinyx_platform_finance_executor;
+    GRANT UPDATE (state, settled_at, updated_at)
+      ON public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
+    GRANT INSERT (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
+      amount_minor_units, idempotency_key, metadata)
+      ON public.rinovyx_financial_ledger TO infinyx_platform_finance_executor;
+    GRANT INSERT (event_id, event_type, outcome, correlation_id, actor_user_id,
+      tenant_id, resource_type, resource_id, reason_code, occurred_at)
+      ON public.security_audit_events TO infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_check_permission(
       p_actor_user_id uuid,
