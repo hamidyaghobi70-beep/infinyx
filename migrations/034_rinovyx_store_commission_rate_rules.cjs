@@ -24,14 +24,24 @@ exports.up = pgm => {
       USING (tenant_id = current_setting('app.tenant_id', true))
       WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 
+    CREATE FUNCTION reject_rinovyx_commission_rate_rule_mutation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      RAISE EXCEPTION 'RINOVYX commission rate rules are immutable';
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_store_commission_rate_rules_immutable
+      BEFORE UPDATE OR DELETE ON rinovyx_store_commission_rate_rules
+      FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_commission_rate_rule_mutation();
+
     CREATE INDEX rinovyx_store_commission_rate_effective_idx
       ON rinovyx_store_commission_rate_rules(tenant_id, effective_at DESC, version DESC);
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    DROP INDEX IF EXISTS rinovyx_store_commission_rate_effective_idx;
-    DROP TABLE IF EXISTS rinovyx_store_commission_rate_rules;
-  `);
+exports.down = () => {
+  throw new Error(
+    'Migration 034 is forward-only: rolling back would delete the store commission rate history. Use a separately reviewed forward corrective migration.'
+  );
 };
