@@ -2,12 +2,12 @@
 
 - Document ID: `RINOVYX-GOV-STAGE4-IRC-NOM-001`
 - Date: 2026-12-07
-- Status: FOUNDER-NOMINATED / ACCEPTANCE AND IDENTITY VERIFICATION PENDING
+- Status: FOUNDER-NOMINATED / NOMINEE ACCEPTED / IDENTITY AND ACCESS VERIFICATION PENDING
 - Scope: Governance nomination only.
 
 ## 1. Founder nomination
 
-The Founder has nominated **the Founder's brother** as the intended Independent Recovery Custodian (IRC) for RINOVYX Stage 4.
+The Founder nominated **the Founder's brother** as the intended Independent Recovery Custodian (IRC) for RINOVYX Stage 4. The Founder subsequently confirmed that the nominee has accepted the responsibility. This acceptance is recorded on 2026-12-07.
 
 This records the relationship-based nomination exactly as provided. No personal name, email address, GitHub username, account identifier, or other identifying detail has been inferred or invented.
 
@@ -24,7 +24,7 @@ The IRC must not be the routine runtime operator and must not share all privileg
 
 ## 3. Appointment status and conditions
 
-The Founder nomination is recorded. **Operational appointment is not yet complete.**
+The Founder nomination and the nominee's acceptance are recorded. **Operational appointment is not yet complete.** Identity/account mapping, separate GitHub ownership and recovery channel, permission scope, and demonstrable separation from runtime/key administration remain pending.
 
 Before the role is considered active, all of the following must be confirmed:
 1. The nominated person has been informed and explicitly accepts the responsibility.
