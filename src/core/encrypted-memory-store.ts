@@ -44,7 +44,10 @@ export interface MemoryEncryptionKeyProvider {
  * Rollback, quota exhaustion, or uncertainty must reject. No in-memory allocator
  * is supplied; this interface is not a substitute for a reviewed global authority.
  */
-export interface MemoryNonceBudgetPort { reserve(keyId: string): Promise<void>; }
+export interface MemoryNonceBudgetPort {
+  /** Atomically reserve one invocation and conservative aggregate GCM block usage for these byte lengths. */
+  reserve(keyId: string, usage: { readonly plaintextBytes: number; readonly aadBytes: number }): Promise<void>;
+}
 
 export interface MemoryRecordTypeDefinition {
   readonly type: string;
@@ -230,11 +233,12 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
     }
     const key = Buffer.from(active.key);
     try {
-      try { await this.#nonceBudget.reserve(active.keyId); }
+      const associatedData = aad(active.keyId, target.indexKeyId, target.address);
+      try { await this.#nonceBudget.reserve(active.keyId, { plaintextBytes: bytes.byteLength, aadBytes: associatedData.byteLength }); }
       catch (cause) { throw new EncryptedMemoryStoreError("MEMORY_NONCE_BUDGET_UNAVAILABLE", "Durable nonce reservation failed; encryption was refused.", { cause }); }
       const iv = randomBytes(IV_BYTES);
       const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: TAG_BYTES });
-      cipher.setAAD(aad(active.keyId, target.indexKeyId, target.address));
+      cipher.setAAD(associatedData);
       const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
       const envelope: StoredEnvelope = {
         v: VERSION, keyId: active.keyId, indexKeyId: target.indexKeyId,
@@ -267,9 +271,11 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
       decipher.setAAD(aad(envelope.keyId, envelope.indexKeyId, target.address));
       decipher.setAuthTag(tag);
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(plaintext);
-      requireRecord(decoded, this.#recordTypes, this.#now(), this.#maxTtlMs, true);
-      return decoded;
+      try {
+        const decoded = new TextDecoder("utf-8", { fatal: true }).decode(plaintext);
+        requireRecord(decoded, this.#recordTypes, this.#now(), this.#maxTtlMs, true);
+        return decoded;
+      } finally { plaintext.fill(0); }
     } catch (cause) {
       if (cause instanceof EncryptedMemoryStoreError) throw cause;
       throw new EncryptedMemoryStoreError("MEMORY_CRYPTO_FAILURE", "Memory authentication or decryption failed.", { cause });
@@ -285,7 +291,7 @@ export function createMemoryRecordEnvelope<T>(
 ): MemoryRecordEnvelope<T> {
   const now = options.now ?? Date.now();
   const ttl = options.ttlMs ?? DEFAULT_TTL_MS;
-  if (!isRecordType(recordType) || !Number.isSafeInteger(now) || !Number.isSafeInteger(ttl) || ttl <= 0 || ttl > MAX_TTL_MS) {
+  if (!isRecordType(recordType) || !Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(ttl) || ttl <= 0 || ttl > MAX_TTL_MS || !Number.isFinite(new Date(now + ttl).getTime())) {
     throw recordError("Record type, creation time, or TTL is invalid.");
   }
   return Object.freeze({
@@ -317,7 +323,7 @@ function parseRecord(serialized: string, types: ReadonlyMap<string, MemoryRecord
   if (!definition) throw recordError("Memory record type is not allowlisted.");
   const created = canonicalTime(item.createdAt);
   const expires = canonicalTime(item.expiresAt);
-  if (created === undefined || expires === undefined || created > now + MAX_CLOCK_SKEW_MS ||
+  if (!Number.isSafeInteger(now) || created === undefined || expires === undefined || created > now + MAX_CLOCK_SKEW_MS ||
       expires <= created || expires - created > maxTtl || (!allowExpired && expires <= now)) {
     throw recordError("Memory record timestamps or retention window are invalid.");
   }
