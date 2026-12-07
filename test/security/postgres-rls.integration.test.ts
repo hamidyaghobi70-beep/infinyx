@@ -2521,6 +2521,42 @@ const fixtureClient = await adminPool.connect();
     );
     expect(paymentAfterSelfVerification.rows[0]?.state).toBe("submitted");
 
+    // Platform access administration is not finance authority.
+    const accessAdminId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [accessAdminId]);
+    await adminPool.query(
+      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1::uuid, $2::uuid)",
+      [accessAdminId, adminUserId]
+    );
+    await adminPool.query(
+      "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_access_admin', $2::uuid)",
+      [accessAdminId, adminUserId]
+    );
+    const accessAdminPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-platform-access-admin",
+      userId: accessAdminId
+    });
+    const accessAdminApp = express();
+    accessAdminApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = accessAdminPrincipal;
+      next();
+    });
+    accessAdminApp.use(express.json());
+    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
+    const accessAdminAttempt = await request(accessAdminApp)
+      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
+      .send({});
+    expect(accessAdminAttempt.status).toBe(404);
+    expect(accessAdminAttempt.body).toEqual({ error: "platform_resource_not_found" });
+    const paymentAfterAccessAdminAttempt = await adminPool.query<{ state: string }>(
+      `SELECT state FROM rinovyx_settlement_payment_submissions
+        WHERE tenant_id = $1 AND payment_submission_id = $2::uuid`,
+      [tenantA, paymentSubmissionId]
+    );
+    expect(paymentAfterAccessAdminAttempt.rows[0]?.state).toBe("submitted");
+
     // A distinct tenant owner is the independent reconciliation actor.
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
