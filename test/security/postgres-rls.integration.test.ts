@@ -1285,11 +1285,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   it("freezes disputed commissions, restricts review to owners, and keeps approval financially inert", async () => {
     const submitterId = randomUUID();
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [submitterId]);
+    const disputeSubmitterOwnerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [submitterId, disputeSubmitterOwnerId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'manager')`,
-      [tenantA, submitterId]
+       VALUES ($1, $2::text, $2::uuid, 'manager'),
+              ($1, $3::text, $3::uuid, 'owner')`,
+      [tenantA, submitterId, disputeSubmitterOwnerId]
     );
 
     const campaignId = randomUUID();
@@ -1393,6 +1395,12 @@ const fixtureClient = await adminPool.connect();
       subject: "rinovyx-dispute-reviewer",
       userId: adminUserId
     });
+    const disputeSubmitterOwner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-dispute-owner-submitter",
+      userId: disputeSubmitterOwnerId
+    });
     const verifierId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
     await adminPool.query(
@@ -1421,7 +1429,7 @@ const fixtureClient = await adminPool.connect();
       .send({ reasonCode: "order_refunded", description: "The customer returned the order and the seller issued a refund." });
     expect(deniedManagerSubmission.status).toBe(404);
 
-    currentPrincipal = owner;
+    currentPrincipal = disputeSubmitterOwner;
     const approvedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
       .query({ tenantId: tenantA })
@@ -1806,9 +1814,20 @@ const fixtureClient = await adminPool.connect();
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
       subject: "rinovyx-adjustment-proposer", userId: proposerId
     });
+    const adjustmentSubmitterOwnerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [adjustmentSubmitterOwnerId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantA, adjustmentSubmitterOwnerId]
+    );
     const owner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
       subject: "rinovyx-adjustment-owner", userId: adminUserId
+    });
+    const adjustmentSubmitterOwner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-adjustment-owner-submitter", userId: adjustmentSubmitterOwnerId
     });
     const app = express();
     let currentPrincipal = submitter;
@@ -1825,7 +1844,7 @@ const fixtureClient = await adminPool.connect();
       .send({ reasonCode: "order_refunded", description: "The customer returned the order and the merchant confirmed a refund." });
     expect(deniedManagerDispute.status).toBe(404);
 
-    currentPrincipal = owner;
+    currentPrincipal = adjustmentSubmitterOwner;
     const disputeResponse = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
       .query({ tenantId: tenantA })
@@ -2431,10 +2450,10 @@ const fixtureClient = await adminPool.connect();
     expect(selfVerification.status, JSON.stringify(selfVerification.body)).toBe(409);
     expect(selfVerification.body).toEqual({ error: "payment_submission_not_verifiable" });
 
-    // A distinct tenant administrator is the independent reconciliation actor.
+    // A distinct tenant owner is the independent reconciliation actor.
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'admin')`,
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, directoryUserId]
     );
     const verifierPrincipal = await createTestPrincipal({
