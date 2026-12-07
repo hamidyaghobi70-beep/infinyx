@@ -169,3 +169,20 @@ This closes the prohibited-data policy boundary. The Founder subsequently approv
 The Founder approved the consolidated WP1/WP2 decision package. The initial record allowlist is empty; no application record type is currently authorized for persistence. The logical envelope is v1, expiry is mandatory, default TTL is 7 days, maximum TTL is 30 days, and implicit refresh-on-read is prohibited. Node.js 22.13.0 or later is the approved minimum target, with an exact-floor CI job required. Key material is supplied through a host-managed secret facility, separately protected recovery copy and staged rotation are required, and keys must never be stored in source control or beside the database. Backup policy is seven daily encrypted recovery points; RPO 24h and RTO 4h are planning targets pending restore drills. The database uses a dedicated service-owned local path, restrictive permissions, and a single owning process, separate from F-01 Audit. Expired/deleted data must age out of backups under a documented purge policy; restores must enforce expiry before serving data. Tombstones remain until stale-writer risk is bounded.
 
 The exact secret facility, named recovery custodian, service identity, and filesystem path remain operational prerequisites. This decision does not authorize implementation. WP3/WP4/WP5 remain gated by separate explicit authorization and evidence.
+
+
+## 10. Focused cryptographic review outcome — 2026-12-07
+
+The focused review is registered at [RINOVYX-STAGE4-CRYPTOGRAPHIC-DESIGN-REVIEW.md](RINOVYX-STAGE4-CRYPTOGRAPHIC-DESIGN-REVIEW.md). The persistence technical specification is now version 1.2 and supersedes earlier less-specific HMAC/AAD/nonce wording.
+
+Key findings and required design constraints:
+- Key/address HMAC token derivation must include both the fully scoped namespace and key; key-only derivation leaks equality across namespaces.
+- HMAC framing must specify fixed domain/version labels, 32-bit big-endian length prefixes, exact UTF-8 bytes, malformed-Unicode rejection, no implicit normalization, full 256-bit output, and strict canonical base64url.
+- AAD must bind the exact opaque SQLite address tokens, envelope/AAD versions, algorithm identifier, and key ID in a frozen byte format with test vectors.
+- AES-GCM nonce uniqueness is probabilistic. A process-local counter resets on restart; a SQLite-only counter can roll back on restore. Durable, rollback-aware per-key usage accounting and explicit invocation/block ceilings are blocking and remain unresolved.
+- After restore, writes stay disabled until key-use accounting is reconciled; if safe reconciliation cannot be proven, a new encryption key is required before writes resume.
+- The 98,304-byte envelope cap remains provisional until exact worst-case proof includes both JSON serialization layers.
+
+**Current WP2 status:** Founder-approved architecture/policy defaults remain approved, but the detailed cryptographic design is NOT CLOSED and is not implementation-ready. The next documentation-only action is to design and compare rollback-safe nonce-accounting options, then reconcile the technical spec and runbook. Do not start WP3 or alter code, tests, package files, database, keys, migrations, runtime wiring, or live operations.
+
+WP3 remains NOT AUTHORIZED. Merge/release/deployment and Agent/Tool/Provider activation remain HOLD.
