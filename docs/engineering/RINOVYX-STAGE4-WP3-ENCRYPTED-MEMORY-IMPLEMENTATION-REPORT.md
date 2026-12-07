@@ -49,13 +49,16 @@ test/core/encrypted-memory-store.test.ts covers:
 - expiry retirement and tombstone preservation;
 - authentication-tag tampering fail-closed behavior;
 - rejection of an unexpected index-key ID;
+- address/AAD binding against ciphertext relocation;
+- fail-closed behavior when the nonce authority is unavailable;
+- rejection of shared encryption/index key material;
 - restrictive POSIX database/directory permissions and rejection of a shared parent directory.
 
 ## 5. CI evidence
 
 Initial implementation head e9d59aac484e6b4caca948c146500e23273656dd completed repository CI run 47874705407 with all four jobs successful: Ubuntu, macOS, Windows, and Dependency Security Audit.
 
-The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; Linux and dependency audit passed, with Windows/macOS and exact-floor checks tracked. Subsequent nonce-budget API hardening advanced the head again; verify the live PR head and its CI before claiming full verification.
+The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; Linux and dependency audit passed, with Windows/macOS and exact-floor checks tracked. Subsequent nonce-budget block accounting, address-binding, nonce-outage, and key-separation tests advanced the live PR head to bf9aef171ef695eee4c20f3d3028d0a65978af5f. CI for this exact head must complete before claiming full verification.
 
 ## 6. Not complete / not approved for runtime
 
@@ -64,7 +67,7 @@ The implementation then raised package.json and lockfile engine floor to Node.js
 - No active independent recovery custodian account/permissions.
 - No key generation, key backup, key rotation, or recovery drill.
 - No approved application record types; allowlist remains empty.
-- No persistence path ownership/permission verification or backup/restore integration.
+- Windows ACL enforcement and deployment verification, plus backup/restore integration, remain pending.
 - No runtime composition-root wiring; existing SQLite Memory remains unencrypted if used directly. It must not be used for sensitive records.
 - No provider connection, account invitation, permission grant, migration, restore, merge, release, or deployment.
 
