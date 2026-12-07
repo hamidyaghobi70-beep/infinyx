@@ -22,20 +22,20 @@ The following are recommendations for Founder review, not approved policy.
 
 | Decision | Recommended default | Reason / constraint | Status |
 |---|---|---|---|
-| Initial record allowlist | Start empty; add only named, reviewed operational record types one at a time | Prevents accidental broad JSON persistence | PROPOSED |
-| Record envelope | Version 1; fixed format, schemaVersion, recordType, classification, timestamps, expiry, payload | Separates schema evolution from CAS revision | PROPOSED |
-| Expiry | Mandatory for every record; no indefinite records | Bounds retained operational state | PROPOSED |
-| Initial TTL | 7 days by default; workflow-specific shorter TTL allowed; renewal only by explicit record-type policy | Conservative starting point; must match actual workflow needs | PROPOSED |
-| Maximum TTL | 30 days for initial release; longer retention requires a new Founder decision | Limits exposure and stale data | PROPOSED |
-| Key custody | Key supplied at runtime from a host-protected secret facility; never stored in repository or beside database | Keeps key separate from encrypted data without assuming a cloud vendor | PROPOSED |
-| Recovery copy | Separately protected offline recovery copy, with named custodian and documented access procedure | Avoids silent permanent data loss while preventing co-location with DB | PROPOSED |
-| Rotation | Support key IDs and controlled re-encryption; no automatic destructive rotation | Prevents unreadable records during key change | PROPOSED |
-| Backup | SQLite-consistent encrypted backups to a separate protected location | A raw copy of an open DB is not sufficient | PROPOSED |
-| Backup retention | 7 daily recovery points initially, with verified purge after expiry | Small bounded recovery window; capacity and restore test required | PROPOSED |
-| Recovery objectives | Initial planning targets: RPO ≤ 24 hours, RTO ≤ 4 hours | Targets are not claims until measured in restore drills | PROPOSED |
-| Tombstones | Retain until stale-writer risk is bounded by the versioning/worker model; do not time-purge by guess | Premature purge can permit stale writes | PROPOSED |
-| Runtime compatibility | Raise minimum to Node 22.13.0 or later and test that exact floor; retain experimental-stability risk disclosure | Node 22.12.0 requires the experimental SQLite flag; 22.13.0 is unflagged | PROPOSED — ENGINEERING/FOUNDER ACCEPTANCE PENDING |
-| Filesystem ownership | Dedicated service-owned directory, restrictive permissions, no overlap with F-01 Audit | Enforces separation and least privilege | PROPOSED |
+| Initial record allowlist | Start empty; add only named, reviewed operational record types one at a time | Prevents accidental broad JSON persistence | APPROVED |
+| Record envelope | Version 1; fixed format, schemaVersion, recordType, classification, timestamps, expiry, payload | Separates schema evolution from CAS revision | APPROVED |
+| Expiry | Mandatory for every record; no indefinite records | Bounds retained operational state | APPROVED |
+| Initial TTL | 7 days by default; workflow-specific shorter TTL allowed; renewal only by explicit record-type policy; no implicit refresh-on-read | Conservative bounded retention | APPROVED |
+| Maximum TTL | 30 days for initial release; longer retention requires a new Founder decision | Limits exposure and stale data | APPROVED |
+| Key custody | Key supplied at runtime from a host-protected secret facility; never stored in repository or beside database | Keeps key separate from encrypted data without assuming a cloud vendor | APPROVED POLICY; PROVIDER PENDING |
+| Recovery copy | Separately protected recovery copy, with named custodian and documented access procedure | Avoids silent permanent data loss while preventing co-location with DB | APPROVED POLICY; CUSTODIAN PENDING |
+| Rotation | Support key IDs and controlled re-encryption; no automatic destructive rotation | Prevents unreadable records during key change | APPROVED |
+| Backup | SQLite-consistent encrypted backups to a separate protected location | A raw copy of an open DB is not sufficient | APPROVED |
+| Backup retention | 7 daily recovery points initially, with verified purge after expiry | Small bounded recovery window; capacity and restore test required | APPROVED |
+| Recovery objectives | Initial planning targets: RPO ≤ 24 hours, RTO ≤ 4 hours | Targets are not claims until measured in restore drills | APPROVED — UNVERIFIED TARGETS |
+| Tombstones | Retain until stale-writer risk is bounded by the versioning/worker model; do not time-purge by guess | Premature purge can permit stale writes | APPROVED |
+| Runtime compatibility | Raise minimum to Node 22.13.0 or later and test that exact floor; retain experimental-stability risk disclosure | Node 22.12.0 requires the experimental SQLite flag; 22.13.0 is unflagged | APPROVED TARGET — EXACT-FLOOR CI REQUIRED |
+| Filesystem ownership | Dedicated service-owned directory, restrictive permissions, no overlap with F-01 Audit | Enforces separation and least privilege | APPROVED POLICY; PATH/IDENTITY PENDING |
 
 ## 3. Record allowlist admission rule
 
