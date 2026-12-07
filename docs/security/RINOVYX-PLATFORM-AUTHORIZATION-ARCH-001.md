@@ -49,10 +49,10 @@ All decisions are default-deny. Role-to-permission mapping is an explicit allow-
 ## 4. Identity and data model
 
 Reuse `users.id` as the canonical internal identity. Do not duplicate OIDC issuer/subject or create a second authentication account. Proposed additive tables:
-- `platform_staff_accounts(user_id PK/FK users.id, status, created_at, updated_at, disabled_at)`
+- `platform_staff_accounts(user_id PK/FK users.id, status, created_by_user_id, status_changed_by_user_id, status_changed_at, created_at, updated_at)`
 - `platform_roles(role_key PK, description, immutable system-role key)`
 - `platform_role_permissions(role_key, permission_key, PK(role_key, permission_key))`
-- `platform_staff_role_assignments(assignment_id, user_id, role_key, assigned_by_user_id, assigned_at, revoked_at)`
+- `platform_staff_role_assignments(assignment_id, user_id, role_key, assigned_by_user_id, assigned_at, revoked_by_user_id, revoked_at)`
 
 Role assignment history is append-only; revocation closes an assignment rather than deleting history. Enforce foreign keys, bounded status/role values, unique active assignments, indexes by user and role, and immutable audit-relevant identity fields. A preflight must verify the actual `users` and audit schemas before creating objects. Do not assume a table, column, RLS policy, or database role not confirmed by the migration chain.
 
@@ -64,11 +64,13 @@ A platform principal is derived server-side from the already authenticated princ
 
 The guard must:
 1. reject absent or unauthenticated principals;
-2. reject absent, disabled, or suspended staff accounts;
-3. load active role assignments and explicit permissions from PostgreSQL;
+2. reject absent, disabled, or suspended staff accounts and inactive internal user accounts;
+3. resolve active role assignments and explicit permissions through a narrowly scoped `SECURITY DEFINER` database function;
 4. deny unknown permissions and empty assignments;
-5. enforce resource scope in the same transaction as the protected operation;
-6. record successful privileged actions and denials without leaking sensitive data.
+5. enforce the permission boundary in the same transaction as the protected operation;
+6. record privileged actions and denials without leaking sensitive data.
+
+The initial finance roles are platform-wide: authorized finance staff can review all RINOVYX settlements. The API does not accept a client-supplied tenant selector for platform finance. Any future regional or per-tenant staff scope requires a separate explicit authorization design.
 
 Access administration must be distinct from finance authority. `platform_access_admin` alone cannot verify or reject payments. Finance viewers cannot mutate. Verifiers/reviewers receive only the explicitly assigned finance actions.
 
@@ -103,12 +105,11 @@ If the existing sink cannot append through the same platform database transactio
 Expected source changes:
 - `src/security/tenant-authorization.ts`: remove tenant payment-verification permission.
 - New `src/security/platform-authorization.ts`: platform principal resolution and default-deny permission guard.
-- New `src/security/platform-transaction.ts` (or equivalent): transaction boundary without tenant RLS context, with explicit platform DB role constraints.
-- New `src/api/platform-finance-router.ts`: platform-only finance read/verify/reject routes.
+- `src/api/platform-finance-router.ts`: platform-only finance read/verify/reject routes and transaction boundary without tenant context.
+- Migration `039_platform_staff_authorization.cjs`: staff/role tables, session revocation, audit triggers, and narrowly scoped database functions.
 - `src/api/rinovyx-authenticated-router.ts`: mount the platform router behind the existing authenticated API/CSRF boundary.
 - `src/api/rinovyx-commission-router.ts`: disable legacy tenant verify/reject mutations; preserve store payment submission.
 - `src/security/security-audit.ts` and/or `src/security/postgres-security-audit-sink.ts`: compatible platform audit event/transaction support.
-- New migration after 038: platform staff accounts, roles, permissions, assignments, audit additions, and session-generation revocation triggers/functions.
 - New unit and PostgreSQL integration tests for role isolation, route denial, transaction rollback, audit atomicity, and session invalidation.
 
 The exact migration number must be selected only after checking the complete migration directory on the target branch. Do not assume 039 is unused.
@@ -128,7 +129,7 @@ The exact migration number must be selected only after checking the complete mig
 11. Verification updates payment state, statement, ledger, and audit atomically.
 12. Audit persistence failure rolls back the financial mutation.
 13. Staff status/role revocation invalidates all prior sessions through the existing generation boundary.
-14. Cross-tenant and out-of-scope access is denied without disclosing resource existence.
+14. Tenant users without an active platform finance assignment are denied platform-wide finance reads and writes without disclosing resource existence.
 15. Migration preflight fails safely on incompatible existing schema.
 
 ## 11. Out of scope and safety gates
@@ -143,7 +144,7 @@ The exact migration number must be selected only after checking the complete mig
 
 The following limited hardening has been committed to this PR branch:
 - Migration 039 adds platform staff accounts, explicit platform roles/permissions, append-only role assignment history, and staff-session generation invalidation/revocation.
-- `src/security/platform-authorization.ts` adds a database-backed, default-deny platform permission resolver. It must be called inside the caller's PostgreSQL transaction.
+- `src/security/platform-authorization.ts` adds a database-backed, default-deny platform permission resolver. It calls a narrowly scoped database function; the application role has no direct SELECT access to staff accounts or role assignments.
 - `commission.payment.verify` has been removed from tenant permissions.
 - Legacy tenant-facing payment verify/reject endpoints now return a non-disclosing 404 and perform no financial mutation.
 - Unit tests and migration syntax validation have been updated.
@@ -154,7 +155,8 @@ Implemented in the branch:
 - The database functions re-check active staff, active user account, explicit platform permission, payment submitter separation, settlement state, amount and currency; they update payment, statement, ledger, and global platform audit in the same database transaction.
 - `src/api/platform-finance-router.ts` exposes platform-only settlement/payment reads and verify/reject actions behind the existing authenticated API and CSRF boundary.
 - The legacy tenant verify/reject routes are disabled and return a non-disclosing 404.
-- Tests now provision an isolated platform finance verifier and exercise verification through the platform route.
+- Tests provision an isolated platform finance verifier and exercise verification through the platform route; they also verify that a store owner without platform staff authority is denied and that the payment remains submitted.
+- The isolated integration application role receives EXECUTE on platform functions only; it is explicitly tested as unable to SELECT the platform staff directory.
 
 Still not authorized or completed:
 - No production employee account or role assignment has been provisioned.
