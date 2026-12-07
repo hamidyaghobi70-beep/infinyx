@@ -107,7 +107,7 @@ interface OpaqueTarget {
  * a durable aggregate nonce-budget authority; it has no unsafe local fallback.
  */
 export class EncryptedMemoryStore implements VersionedMemoryPort {
-  readonly #store: VersionedMemoryPort;
+  readonly #store: MemoryMaintenancePort;
   readonly #keys: MemoryEncryptionKeyProvider;
   readonly #nonceBudget: MemoryNonceBudgetPort;
   readonly #indexKeyId: string;
