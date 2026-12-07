@@ -55,7 +55,7 @@ describe("platform authorization policy", () => {
       subject: "staff-1",
       userId: USER_ID
     });
-    const query = vi.fn().mockResolvedValueOnce({ rows: [{ allowed: true }] });
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ decision: "allowed" }] });
     const result = await authorizePlatformPermission(
       { query } as unknown as Pick<PoolClient, "query">,
       principal,
@@ -66,6 +66,7 @@ describe("platform authorization policy", () => {
       permission: "platform.finance.payment.verify"
     });
     expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toContain("platform_check_permission");
     expect(query.mock.calls[0]?.[1]).toEqual([USER_ID, "platform.finance.payment.verify"]);
   });
 
@@ -76,9 +77,7 @@ describe("platform authorization policy", () => {
       subject: "staff-1",
       userId: USER_ID
     });
-    const inactiveClient = vi.fn()
-      .mockResolvedValueOnce({ rows: [{ allowed: false }] })
-      .mockResolvedValueOnce({ rows: [{ active: false }] });
+    const inactiveClient = vi.fn().mockResolvedValueOnce({ rows: [{ decision: "staff_inactive" }] });
     const inactive = await authorizePlatformPermission(
       { query: inactiveClient } as unknown as Pick<PoolClient, "query">,
       principal,
@@ -86,9 +85,7 @@ describe("platform authorization policy", () => {
     );
     expect(inactive.reason).toBe("staff_inactive");
 
-    const activeClient = vi.fn()
-      .mockResolvedValueOnce({ rows: [{ allowed: false }] })
-      .mockResolvedValueOnce({ rows: [{ active: true }] });
+    const activeClient = vi.fn().mockResolvedValueOnce({ rows: [{ decision: "permission_missing" }] });
     const missing = await authorizePlatformPermission(
       { query: activeClient } as unknown as Pick<PoolClient, "query">,
       principal,
