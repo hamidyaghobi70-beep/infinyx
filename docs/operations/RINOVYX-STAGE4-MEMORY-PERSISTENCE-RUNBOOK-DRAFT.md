@@ -1,7 +1,7 @@
 # RINOVYX — Stage 4 Memory Persistence Operational Runbook (Draft)
 
 - **Document ID:** `RINOVYX-RUNBOOK-STAGE4-MEMORY-001`
-- **Version:** 0.1
+- **Version:** 0.2
 - **Status:** OPERATIONAL DRAFT — REVIEW REQUIRED; NOT APPROVED FOR LIVE EXECUTION
 - **Applies to:** Future Stage 4 encrypted Memory persistence only
 - **F-01 Audit:** Separate system; this runbook does not govern it
