@@ -34,7 +34,7 @@ The following are recommendations for Founder review, not approved policy.
 | Backup retention | 7 daily recovery points initially, with verified purge after expiry | Small bounded recovery window; capacity and restore test required | PROPOSED |
 | Recovery objectives | Initial planning targets: RPO ≤ 24 hours, RTO ≤ 4 hours | Targets are not claims until measured in restore drills | PROPOSED |
 | Tombstones | Retain until stale-writer risk is bounded by the versioning/worker model; do not time-purge by guess | Premature purge can permit stale writes | PROPOSED |
-| Runtime compatibility | Resolve declared Node minimum against built-in node:sqlite behavior; prefer a tested minimum that needs no experimental flag | WP0 found the declared 22.12 floor was not demonstrated | ENGINEERING DECISION PENDING |
+| Runtime compatibility | Raise minimum to Node 22.13.0 or later and test that exact floor; retain experimental-stability risk disclosure | Node 22.12.0 requires the experimental SQLite flag; 22.13.0 is unflagged | PROPOSED — ENGINEERING/FOUNDER ACCEPTANCE PENDING |
 | Filesystem ownership | Dedicated service-owned directory, restrictive permissions, no overlap with F-01 Audit | Enforces separation and least privilege | PROPOSED |
 
 ## 3. Record allowlist admission rule
