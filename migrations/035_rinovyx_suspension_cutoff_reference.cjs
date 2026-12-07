@@ -23,20 +23,8 @@ exports.up = pgm => {
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    -- Restore the legacy invariant safely before removing the policy column.
-    UPDATE rinovyx_merchant_service_suspensions
-       SET minimum_until = GREATEST(minimum_until, suspended_at);
-
-    ALTER TABLE rinovyx_merchant_service_suspensions
-      DROP CONSTRAINT IF EXISTS rinovyx_suspension_minimum_after_cutoff;
-
-    ALTER TABLE rinovyx_merchant_service_suspensions
-      DROP COLUMN IF EXISTS cutoff_at;
-
-    ALTER TABLE rinovyx_merchant_service_suspensions
-      ADD CONSTRAINT rinovyx_merchant_service_suspensions_check
-      CHECK (minimum_until >= suspended_at);
-  `);
+exports.down = () => {
+  throw new Error(
+    "Migration 035 is forward-only: rolling back would discard the stored suspension cutoff reference. Use a separately reviewed forward corrective migration."
+  );
 };

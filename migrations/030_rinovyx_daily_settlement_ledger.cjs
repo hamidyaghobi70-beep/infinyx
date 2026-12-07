@@ -173,21 +173,8 @@ exports.up = (pgm) => {
   `);
 };
 
-exports.down = (pgm) => {
-  pgm.sql(`
-    DROP INDEX IF EXISTS rinovyx_ledger_reference_idx;
-    DROP INDEX IF EXISTS rinovyx_suspensions_active_idx;
-    DROP INDEX IF EXISTS rinovyx_payments_statement_state_idx;
-    DROP INDEX IF EXISTS rinovyx_statements_tenant_state_idx;
-    DROP INDEX IF EXISTS rinovyx_assessments_tenant_date_idx;
-    DROP TRIGGER IF EXISTS rinovyx_financial_ledger_immutable ON rinovyx_financial_ledger;
-    DROP FUNCTION IF EXISTS reject_rinovyx_ledger_mutation();
-    DROP TABLE IF EXISTS rinovyx_financial_ledger;
-    DROP TABLE IF EXISTS rinovyx_settlement_reminder_log;
-    DROP TABLE IF EXISTS rinovyx_merchant_service_suspensions;
-    DROP TABLE IF EXISTS rinovyx_settlement_payment_submissions;
-    DROP TABLE IF EXISTS rinovyx_daily_settlement_items;
-    DROP TABLE IF EXISTS rinovyx_daily_settlement_statements;
-    DROP TABLE IF EXISTS rinovyx_commission_assessments;
-  `);
+exports.down = () => {
+  throw new Error(
+    'Migration 030 is forward-only: rolling back would delete settlement statements, payment submissions, commission assessments, suspensions, reminders and financial ledger history. Use a separately reviewed forward corrective migration.'
+  );
 };

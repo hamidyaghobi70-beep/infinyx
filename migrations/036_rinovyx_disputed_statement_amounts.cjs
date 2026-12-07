@@ -13,13 +13,8 @@ exports.up = (pgm) => {
   `);
 };
 
-exports.down = (pgm) => {
-  pgm.sql(`
-    ALTER TABLE rinovyx_daily_settlement_statements
-      DROP CONSTRAINT IF EXISTS rinovyx_statement_disputed_amount_within_due;
-    ALTER TABLE rinovyx_daily_settlement_statements
-      DROP CONSTRAINT IF EXISTS rinovyx_statement_disputed_amount_nonnegative;
-    ALTER TABLE rinovyx_daily_settlement_statements
-      DROP COLUMN IF EXISTS disputed_amount_minor_units;
-  `);
+exports.down = () => {
+  throw new Error(
+    "Migration 036 is forward-only: rolling back would delete disputed statement amount data. Use a separately reviewed forward corrective migration."
+  );
 };
