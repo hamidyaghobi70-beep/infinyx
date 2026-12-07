@@ -634,9 +634,6 @@ exports.up = (pgm) => {
     END;
     $function$;
 
-    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
-    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
-
     CREATE TRIGGER platform_staff_account_update_guard
       BEFORE UPDATE ON public.platform_staff_accounts
       FOR EACH ROW EXECUTE FUNCTION public.reject_platform_staff_identity_mutation();
@@ -666,6 +663,9 @@ exports.up = (pgm) => {
       RETURN NEW;
     END;
     $function$;
+
+    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
 
     CREATE TRIGGER platform_staff_account_session_revocation
       AFTER UPDATE OF status ON public.platform_staff_accounts
