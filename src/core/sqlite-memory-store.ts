@@ -51,7 +51,6 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
       database.exec("PRAGMA locking_mode = EXCLUSIVE;");
       database.exec("PRAGMA busy_timeout = 5000;");
       initializeMemorySchema(database);
-;
       this.#db = database;
       this.#path = path;
       this.#ownerPid = process.pid;
@@ -259,7 +258,7 @@ const MEMORY_SCHEMA_VERSION = 1;
 function initializeMemorySchema(database: DatabaseSync): void {
   const versionRow = database.prepare("PRAGMA user_version;").get() as { user_version?: unknown } | undefined;
   const version = versionRow?.user_version;
-  if (!Number.isSafeInteger(version) || typeof version !== "number" || version < 0) {
+  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0) {
     throw new Error("SQLite memory schema version is invalid.");
   }
   if (version > MEMORY_SCHEMA_VERSION) {
