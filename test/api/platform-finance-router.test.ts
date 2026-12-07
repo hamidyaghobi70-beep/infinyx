@@ -53,7 +53,13 @@ describe("platform finance API boundary", () => {
       }
     });
     const principal = createWebSessionAuthenticatedPrincipal(session, "infinyx-api", now);
-    const pool = { connect: vi.fn(), query: vi.fn() };
+    const client = {
+      query: vi.fn(async (sql: string) => sql.includes("platform_check_permission")
+        ? { rows: [{ decision: "allowed" }], rowCount: 1 }
+        : { rows: [], rowCount: 0 }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client), query: vi.fn() };
     const app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
@@ -71,7 +77,12 @@ describe("platform finance API boundary", () => {
     expect(response.status).toBe(403);
     expect(response.body.error).toBe("mfa_step_up_required");
     expect(response.body.stepUpPath).toBe("/auth/login?step_up=platform-finance");
-    expect(pool.connect).not.toHaveBeenCalled();
+    expect(pool.connect).toHaveBeenCalledOnce();
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+    expect(client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("platform_verify_payment"),
+      expect.anything()
+    );
   });
 
   it("rejects malformed payment identifiers before acquiring a database connection", async () => {

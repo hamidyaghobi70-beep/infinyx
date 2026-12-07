@@ -16,7 +16,9 @@ async function withPlatformTransaction<T>(
   request: Request,
   response: Response,
   permission: PlatformPermission,
-  execute: (client: PoolClient) => Promise<T>
+  execute: (client: PoolClient) => Promise<T>,
+  mfaPolicy?: PlatformFinanceMfaPolicy,
+  now: () => Date = () => new Date()
 ): Promise<T | null> {
   const principal = getAuthenticatedPrincipal(request);
   if (!principal) {
@@ -50,6 +52,17 @@ async function withPlatformTransaction<T>(
       await client.query("COMMIT");
       open = false;
       response.status(404).json({ error: "platform_resource_not_found" });
+      return null;
+    }
+    if ((permission === "platform.finance.payment.verify" ||
+         permission === "platform.finance.payment.reject") &&
+        !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
+      await client.query("ROLLBACK");
+      open = false;
+      response.status(403).json({
+        error: "mfa_step_up_required",
+        stepUpPath: "/auth/login?step_up=platform-finance"
+      });
       return null;
     }
     const result = await execute(client);
@@ -104,15 +117,6 @@ export function createPlatformFinanceRouter(
     throw new TypeError("A PostgreSQL pool is required.");
   }
   if (mfaPolicy !== undefined) validatePlatformFinanceMfaPolicy(mfaPolicy);
-  const requireFreshFinanceMfa = (request: Request, response: Response): boolean => {
-    const principal = getAuthenticatedPrincipal(request);
-    if (!principal) return true;
-    if (!isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
-      response.status(403).json({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" });
-      return false;
-    }
-    return true;
-  };
   const router = Router();
 
   router.get("/finance/settlements", (request: Request, response: Response): void => {
@@ -175,7 +179,6 @@ export function createPlatformFinanceRouter(
       response.status(400).json({ error: "verification_body_must_be_empty" });
       return;
     }
-    if (!requireFreshFinanceMfa(request, response)) return;
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.verify",
       async client => {
@@ -184,7 +187,9 @@ export function createPlatformFinanceRouter(
           [getAuthenticatedPrincipal(request)!.userId, id]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
-      }
+      },
+      mfaPolicy,
+      now
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") {
@@ -211,7 +216,6 @@ export function createPlatformFinanceRouter(
       response.status(400).json({ error: "invalid_rejection_reason" });
       return;
     }
-    if (!requireFreshFinanceMfa(request, response)) return;
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.reject",
       async client => {
@@ -220,7 +224,9 @@ export function createPlatformFinanceRouter(
           [getAuthenticatedPrincipal(request)!.userId, id, reason]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
-      }
+      },
+      mfaPolicy,
+      now
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") {

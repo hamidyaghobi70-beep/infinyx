@@ -2,8 +2,10 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import {
   createAuthenticatedPrincipalResolver,
   createOidcJwksPrincipalVerifier,
+  createWebSessionAuthenticatedPrincipal,
   type AuthenticatedPrincipal
 } from "../../src/core/authenticated-principal.js";
+import { markVerifiedWebSession } from "../../src/core/verified-web-session.js";
 
 export interface TestPrincipalOptions {
   readonly issuer: string;
@@ -59,4 +61,24 @@ export async function createTestPrincipal(
   const jwt = `${input}.${sign("RSA-SHA256", Buffer.from(input), keys.privateKey).toString("base64url")}`;
   const identity = await verifier(jwt);
   return createAuthenticatedPrincipalResolver(() => options.userId)(identity);
+}
+
+/** Trusted test-only platform staff principal with a fresh, provider-shaped MFA claim set. */
+export async function createTestPlatformFinancePrincipal(
+  options: TestPrincipalOptions
+): Promise<AuthenticatedPrincipal> {
+  const now = new Date();
+  const session = markVerifiedWebSession({
+    userId: options.userId,
+    issuer: options.issuer,
+    subject: options.subject,
+    idleExpiresAt: new Date(now.getTime() + 30 * 60 * 1000),
+    absoluteExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+    mfaAssurance: {
+      authTime: Math.floor(now.getTime() / 1000),
+      acr: "urn:rinovyx:loa:2",
+      amr: ["pwd", "otp"]
+    }
+  });
+  return createWebSessionAuthenticatedPrincipal(session, options.audience, now);
 }
