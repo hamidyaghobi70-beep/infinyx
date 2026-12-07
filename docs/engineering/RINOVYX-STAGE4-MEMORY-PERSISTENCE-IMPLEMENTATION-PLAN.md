@@ -286,3 +286,13 @@ Current official plan evidence records Workers Free limits of 100,000 requests/d
 This is a candidate topology decision only. Cloudflare remains unconnected and no project/namespace/resource or GitHub ruleset has been created. The Independent Recovery Custodian remains **PENDING**; no person can be appointed without Founder identification/confirmation. Provider-specific permission, restore/rollback, witness freshness, key custody, and aggregate nonce accounting remain open gates. WP3, code, tests, migration, runtime wiring, merge, release, and deployment remain NOT AUTHORIZED / HOLD.
 
 **Next bounded action:** documentation-only provider-contract and permission feasibility review. Separately, the Founder must appoint the IRC before a real role-based tabletop exercise or operational recovery workflow can be validated.
+
+## 21. Provider contract and permission feasibility review — 2026-12-07
+
+Registered [RINOVYX-STAGE4-PROVIDER-CONTRACT-FEASIBILITY-REVIEW.md](RINOVYX-STAGE4-PROVIDER-CONTRACT-FEASIBILITY-REVIEW.md), document ID `RINOVYX-REVIEW-STAGE4-PROVIDER-FEASIBILITY-001`.
+
+The review confirms Cloudflare Workers Free + SQLite-backed Durable Objects as a conditional low-cost recovery-control candidate only. Durable Objects provide transactional storage but their 30-day PITR can restore prior ledger state; they are therefore not an independent anti-rollback witness. GitHub Free supports public-repository rulesets/protected branches, but administrators can manage protections and eligible actors may bypass them. The existing owner-administered RINOVYX repository is not an independent witness against that same owner. Keep local SQLite Memory, remote recovery control, and independently administered witness as separate trust domains.
+
+The review records fail-closed behavior for quota exhaustion, outage, PITR/restore uncertainty, stale/unavailable witness, and ambiguous control-plane outcomes. GitHub is an asynchronous commitment channel, not a per-write nonce allocator. Independent custodian appointment, separately owned witness domain, host-managed key custody, deployment/filesystem ownership, nonce budgets, witness cadence, and recovery drills remain open.
+
+No provider connection, account, cloud resource, Worker, Durable Object, ruleset, credential, key, permission, or runtime configuration was created or changed. The review does not appoint a custodian or authorize production provider selection. WP3 implementation remains NOT AUTHORIZED; code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
