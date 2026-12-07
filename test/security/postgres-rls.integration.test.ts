@@ -153,6 +153,33 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
+    const rateRuleId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO rinovyx_store_commission_rate_rules
+         (rate_rule_id, tenant_id, version, rate_bps, reason)
+       VALUES ($1::uuid, $2, 1, 500, 'initial approved rate')`,
+      [rateRuleId, tenantA]
+    );
+
+    await expect(adminPool.query(
+      `UPDATE rinovyx_store_commission_rate_rules
+          SET rate_bps = 900 WHERE rate_rule_id = $1::uuid`,
+      [rateRuleId]
+    )).rejects.toThrow(/commission rate rules are immutable/i);
+    await expect(adminPool.query(
+      `DELETE FROM rinovyx_store_commission_rate_rules WHERE rate_rule_id = $1::uuid`,
+      [rateRuleId]
+    )).rejects.toThrow(/commission rate rules are immutable/i);
+
+    const persisted = await adminPool.query<{ rate_bps: number; version: number }>(
+      `SELECT rate_bps, version FROM rinovyx_store_commission_rate_rules
+        WHERE rate_rule_id = $1::uuid`,
+      [rateRuleId]
+    );
+    expect(persisted.rows).toEqual([{ rate_bps: 500, version: 1 }]);
+  });
+
   it("commits a denied authorization audit event before rejecting protected work", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
