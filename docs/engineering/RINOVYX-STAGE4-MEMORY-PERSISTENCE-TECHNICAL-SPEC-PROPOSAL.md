@@ -1,8 +1,8 @@
 # RINOVYX — Stage 4 Memory Persistence Technical Specification Proposal
 
 - **Document ID:** `RINOVYX-SPEC-STAGE4-PERSIST-TECH-001`
-- **Version:** 1.0
-- **Status:** TECHNICAL PROPOSAL — REVIEW REQUIRED; NOT IMPLEMENTATION AUTHORIZATION
+- **Version:** 1.1
+- **Status:** REVISED TECHNICAL PROPOSAL — TARGETED REVIEW REQUIRED; NOT IMPLEMENTATION AUTHORIZATION
 - **Date:** 2026-12-07
 - **Baseline:** `integration/infinyx-core-runtime-v1` at `c7e029b0916ec178ec636fb0efcb8ff5720bc327`
 - **Related decisions:** WP1/WP2 Founder decision package approved 2026-12-07
@@ -182,3 +182,71 @@ Exact-head tests must prove:
 This is a provider-neutral technical proposal prepared under the approved documentation/architecture work. It does not create implementation permission. Any later WP3 work requires a separate explicit Founder authorization identifying the permitted branch/scope and execution boundaries.
 
 No code, package manifest, lockfile, database, key, migration, runtime configuration, or application behavior was changed in preparing this document.
+
+
+## 13. Compatibility revision — version 1.1
+
+This section is normative for this proposal and supersedes any inconsistent wording in earlier sections. It incorporates the focused read-only compatibility review recorded in `RINOVYX-STAGE4-PERSISTENCE-COMPATIBILITY-REVIEW.md`.
+
+### 13.1 Exact decorator boundary and serialization
+
+The persistence-boundary decorator sits between GuardedMemoryPort and SQLiteVersionedMemoryStore. It performs both opaque address derivation and authenticated value encryption, and implements the complete VersionedMemoryPort contract.
+
+GuardedMemoryPort has already serialized the value before calling its backing store. The decorator therefore receives a JSON string and encrypts the exact UTF-8 bytes of that string. On reads, it authenticates/decrypts and returns the original JSON string; GuardedMemoryPort then performs its existing JSON parse. SQLiteVersionedMemoryStore applies JSON.stringify to the decorator's value, so its value_json column contains a JSON-encoded encrypted string (a second serialization layer), not raw ciphertext bytes. Exact tests must verify this representation and prove that plaintext does not appear in the database, journal, backup, or logs.
+
+For readVersioned, preserve exists and version exactly and decrypt only when exists is true. The serialized stored value "null" remains distinct from a missing row. Encryption failure occurs before any backing-store mutation.
+
+### 13.2 Opaque persisted address derivation
+
+The current GuardedMemoryPort scopes the backing namespace using an encoded tenant identifier and namespace, while SQLite persists namespace and key in plaintext primary-key columns. Encoding is not a privacy control. Persisting these values would conflict with the approved WP2 restriction against plaintext tenant-identifying routing metadata.
+
+Proposed approach, pending cryptographic review:
+- Derive separate namespace and key tokens using HMAC-SHA-256 under a dedicated 256-bit index key.
+- Use distinct fixed domain-separation labels for namespace and key.
+- Encode inputs with canonical, unambiguous length-prefixed UTF-8 framing; never concatenate variable-length values ambiguously.
+- Use the full 256-bit output, encoded as unpadded base64url, as the opaque SQLite routing token.
+- Apply derivation to the fully scoped namespace/key received from GuardedMemoryPort without changing the public scope contract.
+- Bind AAD to the exact opaque namespace/key tokens used for SQLite lookup, plus the fixed envelope version, using canonical length-delimited bytes. Do not include mutable record fields, CAS revision, or original tenant/namespace/key values.
+
+The index key is separate from the AES-GCM encryption key. It has its own non-secret key ID, host-managed custody and separately protected recovery copy. It is never stored in source control, the database, beside the database, or in logs. A keyed token is pseudonymous, not anonymous; access to the index key and original request context remains sensitive.
+
+The initial design keeps the index key stable for the lifetime of the database. Index-key rotation changes every derived row address and is not ordinary encryption-key rotation. Any index-key rotation requires a separately designed, backup-verified, exclusive address-index rebuild with dual-key recovery and restart-safe reconciliation. No in-place index-key rotation is authorized by this proposal.
+
+### 13.3 Atomic operation delegation
+
+The decorator must implement read, write, delete, readVersioned, writeIf, and deleteIf. It transforms addresses consistently and delegates each operation once to the corresponding backing-store method.
+
+- writeIf encrypts before invoking the backing store's single atomic writeIf.
+- deleteIf delegates to the backing store's single atomic deleteIf.
+- No read-then-write or read-then-delete emulation is permitted.
+- The decorator preserves every CAS result variant and never changes the logical revision.
+- Ordinary successful logical mutations continue to increment the backing CAS revision exactly as they do today.
+- Missing-versus-stored-null behavior and retained tombstones remain unchanged.
+
+### 13.4 Key rotation and maintenance
+
+The current public VersionedMemoryPort CAS API cannot perform ciphertext-only re-encryption while preserving the logical revision. No revision-preserving physical re-encryption capability is claimed for the existing adapter.
+
+Initial encryption-key rotation is limited to a separately reviewed exclusive maintenance procedure: stop accepting writes, drain and close the single owning process, create and verify a backup, execute a tested offline re-encryption operation, verify every row and key ID, and reopen only after complete validation. The procedure requires its own implementation design, interruption/restart tests, and separate approval. Never use read followed by unconditional write.
+
+Old encryption keys remain available until all live rows and retained backups no longer require them and a restore drill proves that condition. Index-key rotation remains a separate full address-index rebuild and must not be conflated with encryption-key rotation.
+
+### 13.5 Error propagation and redaction
+
+GuardedMemoryPort.callStore() wraps backing-store exceptions and exposes the stable fail-closed public error MEMORY_BACKEND_FAILED with a cause. Preserve this public behavior; do not introduce new public error codes without a separate API decision.
+
+Internally classify causes into bounded categories such as storage unavailable/locked/I/O/corrupt, envelope invalid, key unavailable, authentication failed, expired, not allowed, too large, and unsupported schema. Redact the entire cause chain before logging or telemetry. Never expose keys, plaintext, opaque address tokens, original namespace/key/tenant values, ciphertext material, or raw database paths.
+
+### 13.6 Limits and acceptance tests
+
+The 65,536-byte GuardedMemoryPort limit is configurable; the future runtime composition must pin the approved value. The proposed depth, property-count, array-length, and per-string bounds require a separate strict envelope validator and exact boundary tests. The 98,304-byte encrypted-envelope ceiling must be proven using worst-case key ID/metadata and base64url lengths; it does not replace the plaintext limit.
+
+The initial allowlist remains empty, and expiry/allowlist enforcement must occur at the persistence boundary before returning records. AES-GCM random nonce uniqueness is probabilistic; a per-key usage ceiling and rotation threshold must be established through focused cryptographic review rather than described as collision-impossible.
+
+Exact-head verification must cover all six method delegations, HMAC domain separation and canonical framing test vectors, AAD binding, stored-null/missing behavior, CAS conflicts/tombstones, plaintext absence across database/journal/backups/logs, malformed/tampered ciphertext, missing/wrong keys, nonce usage limits, expiry/allowlist rejection, oversize boundaries, and interrupted rotation/restart.
+
+### 13.7 Remaining review items and governance
+
+Still pending: cryptographic review of HMAC input framing/domain separation and AES-GCM usage ceilings; final AAD test vectors; a complete index-key rebuild/recovery procedure; strict validator and byte-size proof; tested backup/restore and purge procedures; operational secret facility, named recovery custodian, service identity, filesystem path, and backup destination.
+
+This revision is a technical proposal only. WP3 implementation remains NOT AUTHORIZED. No code, tests, package files, database, keys, migrations, runtime wiring, Agent/Tool/Provider activation, merge, release, or deployment are authorized.
