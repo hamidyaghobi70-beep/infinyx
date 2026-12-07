@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-SPEC-STAGE4-WP1-001`
 - **Version:** 1.0
-- **Status:** FOUNDER POLICY DECISION RECORDED — RETENTION DETAILS PENDING
+- **Status:** FOUNDER-APPROVED POLICY DEFAULTS — INITIAL ALLOWLIST EMPTY
 - **Work package:** WP1 — Data contract and classification
 - **Related architecture:** `RINOVYX-ARCH-STAGE4-001`
 - **Implementation authorization:** NOT GRANTED
@@ -135,10 +135,10 @@ The following choices remain proposals, not approved policy:
 | Customer/personal data | Prohibited | APPROVED |
 | Raw messages and conversation histories | Prohibited | APPROVED |
 | Credentials, tokens, payment/bank data, health data | Prohibited | APPROVED |
-| Record envelope | Version 1 with type, classification, timestamps, expiry, payload | PENDING |
-| Expiry | Mandatory per record | PENDING |
-| Maximum retention | Founder-defined; no indefinite retention | PENDING |
-| Schema nesting/collection limits | Explicit bounded limits before implementation | PENDING |
+| Record envelope | Version 1 with type, classification, timestamps, expiry, payload | APPROVED 2026-12-07 |
+| Expiry | Mandatory per record | APPROVED 2026-12-07 |
+| Maximum retention | 7-day default TTL; 30-day maximum TTL | APPROVED 2026-12-07 |
+| Schema nesting/collection limits | Explicit bounded limits before implementation | TECHNICAL SPECIFICATION PENDING |
 
 ## 10. Governance
 
@@ -154,7 +154,7 @@ The following choices remain proposals, not approved policy:
 
 **Decision: APPROVED (policy boundary only).** The Founder approves an initial Memory policy limited to explicitly allowlisted, non-sensitive, system-generated operational state. The following are prohibited: personal/customer-identifying data; raw customer messages, DMs, emails, transcripts, uploads, and unrestricted conversation histories; passwords, API keys, access/refresh tokens, sessions, private/signing/encryption keys, authentication assertions, MFA secrets and recovery codes; bank, payment, payout, and financial records; health, biometric, and special-category personal data; and any unknown or unclassified data. Unknown record types and unclassified payloads must be rejected by default.
 
-This decision does not approve any particular record type until it is explicitly allowlisted and schema-validated. Mandatory expiry remains a proposal; maximum retention, expiry renewal, backup retention/purge, and tombstone duration remain pending. Implementation authorization remains **NOT GRANTED**.
+This decision does not approve any particular record type: the initial allowlist is intentionally empty. Envelope v1, mandatory expiry, default TTL 7 days, maximum TTL 30 days, per-type shorter TTL, explicit-only renewal, no implicit refresh-on-read, and tombstone retention until stale-writer risk is bounded are approved. Seven daily encrypted recovery points are approved as the backup planning baseline; expired/deleted data must age out under a documented purge schedule and expiry must be re-enforced after restore. Bounded schema depth/collection limits remain technical specification work. Implementation authorization remains **NOT GRANTED**.
 
 
 ## 12. Founder decision update — 2026-12-07
