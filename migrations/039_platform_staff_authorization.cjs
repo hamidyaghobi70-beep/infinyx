@@ -117,7 +117,7 @@ exports.up = (pgm) => {
 
     GRANT SELECT ON public.platform_staff_accounts, public.platform_roles,
       public.platform_role_permissions, public.platform_staff_role_assignments,
-      public.rinovyx_settlement_payment_submissions,
+      public.user_account_security, public.rinovyx_settlement_payment_submissions,
       public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
     GRANT UPDATE ON public.rinovyx_settlement_payment_submissions,
       public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
@@ -172,6 +172,7 @@ exports.up = (pgm) => {
       SELECT p.payment_submission_id, p.tenant_id, p.statement_id,
              p.amount_minor_units, p.currency_code, p.state AS payment_state,
              p.submitted_by_user_id, s.state AS statement_state,
+             s.currency_code AS statement_currency_code,
              s.amount_due_minor_units, s.disputed_amount_minor_units,
              s.settlement_date
         INTO payment_row
@@ -199,6 +200,7 @@ exports.up = (pgm) => {
          OR payment_row.submitted_by_user_id IS NULL
          OR payment_row.submitted_by_user_id = p_actor_user_id
          OR payment_row.statement_state <> 'closed'
+         OR payment_row.currency_code <> payment_row.statement_currency_code
          OR payment_row.amount_minor_units::numeric <>
             (payment_row.amount_due_minor_units::numeric
              - payment_row.disputed_amount_minor_units::numeric
