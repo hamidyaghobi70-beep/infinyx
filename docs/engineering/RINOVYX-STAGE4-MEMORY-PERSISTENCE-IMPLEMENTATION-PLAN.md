@@ -316,3 +316,11 @@ This confirms acceptance only. Operational appointment remains pending identity/
 No account, repository, organization, permission, ruleset, provider connection, secret, key, or infrastructure was created or changed. WP3 remains NOT AUTHORIZED; provider configuration, code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
 
 **Next bounded action:** document the nominee's separate account/ownership and permission model through a secure process, without sharing passwords, tokens, recovery codes, or private keys in chat or repository.
+
+## 24. Separate GitHub account reported for nominated custodian — 2026-12-07
+
+The Founder reports that the nominated Independent Recovery Custodian has a separate GitHub account under his own control. This is recorded as a Founder-reported fact, not as independently verified account ownership or recovery independence.
+
+Pending: obtain the nominee's GitHub username through an appropriate non-secret channel; verify the account is distinct from the Founder's connected accounts; confirm the nominee independently controls its recovery channel; then define the least-privilege permission scope and separation from runtime/key administration. Do not request or store passwords, personal access tokens, MFA codes, recovery codes, or private keys.
+
+No account connection, invitation, repository permission, organization, ruleset, provider resource, secret, key, or infrastructure was created or changed. WP3 implementation remains NOT AUTHORIZED; all execution remains HOLD.
