@@ -354,3 +354,11 @@ This section defines the proposed least-privilege model while the nominee's publ
 - WP3 implementation, provider connection, resource creation, keys, code, tests, migration, runtime wiring, restore, merge, release, and deployment: **NOT AUTHORIZED / HOLD**.
 
 No passwords, tokens, MFA/recovery codes, private keys, or other secrets may be sent in chat or stored in repository documents.
+
+## 26. Recovery authorization state machine — 2026-12-07
+
+Created [RINOVYX-STAGE4-RECOVERY-AUTHORIZATION-STATE-MACHINE.md](../architecture/RINOVYX-STAGE4-RECOVERY-AUTHORIZATION-STATE-MACHINE.md), document ID `RINOVYX-PROTOCOL-STAGE4-RECOVERY-001`, commit `8fd633ff9eae26f2d02793f2a7c260d1f184c49a`.
+
+The protocol defines explicit `NORMAL`, `DEGRADED_READ_ONLY`, `LOCKED`, `RECOVERY_PREPARED`, `RESTORE_IN_PROGRESS`, `VALIDATION_PENDING`, and `REOPEN_APPROVED` states; allowed transitions; fail-closed exceptional handling; isolated restore validation; two-person approval; single-writer fencing; and a secret-free recovery evidence record.
+
+This is architecture documentation only. It does not authorize implementation, provider connection/configuration, account invitations, permissions, keys, restore, code, tests, migration, runtime wiring, merge, release, or deployment. IRC identity/account mapping and recovery independence remain pending; tabletop exercise remains unexecuted; WP3 remains NOT AUTHORIZED.
