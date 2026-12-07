@@ -7,6 +7,11 @@
 
 ## 1. Product purpose
 
+## Persian product terminology
+
+In the Persian interface, the domain concept `Lead` is presented as «فرصت خرید و فروش» (plural: «فرصت‌های خرید و فروش»). It means a potential buyer who has shown interest but is not yet a customer. `Customer` is presented as «مشتری». This is a user-facing terminology choice; keep the existing internal `lead` record type, API contracts, database values and metric identifiers stable unless a separately reviewed migration is approved.
+
+
 RINOVYX helps small online sellers organize incoming customer interest, respond more effectively, follow up on leads, record orders, and understand where sales originate.
 
 The first release should solve one coherent workflow:
