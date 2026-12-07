@@ -114,6 +114,21 @@ export function createPlatformFinanceRouter(pool: Pool): Router {
     });
   });
 
+  router.get("/finance/payment-submissions", (request: Request, response: Response): void => {
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.read",
+      async client => {
+        const result = await client.query<{ result: unknown }>(
+          "SELECT public.platform_list_payment_submissions($1::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId]
+        );
+        return result.rows[0]?.result ?? [];
+      }
+    ).then(submissions => {
+      if (submissions !== null) response.status(200).json({ submissions });
+    });
+  });
+
   router.get("/finance/payment-submissions/:paymentSubmissionId", (request: Request, response: Response): void => {
     const id = paymentId(request, response);
     if (!id) return;
