@@ -37,6 +37,7 @@ async function withPlatformTransaction<T>(
     // Platform operations have no tenant context. Cross-tenant financial access
     // is available only through narrowly scoped SECURITY DEFINER functions.
     await client.query("SELECT set_config('app.tenant_id', '', true)");
+    await client.query("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
     const decision = await authorizePlatformPermission(client, principal, permission);
     if (!decision.allowed) {
       const reasonCode = decision.reason === "staff_inactive" ? "account_inactive"
