@@ -76,3 +76,8 @@ After the Founder resolves the remaining policy/operational defaults, update WP1
 ## 7. Founder approval record — 2026-12-07
 
 **Decision: APPROVED — WP1/WP2 default package.** The initial allowlist is intentionally empty. No record type is approved for persistence. Future record types require individual explicit approval and schema validation. The operational owner/provider identifiers remain pending. This approval does not grant WP3 implementation authorization, nor authorize source edits, key provisioning, database creation, migrations, runtime wiring, merge, release, or deployment.
+
+
+## 8. Technical specification status — 2026-12-07
+
+The provider-neutral technical specification is recorded at `docs/engineering/RINOVYX-STAGE4-MEMORY-PERSISTENCE-TECHNICAL-SPEC.md`. Proposed technical bounds and exact envelope/provider/backup procedures remain subject to focused technical review. WP3 implementation authorization remains NOT GRANTED.
