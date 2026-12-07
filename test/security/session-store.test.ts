@@ -394,6 +394,40 @@ describe("serialized web-session access-token refresh", () => {
     expect(fake.stored.refresh_attempt_id).toBe("4c4d8c1b-1e8f-4aab-9b61-40a6a32caa41");
   });
 
+  it("discards the pooled client when session creation rollback fails", async () => {
+    const rollbackError = new Error("rollback connection failure");
+    const queries: string[] = [];
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        queries.push(sql);
+        if (sql === "ROLLBACK") throw rollbackError;
+        if (sql === "BEGIN") return { rows: [], rowCount: null };
+        if (sql.includes("lock_active_external_identity_lifecycle")) {
+          return { rows: [], rowCount: 0 };
+        }
+        return { rows: [], rowCount: 0 };
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
+    const store = new PostgresWebSessionStore(pool, key, () => now);
+
+    await expect(store.create({
+      sessionId: createOpaqueSessionId(),
+      csrfToken: createCsrfToken(),
+      userId,
+      issuer,
+      subject: "subject-1",
+      tokenBundle: { accessToken: "access-token", accessTokenExpiresAt: now.getTime() + 300_000 },
+      idleExpiresAt: new Date(now.getTime() + 1_800_000),
+      absoluteExpiresAt: new Date(now.getTime() + 28_800_000)
+    })).rejects.toThrow("Web session operation failed");
+
+    expect(queries).toContain("ROLLBACK");
+    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith(rollbackError);
+  });
+
   it("fails closed when the requested external identity is not active", async () => {
     const queries: string[] = [];
     const client = {
