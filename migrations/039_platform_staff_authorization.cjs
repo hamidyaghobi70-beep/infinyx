@@ -96,6 +96,364 @@ exports.up = (pgm) => {
       ('platform_access_admin', 'platform.finance.access.manage'),
       ('platform_security_auditor', 'platform.security.audit.read');
 
+    DO $platform_executor_role$
+    DECLARE role_exists boolean;
+    DECLARE role_can_login boolean;
+    DECLARE role_bypass_rls boolean;
+    BEGIN
+      SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_platform_finance_executor')
+        INTO role_exists;
+      IF NOT role_exists THEN
+        EXECUTE 'CREATE ROLE infinyx_platform_finance_executor NOLOGIN BYPASSRLS';
+      ELSE
+        SELECT rolcanlogin, rolbypassrls INTO role_can_login, role_bypass_rls
+          FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_platform_finance_executor';
+        IF role_can_login OR NOT role_bypass_rls THEN
+          RAISE EXCEPTION 'Existing platform finance executor role has unsafe attributes';
+        END IF;
+      END IF;
+    END;
+    $platform_executor_role$;
+
+    GRANT SELECT ON public.platform_staff_accounts, public.platform_roles,
+      public.platform_role_permissions, public.platform_staff_role_assignments,
+      public.rinovyx_settlement_payment_submissions,
+      public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
+    GRANT UPDATE ON public.rinovyx_settlement_payment_submissions,
+      public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
+    GRANT INSERT ON public.rinovyx_financial_ledger,
+      public.security_audit_events TO infinyx_platform_finance_executor;
+
+    CREATE FUNCTION public.platform_verify_payment(
+      p_actor_user_id uuid,
+      p_payment_submission_id uuid
+    )
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE
+      payment_row record;
+      verified_amount numeric;
+    BEGIN
+      IF p_actor_user_id IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.platform_staff_accounts staff
+          JOIN public.platform_staff_role_assignments assignment
+            ON assignment.user_id = staff.user_id AND assignment.revoked_at IS NULL
+          JOIN public.platform_role_permissions permission
+            ON permission.role_key = assignment.role_key
+         WHERE staff.user_id = p_actor_user_id
+           AND staff.status = 'active'
+           AND permission.permission_key = 'platform.finance.payment.verify'
+      ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
+      END IF;
+
+      SELECT p.tenant_id, p.statement_id, s.settlement_date
+        INTO payment_row
+        FROM public.rinovyx_settlement_payment_submissions p
+        JOIN public.rinovyx_daily_settlement_statements s
+          ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+       WHERE p.payment_submission_id = p_payment_submission_id;
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('kind', 'not_found');
+      END IF;
+
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+          'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
+        )
+      );
+
+      SELECT p.payment_submission_id, p.tenant_id, p.statement_id,
+             p.amount_minor_units, p.currency_code, p.state AS payment_state,
+             p.submitted_by_user_id, s.state AS statement_state,
+             s.amount_due_minor_units, s.disputed_amount_minor_units,
+             s.settlement_date
+        INTO payment_row
+        FROM public.rinovyx_settlement_payment_submissions p
+        JOIN public.rinovyx_daily_settlement_statements s
+          ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+       WHERE p.payment_submission_id = p_payment_submission_id
+       FOR UPDATE OF p, s;
+
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('kind', 'not_found');
+      END IF;
+      IF payment_row.payment_state = 'verified' THEN
+        RETURN jsonb_build_object('kind', 'already_verified', 'statementId', payment_row.statement_id);
+      END IF;
+
+      SELECT COALESCE(SUM(v.amount_minor_units), 0)
+        INTO verified_amount
+        FROM public.rinovyx_settlement_payment_submissions v
+       WHERE v.tenant_id = payment_row.tenant_id
+         AND v.statement_id = payment_row.statement_id
+         AND v.state = 'verified';
+
+      IF payment_row.payment_state <> 'submitted'
+         OR payment_row.submitted_by_user_id IS NULL
+         OR payment_row.submitted_by_user_id = p_actor_user_id
+         OR payment_row.statement_state <> 'closed'
+         OR payment_row.amount_minor_units::numeric <>
+            (payment_row.amount_due_minor_units::numeric
+             - payment_row.disputed_amount_minor_units::numeric
+             - verified_amount) THEN
+        RETURN jsonb_build_object('kind', 'not_verifiable');
+      END IF;
+
+      UPDATE public.rinovyx_settlement_payment_submissions
+         SET state = 'verified', verified_by_user_id = p_actor_user_id, verified_at = clock_timestamp()
+       WHERE tenant_id = payment_row.tenant_id
+         AND payment_submission_id = p_payment_submission_id
+         AND state = 'submitted';
+
+      UPDATE public.rinovyx_daily_settlement_statements s
+         SET state = CASE
+               WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
+                 SELECT COALESCE(SUM(v.amount_minor_units), 0)
+                   FROM public.rinovyx_settlement_payment_submissions v
+                  WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                    AND v.state = 'verified'
+               ) THEN 'settled'
+               ELSE 'closed'
+             END,
+             settled_at = CASE
+               WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
+                 SELECT COALESCE(SUM(v.amount_minor_units), 0)
+                   FROM public.rinovyx_settlement_payment_submissions v
+                  WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
+                    AND v.state = 'verified'
+               ) THEN clock_timestamp()
+               ELSE NULL
+             END,
+             updated_at = clock_timestamp()
+       WHERE s.tenant_id = payment_row.tenant_id
+         AND s.statement_id = payment_row.statement_id
+         AND s.state = 'closed';
+
+      INSERT INTO public.rinovyx_financial_ledger
+        (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
+         amount_minor_units, idempotency_key, metadata)
+      VALUES
+        (gen_random_uuid(), payment_row.tenant_id, 'settlement_verified',
+         payment_row.statement_id, payment_row.currency_code,
+         -payment_row.amount_minor_units,
+         'settlement-verified:' || payment_row.statement_id::text || ':' || p_payment_submission_id::text,
+         jsonb_build_object('paymentSubmissionId', p_payment_submission_id::text,
+                            'verifiedByUserId', p_actor_user_id::text));
+
+      INSERT INTO public.security_audit_events
+        (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+         resource_type, resource_id, occurred_at)
+      VALUES
+        (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
+         p_actor_user_id, NULL, 'platform.finance.payment_verification',
+         p_payment_submission_id::text, clock_timestamp());
+
+      RETURN jsonb_build_object('kind', 'verified', 'statementId', payment_row.statement_id);
+    END;
+    $function$;
+
+    CREATE FUNCTION public.platform_reject_payment(
+      p_actor_user_id uuid,
+      p_payment_submission_id uuid,
+      p_rejection_reason text
+    )
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE
+      payment_row record;
+    BEGIN
+      IF p_actor_user_id IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.platform_staff_accounts staff
+          JOIN public.platform_staff_role_assignments assignment
+            ON assignment.user_id = staff.user_id AND assignment.revoked_at IS NULL
+          JOIN public.platform_role_permissions permission
+            ON permission.role_key = assignment.role_key
+         WHERE staff.user_id = p_actor_user_id
+           AND staff.status = 'active'
+           AND permission.permission_key = 'platform.finance.payment.reject'
+      ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
+      END IF;
+      IF p_rejection_reason IS NULL OR length(btrim(p_rejection_reason)) < 1
+         OR length(p_rejection_reason) > 500
+         OR p_rejection_reason ~ '[[:cntrl:]]' THEN
+        RAISE EXCEPTION 'Invalid payment rejection reason' USING ERRCODE = '22023';
+      END IF;
+
+      SELECT p.tenant_id, p.statement_id, s.settlement_date
+        INTO payment_row
+        FROM public.rinovyx_settlement_payment_submissions p
+        JOIN public.rinovyx_daily_settlement_statements s
+          ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+       WHERE p.payment_submission_id = p_payment_submission_id;
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('kind', 'not_found');
+      END IF;
+
+      PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+          'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
+        )
+      );
+
+      SELECT p.payment_submission_id, p.tenant_id, p.state AS payment_state,
+             p.submitted_by_user_id
+        INTO payment_row
+        FROM public.rinovyx_settlement_payment_submissions p
+       WHERE p.payment_submission_id = p_payment_submission_id
+       FOR UPDATE;
+
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('kind', 'not_found');
+      END IF;
+      IF payment_row.payment_state = 'rejected' THEN
+        RETURN jsonb_build_object('kind', 'already_rejected');
+      END IF;
+      IF payment_row.payment_state <> 'submitted'
+         OR payment_row.submitted_by_user_id IS NULL
+         OR payment_row.submitted_by_user_id = p_actor_user_id THEN
+        RETURN jsonb_build_object('kind', 'not_rejectable');
+      END IF;
+
+      UPDATE public.rinovyx_settlement_payment_submissions
+         SET state = 'rejected', rejection_reason = btrim(p_rejection_reason)
+       WHERE tenant_id = payment_row.tenant_id
+         AND payment_submission_id = p_payment_submission_id
+         AND state = 'submitted';
+
+      INSERT INTO public.security_audit_events
+        (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+         resource_type, resource_id, occurred_at)
+      VALUES
+        (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
+         p_actor_user_id, NULL, 'platform.finance.payment_rejection',
+         p_payment_submission_id::text, clock_timestamp());
+
+      RETURN jsonb_build_object('kind', 'rejected');
+    END;
+    $function$;
+
+    CREATE FUNCTION public.platform_get_payment_submission(
+      p_actor_user_id uuid,
+      p_payment_submission_id uuid
+    )
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE result jsonb;
+    BEGIN
+      IF p_actor_user_id IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.platform_staff_accounts staff
+          JOIN public.platform_staff_role_assignments assignment
+            ON assignment.user_id = staff.user_id AND assignment.revoked_at IS NULL
+          JOIN public.platform_role_permissions permission
+            ON permission.role_key = assignment.role_key
+         WHERE staff.user_id = p_actor_user_id
+           AND staff.status = 'active'
+           AND permission.permission_key = 'platform.finance.payment.read'
+      ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
+      END IF;
+
+      SELECT jsonb_build_object(
+        'paymentSubmissionId', p.payment_submission_id,
+        'tenantId', p.tenant_id,
+        'statementId', p.statement_id,
+        'amountMinorUnits', p.amount_minor_units::text,
+        'currencyCode', p.currency_code,
+        'paymentReference', p.payment_reference,
+        'evidenceNote', p.evidence_note,
+        'state', p.state,
+        'submittedByUserId', p.submitted_by_user_id,
+        'submittedAt', p.submitted_at,
+        'verifiedByUserId', p.verified_by_user_id,
+        'verifiedAt', p.verified_at,
+        'rejectionReason', p.rejection_reason
+      )
+        INTO result
+        FROM public.rinovyx_settlement_payment_submissions p
+       WHERE p.payment_submission_id = p_payment_submission_id;
+      RETURN result;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.platform_list_settlements(p_actor_user_id uuid)
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE result jsonb;
+    BEGIN
+      IF p_actor_user_id IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.platform_staff_accounts staff
+          JOIN public.platform_staff_role_assignments assignment
+            ON assignment.user_id = staff.user_id AND assignment.revoked_at IS NULL
+          JOIN public.platform_role_permissions permission
+            ON permission.role_key = assignment.role_key
+         WHERE staff.user_id = p_actor_user_id
+           AND staff.status = 'active'
+           AND permission.permission_key = 'platform.finance.settlement.read'
+      ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
+      END IF;
+
+      SELECT COALESCE(jsonb_agg(row_data), '[]'::jsonb)
+        INTO result
+        FROM (
+          SELECT jsonb_build_object(
+            'tenantId', s.tenant_id,
+            'statementId', s.statement_id,
+            'settlementDate', s.settlement_date,
+            'currencyCode', s.currency_code,
+            'amountDueMinorUnits', s.amount_due_minor_units::text,
+            'disputedAmountMinorUnits', s.disputed_amount_minor_units::text,
+            'state', s.state,
+            'closedAt', s.closed_at,
+            'settledAt', s.settled_at
+          ) AS row_data
+            FROM public.rinovyx_daily_settlement_statements s
+           ORDER BY s.settlement_date DESC, s.tenant_id, s.currency_code
+           LIMIT 500
+        ) settlements;
+      RETURN result;
+    END;
+    $function$;
+
+    ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
+
+    REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_get_payment_submission(uuid, uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_list_settlements(uuid) FROM PUBLIC;
+
+    DO $platform_api_grants$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
+        GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app;
+        GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app;
+        GRANT EXECUTE ON FUNCTION public.platform_get_payment_submission(uuid, uuid) TO infinyx_app;
+        GRANT EXECUTE ON FUNCTION public.platform_list_settlements(uuid) TO infinyx_app;
+      END IF;
+    END;
+    $platform_api_grants$;
+
     CREATE FUNCTION public.reject_platform_staff_identity_mutation()
     RETURNS trigger
     LANGUAGE plpgsql
