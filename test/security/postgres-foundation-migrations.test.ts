@@ -34,11 +34,12 @@ const migrations = [
   ["021_append_only_tenant_membership_audit.cjs", require("../../migrations/021_append_only_tenant_membership_audit.cjs"), ["tenant_membership_audit_events", "tenant_invitation_audit_events", "tenant_memberships", "tenant_invitations", "append-only", "BEFORE UPDATE OR DELETE", "BEFORE DELETE"]],
   ["022_api_rate_limit_counters.cjs", require("../../migrations/022_api_rate_limit_counters.cjs"), ["api_rate_limit_counters", "key_hash", "total_hits", "reset_at", "api_rate_limit_counters_total_hits_nonnegative", "api_rate_limit_counters_reset_at_idx"]],
   ["028_authenticated_tenant_bootstrap.cjs", require("../../migrations/028_authenticated_tenant_bootstrap.cjs"), ["tenants_tenant_scope_insert", "FOR INSERT", "current_setting('app.user_id', true)"]],
-  ["037_rinovyx_payment_submitter_separation.cjs", require("../../migrations/037_rinovyx_payment_submitter_separation.cjs"), ["ADD COLUMN submitted_by_user_id uuid", "rinovyx_payment_submitter_verifier_distinct", "verified_by_user_id <> submitted_by_user_id"]]
+  ["037_rinovyx_payment_submitter_separation.cjs", require("../../migrations/037_rinovyx_payment_submitter_separation.cjs"), ["ADD COLUMN submitted_by_user_id uuid", "rinovyx_payment_submitter_verifier_distinct", "verified_by_user_id <> submitted_by_user_id"]],
+  ["038_external_identity_session_revocation_boundary.cjs", require("../../migrations/038_external_identity_session_revocation_boundary.cjs"), ["identity_lifecycle_version", "session_security_generation", "user_session_security_generation_matches", "user_session_security_generation = 0", "REVOKE ALL ON FUNCTION public.lock_user_session_security(uuid, uuid) FROM PUBLIC", "lock_user_session_security", "lock_active_external_identity_lifecycle", "FOR SHARE OF lifecycle", "revoke_user_sessions_after_external_identity_lifecycle_transition", "refresh_attempt_id = NULL"]]
 ] as const;
 
 describe("PostgreSQL security foundation migrations", () => {
-  it.each(migrations)("%s exposes reversible migration functions", (_name, migration) => {
+  it.each(migrations)("%s exposes migration up/down functions", (_name, migration) => {
     expect(typeof migration.up).toBe("function");
     expect(typeof migration.down).toBe("function");
   });
@@ -48,6 +49,12 @@ describe("PostgreSQL security foundation migrations", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\n");
     for (const fragment of required) expect(sql).toContain(fragment);
+  });
+
+  it("marks the external-identity session boundary as forward-only", () => {
+    const statements: string[] = [];
+    migrations[migrations.length - 1]![1].down({ sql: (statement: string) => statements.push(statement) });
+    expect(statements.join("\n")).toContain("forward-only security boundary");
   });
 
   it("keeps the settlement ledger migration forward-only to prevent financial data loss", () => {
