@@ -152,6 +152,7 @@ The following limited hardening has been committed to this PR branch:
 Implemented in the branch:
 - Migration 039 creates the independent platform staff/role/permission model and session-revocation triggers.
 - A dedicated `NOLOGIN BYPASSRLS` database role owns only narrowly scoped SECURITY DEFINER finance functions. The application role receives EXECUTE on those functions, not membership in the privileged role or direct cross-tenant finance-table access.
+- Migration 039 defines `infinyx_app` as a `NOLOGIN NOBYPASSRLS` group role with EXECUTE-only grants for platform functions. A separately managed application login role must be granted membership in `infinyx_app` during controlled database provisioning; this PR creates neither a login role nor a membership.
 - The database functions re-check active staff, active user account, explicit platform permission, payment submitter separation, settlement state, amount and currency; they update payment, statement, ledger, and global platform audit in the same database transaction.
 - `src/api/platform-finance-router.ts` exposes platform-only settlement/payment reads and verify/reject actions behind the existing authenticated API and CSRF boundary.
 - The legacy tenant verify/reject routes are disabled and return a non-disclosing 404.
