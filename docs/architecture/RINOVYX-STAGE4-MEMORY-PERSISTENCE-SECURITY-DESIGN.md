@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-DESIGN-STAGE4-WP2-001`
 - **Version:** 1.0
-- **Status:** DESIGN DRAFT — WP1 PROHIBITED-DATA POLICY APPROVED; OPERATIONAL DECISIONS PENDING
+- **Status:** FOUNDER-APPROVED DESIGN DEFAULTS — CONCRETE OPERATIONAL IDENTIFIERS PENDING
 - **Work package:** WP2 — Persistence and security design
 - **Baseline implementation:** `integration/infinyx-core-runtime-v1` at `c7e029b0916ec178ec636fb0efcb8ff5720bc327`
 - **Implementation authorization:** NOT GRANTED
@@ -207,3 +207,10 @@ No code, dependency, database, key, migration, or runtime configuration was chan
 ## 14. Founder policy alignment — 2026-12-07
 
 The WP1 policy boundary is approved: only explicitly allowlisted, non-sensitive, system-generated operational state may be considered for initial Memory persistence. Personal/customer data, raw messages and conversation histories, credentials/tokens/sessions/authentication and MFA secrets, bank/payment/financial records, health/biometric/special-category data, and unknown or unclassified data are prohibited. The adapter must reject unknown record types and classifications by default. This approval does not constitute implementation authorization.
+
+
+## 15. Founder decision update — 2026-12-07
+
+**APPROVED DESIGN DEFAULTS:** Node.js 22.13.0 or later is the minimum target for built-in node:sqlite without the 22.12 experimental startup flag; CI must test the exact minimum. The Node 22 SQLite API experimental stability status must remain documented. Encryption keys are supplied at runtime through a host-managed secret facility, never stored in source control, the database, or beside it. Key IDs, staged rotation, a separately protected recovery copy, and fail-closed behavior on key loss are required. Seven daily SQLite-consistent encrypted backups are approved. RPO 24 hours and RTO 4 hours are planning targets only and require measured restore drills. A dedicated service-owned local filesystem, restrictive permissions, and a single owning process are approved; Memory remains separate from F-01 Audit. Expired/deleted data must be purged from recovery copies under a documented schedule, and restore must re-enforce expiry before serving records.
+
+The concrete secret facility, named recovery custodian, service account, and filesystem path remain pending operational assignment. This is not implementation authorization. No code, key, database, migration, or runtime configuration may be changed under this approval alone.
