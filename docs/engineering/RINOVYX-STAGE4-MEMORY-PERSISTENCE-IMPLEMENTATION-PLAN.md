@@ -186,3 +186,12 @@ Key findings and required design constraints:
 **Current WP2 status:** Founder-approved architecture/policy defaults remain approved, but the detailed cryptographic design is NOT CLOSED and is not implementation-ready. The next documentation-only action is to design and compare rollback-safe nonce-accounting options, then reconcile the technical spec and runbook. Do not start WP3 or alter code, tests, package files, database, keys, migrations, runtime wiring, or live operations.
 
 WP3 remains NOT AUTHORIZED. Merge/release/deployment and Agent/Tool/Provider activation remain HOLD.
+
+
+## 11. Nonce-accounting options and current decision — 2026-12-07
+
+Options are recorded in [RINOVYX-STAGE4-NONCE-ACCOUNTING-DESIGN-OPTIONS.md](RINOVYX-STAGE4-NONCE-ACCOUNTING-DESIGN-OPTIONS.md).
+
+A process-local counter is rejected. A database-only counter is not sufficient across restore/rollback or writable clones. The provisional candidate is CSPRNG 96-bit nonces plus durable reservation-first per-key invocation/block accounting, with failed writes consuming reservations, and a mandatory fresh encryption key/key ID after every restore/clone/rollback before writes resume. This is conditional on an enforceable recovery-generation gate outside the database backup/clone rollback domain. If the selected host facility cannot provide that guarantee, a truly external monotonic allocator is required or WP3 remains blocked.
+
+No numeric nonce ceiling or host mechanism is selected yet. The candidate is not certified and does not close the crypto gate. Next action: validate the host facility's actual atomicity/rollback contract and independently review the nonce construction and limits. WP3 remains NOT AUTHORIZED.
