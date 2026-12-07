@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-DECISIONS-STAGE4-001`
 - **Version:** 1.0
-- **Status:** DECISION BRIEF — PROPOSALS ONLY
+- **Status:** FOUNDER DECISIONS RECORDED — OPERATIONAL IDENTIFIERS PENDING
 - **Date:** 2026-12-07
 - **Related work:** WP1 data contract; WP2 persistence security design
 - **Implementation authorization:** NOT GRANTED
@@ -66,8 +66,13 @@ Until these conditions are met, the allowlist remains empty and persistence of a
 
 Only the policy boundary in section 1 is approved.
 
-All recommendations in section 2 remain **PROPOSED / PENDING** until the Founder explicitly accepts or changes them. Silence, continued work, or approval of the architecture must not be interpreted as approval of these operational values.
+The Founder approved the decision package on 2026-12-07. The empty initial allowlist, envelope v1, mandatory expiry, 7-day default TTL, 30-day maximum TTL, renewal restrictions, Node.js 22.13.0 minimum target with exact-floor CI, host-managed secret injection, separately protected recovery copy, staged key rotation, seven daily encrypted recovery points, RPO 24h / RTO 4h planning targets, tombstone retention rule, and dedicated service-owned single-process filesystem are APPROVED as policy/design defaults. RPO/RTO remain unverified targets, not operational guarantees. The concrete secret facility, named recovery custodian, service identity, and filesystem path remain to be assigned before implementation.
 
 ## 6. Next bounded action
 
 After the Founder resolves the remaining policy/operational defaults, update WP1 and WP2 once, perform one focused consistency check against the existing contracts, and prepare the WP3 implementation authorization request. Do not start implementation without that separate authorization.
+
+
+## 7. Founder approval record — 2026-12-07
+
+**Decision: APPROVED — WP1/WP2 default package.** The initial allowlist is intentionally empty. No record type is approved for persistence. Future record types require individual explicit approval and schema validation. The operational owner/provider identifiers remain pending. This approval does not grant WP3 implementation authorization, nor authorize source edits, key provisioning, database creation, migrations, runtime wiring, merge, release, or deployment.
