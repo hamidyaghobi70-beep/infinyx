@@ -1469,7 +1469,7 @@ const fixtureClient = await adminPool.connect();
       payable_amount_minor_units: "700"
     });
 
-    currentPrincipal = owner;
+    currentPrincipal = disputeSubmitterOwner;
     const rejectedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[1]}/disputes`)
       .query({ tenantId: tenantA })
