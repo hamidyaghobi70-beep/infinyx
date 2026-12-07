@@ -152,4 +152,4 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-WP0 is complete and WP1 proposal is drafted and registered. Obtain Founder decisions on the initial Memory payload allowlist and retention policy before treating WP1 as approved. Once approved, proceed to WP2 as a documentation-only persistence/security design. Do not start WP3 without separate explicit implementation authorization.
+WP0 is complete. WP1 and WP2 proposals are drafted and registered. Resolve the WP1 data allowlist and retention decisions, then close the remaining operational choices in WP2 (Node.js minimum, key custody/recovery owner, backup retention/RPO/RTO, filesystem ownership). After those decisions, finalize WP1/WP2 and prepare the implementation specification. Do not start WP3 without separate explicit implementation authorization.
