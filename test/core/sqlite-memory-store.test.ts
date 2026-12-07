@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
@@ -83,6 +83,24 @@ describe("SQLiteVersionedMemoryStore", () => {
         version: 1
       });
     } finally { reopened.close(); }
+  });
+
+  it("creates the database with restrictive POSIX permissions", () => {
+    if (process.platform === "win32") return;
+    const { directory, path, store } = createStore();
+    try {
+      expect(statSync(directory).mode & 0o077).toBe(0);
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+    } finally { store.close(); }
+  });
+
+  it("rejects a shared POSIX parent directory", () => {
+    if (process.platform === "win32") return;
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-shared-"));
+    directories.push(directory);
+    chmodSync(directory, 0o755);
+    expect(() => new SQLiteVersionedMemoryStore(join(directory, "memory.sqlite")))
+      .toThrow(/owned by the service identity and have mode 0700 or stricter/);
   });
 
   it("rejects a second open connection to the same file in one process", () => {
