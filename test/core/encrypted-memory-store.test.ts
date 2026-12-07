@@ -164,6 +164,31 @@ describe("EncryptedMemoryStore", () => {
     } finally { second.backing.close(); }
   });
 
+  it("sweeps expired records across opaque pages without deleting live records", async () => {
+    let now = Date.now();
+    const path = createPath();
+    const { backing, encrypted } = createStore(path, () => now);
+    const liveAddress: MemoryAddress = { namespace: address.namespace, key: "customer-live" };
+    try {
+      await encrypted.write(address, record(1, now, 1_000));
+      await encrypted.write(liveAddress, record(2, now, 10_000));
+      now += 1_001;
+
+      let cursor: MemoryAddress | undefined;
+      let deleted = 0;
+      for (let pageNumber = 0; pageNumber < 5; pageNumber += 1) {
+        const page = await encrypted.sweepExpired(1, cursor);
+        deleted += page.deleted;
+        cursor = page.nextAfter;
+        if (!cursor) break;
+      }
+
+      expect(deleted).toBe(1);
+      await expect(encrypted.readVersioned(address)).resolves.toMatchObject({ exists: false });
+      await expect(encrypted.readVersioned(liveAddress)).resolves.toMatchObject({ exists: true, value: record(2, now - 1_001, 10_000) });
+    } finally { backing.close(); }
+  });
+
   it("binds ciphertext authentication to the exact opaque address", async () => {
     const path = createPath();
     const otherAddress: MemoryAddress = { namespace: address.namespace, key: "customer-43" };
