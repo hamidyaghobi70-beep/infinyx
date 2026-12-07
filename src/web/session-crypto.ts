@@ -149,6 +149,10 @@ export interface OidcLoginPayload {
   readonly codeVerifier: string;
   readonly nonce: string;
   readonly stepUp?: boolean;
+  readonly stepUpSessionId?: string;
+  readonly stepUpUserId?: string;
+  readonly stepUpIssuer?: string;
+  readonly stepUpSubject?: string;
 }
 
 export function encryptOidcLoginPayload(payload: OidcLoginPayload, key: Buffer): Buffer {
@@ -187,7 +191,11 @@ export function decryptOidcLoginPayload(encrypted: Buffer, key: Buffer): OidcLog
     return Object.freeze({
       codeVerifier: parsed.codeVerifier,
       nonce: parsed.nonce,
-      ...(parsed.stepUp === undefined ? {} : { stepUp: parsed.stepUp })
+      ...(parsed.stepUp === undefined ? {} : { stepUp: parsed.stepUp }),
+      ...(parsed.stepUpSessionId === undefined ? {} : { stepUpSessionId: parsed.stepUpSessionId }),
+      ...(parsed.stepUpUserId === undefined ? {} : { stepUpUserId: parsed.stepUpUserId }),
+      ...(parsed.stepUpIssuer === undefined ? {} : { stepUpIssuer: parsed.stepUpIssuer }),
+      ...(parsed.stepUpSubject === undefined ? {} : { stepUpSubject: parsed.stepUpSubject })
     });
   } catch {
     throw new SessionCryptoError();
@@ -201,7 +209,16 @@ function isValidOidcLoginPayload(value: unknown): value is OidcLoginPayload {
     /^[A-Za-z0-9._~-]{43,128}$/u.test(item.codeVerifier) &&
     typeof item.nonce === "string" &&
     /^[A-Za-z0-9_-]{43}$/u.test(item.nonce) &&
-    (item.stepUp === undefined || typeof item.stepUp === "boolean");
+    (item.stepUp === undefined || typeof item.stepUp === "boolean") &&
+    (item.stepUp === true
+      ? typeof item.stepUpSessionId === "string" && /^[A-Za-z0-9_-]{43}$/u.test(item.stepUpSessionId) &&
+        typeof item.stepUpUserId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(item.stepUpUserId) &&
+        typeof item.stepUpIssuer === "string" && item.stepUpIssuer.length > 0 && item.stepUpIssuer.length <= 2048 &&
+        typeof item.stepUpSubject === "string" && item.stepUpSubject.length > 0 && item.stepUpSubject.length <= 512 &&
+        !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(item.stepUpIssuer) &&
+        !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(item.stepUpSubject)
+      : item.stepUpSessionId === undefined && item.stepUpUserId === undefined &&
+        item.stepUpIssuer === undefined && item.stepUpSubject === undefined);
 }
 
 
