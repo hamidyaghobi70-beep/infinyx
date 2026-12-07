@@ -124,6 +124,39 @@ exports.up = (pgm) => {
     GRANT INSERT ON public.rinovyx_financial_ledger,
       public.security_audit_events TO infinyx_platform_finance_executor;
 
+    CREATE FUNCTION public.platform_record_authorization_denial(
+      p_actor_user_id uuid,
+      p_permission text,
+      p_reason_code text
+    )
+    RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF p_actor_user_id IS NULL
+         OR p_permission NOT IN (
+           'platform.finance.settlement.read',
+           'platform.finance.payment.read',
+           'platform.finance.payment.verify',
+           'platform.finance.payment.reject',
+           'platform.finance.access.manage',
+           'platform.security.audit.read'
+         )
+         OR p_reason_code NOT IN ('account_inactive', 'permission_missing', 'policy_rejected') THEN
+        RAISE EXCEPTION 'Invalid platform authorization denial audit record' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO public.security_audit_events
+        (event_id, event_type, outcome, correlation_id, actor_user_id, tenant_id,
+         resource_type, resource_id, reason_code, occurred_at)
+      VALUES
+        (gen_random_uuid(), 'authorization.denied', 'denied', gen_random_uuid(),
+         p_actor_user_id, NULL, 'platform.authorization',
+         p_permission, p_reason_code, clock_timestamp());
+    END;
+    $function$;
+
     CREATE FUNCTION public.platform_verify_payment(
       p_actor_user_id uuid,
       p_payment_submission_id uuid
@@ -445,12 +478,14 @@ exports.up = (pgm) => {
 
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
 
+    ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
+    REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_get_payment_submission(uuid, uuid) FROM PUBLIC;
@@ -459,6 +494,7 @@ exports.up = (pgm) => {
     DO $platform_api_grants$
     BEGIN
       IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
+        GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.platform_get_payment_submission(uuid, uuid) TO infinyx_app;
