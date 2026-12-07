@@ -2558,6 +2558,10 @@ const fixtureClient = await adminPool.connect();
     expect(paymentAfterAccessAdminAttempt.rows[0]?.state).toBe("submitted");
 
     // A distinct tenant owner is the independent reconciliation actor.
+    const generationBeforeStaffAssignment = await adminPool.query<{ generation: number }>(
+      "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
+      [directoryUserId]
+    );
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
@@ -2571,6 +2575,12 @@ const fixtureClient = await adminPool.connect();
       "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_finance_verifier', $2::uuid)",
       [directoryUserId, adminUserId]
     );
+    const generationAfterStaffAssignment = await adminPool.query<{ generation: number }>(
+      "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
+      [directoryUserId]
+    );
+    expect(generationAfterStaffAssignment.rows[0]?.generation)
+      .toBe(generationBeforeStaffAssignment.rows[0]!.generation + 1);
     const verifierPrincipal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
