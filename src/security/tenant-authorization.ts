@@ -67,7 +67,7 @@ const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
   ...TENANT_PERMISSIONS.filter(permission =>
     permission !== "security.audit.read" &&
     // Every financial mutation is owner-only; non-owner roles may read only.
-    (permission === "commission.read") &&
+    (!permission.startsWith("commission.") || permission === "commission.read") &&
     permission !== "integration.manage"
   )
 ];
