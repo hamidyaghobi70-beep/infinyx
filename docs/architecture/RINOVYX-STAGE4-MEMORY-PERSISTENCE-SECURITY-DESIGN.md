@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-DESIGN-STAGE4-WP2-001`
 - **Version:** 1.0
-- **Status:** DESIGN DRAFT — DEPENDS ON WP1 FOUNDER DECISIONS
+- **Status:** DESIGN DRAFT — WP1 PROHIBITED-DATA POLICY APPROVED; OPERATIONAL DECISIONS PENDING
 - **Work package:** WP2 — Persistence and security design
 - **Baseline implementation:** `integration/infinyx-core-runtime-v1` at `c7e029b0916ec178ec636fb0efcb8ff5720bc327`
 - **Implementation authorization:** NOT GRANTED
@@ -187,7 +187,7 @@ Before any implementation can be accepted:
 
 | Decision | Current status |
 |---|---|
-| WP1 record-type allowlist and prohibited-data policy | Founder decision pending |
+| WP1 prohibited-data policy | FOUNDER APPROVED 2026-12-07; exact record-type allowlist pending |
 | Retention durations and expiry exceptions | Founder decision pending |
 | Supported Node.js minimum (22.12 vs 22.13+) | Engineering compatibility decision pending |
 | Key provider and recovery custodian | Founder/operations decision pending |
@@ -197,8 +197,13 @@ Before any implementation can be accepted:
 
 ## 13. Governance and next step
 
-WP2 design draft is prepared for review but is not final until WP1 policy decisions and the listed operational choices are resolved.
+WP1's initial non-sensitive operational-state boundary and prohibited-data categories were approved by the Founder on 2026-12-07. Exact record types still require explicit allowlisting and schema validation. WP2 remains a design draft until the remaining operational choices are resolved.
 
 The next safe step is a bounded decision review of WP1 and the operational ownership items. After decisions are recorded, WP2 can be finalized and converted into an implementation specification.
 
 No code, dependency, database, key, migration, or runtime configuration was changed. No implementation authorization is granted. Merge, release, deployment, and runtime activation remain HOLD.
+
+
+## 14. Founder policy alignment — 2026-12-07
+
+The WP1 policy boundary is approved: only explicitly allowlisted, non-sensitive, system-generated operational state may be considered for initial Memory persistence. Personal/customer data, raw messages and conversation histories, credentials/tokens/sessions/authentication and MFA secrets, bank/payment/financial records, health/biometric/special-category data, and unknown or unclassified data are prohibited. The adapter must reject unknown record types and classifications by default. This approval does not constitute implementation authorization.
