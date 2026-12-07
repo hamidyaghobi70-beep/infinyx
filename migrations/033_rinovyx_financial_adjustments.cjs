@@ -135,34 +135,8 @@ exports.up = pgm => {
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    DO $guard$
-    BEGIN
-      IF EXISTS (SELECT 1 FROM rinovyx_commission_adjustments)
-        OR EXISTS (SELECT 1 FROM rinovyx_daily_settlement_adjustment_allocations) THEN
-        RAISE EXCEPTION 'Cannot roll back RINOVYX financial adjustments after adjustment records exist; use a forward corrective migration to preserve financial audit history';
-      END IF;
-    END
-    $guard$;
-
-    DROP TRIGGER IF EXISTS rinovyx_adjustment_allocation_immutable ON rinovyx_daily_settlement_adjustment_allocations;
-    DROP FUNCTION IF EXISTS reject_rinovyx_adjustment_allocation_mutation();
-    DROP TRIGGER IF EXISTS rinovyx_commission_adjustment_transition_guard ON rinovyx_commission_adjustments;
-    DROP FUNCTION IF EXISTS guard_rinovyx_commission_adjustment_transition();
-    DROP INDEX IF EXISTS rinovyx_adjustment_allocations_adjustment_idx;
-    DROP INDEX IF EXISTS rinovyx_adjustments_tenant_state_idx;
-    DROP TABLE IF EXISTS rinovyx_daily_settlement_adjustment_allocations;
-    DROP TABLE IF EXISTS rinovyx_commission_adjustments;
-
-    ALTER TABLE rinovyx_commission_disputes
-      DROP CONSTRAINT rinovyx_dispute_state,
-      ADD CONSTRAINT rinovyx_dispute_state CHECK (state IN ('submitted','approved','rejected'));
-    ALTER TABLE rinovyx_commission_disputes
-      DROP CONSTRAINT rinovyx_dispute_review_shape,
-      ADD CONSTRAINT rinovyx_dispute_review_shape CHECK (
-        (state = 'submitted' AND reviewed_by_user_id IS NULL AND reviewed_at IS NULL AND review_reason IS NULL) OR
-        (state IN ('approved','rejected') AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL AND review_reason IS NOT NULL)
-      );
-  `);
+exports.down = () => {
+  throw new Error(
+    "Migration 033 is forward-only: rolling back would remove financial adjustment and allocation history and revert dispute-state constraints. Use a separately reviewed forward corrective migration."
+  );
 };
