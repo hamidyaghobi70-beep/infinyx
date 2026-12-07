@@ -120,7 +120,7 @@ Backup retention is approved as seven daily encrypted recovery points. RPO 24 ho
 
 ## 8. Retention and deletion
 
-The WP1 proposal requires an expiry timestamp on every record. The final retention schedule remains a Founder decision.
+The Founder approved mandatory expiry, a 7-day default TTL, a 30-day maximum TTL, and explicit-only per-type renewal. No implicit refresh-on-read is allowed. The initial record allowlist remains empty.
 
 Design requirements:
 - expired records must not be returned as valid application data;
@@ -131,7 +131,7 @@ Design requirements:
 - backup expiry/purge must be coordinated with the retention policy;
 - cleanup failures must be surfaced as operational failures and must not silently extend retention indefinitely.
 
-No duration or legal-hold policy is approved by this design.
+No legal-hold policy is approved. Any future record type requiring an exception must receive a separate explicit decision.
 
 ## 9. Schema migration
 
@@ -197,7 +197,7 @@ Before any implementation can be accepted:
 
 ## 13. Governance and next step
 
-WP1's initial non-sensitive operational-state boundary and prohibited-data categories were approved by the Founder on 2026-12-07. Exact record types still require explicit allowlisting and schema validation. WP2 remains a design draft until the remaining operational choices are resolved.
+The Founder approved the WP1/WP2 policy and default package on 2026-12-07. The initial record allowlist is intentionally empty; no record type is currently approved for persistence. WP2 design defaults are approved; the detailed technical implementation specification and concrete operational identifiers remain to be completed.
 
 The next safe step is a bounded decision review of WP1 and the operational ownership items. After decisions are recorded, WP2 can be finalized and converted into an implementation specification.
 
