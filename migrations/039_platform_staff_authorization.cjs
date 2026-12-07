@@ -32,12 +32,12 @@ exports.up = (pgm) => {
         CHECK (status IN ('active', 'suspended', 'disabled')),
       created_by_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
       status_changed_by_user_id uuid REFERENCES public.users(id) ON DELETE RESTRICT,
+      status_changed_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now(),
       CONSTRAINT platform_staff_account_status_actor_check CHECK (
-        (status = 'active' AND status_changed_by_user_id IS NULL)
-        OR status <> 'active'
-        OR status_changed_by_user_id IS NOT NULL
+        (status_changed_by_user_id IS NULL AND status_changed_at IS NULL)
+        OR (status_changed_by_user_id IS NOT NULL AND status_changed_at IS NOT NULL)
       )
     );
 
@@ -117,6 +117,7 @@ exports.up = (pgm) => {
            OR NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id
            OR NEW.created_at IS DISTINCT FROM OLD.created_at
            OR NEW.updated_at <= OLD.updated_at
+           OR NEW.status_changed_at IS NULL
            OR NEW.status IS NOT DISTINCT FROM OLD.status
            OR NEW.status_changed_by_user_id IS NULL THEN
           RAISE EXCEPTION 'Invalid platform staff account transition';
@@ -155,7 +156,10 @@ exports.up = (pgm) => {
          resource_type, resource_id, reason_code, occurred_at)
       VALUES
         (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
-         actor_id, NULL, 'platform.staff_access',
+         actor_id, NULL,
+         CASE WHEN TG_TABLE_NAME = 'platform_staff_accounts' THEN 'platform.staff_account_status'
+              WHEN TG_OP = 'INSERT' THEN 'platform.staff_role_assigned'
+              ELSE 'platform.staff_role_revoked' END,
          target_user_id::text || COALESCE(':' || target_role, ''),
          CASE WHEN action_name = 'staff_account_status_changed' THEN 'policy_rejected' ELSE NULL END,
          clock_timestamp());
