@@ -296,3 +296,13 @@ The review confirms Cloudflare Workers Free + SQLite-backed Durable Objects as a
 The review records fail-closed behavior for quota exhaustion, outage, PITR/restore uncertainty, stale/unavailable witness, and ambiguous control-plane outcomes. GitHub is an asynchronous commitment channel, not a per-write nonce allocator. Independent custodian appointment, separately owned witness domain, host-managed key custody, deployment/filesystem ownership, nonce budgets, witness cadence, and recovery drills remain open.
 
 No provider connection, account, cloud resource, Worker, Durable Object, ruleset, credential, key, permission, or runtime configuration was created or changed. The review does not appoint a custodian or authorize production provider selection. WP3 implementation remains NOT AUTHORIZED; code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
+
+## 22. Founder nomination of Independent Recovery Custodian — 2026-12-07
+
+Registered [RINOVYX-STAGE4-INDEPENDENT-RECOVERY-CUSTODIAN-NOMINATION.md](RINOVYX-STAGE4-INDEPENDENT-RECOVERY-CUSTODIAN-NOMINATION.md), document ID `RINOVYX-GOV-STAGE4-IRC-NOM-001`.
+
+Founder nominated the Founder's brother as the intended Independent Recovery Custodian. This is recorded as a nomination only: the nominee's explicit acceptance, identity/account mapping, separate GitHub ownership and recovery channel, permission scope, and demonstrable separation from runtime/key administration remain pending. No identity details were inferred or stored. A family relationship or separate username alone does not establish technical independence.
+
+No account, repository, organization, permission, ruleset, provider connection, secret, key, or infrastructure was created or changed. WP3 remains NOT AUTHORIZED; provider configuration, code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
+
+**Next gate:** obtain the nominee's explicit acceptance and confirm independent control of a separate GitHub account and recovery channel; then document exact permission boundaries. Do not request or store credentials in the repository.
