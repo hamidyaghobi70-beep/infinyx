@@ -14,7 +14,7 @@
 
 ## Current implementation boundary
 
-Several existing migration `down` functions are destructive. This policy does not claim they are data-preserving. It prohibits their use on persistent data until explicit preservation guards or a separately approved recovery plan is implemented and tested.
+Several existing migration `down` functions are destructive. Financial migrations 030–037 are explicitly forward-only: their rollback functions refuse execution rather than removing settlement records, payment idempotency, disputes, adjustment history, commission-rate history, suspension cutoff references, disputed amounts, or payment submitter evidence. Corrective changes must use a separately reviewed forward migration. This policy does not claim unrelated legacy migrations are data-preserving.
 
 ## Required evidence before private staging
 
