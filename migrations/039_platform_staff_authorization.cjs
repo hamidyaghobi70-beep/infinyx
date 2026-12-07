@@ -115,6 +115,13 @@ exports.up = (pgm) => {
     END;
     $platform_executor_role$;
 
+    GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    GRANT SELECT (user_id), UPDATE (session_security_generation)
+      ON public.users TO infinyx_platform_finance_executor;
+    GRANT SELECT (user_id, revoked_at, refresh_attempt_id),
+      UPDATE (revoked_at, refresh_attempt_id)
+      ON public.web_sessions TO infinyx_platform_finance_executor;
+
     GRANT SELECT ON public.platform_staff_accounts, public.platform_roles,
       public.platform_role_permissions, public.platform_staff_role_assignments,
       public.user_account_security, public.rinovyx_settlement_payment_submissions,
@@ -516,6 +523,8 @@ exports.up = (pgm) => {
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
 
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_check_permission(uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
