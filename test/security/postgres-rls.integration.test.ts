@@ -2577,6 +2577,11 @@ const fixtureClient = await adminPool.connect();
       subject: "rinovyx-independent-payment-verifier",
       userId: directoryUserId
     });
+    const unboundPlatformDecision = await appPool.query<{ decision: string }>(
+      "SELECT public.platform_check_permission($1::uuid, $2) AS decision",
+      [directoryUserId, "platform.finance.payment.verify"]
+    );
+    expect(unboundPlatformDecision.rows[0]?.decision).toBe("staff_inactive");
     const verifierApp = express();
     verifierApp.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = verifierPrincipal;
