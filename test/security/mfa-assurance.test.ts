@@ -15,7 +15,7 @@ describe("platform finance MFA assurance", () => {
     expect(isFreshPlatformFinanceMfa({ ...fresh, acr: "loa1" }, policy, now)).toBe(false);
     expect(isFreshPlatformFinanceMfa({ ...fresh, amr: ["pwd"] }, policy, now)).toBe(false);
     expect(isFreshPlatformFinanceMfa({ ...fresh, authTime: fresh.authTime - 301 }, policy, now)).toBe(false);
-    expect(isFreshPlatformFinanceMfa({ ...fresh, authTime: fresh.authTime + 1 }, policy, now)).toBe(false);
+    expect(isFreshPlatformFinanceMfa({ ...fresh, authTime: Math.floor(now.getTime() / 1000) + 1 }, policy, now)).toBe(false);
     expect(isFreshPlatformFinanceMfa(undefined, policy, now)).toBe(false);
     expect(isFreshPlatformFinanceMfa(fresh, undefined, now)).toBe(false);
   });
