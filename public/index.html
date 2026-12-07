@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
+  <meta name="theme-color" content="#07090f">
   <meta name="description" content="پیش‌نمایش پنل مدیریت فروشگاه RINOVYX">
   <title>RINOVYX | داشبورد فروشگاه</title>
   <style>
     :root{color-scheme:dark;--bg:#0b1220;--surface:#111c2d;--surface2:#17253a;--line:#26384f;--text:#eef4fc;--muted:#91a3bb;--cyan:#65d4e5;--green:#65d6a2;--amber:#f0c779;--red:#ee8c8c;--radius:18px}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#1b4057 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}button,a,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#1b4057 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
     a{color:inherit;text-decoration:none}button{font:inherit}.layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
     .sidebar{position:sticky;top:0;height:100vh;padding:26px 17px;background:#0d1727;border-left:1px solid var(--line);display:flex;flex-direction:column}
     .brand{display:flex;align-items:center;gap:12px;padding:2px 8px 30px}.logo{width:43px;height:43px;border-radius:14px;background:#123448;border:1px solid #2b7184;display:grid;place-items:center;color:var(--cyan);font-size:24px}.brand strong{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:0}
@@ -90,7 +90,7 @@
       <nav class="nav">
         <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
         <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
-        <a href="#customer-workflow"><span class="nav-icon">♙</span>مشتریان و سرنخ‌ها</a>
+        <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
       </nav>
@@ -127,7 +127,7 @@
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
         <div class="stats">
-          <article class="stat"><div class="stat-top"><span class="stat-label">سرنخ‌های فعال</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">فرصت‌های خرید و فروش فعال</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">فرصت‌های خرید و فروش در حال پیگیری</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value" id="metric-customers">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
           <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value" id="metric-products">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value" id="metric-followups">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
@@ -184,15 +184,15 @@
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
-        <div class="section-head"><h2 id="customer-workflow-title">مدیریت مشتریان و سرنخ‌ها</h2><span>ثبت دستی و منبع مشخص</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>ثبت مشتری یا سرنخ</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
-          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">سرنخ</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
-        </article><article class="panel"><h3>فهرست مشتریان و سرنخ‌ها</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
+        <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت فرصت خرید یا مشتری</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
+          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">فرصت خرید</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>فهرست فرصت‌های خرید و فروش</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
       </section>
       <section id="followup-workflow" aria-labelledby="followup-workflow-title">
         <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span></div>
         <div class="mvp-grid"><article class="panel"><h3>زمان‌بندی پیگیری</h3><div class="panel-sub">زمان باید همراه با offset معتبر وارد شود.</div>
-          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / سرنخ<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
+          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / فرصت خرید<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
         </article><article class="panel"><h3>پیگیری‌های باز</h3><div class="panel-sub">پس از تکمیل، از فهرست کارهای باز خارج می‌شوند.</div><div class="mvp-list" id="followup-list"></div></article></div>
       </section>
       <section id="order-workflow" aria-labelledby="order-workflow-title">
@@ -216,6 +216,7 @@
   let workspaces = [];
   let selectedTenantId = null;
   let requestGeneration = 0;
+  let lastDashboardLoadAt = 0;
   let csrfToken = null;
   let selectedWorkspaceRole = null;
   let storeCurrencyCode = null;
@@ -292,18 +293,18 @@
         catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }}] : [])));
     const customerList=$("customer-list");customerList.textContent="";
-    if(!customers.length)showEmpty(customerList,"مشتری یا سرنخی ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
+    if(!customers.length)showEmpty(customerList,"مشتری یا فرصت خریدی ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
       const actions=[];
       if(canManageBusiness && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/convert?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
-        catch{setFormStatus("customer-status","تبدیل سرنخ انجام نشد.","error");}
+        catch{setFormStatus("customer-status","تبدیل فرصت خرید به مشتری انجام نشد.","error");}
       }});
       if(canManageBusiness)actions.push({label:"بایگانی",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","بایگانی رکورد انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }});
-      makeRow(customerList,item.name,[(item.recordType==="lead"?"سرنخ":"مشتری"),item.source,item.email||item.phone||"بدون راه تماس"].join(" · "),actions);
+      makeRow(customerList,item.name,[(item.recordType==="lead"?"فرصت خرید":"مشتری"),item.source,item.email||item.phone||"بدون راه تماس"].join(" · "),actions);
     });
     setOptions($("followup-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک مشتری انتخاب کنید":"ابتدا مشتری ثبت کنید",x=>x.name);
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
@@ -403,6 +404,7 @@
     wrap.append(strong, span); container.append(wrap);
   };
   async function loadDashboard(tenantId) {
+    lastDashboardLoadAt = Date.now();
     const generation = ++requestGeneration;
     selectedTenantId = tenantId;
     clearDashboard();
@@ -553,7 +555,10 @@
     if (workspaces.some(item => item.tenantId === select.value)) loadDashboard(select.value);
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && selectedTenantId) loadDashboard(selectedTenantId);
+    // Avoid duplicate API refreshes when the tab is rapidly foregrounded.
+    if (document.visibilityState === "visible" && selectedTenantId && Date.now() - lastDashboardLoadAt >= 15000) {
+      loadDashboard(selectedTenantId);
+    }
   });
   loadWorkspaces();
 })();
