@@ -139,8 +139,23 @@ The exact migration number must be selected only after checking the complete mig
 - No automatic staff enrollment or privileged bootstrap account.
 - No claim of production readiness from unit tests alone; PostgreSQL integration and exact-head CI are required.
 
-## 12. Current implementation status
+## 12. Implementation status — 2026-12-07
 
-This document records the approved work direction only. It does not itself implement or activate platform authorization. Any code and migration changes must be reviewed against the actual migration chain, run through typecheck/build/unit tests and PostgreSQL integration, and independently audited before this PR can be considered ready.
+The following limited hardening has been committed to this PR branch:
+- Migration 039 adds platform staff accounts, explicit platform roles/permissions, append-only role assignment history, and staff-session generation invalidation/revocation.
+- `src/security/platform-authorization.ts` adds a database-backed, default-deny platform permission resolver. It must be called inside the caller's PostgreSQL transaction.
+- `commission.payment.verify` has been removed from tenant permissions.
+- Legacy tenant-facing payment verify/reject endpoints now return a non-disclosing 404 and perform no financial mutation.
+- Unit tests and migration syntax validation have been updated.
 
-Founder authorization for implementation does not authorize merge, release, deployment, production configuration, or live financial operations.
+**Not implemented / not activated:**
+- No platform finance router is mounted.
+- No platform-only verify/reject database operation exists yet.
+- No operational staff account or role assignment has been provisioned.
+- No cross-tenant finance read/write path has been granted to the application role.
+
+The finance API is intentionally not activated because the existing commission tables use FORCE ROW LEVEL SECURITY and tenant-scoped policies. A safe platform finance path needs a separately reviewed, narrowly scoped database boundary that preserves RLS and makes payment state, statement state, ledger, and audit atomic. Reusing a tenant transaction or simply bypassing RLS in application code would be unsafe. This is a genuine technical boundary, not a missing UI route.
+
+The migration and source changes require exact-head typecheck/build, PostgreSQL migration/integration verification, and independent audit. The branch CI triggered for the preceding commit is not evidence for the final branch head until exact-head runs complete.
+
+Founder authorization for implementation does not authorize merge, release, deployment, production configuration, staff provisioning, or live financial operations.
