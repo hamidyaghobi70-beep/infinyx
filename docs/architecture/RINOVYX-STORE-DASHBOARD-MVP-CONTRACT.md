@@ -15,6 +15,11 @@
 - Follow-ups: open, overdue and due in the next seven days, plus up to eight upcoming tasks.
 - Recent Orders: up to eight latest records with status and recorded total.
 
+## Persian terminology mapping
+- `Lead` is displayed in the Persian interface as «فرصت خرید و فروش» (plural: «فرصت‌های خرید و فروش»).
+- `Customer` is displayed as «مشتری».
+- These are presentation labels only. Preserve `lead`, `activeLeads` and existing API/database identifiers for compatibility.
+
 ## UI prototype
 - `public/index.html` is the first RINOVYX-branded, responsive, Persian RTL dashboard shell, using the repository's existing static HTML delivery path; no frontend framework or build tool was introduced.
 - It includes navigation anchors for overview, orders, customers, products and follow-ups, KPI placeholders, order workflow, recorded-total disclaimer, follow-up empty state and recent-order table.
