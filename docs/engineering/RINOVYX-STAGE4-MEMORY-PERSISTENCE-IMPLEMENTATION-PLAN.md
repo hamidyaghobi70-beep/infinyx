@@ -224,3 +224,14 @@ Registered [RINOVYX-STAGE4-HOST-CONTROL-PLANE-CANDIDATE-ASSESSMENT.md](RINOVYX-S
 Next bounded action: establish the intended hosting provider/region and deployment topology, then assess only the corresponding managed control-plane and key-management services for availability, data residency, pricing, identity, restore behavior, and documented API guarantees. No provider or account is selected or connected.
 
 WP3 remains NOT AUTHORIZED. No cloud resources, keys, code, tests, migrations, runtime wiring, merge, release, or deployment were created or changed.
+
+
+## 15. Free host candidate — Cloudflare Durable Objects — 2026-12-07
+
+Registered [RINOVYX-STAGE4-FREE-HOST-CLOUDFLARE-ASSESSMENT.md](RINOVYX-STAGE4-FREE-HOST-CLOUDFLARE-ASSESSMENT.md). Cloudflare Workers Free with SQLite-backed Durable Objects is the leading free candidate for a low-volume transactional control-ledger feasibility review. Published quotas include 100,000 DO requests/day, 13,000 GB-s/day, 5 million SQL rows read/day, 100,000 rows written/day, and 5 GB storage.
+
+The storage API documents strong consistency and transactions. However, Durable Objects support point-in-time recovery of their embedded SQLite state; therefore administrative rollback of the control plane itself remains a material unresolved risk. Separate KMS/secret custody and an independent rollback witness are also unproven. Free quota exhaustion must result in LOCKED/HOLD, never bypass.
+
+**Disposition:** conditional candidate only; provider not approved or connected. Founder clarification that no RINOVYX project exists in Cloudflare is preserved; no project or namespace was created. Next action is a threat-model review of control-plane administrative rollback and whether an independent non-rollbackable witness can be obtained without introducing a paid dependency. If not, reject Cloudflare as a standalone authoritative anti-rollback service.
+
+WP3 remains NOT AUTHORIZED. No cloud account/resource, namespace, key, code, tests, migration, runtime wiring, merge, release, or deployment was created or changed.
