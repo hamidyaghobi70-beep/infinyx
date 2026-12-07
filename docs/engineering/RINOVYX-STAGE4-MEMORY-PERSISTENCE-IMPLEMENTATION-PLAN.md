@@ -204,3 +204,14 @@ A focused review identified the NIST SP 800-38D §8.3 outer limit for the propos
 The usage authority must account for every use of a key across all instances and failed writes with consumed reservations. A secret-injection service alone does not establish aggregate accounting or rollback detection. If global accounting and an external recovery-generation gate cannot be proven, do not share the key across instances and do not resume writes after restore/clone; keep WP3 blocked.
 
 **Next bounded action:** define the host/control-plane capability contract and evaluate candidate facilities against documented atomicity, durability, rollback-domain separation, concurrent-startup, outage, and stale-generation rejection guarantees. Do not select a provider based on product labels alone. No implementation, key operation, or runtime activation is authorized.
+
+
+## 13. Host recovery-control contract — 2026-12-07
+
+The host-neutral capability contract is registered at [RINOVYX-STAGE4-HOST-RECOVERY-CONTROL-CONTRACT.md](../architecture/RINOVYX-STAGE4-HOST-RECOVERY-CONTROL-CONTRACT.md). It separates secret custody, external recovery-generation control, and aggregate nonce/key-use accounting. A secret manager alone does not satisfy the latter two capabilities.
+
+The runtime must start LOCKED and become writable only after database identity, external generation, key availability, aggregate invocation/block budget, and integrity checks succeed. Restore/clone requires an externally authorized newer generation; if prior key-use history cannot be proven complete, a fresh encryption key/key ID is required before writes. Ambiguous or unavailable control-plane outcomes fail closed.
+
+**Next action:** compare candidate host facilities against this contract using their actual documented APIs and guarantees. No candidate can be selected from product naming alone. The exact host/platform choice is not yet available in the evidence reviewed, so no provider comparison or selection is claimed.
+
+WP3 remains NOT AUTHORIZED. This documentation update does not authorize implementation, tests, key operations, provider connection, runtime activation, merge, release, or deployment.
