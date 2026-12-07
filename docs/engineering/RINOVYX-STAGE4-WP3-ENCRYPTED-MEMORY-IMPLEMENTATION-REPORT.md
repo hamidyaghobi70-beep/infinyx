@@ -28,6 +28,7 @@ Added src/core/encrypted-memory-store.ts with EncryptedMemoryStore, a decorator 
 - The helper defaults TTL to seven days; configured maximum cannot exceed 30 days.
 - The record-type allowlist defaults to empty, so writes are denied until an explicit reviewed validator is supplied.
 - A 64 KiB plaintext and 96 KiB encrypted-envelope bound is enforced.
+- The SQLite backing store now requires a service-owned private POSIX directory, creates database files with mode 0600, rejects symlink/special-file paths, and verifies owner/mode on POSIX. Windows ACL enforcement remains a host deployment responsibility.
 
 ## 3. Mandatory external capabilities — deliberately not implemented as local fallbacks
 
@@ -47,13 +48,14 @@ test/core/encrypted-memory-store.test.ts covers:
 - nonce reservation consumption after CAS conflict;
 - expiry retirement and tombstone preservation;
 - authentication-tag tampering fail-closed behavior;
-- rejection of an unexpected index-key ID.
+- rejection of an unexpected index-key ID;
+- restrictive POSIX database/directory permissions and rejection of a shared parent directory.
 
 ## 5. CI evidence
 
 Initial implementation head e9d59aac484e6b4caca948c146500e23273656dd completed repository CI run 47874705407 with all four jobs successful: Ubuntu, macOS, Windows, and Dependency Security Audit.
 
-The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The resulting latest head at report drafting is 371a3b9722b0afb11c1f1154576a50f3dcb3178f; its new CI run is pending and must be checked before claiming full verification.
+The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; CI for this latest head must complete before claiming full verification.
 
 ## 6. Not complete / not approved for runtime
 
