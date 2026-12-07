@@ -424,6 +424,53 @@ exports.up = (pgm) => {
     END;
     $function$;
 
+    CREATE FUNCTION public.platform_list_payment_submissions(p_actor_user_id uuid)
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE result jsonb;
+    BEGIN
+      IF p_actor_user_id IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.platform_staff_accounts staff
+          JOIN public.platform_staff_role_assignments assignment
+            ON assignment.user_id = staff.user_id AND assignment.revoked_at IS NULL
+          JOIN public.platform_role_permissions permission
+            ON permission.role_key = assignment.role_key
+         WHERE staff.user_id = p_actor_user_id
+           AND staff.status = 'active'
+           AND EXISTS (SELECT 1 FROM public.user_account_security account
+                        WHERE account.user_id = p_actor_user_id AND account.status = 'active')
+           AND permission.permission_key = 'platform.finance.payment.read'
+      ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
+      END IF;
+
+      SELECT COALESCE(jsonb_agg(row_data), '[]'::jsonb)
+        INTO result
+        FROM (
+          SELECT jsonb_build_object(
+            'paymentSubmissionId', p.payment_submission_id,
+            'tenantId', p.tenant_id,
+            'statementId', p.statement_id,
+            'amountMinorUnits', p.amount_minor_units::text,
+            'currencyCode', p.currency_code,
+            'paymentReference', p.payment_reference,
+            'evidenceNote', p.evidence_note,
+            'submittedByUserId', p.submitted_by_user_id,
+            'submittedAt', p.submitted_at
+          ) AS row_data
+            FROM public.rinovyx_settlement_payment_submissions p
+           WHERE p.state = 'submitted'
+           ORDER BY p.submitted_at ASC, p.payment_submission_id
+           LIMIT 500
+        ) queue;
+      RETURN result;
+    END;
+    $function$;
+
     CREATE FUNCTION public.platform_get_payment_submission(
       p_actor_user_id uuid,
       p_payment_submission_id uuid
@@ -526,6 +573,7 @@ exports.up = (pgm) => {
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_list_payment_submissions(uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
@@ -534,6 +582,7 @@ exports.up = (pgm) => {
     REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_list_payment_submissions(uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_get_payment_submission(uuid, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_list_settlements(uuid) FROM PUBLIC;
 
@@ -569,6 +618,7 @@ exports.up = (pgm) => {
     GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_list_payment_submissions(uuid) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_get_payment_submission(uuid, uuid) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_list_settlements(uuid) TO infinyx_app;
 
