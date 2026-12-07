@@ -45,7 +45,7 @@ Before any code change:
 
 ### WP1 — Data contract and classification
 
-**Status: FOUNDER POLICY/DEFAULTS APPROVED — INITIAL ALLOWLIST EMPTY; OPERATIONAL IDENTIFIERS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The Founder approved on 2026-12-07 the conservative boundary of non-sensitive, system-generated operational state only, with explicit prohibition of personal/customer data, raw messages/conversations, credentials/tokens/sessions, bank/payment/financial data, health/biometric/special-category data, and unknown/unclassified data. Exact record types still require allowlisting and schemas; retention duration remains pending.
+**Status: FOUNDER POLICY/DEFAULTS APPROVED — INITIAL ALLOWLIST EMPTY; OPERATIONAL IDENTIFIERS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The Founder approved on 2026-12-07 the conservative boundary of non-sensitive, system-generated operational state only, with explicit prohibition of personal/customer data, raw messages/conversations, credentials/tokens/sessions, bank/payment/financial data, health/biometric/special-category data, and unknown/unclassified data. The initial record allowlist is intentionally empty; no record type is approved for persistence. Envelope v1, mandatory expiry, default TTL 7 days, maximum TTL 30 days, and no implicit refresh-on-read are approved.
 
 Define before schema implementation:
 - the permitted Memory record fields and explicit allowlist;
@@ -131,8 +131,8 @@ Stop the work and request a decision if:
 |---|---|---|
 | Architecture direction | Founder decision | APPROVED |
 | WP0 exact-head inventory | Read-only evidence | COMPLETE; Node minimum compatibility remains an explicit finding |
-| WP1 data contract/classification | Founder-approved policy boundary; explicit record allowlist, schemas, and retention policy | POLICY BOUNDARY APPROVED; DETAILS PENDING |
-| WP2 persistence/security design | Reviewed technical design | PENDING |
+| WP1 data contract/classification | Empty initial allowlist; envelope v1; mandatory expiry; TTL 7/30 days | FOUNDER DEFAULTS APPROVED; technical field/schema constraints pending |
+| WP2 persistence/security design | Approved crypto, size, serialization, key, backup and filesystem profile | DESIGN DEFAULTS APPROVED; detailed implementation spec pending |
 | WP3 adapter implementation | Separate explicit Founder authorization | NOT AUTHORIZED |
 | WP4 automated verification | Exact-head test evidence | NOT STARTED |
 | WP5 operational readiness/review | Host evidence and independent review | NOT STARTED |
@@ -152,7 +152,7 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-WP0 is complete. WP1 and WP2 proposals and the WP2 contract-compatibility addendum are registered. The technical integration boundary is now documented without changing the existing contracts. Finalize the exact WP1 record allowlist, schemas, and retention decisions, then close the remaining operational choices in WP2 (Node.js minimum, key custody/recovery owner, backup retention/RPO/RTO, filesystem ownership). After those decisions, finalize WP1/WP2 and prepare the implementation specification. Do not start WP3 without separate explicit implementation authorization.
+WP0 is complete. WP1/WP2 Founder defaults were approved and recorded on 2026-12-07. The initial allowlist remains empty. The next bounded action is to complete the provider-neutral technical implementation specification, including encryption envelope, strict size/serialization limits, backup/restore behavior, and error semantics. Concrete secret facility, named recovery custodian, service identity, and filesystem path remain operational prerequisites. WP3 still requires separate explicit implementation authorization. Do not start WP3 without separate explicit implementation authorization.
 
 
 ## 8. Founder decision update — 2026-12-07
