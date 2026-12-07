@@ -45,6 +45,8 @@ Before any code change:
 
 ### WP1 — Data contract and classification
 
+**Status: PROPOSAL DRAFTED — FOUNDER DECISIONS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The proposal uses a conservative non-sensitive operational-state allowlist, prohibits customer/personal/credential/payment data, and requires a versioned schema envelope distinct from CAS revisions. Retention duration and the exact initial payload allowlist are not approved.
+
 Define before schema implementation:
 - the permitted Memory record fields and explicit allowlist;
 - data classification and prohibited fields;
@@ -129,7 +131,7 @@ Stop the work and request a decision if:
 |---|---|---|
 | Architecture direction | Founder decision | APPROVED |
 | WP0 exact-head inventory | Read-only evidence | COMPLETE; Node minimum compatibility remains an explicit finding |
-| WP1 data contract/classification | Reviewed contract and explicit allowlist | PENDING |
+| WP1 data contract/classification | Founder-approved record allowlist, classification, and retention policy | PROPOSAL DRAFTED; FOUNDER DECISION PENDING |
 | WP2 persistence/security design | Reviewed technical design | PENDING |
 | WP3 adapter implementation | Separate explicit Founder authorization | NOT AUTHORIZED |
 | WP4 automated verification | Exact-head test evidence | NOT STARTED |
@@ -150,4 +152,4 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-Proceed to WP1 as a documentation-only data-contract and classification proposal. Reuse the merged versioned CAS contract; do not recreate it. Define a conservative initial allowlist and prohibited fields, versioned schema envelope (distinct from per-address CAS revisions), serialization/size rules, retention/deletion semantics, and null/missing behavior. Record any policy choices that require Founder approval. Do not start WP3 without separate explicit authorization.
+WP0 is complete and WP1 proposal is drafted and registered. Obtain Founder decisions on the initial Memory payload allowlist and retention policy before treating WP1 as approved. Once approved, proceed to WP2 as a documentation-only persistence/security design. Do not start WP3 without separate explicit implementation authorization.
