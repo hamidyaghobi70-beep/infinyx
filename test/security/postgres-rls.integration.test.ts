@@ -2513,7 +2513,13 @@ const fixtureClient = await adminPool.connect();
       .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(selfVerification.status, JSON.stringify(selfVerification.body)).toBe(404);
-    expect(selfVerification.body).toEqual({ error: "payment_operation_not_available" });
+    expect(selfVerification.body).toEqual({ error: "platform_resource_not_found" });
+    const paymentAfterSelfVerification = await adminPool.query<{ state: string }>(
+      `SELECT state FROM rinovyx_settlement_payment_submissions
+        WHERE tenant_id = $1 AND payment_submission_id = $2::uuid`,
+      [tenantA, paymentSubmissionId]
+    );
+    expect(paymentAfterSelfVerification.rows[0]?.state).toBe("submitted");
 
     // A distinct tenant owner is the independent reconciliation actor.
     await adminPool.query(
