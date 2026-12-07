@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
@@ -40,7 +40,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
       throw new Error("This SQLite memory database is already open in this process.");
     }
 
-    mkdirSync(dirname(path), { recursive: true });
+    ensurePrivateMemoryPath(path);
     openDatabasePaths.add(path);
 
     let database: DatabaseSync | undefined;
@@ -219,4 +219,44 @@ function nextVersion(current: number): number {
     throw new RangeError("Memory version space is exhausted.");
   }
   return current + 1;
+}
+
+
+/**
+ * Memory files are service-owned and private by default. On POSIX, the final
+ * directory must be owned by this process identity and have no group/other
+ * permissions. The database file is created or tightened to mode 0600.
+ * Windows ACLs are managed by the host and require deployment verification.
+ */
+function ensurePrivateMemoryPath(path: string): void {
+  const directory = dirname(path);
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const directoryStat = lstatSync(directory);
+  if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
+    throw new Error("SQLite memory directory must be a real private directory.");
+  }
+  if (process.platform !== "win32") {
+    const owner = typeof process.getuid === "function" ? process.getuid() : undefined;
+    if ((directoryStat.mode & 0o077) !== 0 || (owner !== undefined && directoryStat.uid !== owner)) {
+      throw new Error("SQLite memory directory must be owned by the service identity and have mode 0700 or stricter.");
+    }
+  }
+
+  try {
+    const descriptor = openSync(path, "wx", 0o600);
+    closeSync(descriptor);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const fileStat = lstatSync(path);
+    if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
+      throw new Error("SQLite memory path must be a regular file, not a symlink or special file.");
+    }
+    if (process.platform !== "win32") {
+      const owner = typeof process.getuid === "function" ? process.getuid() : undefined;
+      if (owner !== undefined && fileStat.uid !== owner) {
+        throw new Error("SQLite memory file must be owned by the service identity.");
+      }
+    }
+    chmodSync(path, 0o600);
+  }
 }
