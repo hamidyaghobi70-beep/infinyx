@@ -61,11 +61,8 @@ exports.up = pgm => {
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    DROP INDEX IF EXISTS rinovyx_disputes_statement_idx;
-    DROP INDEX IF EXISTS rinovyx_disputes_tenant_state_idx;
-    DROP INDEX IF EXISTS rinovyx_one_active_dispute_per_assessment;
-    DROP TABLE IF EXISTS rinovyx_commission_disputes;
-  `);
+exports.down = () => {
+  throw new Error(
+    "Migration 032 is forward-only: rolling back would delete merchant commission dispute records and their audit evidence. Use a separately reviewed forward corrective migration."
+  );
 };
