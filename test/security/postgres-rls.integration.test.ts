@@ -1223,7 +1223,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'admin')`,
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, verifierId]
     );
     const verifierPrincipal = await createTestPrincipal({
@@ -1397,7 +1397,7 @@ const fixtureClient = await adminPool.connect();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'admin')`,
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, verifierId]
     );
     const verifier = await createTestPrincipal({
@@ -1415,6 +1415,13 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
+    const deniedManagerSubmission = await request(app)
+      .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
+      .query({ tenantId: tenantA })
+      .send({ reasonCode: "order_refunded", description: "The customer returned the order and the seller issued a refund." });
+    expect(deniedManagerSubmission.status).toBe(404);
+
+    currentPrincipal = owner;
     const approvedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
       .query({ tenantId: tenantA })
@@ -1422,6 +1429,7 @@ const fixtureClient = await adminPool.connect();
     expect(approvedSubmission.status).toBe(201);
     const approvedId = approvedSubmission.body.disputeId as string;
 
+    currentPrincipal = submitter;
     const managerReview = await request(app)
       .post(`/api/commission/disputes/${approvedId}/review`)
       .query({ tenantId: tenantA })
@@ -1453,7 +1461,7 @@ const fixtureClient = await adminPool.connect();
       payable_amount_minor_units: "700"
     });
 
-    currentPrincipal = submitter;
+    currentPrincipal = owner;
     const rejectedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[1]}/disputes`)
       .query({ tenantId: tenantA })
@@ -1811,6 +1819,13 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
+    const deniedManagerDispute = await request(app)
+      .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
+      .query({ tenantId: tenantA })
+      .send({ reasonCode: "order_refunded", description: "The customer returned the order and the merchant confirmed a refund." });
+    expect(deniedManagerDispute.status).toBe(404);
+
+    currentPrincipal = owner;
     const disputeResponse = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
       .query({ tenantId: tenantA })
@@ -1818,7 +1833,6 @@ const fixtureClient = await adminPool.connect();
     expect(disputeResponse.status).toBe(201);
     const disputeId = disputeResponse.body.disputeId as string;
 
-    currentPrincipal = owner;
     const disputeReview = await request(app)
       .post(`/api/commission/disputes/${disputeId}/review`)
       .query({ tenantId: tenantA })
@@ -1827,6 +1841,13 @@ const fixtureClient = await adminPool.connect();
     expect(disputeReview.body.financialAdjustmentPosted).toBe(false);
 
     currentPrincipal = proposer;
+    const deniedProposal = await request(app)
+      .post(`/api/commission/disputes/${disputeId}/adjustments`)
+      .query({ tenantId: tenantA })
+      .send({ amountMinorUnits: "800", reason: "Full commission credit for the verified returned order." });
+    expect(deniedProposal.status).toBe(404);
+
+    currentPrincipal = owner;
     const proposal = await request(app)
       .post(`/api/commission/disputes/${disputeId}/adjustments`)
       .query({ tenantId: tenantA })
@@ -1834,7 +1855,6 @@ const fixtureClient = await adminPool.connect();
     expect(proposal.status).toBe(201);
     const adjustmentId = proposal.body.adjustmentId as string;
 
-    currentPrincipal = owner;
     const approval = await request(app)
       .post(`/api/commission/adjustments/${adjustmentId}/approve`)
       .query({ tenantId: tenantA })
