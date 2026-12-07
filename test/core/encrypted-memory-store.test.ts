@@ -80,7 +80,8 @@ describe("EncryptedMemoryStore", () => {
   it("encrypts values and HMAC-obscures namespace/key metadata at rest", async () => {
     const path = createPath();
     const { backing, encrypted } = createStore(path);
-    await encrypted.write(address, record(7));
+    const expectedRecord = record(7);
+    await encrypted.write(address, expectedRecord);
     backing.close();
 
     const inspection = new DatabaseSync(path);
@@ -103,7 +104,7 @@ describe("EncryptedMemoryStore", () => {
       await expect(reopened.encrypted.readVersioned(address)).resolves.toMatchObject({
         exists: true,
         version: 1,
-        value: record(7)
+        value: expectedRecord
       });
     } finally { reopened.backing.close(); }
   });
