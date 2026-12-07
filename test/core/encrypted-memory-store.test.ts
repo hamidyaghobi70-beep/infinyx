@@ -164,6 +164,55 @@ describe("EncryptedMemoryStore", () => {
     } finally { second.backing.close(); }
   });
 
+  it("binds ciphertext authentication to the exact opaque address", async () => {
+    const path = createPath();
+    const otherAddress: MemoryAddress = { namespace: address.namespace, key: "customer-43" };
+    const first = createStore(path);
+    await first.encrypted.write(address, record(1));
+    first.backing.close();
+
+    const inspection = new DatabaseSync(path);
+    const firstRow = inspection.prepare("SELECT namespace, key, value_json FROM memory_entries").get() as {
+      namespace: string; key: string; value_json: string;
+    };
+    inspection.close();
+
+    const second = createStore(path);
+    await second.encrypted.write(otherAddress, record(2));
+    second.backing.close();
+
+    const mutation = new DatabaseSync(path);
+    mutation.prepare("UPDATE memory_entries SET value_json = ? WHERE namespace = ? AND key <> ?")
+      .run(firstRow.value_json, firstRow.namespace, firstRow.key);
+    mutation.close();
+
+    const third = createStore(path);
+    try {
+      await expect(third.encrypted.readVersioned(otherAddress)).rejects.toMatchObject({
+        code: "MEMORY_CRYPTO_FAILURE"
+      });
+    } finally { third.backing.close(); }
+  });
+
+  it("fails closed when the durable nonce-budget authority is unavailable", async () => {
+    const path = createPath();
+    const backing = new SQLiteVersionedMemoryStore(path);
+    const dependencies = createDependencies();
+    const encrypted = new EncryptedMemoryStore({
+      store: backing,
+      keys: dependencies.keys,
+      nonceBudget: { reserve: async () => { throw new Error("witness unavailable"); } },
+      expectedIndexKeyId: "idx-v1",
+      recordTypes: dependencies.recordTypes
+    });
+    try {
+      await expect(encrypted.write(address, record(3))).rejects.toMatchObject({
+        code: "MEMORY_NONCE_BUDGET_UNAVAILABLE"
+      });
+      await expect(encrypted.readVersioned(address)).resolves.toEqual({ exists: false, version: 0 });
+    } finally { backing.close(); }
+  });
+
   it("refuses an index key that differs from the pinned key ID", async () => {
     const path = createPath();
     const backing = new SQLiteVersionedMemoryStore(path);
