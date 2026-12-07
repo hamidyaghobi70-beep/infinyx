@@ -22,7 +22,7 @@ exports.up = (pgm) => {
       CONSTRAINT rinovyx_ai_opportunities_source_id_shape
         CHECK (source_id = btrim(source_id) AND char_length(source_id) BETWEEN 1 AND 256),
       CONSTRAINT rinovyx_ai_opportunities_profile_url
-        CHECK (profile_url ~ '^https://(www\\.)?instagram\\.com/[^[:space:]]+$'),
+        CHECK (profile_url ~ '^https://(www\.)?instagram\.com/[^[:space:]]+$'),
       CONSTRAINT rinovyx_ai_opportunities_display_name_length
         CHECK (display_name IS NULL OR char_length(display_name) <= 160),
       CONSTRAINT rinovyx_ai_opportunities_score
