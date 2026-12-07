@@ -87,13 +87,37 @@
     .eyebrow,.nav-icon,.stat-icon,.totals b{color:#ff8735}
     .panel-sub,.crumb{color:#a9c8e8}
   
+
+    /* RINOVYX monogram — custom high-contrast display treatment */
+    .infinity-mark{
+      display:block;
+      font-family:"Arial Black","Segoe UI Black",system-ui,sans-serif;
+      font-size:29px;
+      font-weight:950;
+      font-style:italic;
+      line-height:1;
+      letter-spacing:-3px;
+      transform:translateX(-1px);
+      background:linear-gradient(135deg,#54c4ff 8%,#318bff 42%,#ff8735 88%);
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+      -webkit-text-fill-color:transparent;
+      filter:drop-shadow(0 0 7px rgba(56,170,255,.42)) drop-shadow(0 0 10px rgba(255,122,26,.28));
+    }
+    .logo{
+      background:linear-gradient(145deg,#111d32,#24150f);
+      border-color:rgba(56,170,255,.68);
+      box-shadow:0 0 22px rgba(56,170,255,.18),inset 0 0 18px rgba(255,122,26,.12);
+    }
+  
 </style>
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar" aria-label="ناوبری اصلی">
       <a class="brand" href="#overview" aria-label="RINOVYX، صفحه اصلی">
-        <span class="logo" aria-hidden="true"><span class="infinity-mark">∞</span></span>
+        <span class="logo" aria-hidden="true"><span class="infinity-mark" aria-label="R">R</span></span>
         <span><strong>RINOVYX</strong><small>مدیریت هوشمند فروشگاه</small></span>
       </a>
       <div class="nav-label">فضای کاری</div>
