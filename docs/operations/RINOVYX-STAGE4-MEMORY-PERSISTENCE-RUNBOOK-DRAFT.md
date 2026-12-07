@@ -209,3 +209,18 @@ The decorator receives the JSON string already serialized by GuardedMemoryPort, 
 GuardedMemoryPort exposes the stable public failure MEMORY_BACKEND_FAILED. Internal crypto/storage causes must be reduced to bounded redacted categories; do not leak the cause chain, raw identifiers, opaque tokens, key material, payloads, or database paths.
 
 This revision remains a non-executable draft. HMAC framing/domain separation, AAD vectors, index-key recovery/rebuild, AES-GCM usage ceilings, and exact-head tests require targeted technical review. No implementation or live operation is authorized.
+
+
+## 17. Cryptographic design review — revision 0.3
+
+The focused architecture-level review is registered in `RINOVYX-STAGE4-CRYPTOGRAPHIC-DESIGN-REVIEW.md`; the technical specification is version 1.2. These requirements supersede any less-specific wording in section 16:
+
+- The namespace token is derived from the fully scoped namespace.
+- The key/address token is derived from the fully scoped namespace **and** key. Deriving it from key alone is prohibited because it leaks equality across namespaces.
+- HMAC framing must be byte-exact: fixed protocol/version/domain labels, unsigned 32-bit big-endian component lengths, exact UTF-8 bytes, strict malformed-Unicode rejection, no implicit Unicode normalization, full 256-bit output, and strict canonical unpadded base64url.
+- AAD must authenticate the protocol prefix, AAD/envelope versions, fixed algorithm identifier, key ID, and the exact raw 32-byte opaque namespace and key tokens used for SQLite lookup. Freeze field order and test vectors. Never include plaintext identifiers, payload, mutable timestamps, or CAS revision.
+- A 96-bit random AES-GCM nonce is probabilistically unique. A process-local usage counter is not acceptable because it resets on restart. A SQLite-only counter is not acceptable unless backup restore/rollback cannot undercount prior key use. Durable, rollback-aware nonce-use accounting and numeric invocation/block ceilings remain blocking design work.
+- Following backup restore, do not resume writes until key-use state is reconciled; if safe reconciliation cannot be proven, require a new encryption key before writes resume.
+- The 98,304-byte envelope cap remains provisional until exact worst-case arithmetic covers both JSON serialization layers and all metadata.
+
+The nonce-accounting design, exact cryptographic vectors, key custody/recovery assignments, and envelope-size proof are open gates. This runbook remains non-executable. No implementation or live operation is authorized.
