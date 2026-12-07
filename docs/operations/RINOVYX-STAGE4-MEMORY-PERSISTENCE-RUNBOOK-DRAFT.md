@@ -224,3 +224,18 @@ The focused architecture-level review is registered in `RINOVYX-STAGE4-CRYPTOGRA
 - The 98,304-byte envelope cap remains provisional until exact worst-case arithmetic covers both JSON serialization layers and all metadata.
 
 The nonce-accounting design, exact cryptographic vectors, key custody/recovery assignments, and envelope-size proof are open gates. This runbook remains non-executable. No implementation or live operation is authorized.
+
+
+## 18. Nonce ledger and restore safety — revision 0.4
+
+The nonce-accounting options are documented in `../engineering/RINOVYX-STAGE4-NONCE-ACCOUNTING-DESIGN-OPTIONS.md`.
+
+Operationally:
+- Never reset or recreate a missing/corrupt per-key usage ledger.
+- Reserve nonce/key-use budget durably before encryption; failed writes consume reservations.
+- Stop writes when ledger state is missing, corrupt, exhausted, or ambiguous.
+- Any database restore, clone, snapshot rollback, or uncertain recovery enters HOLD. Do not resume writes until a fresh encryption key/key ID is installed and the external recovery-generation gate proves the restored database has been re-authorized.
+- If the host facility cannot enforce that gate outside the backup/clone rollback domain, require an external monotonic allocator; otherwise remain non-writable.
+- Keep this procedure non-executable until exact transaction, host-facility, restore, and restart tests are approved.
+
+No live recovery, key generation, key rotation, database operation, or implementation is authorized.
