@@ -371,6 +371,6 @@ Implementation branch: feat/stage4-memory-persistence-v1. Draft PR #160 targets 
 
 Initial CI at implementation head e9d59aac484e6b4caca948c146500e23273656dd passed Ubuntu, macOS, Windows, and dependency audit. Exact Node.js 22.13.0 CI passed on 371a3b9722b0afb11c1f1154576a50f3dcb3178f. POSIX filesystem-hardening changes advanced the latest head to 98931d4a893fc3342b333c0d62a4982ac5564574; the full CI rerun on this latest head is pending.
 
-Critical external dependencies remain deliberately unimplemented: host-managed key provider, durable global anti-rollback nonce-budget authority, independent witness ownership, key custody/recovery, and approved record-type validators. The allowlist remains empty. No runtime wiring, production Memory writes, provider resource, secret, account permission, migration, restore, merge, release, or deployment is included.
+Critical external dependencies remain deliberately unimplemented: host-managed key provider, durable global anti-rollback nonce-budget authority that accounts for both invocation count and aggregate GCM block usage, independent witness ownership, key custody/recovery, and approved record-type validators. The allowlist remains empty. No runtime wiring, production Memory writes, provider resource, secret, account permission, migration, restore, merge, release, or deployment is included.
 
 **Status:** WP3 implementation IN PROGRESS; PR OPEN / DRAFT / NOT MERGED; runtime activation HOLD; production readiness NO-GO. Founder implementation authorization does not imply merge or deployment approval.
