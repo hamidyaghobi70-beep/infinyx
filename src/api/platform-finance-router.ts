@@ -164,7 +164,7 @@ export function createPlatformFinanceRouter(pool: Pool): Router {
     const body = bodyObject(request);
     const reason = body?.reason;
     if (!body || Object.keys(body).length !== 1 || typeof reason !== "string" ||
-        !reason.trim() || reason.length > 500 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason)) {
+        !reason.trim() || reason.length > 500 || /[\u0000-\u001f\u007f-\u009f]/u.test(reason)) {
       response.status(400).json({ error: "invalid_rejection_reason" });
       return;
     }
