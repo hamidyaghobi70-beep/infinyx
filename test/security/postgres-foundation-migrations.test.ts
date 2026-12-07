@@ -52,7 +52,7 @@ describe("PostgreSQL security foundation migrations", () => {
   it("keeps commission-rate history forward-only and protects rows from update or delete", () => {
     const statements: string[] = [];
     commissionRateRulesMigration.up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("BEFORE UPDATE OR DELETE ON rinovyx_store_commission_rate_rules");
     expect(sql).toContain("RINOVYX commission rate rules are immutable");
     expect(() => commissionRateRulesMigration.down({ sql: (statement: string) => statements.push(statement) }))
