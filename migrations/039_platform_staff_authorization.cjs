@@ -116,7 +116,7 @@ exports.up = (pgm) => {
     $platform_executor_role$;
 
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
-    GRANT SELECT (user_id), UPDATE (session_security_generation)
+    GRANT SELECT (id), UPDATE (session_security_generation)
       ON public.users TO infinyx_platform_finance_executor;
     GRANT SELECT (user_id, revoked_at, refresh_attempt_id),
       UPDATE (revoked_at, refresh_attempt_id)
@@ -523,8 +523,6 @@ exports.up = (pgm) => {
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
 
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
-    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
-    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_check_permission(uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
@@ -623,6 +621,9 @@ exports.up = (pgm) => {
       RETURN NEW;
     END;
     $function$;
+
+    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
 
     CREATE TRIGGER platform_staff_account_update_guard
       BEFORE UPDATE ON public.platform_staff_accounts
