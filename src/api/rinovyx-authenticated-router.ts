@@ -12,6 +12,7 @@ import { createRinovyxDisputeRouter } from "./rinovyx-dispute-router.js";
 import { createRinovyxAdjustmentRouter } from "./rinovyx-adjustment-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
+import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -27,6 +28,7 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  router.use("/platform", createPlatformFinanceRouter(pool));
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
