@@ -7,7 +7,7 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("owner", "tenant.members.manage")).toBe(true);
     expect(evaluateTenantPermission("owner", "commission.dispute.review")).toBe(true);
     expect(evaluateTenantPermission("owner", "commission.adjustment.propose")).toBe(true);
-    expect(evaluateTenantPermission("owner", "commission.payment.verify")).toBe(true);
+    expect(evaluateTenantPermission("owner", "commission.payment.verify")).toBe(false);
   });
 
   it("keeps administrator access broad but separates security audit access", () => {
