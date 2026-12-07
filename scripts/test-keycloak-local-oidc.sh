@@ -274,6 +274,10 @@ NODE
   OIDC_REDIRECT_URI="$REDIRECT_URI" \
   PUBLIC_ORIGIN="$PUBLIC_ORIGIN" \
   API_AUDIENCE="https://rinovyx-api.private" \
+  # These values exercise startup validation only; this disposable realm does not assert the production MFA claim mapping.
+  OIDC_MFA_REQUIRED_ACR="urn:rinovyx:test:loa:2" \
+  OIDC_MFA_REQUIRED_AMR="otp" \
+  OIDC_MFA_MAX_AGE_SECONDS=300 \
   SESSION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
   TRANSACTION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
   RATE_LIMIT_HASH_KEY_BASE64="$(openssl rand -base64 32)" \
