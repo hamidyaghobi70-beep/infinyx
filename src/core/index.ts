@@ -79,3 +79,5 @@ export type {
   ShutdownDiagnosticsRead,
   ShutdownDiagnosticsSnapshot
 } from "./shutdown-diagnostics.js";
+export { EncryptedMemoryStore, EncryptedMemoryStoreError, createMemoryRecordEnvelope } from "./encrypted-memory-store.js";
+export type { EncryptedMemoryErrorCode, EncryptedMemoryStoreOptions, MemoryEncryptionKey, MemoryEncryptionKeyProvider, MemoryIndexKey, MemoryNonceBudgetPort, MemoryRecordEnvelope, MemoryRecordTypeDefinition } from "./encrypted-memory-store.js";
