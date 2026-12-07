@@ -362,3 +362,15 @@ Created [RINOVYX-STAGE4-RECOVERY-AUTHORIZATION-STATE-MACHINE.md](../architecture
 The protocol defines explicit `NORMAL`, `DEGRADED_READ_ONLY`, `LOCKED`, `RECOVERY_PREPARED`, `RESTORE_IN_PROGRESS`, `VALIDATION_PENDING`, and `REOPEN_APPROVED` states; allowed transitions; fail-closed exceptional handling; isolated restore validation; two-person approval; single-writer fencing; and a secret-free recovery evidence record.
 
 This is architecture documentation only. It does not authorize implementation, provider connection/configuration, account invitations, permissions, keys, restore, code, tests, migration, runtime wiring, merge, release, or deployment. IRC identity/account mapping and recovery independence remain pending; tabletop exercise remains unexecuted; WP3 remains NOT AUTHORIZED.
+
+## 27. WP3 encrypted Memory adapter — implementation started — 2026-12-07
+
+Registered WP3 implementation report: RINOVYX-STAGE4-WP3-ENCRYPTED-MEMORY-IMPLEMENTATION-REPORT.md, document ID RINOVYX-REPORT-STAGE4-WP3-ENCRYPTED-001.
+
+Implementation branch: feat/stage4-memory-persistence-v1. Draft PR #160 targets release/core-engine-b01-baseline at b51ddb532cf8a8ad7a1b0d44caaa796a6302b49b. The first implementation slice adds AES-256-GCM encrypted storage, HMAC-SHA-256 opaque namespace/key tokens, AAD binding, a strict record envelope, an empty-by-default type allowlist, required expiry, 7-day helper default, 30-day maximum TTL, atomic expiry tombstones, and tests. Node engine floor is raised to >=22.13.0 with an exact-floor CI job.
+
+Initial CI at implementation head e9d59aac484e6b4caca948c146500e23273656dd passed Ubuntu, macOS, Windows, and dependency audit. Latest code/configuration head at registration is 371a3b9722b0afb11c1f1154576a50f3dcb3178f; exact-floor CI and the full rerun are pending verification.
+
+Critical external dependencies remain deliberately unimplemented: host-managed key provider, durable global anti-rollback nonce-budget authority, independent witness ownership, key custody/recovery, and approved record-type validators. The allowlist remains empty. No runtime wiring, production Memory writes, provider resource, secret, account permission, migration, restore, merge, release, or deployment is included.
+
+**Status:** WP3 implementation IN PROGRESS; PR OPEN / DRAFT / NOT MERGED; runtime activation HOLD; production readiness NO-GO. Founder implementation authorization does not imply merge or deployment approval.
