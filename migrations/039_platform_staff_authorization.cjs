@@ -100,16 +100,28 @@ exports.up = (pgm) => {
     DECLARE role_exists boolean;
     DECLARE role_can_login boolean;
     DECLARE role_bypass_rls boolean;
+    DECLARE role_super boolean;
+    DECLARE role_create_role boolean;
+    DECLARE role_create_db boolean;
+    DECLARE role_replication boolean;
+    DECLARE role_has_members boolean;
     BEGIN
       SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_platform_finance_executor')
         INTO role_exists;
       IF NOT role_exists THEN
-        EXECUTE 'CREATE ROLE infinyx_platform_finance_executor NOLOGIN BYPASSRLS';
+        EXECUTE 'CREATE ROLE infinyx_platform_finance_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS';
       ELSE
-        SELECT rolcanlogin, rolbypassrls INTO role_can_login, role_bypass_rls
+        SELECT rolcanlogin, rolbypassrls, rolsuper, rolcreaterole, rolcreatedb, rolreplication
+          INTO role_can_login, role_bypass_rls, role_super, role_create_role, role_create_db, role_replication
           FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_platform_finance_executor';
-        IF role_can_login OR NOT role_bypass_rls THEN
-          RAISE EXCEPTION 'Existing platform finance executor role has unsafe attributes';
+        SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_auth_members membership
+          JOIN pg_catalog.pg_roles granted_role ON granted_role.oid = membership.roleid
+          WHERE granted_role.rolname = 'infinyx_platform_finance_executor'
+        ) INTO role_has_members;
+        IF role_can_login OR NOT role_bypass_rls OR role_super OR role_create_role
+           OR role_create_db OR role_replication OR role_has_members THEN
+          RAISE EXCEPTION 'Existing platform finance executor role has unsafe attributes or memberships';
         END IF;
       END IF;
     END;
