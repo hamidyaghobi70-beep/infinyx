@@ -4,6 +4,7 @@ import { createOpaqueSessionId, encryptOidcLoginPayload } from "../../src/web/se
 import { PostgresOidcLoginTransactionStore } from "../../src/web/oidc-login-transactions.js";
 
 const key = Buffer.alloc(32, 19);
+const userIdForTest = "10000000-0000-4000-8000-000000000001";
 
 function fakePool(rows: unknown[] = [], rowCount = 1) {
   const query = vi.fn(async (_sql: string, _values?: readonly unknown[]) => ({ rows, rowCount }));
@@ -29,7 +30,15 @@ describe("PostgreSQL OIDC login transaction store", () => {
   });
 
   it("atomically consumes a transaction and returns the decrypted one-time verifier", async () => {
-    const payload = { codeVerifier: createOpaqueSessionId(), nonce: createOpaqueSessionId() };
+    const payload = {
+      codeVerifier: createOpaqueSessionId(),
+      nonce: createOpaqueSessionId(),
+      stepUp: true,
+      stepUpSessionId: createOpaqueSessionId(),
+      stepUpUserId: userIdForTest,
+      stepUpIssuer: "https://identity.infinyx.test",
+      stepUpSubject: "subject-123"
+    };
     const encrypted = encryptOidcLoginPayload(payload, key);
     const fake = fakePool([{ encrypted_transaction: encrypted }]);
     const store = new PostgresOidcLoginTransactionStore(fake.pool, key);
