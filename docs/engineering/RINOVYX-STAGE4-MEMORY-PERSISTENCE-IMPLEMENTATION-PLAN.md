@@ -195,3 +195,12 @@ Options are recorded in [RINOVYX-STAGE4-NONCE-ACCOUNTING-DESIGN-OPTIONS.md](RINO
 A process-local counter is rejected. A database-only counter is not sufficient across restore/rollback or writable clones. The provisional candidate is CSPRNG 96-bit nonces plus durable reservation-first per-key invocation/block accounting, with failed writes consuming reservations, and a mandatory fresh encryption key/key ID after every restore/clone/rollback before writes resume. This is conditional on an enforceable recovery-generation gate outside the database backup/clone rollback domain. If the selected host facility cannot provide that guarantee, a truly external monotonic allocator is required or WP3 remains blocked.
 
 No numeric nonce ceiling or host mechanism is selected yet. The candidate is not certified and does not close the crypto gate. Next action: validate the host facility's actual atomicity/rollback contract and independently review the nonce construction and limits. WP3 remains NOT AUTHORIZED.
+
+
+## 12. NIST nonce-limit reconciliation — 2026-12-07
+
+A focused review identified the NIST SP 800-38D §8.3 outer limit for the proposed 96-bit RBG-based IV construction: no more than 2^32 authenticated-encryption invocations per key, aggregated across all instances using that key. This is not the operational target. The lower stop/rotation threshold and an independent cumulative-block ceiling remain to be selected and justified. The technical specification, nonce options, and runbook now record this constraint.
+
+The usage authority must account for every use of a key across all instances and failed writes with consumed reservations. A secret-injection service alone does not establish aggregate accounting or rollback detection. If global accounting and an external recovery-generation gate cannot be proven, do not share the key across instances and do not resume writes after restore/clone; keep WP3 blocked.
+
+**Next bounded action:** define the host/control-plane capability contract and evaluate candidate facilities against documented atomicity, durability, rollback-domain separation, concurrent-startup, outage, and stale-generation rejection guarantees. Do not select a provider based on product labels alone. No implementation, key operation, or runtime activation is authorized.
