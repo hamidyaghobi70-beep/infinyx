@@ -239,3 +239,14 @@ Operationally:
 - Keep this procedure non-executable until exact transaction, host-facility, restore, and restart tests are approved.
 
 No live recovery, key generation, key rotation, database operation, or implementation is authorized.
+
+
+## 19. AES-GCM aggregate key-use ceiling — revision 0.5
+
+For the proposed 96-bit random-IV construction, NIST SP 800-38D §8.3 limits authenticated-encryption invocations to at most 2^32 per key, aggregated across all instances using that key. This is an outer standards limit, not an operational target. A lower stop/rotation threshold and an independent cumulative-block limit must be defined and enforced before implementation.
+
+Operators must treat key-use accounting as global to the key. Do not reuse one encryption key across independent writable clones or deployments unless one proven rollback-safe authority accounts for every invocation. Failed operations consume any reservation already made. If aggregate usage cannot be established, stop writes and keep the service in HOLD; do not reset counters or assume a restored local ledger is complete.
+
+Reference: NIST SP 800-38D §§8 and 8.3, https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf
+
+This runbook remains non-executable. No key operation or implementation is authorized.
