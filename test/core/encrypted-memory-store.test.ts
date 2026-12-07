@@ -213,6 +213,30 @@ describe("EncryptedMemoryStore", () => {
     } finally { backing.close(); }
   });
 
+  it("rejects reuse of the index key as the encryption key", async () => {
+    const path = createPath();
+    const backing = new SQLiteVersionedMemoryStore(path);
+    const dependencies = createDependencies();
+    const sharedKey = Buffer.from(indexKey);
+    const encrypted = new EncryptedMemoryStore({
+      store: backing,
+      keys: {
+        ...dependencies.keys,
+        getActiveEncryptionKey: async () => ({ keyId: "enc-v1", key: sharedKey }),
+        getEncryptionKey: async () => sharedKey
+      },
+      nonceBudget: dependencies.nonceBudget,
+      expectedIndexKeyId: "idx-v1",
+      recordTypes: dependencies.recordTypes
+    });
+    try {
+      await expect(encrypted.write(address, record(6))).rejects.toMatchObject({
+        code: "MEMORY_ENCRYPTION_CONFIGURATION_INVALID"
+      });
+      expect(dependencies.getReservations()).toBe(0);
+    } finally { backing.close(); }
+  });
+
   it("refuses an index key that differs from the pinned key ID", async () => {
     const path = createPath();
     const backing = new SQLiteVersionedMemoryStore(path);
