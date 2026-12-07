@@ -31,6 +31,8 @@ The F-01 Audit SQLite store is a separate workstream and must remain separate fr
 
 ### WP0 — Exact-head inventory and compatibility confirmation
 
+**Status: COMPLETE (read-only).** Evidence is recorded in [RINOVYX-STAGE4-WP0-READ-ONLY-INVENTORY.md](RINOVYX-STAGE4-WP0-READ-ONLY-INVENTORY.md). The existing SQLite/CAS adapter is already merged into `integration/infinyx-core-runtime-v1`; it must be assessed and hardened rather than recreated. The declared Node.js minimum (`>=22.12.0`) is not proven compatible with `node:sqlite` without a flag across the full range; the CI run used Node `v22.23.5`. This compatibility floor must be resolved before runtime acceptance.
+
 Before any code change:
 1. Identify the exact source branch and commit selected for Stage 4 work.
 2. Read the current MemoryPort contract, GuardedMemoryPort, reference store, Core composition root, package/runtime constraints, and all related tests from that exact commit.
@@ -126,7 +128,7 @@ Stop the work and request a decision if:
 | Gate | Required approval/evidence | Current status |
 |---|---|---|
 | Architecture direction | Founder decision | APPROVED |
-| WP0 exact-head inventory | Read-only evidence | PENDING |
+| WP0 exact-head inventory | Read-only evidence | COMPLETE; Node minimum compatibility remains an explicit finding |
 | WP1 data contract/classification | Reviewed contract and explicit allowlist | PENDING |
 | WP2 persistence/security design | Reviewed technical design | PENDING |
 | WP3 adapter implementation | Separate explicit Founder authorization | NOT AUTHORIZED |
@@ -148,4 +150,4 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-Proceed with WP0 as a read-only repository inventory against the exact current candidate commit. Record the source SHA and evidence, identify any unresolved contract conflicts, and return only decisions that genuinely require Founder input. Do not start WP3 without separate explicit authorization.
+Proceed to WP1 as a documentation-only data-contract and classification proposal. Reuse the merged versioned CAS contract; do not recreate it. Define a conservative initial allowlist and prohibited fields, versioned schema envelope (distinct from per-address CAS revisions), serialization/size rules, retention/deletion semantics, and null/missing behavior. Record any policy choices that require Founder approval. Do not start WP3 without separate explicit authorization.
