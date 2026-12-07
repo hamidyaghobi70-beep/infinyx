@@ -242,7 +242,19 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.id), "retry-load", "keyboard tab order must reach retry control after workspace selector");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
-    assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
+    assert.deepEqual(await page.evaluate(() => [Object.keys(localStorage), sessionStorage.length]), [["rinovyx-language"], 0]);
+    assert.equal(await page.evaluate(() => localStorage.getItem("rinovyx-language")), "fa");
+    await page.locator("#language-select").selectOption("en");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.equal(await page.locator("html").getAttribute("dir"), "ltr");
+    await page.getByText("Dashboard", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("rinovyx-language")), "en");
+    await page.locator("#language-select").selectOption("ar");
+    assert.equal(await page.locator("html").getAttribute("lang"), "ar");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    await page.locator("#language-select").selectOption("fa");
+    assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
 
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
