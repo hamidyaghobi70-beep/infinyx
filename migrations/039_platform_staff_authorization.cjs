@@ -50,7 +50,7 @@ exports.up = (pgm) => {
     CREATE TABLE public.platform_role_permissions (
       role_key varchar(64) NOT NULL REFERENCES public.platform_roles(role_key) ON DELETE RESTRICT,
       permission_key varchar(96) NOT NULL
-        CHECK (permission_key ~ '^platform\\.[a-z.]{3,88}$'),
+        CHECK (permission_key ~ '^platform\.[a-z.]{3,88}$'),
       PRIMARY KEY (role_key, permission_key)
     );
 
