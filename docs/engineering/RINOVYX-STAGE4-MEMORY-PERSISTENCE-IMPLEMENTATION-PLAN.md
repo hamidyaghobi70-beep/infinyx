@@ -215,3 +215,12 @@ The runtime must start LOCKED and become writable only after database identity, 
 **Next action:** compare candidate host facilities against this contract using their actual documented APIs and guarantees. No candidate can be selected from product naming alone. The exact host/platform choice is not yet available in the evidence reviewed, so no provider comparison or selection is claimed.
 
 WP3 remains NOT AUTHORIZED. This documentation update does not authorize implementation, tests, key operations, provider connection, runtime activation, merge, release, or deployment.
+
+
+## 14. Preliminary host control-plane candidate assessment — 2026-12-07
+
+Registered [RINOVYX-STAGE4-HOST-CONTROL-PLANE-CANDIDATE-ASSESSMENT.md](RINOVYX-STAGE4-HOST-CONTROL-PLANE-CANDIDATE-ASSESSMENT.md). The documentation-only shortlist covers DynamoDB single-Region, Cloud Spanner, and Azure Cosmos DB for NoSQL. It records each transaction boundary and explicitly leaves provider selection OPEN. Vendor transaction guarantees alone do not prove rollback-resistant generation state, ambiguous-outcome reconciliation, or global nonce accounting.
+
+Next bounded action: establish the intended hosting provider/region and deployment topology, then assess only the corresponding managed control-plane and key-management services for availability, data residency, pricing, identity, restore behavior, and documented API guarantees. No provider or account is selected or connected.
+
+WP3 remains NOT AUTHORIZED. No cloud resources, keys, code, tests, migrations, runtime wiring, merge, release, or deployment were created or changed.
