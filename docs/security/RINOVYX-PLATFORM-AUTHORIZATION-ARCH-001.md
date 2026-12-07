@@ -80,6 +80,7 @@ The store-facing payment-submission endpoint remains tenant-authorized with `com
 
 Move verification and rejection to platform-only routes:
 - `GET /platform/finance/settlements`
+- `GET /platform/finance/payment-submissions` (pending review queue)
 - `GET /platform/finance/payment-submissions/:paymentSubmissionId`
 - `POST /platform/finance/payment-submissions/:paymentSubmissionId/verify`
 - `POST /platform/finance/payment-submissions/:paymentSubmissionId/reject`
@@ -154,7 +155,7 @@ Implemented in the branch:
 - A dedicated `NOLOGIN BYPASSRLS` database role owns only narrowly scoped SECURITY DEFINER finance functions. The application role receives EXECUTE on those functions, not membership in the privileged role or direct cross-tenant finance-table access.
 - Migration 039 defines `infinyx_app` as a `NOLOGIN NOBYPASSRLS` group role with EXECUTE-only grants for platform functions. A separately managed application login role must be granted membership in `infinyx_app` during controlled database provisioning; this PR creates neither a login role nor a membership.
 - The database functions re-check active staff, active user account, explicit platform permission, payment submitter separation, settlement state, amount and currency; they update payment, statement, ledger, and global platform audit in the same database transaction.
-- `src/api/platform-finance-router.ts` exposes platform-only settlement/payment reads and verify/reject actions behind the existing authenticated API and CSRF boundary.
+- `src/api/platform-finance-router.ts` exposes platform-only settlement/payment reads and verify/reject actions behind the existing authenticated API and CSRF boundary. The finance API includes a pending-submission queue so authorized staff can discover records awaiting reconciliation.
 - The legacy tenant verify/reject routes are disabled and return a non-disclosing 404.
 - Tests provision an isolated platform finance verifier and exercise verification through the platform route; they also verify that a store owner without platform staff authority is denied and that the payment remains submitted.
 - The isolated integration application role receives EXECUTE on platform functions only; it is explicitly tested as unable to SELECT the platform staff directory.
