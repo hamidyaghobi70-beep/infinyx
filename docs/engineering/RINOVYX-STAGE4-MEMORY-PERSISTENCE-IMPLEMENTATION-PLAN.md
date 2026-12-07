@@ -273,3 +273,16 @@ The plan defines nine discussion scenarios: stale restored backup, witness outag
 The plan is **NOT EXECUTED**. A real role-based exercise is blocked on naming the Independent Recovery Custodian, selecting the intended hosting topology, obtaining provider-specific contracts, defining numeric nonce/block ceilings, and documenting role identities/delegation. A paper walkthrough before those prerequisites is procedure review only, not validation of operational controls.
 
 **Next bounded action:** resolve the governance/topology entry criteria: Founder to identify the independent recovery custodian and intended hosting topology. After those inputs exist, perform a documentation-only provider-specific permission and contract feasibility review. No live exercise, restore, key operation, provider connection/configuration, code, tests, migration, runtime wiring, merge, release, or deployment is authorized. WP3 remains NOT AUTHORIZED.
+
+
+## 20. Zero-cost hosting and recovery-control candidate decision — 2026-12-07
+
+Registered [RINOVYX-STAGE4-ZERO-COST-HOSTING-RECOVERY-DECISION.md](RINOVYX-STAGE4-ZERO-COST-HOSTING-RECOVERY-DECISION.md), document ID `RINOVYX-DECISION-STAGE4-FREE-HOST-001`.
+
+Following the Founder delegation to select on a zero-cost basis, the preferred **conditional evaluation topology** is Cloudflare Workers Free + SQLite-backed Durable Objects for a separate recovery-control ledger, GitHub Free public-repository ruleset/protected-branch witness for recovery-generation commitments, and the existing local file-backed SQLite Memory store retained as a separate layer on the eventual managed host. Durable Objects are not treated as a drop-in replacement for Node.js `node:sqlite`. Key custody remains a separate unresolved host-managed requirement.
+
+Current official plan evidence records Workers Free limits of 100,000 requests/day and 10 ms CPU/request, and SQLite Durable Objects Free limits of 5 GB storage, 5 million SQL rows read/day, and 100,000 rows written/day. GitHub rulesets/protected branches are available for public repositories on Free, but repository administrators retain ruleset administration authority; GitHub is not treated as immutable. Any quota, outage, or ambiguous control-plane outcome must leave the service LOCKED. Official references are listed in the decision document and must be rechecked before implementation.
+
+This is a candidate topology decision only. Cloudflare remains unconnected and no project/namespace/resource or GitHub ruleset has been created. The Independent Recovery Custodian remains **PENDING**; no person can be appointed without Founder identification/confirmation. Provider-specific permission, restore/rollback, witness freshness, key custody, and aggregate nonce accounting remain open gates. WP3, code, tests, migration, runtime wiring, merge, release, and deployment remain NOT AUTHORIZED / HOLD.
+
+**Next bounded action:** documentation-only provider-contract and permission feasibility review. Separately, the Founder must appoint the IRC before a real role-based tabletop exercise or operational recovery workflow can be validated.
