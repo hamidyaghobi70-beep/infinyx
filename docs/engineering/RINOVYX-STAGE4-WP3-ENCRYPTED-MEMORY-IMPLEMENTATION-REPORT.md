@@ -60,9 +60,10 @@ test/core/encrypted-memory-store.test.ts covers:
 
 ## 5. CI evidence
 
-Initial implementation head e9d59aac484e6b4caca948c146500e23273656dd completed repository CI run 47874705407 with all four jobs successful: Ubuntu, macOS, Windows, and Dependency Security Audit.
+Initial encrypted-adapter head e9d59aac484e6b4caca948c146500e23273656dd passed Ubuntu, macOS, Windows, and Dependency Security Audit. The exact Node.js 22.13.0 minimum-runtime job passed on later configuration heads.
 
-The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; Linux and dependency audit passed, with Windows/macOS and exact-floor checks tracked. Subsequent nonce-budget block accounting, address-binding, nonce-outage, and key-separation tests advanced the live PR head to bf9aef171ef695eee4c20f3d3028d0a65978af5f. The exact head bf9aef171ef695eee4c20f3d3028d0a65978af5f passed CI run 47875936085 across all five jobs: Ubuntu, macOS, Windows, exact Node.js 22.13.0 minimum runtime, and Dependency Security Audit. Subsequent SQLite schema-versioning changes advanced the head to 6900b4afaef53c567926d458fa714df781fba991. Bounded expiry-sweep implementation and tests advanced the current PR head to 380c1a0f49697f01e9ba198f4163b28f3116bd12; its full CI rerun is pending.
+The current implementation head is 530c52f0bc88fbfcd3ab4a42aa0d03358fc64350. CI run 47877242459 has passed Ubuntu, Windows, exact Node.js 22.13.0 minimum runtime, and Dependency Security Audit. macOS verification remains queued. The latest implementation is therefore partially verified, not fully cross-platform verified.
+
 
 ## 6. Not complete / not approved for runtime
 
