@@ -633,11 +633,14 @@ exports.up = (pgm) => {
       VALUES
         (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
          actor_id, NULL,
-         CASE WHEN TG_TABLE_NAME = 'platform_staff_accounts' THEN 'platform.staff_account'
-              WHEN TG_OP = 'INSERT' THEN 'platform.staff_role_assigned'
-              ELSE 'platform.staff_role_revoked' END,
+         CASE action_name
+           WHEN 'staff_account_created' THEN 'platform.staff_account_created'
+           WHEN 'staff_account_status_changed' THEN 'platform.staff_account_status_changed'
+           WHEN 'staff_role_assigned' THEN 'platform.staff_role_assigned'
+           ELSE 'platform.staff_role_revoked'
+         END,
          target_user_id::text || COALESCE(':' || target_role, ''),
-         action_name,
+         NULL,
          clock_timestamp());
       RETURN NEW;
     END;
