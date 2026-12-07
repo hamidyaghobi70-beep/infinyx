@@ -115,7 +115,7 @@ exports.up = (pgm) => {
     $platform_executor_role$;
 
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
-    GRANT SELECT (id), UPDATE (session_security_generation)
+    GRANT SELECT (id, session_security_generation), UPDATE (session_security_generation)
       ON public.users TO infinyx_platform_finance_executor;
     GRANT SELECT (user_id, revoked_at, refresh_attempt_id),
       UPDATE (revoked_at, refresh_attempt_id)
