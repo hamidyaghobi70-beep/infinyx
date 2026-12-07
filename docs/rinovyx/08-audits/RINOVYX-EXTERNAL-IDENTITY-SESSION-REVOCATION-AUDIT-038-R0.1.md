@@ -1,105 +1,119 @@
-# RINOVYX External Identity Session Revocation — Independent Technical Audit R0.1
+# RINOVYX External Identity Session Revocation — Independent Technical Audit R0.2
 
 - **ID:** RINOVYX-SEC-AUDIT-038-001
-- **Revision:** R0.1
-- **Date:** 2026-12-06
+- **Revision:** R0.2
+- **Date:** 2026-12-07
 - **Audit status:** PASS WITH OPERATIONAL PRECONDITIONS
-- **Review type:** Independent read-only review of implementation and CI evidence
+- **Review type:** Independent read-only review of the exact PR head, implementation, tests, and CI evidence
 - **Reviewed branch:** `fix/external-identity-session-revocation-038`
-- **Reviewed commit:** `6c317d6a4ff815a030718caac1d457bf6e6826b8`
+- **Reviewed commit:** `872ab0e2e7b30b3741d79ca5d0f61b226e694aba`
+- **Base branch:** `security/revocation-038-review-base`
 - **Base commit:** `a822257c4fd3bc3f119e199c0e299d393fc8fa1c`
-- **CI run:** [47692644386](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47692644386)
-- **Related PR:** [#143](https://github.com/hamidyaghobi70-beep/infinyx/pull/143) — Open / Draft / Unmerged; this remediation commit is not part of PR #143.
+- **Related PR:** [#156](https://github.com/hamidyaghobi70-beep/infinyx/pull/156) — Open / Draft / Unmerged
+- **Latest Push CI:** [47720762995](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47720762995) — success
+- **Latest PR CI:** [47720768027](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/47720768027) — success
 
 ## 1. Executive result
 
-The reviewed implementation establishes a coherent database-enforced session security boundary for external identity lifecycle transitions. The exact reviewed commit completed its CI run successfully. Code inspection found no blocking defect within the stated remediation scope.
+The reviewed head establishes a database-enforced session security boundary for external identity lifecycle transitions. The exact reviewed head completed both Push CI and Pull Request CI successfully, with all 9 jobs successful in each run. The reviewed implementation and its regression tests show no blocking defect within the stated remediation scope.
 
-The result is conditional on the operational requirements in this report. This audit does not approve PR #143, authorize a merge, execute Migration 038, provision infrastructure, enable authenticated staging traffic, or approve release.
+The Founder explicitly approved the user-wide invalidation behavior on 2026-12-07: a status transition on any external identity invalidates every active local web session belonging to that user, including sessions created through the user's other external identities. This is an accepted security design decision, not an unresolved approval item.
+
+The outcome remains conditional on the operational requirements below. This report does not approve PR #156 for merge, authorize a merge, execute Migration 038 on a persistent database, provision infrastructure, enable authenticated staging traffic, or approve release.
 
 ## 2. Scope and evidence
 
-Reviewed:
+Reviewed at the exact head:
 - `migrations/038_external_identity_session_revocation_boundary.cjs`
 - `src/web/session-store.ts`
+- `src/web/oidc-bff.ts`
 - `test/security/external-identity-session-revocation.integration.test.ts`
 - `test/security/session-store.test.ts`
 - `test/security/postgres-foundation-migrations.test.ts`
 - `.github/workflows/ci.yml`
 - `docs/operations/RINOVYX-STAGING-RUNTIME-001.md`
-- Migration 008 lifecycle constraints and Migration 015 revocation-function privilege pattern.
+- Migration 008 lifecycle constraints and trigger behavior.
 
-CI evidence for the exact final commit:
-- Full workflow completed successfully: 9/9 jobs.
-- PostgreSQL security/RLS integration and Keycloak OIDC + PostgreSQL BFF interoperability jobs passed.
-- Type check, build, migration-source validation, security-focused tests, runtime smoke tests, process lifecycle tests and dependency security audit passed.
-- Node 22/24 verification matrix passed.
+Repository evidence at review:
+- PR #156 head is exactly `872ab0e2e7b30b3741d79ca5d0f61b226e694aba`.
+- PR is Open, Draft, and not merged; no formal human review approval was present.
+- PR diff contains 9 changed files.
+- Push CI run 47720762995 completed successfully.
+- PR CI run 47720768027 completed successfully.
+- PostgreSQL RLS integration, migration-time runtime-grant verification, Keycloak/OIDC/PostgreSQL BFF interoperability, dependency security audit, type-check, build, migration-source validation, security-focused tests, runtime smoke tests, process lifecycle tests, and Node 22/24 matrix jobs passed.
 
 ## 3. Technical findings
 
-### 3.1 Session invalidation and generation boundary — PASS
+### 3.1 User-wide session invalidation — PASS; FOUNDER APPROVED
 
-Migration 038 adds a user-wide `session_security_generation`, and stores both the external identity lifecycle version and the user generation on each web session. Existing sessions are revoked during migration and assigned generation zero, which cannot match the live generation. A lifecycle status transition increments the user generation and revokes all local sessions for that user in the same database transaction.
+Migration 038 adds a monotonic user-level `session_security_generation` and stores both the matching external identity lifecycle version and the user generation on each web session. A lifecycle status transition increments the user's generation and revokes every local web session for that user in the same database transaction.
 
-This means reactivation does not revive previously issued sessions. A privileged repair that clears `revoked_at` alone does not make a stale-generation session valid again.
+This intentionally includes sessions associated with other external identities belonging to the same user. Reactivation never restores old sessions. Even if a privileged repair clears `revoked_at`, the stale generation and lifecycle version prevent an old session from becoming valid again.
+
+Founder decision recorded 2026-12-07: this global per-user invalidation behavior is approved as the RINOVYX security architecture. The approval is limited to the design decision and does not grant merge, deploy, migration, provisioning, or release authority.
 
 ### 3.2 Transaction and lock ordering — PASS
 
-Session creation acquires the active lifecycle row lock before the user security-row lock. The lifecycle transition trigger uses the same lifecycle-to-user order before changing the user generation. The transition and session creation therefore serialize at the shared lifecycle/user boundary rather than relying only on application-level checks.
+Session creation locks the active lifecycle row before locking the user security row. The lifecycle transition trigger follows the same lifecycle-row-to-user-row order before incrementing the generation. The shared locking boundary serializes session creation against a concurrent lifecycle transition.
 
-The integration suite exercises a concurrent login blocked behind an uncommitted lifecycle suspension and verifies that session creation fails after the suspension commits.
+The PostgreSQL integration suite exercises a login blocked behind an uncommitted lifecycle suspension and verifies that session creation fails after the suspension commits. Additional coverage exercises touch and refresh races, including an in-flight provider refresh whose returned credentials must not persist after the lifecycle transition.
 
-### 3.3 Read and token-refresh enforcement — PASS
+### 3.3 OIDC callback and session creation — PASS
 
-Session lookup and refresh reservation/persistence require:
-- an unrevoked session;
-- a matching user security generation;
-- an active account;
-- an active matching external identity and matching lifecycle version;
-- no pending account or identity revocation outbox record.
+The OIDC callback validates the identity and account state before attempting session creation. That preliminary lookup is not treated as the security boundary: `PostgresWebSessionStore.create` independently calls `lock_active_external_identity_lifecycle` within its transaction, validates account and pending-revocation state, and inserts the session with the captured lifecycle version and user generation. A lifecycle change between the callback's preliminary lookup and session creation is therefore rejected at the transactional boundary.
 
-A refresh that is in flight while the identity is suspended cannot persist the newly returned token bundle after revocation. The test suite verifies that the session is revoked, the refresh reservation is cleared, and the in-flight refresh resolves without persisting the rotated credentials.
+### 3.4 Session read, touch, and token refresh — PASS
 
-### 3.4 Database function privileges — PASS WITH DEPLOYMENT CONDITION
+Session lookup, touch, refresh reservation, and final refresh persistence require the session to remain unrevoked, the user generation to match, the account and matching external identity to remain active, the identity lifecycle version to match, and no pending account or identity revocation outbox entry to exist.
 
-Migration 038 revokes PUBLIC execution on its security functions and conditionally grants the required functions to `infinyx_app` when that role already exists. The staging Runbook correctly lists all three application-callable functions:
+A refresh already in flight cannot persist rotated credentials after the corresponding identity lifecycle transition invalidates the user's sessions. The integration tests verify revocation, reservation clearing, and non-persistence of the late provider response.
+
+### 3.5 SECURITY DEFINER functions and runtime grants — PASS WITH STAGING VERIFICATION REQUIRED
+
+Migration 038 revokes PUBLIC execution on the security functions. The intended application role `infinyx_app` receives EXECUTE only on:
 - `public.lock_active_external_identity_lifecycle(uuid, text, text)`
-- `public.lock_user_session_security(uuid, uuid)`
 - `public.user_session_security_generation_matches(uuid, integer)`
 
-If `infinyx_app` is created after Migration 038, the operator must grant EXECUTE on all three functions before authenticated API traffic is enabled. The runtime role must not be a superuser, table owner, or RLS-bypass role. Its complete table and sequence privileges still require a separate least-privilege acceptance check.
+The internal helper `public.lock_user_session_security(uuid, uuid)` is deliberately not granted to the runtime role. It is called from the controlled SECURITY DEFINER boundary and migration-owned trigger path. CI verifies that the runtime role can execute the two intended functions and cannot execute the internal helper.
 
-### 3.5 Migration safety — PASS WITH OPERATIONAL CONDITION
+**Correction to R0.1:** the earlier audit text incorrectly listed `lock_user_session_security` as a third application-callable function and required a grant for it. That statement is superseded by this R0.2 finding. The current migration, CI grant assertions, and staging runbook correctly specify only the two runtime grants above.
 
-Migration 038 is deliberately forward-only. Its down migration raises an exception because rolling back the security boundary could invalidate revocation guarantees. Applying it revokes all existing web sessions, requiring users to authenticate again.
+CI verifies grants on the `infinyx_app` role object in a disposable database. It does not prove that a future real Staging connection role is a member of `infinyx_app`, nor does it prove the actual deployed role's complete privilege set. Those checks remain an operational gate before authenticated traffic.
 
-No production or staging database migration was executed as part of this audit. Before a real staging migration, the operator must independently verify database identity, backup/restore readiness, migration-role separation, and the exact runtime-role grants. The migration requires a separate explicit Founder authorization.
+### 3.6 Failed transaction rollback and pool hygiene — PASS
 
-### 3.6 Test coverage — PASS
+The final code also addresses a session-creation failure path: if transaction rollback itself fails, the checked-out PostgreSQL client is released with the rollback error so the pool discards the connection instead of reusing a client with uncertain transaction state.
 
-The added PostgreSQL integration coverage includes suspension/revocation, reactivation, multiple identities belonging to one user, stale-generation rejection even if a revoked flag is cleared, concurrent login versus lifecycle transition, and an in-flight provider refresh. Static migration registration and forward-only behavior are also covered.
+A regression test asserts that failed rollback causes the pooled client to be released with the error. The exact latest head containing this change passed both CI workflows.
 
-CI success is evidence for the tested CI configuration; it does not replace a staging migration rehearsal, runtime-role privilege inspection, backup/restore validation, or a full tenant-isolation audit.
+### 3.7 Migration safety — PASS WITH OPERATIONAL CONDITION
+
+Migration 038 is forward-only; its down migration raises an exception rather than removing the security boundary. Applying the migration revokes all pre-existing web sessions and requires users to authenticate again.
+
+No persistent Staging or Production database migration was executed by this work. Before a separately authorized Staging migration, the operator must verify database identity, backup/restore readiness, migration-role/application-role separation, and the actual runtime-role grants.
 
 ## 4. Residual conditions before Staging
 
-The following remain mandatory and are not certified by this change:
-1. Apply Migration 038 only after separate authorization, against a verified dedicated staging database with a tested backup/restore path.
-2. Verify the actual non-owner, non-superuser runtime role and its complete least-privilege grants, including EXECUTE on all three functions above.
-3. Verify the migration role and application role are separate; if the application role is created after migration, apply the three explicit function grants before enabling authenticated traffic.
-4. Confirm the expected global session invalidation and communicate the required re-authentication.
-5. Complete the broader staging acceptance checklist: OIDC configuration, TLS identity, secrets, persistent volume, one replica, monitoring, backup/restore, and incident response.
+The following remain mandatory and are not certified by this code review:
 
-## 5. Governance boundary
+1. Obtain separate Founder authorization before applying Migration 038 to any persistent database.
+2. Verify the target is the dedicated Staging database and test its backup/restore path before migration.
+3. Verify the actual connection role is non-superuser, non-owner, and does not bypass RLS; verify its membership and effective privileges, including EXECUTE on the two intended runtime functions only.
+4. Keep the migration role separate from the application runtime role. If `infinyx_app` is created after Migration 038, apply the two required function grants before authenticated traffic is enabled.
+5. Communicate the one-time re-authentication requirement caused by revocation of all pre-existing sessions.
+6. Complete the broader Staging acceptance checklist: OIDC configuration, verified PostgreSQL TLS identity, independent secrets, persistent volume, one replica, monitoring, backup/restore, and incident response.
 
-- This report is an independent technical audit of the remediation branch only.
-- It is not a review or approval of all 165 files in PR #143.
-- The remediation branch is separate from PR #143 and has not been merged into it.
-- PR #143 remains Open / Draft / Unmerged at the recorded review point.
-- No merge, release, deployment, infrastructure provisioning, real migration, provider/agent activation, production traffic, customer data, or real financial operation is authorized by this report.
+## 5. Repository and governance observations
+
+- PR #156 remains Open / Draft / Unmerged. No formal human review approval was present at the time of this audit.
+- The PR description is stale: it references an older head SHA and an outdated commit count. It also contains an inconsistent statement about the number of changed files. This is a review-metadata hygiene item and should be corrected before a formal reviewer relies on the PR description.
+- A Cloudflare bot comment reports a failed build and “Not deployed.” The Founder confirmed that no Cloudflare project was intended and that a project had been registered by mistake. This is not treated as an application-code defect or valid deployment gate. No Cloudflare project has been created, modified, removed, or deployed as part of this audit.
+- The dedicated review base keeps this remediation isolated. No change has been merged into PR #143, the release branch, or main.
 
 ## 6. Final decision
 
 **Technical audit outcome: PASS WITH OPERATIONAL PRECONDITIONS.**
 
-The implementation and exact-head CI evidence are acceptable for proceeding to a separately reviewed pull-request integration step. Before staging activation, the database-role, migration, backup/restore, and broader staging acceptance conditions above must be independently verified. Founder approval remains required for merge and for each separately controlled operational action.
+The exact PR #156 head and its CI evidence are acceptable for a separate formal review and Founder integration decision. The global per-user session invalidation behavior is explicitly approved by the Founder. The stale PR description should be corrected before formal review. The actual Staging runtime-role membership, database identity, backup/restore, and migration preconditions remain unverified and must be completed before any authenticated Staging activation.
+
+This audit does not approve or execute merge, migration, provisioning, deployment, release, provider/agent activation, production traffic, customer-data onboarding, or financial operations.
