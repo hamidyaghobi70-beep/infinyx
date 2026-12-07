@@ -301,11 +301,11 @@ No provider connection, account, cloud resource, Worker, Durable Object, ruleset
 
 Registered [RINOVYX-STAGE4-INDEPENDENT-RECOVERY-CUSTODIAN-NOMINATION.md](RINOVYX-STAGE4-INDEPENDENT-RECOVERY-CUSTODIAN-NOMINATION.md), document ID `RINOVYX-GOV-STAGE4-IRC-NOM-001`.
 
-Founder nominated the Founder's brother as the intended Independent Recovery Custodian. This is recorded as a nomination only: the nominee's explicit acceptance, identity/account mapping, separate GitHub ownership and recovery channel, permission scope, and demonstrable separation from runtime/key administration remain pending. No identity details were inferred or stored. A family relationship or separate username alone does not establish technical independence.
+Founder nominated the Founder's brother as the intended Independent Recovery Custodian. The Founder subsequently confirmed the nominee's acceptance and reported that the nominee has a separate GitHub account under his own control. These are Founder-reported facts; identity/account mapping, independent recovery-channel control, permission scope, and demonstrable separation from runtime/key administration remain pending. No identity details were inferred or stored. A family relationship or separate username alone does not establish technical independence.
 
 No account, repository, organization, permission, ruleset, provider connection, secret, key, or infrastructure was created or changed. WP3 remains NOT AUTHORIZED; provider configuration, code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
 
-**Next gate:** obtain the nominee's explicit acceptance and confirm independent control of a separate GitHub account and recovery channel; then document exact permission boundaries. Do not request or store credentials in the repository.
+**Next gate:** obtain the nominee's public GitHub username through a non-secret channel, verify account mapping and recovery independence, then document exact permission boundaries. Do not request or store credentials in the repository.
 
 ## 23. Nominee acceptance — Independent Recovery Custodian — 2026-12-07
 
@@ -324,3 +324,33 @@ The Founder reports that the nominated Independent Recovery Custodian has a sepa
 Pending: obtain the nominee's GitHub username through an appropriate non-secret channel; verify the account is distinct from the Founder's connected accounts; confirm the nominee independently controls its recovery channel; then define the least-privilege permission scope and separation from runtime/key administration. Do not request or store passwords, personal access tokens, MFA codes, recovery codes, or private keys.
 
 No account connection, invitation, repository permission, organization, ruleset, provider resource, secret, key, or infrastructure was created or changed. WP3 implementation remains NOT AUTHORIZED; all execution remains HOLD.
+
+## 25. Documentation-only permission model for the Independent Recovery Custodian — 2026-12-07
+
+This section defines the proposed least-privilege model while the nominee's public GitHub username is awaited. It does not grant access or appoint the nominee operationally.
+
+### Required separation
+- **Independent Recovery Custodian (IRC):** independently reviews recovery-generation changes, witness state, restore/rollback requests, and recovery evidence; participates in two-person approval before writes resume after uncertain recovery state.
+- **Runtime Operator/service identity:** operates the application and local SQLite Memory store; must not administer the external witness, change witness protections, or control the IRC's account/recovery channel.
+- **Key Custodian:** controls encryption/index-key custody and rotation under a separate documented process; must not be able to unilaterally alter the witness history or authorize recovery alone.
+- **Founder:** approves governance and material recovery decisions; approval alone does not substitute for independent execution and evidence.
+
+### Proposed permission boundaries
+1. Do not add the IRC to the existing RINOVYX application repository or grant organization-wide access merely because the nominee has a separate GitHub account.
+2. Prefer a separately owned witness administrative domain, with the IRC controlling its own account and recovery channel. The exact GitHub organization/repository structure and Free-plan enforcement limits require a separate feasibility check before selection.
+3. Runtime credentials must have no administrative capability over witness protections, repository ownership, branch rules, or the IRC account.
+4. The IRC must not receive production runtime credentials, application secrets, encryption keys, or routine write access to the application runtime.
+5. Any witness change, recovery-generation reset, restore authorization, or exception requires recorded two-person approval and an immutable/out-of-band evidence trail where technically available. A GitHub commit alone is not proof of immutability against account administrators.
+6. Use read-only access for audit observers. Grant no permission until the identity and provider permission model have been verified and separately authorized by the Founder.
+7. Define offboarding, account-recovery failure, nominee unavailability, and emergency delegation before activation.
+
+### Current gate status
+- Nominee acceptance: **REPORTED CONFIRMED BY FOUNDER**.
+- Separate GitHub account: **REPORTED BY FOUNDER; NOT TECHNICALLY VERIFIED**.
+- Public GitHub username: **AWAITED**.
+- Independent recovery-channel control: **PENDING VERIFICATION**.
+- Permission mapping/provider feasibility: **DOCUMENTATION ONLY; PENDING**.
+- Operational appointment and access grants: **NOT ACTIVE / NOT GRANTED**.
+- WP3 implementation, provider connection, resource creation, keys, code, tests, migration, runtime wiring, restore, merge, release, and deployment: **NOT AUTHORIZED / HOLD**.
+
+No passwords, tokens, MFA/recovery codes, private keys, or other secrets may be sent in chat or stored in repository documents.
