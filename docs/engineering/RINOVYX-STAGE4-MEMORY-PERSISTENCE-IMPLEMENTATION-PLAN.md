@@ -251,3 +251,14 @@ Cloudflare mobile app installation is not evidence that a Workers account, proje
 ## 17. Founder approval — independent recovery custodian requirement — 2026-12-07
 
 Founder approved the requirement for an independent recovery custodian in principle. This is a governance approval, not an appointment: the person's identity and exact access/recovery scope remain pending. The GitHub witness is not an active anti-rollback control until separation of duties and protections are established and verified. No ruleset, branch protection, provider connection, or resource was configured. WP3 remains NOT AUTHORIZED.
+
+
+## 18. Access-control and separation-of-duties design — 2026-12-07
+
+Registered [RINOVYX-STAGE4-ACCESS-CONTROL-SEPARATION-OF-DUTIES.md](RINOVYX-STAGE4-ACCESS-CONTROL-SEPARATION-OF-DUTIES.md), document ID `RINOVYX-DESIGN-STAGE4-SOD-001`.
+
+The matrix defines Founder/System Owner, Independent Recovery Custodian, Runtime Operator/Service Identity, GitHub Witness Maintainer, Key Custodian, and read-only Audit Observer roles. It prohibits the Runtime Operator from controlling witness protections or key material, requires witness administration to be independent of runtime administration, and requires two distinct human approvals for restore/clone/rollback, recovery-generation changes, witness bypass, key rotation/revocation, and re-enabling writes after uncertain recovery state.
+
+The previously approved independent-custodian requirement remains an approval in principle only. No person is appointed; identity, role mapping, provider-specific permission feasibility, and emergency delegation remain pending. The matrix is a proposal, not an enforced access-control configuration. Different usernames do not establish independence if the same person controls both underlying accounts.
+
+**Next bounded action:** once the independent custodian and intended hosting topology are identified, perform a documentation-only feasibility check against actual GitHub and host permission models. Do not configure permissions, rulesets, provider connections, resources, or credentials. WP3 remains NOT AUTHORIZED; code, tests, migrations, runtime wiring, merge, release, and deployment remain HOLD.
