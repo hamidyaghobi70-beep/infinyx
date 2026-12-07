@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { MfaAssurance } from "../security/mfa-assurance.js";
 
 const SESSION_ID_BYTES = 32;
 const ENCRYPTION_KEY_BYTES = 32;
@@ -18,6 +19,7 @@ export interface SessionTokenBundle {
   readonly refreshToken?: string;
   readonly accessTokenExpiresAt: number;
   readonly csrfToken?: string;
+  readonly mfaAssurance?: MfaAssurance;
 }
 
 export function createOpaqueSessionId(): string {
@@ -107,11 +109,26 @@ export function decryptSessionTokenBundle(
       accessToken: parsed.accessToken,
       ...(parsed.refreshToken === undefined ? {} : { refreshToken: parsed.refreshToken }),
       accessTokenExpiresAt: parsed.accessTokenExpiresAt,
-      ...(parsed.csrfToken === undefined ? {} : { csrfToken: parsed.csrfToken })
+      ...(parsed.csrfToken === undefined ? {} : { csrfToken: parsed.csrfToken }),
+      ...(parsed.mfaAssurance === undefined ? {} : { mfaAssurance: Object.freeze({
+        authTime: parsed.mfaAssurance.authTime,
+        acr: parsed.mfaAssurance.acr,
+        amr: Object.freeze([...parsed.mfaAssurance.amr])
+      }) })
     });
   } catch {
     throw new SessionCryptoError();
   }
+}
+
+function isValidMfaAssurance(value: unknown): value is MfaAssurance {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return Number.isSafeInteger(item.authTime) && (item.authTime as number) > 0 &&
+    typeof item.acr === "string" && item.acr.length > 0 && item.acr.length <= 256 &&
+    !/[\u0000-\u001f\u007f-\u009f]/u.test(item.acr) &&
+    Array.isArray(item.amr) && item.amr.length > 0 && item.amr.length <= 16 &&
+    item.amr.every(method => typeof method === "string" && /^[A-Za-z0-9._:-]{1,64}$/u.test(method));
 }
 
 function isValidTokenBundle(value: unknown): value is SessionTokenBundle {
@@ -124,12 +141,18 @@ function isValidTokenBundle(value: unknown): value is SessionTokenBundle {
     typeof item.accessTokenExpiresAt === "number" &&
     Number.isSafeInteger(item.accessTokenExpiresAt) && item.accessTokenExpiresAt > 0 &&
     (item.csrfToken === undefined ||
-      (typeof item.csrfToken === "string" && /^[A-Za-z0-9_-]{43}$/u.test(item.csrfToken)));
+      (typeof item.csrfToken === "string" && /^[A-Za-z0-9_-]{43}$/u.test(item.csrfToken))) &&
+    (item.mfaAssurance === undefined || isValidMfaAssurance(item.mfaAssurance));
 }
 
 export interface OidcLoginPayload {
   readonly codeVerifier: string;
   readonly nonce: string;
+  readonly stepUp?: boolean;
+  readonly stepUpSessionId?: string;
+  readonly stepUpUserId?: string;
+  readonly stepUpIssuer?: string;
+  readonly stepUpSubject?: string;
 }
 
 export function encryptOidcLoginPayload(payload: OidcLoginPayload, key: Buffer): Buffer {
@@ -165,7 +188,15 @@ export function decryptOidcLoginPayload(encrypted: Buffer, key: Buffer): OidcLog
     const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     const parsed: unknown = JSON.parse(plaintext.toString("utf8"));
     if (!isValidOidcLoginPayload(parsed)) throw new SessionCryptoError();
-    return Object.freeze({ codeVerifier: parsed.codeVerifier, nonce: parsed.nonce });
+    return Object.freeze({
+      codeVerifier: parsed.codeVerifier,
+      nonce: parsed.nonce,
+      ...(parsed.stepUp === undefined ? {} : { stepUp: parsed.stepUp }),
+      ...(parsed.stepUpSessionId === undefined ? {} : { stepUpSessionId: parsed.stepUpSessionId }),
+      ...(parsed.stepUpUserId === undefined ? {} : { stepUpUserId: parsed.stepUpUserId }),
+      ...(parsed.stepUpIssuer === undefined ? {} : { stepUpIssuer: parsed.stepUpIssuer }),
+      ...(parsed.stepUpSubject === undefined ? {} : { stepUpSubject: parsed.stepUpSubject })
+    });
   } catch {
     throw new SessionCryptoError();
   }
@@ -177,7 +208,17 @@ function isValidOidcLoginPayload(value: unknown): value is OidcLoginPayload {
   return typeof item.codeVerifier === "string" &&
     /^[A-Za-z0-9._~-]{43,128}$/u.test(item.codeVerifier) &&
     typeof item.nonce === "string" &&
-    /^[A-Za-z0-9_-]{43}$/u.test(item.nonce);
+    /^[A-Za-z0-9_-]{43}$/u.test(item.nonce) &&
+    (item.stepUp === undefined || typeof item.stepUp === "boolean") &&
+    (item.stepUp === true
+      ? typeof item.stepUpSessionId === "string" && /^[A-Za-z0-9_-]{43}$/u.test(item.stepUpSessionId) &&
+        typeof item.stepUpUserId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(item.stepUpUserId) &&
+        typeof item.stepUpIssuer === "string" && item.stepUpIssuer.length > 0 && item.stepUpIssuer.length <= 2048 &&
+        typeof item.stepUpSubject === "string" && item.stepUpSubject.length > 0 && item.stepUpSubject.length <= 512 &&
+        !/[\u0000-\u001f\u007f-\u009f]/u.test(item.stepUpIssuer) &&
+        !/[\u0000-\u001f\u007f-\u009f]/u.test(item.stepUpSubject)
+      : item.stepUpSessionId === undefined && item.stepUpUserId === undefined &&
+        item.stepUpIssuer === undefined && item.stepUpSubject === undefined);
 }
 
 

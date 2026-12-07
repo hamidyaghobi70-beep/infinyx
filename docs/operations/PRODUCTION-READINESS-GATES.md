@@ -6,32 +6,55 @@ This document is an evidence-based release gate, not a declaration that producti
 
 ## Current deployment boundary
 
-The current Core/API process serves the dashboard and liveness endpoint. It does not mount the OIDC BFF, establish an authenticated principal for API requests, or enforce tenant authorization on business routes. The OIDC BFF has both a private unlistened-server factory and an Express-compatible same-process middleware factory. The middleware is not mounted by the current Core/API entry point: provider/database/key configuration and coordinated startup/shutdown ownership are not yet available. No production identity provider, database, secret store, DNS, TLS ingress, deployment target, backup service, or monitoring account is configured here.
+The default Core/API runtime remains unchanged and does not activate the authenticated API.
 
-Until authenticated route integration is complete and independently reviewed:
+A private opt-in runtime path is implemented through
+`RINOVYX_AUTHENTICATED_API_ENABLED=true`. It composes the OIDC BFF,
+PostgreSQL-backed sessions, CSRF protection, shared PostgreSQL rate
+limiting and the authenticated tenant router into the existing Express
+application.
 
-- The Core/API process must bind only to loopback in `NODE_ENV=production`.
-- Do not expose it directly or through a public reverse proxy.
-- Do not run real customer data or sensitive workloads.
+This path is restricted to loopback private development/test execution.
+It is rejected in production mode and remains disabled by default.
+The runtime uses one HTTP listener, verifies database connectivity before
+accepting traffic, registers the PostgreSQL pool for Core lifecycle
+cleanup, and does not apply migrations automatically.
+
+The implementation has been verified with disposable PostgreSQL and
+Keycloak CI infrastructure. This is repository-level private integration
+evidence only; it does not establish a separately provisioned Private
+Staging environment or production deployment.
+
+No production identity provider, production database, external secret
+manager, staging account/project, DNS, TLS ingress, deployment target,
+backup service, or monitoring account is provisioned.
+
+Until the separate staging and release gates below are satisfied:
+
+- Keep the authenticated runtime opt-in disabled by default.
+- Do not expose the process through a public reverse proxy or public ingress.
+- Do not use real customer data or sensitive workloads.
 - Do not treat `/health` as readiness, authentication, or security evidence.
-- Do not activate the BFF with placeholder credentials or unreviewed provider configuration.
+- Do not use CI Keycloak/PostgreSQL credentials or disposable services as production configuration.
+- Do not infer production readiness from green CI or successful private integration tests.
 
-The application configuration now rejects non-loopback production `HOST` values. This is a containment guard, not a deployment mechanism.
+The production host configuration remains loopback-only. This is a
+containment guard, not a deployment mechanism.
 
 ## Release-blocking gates
 
 | Gate | Required evidence | Current status |
 |---|---|---|
-| Identity provider | Approved OIDC issuer/client, redirect registration, signing-key rotation and outage behavior tested against a controlled provider | BLOCKED |
-| BFF integration | Same-process Express middleware adapter and unlistened-server factory implemented; still requires approved runtime configuration, Core lifecycle ownership, one ingress, bounded request/header/body/time limits, distributed rate limiting and abuse controls | PARTIAL |
-| Authenticated API | Every non-public route requires a verified principal; no identity or tenant headers are trusted; session revocation and CSRF verified end-to-end | BLOCKED |
+| Identity provider | Private Keycloak Authorization Code + PKCE and BFF session/refresh/logout interoperability verified in disposable CI; approved staging/production issuer, client, redirect registration, signing-key rotation and outage behavior | PARTIAL — private CI verified; real environment blocked |
+| BFF integration | Same-process Express composition and opt-in runtime wiring, single listener, bounded HTTP settings, Core pool lifecycle and shared PostgreSQL rate limiting implemented/tested; staging configuration, ingress policy, operational abuse controls and deployment validation remain | PARTIAL — private runtime verified |
+| Authenticated API | Opt-in private authenticated composition and tenant router are implemented; verify every intended business route, route-level authorization coverage and staging exposure policy before use | PARTIAL — limited private routes only |
 | Authorization | Each real domain operation uses the audited authorization boundary and resource-level policy; owner/admin/manager/editor/viewer tests cover allow and deny | BLOCKED |
-| Tenant data | Real domain schema, tenant composite constraints, forced RLS, least-privilege runtime role, migration/rollback rehearsal and cross-tenant PostgreSQL tests | PARTIAL |
-| Key management | External secret manager, distinct versioned keys, rotation/re-encryption and emergency revocation drill; no static keys in environment files or CI logs | BLOCKED |
-| Database operations | Production TLS CA/hostname validation, separate migration/runtime roles, connection budgets, pool limits, statement timeouts and failover behavior | PARTIAL |
+| Tenant data | PostgreSQL RLS/session integration and tenant membership routes have private CI evidence; complete domain schemas, staging role/grant validation, migration/rollback rehearsal and broader cross-tenant business-operation coverage remain | PARTIAL |
+| Key management | Runtime requires separate explicit 32-byte keys; external secret manager, versioned key rotation/re-encryption, coordinated multi-instance provisioning and emergency revocation drill remain | BLOCKED |
+| Database operations | Disposable PostgreSQL CI integration is verified; staging/production TLS CA and hostname validation, separate migration/runtime roles and grants, connection budgets, pool limits, backups, restore and failover rehearsal remain | PARTIAL |
 | Audit | Durable security audit coverage for auth/session/authorization/admin actions; append-only access controls; export/retention/alerting and tamper-response process | PARTIAL |
 | Privacy and retention | Data inventory/classification, lawful basis and privacy notices, retention/deletion schedule, subject-request workflow and data-processing agreements | BLOCKED |
-| Resilience | Encrypted backups, point-in-time recovery where supported, restore test, RPO/RTO, disaster recovery and incident runbooks | BLOCKED |
+| Resilience | No staging backup/recovery evidence yet; encrypted backups, restore test, measured RPO/RTO, disaster recovery and incident runbooks remain | BLOCKED |
 | Operations | Structured redacted logs, metrics/traces, alert ownership, on-call, capacity/load testing, dependency patching and vulnerability response | BLOCKED |
 | Supply chain | Pinned actions/dependencies, provenance/SBOM, artifact signing and deployment attestations; protected branch and review rules | PARTIAL |
 | Independent review | External security review and remediation retest of the exact release candidate SHA | BLOCKED |
@@ -77,12 +100,18 @@ Production deployment is a separate Founder decision. Passing engineering gates 
 
 ## Immediate next engineering work
 
-- Complete BFF/Core lifecycle integration and authenticated API middleware. A same-process Express middleware factory now exists and is covered by request-level tests, but it is intentionally not mounted in the current entry point.
-- Complete endpoint-specific abuse policy and request-budget verification for OIDC flows. A shared PostgreSQL-backed rate-limit store is implemented and composed into the opt-in authenticated API factory; production still needs approved shared-key provisioning, least-privilege database grants, capacity limits and outage/fail-closed validation.
-- Add end-to-end OIDC tests using a controlled ephemeral provider, including issuer/audience mismatch, key rotation, replay, callback errors and provider outage.
-- Design and implement actual protected domain routes only after the domain contracts are defined.
-- Add deployment configuration validation for the external secret manager, strict database TLS, runtime role and observability.
-- Create a reproducible staging environment and automated release-candidate evidence bundle.
+Do not repeat private CI checks already recorded as passing unless a relevant source/configuration change invalidates that evidence. The next work is limited to the remaining environment and acceptance gaps:
+
+- Provision an isolated Private Staging account/project and database using approved, non-production test credentials.
+- Integrate an external secret manager; define key ownership, versioning, rotation, revocation and recovery procedures for all independent keys.
+- Provision separate migration and runtime database roles with least privilege; validate TLS CA/hostname checks, grants, connection budgets and fail-closed behavior.
+- Execute backup and restore rehearsal and record measured recovery evidence (RPO/RTO).
+- Validate tenant isolation and authorization against the exact staging database roles and the implemented tenant routes; do not claim coverage for domain routes that do not exist.
+- Establish redacted logs, monitoring, alert ownership, incident response and privacy/data-retention procedures.
+- Reconcile this document whenever new exact-head evidence changes a gate. Keep private CI evidence distinct from staging evidence and independent review.
+- Obtain independent security review and remediation retest before any real customer-data use or production candidate.
+
+The authenticated runtime wiring, disposable Keycloak/PostgreSQL integration, and shared rate-limit implementation are already documented above; they are not listed as unstarted work.
 
 ## Evidence discipline
 
@@ -185,3 +214,22 @@ Record the exact source SHA, CI run IDs, environment versions, migration version
 - The migration test now asserts the shared counter table, hashed key column, nonnegative hit constraint and expiry index, in addition to the existing reversible-migration checks.
 - This closes a test-coverage omission: migration 022 already existed and was exercised by the live PostgreSQL workflow, but was not included in the unit-level migration contract registry.
 - Exact-head CI evidence is recorded only after the current commit's push and pull-request workflows complete.
+
+
+## Private authenticated runtime wiring — implementation in draft (2026-12-06)
+
+- `src/server.ts` now has an explicit opt-in path controlled by `RINOVYX_AUTHENTICATED_API_ENABLED=true`. The default remains disabled and continues to start the existing Private Alpha app.
+- Opt-in activation is rejected in `NODE_ENV=production` and requires a loopback host. It requires explicit PostgreSQL, OIDC, API-audience and three independent 32-byte key values; malformed key encodings and mismatched HTTPS callback origins fail configuration validation.
+- The enabled path creates one PostgreSQL pool, verifies database connectivity before accepting HTTP traffic, and composes `createRinovyxAuthenticatedApiApp(...)`. That factory mounts the OIDC BFF, PostgreSQL session authentication, CSRF checks, shared PostgreSQL rate limiting and the RINOVYX authenticated router into the existing Express application. No second listener is created.
+- The PostgreSQL pool is registered as a Core lifecycle resource. The existing runtime drains HTTP before Core shutdown; the pool is then closed through the Core resource cleanup path. Startup failures close the pool without masking the original error.
+- The runtime does not apply migrations. The disposable database must be migrated separately before the private authenticated app is used. No production provider, production database, external secret manager, staging account, DNS, TLS ingress or public endpoint was provisioned. No live financial operation or customer-data onboarding is enabled.
+- The opt-in path is restricted to private development/test execution. The CI Keycloak and PostgreSQL services are disposable test infrastructure and are not production provider activation.
+
+### Exact-head verification for runtime wiring
+
+- Source/config/test head: `6a8c00d3df114bc8d7bc7ada5a9e852319efdefb`.
+- Push CI run `47659618034`: **9/9 jobs passed**.
+- Pull-request CI run `47659623046`: **9/9 jobs passed**.
+- Push Browser E2E run `47659617996` and Pull Request Browser E2E run `47659623084`: both passed.
+- The Keycloak + PostgreSQL BFF interoperability job passed **2/2 tests** on the push run. PostgreSQL RLS integration, dependency audit, Node 22 full verification across Ubuntu/macOS/Windows and Node 24 security-focused verification across Ubuntu/macOS/Windows also passed.
+- This verifies repository code and disposable CI infrastructure only. It does not establish a separately provisioned private staging environment or production readiness. PR #143 remains Draft/Open/Unmerged; merge, release and public deployment remain separately gated by Founder approval.

@@ -31,8 +31,50 @@ tmp_dir="$(mktemp -d)"
 admin_password="$(openssl rand -hex 24)"
 client_secret="$(openssl rand -hex 32)"
 test_password="$(openssl rand -hex 24)"
+runtime_pid=""
+runtime_role=""
 
 cleanup() {
+  if [[ -n "$runtime_pid" ]]; then
+    kill -TERM "$runtime_pid" >/dev/null 2>&1 || true
+    wait "$runtime_pid" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$runtime_role" && -n "${DATABASE_URL:-}" ]]; then
+    RUNTIME_TEST_ROLE="$runtime_role" node --input-type=module <<'NODE'
+import { Pool } from "pg";
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+try {
+  const role = process.env.RUNTIME_TEST_ROLE;
+  if (!/^[a-z0-9_]+$/.test(role ?? "")) throw new Error("Invalid disposable runtime role name");
+
+  const databaseRevoke = await pool.query(
+    "SELECT format('REVOKE ALL PRIVILEGES ON DATABASE %I FROM %I', current_database(), $1::text) AS statement",
+    [role]
+  );
+  await pool.query(databaseRevoke.rows[0].statement);
+
+  const schemaRevoke = await pool.query(
+    "SELECT format('REVOKE ALL PRIVILEGES ON SCHEMA public FROM %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(schemaRevoke.rows[0].statement);
+
+  const tableRevoke = await pool.query(
+    "SELECT format('REVOKE ALL PRIVILEGES ON TABLE public.api_rate_limit_counters FROM %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(tableRevoke.rows[0].statement);
+
+  const dropRole = await pool.query(
+    "SELECT format('DROP ROLE IF EXISTS %I', $1::text) AS statement",
+    [role]
+  );
+  await pool.query(dropRole.rows[0].statement);
+} finally {
+  await pool.end();
+}
+NODE
+  fi
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   rm -rf "$tmp_dir"
 }
@@ -165,4 +207,122 @@ curl --fail --silent --show-error --cacert "$tmp_dir/localhost.crt" \
   --header "$auth_header" --header "content-type: application/json" \
   --data-binary "@$tmp_dir/user.json" >/dev/null
 
+
 npx vitest run test/security/keycloak-oidc.integration.test.ts
+
+# The CI job supplies a disposable PostgreSQL database. Exercise the actual
+# server entry point with a separate least-privilege login, ephemeral OIDC
+# credentials and independent random encryption/HMAC keys.
+if [[ -n "${DATABASE_URL:-}" ]]; then
+  npm run build
+
+  runtime_credentials="$(
+    node --input-type=module <<'NODE'
+import { randomBytes } from "node:crypto";
+import { Pool } from "pg";
+
+const role = `rinovyx_runtime_test_${randomBytes(6).toString("hex")}`;
+const password = randomBytes(32).toString("hex");
+const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+try {
+  await admin.query(
+    `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT`
+  );
+  const grants = [
+    "GRANT CONNECT ON DATABASE %I TO %I",
+    "GRANT USAGE ON SCHEMA public TO %I",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.api_rate_limit_counters TO %I"
+  ];
+  const databaseGrant = await admin.query(
+    "SELECT format($1::text, current_database(), $2::text) AS statement",
+    [grants[0], role]
+  );
+  await admin.query(databaseGrant.rows[0].statement);
+  const schemaGrant = await admin.query(
+    "SELECT format($1::text, $2::text) AS statement",
+    [grants[1], role]
+  );
+  await admin.query(schemaGrant.rows[0].statement);
+  const tableGrant = await admin.query(
+    "SELECT format($1::text, $2::text) AS statement",
+    [grants[2], role]
+  );
+  await admin.query(tableGrant.rows[0].statement);
+  const appUrl = new URL(process.env.DATABASE_URL);
+  appUrl.username = role;
+  appUrl.password = password;
+  process.stdout.write(JSON.stringify({ role, databaseUrl: appUrl.toString() }));
+} finally {
+  await admin.end();
+}
+NODE
+  )"
+  runtime_role="$(node --input-type=module -e 'let s="";for await(const c of process.stdin)s+=c;process.stdout.write(JSON.parse(s).role)' <<<"$runtime_credentials")"
+  runtime_database_url="$(node --input-type=module -e 'let s="";for await(const c of process.stdin)s+=c;process.stdout.write(JSON.parse(s).databaseUrl)' <<<"$runtime_credentials")"
+
+  runtime_port="${INFINYX_RUNTIME_TEST_PORT:-18444}"
+  # These values exercise startup validation only; this disposable realm does not assert production MFA claim mapping.
+  NODE_ENV=test \
+  HOST=127.0.0.1 \
+  PORT="$runtime_port" \
+  AUDIT_DB_PATH="$tmp_dir/runtime-audit.sqlite" \
+  RINOVYX_AUTHENTICATED_API_ENABLED=true \
+  DATABASE_URL="$runtime_database_url" \
+  DATABASE_SSL=disable \
+  OIDC_ISSUER="$ISSUER" \
+  OIDC_CLIENT_ID="$CLIENT_ID" \
+  OIDC_CLIENT_SECRET="$INFINYX_KEYCLOAK_CLIENT_SECRET" \
+  OIDC_REDIRECT_URI="$REDIRECT_URI" \
+  PUBLIC_ORIGIN="$PUBLIC_ORIGIN" \
+  API_AUDIENCE="https://rinovyx-api.private" \
+  OIDC_MFA_REQUIRED_ACR="urn:rinovyx:test:loa:2" \
+  OIDC_MFA_REQUIRED_AMR="otp" \
+  OIDC_MFA_MAX_AGE_SECONDS=300 \
+  SESSION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
+  TRANSACTION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
+  RATE_LIMIT_HASH_KEY_BASE64="$(openssl rand -base64 32)" \
+  NODE_EXTRA_CA_CERTS="$tmp_dir/localhost.crt" \
+  node dist/server.js >"$tmp_dir/authenticated-runtime.log" 2>&1 &
+  runtime_pid=$!
+
+  runtime_ready=0
+  for attempt in $(seq 1 30); do
+    if curl --fail --silent "http://127.0.0.1:$runtime_port/health" >/dev/null; then
+      runtime_ready=1
+      break
+    fi
+    if ! kill -0 "$runtime_pid" 2>/dev/null; then
+      cat "$tmp_dir/authenticated-runtime.log" >&2
+      echo "Authenticated RINOVYX runtime exited before becoming healthy." >&2
+      exit 1
+    fi
+    sleep 1
+  done
+  if [[ "$runtime_ready" != "1" ]]; then
+    cat "$tmp_dir/authenticated-runtime.log" >&2
+    echo "Authenticated RINOVYX runtime did not become healthy within 30 seconds." >&2
+    exit 1
+  fi
+
+  echo "Authenticated RINOVYX runtime reached /health; requesting graceful shutdown."
+  kill -TERM "$runtime_pid"
+  shutdown_complete=0
+  for attempt in $(seq 1 20); do
+    if ! kill -0 "$runtime_pid" 2>/dev/null; then
+      shutdown_complete=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$shutdown_complete" != "1" ]]; then
+    cat "$tmp_dir/authenticated-runtime.log" >&2
+    echo "Authenticated RINOVYX runtime did not exit within 20 seconds after SIGTERM." >&2
+    kill -KILL "$runtime_pid" >/dev/null 2>&1 || true
+    wait "$runtime_pid" >/dev/null 2>&1 || true
+    runtime_pid=""
+    exit 1
+  fi
+  wait "$runtime_pid"
+  runtime_pid=""
+  echo "Authenticated RINOVYX runtime startup, health check and graceful shutdown passed."
+fi

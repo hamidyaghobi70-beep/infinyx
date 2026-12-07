@@ -15,6 +15,11 @@ describe("RINOVYX authenticated API router", () => {
       }));
 
     expect(routes).toEqual([
+      { path: "/finance/settlements", methods: ["get"] },
+      { path: "/finance/payment-submissions", methods: ["get"] },
+      { path: "/finance/payment-submissions/:paymentSubmissionId", methods: ["get"] },
+      { path: "/finance/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
+      { path: "/finance/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
       { path: "/tenant", methods: ["post"] },
       { path: "/tenant/profile", methods: ["get"] },
       { path: "/tenant/members", methods: ["get"] },
@@ -42,7 +47,27 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/orders/:orderId", methods: ["patch"] },
       { path: "/store/orders/:orderId/confirm", methods: ["post"] },
       { path: "/store/orders/:orderId/fulfill", methods: ["post"] },
-      { path: "/store/orders/:orderId/cancel", methods: ["post"] }
+      { path: "/store/orders/:orderId/cancel", methods: ["post"] },
+      { path: "/marketing/campaigns", methods: ["get"] },
+      { path: "/marketing/campaigns", methods: ["post"] },
+      { path: "/marketing/campaigns/:campaignId", methods: ["patch"] },
+      { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
+      { path: "/commission/rates", methods: ["post"] },
+      { path: "/commission/statements", methods: ["get"] },
+      { path: "/commission/orders/:orderId/assess", methods: ["post"] },
+      { path: "/commission/settlements/close", methods: ["post"] },
+      { path: "/commission/statements/:statementId/payment-submissions", methods: ["post"] },
+      { path: "/commission/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
+      { path: "/commission/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
+      { path: "/commission/suspensions/start", methods: ["post"] },
+      { path: "/commission/suspensions/reactivate", methods: ["post"] },
+      { path: "/commission/disputes", methods: ["get"] },
+      { path: "/commission/assessments/:assessmentId/disputes", methods: ["post"] },
+      { path: "/commission/disputes/:disputeId/review", methods: ["post"] },
+      { path: "/commission/adjustments", methods: ["get"] },
+      { path: "/commission/disputes/:disputeId/adjustments", methods: ["post"] },
+      { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
+      { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
   });
 

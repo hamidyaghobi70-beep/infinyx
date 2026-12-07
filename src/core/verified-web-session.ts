@@ -1,4 +1,7 @@
+import type { MfaAssurance } from "../security/mfa-assurance.js";
+
 export interface VerifiedWebSessionIdentity {
+  readonly mfaAssurance?: MfaAssurance;
   readonly userId: string;
   readonly issuer: string;
   readonly subject: string;

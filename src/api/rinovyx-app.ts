@@ -16,6 +16,6 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
 export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
-  const router = createRinovyxAuthenticatedApiRouter(options.pool);
+  const router = createRinovyxAuthenticatedApiRouter(options.pool, options.oidc.platformFinanceMfaPolicy);
   return createAuthenticatedApiApp({ ...options, router });
 }

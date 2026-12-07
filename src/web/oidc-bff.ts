@@ -16,6 +16,7 @@ import {
 import { validateBffCsrf } from "./csrf.js";
 import { PostgresOidcLoginTransactionStore } from "./oidc-login-transactions.js";
 import { PostgresWebSessionStore } from "./session-store.js";
+import { isFreshPlatformFinanceMfa, parseOidcMfaAssurance, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 
 export interface OidcBffConfiguration {
   readonly issuer: string;
@@ -23,6 +24,7 @@ export interface OidcBffConfiguration {
   readonly clientSecret: string;
   readonly redirectUri: string;
   readonly publicOrigin: string;
+  readonly platformFinanceMfaPolicy?: PlatformFinanceMfaPolicy;
 }
 
 export class OidcBffConfigurationError extends Error {
@@ -59,6 +61,10 @@ export function validateOidcBffConfiguration(value: OidcBffConfiguration): void 
       redirectUri.pathname !== "/auth/callback" || redirectUri.search || redirectUri.hash ||
       redirectUri.username || redirectUri.password) {
     throw new OidcBffConfigurationError();
+  }
+  if (value.platformFinanceMfaPolicy !== undefined) {
+    try { validatePlatformFinanceMfaPolicy(value.platformFinanceMfaPolicy); }
+    catch { throw new OidcBffConfigurationError(); }
   }
 }
 
@@ -196,6 +202,49 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
 
   return Object.freeze({
     startLogin: async (_request: IncomingMessage, response: ServerResponse): Promise<void> => {
+      let loginUrl: URL;
+      try { loginUrl = new URL(_request.url ?? "/", dependencies.configuration.publicOrigin); }
+      catch { sendLoginFailure(response, 400, "invalid_login_request"); return; }
+      const stepUpValues = loginUrl.searchParams.getAll("step_up");
+      if (stepUpValues.length > 1 || (stepUpValues.length === 1 && stepUpValues[0] !== "platform-finance")) {
+        sendLoginFailure(response, 400, "invalid_login_request");
+        return;
+      }
+      const platformFinanceStepUp = stepUpValues[0] === "platform-finance";
+      const mfaPolicy = dependencies.configuration.platformFinanceMfaPolicy;
+      if (platformFinanceStepUp && !mfaPolicy) {
+        sendLoginFailure(response, 503, "mfa_step_up_unavailable");
+        return;
+      }
+      let stepUpBinding: {
+        sessionId: string;
+        userId: string;
+        issuer: string;
+        subject: string;
+      } | undefined;
+      if (platformFinanceStepUp) {
+        const sessionId = readSessionCookie(_request.headers.cookie);
+        if (!sessionId) {
+          sendLoginFailure(response, 401, "mfa_step_up_required");
+          return;
+        }
+        try {
+          const activeSession = await dependencies.sessions.findActive(sessionId);
+          if (!activeSession) {
+            sendLoginFailure(response, 401, "mfa_step_up_required");
+            return;
+          }
+          stepUpBinding = {
+            sessionId,
+            userId: activeSession.userId,
+            issuer: activeSession.issuer,
+            subject: activeSession.subject
+          };
+        } catch {
+          sendLoginFailure(response, 503, "mfa_step_up_unavailable");
+          return;
+        }
+      }
       const state = clientApi.randomState();
       const nonce = clientApi.randomNonce();
       const codeVerifier = clientApi.randomPKCECodeVerifier();
@@ -206,7 +255,17 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       await dependencies.loginTransactions.create(
         state,
         browserBinding,
-        { codeVerifier, nonce },
+        {
+          codeVerifier,
+          nonce,
+          ...(stepUpBinding ? {
+            stepUp: true,
+            stepUpSessionId: stepUpBinding.sessionId,
+            stepUpUserId: stepUpBinding.userId,
+            stepUpIssuer: stepUpBinding.issuer,
+            stepUpSubject: stepUpBinding.subject
+          } : {})
+        },
         expiresAt
       );
 
@@ -217,7 +276,8 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         code_challenge: codeChallenge,
         code_challenge_method: "S256",
         state,
-        nonce
+        nonce,
+        ...(platformFinanceStepUp ? { acr_values: mfaPolicy!.requiredAcr, prompt: "login", max_age: "0" } : {})
       });
 
       response.statusCode = 302;
@@ -283,6 +343,7 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         return;
       }
       const expiresIn = tokenResponse.expires_in;
+      const mfaAssurance = parseOidcMfaAssurance(claims);
       if (!claims || claims.iss !== dependencies.configuration.issuer ||
           typeof claims.sub !== "string" || claims.sub.length < 1 ||
           claims.sub.length > 512 || /[\u0000-\u001f\u007f-\u009f]/u.test(claims.sub) ||
@@ -296,6 +357,11 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
             (typeof tokenResponse.refresh_token !== "string" ||
              tokenResponse.refresh_token.length < 1 || tokenResponse.refresh_token.length > 16_384))) {
         sendLoginFailure(response, 401, "authentication_failed");
+        return;
+      }
+      if (pending.stepUp === true &&
+          !isFreshPlatformFinanceMfa(mfaAssurance, dependencies.configuration.platformFinanceMfaPolicy, now())) {
+        sendLoginFailure(response, 401, "mfa_step_up_failed");
         return;
       }
 
@@ -333,30 +399,78 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         return;
       }
 
-      const sessionId = createOpaqueSessionId();
-      const csrfToken = createCsrfToken();
+      if (pending.stepUp === true) {
+        const currentSessionId = readSessionCookie(request.headers.cookie);
+        if (!currentSessionId || currentSessionId !== pending.stepUpSessionId ||
+            typeof pending.stepUpUserId !== "string" ||
+            typeof pending.stepUpIssuer !== "string" ||
+            typeof pending.stepUpSubject !== "string") {
+          sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
+          return;
+        }
+        try {
+          const previousSession = await dependencies.sessions.findActive(currentSessionId);
+          if (!previousSession ||
+              previousSession.userId !== pending.stepUpUserId ||
+              previousSession.userId !== userId ||
+              previousSession.issuer !== pending.stepUpIssuer ||
+              previousSession.issuer !== claims.iss ||
+              previousSession.subject !== pending.stepUpSubject ||
+              previousSession.subject !== claims.sub) {
+            sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
+            return;
+          }
+        } catch {
+          sendLoginFailure(response, 503, "mfa_step_up_unavailable");
+          return;
+        }
+      }
+
+      const sessionId = pending.stepUp === true
+        ? pending.stepUpSessionId as string
+        : createOpaqueSessionId();
       const createdAt = now();
-      const absoluteExpiresAt = new Date(createdAt.getTime() + 8 * 60 * 60 * 1000);
-      const idleExpiresAt = new Date(createdAt.getTime() + 30 * 60 * 1000);
       try {
-        await dependencies.sessions.create({
-          sessionId,
-          csrfToken,
-          userId,
-          issuer: claims.iss,
-          subject: claims.sub,
-          tokenBundle: {
-            accessToken: tokenResponse.access_token,
-            ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
-            accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000
-          },
-          idleExpiresAt,
-          absoluteExpiresAt
-        });
-        const previousSession = readSessionCookie(request.headers.cookie);
-        if (previousSession) await dependencies.sessions.revoke(previousSession);
+        if (pending.stepUp === true) {
+          if (!mfaAssurance || !await dependencies.sessions.upgradeMfaAssurance(
+            sessionId,
+            { userId, issuer: claims.iss, subject: claims.sub },
+            {
+              accessToken: tokenResponse.access_token,
+              ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
+              accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000,
+              mfaAssurance
+            }
+          )) {
+            sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
+            return;
+          }
+        } else {
+          const csrfToken = createCsrfToken();
+          const absoluteExpiresAt = new Date(createdAt.getTime() + 8 * 60 * 60 * 1000);
+          const idleExpiresAt = new Date(createdAt.getTime() + 30 * 60 * 1000);
+          await dependencies.sessions.create({
+            sessionId,
+            csrfToken,
+            userId,
+            issuer: claims.iss,
+            subject: claims.sub,
+            tokenBundle: {
+              accessToken: tokenResponse.access_token,
+              ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
+              accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000,
+              ...(mfaAssurance === undefined ? {} : { mfaAssurance })
+            },
+            idleExpiresAt,
+            absoluteExpiresAt
+          });
+          const previousSession = readSessionCookie(request.headers.cookie);
+          if (previousSession) await dependencies.sessions.revoke(previousSession);
+        }
       } catch {
-        try { await dependencies.sessions.revoke(sessionId); } catch { /* best-effort orphan cleanup */ }
+        if (pending.stepUp !== true) {
+          try { await dependencies.sessions.revoke(sessionId); } catch { /* best-effort orphan cleanup */ }
+        }
         sendLoginFailure(response, 500, "internal_error");
         return;
       }

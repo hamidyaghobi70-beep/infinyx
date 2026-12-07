@@ -18,6 +18,7 @@ interface ProductSnapshotRow {
 interface OrderRow {
   readonly order_id: string;
   readonly customer_id: string | null;
+  readonly campaign_id?: string | null;
   readonly status: OrderStatus;
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
@@ -208,6 +209,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.create", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        let attributedCampaignId: string | null = null;
         const stores = await tx.query<{ currency_code: string | null; currency_minor_unit_exponent: number | null }>(
           "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1", [tenantId]
         );
@@ -215,11 +217,12 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         const exponent = stores[0]?.currency_minor_unit_exponent;
         if (!currencyCode || exponent === null || exponent === undefined) return "currency_required" as const;
         if (customerId !== null) {
-          const customers = await tx.query<{ customer_id: string }>(
-            "SELECT customer_id::text AS customer_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
+          const customers = await tx.query<{ customer_id: string; campaign_id: string | null }>(
+            "SELECT customer_id::text AS customer_id, campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
             [tenantId, customerId]
           );
           if (customers.length !== 1) return "customer_not_found" as const;
+          attributedCampaignId = customers[0]!.campaign_id;
         }
         const products = await tx.query<ProductSnapshotRow>(
           `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
@@ -242,10 +245,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         });
         await tx.query(
           `INSERT INTO orders
-             (order_id, tenant_id, customer_id, status, currency_code,
+             (order_id, tenant_id, customer_id, campaign_id, status, currency_code,
               currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes)
-           VALUES ($1::uuid, $2, $3::uuid, 'draft', $4, $5, $6, $6, $7)`,
-          [orderId, tenantId, customerId, currencyCode, exponent, subtotal.toString(), notes]
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8)`,
+          [orderId, tenantId, customerId, attributedCampaignId, currencyCode, exponent, subtotal.toString(), notes]
         );
         for (const snapshot of snapshots) {
           await tx.query(
@@ -308,7 +311,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       permission: "order.update", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const locked = await tx.query<OrderRow>(
-          `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status,
+          `SELECT order_id::text AS order_id, customer_id::text AS customer_id,
+                  campaign_id::text AS campaign_id, status,
                   currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
                   notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
              FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
@@ -318,12 +322,16 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         if (!order) return "not_found" as const;
         if (order.status !== "draft") return "not_draft" as const;
         const nextCustomer = customerId === undefined ? order.customer_id : customerId;
-        if (nextCustomer !== null && nextCustomer !== undefined) {
-          const valid = await tx.query<{ customer_id: string }>(
-            "SELECT customer_id::text AS customer_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
+        let nextCampaignId: string | null = order.campaign_id ?? null;
+        if (nextCustomer === null) {
+          nextCampaignId = null;
+        } else if (nextCustomer !== undefined) {
+          const valid = await tx.query<{ customer_id: string; campaign_id: string | null }>(
+            "SELECT customer_id::text AS customer_id, campaign_id::text AS campaign_id FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid AND archived_at IS NULL",
             [tenantId, nextCustomer]
           );
           if (valid.length !== 1) return "customer_not_found" as const;
+          nextCampaignId = valid[0]!.campaign_id;
         }
         let total = BigInt(order.subtotal_minor_units);
         let snapshots: Array<{ product: ProductSnapshotRow; quantity: number; line: string }> | null = null;
@@ -348,10 +356,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           });
         }
         await tx.query(
-          `UPDATE orders SET customer_id = $1::uuid, notes = $2,
-                  subtotal_minor_units = $3, total_minor_units = $3, updated_at = now()
-            WHERE tenant_id = $4 AND order_id = $5::uuid`,
-          [nextCustomer ?? null, notes === undefined ? order.notes : notes,
+          `UPDATE orders SET customer_id = $1::uuid, campaign_id = $2::uuid, notes = $3,
+                  subtotal_minor_units = $4, total_minor_units = $4, updated_at = now()
+            WHERE tenant_id = $5 AND order_id = $6::uuid`,
+          [nextCustomer ?? null, nextCampaignId, notes === undefined ? order.notes : notes,
            total.toString(), tenantId, orderId]
         );
         if (snapshots) {

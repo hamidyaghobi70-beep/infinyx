@@ -1,6 +1,6 @@
 # INFINYX Tenant Authorization Policy V1.0
 
-- Status: FOUNDER-APPROVED INITIAL ROLE MATRIX / IMPLEMENTED IN ISOLATED DRAFT BRANCH / NOT RELEASE-APPROVED
+- Status: FOUNDER-APPROVED ROLE MATRIX (OWNER-ONLY FINANCIAL MUTATIONS) / IMPLEMENTED IN ISOLATED DRAFT BRANCH / NOT RELEASE-APPROVED
 - PR: #143
 - Scope: operation-level authorization inside an already authorized tenant transaction
 
@@ -33,12 +33,12 @@ Unknown permission strings are denied. There are no wildcard grants.
 | Role | Scope |
 |---|---|
 | owner | All declared permissions, including security audit access |
-| admin | Tenant and operational administration, except security audit access, commission management and integration management |
-| manager | Operational customer, product, order, marketing, commission-read and reporting permissions; no membership or tenant administration |
-| editor | Customer/product editing, order create/update, marketing management, customer Follow-up management and read access; no tenant administration or order cancellation |
+| admin | Tenant and operational administration, except security audit access, all financial mutations and integration management; commission read-only |
+| manager | Operational customer, product, order, marketing and reporting permissions; commission read-only; no membership or tenant administration |
+| editor | Customer/product editing, order create/update, marketing management, customer Follow-up management and read access; commission read-only; no tenant administration or order cancellation |
 | viewer | Read-only tenant, membership, customer, product, order, marketing, commission and report access |
 
-This matrix is the Founder-approved initial role baseline for implementation. It is not a substitute for resource-specific business rules. In particular, owner governance, financial approvals, refunds, payout execution, support access and step-up authentication require separate policy design before those operations are exposed.
+This matrix is the Founder-approved role baseline for implementation. All permission keys under `commission.*` other than `commission.read` are financial mutations and are granted exclusively to `owner`. This includes payment verification/rejection, dispute submission/review, adjustment proposal/approval/posting, commission-rate changes, settlement close and suspension/reactivation. Non-owner roles may read commission data but cannot initiate or change financial state. This is not a substitute for resource-specific business rules. Owner governance, refunds, payout execution, support access and step-up authentication still require separate policy design before those operations are exposed.
 
 ## Runtime API
 
@@ -55,6 +55,7 @@ This matrix is the Founder-approved initial role baseline for implementation. It
 ## Tests added
 
 - Role matrix checks for owner, admin, manager, editor and viewer.
+- Exhaustive permission-set regression: every declared `commission.*` permission except `commission.read` is denied to admin, manager, editor and viewer, and retained for owner.
 - Denied authorization decisions are committed to the audit table before the operation fails.
 - Protected callbacks are not invoked when membership, tenant matching, permission, or audit persistence fails.
 - Audit persistence failure is fail-closed and rolls back the transaction.

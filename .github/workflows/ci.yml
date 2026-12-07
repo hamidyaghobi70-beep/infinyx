@@ -6,21 +6,36 @@ on:
       - foundation/repository-foundation
       - release/**
       - remediation/**
+      - fix/external-identity-session-revocation-038
+      - fix/security-session-revocation-038-pr143-integration
+      - fix/owner-only-financial-mutations
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
+      - feature/rinovyx-revenue-loop-mvp
+      - feature/rinovyx-daily-settlement-mvp
+      - feature/rinovyx-settlement-runtime-mvp
+      - feature/rinovyx-suspension-enforcement-mvp
+      - feature/rinovyx-dispute-workflow-mvp
+      - feature/rinovyx-financial-adjustment-mvp
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
   pull_request:
     branches:
+      - feature/security-foundation-v1-integrated
+      - feature/rinovyx-revenue-loop-mvp
+      - feature/rinovyx-daily-settlement-mvp
+      - feature/rinovyx-suspension-enforcement-mvp
+      - feature/rinovyx-dispute-workflow-mvp
+      - feature/rinovyx-financial-adjustment-mvp
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
       - release/core-engine-b01-baseline
-      - feature/security-foundation-v1-integrated
       - release/**
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
+      - security/revocation-038-review-base
 
 permissions:
   contents: read
@@ -128,8 +143,42 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Provision intended runtime role before migrations
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            await admin.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+          } finally {
+            await admin.end();
+          }
+          NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
+      - name: Verify migration-time runtime helper grants
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            const result = await admin.query(`
+              SELECT
+                has_function_privilege('infinyx_app', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') AS can_check_generation,
+                has_function_privilege('infinyx_app', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') AS can_lock_active_lifecycle,
+                has_function_privilege('infinyx_app', 'public.lock_user_session_security(uuid, uuid)', 'EXECUTE') AS can_call_internal_user_lock
+            `);
+            const grants = result.rows[0];
+            if (grants?.can_check_generation !== true ||
+                grants?.can_lock_active_lifecycle !== true ||
+                grants?.can_call_internal_user_lock !== false) {
+              throw new Error(`Unexpected infinyx_app migration grants: ${JSON.stringify(grants)}`);
+            }
+            console.log("Runtime role received only the intended Migration 038 helper grants.");
+          } finally {
+            await admin.end();
+          }
+          NODE
       - name: Provision isolated least-privilege session test role
         run: |
           node --input-type=module <<'NODE'
@@ -145,6 +194,8 @@ jobs:
             await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
             await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
             await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION user_session_security_generation_matches(uuid, integer) TO ${role}`);
+            await admin.query(`GRANT EXECUTE ON FUNCTION lock_active_external_identity_lifecycle(uuid, text, text) TO ${role}`);
             const appUrl = new URL(process.env.DATABASE_URL);
             appUrl.username = role;
             appUrl.password = password;

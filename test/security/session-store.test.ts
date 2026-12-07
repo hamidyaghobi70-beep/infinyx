@@ -35,6 +35,7 @@ function sessionRow(expiry: number, refreshToken?: string) {
 function fakePool(row: ReturnType<typeof sessionRow>) {
   let stored = { ...row, refresh_attempt_id: null as string | null, revoked_at: null as Date | null };
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  let beforeBundleUpdate: (() => void) | undefined;
   const query = vi.fn(async (sql: string, values?: readonly unknown[]) => {
     calls.push({ sql, values });
     if (sql.includes("SELECT user_id::text AS user_id")) {
@@ -57,6 +58,20 @@ function fakePool(row: ReturnType<typeof sessionRow>) {
       stored.refresh_attempt_id = values?.[1] as string;
       return { rows: [], rowCount: 1 };
     }
+    if (sql.includes("SET encrypted_token_bundle") && sql.includes("AND user_id = $4::uuid")) {
+      beforeBundleUpdate?.();
+      beforeBundleUpdate = undefined;
+      const updatedAt = values?.[6] as Date;
+      if (stored.revoked_at !== null || stored.refresh_attempt_id !== null ||
+          !stored.encrypted_token_bundle.equals(values?.[2] as Buffer) ||
+          stored.user_id !== values?.[3] || stored.issuer !== values?.[4] ||
+          stored.subject !== values?.[5] ||
+          updatedAt >= stored.idle_expires_at || updatedAt >= stored.absolute_expires_at) {
+        return { rows: [], rowCount: 0 };
+      }
+      stored = { ...stored, encrypted_token_bundle: values?.[1] as Buffer };
+      return { rows: [], rowCount: 1 };
+    }
     if (sql.includes("SET encrypted_token_bundle")) {
       const updatedAt = (values?.[3] as Date).getTime();
       if (updatedAt >= stored.idle_expires_at.getTime() ||
@@ -73,9 +88,71 @@ function fakePool(row: ReturnType<typeof sessionRow>) {
     return { rows: [], rowCount: null };
   });
   const pool = { query } as unknown as Pool;
-  return { pool, calls, query, get stored() { return stored; } };
+  return {
+    pool, calls, query,
+    beforeNextBundleUpdate(callback: () => void) { beforeBundleUpdate = callback; },
+    get stored() { return stored; }
+  };
 }
 
+
+describe("atomic MFA assurance upgrade", () => {
+  it("updates the existing session in place and preserves its CSRF and refresh credentials", async () => {
+    const row = sessionRow(now.getTime() + 300_000, "existing-refresh-token");
+    const original = decryptSessionTokenBundle(row.encrypted_token_bundle, key);
+    const fake = fakePool(row);
+    const store = new PostgresWebSessionStore(fake.pool, key, () => now);
+    const assurance = {
+      authTime: Math.floor(now.getTime() / 1000),
+      acr: "urn:rinovyx:loa:2",
+      amr: ["pwd", "otp"]
+    };
+
+    await expect(store.upgradeMfaAssurance(
+      createOpaqueSessionId(),
+      { userId, issuer, subject: "subject-1" },
+      {
+        accessToken: "step-up-access-token",
+        accessTokenExpiresAt: now.getTime() + 600_000,
+        mfaAssurance: assurance
+      }
+    )).resolves.toBe(true);
+
+    const updated = decryptSessionTokenBundle(fake.stored.encrypted_token_bundle, key);
+    expect(updated).toMatchObject({
+      accessToken: "step-up-access-token",
+      refreshToken: "existing-refresh-token",
+      csrfToken: original.csrfToken,
+      mfaAssurance: assurance
+    });
+    const update = fake.calls.find(call => call.sql.includes("AND user_id = $4::uuid"));
+    expect(update?.sql).toContain("encrypted_token_bundle = $3");
+    expect(update?.sql).toContain("revoked_at IS NULL");
+    expect(update?.sql).toContain("refresh_attempt_id IS NULL");
+  });
+
+  it("rejects an assurance upgrade if logout revokes the session before the conditional update", async () => {
+    const fake = fakePool(sessionRow(now.getTime() + 300_000, "existing-refresh-token"));
+    const store = new PostgresWebSessionStore(fake.pool, key, () => now);
+    fake.beforeNextBundleUpdate(() => { fake.stored.revoked_at = now; });
+
+    await expect(store.upgradeMfaAssurance(
+      createOpaqueSessionId(),
+      { userId, issuer, subject: "subject-1" },
+      {
+        accessToken: "step-up-access-token",
+        accessTokenExpiresAt: now.getTime() + 600_000,
+        mfaAssurance: {
+          authTime: Math.floor(now.getTime() / 1000),
+          acr: "urn:rinovyx:loa:2",
+          amr: ["pwd", "otp"]
+        }
+      }
+    )).resolves.toBe(false);
+    expect(decryptSessionTokenBundle(fake.stored.encrypted_token_bundle, key).accessToken)
+      .toBe("old-access-token");
+  });
+});
 
 describe("secret-free session refresh observability", () => {
   it("emits lifecycle events without exposing session or token identifiers", async () => {
@@ -368,6 +445,8 @@ describe("serialized web-session access-token refresh", () => {
       expect(sql).toContain("user_external_identities");
       expect(sql).toContain("user_external_identity_lifecycle");
       expect(sql).toContain("lifecycle.status = 'active'");
+      expect(sql).toContain("identity_lifecycle_version");
+      expect(sql).toContain("user_session_security_generation_matches");
       expect(sql).toContain("user_account_session_revocation_outbox");
       expect(sql).toContain("account_security.status = 'active'");
       expect(sql).not.toContain("refresh_attempt_id IS NULL");
@@ -392,18 +471,22 @@ describe("serialized web-session access-token refresh", () => {
     expect(fake.stored.refresh_attempt_id).toBe("4c4d8c1b-1e8f-4aab-9b61-40a6a32caa41");
   });
 
-  it("refuses to create a session unless the account is active and both revocation barriers are clear", async () => {
-    const pool = {
+  it("discards the pooled client when session creation rollback fails", async () => {
+    const rollbackError = new Error("rollback connection failure");
+    const queries: string[] = [];
+    const client = {
       query: vi.fn(async (sql: string) => {
-        expect(sql).toContain("user_account_security");
-        expect(sql).toContain("user_external_identities");
-        expect(sql).toContain("user_external_identity_lifecycle");
-        expect(sql).toContain("lifecycle.status = 'active'");
-        expect(sql).toContain("user_account_session_revocation_outbox");
-        expect(sql).toContain("identity_session_revocation_outbox");
+        queries.push(sql);
+        if (sql === "ROLLBACK") throw rollbackError;
+        if (sql === "BEGIN") return { rows: [], rowCount: null };
+        if (sql.includes("lock_active_external_identity_lifecycle")) {
+          return { rows: [], rowCount: 0 };
+        }
         return { rows: [], rowCount: 0 };
-      })
-    } as unknown as Pool;
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
     const store = new PostgresWebSessionStore(pool, key, () => now);
 
     await expect(store.create({
@@ -412,13 +495,47 @@ describe("serialized web-session access-token refresh", () => {
       userId,
       issuer,
       subject: "subject-1",
-      tokenBundle: {
-        accessToken: "access-token",
-        accessTokenExpiresAt: now.getTime() + 300_000
-      },
+      tokenBundle: { accessToken: "access-token", accessTokenExpiresAt: now.getTime() + 300_000 },
       idleExpiresAt: new Date(now.getTime() + 1_800_000),
       absoluteExpiresAt: new Date(now.getTime() + 28_800_000)
     })).rejects.toThrow("Web session operation failed");
+
+    expect(queries).toContain("ROLLBACK");
+    expect(client.release).toHaveBeenCalledOnce();
+    expect(client.release).toHaveBeenCalledWith(rollbackError);
+  });
+
+  it("fails closed when the requested external identity is not active", async () => {
+    const queries: string[] = [];
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        queries.push(sql);
+        if (sql === "BEGIN" || sql === "ROLLBACK") return { rows: [], rowCount: null };
+        if (sql.includes("lock_active_external_identity_lifecycle")) {
+          expect(sql).toContain("lock_active_external_identity_lifecycle");
+          return { rows: [], rowCount: 0 };
+        }
+        return { rows: [], rowCount: 0 };
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
+    const store = new PostgresWebSessionStore(pool, key, () => now);
+
+    await expect(store.create({
+      sessionId: createOpaqueSessionId(),
+      csrfToken: createCsrfToken(),
+      userId,
+      issuer,
+      subject: "subject-1",
+      tokenBundle: { accessToken: "access-token", accessTokenExpiresAt: now.getTime() + 300_000 },
+      idleExpiresAt: new Date(now.getTime() + 1_800_000),
+      absoluteExpiresAt: new Date(now.getTime() + 28_800_000)
+    })).rejects.toThrow("Web session operation failed");
+
+    expect(queries).toContain("BEGIN");
+    expect(queries).toContain("ROLLBACK");
+    expect(client.release).toHaveBeenCalledOnce();
   });
 
 

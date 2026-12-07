@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   decryptOidcLoginPayload,
   encryptOidcLoginPayload,
+  decryptSessionTokenBundle,
+  encryptSessionTokenBundle,
   decryptIdentitySecurityTransactionPayload,
   encryptIdentitySecurityTransactionPayload,
   createOpaqueSessionId
@@ -16,6 +18,15 @@ describe("OIDC login transaction encryption", () => {
       nonce: createOpaqueSessionId()
     };
     expect(decryptOidcLoginPayload(encryptOidcLoginPayload(payload, key), key)).toEqual(payload);
+    const stepUpPayload = {
+      ...payload,
+      stepUp: true,
+      stepUpSessionId: createOpaqueSessionId(),
+      stepUpUserId: "123e4567-e89b-42d3-a456-426614174000",
+      stepUpIssuer: "https://identity.example.test",
+      stepUpSubject: "oidc-subject-123"
+    };
+    expect(decryptOidcLoginPayload(encryptOidcLoginPayload(stepUpPayload, key), key)).toEqual(stepUpPayload);
   });
 
   it("rejects tampered encrypted login transactions", () => {
@@ -40,6 +51,30 @@ describe("OIDC login transaction encryption", () => {
   });
 });
 
+
+describe("encrypted web-session MFA assurance", () => {
+  it("round-trips OIDC MFA assurance inside the authenticated encrypted session bundle", () => {
+    const bundle = {
+      accessToken: "access-token",
+      accessTokenExpiresAt: Date.now() + 60_000,
+      mfaAssurance: {
+        authTime: Math.floor(Date.now() / 1000),
+        acr: "urn:rinovyx:loa:2",
+        amr: ["pwd", "otp"]
+      }
+    };
+    expect(decryptSessionTokenBundle(encryptSessionTokenBundle(bundle, key), key))
+      .toMatchObject({ mfaAssurance: bundle.mfaAssurance });
+  });
+
+  it("rejects malformed MFA assurance before encrypting a session bundle", () => {
+    expect(() => encryptSessionTokenBundle({
+      accessToken: "access-token",
+      accessTokenExpiresAt: Date.now() + 60_000,
+      mfaAssurance: { authTime: -1, acr: "loa2", amr: ["otp"] }
+    } as never, key)).toThrow();
+  });
+});
 
 describe("identity security transaction encryption", () => {
   it("round-trips the callback payload using a separate authenticated encryption domain", () => {

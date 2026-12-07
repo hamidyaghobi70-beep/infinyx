@@ -37,6 +37,9 @@ export const TENANT_PERMISSIONS = [
   "marketing.manage",
   "commission.read",
   "commission.manage",
+  "commission.dispute.submit",
+  "commission.dispute.review",
+  "commission.adjustment.propose",
   "report.read",
   "security.audit.read",
   "integration.manage"
@@ -62,7 +65,8 @@ const OWNER_PERMISSIONS: readonly TenantPermission[] = [
 const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
   ...TENANT_PERMISSIONS.filter(permission =>
     permission !== "security.audit.read" &&
-    permission !== "commission.manage" &&
+    // Every financial mutation is owner-only; non-owner roles may read only.
+    (!permission.startsWith("commission.") || permission === "commission.read") &&
     permission !== "integration.manage"
   )
 ];

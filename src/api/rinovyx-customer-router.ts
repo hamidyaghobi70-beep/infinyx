@@ -129,7 +129,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     const tenantId = readTenantSelector(request, response);
     if (!tenantId) return;
     const body = readBody(request);
-    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes"]);
+    const allowed = new Set(["recordType", "name", "email", "phone", "source", "notes", "sourceCode"]);
     if (!body || Object.keys(body).some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_customer" }); return;
     }
@@ -138,9 +138,11 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     const phone = body.phone === undefined ? null : optionalText(body.phone, 32);
     const notes = body.notes === undefined ? null : optionalText(body.notes, 1000);
     const source = body.source === undefined ? "unknown" : readSource(body.source);
+    const sourceCode = body.sourceCode === undefined || body.sourceCode === null ? null : body.sourceCode;
     if ((body.recordType !== "lead" && body.recordType !== "customer") ||
         name === undefined || name === null || email === undefined || phone === undefined ||
         notes === undefined || source === undefined ||
+        (sourceCode !== null && (typeof sourceCode !== "string" || !/^[A-Z0-9]{6,32}$/u.test(sourceCode))) ||
         (email !== null && (email.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)))) {
       response.status(400).json({ error: "invalid_customer_fields" }); return;
     }
@@ -150,19 +152,55 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        let campaignId: string | null = null;
+        if (sourceCode !== null) {
+          // Serialize attributed acquisition against suspension enforcement.
+          // Manual customer records remain available while suspended.
+          await transaction.query(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+            ["rinovyx-service:" + tenantId]
+          );
+          const activeSuspensions = await transaction.query<{ suspension_id: string }>(
+            `SELECT suspension_id::text AS suspension_id
+               FROM rinovyx_merchant_service_suspensions
+              WHERE tenant_id = $1 AND lifted_at IS NULL
+              LIMIT 1 FOR SHARE`, [tenantId]
+          );
+          if (activeSuspensions.length > 0) return "merchant_suspended" as const;
+          const campaigns = await transaction.query<{ campaign_id: string }>(
+            `SELECT campaign_id::text AS campaign_id
+               FROM marketing_campaigns
+              WHERE tenant_id = $1 AND source_code = $2 AND status = $3
+                AND (starts_at IS NULL OR starts_at <= now())
+                AND (ends_at IS NULL OR ends_at > now())
+              FOR SHARE`,
+            [tenantId, sourceCode, "active"]
+          );
+          if (campaigns.length !== 1) return "campaign_not_attributable" as const;
+          campaignId = campaigns[0]!.campaign_id;
+        }
         await transaction.query(
           `INSERT INTO customers
-             (customer_id, tenant_id, record_type, name, email, phone, source, notes)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
-          [id, tenantId, body.recordType, name, email, phone, source, notes]
+             (customer_id, tenant_id, record_type, name, email, phone, source, notes, campaign_id)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
+          [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
         }, transaction);
       }
-    }).then(() => response.status(201).json({ customerId: id }))
-      .catch(error => handleError(response, error));
+    }).then(result => {
+      if (result === "campaign_not_attributable") {
+        response.status(422).json({ error: "campaign_not_attributable" });
+        return;
+      }
+      if (result === "merchant_suspended") {
+        response.status(409).json({ error: "merchant_suspended" });
+        return;
+      }
+      response.status(201).json({ customerId: id });
+    }).catch(error => handleError(response, error));
   });
 
   router.patch("/store/customers/:customerId", (request: Request, response: Response): void => {

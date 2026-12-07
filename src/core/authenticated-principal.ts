@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from "express";
 import { AuthenticationError } from "./authentication-error.js";
 import { isVerifiedExternalIdentity, type VerifiedExternalIdentity } from "./oidc-jwks-verifier.js";
 import { isVerifiedWebSession, type VerifiedWebSessionIdentity } from "./verified-web-session.js";
+import type { MfaAssurance } from "../security/mfa-assurance.js";
 
 export { AuthenticationError } from "./authentication-error.js";
 export { createOidcJwksPrincipalVerifier } from "./oidc-jwks-verifier.js";
@@ -15,6 +16,7 @@ export interface AuthenticatedPrincipal {
   readonly subject: string;
   readonly audience: readonly string[];
   readonly expiresAt: number;
+  readonly mfaAssurance?: MfaAssurance;
 }
 
 const authenticatedPrincipals = new WeakSet<object>();
@@ -102,7 +104,8 @@ export function createWebSessionAuthenticatedPrincipal(
     issuer: session.issuer,
     subject: session.subject,
     audience: Object.freeze([audience]),
-    expiresAt
+    expiresAt,
+    ...(session.mfaAssurance === undefined ? {} : { mfaAssurance: session.mfaAssurance })
   });
   authenticatedPrincipals.add(principal);
   return principal;
