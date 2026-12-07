@@ -103,36 +103,14 @@ exports.up = (pgm) => {
       ('platform_security_auditor', 'platform.security.audit.read');
 
     DO $platform_executor_role$
-    DECLARE role_exists boolean;
-    DECLARE role_can_login boolean;
-    DECLARE role_bypass_rls boolean;
-    DECLARE role_super boolean;
-    DECLARE role_create_role boolean;
-    DECLARE role_create_db boolean;
-    DECLARE role_replication boolean;
-    DECLARE role_has_members boolean;
     BEGIN
-      SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_platform_finance_executor')
-        INTO role_exists;
-      IF NOT role_exists THEN
-        EXECUTE 'CREATE ROLE infinyx_platform_finance_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS';
-      ELSE
-        SELECT rolcanlogin, rolbypassrls, rolsuper, rolcreaterole, rolcreatedb, rolreplication
-          INTO role_can_login, role_bypass_rls, role_super, role_create_role, role_create_db, role_replication
-          FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_platform_finance_executor';
-        SELECT EXISTS (
-          SELECT 1
-            FROM pg_catalog.pg_auth_members membership
-            JOIN pg_catalog.pg_roles granted_role ON granted_role.oid = membership.roleid
-            JOIN pg_catalog.pg_roles member_role ON member_role.oid = membership.member
-           WHERE granted_role.rolname = 'infinyx_platform_finance_executor'
-              OR member_role.rolname = 'infinyx_platform_finance_executor'
-        ) INTO role_has_members;
-        IF role_can_login OR NOT role_bypass_rls OR role_super OR role_create_role
-           OR role_create_db OR role_replication OR role_has_members THEN
-          RAISE EXCEPTION 'Existing platform finance executor role has unsafe attributes or memberships';
-        END IF;
+      IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles
+         WHERE rolname = 'infinyx_platform_finance_executor'
+      ) THEN
+        RAISE EXCEPTION 'Platform finance executor role already exists; refusing to adopt unknown privileges';
       END IF;
+      EXECUTE 'CREATE ROLE infinyx_platform_finance_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS';
     END;
     $platform_executor_role$;
 
@@ -559,18 +537,40 @@ exports.up = (pgm) => {
     REVOKE ALL ON FUNCTION public.platform_get_payment_submission(uuid, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_list_settlements(uuid) FROM PUBLIC;
 
-    DO $platform_api_grants$
+    DO $platform_app_role$
+    DECLARE
+      app_role_exists boolean;
+      app_role_login boolean;
+      app_role_super boolean;
+      app_role_bypass boolean;
+      app_role_create_role boolean;
+      app_role_create_db boolean;
+      app_role_replication boolean;
     BEGIN
-      IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
-        GRANT EXECUTE ON FUNCTION public.platform_check_permission(uuid, text) TO infinyx_app;
-        GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
-        GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app;
-        GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app;
-        GRANT EXECUTE ON FUNCTION public.platform_get_payment_submission(uuid, uuid) TO infinyx_app;
-        GRANT EXECUTE ON FUNCTION public.platform_list_settlements(uuid) TO infinyx_app;
+      SELECT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'
+      ) INTO app_role_exists;
+      IF NOT app_role_exists THEN
+        EXECUTE 'CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION';
+      ELSE
+        SELECT rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication
+          INTO app_role_login, app_role_super, app_role_bypass,
+               app_role_create_role, app_role_create_db, app_role_replication
+          FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app';
+        IF app_role_login OR app_role_super OR app_role_bypass OR app_role_create_role
+           OR app_role_create_db OR app_role_replication THEN
+          RAISE EXCEPTION 'Existing infinyx_app group role has unsafe attributes';
+        END IF;
       END IF;
     END;
-    $platform_api_grants$;
+    $platform_app_role$;
+
+    GRANT EXECUTE ON FUNCTION public.platform_check_permission(uuid, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_get_payment_submission(uuid, uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_list_settlements(uuid) TO infinyx_app;
 
     CREATE FUNCTION public.reject_platform_staff_identity_mutation()
     RETURNS trigger
