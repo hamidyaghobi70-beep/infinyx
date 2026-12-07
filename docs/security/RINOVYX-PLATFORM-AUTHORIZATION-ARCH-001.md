@@ -72,7 +72,7 @@ The guard must:
 
 The initial finance roles are platform-wide: authorized finance staff can review all RINOVYX settlements. The API does not accept a client-supplied tenant selector for platform finance. Any future regional or per-tenant staff scope requires a separate explicit authorization design.
 
-Access administration must be distinct from finance authority. `platform_access_admin` alone cannot verify or reject payments. Finance viewers cannot mutate. Verifiers/reviewers receive only the explicitly assigned finance actions.
+Access administration must be distinct from finance authority. `platform_access_admin` alone cannot verify or reject payments. Finance viewers cannot mutate. Verifiers/reviewers receive only the explicitly assigned finance actions. Sensitive finance mutations must also require a recent MFA/step-up assertion from the verified identity provider; tenant role or an unverified request flag is never acceptable evidence.
 
 ## 6. Commission payment boundary
 
@@ -162,6 +162,7 @@ Implemented in the branch:
 
 Still not authorized or completed:
 - No production employee account or role assignment has been provisioned.
+- The current authenticated-principal/session contract does not yet retain verified OIDC `auth_time`/`acr`/`amr` evidence. MFA step-up enforcement for verify/reject is therefore a mandatory pre-production gate; finance routes remain unactivated in the default runtime until this is implemented and independently tested.
 - No live bank-account connectivity or automatic bank-receipt verification exists; the verifier's independent bank reconciliation remains an operational control.
 - No production database role or migration has been applied outside CI.
 - No merge, release, deployment, production configuration, or live financial operation has occurred.
