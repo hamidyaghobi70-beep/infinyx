@@ -14,6 +14,9 @@ function authorizationPool(role: string) {
   const client = {
     async query(sql: string) {
       statements.push(sql);
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "50000000-0000-4000-8000-000000000005" }], rowCount: 1 };
+      }
       if (sql.includes("FROM tenant_memberships") && sql.includes("FOR SHARE")) {
         return {
           rows: [{
