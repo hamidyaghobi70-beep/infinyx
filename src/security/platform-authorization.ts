@@ -9,7 +9,7 @@ export const PLATFORM_PERMISSIONS = [
   "platform.finance.payment.read",
   "platform.finance.payment.verify",
   "platform.finance.payment.reject",
-  "platform.finance.access.manage",
+  "platform.access.manage",
   "platform.security.audit.read"
 ] as const;
 
