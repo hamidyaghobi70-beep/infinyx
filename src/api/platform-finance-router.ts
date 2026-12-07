@@ -39,7 +39,13 @@ async function withPlatformTransaction<T>(
     await client.query("SELECT set_config('app.tenant_id', '', true)");
     const decision = await authorizePlatformPermission(client, principal, permission);
     if (!decision.allowed) {
-      await client.query("ROLLBACK");
+      const reasonCode = decision.reason === "staff_inactive" ? "account_inactive"
+        : decision.reason === "permission_missing" ? "permission_missing" : "policy_rejected";
+      await client.query(
+        "SELECT public.platform_record_authorization_denial($1::uuid, $2, $3)",
+        [principal.userId, permission, reasonCode]
+      );
+      await client.query("COMMIT");
       open = false;
       response.status(404).json({ error: "platform_resource_not_found" });
       return null;
