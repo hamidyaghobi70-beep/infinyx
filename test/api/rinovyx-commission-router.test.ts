@@ -120,34 +120,24 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_payment_submission" });
   });
 
-  it("rejects malformed payment submission identifiers before database access", async () => {
-    const app = await authenticatedApp();
-    const response = await request(app)
-      .post("/commission/payment-submissions/not-a-uuid/verify")
-      .query({ tenantId: "tenant-a" })
-      .send({});
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_payment_submission_id" });
-  });
-
-  it("requires an empty verification body so clients cannot self-assert verification", async () => {
+  it("disables legacy tenant payment verification regardless of tenant role", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
       .post("/commission/payment-submissions/00000000-0000-4000-8000-000000000010/verify")
       .query({ tenantId: "tenant-a" })
-      .send({ verified: true });
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "verification_body_must_be_empty" });
+      .send({});
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "payment_operation_not_available" });
   });
 
-  it("requires a non-empty reason before rejecting a payment claim", async () => {
+  it("disables legacy tenant payment rejection regardless of tenant role", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
       .post("/commission/payment-submissions/00000000-0000-4000-8000-000000000010/reject")
       .query({ tenantId: "tenant-a" })
-      .send({ reason: " " });
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_rejection_reason" });
+      .send({ reason: "Bank receipt not found" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "payment_operation_not_available" });
   });
 
 });
