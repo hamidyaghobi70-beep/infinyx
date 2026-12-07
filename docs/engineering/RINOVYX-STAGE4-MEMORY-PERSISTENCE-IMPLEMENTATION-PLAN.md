@@ -45,7 +45,7 @@ Before any code change:
 
 ### WP1 — Data contract and classification
 
-**Status: POLICY BOUNDARY APPROVED — RECORD ALLOWLIST AND RETENTION DETAILS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The Founder approved on 2026-12-07 the conservative boundary of non-sensitive, system-generated operational state only, with explicit prohibition of personal/customer data, raw messages/conversations, credentials/tokens/sessions, bank/payment/financial data, health/biometric/special-category data, and unknown/unclassified data. Exact record types still require allowlisting and schemas; retention duration remains pending.
+**Status: FOUNDER POLICY/DEFAULTS APPROVED — INITIAL ALLOWLIST EMPTY; OPERATIONAL IDENTIFIERS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The Founder approved on 2026-12-07 the conservative boundary of non-sensitive, system-generated operational state only, with explicit prohibition of personal/customer data, raw messages/conversations, credentials/tokens/sessions, bank/payment/financial data, health/biometric/special-category data, and unknown/unclassified data. Exact record types still require allowlisting and schemas; retention duration remains pending.
 
 Define before schema implementation:
 - the permitted Memory record fields and explicit allowlist;
@@ -160,3 +160,10 @@ WP0 is complete. WP1 and WP2 proposals and the WP2 contract-compatibility addend
 The Founder approved the initial Memory data-policy boundary: only explicitly allowlisted, non-sensitive, system-generated operational state may be persisted. Personal/customer-identifying data; raw messages, DMs, emails, transcripts, uploads, and unrestricted conversation histories; passwords, API keys, tokens, sessions, private/signing/encryption keys, authentication assertions, MFA secrets/recovery codes; bank/payment/payout/financial records; health, biometric, special-category data; and unknown/unclassified data are prohibited. Unknown record types/classifications must be denied by default.
 
 This closes the policy-boundary decision only. Exact record-type allowlisting, per-type schemas, expiry/maximum retention, backup retention/purge, and tombstone duration remain pending. WP3 implementation remains unauthorized; no code or runtime changes are permitted by this decision.
+
+
+## 9. Founder decision update — 2026-12-07
+
+The Founder approved the consolidated WP1/WP2 decision package. The initial record allowlist is empty; no application record type is currently authorized for persistence. The logical envelope is v1, expiry is mandatory, default TTL is 7 days, maximum TTL is 30 days, and implicit refresh-on-read is prohibited. Node.js 22.13.0 or later is the approved minimum target, with an exact-floor CI job required. Key material is supplied through a host-managed secret facility, separately protected recovery copy and staged rotation are required, and keys must never be stored in source control or beside the database. Backup policy is seven daily encrypted recovery points; RPO 24h and RTO 4h are planning targets pending restore drills. The database uses a dedicated service-owned local path, restrictive permissions, and a single owning process, separate from F-01 Audit. Expired/deleted data must age out of backups under a documented purge policy; restores must enforce expiry before serving data. Tombstones remain until stale-writer risk is bounded.
+
+The exact secret facility, named recovery custodian, service identity, and filesystem path remain operational prerequisites. This decision does not authorize implementation. WP3/WP4/WP5 remain gated by separate explicit authorization and evidence.
