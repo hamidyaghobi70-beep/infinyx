@@ -146,6 +146,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       DATABASE_SSL: "disable",
       NODE_ENV: "test"
     });
+    await expect(appPool.query("SELECT user_id FROM platform_staff_accounts"))
+      .rejects.toThrow(/permission denied/i);
   }, 30_000);
 
   afterAll(async () => {
@@ -1226,6 +1228,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(payment.status).toBe(201);
     expect(payment.body.verificationRequired).toBe(true);
     const paymentSubmissionId = payment.body.submission.payment_submission_id as string;
+
+    const legacyOwnerVerification = await request(app)
+      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(legacyOwnerVerification.status).toBe(404);
+    const paymentAfterLegacyAttempt = await adminPool.query<{ state: string }>(
+      `SELECT state FROM rinovyx_settlement_payment_submissions
+        WHERE tenant_id = $1 AND payment_submission_id = $2::uuid`,
+      [tenantA, paymentSubmissionId]
+    );
+    expect(paymentAfterLegacyAttempt.rows[0]?.state).toBe("submitted");
 
     const verifierId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
