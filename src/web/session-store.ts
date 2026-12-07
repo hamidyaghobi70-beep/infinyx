@@ -68,6 +68,7 @@ export class PostgresWebSessionStore {
     validateNewSession(input);
     let client: PoolClient | undefined;
     let transactionStarted = false;
+    let releaseError: Error | undefined;
     try {
       client = await this.pool.connect();
       await client.query("BEGIN");
@@ -146,11 +147,18 @@ export class PostgresWebSessionStore {
       transactionStarted = false;
     } catch {
       if (client && transactionStarted) {
-        try { await client.query("ROLLBACK"); } catch { /* preserve fail-closed result */ }
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          // A client with an uncertain transaction state must not return to the pool.
+          releaseError = rollbackError instanceof Error
+            ? rollbackError
+            : new Error("Web session transaction rollback failed.");
+        }
       }
       throw new WebSessionStoreError();
     } finally {
-      client?.release();
+      client?.release(releaseError);
     }
   }
 
