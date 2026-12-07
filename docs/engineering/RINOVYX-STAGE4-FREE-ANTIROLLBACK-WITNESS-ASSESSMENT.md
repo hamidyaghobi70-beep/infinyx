@@ -118,3 +118,12 @@ Provider connection: NOT AUTHORIZED.
 WP3 implementation: NOT AUTHORIZED.
 
 This document is documentation and feasibility analysis only. No GitHub ruleset/branch protection, Cloudflare project, namespace, Upstash/Neon/Supabase resource, key, code, tests, migration, or runtime configuration was created or changed.
+
+
+## 9. Founder decision — independent recovery custody
+
+**Founder decision (2026-12-07): APPROVED IN PRINCIPLE.** An independent recovery custodian is required for the proposed GitHub generation witness and must be administratively separate from routine Cloudflare runtime/deployment access.
+
+This approval establishes the governance requirement only. It does not name or appoint a person. The custodian's identity, GitHub account, access scope, recovery procedure, and backup/delegation arrangement remain **PENDING**. Until those details are explicitly confirmed and the protections are independently verified, the GitHub witness remains a conditional design candidate and must not be relied on as an active anti-rollback control.
+
+No repository ruleset, branch protection, account, cloud resource, credential, or provider connection was configured by this decision. WP3 remains NOT AUTHORIZED.
