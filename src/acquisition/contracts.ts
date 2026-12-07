@@ -12,6 +12,8 @@ export interface StoreAcquisitionProfile {
   readonly locale: "fa" | "en" | "ar";
   readonly products: readonly AcquisitionProduct[];
   readonly excludedTerms?: readonly string[];
+  /** Optional product/category terms used only for official, authorized discovery. */
+  readonly discoveryTerms?: readonly string[];
 }
 
 export type ProspectSignalKind =

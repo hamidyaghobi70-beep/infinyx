@@ -1,5 +1,6 @@
 export { CustomerAcquisitionEngine } from "./acquisition-engine.js";
 export { DisabledInstagramDiscoveryPort, DisabledProspectAnalysisPort } from "./ports.js";
+export { MetaInstagramHashtagDiscoveryPort, InstagramDiscoveryProviderError, type MetaInstagramHashtagDiscoveryOptions } from "./meta-instagram-discovery.js";
 export { ModelProspectAnalysisPort } from "./model-prospect-analysis.js";
 export { normalizeProspectText, scoreProspect } from "./scoring.js";
 export {
