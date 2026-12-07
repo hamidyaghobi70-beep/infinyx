@@ -246,3 +246,8 @@ A separate custodian/administrative principal is mandatory; otherwise the same o
 **Next gate:** Founder must identify an independent recovery custodian or reject the GitHub witness design. Do not configure rulesets, create repositories, connect providers, or create cloud resources until that authority decision is explicit.
 
 Cloudflare mobile app installation is not evidence that a Workers account, project, or Durable Object namespace exists. The existing instruction that no RINOVYX Cloudflare project exists remains in force. WP3 remains NOT AUTHORIZED.
+
+
+## 17. Founder approval — independent recovery custodian requirement — 2026-12-07
+
+Founder approved the requirement for an independent recovery custodian in principle. This is a governance approval, not an appointment: the person's identity and exact access/recovery scope remain pending. The GitHub witness is not an active anti-rollback control until separation of duties and protections are established and verified. No ruleset, branch protection, provider connection, or resource was configured. WP3 remains NOT AUTHORIZED.
