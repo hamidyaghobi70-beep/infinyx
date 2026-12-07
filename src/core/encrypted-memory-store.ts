@@ -159,7 +159,7 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
         if (!snapshot.exists) return snapshot;
         if (typeof snapshot.value !== "string") throw cryptoError("Stored row is not a serialized encrypted envelope.");
         const plaintext = await this.#decrypt(snapshot.value, target);
-        const record = parseRecord(plaintext, this.#recordTypes, this.#maxTtlMs, this.#now());
+        const record = parseRecord(plaintext, this.#recordTypes, this.#maxTtlMs, this.#now(), true);
         if (Date.parse(record.expiresAt) > this.#now()) {
           return { exists: true, value: plaintext, version: snapshot.version };
         }
@@ -300,7 +300,7 @@ function requireRecord(value: unknown, types: ReadonlyMap<string, MemoryRecordTy
   return value;
 }
 
-function parseRecord(serialized: string, types: ReadonlyMap<string, MemoryRecordTypeDefinition>, maxTtl: number, now: number): MemoryRecordEnvelope {
+function parseRecord(serialized: string, types: ReadonlyMap<string, MemoryRecordTypeDefinition>, maxTtl: number, now: number, allowExpired: boolean): MemoryRecordEnvelope {
   let parsed: unknown;
   try { parsed = JSON.parse(serialized) as unknown; }
   catch (cause) { throw new EncryptedMemoryStoreError("MEMORY_RECORD_REJECTED", "Memory record is not valid JSON.", { cause }); }
@@ -318,7 +318,7 @@ function parseRecord(serialized: string, types: ReadonlyMap<string, MemoryRecord
   const created = canonicalTime(item.createdAt);
   const expires = canonicalTime(item.expiresAt);
   if (created === undefined || expires === undefined || created > now + MAX_CLOCK_SKEW_MS ||
-      expires <= created || expires - created > maxTtl || expires <= now) {
+      expires <= created || expires - created > maxTtl || (!allowExpired && expires <= now)) {
     throw recordError("Memory record timestamps or retention window are invalid.");
   }
   let valid = false;
