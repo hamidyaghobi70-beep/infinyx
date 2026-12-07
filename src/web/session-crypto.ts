@@ -215,8 +215,8 @@ function isValidOidcLoginPayload(value: unknown): value is OidcLoginPayload {
         typeof item.stepUpUserId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(item.stepUpUserId) &&
         typeof item.stepUpIssuer === "string" && item.stepUpIssuer.length > 0 && item.stepUpIssuer.length <= 2048 &&
         typeof item.stepUpSubject === "string" && item.stepUpSubject.length > 0 && item.stepUpSubject.length <= 512 &&
-        !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(item.stepUpIssuer) &&
-        !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(item.stepUpSubject)
+        !/[\u0000-\u001f\u007f-\u009f]/u.test(item.stepUpIssuer) &&
+        !/[\u0000-\u001f\u007f-\u009f]/u.test(item.stepUpSubject)
       : item.stepUpSessionId === undefined && item.stepUpUserId === undefined &&
         item.stepUpIssuer === undefined && item.stepUpSubject === undefined);
 }
