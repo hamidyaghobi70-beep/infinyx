@@ -16,6 +16,7 @@ describe("RINOVYX authenticated API router", () => {
 
     expect(routes).toEqual([
       { path: "/finance/settlements", methods: ["get"] },
+      { path: "/finance/payment-submissions", methods: ["get"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId", methods: ["get"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
