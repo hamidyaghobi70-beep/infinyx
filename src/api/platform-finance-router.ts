@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
@@ -108,15 +107,15 @@ export function createPlatformFinanceRouter(pool: Pool): Router {
           "SELECT public.platform_get_payment_submission($1::uuid, $2::uuid) AS result",
           [getAuthenticatedPrincipal(request)!.userId, id]
         );
-        return result.rows[0]?.result ?? null;
+        return { submission: result.rows[0]?.result ?? null };
       }
-    ).then(submission => {
-      if (submission === null) return;
-      if (submission === null || typeof submission !== "object") {
+    ).then(value => {
+      if (value === null) return;
+      if (value.submission === null || typeof value.submission !== "object") {
         response.status(404).json({ error: "payment_submission_not_found" });
         return;
       }
-      response.status(200).json({ submission });
+      response.status(200).json({ submission: value.submission });
     });
   });
 
