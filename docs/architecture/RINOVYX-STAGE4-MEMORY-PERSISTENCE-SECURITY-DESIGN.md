@@ -116,7 +116,7 @@ Proposed controls:
 - test corruption, missing key, wrong key, disk full, interrupted backup, and interrupted restore;
 - define backup expiry and secure deletion, including all retained copies.
 
-Backup retention duration, RPO, RTO, and operator role remain pending decisions.
+Backup retention is approved as seven daily encrypted recovery points. RPO 24 hours and RTO 4 hours are approved planning targets only, not verified operational guarantees. The named recovery custodian and concrete operator role remain pending assignment.
 
 ## 8. Retention and deletion
 
@@ -187,12 +187,12 @@ Before any implementation can be accepted:
 
 | Decision | Current status |
 |---|---|
-| WP1 prohibited-data policy | FOUNDER APPROVED 2026-12-07; exact record-type allowlist pending |
-| Retention durations and expiry exceptions | Founder decision pending |
-| Supported Node.js minimum (22.12 vs 22.13+) | Engineering compatibility decision pending |
-| Key provider and recovery custodian | Founder/operations decision pending |
-| Backup retention, RPO, and RTO | Founder/operations decision pending |
-| Filesystem path and service-account permission model | Operations design pending |
+| WP1 prohibited-data policy | FOUNDER APPROVED 2026-12-07; initial record allowlist intentionally empty |
+| Retention defaults | FOUNDER APPROVED: mandatory expiry, 7-day default TTL, 30-day maximum; exact per-type schemas remain future decisions |
+| Supported Node.js minimum | FOUNDER APPROVED TARGET: 22.13.0 or later, exact-floor CI required |
+| Key custody policy | FOUNDER APPROVED: host-managed secret injection and separately protected recovery copy; concrete provider/custodian assignment pending |
+| Backup/RPO/RTO defaults | FOUNDER APPROVED: seven daily encrypted copies; RPO 24h / RTO 4h planning targets, unverified |
+| Filesystem ownership policy | FOUNDER APPROVED: dedicated service-owned local path, restrictive permissions, single process; concrete path/service identity pending |
 | Migration maintenance window and operator procedure | Operations design pending |
 
 ## 13. Governance and next step
