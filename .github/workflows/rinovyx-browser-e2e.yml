@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/security-foundation-v1-integrated
+      - feature/rinovyx-premium-dashboard-skin
   pull_request:
     branches:
       - release/core-engine-b01-baseline
