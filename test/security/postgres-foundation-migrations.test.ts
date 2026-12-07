@@ -2,6 +2,8 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
+const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
+const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
 
 const migrations = [
   ["001_initial_tenant_schema.cjs", require("../../migrations/001_initial_tenant_schema.cjs"), ["CREATE TABLE tenants", "CREATE TABLE tenant_memberships", "FORCE ROW LEVEL SECURITY"]],
@@ -38,6 +40,23 @@ describe("PostgreSQL security foundation migrations", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\n");
     for (const fragment of required) expect(sql).toContain(fragment);
+  });
+
+  it("keeps the settlement ledger migration forward-only to prevent financial data loss", () => {
+    const statements: string[] = [];
+    expect(() => settlementLedgerMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only.*delete settlement statements.*financial ledger history/i);
+    expect(statements).toEqual([]);
+  });
+
+  it("keeps commission-rate history forward-only and protects rows from update or delete", () => {
+    const statements: string[] = [];
+    commissionRateRulesMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("BEFORE UPDATE OR DELETE ON rinovyx_store_commission_rate_rules");
+    expect(sql).toContain("RINOVYX commission rate rules are immutable");
+    expect(() => commissionRateRulesMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only.*delete the store commission rate history/i);
   });
 
   it("protects tenant membership audit history from mutation", () => {
