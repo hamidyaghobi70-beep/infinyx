@@ -261,6 +261,7 @@ NODE
   runtime_database_url="$(node --input-type=module -e 'let s="";for await(const c of process.stdin)s+=c;process.stdout.write(JSON.parse(s).databaseUrl)' <<<"$runtime_credentials")"
 
   runtime_port="${INFINYX_RUNTIME_TEST_PORT:-18444}"
+  # These values exercise startup validation only; this disposable realm does not assert production MFA claim mapping.
   NODE_ENV=test \
   HOST=127.0.0.1 \
   PORT="$runtime_port" \
@@ -274,7 +275,6 @@ NODE
   OIDC_REDIRECT_URI="$REDIRECT_URI" \
   PUBLIC_ORIGIN="$PUBLIC_ORIGIN" \
   API_AUDIENCE="https://rinovyx-api.private" \
-  # These values exercise startup validation only; this disposable realm does not assert the production MFA claim mapping.
   OIDC_MFA_REQUIRED_ACR="urn:rinovyx:test:loa:2" \
   OIDC_MFA_REQUIRED_AMR="otp" \
   OIDC_MFA_MAX_AGE_SECONDS=300 \
