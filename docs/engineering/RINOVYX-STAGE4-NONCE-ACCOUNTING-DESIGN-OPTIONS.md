@@ -58,3 +58,14 @@ Before WP3:
 ## 6. Governance
 
 This is a provisional design comparison. It is not a cryptographic certification and does not close the nonce-accounting gate. WP3 implementation remains **NOT AUTHORIZED**. No code, tests, database, keys, migrations, runtime wiring, live operation, merge, release, or deployment were performed or authorized.
+
+
+## 7. Standards-bound invocation and aggregate-key limits — review update
+
+For the 96-bit random-IV/RBG-based construction, NIST SP 800-38D §8.3 sets a maximum of 2^32 authenticated-encryption invocations under a given key, aggregated across all instances that use that key. This is a hard outer bound, not an operational target. The configured stop/rotation threshold must be lower and justified by the accepted security margin and expected workload.
+
+The design must also account for cumulative encrypted blocks under each key; invocation count alone is insufficient. Usage accounting is global to the key, not local to a process, database copy, tenant, or deployment. Key reuse across clones/environments is prohibited unless a shared, rollback-safe accounting authority covers all uses.
+
+The exact lower operational invocation threshold and cumulative-block ceiling remain OPEN. Do not infer either value from the 2^32 outer bound. The final parameter set requires independent cryptographic review.
+
+Reference: NIST SP 800-38D §§8 and 8.3, https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf
