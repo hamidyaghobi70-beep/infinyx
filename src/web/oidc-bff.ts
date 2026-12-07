@@ -16,6 +16,7 @@ import {
 import { validateBffCsrf } from "./csrf.js";
 import { PostgresOidcLoginTransactionStore } from "./oidc-login-transactions.js";
 import { PostgresWebSessionStore } from "./session-store.js";
+import { isFreshPlatformFinanceMfa, parseOidcMfaAssurance, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 
 export interface OidcBffConfiguration {
   readonly issuer: string;
@@ -23,6 +24,7 @@ export interface OidcBffConfiguration {
   readonly clientSecret: string;
   readonly redirectUri: string;
   readonly publicOrigin: string;
+  readonly platformFinanceMfaPolicy?: PlatformFinanceMfaPolicy;
 }
 
 export class OidcBffConfigurationError extends Error {
@@ -59,6 +61,10 @@ export function validateOidcBffConfiguration(value: OidcBffConfiguration): void 
       redirectUri.pathname !== "/auth/callback" || redirectUri.search || redirectUri.hash ||
       redirectUri.username || redirectUri.password) {
     throw new OidcBffConfigurationError();
+  }
+  if (value.platformFinanceMfaPolicy !== undefined) {
+    try { validatePlatformFinanceMfaPolicy(value.platformFinanceMfaPolicy); }
+    catch { throw new OidcBffConfigurationError(); }
   }
 }
 
@@ -196,6 +202,20 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
 
   return Object.freeze({
     startLogin: async (_request: IncomingMessage, response: ServerResponse): Promise<void> => {
+      let loginUrl: URL;
+      try { loginUrl = new URL(_request.url ?? "/", dependencies.configuration.publicOrigin); }
+      catch { sendLoginFailure(response, 400, "invalid_login_request"); return; }
+      const stepUpValues = loginUrl.searchParams.getAll("step_up");
+      if (stepUpValues.length > 1 || (stepUpValues.length === 1 && stepUpValues[0] !== "platform-finance")) {
+        sendLoginFailure(response, 400, "invalid_login_request");
+        return;
+      }
+      const platformFinanceStepUp = stepUpValues[0] === "platform-finance";
+      const mfaPolicy = dependencies.configuration.platformFinanceMfaPolicy;
+      if (platformFinanceStepUp && !mfaPolicy) {
+        sendLoginFailure(response, 503, "mfa_step_up_unavailable");
+        return;
+      }
       const state = clientApi.randomState();
       const nonce = clientApi.randomNonce();
       const codeVerifier = clientApi.randomPKCECodeVerifier();
@@ -206,7 +226,7 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       await dependencies.loginTransactions.create(
         state,
         browserBinding,
-        { codeVerifier, nonce },
+        { codeVerifier, nonce, ...(platformFinanceStepUp ? { stepUp: true } : {}) },
         expiresAt
       );
 
@@ -217,7 +237,8 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         code_challenge: codeChallenge,
         code_challenge_method: "S256",
         state,
-        nonce
+        nonce,
+        ...(platformFinanceStepUp ? { acr_values: mfaPolicy!.requiredAcr, prompt: "login", max_age: "0" } : {})
       });
 
       response.statusCode = 302;
@@ -283,6 +304,7 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         return;
       }
       const expiresIn = tokenResponse.expires_in;
+      const mfaAssurance = parseOidcMfaAssurance(claims);
       if (!claims || claims.iss !== dependencies.configuration.issuer ||
           typeof claims.sub !== "string" || claims.sub.length < 1 ||
           claims.sub.length > 512 || /[\u0000-\u001f\u007f-\u009f]/u.test(claims.sub) ||
@@ -296,6 +318,11 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
             (typeof tokenResponse.refresh_token !== "string" ||
              tokenResponse.refresh_token.length < 1 || tokenResponse.refresh_token.length > 16_384))) {
         sendLoginFailure(response, 401, "authentication_failed");
+        return;
+      }
+      if (pending.stepUp === true &&
+          !isFreshPlatformFinanceMfa(mfaAssurance, dependencies.configuration.platformFinanceMfaPolicy, now())) {
+        sendLoginFailure(response, 401, "mfa_step_up_failed");
         return;
       }
 
@@ -348,7 +375,8 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
           tokenBundle: {
             accessToken: tokenResponse.access_token,
             ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
-            accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000
+            accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000,
+            ...(mfaAssurance === undefined ? {} : { mfaAssurance })
           },
           idleExpiresAt,
           absoluteExpiresAt

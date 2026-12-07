@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
+import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -94,10 +95,24 @@ function paymentId(request: Request, response: Response): string | null {
   return value;
 }
 
-export function createPlatformFinanceRouter(pool: Pool): Router {
+export function createPlatformFinanceRouter(
+  pool: Pool,
+  mfaPolicy?: PlatformFinanceMfaPolicy,
+  now: () => Date = () => new Date()
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
+  if (mfaPolicy !== undefined) validatePlatformFinanceMfaPolicy(mfaPolicy);
+  const requireFreshFinanceMfa = (request: Request, response: Response): boolean => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) return true;
+    if (!isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
+      response.status(403).json({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" });
+      return false;
+    }
+    return true;
+  };
   const router = Router();
 
   router.get("/finance/settlements", (request: Request, response: Response): void => {
@@ -160,6 +175,7 @@ export function createPlatformFinanceRouter(pool: Pool): Router {
       response.status(400).json({ error: "verification_body_must_be_empty" });
       return;
     }
+    if (!requireFreshFinanceMfa(request, response)) return;
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.verify",
       async client => {
@@ -195,6 +211,7 @@ export function createPlatformFinanceRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_rejection_reason" });
       return;
     }
+    if (!requireFreshFinanceMfa(request, response)) return;
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.reject",
       async client => {

@@ -18,6 +18,9 @@ const environmentSchema = z.object({
   OIDC_CLIENT_SECRET: z.string().min(1).max(4096).optional(),
   OIDC_REDIRECT_URI: z.string().min(1).max(2048).optional(),
   PUBLIC_ORIGIN: z.string().min(1).max(2048).optional(),
+  OIDC_MFA_REQUIRED_ACR: z.string().min(1).max(256).refine(value => value === value.trim() && !/[\u0000-\u001f\u007f-\u009f]/u.test(value)).optional(),
+  OIDC_MFA_REQUIRED_AMR: z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/u).optional(),
+  OIDC_MFA_MAX_AGE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
   API_AUDIENCE: z.string().min(1).max(256).optional(),
   SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
@@ -96,6 +99,7 @@ const environmentSchema = z.object({
   const required: Array<keyof typeof config> = [
     "DATABASE_URL", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET",
     "OIDC_REDIRECT_URI", "PUBLIC_ORIGIN", "API_AUDIENCE",
+    "OIDC_MFA_REQUIRED_ACR", "OIDC_MFA_REQUIRED_AMR",
     "SESSION_ENCRYPTION_KEY_BASE64", "TRANSACTION_ENCRYPTION_KEY_BASE64",
     "RATE_LIMIT_HASH_KEY_BASE64"
   ];

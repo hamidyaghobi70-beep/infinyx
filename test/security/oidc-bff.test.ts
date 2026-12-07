@@ -84,6 +84,7 @@ function setup() {
     });
     return tokenResponse;
   });
+  let authorizationParams: Record<string, string> | undefined;
   const oidcClient = {
     randomState: () => state,
     randomNonce: () => nonce,
@@ -93,6 +94,7 @@ function setup() {
       return "synthetic-pkce-challenge";
     },
     buildAuthorizationUrl: (_config: unknown, params: Record<string, string>) => {
+      authorizationParams = { ...params };
       expect(params.code_challenge_method).toBe("S256");
       expect(params.nonce).toBe(nonce);
       expect(params.state).toBe(state);
@@ -104,12 +106,15 @@ function setup() {
   } as unknown as OidcBffClient;
 
   let transactionConsumed = false;
+  let createdLoginPayload: { stepUp?: boolean } = {};
   const pendingTransactions = {
-    create: vi.fn(async () => undefined),
+    create: vi.fn(async (_state: string, _binding: string, payload: { stepUp?: boolean }) => {
+      createdLoginPayload = payload;
+    }),
     consume: vi.fn(async () => {
       if (transactionConsumed) return null;
       transactionConsumed = true;
-      return { codeVerifier: verifier, nonce };
+      return { codeVerifier: verifier, nonce, ...createdLoginPayload };
     })
   } as unknown as PostgresOidcLoginTransactionStore;
 
@@ -149,7 +154,12 @@ function setup() {
     clientId: "infinyx-web",
     clientSecret: "synthetic-client-secret",
     redirectUri,
-    publicOrigin
+    publicOrigin,
+    platformFinanceMfaPolicy: {
+      requiredAcr: "urn:rinovyx:loa:2",
+      requiredAmr: "otp",
+      maxAgeSeconds: 300
+    }
   };
 
   const dependencies = {
@@ -165,11 +175,59 @@ function setup() {
   return {
     handlers, dependencies, state, nonce, verifier, csrfToken, tokenResponse,
     authorizationCodeGrant, oidcClient, pendingTransactions, sessions,
-    database, storedSession, get createdSession() { return createdSession; }
+    database, storedSession,
+    get createdSession() { return createdSession; },
+    get authorizationParams() { return authorizationParams; }
   };
 }
 
 describe("OIDC-backed Node BFF handlers", () => {
+  it("requests a fresh platform-finance MFA step-up and persists validated OIDC assurance claims", async () => {
+    const f = setup();
+    f.tokenResponse.claims = () => ({
+      iss: issuer, sub: "subject-123", aud: "infinyx-web",
+      auth_time: Math.floor(Date.now() / 1000),
+      acr: "urn:rinovyx:loa:2",
+      amr: ["pwd", "otp"]
+    });
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, { redirect: "manual" });
+    expect(login.status).toBe(302);
+    expect(f.authorizationParams).toMatchObject({
+      acr_values: "urn:rinovyx:loa:2",
+      prompt: "login",
+      max_age: "0"
+    });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    expect(f.pendingTransactions.create).toHaveBeenCalledWith(
+      f.state, expect.any(String),
+      { codeVerifier: f.verifier, nonce: f.nonce, stepUp: true },
+      expect.any(Date)
+    );
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+    expect(callback.status).toBe(303);
+    expect(f.createdSession).toMatchObject({
+      tokenBundle: { mfaAssurance: { acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] } }
+    });
+  });
+
+  it("rejects a step-up callback when the provider omits fresh MFA assurance", async () => {
+    const f = setup();
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, { redirect: "manual" });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: bindingCookie } }
+    );
+    expect(callback.status).toBe(401);
+    expect(f.sessions.create).not.toHaveBeenCalled();
+  });
+
+
   it("starts an authorization-code login with PKCE, state, nonce, and browser binding", async () => {
     const f = setup();
     const base = await openServer(f.handlers);

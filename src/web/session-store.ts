@@ -31,6 +31,7 @@ export interface NewWebSession {
 }
 
 export interface StoredWebSession {
+  readonly mfaAssurance?: import("../security/mfa-assurance.js").MfaAssurance;
   readonly userId: string;
   readonly issuer: string;
   readonly subject: string;
@@ -215,6 +216,7 @@ export class PostgresWebSessionStore {
         csrfTokenHash: Buffer.from(row.csrf_token_hash),
         csrfToken: tokenBundle.csrfToken,
         tokenBundle,
+        ...(tokenBundle.mfaAssurance === undefined ? {} : { mfaAssurance: tokenBundle.mfaAssurance }),
         idleExpiresAt: toDate(row.idle_expires_at),
         absoluteExpiresAt: toDate(row.absolute_expires_at)
       });

@@ -19,6 +19,8 @@ function privateRuntimeEnvironment() {
     OIDC_CLIENT_SECRET: "ephemeral-test-secret",
     OIDC_REDIRECT_URI: "https://127.0.0.1:3000/auth/callback",
     PUBLIC_ORIGIN: "https://127.0.0.1:3000",
+    OIDC_MFA_REQUIRED_ACR: "urn:rinovyx:loa:2",
+    OIDC_MFA_REQUIRED_AMR: "otp",
     API_AUDIENCE: "https://rinovyx-api.private",
     SESSION_ENCRYPTION_KEY_BASE64: testKey,
     TRANSACTION_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 8).toString("base64"),
