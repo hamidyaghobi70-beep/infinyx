@@ -660,14 +660,12 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     }
   }, 15_000);
 
-
   it("keeps a successful Step-up on the same session when Logout queues behind its committed update", async () => {
     const userId = randomUUID();
     const issuer = `https://step-up-logout-wins-${randomUUID()}.example.test`;
     const subject = `subject-${randomUUID()}`;
     const session = newSession(userId, issuer, subject);
     const identity = { userId, issuer, subject };
-    let stepUpClientPid: number | undefined;
     let signalUpdateApplied!: () => void;
     let releaseUpdate!: () => void;
     const updateApplied = new Promise<void>(resolve => { signalUpdateApplied = resolve; });
@@ -695,7 +693,6 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         query: async (queryText: string, values?: unknown[]) => {
           if (queryText.includes("SET encrypted_token_bundle = $2")) {
             const client = await appPool.connect();
-            stepUpClientPid = client.processID;
             let transactionOpen = false;
             try {
               await client.query("BEGIN");
@@ -746,8 +743,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       expect(logoutWaitingForStepUp).toBe(true);
 
       releaseUpdate();
-      await expect(pendingStepUp).resolves.toBe(true);
-      await expect(pendingLogout).resolves.toBeUndefined();
+      await expect(pendingStepUp!).resolves.toBe(true);
+      await expect(pendingLogout!).resolves.toBeUndefined();
 
       const final = await adminPool.query<{
         encrypted_token_bundle: Buffer;
@@ -836,7 +833,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       await blocker.query("COMMIT");
       blockerOpen = false;
 
-      await expect(pendingStepUp).resolves.toBe(false);
+      await expect(pendingStepUp!).resolves.toBe(false);
       const final = await adminPool.query<{
         encrypted_token_bundle: Buffer;
         session_id_hash: Buffer;
