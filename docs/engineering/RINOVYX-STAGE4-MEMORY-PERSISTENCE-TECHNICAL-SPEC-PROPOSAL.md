@@ -311,3 +311,14 @@ The proposed 98,304-byte envelope ceiling remains provisional until exact worst-
 The following remain blocking or open before WP3: exact frozen HMAC labels/framing and known-answer vectors; exact AAD encoding and vectors; durable rollback-aware nonce accounting and numeric usage ceilings; concrete key custody/recovery assignments; worst-case envelope-size proof; and independent cryptographic implementation review.
 
 WP3 implementation remains **NOT AUTHORIZED**. No code, tests, package files, database, keys, migrations, runtime wiring, Agent/Tool/Provider activation, merge, release, or deployment are authorized.
+
+
+## 15. Nonce-accounting design options — version 1.3
+
+The options and provisional recommendation are recorded in `RINOVYX-STAGE4-NONCE-ACCOUNTING-DESIGN-OPTIONS.md`.
+
+A process-local counter is prohibited. A SQLite-only usage counter is insufficient as a complete design because a restored backup or writable clone can roll it back. The provisional practical candidate is a CSPRNG-generated 96-bit nonce plus a dedicated per-key invocation/cumulative-block ledger with durable reservation **before encryption**; every reservation is consumed even if the subsequent write fails. Both invocation and block ceilings must be enforced, and the ledger must fail closed on missing, corrupt, ambiguous, or exhausted state.
+
+That candidate is acceptable only if restore, clone, and snapshot rollback are detected before writes and force a fresh encryption key/key ID before the restored database becomes writable. The recovery-generation gate must live outside the database backup/clone rollback domain and must be supported by the selected host facility. If that cannot be proven, use a genuinely external durable monotonic allocator or keep WP3 blocked. The exact construction, numeric limits, and host mechanism remain OPEN. Random nonces remain probabilistically unique; no collision-impossibility claim is made.
+
+This is a provisional design direction, not implementation authorization or cryptographic certification. WP3 remains **NOT AUTHORIZED**.
