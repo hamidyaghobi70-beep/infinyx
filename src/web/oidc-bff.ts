@@ -216,6 +216,35 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         sendLoginFailure(response, 503, "mfa_step_up_unavailable");
         return;
       }
+      let stepUpBinding: {
+        sessionId: string;
+        userId: string;
+        issuer: string;
+        subject: string;
+      } | undefined;
+      if (platformFinanceStepUp) {
+        const sessionId = readSessionCookie(_request.headers.cookie);
+        if (!sessionId) {
+          sendLoginFailure(response, 401, "mfa_step_up_required");
+          return;
+        }
+        try {
+          const activeSession = await dependencies.sessions.findActive(sessionId);
+          if (!activeSession) {
+            sendLoginFailure(response, 401, "mfa_step_up_required");
+            return;
+          }
+          stepUpBinding = {
+            sessionId,
+            userId: activeSession.userId,
+            issuer: activeSession.issuer,
+            subject: activeSession.subject
+          };
+        } catch {
+          sendLoginFailure(response, 503, "mfa_step_up_unavailable");
+          return;
+        }
+      }
       const state = clientApi.randomState();
       const nonce = clientApi.randomNonce();
       const codeVerifier = clientApi.randomPKCECodeVerifier();
@@ -226,7 +255,17 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       await dependencies.loginTransactions.create(
         state,
         browserBinding,
-        { codeVerifier, nonce, ...(platformFinanceStepUp ? { stepUp: true } : {}) },
+        {
+          codeVerifier,
+          nonce,
+          ...(stepUpBinding ? {
+            stepUp: true,
+            stepUpSessionId: stepUpBinding.sessionId,
+            stepUpUserId: stepUpBinding.userId,
+            stepUpIssuer: stepUpBinding.issuer,
+            stepUpSubject: stepUpBinding.subject
+          } : {})
+        },
         expiresAt
       );
 
@@ -358,6 +397,33 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
       if (!userId) {
         sendLoginFailure(response, 401, "authentication_failed");
         return;
+      }
+
+      if (pending.stepUp === true) {
+        const currentSessionId = readSessionCookie(request.headers.cookie);
+        if (!currentSessionId || currentSessionId !== pending.stepUpSessionId ||
+            typeof pending.stepUpUserId !== "string" ||
+            typeof pending.stepUpIssuer !== "string" ||
+            typeof pending.stepUpSubject !== "string") {
+          sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
+          return;
+        }
+        try {
+          const previousSession = await dependencies.sessions.findActive(currentSessionId);
+          if (!previousSession ||
+              previousSession.userId !== pending.stepUpUserId ||
+              previousSession.userId !== userId ||
+              previousSession.issuer !== pending.stepUpIssuer ||
+              previousSession.issuer !== claims.iss ||
+              previousSession.subject !== pending.stepUpSubject ||
+              previousSession.subject !== claims.sub) {
+            sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
+            return;
+          }
+        } catch {
+          sendLoginFailure(response, 503, "mfa_step_up_unavailable");
+          return;
+        }
       }
 
       const sessionId = createOpaqueSessionId();
