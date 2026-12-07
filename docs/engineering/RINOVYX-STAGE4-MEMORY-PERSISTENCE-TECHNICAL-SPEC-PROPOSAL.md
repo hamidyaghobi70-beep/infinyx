@@ -1,8 +1,8 @@
 # RINOVYX — Stage 4 Memory Persistence Technical Specification Proposal
 
 - **Document ID:** `RINOVYX-SPEC-STAGE4-PERSIST-TECH-001`
-- **Version:** 1.1
-- **Status:** REVISED TECHNICAL PROPOSAL — TARGETED REVIEW REQUIRED; NOT IMPLEMENTATION AUTHORIZATION
+- **Version:** 1.2
+- **Status:** REVISED TECHNICAL PROPOSAL — CRYPTOGRAPHIC DESIGN GATES OPEN; NOT IMPLEMENTATION AUTHORIZATION
 - **Date:** 2026-12-07
 - **Baseline:** `integration/infinyx-core-runtime-v1` at `c7e029b0916ec178ec636fb0efcb8ff5720bc327`
 - **Related decisions:** WP1/WP2 Founder decision package approved 2026-12-07
@@ -250,3 +250,64 @@ Exact-head verification must cover all six method delegations, HMAC domain separ
 Still pending: cryptographic review of HMAC input framing/domain separation and AES-GCM usage ceilings; final AAD test vectors; a complete index-key rebuild/recovery procedure; strict validator and byte-size proof; tested backup/restore and purge procedures; operational secret facility, named recovery custodian, service identity, filesystem path, and backup destination.
 
 This revision is a technical proposal only. WP3 implementation remains NOT AUTHORIZED. No code, tests, package files, database, keys, migrations, runtime wiring, Agent/Tool/Provider activation, merge, release, or deployment are authorized.
+
+
+## 14. Cryptographic review revision — version 1.2
+
+This section is normative and supersedes any less-specific or inconsistent HMAC, AAD, nonce, and key-lifecycle wording in earlier sections. It records the focused architecture-level review in `RINOVYX-STAGE4-CRYPTOGRAPHIC-DESIGN-REVIEW.md`. It is not a cryptographic certification.
+
+### 14.1 Namespace-scoped opaque address tokens
+
+The index key remains a dedicated 256-bit key, separate from all AES-GCM encryption keys. Derive two full-length HMAC-SHA-256 tokens:
+- Namespace token: HMAC over the fully scoped namespace using a namespace-specific domain label.
+- Address/key token: HMAC over the fully scoped namespace **and** key, as two separately framed components, using a distinct full-address domain label.
+
+The key-token input MUST include the fully scoped namespace. Hashing the key alone is prohibited because it reveals equality of key names across otherwise unrelated namespaces. Both tokens use all 256 output bits and are stored as exactly 43-character unpadded base64url. Decoding is strict and rejects non-canonical encodings. A primary-key collision is a hard storage failure; it must never overwrite another logical record.
+
+### 14.2 Canonical HMAC framing
+
+The implementation design must freeze a byte-exact frame before coding:
+1. Fixed ASCII protocol prefix and derivation-version byte.
+2. Fixed, distinct ASCII domain label for namespace and full-address derivation.
+3. Each variable component encoded as unsigned 32-bit big-endian byte length followed by exact UTF-8 bytes.
+4. Namespace frame contains the fully scoped namespace; full-address frame contains fully scoped namespace then key.
+5. Reject malformed Unicode, including unpaired UTF-16 surrogates; do not silently replace them.
+6. Do not normalize Unicode unless the upstream identifier contract explicitly requires it. Use the exact accepted UTF-8 representation.
+7. Freeze component size limits and publish known-answer test vectors.
+
+### 14.3 Canonical AAD
+
+AAD must authenticate the exact opaque address used for SQLite lookup and immutable envelope-routing metadata. Proposed ordered fields:
+- fixed ASCII protocol/domain prefix;
+- AAD-format version;
+- envelope version;
+- fixed algorithm identifier;
+- key ID;
+- raw 32-byte namespace token;
+- raw 32-byte address/key token.
+
+Variable-length fields use the specified length-prefix framing; fixed-size tokens are their raw 32-byte values, not base64url text. Freeze endianness, field widths, and test vectors. AAD must not contain original tenant/namespace/key values, payload, mutable timestamps, or CAS revision. Altering the key ID, algorithm, envelope version, namespace token, or key token must cause authentication failure.
+
+### 14.4 AES-GCM nonce accounting — unresolved blocking gate
+
+A 96-bit CSPRNG nonce is only probabilistically unique. A per-key usage ceiling and rotation threshold are required, but a process-local counter is invalid because it resets on restart. A counter stored only in SQLite is also insufficient unless restore/rollback semantics prevent it from undercounting prior use of the same key.
+
+Before WP3, design a durable atomic per-key usage ledger or another nonce-allocation construction with proven crash, concurrency, backup, restore, clone, and rollback semantics. Define both invocation and cumulative-block ceilings, failed-write reservation behavior, and fail-closed behavior when accounting is unavailable. After restoring a backup, writes must remain disabled until nonce/key-use state is reconciled; if safe reconciliation cannot be proven, a new encryption key is required before writes resume.
+
+The numeric usage ceiling remains OPEN until this accounting design and expected workload are reviewed. A volatile counter is prohibited. No nonce scheme is certified by this document.
+
+### 14.5 Key lifecycle and post-restore gate
+
+Index-key lifecycle is independent from encryption-key lifecycle. The index key remains stable for the database lifetime; rotation requires a separately reviewed, exclusive, backup-verified address-index rebuild. Encryption-key rotation remains an exclusive maintenance procedure and must not be conflated with index-key rotation.
+
+After backup restore, reconcile key IDs and nonce-use accounting before accepting writes. Retain all required old keys until live records and retained backups no longer depend on them. Missing key material, unavailable usage accounting, or ambiguous recovery state is fail-closed.
+
+### 14.6 Envelope-size proof
+
+The proposed 98,304-byte envelope ceiling remains provisional until exact worst-case arithmetic and tests cover 65,536-byte plaintext, GCM tag, base64url expansion, maximum key ID/metadata, envelope JSON, and SQLite's outer JSON-string serialization. The pinned 65,536-byte plaintext guard remains authoritative. Reject oversize data before backing-store mutation.
+
+### 14.7 Revised review status
+
+The following remain blocking or open before WP3: exact frozen HMAC labels/framing and known-answer vectors; exact AAD encoding and vectors; durable rollback-aware nonce accounting and numeric usage ceilings; concrete key custody/recovery assignments; worst-case envelope-size proof; and independent cryptographic implementation review.
+
+WP3 implementation remains **NOT AUTHORIZED**. No code, tests, package files, database, keys, migrations, runtime wiring, Agent/Tool/Provider activation, merge, release, or deployment are authorized.
