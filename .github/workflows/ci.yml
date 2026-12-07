@@ -11,6 +11,7 @@ on:
       - fix/owner-only-financial-mutations
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
+      - feature/rinovyx-ai-first-v0.1
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
       - feature/rinovyx-settlement-runtime-mvp
