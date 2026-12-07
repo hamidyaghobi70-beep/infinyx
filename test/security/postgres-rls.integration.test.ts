@@ -1582,16 +1582,22 @@ const fixtureClient = await adminPool.connect();
     const campaignId = randomUUID();
     const orderId = randomUUID();
     const rateProductId = randomUUID();
+    const rateTenantId = tenantC;
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [rateTenantId, adminUserId]
+    );
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units)
        VALUES ($1::uuid, $2, 'Rate fixture product', $3, 10000)`,
-      [rateProductId, tenantA, "RTE" + randomUUID().replaceAll("-", "").slice(0, 10)]
+      [rateProductId, rateTenantId, "RTE" + randomUUID().replaceAll("-", "").slice(0, 10)]
     );
     await adminPool.query(
       `INSERT INTO marketing_campaigns
          (campaign_id, tenant_id, name, objective, channel, status, source_code)
        VALUES ($1::uuid, $2, 'Rate integration fixture', 'Versioned rate test', 'other', 'draft', $3)`,
-      [campaignId, tenantA, "RATE" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
+      [campaignId, rateTenantId, "RATE" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
     );
 const fixtureClient = await adminPool.connect();
     try {
@@ -1601,7 +1607,7 @@ const fixtureClient = await adminPool.connect();
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, campaign_id)
        VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
-      [orderId, tenantA, campaignId]
+      [orderId, rateTenantId, campaignId]
     );
     await fixtureClient.query(
       `INSERT INTO order_items
@@ -1610,22 +1616,22 @@ const fixtureClient = await adminPool.connect();
           currency_code, currency_minor_unit_exponent)
        VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Rate fixture product',
                NULL, 1, 10000, 10000, 'USD', 2)`,
-      [randomUUID(), tenantA, orderId, rateProductId]
+      [randomUUID(), rateTenantId, orderId, rateProductId]
     );
     await fixtureClient.query(
       `UPDATE orders SET subtotal_minor_units = 10000, total_minor_units = 10000
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [tenantA, orderId]
+      [rateTenantId, orderId]
     );
     await fixtureClient.query(
       `UPDATE orders SET status = 'confirmed', confirmed_at = now()
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [tenantA, orderId]
+      [rateTenantId, orderId]
     );
     await fixtureClient.query(
       `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [tenantA, orderId]
+      [rateTenantId, orderId]
     );
 
       await fixtureClient.query("COMMIT");
@@ -1652,16 +1658,16 @@ const fixtureClient = await adminPool.connect();
 
     const configured = await request(app)
       .post("/api/commission/rates")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: rateTenantId })
       .send({ rateBps: 750, reason: "Founder-approved store rate test" });
     expect(configured.status).toBe(201);
     expect(configured.body.rule).toMatchObject({ rate_bps: 750, version: 1 });
 
     const assessed = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: rateTenantId })
       .send({ salePaymentConfirmed: true });
-    expect(assessed.status).toBe(201);
+    expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
     expect(assessed.body.assessment).toMatchObject({
       rate_bps: 750,
       eligible_net_minor_units: "10000",
@@ -1679,7 +1685,7 @@ const fixtureClient = await adminPool.connect();
           AND l.reference_id = a.assessment_id
           AND l.entry_type = 'commission_assessed'
         WHERE a.tenant_id = $1 AND a.order_id = $2::uuid`,
-      [tenantA, orderId]
+      [rateTenantId, orderId]
     );
     expect(persisted.rows).toEqual([{
       rate_bps: 750,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { markVerifiedWebSession } from "../core/verified-web-session.js";
 import { NOOP_SESSION_REFRESH_OBSERVER, type SessionRefreshObserver } from "./session-refresh-observer.js";
 import {
@@ -66,36 +66,68 @@ export class PostgresWebSessionStore {
 
   async create(input: NewWebSession): Promise<void> {
     validateNewSession(input);
+    let client: PoolClient | undefined;
+    let transactionStarted = false;
+    let releaseError: Error | undefined;
     try {
-      const inserted = await this.pool.query(
+      client = await this.pool.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      // Lock order is lifecycle row -> user row. The lifecycle transition
+      // trigger uses the same order before revoking every local session.
+      const identity = await client.query<{
+        identity_id: string;
+        version: number;
+        session_security_generation: number;
+      }>(
+        `SELECT identity_id::text AS identity_id, version, session_security_generation
+           FROM public.lock_active_external_identity_lifecycle($1::uuid, $2, $3)`,
+        [input.userId, input.issuer, input.subject]
+      );
+      const lifecycle = identity.rows[0];
+      if (!lifecycle) throw new WebSessionStoreError();
+
+      const userGeneration = lifecycle.session_security_generation;
+      if (typeof userGeneration !== "number" || !Number.isSafeInteger(userGeneration) || userGeneration < 1) {
+        throw new WebSessionStoreError();
+      }
+
+      const eligibility = await client.query<{ allowed: boolean }>(
+        `SELECT
+           EXISTS (
+             SELECT 1 FROM user_account_security
+              WHERE user_id = $1::uuid AND status = 'active'
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM user_account_session_revocation_outbox
+              WHERE user_id = $1::uuid AND completed_at IS NULL
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM identity_session_revocation_outbox
+              WHERE user_id = $1::uuid AND completed_at IS NULL
+           ) AS allowed`,
+        [input.userId]
+      );
+      if (eligibility.rows[0]?.allowed !== true) throw new WebSessionStoreError();
+
+      const inserted = await client.query(
         `INSERT INTO web_sessions
            (session_id_hash, user_id, issuer, subject, csrf_token_hash,
-            encrypted_token_bundle, idle_expires_at, absolute_expires_at)
-         SELECT $1, $2::uuid, $3, $4, $5, $6, $7, $8
+            encrypted_token_bundle, idle_expires_at, absolute_expires_at,
+            identity_lifecycle_version, user_session_security_generation)
+         SELECT $1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10
           WHERE EXISTS (
-            SELECT 1 FROM user_account_security AS account_security
-             WHERE account_security.user_id = $2::uuid
-               AND account_security.status = 'active'
+            SELECT 1 FROM user_external_identities AS external_identity
+            INNER JOIN user_external_identity_lifecycle AS current_lifecycle
+              ON current_lifecycle.identity_id = external_identity.identity_id
+             WHERE external_identity.user_id = $2::uuid
+               AND external_identity.issuer = $3
+               AND external_identity.subject = $4
+               AND current_lifecycle.status = 'active'
+               AND current_lifecycle.version = $9
           )
-            AND EXISTS (
-              SELECT 1
-                FROM user_external_identities AS external_identity
-                INNER JOIN user_external_identity_lifecycle AS lifecycle
-                  ON lifecycle.identity_id = external_identity.identity_id
-               WHERE external_identity.user_id = $2::uuid
-                 AND external_identity.issuer = $3
-                 AND external_identity.subject = $4
-                 AND lifecycle.status = 'active'
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM user_account_session_revocation_outbox AS account_pending
-               WHERE account_pending.user_id = $2::uuid
-                 AND account_pending.completed_at IS NULL
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM identity_session_revocation_outbox AS pending
-               WHERE pending.user_id = $2::uuid AND pending.completed_at IS NULL
-            )`,
+            AND public.user_session_security_generation_matches($2::uuid, $10::integer)`,
         [
           hashOpaqueSecret(input.sessionId),
           input.userId,
@@ -104,12 +136,29 @@ export class PostgresWebSessionStore {
           hashCsrfToken(input.csrfToken),
           encryptSessionTokenBundle({ ...input.tokenBundle, csrfToken: input.csrfToken }, this.encryptionKey),
           input.idleExpiresAt,
-          input.absoluteExpiresAt
+          input.absoluteExpiresAt,
+          lifecycle.version,
+          userGeneration
         ]
       );
       if (inserted.rowCount !== 1) throw new WebSessionStoreError();
+
+      await client.query("COMMIT");
+      transactionStarted = false;
     } catch {
+      if (client && transactionStarted) {
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          // A client with an uncertain transaction state must not return to the pool.
+          releaseError = rollbackError instanceof Error
+            ? rollbackError
+            : new Error("Web session transaction rollback failed.");
+        }
+      }
       throw new WebSessionStoreError();
+    } finally {
+      client?.release(releaseError);
     }
   }
 
@@ -124,6 +173,7 @@ export class PostgresWebSessionStore {
            FROM web_sessions
           WHERE session_id_hash = $1
             AND revoked_at IS NULL
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
             AND idle_expires_at > $2
             AND absolute_expires_at > $2
             AND EXISTS (
@@ -140,6 +190,7 @@ export class PostgresWebSessionStore {
                  AND external_identity.issuer = web_sessions.issuer
                  AND external_identity.subject = web_sessions.subject
                  AND lifecycle.status = 'active'
+                 AND lifecycle.version = web_sessions.identity_lifecycle_version
             )
             AND NOT EXISTS (
               SELECT 1 FROM user_account_session_revocation_outbox AS account_pending
@@ -185,6 +236,7 @@ export class PostgresWebSessionStore {
                 idle_expires_at = LEAST($3, absolute_expires_at)
           WHERE session_id_hash = $1
             AND revoked_at IS NULL
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
             AND idle_expires_at > $2
             AND absolute_expires_at > $2
             AND EXISTS (
@@ -201,6 +253,7 @@ export class PostgresWebSessionStore {
                  AND external_identity.issuer = web_sessions.issuer
                  AND external_identity.subject = web_sessions.subject
                  AND lifecycle.status = 'active'
+                 AND lifecycle.version = web_sessions.identity_lifecycle_version
             )
             AND NOT EXISTS (
               SELECT 1 FROM user_account_session_revocation_outbox AS account_pending
@@ -239,6 +292,7 @@ export class PostgresWebSessionStore {
                 refresh_attempt_id
            FROM web_sessions
           WHERE session_id_hash = $1 AND revoked_at IS NULL
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
             AND refresh_attempt_id IS NULL
             AND idle_expires_at > $2 AND absolute_expires_at > $2
             AND EXISTS (
@@ -250,6 +304,7 @@ export class PostgresWebSessionStore {
               INNER JOIN user_external_identity_lifecycle l ON l.identity_id = i.identity_id
                WHERE i.user_id = web_sessions.user_id AND i.issuer = web_sessions.issuer
                  AND i.subject = web_sessions.subject AND l.status = 'active'
+                 AND l.version = web_sessions.identity_lifecycle_version
             )
             AND NOT EXISTS (
               SELECT 1 FROM user_account_session_revocation_outbox o
@@ -296,6 +351,7 @@ export class PostgresWebSessionStore {
             AND encrypted_token_bundle = $3
             AND refresh_attempt_id IS NULL
             AND revoked_at IS NULL
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
             AND idle_expires_at > $4 AND absolute_expires_at > $4
             AND EXISTS (
               SELECT 1 FROM user_account_security s
@@ -306,6 +362,7 @@ export class PostgresWebSessionStore {
               INNER JOIN user_external_identity_lifecycle l ON l.identity_id = i.identity_id
                WHERE i.user_id = web_sessions.user_id AND i.issuer = web_sessions.issuer
                  AND i.subject = web_sessions.subject AND l.status = 'active'
+                 AND l.version = web_sessions.identity_lifecycle_version
             )
             AND NOT EXISTS (
               SELECT 1 FROM user_account_session_revocation_outbox o
@@ -379,7 +436,9 @@ export class PostgresWebSessionStore {
                 last_seen_at = $4
           WHERE session_id_hash = $1 AND refresh_attempt_id = $2
             AND encrypted_token_bundle = $5
-            AND revoked_at IS NULL AND idle_expires_at > $4 AND absolute_expires_at > $4
+            AND revoked_at IS NULL
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
+            AND idle_expires_at > $4 AND absolute_expires_at > $4
             AND EXISTS (
               SELECT 1 FROM user_account_security s
                WHERE s.user_id = web_sessions.user_id AND s.status = 'active'
@@ -389,6 +448,7 @@ export class PostgresWebSessionStore {
               INNER JOIN user_external_identity_lifecycle l ON l.identity_id = i.identity_id
                WHERE i.user_id = web_sessions.user_id AND i.issuer = web_sessions.issuer
                  AND i.subject = web_sessions.subject AND l.status = 'active'
+                 AND l.version = web_sessions.identity_lifecycle_version
             )
             AND NOT EXISTS (
               SELECT 1 FROM user_account_session_revocation_outbox o
