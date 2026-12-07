@@ -1,0 +1,188 @@
+import { randomUUID } from "node:crypto";
+import { Router, type Request, type Response } from "express";
+import type { Pool, PoolClient } from "pg";
+import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+type PlatformFunctionResult = {
+  readonly kind: string;
+  readonly statementId?: string;
+};
+
+async function withPlatformTransaction<T>(
+  pool: Pool,
+  request: Request,
+  response: Response,
+  permission: PlatformPermission,
+  execute: (client: PoolClient) => Promise<T>
+): Promise<T | null> {
+  const principal = getAuthenticatedPrincipal(request);
+  if (!principal) {
+    response.status(401).json({ error: "unauthorized" });
+    return null;
+  }
+
+  const client = await pool.connect();
+  let open = false;
+  try {
+    await client.query("BEGIN");
+    open = true;
+    // Platform operations have no tenant context. Cross-tenant financial access
+    // is available only through narrowly scoped SECURITY DEFINER functions.
+    await client.query("SELECT set_config('app.tenant_id', '', true)");
+    const decision = await authorizePlatformPermission(client, principal, permission);
+    if (!decision.allowed) {
+      await client.query("ROLLBACK");
+      open = false;
+      response.status(404).json({ error: "platform_resource_not_found" });
+      return null;
+    }
+    const result = await execute(client);
+    await client.query("COMMIT");
+    open = false;
+    return result;
+  } catch (error) {
+    if (open) {
+      try { await client.query("ROLLBACK"); } catch { /* discard uncertain client below */ }
+    }
+    const code = (error as { code?: unknown })?.code;
+    if (code === "42501") {
+      response.status(404).json({ error: "platform_resource_not_found" });
+    } else if (code === "22023") {
+      response.status(400).json({ error: "invalid_platform_finance_request" });
+    } else {
+      response.status(503).json({ error: "platform_finance_unavailable" });
+    }
+    return null;
+  } finally {
+    client.release(open ? new Error("Uncertain platform finance transaction") : undefined);
+  }
+}
+
+function bodyObject(request: Request): Record<string, unknown> | null {
+  const value: unknown = request.body;
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function paymentId(request: Request, response: Response): string | null {
+  const value = request.params.paymentSubmissionId;
+  if (typeof value !== "string" || !UUID.test(value)) {
+    response.status(400).json({ error: "invalid_payment_submission_id" });
+    return null;
+  }
+  return value;
+}
+
+export function createPlatformFinanceRouter(pool: Pool): Router {
+  if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
+    throw new TypeError("A PostgreSQL pool is required.");
+  }
+  const router = Router();
+
+  router.get("/finance/settlements", (request: Request, response: Response): void => {
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.settlement.read",
+      async client => {
+        const result = await client.query<{ result: unknown }>(
+          "SELECT public.platform_list_settlements($1::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId]
+        );
+        return result.rows[0]?.result ?? [];
+      }
+    ).then(settlements => {
+      if (settlements !== null) response.status(200).json({ settlements });
+    });
+  });
+
+  router.get("/finance/payment-submissions/:paymentSubmissionId", (request: Request, response: Response): void => {
+    const id = paymentId(request, response);
+    if (!id) return;
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.read",
+      async client => {
+        const result = await client.query<{ result: Record<string, unknown> | null }>(
+          "SELECT public.platform_get_payment_submission($1::uuid, $2::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id]
+        );
+        return result.rows[0]?.result ?? null;
+      }
+    ).then(submission => {
+      if (submission === null) return;
+      if (submission === null || typeof submission !== "object") {
+        response.status(404).json({ error: "payment_submission_not_found" });
+        return;
+      }
+      response.status(200).json({ submission });
+    });
+  });
+
+  router.post("/finance/payment-submissions/:paymentSubmissionId/verify", (request: Request, response: Response): void => {
+    const id = paymentId(request, response);
+    if (!id) return;
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "verification_body_must_be_empty" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.verify",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult }>(
+          "SELECT public.platform_verify_payment($1::uuid, $2::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      }
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") {
+        response.status(404).json({ error: "payment_submission_not_found" });
+      } else if (result.kind === "not_verifiable") {
+        response.status(409).json({ error: "payment_submission_not_verifiable" });
+      } else {
+        response.status(200).json({
+          verified: true,
+          idempotent: result.kind === "already_verified",
+          statementId: result.statementId
+        });
+      }
+    });
+  });
+
+  router.post("/finance/payment-submissions/:paymentSubmissionId/reject", (request: Request, response: Response): void => {
+    const id = paymentId(request, response);
+    if (!id) return;
+    const body = bodyObject(request);
+    const reason = body?.reason;
+    if (!body || Object.keys(body).length !== 1 || typeof reason !== "string" ||
+        !reason.trim() || reason.length > 500 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason)) {
+      response.status(400).json({ error: "invalid_rejection_reason" });
+      return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.reject",
+      async client => {
+        const result = await client.query<{ result: PlatformFunctionResult }>(
+          "SELECT public.platform_reject_payment($1::uuid, $2::uuid, $3) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, reason]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      }
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") {
+        response.status(404).json({ error: "payment_submission_not_found" });
+      } else if (result.kind === "not_rejectable") {
+        response.status(409).json({ error: "payment_submission_not_rejectable" });
+      } else {
+        response.status(200).json({ rejected: true, idempotent: result.kind === "already_rejected" });
+      }
+    });
+  });
+
+  return router;
+}
