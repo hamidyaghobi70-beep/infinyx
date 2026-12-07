@@ -38,7 +38,8 @@ exports.up = (pgm) => {
       CONSTRAINT platform_staff_account_creator_separation CHECK (created_by_user_id <> user_id),
       CONSTRAINT platform_staff_account_status_actor_check CHECK (
         (status_changed_by_user_id IS NULL AND status_changed_at IS NULL)
-        OR (status_changed_by_user_id IS NOT NULL AND status_changed_at IS NOT NULL)
+        OR (status_changed_by_user_id IS NOT NULL AND status_changed_at IS NOT NULL
+            AND status_changed_by_user_id <> user_id)
       )
     );
 
