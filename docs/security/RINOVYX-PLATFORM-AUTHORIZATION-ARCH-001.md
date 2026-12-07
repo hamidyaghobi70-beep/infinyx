@@ -148,14 +148,20 @@ The following limited hardening has been committed to this PR branch:
 - Legacy tenant-facing payment verify/reject endpoints now return a non-disclosing 404 and perform no financial mutation.
 - Unit tests and migration syntax validation have been updated.
 
-**Not implemented / not activated:**
-- No platform finance router is mounted.
-- No platform-only verify/reject database operation exists yet.
-- No operational staff account or role assignment has been provisioned.
-- No cross-tenant finance read/write path has been granted to the application role.
+Implemented in the branch:
+- Migration 039 creates the independent platform staff/role/permission model and session-revocation triggers.
+- A dedicated `NOLOGIN BYPASSRLS` database role owns only narrowly scoped SECURITY DEFINER finance functions. The application role receives EXECUTE on those functions, not membership in the privileged role or direct cross-tenant finance-table access.
+- The database functions re-check active staff, active user account, explicit platform permission, payment submitter separation, settlement state, amount and currency; they update payment, statement, ledger, and global platform audit in the same database transaction.
+- `src/api/platform-finance-router.ts` exposes platform-only settlement/payment reads and verify/reject actions behind the existing authenticated API and CSRF boundary.
+- The legacy tenant verify/reject routes are disabled and return a non-disclosing 404.
+- Tests now provision an isolated platform finance verifier and exercise verification through the platform route.
 
-The finance API is intentionally not activated because the existing commission tables use FORCE ROW LEVEL SECURITY and tenant-scoped policies. A safe platform finance path needs a separately reviewed, narrowly scoped database boundary that preserves RLS and makes payment state, statement state, ledger, and audit atomic. Reusing a tenant transaction or simply bypassing RLS in application code would be unsafe. This is a genuine technical boundary, not a missing UI route.
+Still not authorized or completed:
+- No production employee account or role assignment has been provisioned.
+- No live bank-account connectivity or automatic bank-receipt verification exists; the verifier's independent bank reconciliation remains an operational control.
+- No production database role or migration has been applied outside CI.
+- No merge, release, deployment, production configuration, or live financial operation has occurred.
 
-The migration and source changes require exact-head typecheck/build, PostgreSQL migration/integration verification, and independent audit. The branch CI triggered for the preceding commit is not evidence for the final branch head until exact-head runs complete.
+Verification status must be taken from the exact current branch head. Typecheck, build, migration syntax checks, Node 22 unit/API suite, Node 24 security suite, PostgreSQL migration application, and real PostgreSQL integration are required. A failed or pending exact-head job blocks approval.
 
 Founder authorization for implementation does not authorize merge, release, deployment, production configuration, staff provisioning, or live financial operations.
