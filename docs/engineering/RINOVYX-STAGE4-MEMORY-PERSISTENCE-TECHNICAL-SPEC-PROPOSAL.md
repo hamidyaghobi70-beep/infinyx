@@ -322,3 +322,16 @@ A process-local counter is prohibited. A SQLite-only usage counter is insufficie
 That candidate is acceptable only if restore, clone, and snapshot rollback are detected before writes and force a fresh encryption key/key ID before the restored database becomes writable. The recovery-generation gate must live outside the database backup/clone rollback domain and must be supported by the selected host facility. If that cannot be proven, use a genuinely external durable monotonic allocator or keep WP3 blocked. The exact construction, numeric limits, and host mechanism remain OPEN. Random nonces remain probabilistically unique; no collision-impossibility claim is made.
 
 This is a provisional design direction, not implementation authorization or cryptographic certification. WP3 remains **NOT AUTHORIZED**.
+
+
+## 16. NIST invocation ceiling and aggregate key accounting — version 1.4
+
+For the proposed 96-bit CSPRNG/RBG-based IV construction, the total number of authenticated-encryption invocations under a given key MUST NOT exceed 2^32, aggregated across all instances using that key, consistent with NIST SP 800-38D §8.3. This is a hard outer limit, not a recommended operating target. The implementation must enforce a lower stop/rotation threshold selected through a documented security-margin and workload analysis.
+
+The usage ledger must account globally for every encryption under the key, including failed writes whose reservation was already consumed, across processes and any environment or restored copy able to access that key. Per-key cumulative encrypted blocks must be tracked and bounded independently from invocation count. Exact block accounting semantics, operational thresholds, and reservation units remain open until the selected construction and implementation are independently reviewed.
+
+A database-local ledger cannot alone establish global accounting when copies can be cloned or rolled back. If a single external accounting/recovery authority cannot cover every instance using the key, key sharing across those instances is prohibited. The recovery-generation gate remains a separate required capability; ordinary secret retrieval does not satisfy it.
+
+Reference: NIST SP 800-38D §§8 and 8.3, https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf
+
+No numeric operational threshold is selected here. The 2^32 ceiling must never be treated as the configured target. WP3 remains NOT AUTHORIZED.
