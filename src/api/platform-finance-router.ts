@@ -56,7 +56,12 @@ async function withPlatformTransaction<T>(
     return result;
   } catch (error) {
     if (open) {
-      try { await client.query("ROLLBACK"); } catch { /* discard uncertain client below */ }
+      try {
+        await client.query("ROLLBACK");
+        open = false;
+      } catch {
+        // Keep open=true so the pool discards a connection with uncertain state.
+      }
     }
     const code = (error as { code?: unknown })?.code;
     if (code === "42501") {
