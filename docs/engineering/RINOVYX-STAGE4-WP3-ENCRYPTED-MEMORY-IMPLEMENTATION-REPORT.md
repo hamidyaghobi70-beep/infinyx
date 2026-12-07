@@ -1,0 +1,76 @@
+# RINOVYX Stage 4 — WP3 Encrypted Memory Implementation Report
+
+**Document ID:** RINOVYX-REPORT-STAGE4-WP3-ENCRYPTED-001  
+**Status:** IMPLEMENTATION SLICE REGISTERED — DRAFT PR / NOT RUNTIME-ACTIVE  
+**Date:** 2026-12-07  
+**Repository:** hamidyaghobi70-beep/infinyx  
+**Implementation branch:** feat/stage4-memory-persistence-v1  
+**Pull request:** #160 — https://github.com/hamidyaghobi70-beep/infinyx/pull/160  
+**Base:** release/core-engine-b01-baseline @ b51ddb532cf8a8ad7a1b0d44caaa796a6302b49b
+
+## 1. Authorization and scope
+
+Founder authorized Stage 4 implementation on 2026-12-07. Work began on a separate feature branch and a draft pull request. The authorization is applied to implementation work within the approved Stage 4 architecture; it does not authorize merge, runtime activation, production data access, provider provisioning, restore, release, or deployment.
+
+## 2. Implemented slice
+
+Added src/core/encrypted-memory-store.ts with EncryptedMemoryStore, a decorator over the existing atomic VersionedMemoryPort.
+
+- AES-256-GCM encrypts the exact serialized JSON string received from GuardedMemoryPort.
+- A 96-bit CSPRNG IV and 128-bit authentication tag are used.
+- Authenticated additional data binds envelope version, encryption key ID, pinned index key ID, and the opaque namespace/key address.
+- Namespace and key are replaced by separate domain-separated HMAC-SHA-256 tokens using a dedicated index key and length-prefixed UTF-8 input.
+- The index key ID is pinned; online index-key rotation is intentionally rejected.
+- Historical encryption keys are selected by key ID; no automatic fallback or plaintext mode exists.
+- All six MemoryPort/versioned operations are implemented by delegating once to the backing atomic store. CAS and tombstone semantics remain owned by the backing store.
+- Expired records are retired with deleteIf using the observed version; contention causes bounded re-read, never stale return.
+- Stored records require a strict versioned envelope, operational-nonsensitive classification, a type-specific validator, and expiry.
+- The helper defaults TTL to seven days; configured maximum cannot exceed 30 days.
+- The record-type allowlist defaults to empty, so writes are denied until an explicit reviewed validator is supplied.
+- A 64 KiB plaintext and 96 KiB encrypted-envelope bound is enforced.
+
+## 3. Mandatory external capabilities — deliberately not implemented as local fallbacks
+
+The adapter requires:
+1. A host-managed encryption/index key provider with distinct 32-byte encryption and index keys.
+2. A durable, irreversible, aggregate nonce-budget reservation authority shared across every instance. Reservation must occur before encryption and remain consumed after failed encryption or CAS conflict.
+3. A pinned index-key ID and separately governed key custody/recovery process.
+
+No in-memory nonce allocator, environment-only production key store, local SQLite nonce ledger, Cloudflare project, GitHub witness, or provider resource was created. A local counter would not satisfy the rollback-resistant aggregate nonce requirement and is intentionally not substituted.
+
+## 4. Tests added
+
+test/core/encrypted-memory-store.test.ts covers:
+- encrypted value and opaque namespace/key metadata at rest;
+- successful close/reopen round trip;
+- empty allowlist default-deny;
+- nonce reservation consumption after CAS conflict;
+- expiry retirement and tombstone preservation;
+- authentication-tag tampering fail-closed behavior;
+- rejection of an unexpected index-key ID.
+
+## 5. CI evidence
+
+Initial implementation head e9d59aac484e6b4caca948c146500e23273656dd completed repository CI run 47874705407 with all four jobs successful: Ubuntu, macOS, Windows, and Dependency Security Audit.
+
+The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The resulting latest head at report drafting is 371a3b9722b0afb11c1f1154576a50f3dcb3178f; its new CI run is pending and must be checked before claiming full verification.
+
+## 6. Not complete / not approved for runtime
+
+- No production host-managed key provider.
+- No durable anti-rollback nonce-budget service or tested witness.
+- No active independent recovery custodian account/permissions.
+- No key generation, key backup, key rotation, or recovery drill.
+- No approved application record types; allowlist remains empty.
+- No persistence path ownership/permission verification or backup/restore integration.
+- No runtime composition-root wiring; existing SQLite Memory remains unencrypted if used directly. It must not be used for sensitive records.
+- No provider connection, account invitation, permission grant, migration, restore, merge, release, or deployment.
+
+The adapter is an implementation slice, not a production-ready persistence subsystem. Runtime activation must remain disabled until every dependency and recovery gate is satisfied and separately approved.
+
+## 7. Current decision
+
+**WP3 implementation: IN PROGRESS.**  
+**PR #160: OPEN / DRAFT / NOT MERGED.**  
+**Runtime activation: HOLD.**  
+**Production readiness: NO-GO.**
