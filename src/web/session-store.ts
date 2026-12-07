@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import type { MfaAssurance } from "../security/mfa-assurance.js";
 import { markVerifiedWebSession } from "../core/verified-web-session.js";
 import { NOOP_SESSION_REFRESH_OBSERVER, type SessionRefreshObserver } from "./session-refresh-observer.js";
 import {
