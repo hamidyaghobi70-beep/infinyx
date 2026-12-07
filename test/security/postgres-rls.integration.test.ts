@@ -1222,6 +1222,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const verifierId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
     await adminPool.query(
+      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1::uuid, $2::uuid)",
+      [verifierId, adminUserId]
+    );
+    await adminPool.query(
+      "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_finance_verifier', $2::uuid)",
+      [verifierId, adminUserId]
+    );
+    await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, verifierId]
@@ -1241,7 +1249,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
     const verified = await request(verifierApp)
-      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
@@ -1404,6 +1412,14 @@ const fixtureClient = await adminPool.connect();
     const verifierId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
     await adminPool.query(
+      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1::uuid, $2::uuid)",
+      [verifierId, adminUserId]
+    );
+    await adminPool.query(
+      "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_finance_verifier', $2::uuid)",
+      [verifierId, adminUserId]
+    );
+    await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, verifierId]
@@ -1489,7 +1505,7 @@ const fixtureClient = await adminPool.connect();
     expect(partialPayment.status).toBe(201);
     currentPrincipal = verifier;
     const partialVerification = await request(app)
-      .post(`/api/commission/payment-submissions/${partialPayment.body.submission.payment_submission_id}/verify`)
+      .post(`/api/platform/finance/payment-submissions/${partialPayment.body.submission.payment_submission_id}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(partialVerification.status).toBe(200);
     currentPrincipal = owner;
@@ -1538,7 +1554,7 @@ const fixtureClient = await adminPool.connect();
     expect(remainderPayment.status).toBe(201);
     currentPrincipal = verifier;
     const remainderVerification = await request(app)
-      .post(`/api/commission/payment-submissions/${remainderPayment.body.submission.payment_submission_id}/verify`)
+      .post(`/api/platform/finance/payment-submissions/${remainderPayment.body.submission.payment_submission_id}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(remainderVerification.status).toBe(200);
     currentPrincipal = owner;
@@ -2462,16 +2478,24 @@ const fixtureClient = await adminPool.connect();
     expect(replayedSubmission.body.submission.payment_submission_id).toBe(paymentSubmissionId);
 
     const selfVerification = await request(app)
-      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
-    expect(selfVerification.status, JSON.stringify(selfVerification.body)).toBe(409);
-    expect(selfVerification.body).toEqual({ error: "payment_submission_not_verifiable" });
+    expect(selfVerification.status, JSON.stringify(selfVerification.body)).toBe(404);
+    expect(selfVerification.body).toEqual({ error: "payment_operation_not_available" });
 
     // A distinct tenant owner is the independent reconciliation actor.
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, directoryUserId]
+    );
+    await adminPool.query(
+      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1::uuid, $2::uuid)",
+      [directoryUserId, adminUserId]
+    );
+    await adminPool.query(
+      "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_finance_verifier', $2::uuid)",
+      [directoryUserId, adminUserId]
     );
     const verifierPrincipal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
@@ -2488,7 +2512,7 @@ const fixtureClient = await adminPool.connect();
     verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool));
 
     const verified = await request(verifierApp)
-      .post(`/api/commission/payment-submissions/${paymentSubmissionId}/verify`)
+      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
       .query({ tenantId: tenantA }).send({});
     expect(verified.status, JSON.stringify(verified.body)).toBe(200);
     expect(verified.body.verified).toBe(true);
