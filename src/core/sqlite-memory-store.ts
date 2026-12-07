@@ -141,6 +141,27 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
     });
   }
 
+  /** List present opaque addresses for bounded expiry maintenance; never returns values. */
+  async listAddresses(limit = 500, after?: MemoryAddress): Promise<readonly MemoryAddress[]> {
+    this.#assertOpen();
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1_000) {
+      throw new RangeError("Memory maintenance page size must be from 1 to 1000.");
+    }
+    if (after !== undefined) {
+      if (!after || typeof after.namespace !== "string" || typeof after.key !== "string") {
+        throw new TypeError("Memory maintenance cursor is invalid.");
+      }
+      const rows = this.#db.prepare(
+        "SELECT namespace, key FROM memory_entries WHERE is_present = 1 AND (namespace > ? OR (namespace = ? AND key > ?)) ORDER BY namespace, key LIMIT ?"
+      ).all(after.namespace, after.namespace, after.key, limit) as Array<{ namespace: string; key: string }>;
+      return rows.map((row) => Object.freeze({ namespace: row.namespace, key: row.key }));
+    }
+    const rows = this.#db.prepare(
+      "SELECT namespace, key FROM memory_entries WHERE is_present = 1 ORDER BY namespace, key LIMIT ?"
+    ).all(limit) as Array<{ namespace: string; key: string }>;
+    return rows.map((row) => Object.freeze({ namespace: row.namespace, key: row.key }));
+  }
+
   /** Close the connection and release this process's exclusive database lock. */
   close(): void {
     if (this.#closed) return;
