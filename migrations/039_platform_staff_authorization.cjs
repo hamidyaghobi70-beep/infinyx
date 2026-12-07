@@ -124,6 +124,43 @@ exports.up = (pgm) => {
     GRANT INSERT ON public.rinovyx_financial_ledger,
       public.security_audit_events TO infinyx_platform_finance_executor;
 
+    CREATE FUNCTION public.platform_check_permission(
+      p_actor_user_id uuid,
+      p_permission text
+    )
+    RETURNS text
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF p_actor_user_id IS NULL THEN
+        RETURN 'staff_inactive';
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.user_account_security account
+         WHERE account.user_id = p_actor_user_id AND account.status = 'active'
+      ) OR NOT EXISTS (
+        SELECT 1 FROM public.platform_staff_accounts staff
+         WHERE staff.user_id = p_actor_user_id AND staff.status = 'active'
+      ) THEN
+        RETURN 'staff_inactive';
+      END IF;
+      IF EXISTS (
+        SELECT 1
+          FROM public.platform_staff_role_assignments assignment
+          JOIN public.platform_role_permissions permission
+            ON permission.role_key = assignment.role_key
+         WHERE assignment.user_id = p_actor_user_id
+           AND assignment.revoked_at IS NULL
+           AND permission.permission_key = p_permission
+      ) THEN
+        RETURN 'allowed';
+      END IF;
+      RETURN 'permission_missing';
+    END;
+    $function$;
+
     CREATE FUNCTION public.platform_record_authorization_denial(
       p_actor_user_id uuid,
       p_permission text,
@@ -479,12 +516,15 @@ exports.up = (pgm) => {
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
 
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_check_permission(uuid, text) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
+    REVOKE ALL ON FUNCTION public.platform_check_permission(uuid, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC;
@@ -494,6 +534,7 @@ exports.up = (pgm) => {
     DO $platform_api_grants$
     BEGIN
       IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
+        GRANT EXECUTE ON FUNCTION public.platform_check_permission(uuid, text) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app;
         GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app;
@@ -636,18 +677,6 @@ exports.up = (pgm) => {
     ALTER TABLE public.platform_role_permissions FORCE ROW LEVEL SECURITY;
     ALTER TABLE public.platform_staff_role_assignments ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.platform_staff_role_assignments FORCE ROW LEVEL SECURITY;
-
-    DO $app_role$
-    BEGIN
-      IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
-        EXECUTE 'GRANT SELECT ON public.platform_staff_accounts, public.platform_roles, public.platform_role_permissions, public.platform_staff_role_assignments TO infinyx_app';
-        EXECUTE 'CREATE POLICY platform_staff_accounts_read ON public.platform_staff_accounts FOR SELECT TO infinyx_app USING (true)';
-        EXECUTE 'CREATE POLICY platform_roles_read ON public.platform_roles FOR SELECT TO infinyx_app USING (true)';
-        EXECUTE 'CREATE POLICY platform_role_permissions_read ON public.platform_role_permissions FOR SELECT TO infinyx_app USING (true)';
-        EXECUTE 'CREATE POLICY platform_staff_assignments_read ON public.platform_staff_role_assignments FOR SELECT TO infinyx_app USING (true)';
-      END IF;
-    END;
-    $app_role$;
 
     REVOKE ALL ON FUNCTION public.reject_platform_staff_identity_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.audit_platform_staff_security_change() FROM PUBLIC;
