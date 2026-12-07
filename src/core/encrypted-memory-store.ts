@@ -64,8 +64,18 @@ export interface MemoryRecordEnvelope<T = unknown> {
   readonly payload: T;
 }
 
+export interface MemoryMaintenancePort extends VersionedMemoryPort {
+  listAddresses(limit: number, after?: MemoryAddress): Promise<readonly MemoryAddress[]>;
+}
+
+export interface MemoryExpirySweepResult {
+  readonly scanned: number;
+  readonly deleted: number;
+  readonly nextAfter?: MemoryAddress;
+}
+
 export interface EncryptedMemoryStoreOptions {
-  readonly store: VersionedMemoryPort;
+  readonly store: MemoryMaintenancePort;
   readonly keys: MemoryEncryptionKeyProvider;
   readonly nonceBudget: MemoryNonceBudgetPort;
   /** Pinned host configuration. Online index-key rotation is intentionally unsupported. */
@@ -107,7 +117,7 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
 
   constructor(options: EncryptedMemoryStoreOptions) {
     if (!options || typeof options !== "object" ||
-        !hasMethods(options.store, ["read", "write", "delete", "readVersioned", "writeIf", "deleteIf"]) ||
+        !hasMethods(options.store, ["read", "write", "delete", "readVersioned", "writeIf", "deleteIf", "listAddresses"]) ||
         !hasMethods(options.keys, ["getActiveEncryptionKey", "getEncryptionKey", "getIndexKey"]) ||
         !hasMethods(options.nonceBudget, ["reserve"]) ||
         !isKeyId(options.expectedIndexKeyId)) {
@@ -192,6 +202,58 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
     const target = await this.#target(address);
     try { return await this.#store.deleteIf(target.address, expectedVersion); }
     finally { target.indexKey.fill(0); }
+  }
+
+  /**
+   * Bounded expiry sweep over opaque backing addresses. The returned cursor is
+   * also opaque and can be persisted by a maintenance scheduler between pages.
+   * Conflicting concurrent writes are left for the next sweep; no stale delete occurs.
+   */
+  async sweepExpired(limit = 500, after?: MemoryAddress): Promise<MemoryExpirySweepResult> {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1_000) {
+      throw new RangeError("Memory expiry sweep page size must be from 1 to 1000.");
+    }
+    const addresses = await this.#store.listAddresses(limit, after);
+    if (!Array.isArray(addresses)) throw cryptoError("Memory maintenance backend returned an invalid address page.");
+    if (addresses.length === 0) return { scanned: 0, deleted: 0 };
+
+    let material: MemoryIndexKey;
+    try { material = await this.#keys.getIndexKey(); }
+    catch (cause) { throw new EncryptedMemoryStoreError("MEMORY_CRYPTO_FAILURE", "Memory index key is unavailable for expiry maintenance.", { cause }); }
+    if (!material || material.keyId !== this.#indexKeyId || !isKeyBytes(material.key, AES_BYTES)) {
+      throw new EncryptedMemoryStoreError("MEMORY_INDEX_KEY_MISMATCH", "Expiry maintenance index key does not match the pinned configuration.");
+    }
+    const indexKey = Buffer.from(material.key);
+    let scanned = 0;
+    let deleted = 0;
+    try {
+      for (const address of addresses) {
+        const target: OpaqueTarget = {
+          address,
+          indexKeyId: material.keyId,
+          indexKey: Buffer.from(indexKey)
+        };
+        try {
+          const snapshot = await this.#store.readVersioned(address);
+          if (!snapshot.exists) continue;
+          if (typeof snapshot.value !== "string") throw cryptoError("Maintenance encountered a non-envelope memory row.");
+          const plaintext = await this.#decrypt(snapshot.value, target);
+          const record = parseRecord(plaintext, this.#recordTypes, this.#maxTtlMs, this.#now(), true);
+          scanned += 1;
+          if (Date.parse(record.expiresAt) <= this.#now()) {
+            const result = await this.#store.deleteIf(address, snapshot.version);
+            if (result.status === "deleted") deleted += 1;
+          }
+        } finally {
+          target.indexKey.fill(0);
+        }
+      }
+      const last = addresses[addresses.length - 1];
+      if (addresses.length === limit && last) return { scanned, deleted, nextAfter: last };
+      return { scanned, deleted };
+    } finally {
+      indexKey.fill(0);
+    }
   }
 
   async #target(address: MemoryAddress): Promise<OpaqueTarget> {
