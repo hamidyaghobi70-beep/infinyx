@@ -2,7 +2,7 @@
 
 - **Document ID:** `RINOVYX-PROPOSAL-STAGE4-WP1-WP2-CLOSE-001`
 - **Version:** 1.0
-- **Status:** FOUNDER DECISION REQUIRED — PROPOSAL ONLY
+- **Status:** FOUNDER-APPROVED DECISION PACKAGE — OPERATIONAL IDENTIFIERS PENDING
 - **Date:** 2026-12-07
 - **Scope:** Close remaining data-contract and persistence-security decisions
 - **Implementation authorization:** NOT GRANTED
@@ -111,6 +111,19 @@ WP1/WP2 may be marked design-complete only after:
 
 Even then, WP3 requires a separate explicit implementation authorization.
 
-## 10. Non-authorizations
+## 10. Founder decision record — 2026-12-07
+
+**Decision: APPROVED.** The Founder approves the decision package in sections 2–7, with the following interpretation:
+- Initial application-record allowlist remains empty; each future record type requires its own explicit approval and schema.
+- Logical envelope v1, mandatory expiry, default TTL 7 days, maximum TTL 30 days, and no implicit refresh-on-read are approved.
+- Node.js minimum 22.13.0 or later and an exact-floor CI job are approved as the target compatibility policy; source/workflow changes still require a separate implementation authorization.
+- Host-managed secret injection, key identifiers, staged rotation, separately protected recovery copy, and fail-closed key-loss behavior are approved as architecture policy. The concrete secret facility and named recovery custodian remain to be assigned before implementation.
+- Seven daily encrypted recovery points and RPO 24h / RTO 4h are approved as planning targets only; they are not proven operational capabilities.
+- Dedicated service-owned local filesystem, restrictive permissions, single-process ownership, and strict separation from F-01 Audit are approved. The concrete service identity/path remains to be specified before implementation.
+- Backup expiry/purge must respect record expiry and deletion; restore must re-enforce expiry before data is served. Tombstones remain until stale-writer risk is bounded.
+
+This decision closes the Founder policy/default choices in this package. It does not name a vendor, create a key, select a specific host secret product, assign an individual custodian, or define the concrete service account. Those operational identifiers remain prerequisites to implementation readiness.
+
+## 11. Non-authorizations
 
 This proposal does not authorize source changes, dependency changes, key generation/provisioning, database creation, migrations, runtime wiring, real-data ingestion, Agent/Tool/Provider activation, PR creation for implementation, merge, release, or deployment.
