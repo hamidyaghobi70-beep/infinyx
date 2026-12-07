@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
@@ -40,7 +40,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
       throw new Error("This SQLite memory database is already open in this process.");
     }
 
-    mkdirSync(dirname(path), { recursive: true });
+    ensurePrivateMemoryPath(path);
     openDatabasePaths.add(path);
 
     let database: DatabaseSync | undefined;
@@ -50,16 +50,7 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
       database.exec("PRAGMA synchronous = FULL;");
       database.exec("PRAGMA locking_mode = EXCLUSIVE;");
       database.exec("PRAGMA busy_timeout = 5000;");
-      database.exec(`
-        CREATE TABLE IF NOT EXISTS memory_entries (
-          namespace TEXT NOT NULL,
-          key TEXT NOT NULL,
-          value_json TEXT,
-          version INTEGER NOT NULL CHECK (version >= 0),
-          is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
-          PRIMARY KEY (namespace, key)
-        );
-      `);
+      initializeMemorySchema(database);
       this.#db = database;
       this.#path = path;
       this.#ownerPid = process.pid;
@@ -150,6 +141,27 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
     });
   }
 
+  /** List present opaque addresses for bounded expiry maintenance; never returns values. */
+  async listAddresses(limit = 500, after?: MemoryAddress): Promise<readonly MemoryAddress[]> {
+    this.#assertOpen();
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1_000) {
+      throw new RangeError("Memory maintenance page size must be from 1 to 1000.");
+    }
+    if (after !== undefined) {
+      if (!after || typeof after.namespace !== "string" || typeof after.key !== "string") {
+        throw new TypeError("Memory maintenance cursor is invalid.");
+      }
+      const rows = this.#db.prepare(
+        "SELECT namespace, key FROM memory_entries WHERE is_present = 1 AND (namespace > ? OR (namespace = ? AND key > ?)) ORDER BY namespace, key LIMIT ?"
+      ).all(after.namespace, after.namespace, after.key, limit) as Array<{ namespace: string; key: string }>;
+      return rows.map((row) => Object.freeze({ namespace: row.namespace, key: row.key }));
+    }
+    const rows = this.#db.prepare(
+      "SELECT namespace, key FROM memory_entries WHERE is_present = 1 ORDER BY namespace, key LIMIT ?"
+    ).all(limit) as Array<{ namespace: string; key: string }>;
+    return rows.map((row) => Object.freeze({ namespace: row.namespace, key: row.key }));
+  }
+
   /** Close the connection and release this process's exclusive database lock. */
   close(): void {
     if (this.#closed) return;
@@ -219,4 +231,108 @@ function nextVersion(current: number): number {
     throw new RangeError("Memory version space is exhausted.");
   }
   return current + 1;
+}
+
+
+/**
+ * Memory files are service-owned and private by default. On POSIX, the final
+ * directory must be owned by this process identity and have no group/other
+ * permissions. The database file is created or tightened to mode 0600.
+ * Windows ACLs are managed by the host and require deployment verification.
+ */
+function ensurePrivateMemoryPath(path: string): void {
+  const directory = dirname(path);
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const directoryStat = lstatSync(directory);
+  if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
+    throw new Error("SQLite memory directory must be a real private directory.");
+  }
+  if (process.platform !== "win32") {
+    const owner = typeof process.getuid === "function" ? process.getuid() : undefined;
+    if ((directoryStat.mode & 0o077) !== 0 || (owner !== undefined && directoryStat.uid !== owner)) {
+      throw new Error("SQLite memory directory must be owned by the service identity and have mode 0700 or stricter.");
+    }
+  }
+
+  try {
+    const descriptor = openSync(path, "wx", 0o600);
+    closeSync(descriptor);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const fileStat = lstatSync(path);
+    if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
+      throw new Error("SQLite memory path must be a regular file, not a symlink or special file.");
+    }
+    if (process.platform !== "win32") {
+      const owner = typeof process.getuid === "function" ? process.getuid() : undefined;
+      if (owner !== undefined && fileStat.uid !== owner) {
+        throw new Error("SQLite memory file must be owned by the service identity.");
+      }
+    }
+    chmodSync(path, 0o600);
+  }
+}
+
+
+const MEMORY_SCHEMA_VERSION = 1;
+
+function initializeMemorySchema(database: DatabaseSync): void {
+  const versionRow = database.prepare("PRAGMA user_version;").get() as { user_version?: unknown } | undefined;
+  const version = versionRow?.user_version;
+  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0) {
+    throw new Error("SQLite memory schema version is invalid.");
+  }
+  if (version > MEMORY_SCHEMA_VERSION) {
+    throw new Error("SQLite memory schema is newer than this runtime supports.");
+  }
+
+  if (version === 0) {
+    database.exec("BEGIN IMMEDIATE;");
+    try {
+      database.exec([
+        "CREATE TABLE IF NOT EXISTS memory_entries (",
+        "  namespace TEXT NOT NULL,",
+        "  key TEXT NOT NULL,",
+        "  value_json TEXT,",
+        "  version INTEGER NOT NULL CHECK (version >= 0),",
+        "  is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),",
+        "  PRIMARY KEY (namespace, key)",
+        ");"
+      ].join("\n"));
+      // Validate before advancing user_version so an incompatible legacy table
+      // is never permanently labelled as the current schema.
+      assertMemorySchemaLayout(database);
+      database.exec("PRAGMA user_version = 1;");
+      database.exec("COMMIT;");
+      return;
+    } catch (error) {
+      try { database.exec("ROLLBACK;"); } catch { /* preserve original migration failure */ }
+      throw error;
+    }
+  }
+
+  assertMemorySchemaLayout(database);
+}
+
+function assertMemorySchemaLayout(database: DatabaseSync): void {
+  const columns = database.prepare("PRAGMA table_info(memory_entries);").all() as Array<{
+    readonly name: string;
+    readonly type: string;
+    readonly notnull: number;
+    readonly pk: number;
+  }>;
+  const expected = [
+    { name: "namespace", type: "TEXT", notnull: 1, pk: 1 },
+    { name: "key", type: "TEXT", notnull: 1, pk: 2 },
+    { name: "value_json", type: "TEXT", notnull: 0, pk: 0 },
+    { name: "version", type: "INTEGER", notnull: 1, pk: 0 },
+    { name: "is_present", type: "INTEGER", notnull: 1, pk: 0 }
+  ];
+  if (columns.length !== expected.length || columns.some((column, index) => {
+    const required = expected[index];
+    return !required || column.name !== required.name || column.type.toUpperCase() !== required.type ||
+      column.notnull !== required.notnull || column.pk !== required.pk;
+  })) {
+    throw new Error("SQLite memory schema does not match the supported versioned layout.");
+  }
 }

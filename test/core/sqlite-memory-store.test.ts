@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
@@ -83,6 +83,84 @@ describe("SQLiteVersionedMemoryStore", () => {
         version: 1
       });
     } finally { reopened.close(); }
+  });
+
+  it("sets and verifies the supported SQLite schema version", () => {
+    const { path, store } = createStore();
+    store.close();
+    const database = new DatabaseSync(path);
+    try {
+      expect(database.prepare("PRAGMA user_version;").get()).toEqual({ user_version: 1 });
+    } finally { database.close(); }
+  });
+
+  it("migrates a legacy version-zero memory table without changing its stored row", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-v0-"));
+    directories.push(directory);
+    const path = join(directory, "memory.sqlite");
+    const legacy = new DatabaseSync(path);
+    legacy.exec(`
+      CREATE TABLE memory_entries (
+        namespace TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value_json TEXT,
+        version INTEGER NOT NULL CHECK (version >= 0),
+        is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
+        PRIMARY KEY (namespace, key)
+      );
+    `);
+    legacy.prepare("INSERT INTO memory_entries (namespace, key, value_json, version, is_present) VALUES (?, ?, ?, ?, ?)")
+      .run("legacy", "entry", JSON.stringify("preserved"), 4, 1);
+    legacy.close();
+
+    const migrated = new SQLiteVersionedMemoryStore(path);
+    try {
+      await expect(migrated.readVersioned({ namespace: "legacy", key: "entry" }))
+        .resolves.toEqual({ exists: true, value: "preserved", version: 4 });
+    } finally { migrated.close(); }
+
+    const verification = new DatabaseSync(path);
+    try {
+      expect(verification.prepare("PRAGMA user_version;").get()).toEqual({ user_version: 1 });
+    } finally { verification.close(); }
+  });
+
+  it("rejects a database schema version newer than the runtime supports", () => {
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-future-"));
+    directories.push(directory);
+    const path = join(directory, "memory.sqlite");
+    const database = new DatabaseSync(path);
+    database.exec("PRAGMA user_version = 99;");
+    database.close();
+    expect(() => new SQLiteVersionedMemoryStore(path)).toThrow(/newer than this runtime supports/);
+  });
+
+  it("rejects a version-one database with an incompatible table layout", () => {
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-invalid-schema-"));
+    directories.push(directory);
+    const path = join(directory, "memory.sqlite");
+    const database = new DatabaseSync(path);
+    database.exec("PRAGMA user_version = 1;");
+    database.close();
+    expect(() => new SQLiteVersionedMemoryStore(path)).toThrow(/does not match the supported versioned layout/);
+  });
+
+  it("creates the database with restrictive POSIX permissions", () => {
+    if (process.platform === "win32") return;
+    const { directory, path, store } = createStore();
+    try {
+      expect(statSync(directory).mode & 0o077).toBe(0);
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+    } finally { store.close(); }
+  });
+
+  it("rejects a shared POSIX parent directory", () => {
+    if (process.platform === "win32") return;
+    const directory = mkdtempSync(join(tmpdir(), "infinyx-sqlite-shared-"));
+    directories.push(directory);
+    chmodSync(directory, 0o755);
+    expect(() => new SQLiteVersionedMemoryStore(join(directory, "memory.sqlite")))
+      .toThrow(/owned by the service identity and have mode 0700 or stricter/);
   });
 
   it("rejects a second open connection to the same file in one process", () => {

@@ -80,6 +80,30 @@ jobs:
       - name: Process lifecycle tests
         run: npm run test:process
 
+  minimum-node-runtime:
+    name: Minimum supported runtime (Node.js 22.13.0)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up minimum Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+          cache: npm
+      - name: Record minimum runtime
+        run: node --version
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Unit and API tests
+        run: npm test
+      - name: Process lifecycle tests
+        run: npm run test:process
+
   dependency-security-audit:
     name: Dependency Security Audit
     runs-on: ubuntu-latest
