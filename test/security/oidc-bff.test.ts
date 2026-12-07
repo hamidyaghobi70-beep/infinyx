@@ -137,6 +137,7 @@ function setup() {
   const sessions = {
     create: vi.fn(async (value: Record<string, unknown>) => { createdSession = value; }),
     findActive: vi.fn(async () => storedSession),
+    upgradeMfaAssurance: vi.fn(async () => true),
     touch: vi.fn(async () => true),
     revoke: vi.fn(async () => undefined),
     getUsableAccessToken: vi.fn(async (_sessionId: string, refresh: (token: string) => Promise<{ accessToken: string }>) => {
@@ -217,9 +218,45 @@ describe("OIDC-backed Node BFF handlers", () => {
       { redirect: "manual", headers: { cookie: `${bindingCookie}; __Host-infinyx_session=${initialSessionId}` } }
     );
     expect(callback.status).toBe(303);
-    expect(f.createdSession).toMatchObject({
-      tokenBundle: { mfaAssurance: { acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"] } }
+    expect(f.sessions.upgradeMfaAssurance).toHaveBeenCalledWith(
+      initialSessionId,
+      { userId, issuer, subject: "subject-123" },
+      expect.objectContaining({
+        accessToken: "synthetic-access-token",
+        refreshToken: "synthetic-refresh-token",
+        mfaAssurance: expect.objectContaining({
+          acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"]
+        })
+      })
+    );
+    expect(f.sessions.create).not.toHaveBeenCalled();
+    expect(f.sessions.revoke).not.toHaveBeenCalled();
+    expect(getCookies(callback).some(cookie => cookie.startsWith(`__Host-infinyx_session=${initialSessionId}`))).toBe(true);
+  });
+
+  it("fails closed when logout revokes the original session before the MFA assurance upgrade", async () => {
+    const f = setup();
+    f.tokenResponse.claims = () => ({
+      iss: issuer, sub: "subject-123", aud: "infinyx-web",
+      auth_time: Math.floor(Date.now() / 1000),
+      acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"]
     });
+    vi.mocked(f.sessions.upgradeMfaAssurance).mockResolvedValueOnce(false);
+    const initialSessionId = createOpaqueSessionId();
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, {
+      redirect: "manual",
+      headers: { cookie: `__Host-infinyx_session=${initialSessionId}` }
+    });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: `${bindingCookie}; __Host-infinyx_session=${initialSessionId}` } }
+    );
+    expect(callback.status).toBe(401);
+    expect(f.sessions.upgradeMfaAssurance).toHaveBeenCalledOnce();
+    expect(f.sessions.create).not.toHaveBeenCalled();
+    expect(f.sessions.revoke).not.toHaveBeenCalled();
   });
 
   it("rejects a step-up callback when the provider omits fresh MFA assurance", async () => {
