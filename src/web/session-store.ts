@@ -529,7 +529,7 @@ export class PostgresWebSessionStore {
           row.issuer !== expectedIdentity.issuer || row.subject !== expectedIdentity.subject) return false;
       const current = decryptSessionTokenBundle(row.encrypted_token_bundle, this.encryptionKey);
       if (!current.csrfToken) throw new WebSessionStoreError();
-      const upgraded = encryptSessionTokenBundle({ ...tokenBundle, csrfToken: current.csrfToken }, this.encryptionKey);
+      const upgraded = encryptSessionTokenBundle({ ...current, ...tokenBundle, csrfToken: current.csrfToken }, this.encryptionKey);
       const updated = await this.pool.query(
         `UPDATE web_sessions
             SET encrypted_token_bundle = $2
