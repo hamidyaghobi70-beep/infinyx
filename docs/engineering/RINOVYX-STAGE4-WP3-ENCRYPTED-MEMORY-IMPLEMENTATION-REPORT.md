@@ -34,7 +34,7 @@ Added src/core/encrypted-memory-store.ts with EncryptedMemoryStore, a decorator 
 
 The adapter requires:
 1. A host-managed encryption/index key provider with distinct 32-byte encryption and index keys.
-2. A durable, irreversible, aggregate nonce-budget reservation authority shared across every instance. Reservation must occur before encryption and remain consumed after failed encryption or CAS conflict.
+2. A durable, irreversible, aggregate nonce-budget reservation authority shared across every instance. Reservation must atomically account for one invocation and conservative aggregate GCM block usage using plaintext/AAD byte lengths; it must occur before encryption and remain consumed after failed encryption or CAS conflict.
 3. A pinned index-key ID and separately governed key custody/recovery process.
 
 No in-memory nonce allocator, environment-only production key store, local SQLite nonce ledger, Cloudflare project, GitHub witness, or provider resource was created. A local counter would not satisfy the rollback-resistant aggregate nonce requirement and is intentionally not substituted.
@@ -55,7 +55,7 @@ test/core/encrypted-memory-store.test.ts covers:
 
 Initial implementation head e9d59aac484e6b4caca948c146500e23273656dd completed repository CI run 47874705407 with all four jobs successful: Ubuntu, macOS, Windows, and Dependency Security Audit.
 
-The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; CI for this latest head must complete before claiming full verification.
+The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; Linux and dependency audit passed, with Windows/macOS and exact-floor checks tracked. Subsequent nonce-budget API hardening advanced the head again; verify the live PR head and its CI before claiming full verification.
 
 ## 6. Not complete / not approved for runtime
 
