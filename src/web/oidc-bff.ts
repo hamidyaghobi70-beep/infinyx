@@ -435,7 +435,12 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
           if (!mfaAssurance || !await dependencies.sessions.upgradeMfaAssurance(
             sessionId,
             { userId, issuer: claims.iss, subject: claims.sub },
-            mfaAssurance
+            {
+              accessToken: tokenResponse.access_token,
+              ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
+              accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000,
+              mfaAssurance
+            }
           )) {
             sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
             return;
@@ -453,7 +458,8 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
             tokenBundle: {
               accessToken: tokenResponse.access_token,
               ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
-              accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000
+              accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000,
+              ...(mfaAssurance === undefined ? {} : { mfaAssurance })
             },
             idleExpiresAt,
             absoluteExpiresAt
