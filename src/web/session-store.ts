@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import type { MfaAssurance } from "../security/mfa-assurance.js";
 import { markVerifiedWebSession } from "../core/verified-web-session.js";
 import { NOOP_SESSION_REFRESH_OBSERVER, type SessionRefreshObserver } from "./session-refresh-observer.js";
 import {
@@ -479,6 +480,92 @@ export class PostgresWebSessionStore {
 
   private observeRefresh(event: Parameters<SessionRefreshObserver["onEvent"]>[0]): void {
     try { this.refreshObserver.onEvent(event); } catch { /* telemetry must not affect auth */ }
+  }
+
+  /** Atomically upgrades assurance on the existing session without rotating its ID. */
+  async upgradeMfaAssurance(
+    sessionId: string,
+    expectedIdentity: { readonly userId: string; readonly issuer: string; readonly subject: string },
+    assurance: MfaAssurance
+  ): Promise<boolean> {
+    let sessionHash: Buffer;
+    try { sessionHash = hashOpaqueSecret(sessionId); }
+    catch { return false; }
+    const now = this.now();
+    try {
+      const selected = await this.pool.query<SessionRow>(
+        `SELECT user_id::text AS user_id, issuer, subject, csrf_token_hash,
+                encrypted_token_bundle, idle_expires_at, absolute_expires_at,
+                refresh_attempt_id
+           FROM web_sessions
+          WHERE session_id_hash = $1
+            AND revoked_at IS NULL
+            AND refresh_attempt_id IS NULL
+            AND idle_expires_at > $2 AND absolute_expires_at > $2
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
+            AND EXISTS (
+              SELECT 1 FROM user_account_security s
+               WHERE s.user_id = web_sessions.user_id AND s.status = 'active'
+            )
+            AND EXISTS (
+              SELECT 1 FROM user_external_identities i
+              INNER JOIN user_external_identity_lifecycle l ON l.identity_id = i.identity_id
+               WHERE i.user_id = web_sessions.user_id AND i.issuer = web_sessions.issuer
+                 AND i.subject = web_sessions.subject AND l.status = 'active'
+                 AND l.version = web_sessions.identity_lifecycle_version
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM user_account_session_revocation_outbox o
+               WHERE o.user_id = web_sessions.user_id AND o.completed_at IS NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM identity_session_revocation_outbox o
+               WHERE o.user_id = web_sessions.user_id AND o.completed_at IS NULL
+            )
+          LIMIT 1`,
+        [sessionHash, now]
+      );
+      const row = selected.rows[0];
+      if (!row || row.user_id !== expectedIdentity.userId ||
+          row.issuer !== expectedIdentity.issuer || row.subject !== expectedIdentity.subject) return false;
+      const current = decryptSessionTokenBundle(row.encrypted_token_bundle, this.encryptionKey);
+      if (!current.csrfToken) throw new WebSessionStoreError();
+      const upgraded = encryptSessionTokenBundle({ ...current, mfaAssurance: assurance }, this.encryptionKey);
+      const updated = await this.pool.query(
+        `UPDATE web_sessions
+            SET encrypted_token_bundle = $2
+          WHERE session_id_hash = $1
+            AND encrypted_token_bundle = $3
+            AND user_id = $4::uuid AND issuer = $5 AND subject = $6
+            AND revoked_at IS NULL AND refresh_attempt_id IS NULL
+            AND idle_expires_at > $7 AND absolute_expires_at > $7
+            AND public.user_session_security_generation_matches(web_sessions.user_id, web_sessions.user_session_security_generation)
+            AND EXISTS (
+              SELECT 1 FROM user_account_security s
+               WHERE s.user_id = web_sessions.user_id AND s.status = 'active'
+            )
+            AND EXISTS (
+              SELECT 1 FROM user_external_identities i
+              INNER JOIN user_external_identity_lifecycle l ON l.identity_id = i.identity_id
+               WHERE i.user_id = web_sessions.user_id AND i.issuer = web_sessions.issuer
+                 AND i.subject = web_sessions.subject AND l.status = 'active'
+                 AND l.version = web_sessions.identity_lifecycle_version
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM user_account_session_revocation_outbox o
+               WHERE o.user_id = web_sessions.user_id AND o.completed_at IS NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM identity_session_revocation_outbox o
+               WHERE o.user_id = web_sessions.user_id AND o.completed_at IS NULL
+            )`,
+        [sessionHash, upgraded, row.encrypted_token_bundle, expectedIdentity.userId,
+          expectedIdentity.issuer, expectedIdentity.subject, now]
+      );
+      return updated.rowCount === 1;
+    } catch {
+      throw new WebSessionStoreError();
+    }
   }
 
   async revoke(sessionId: string): Promise<void> {
