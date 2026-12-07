@@ -660,4 +660,205 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     }
   }, 15_000);
 
+
+  it("keeps a successful Step-up on the same session when Logout queues behind its committed update", async () => {
+    const userId = randomUUID();
+    const issuer = `https://step-up-logout-wins-${randomUUID()}.example.test`;
+    const subject = `subject-${randomUUID()}`;
+    const session = newSession(userId, issuer, subject);
+    const identity = { userId, issuer, subject };
+    let stepUpClientPid: number | undefined;
+    let signalUpdateApplied!: () => void;
+    let releaseUpdate!: () => void;
+    const updateApplied = new Promise<void>(resolve => { signalUpdateApplied = resolve; });
+    const updateGate = new Promise<void>(resolve => { releaseUpdate = resolve; });
+    let pendingStepUp: Promise<boolean> | undefined;
+    let pendingLogout: Promise<void> | undefined;
+    let logoutClient: Awaited<ReturnType<typeof appPool.connect>> | undefined;
+
+    try {
+      await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
+      await adminPool.query(
+        "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+        [userId, issuer, subject]
+      );
+      await new PostgresWebSessionStore(appPool, encryptionKey).create(session);
+      const initial = await adminPool.query<{ encrypted_token_bundle: Buffer; session_id_hash: Buffer }>(
+        "SELECT encrypted_token_bundle, session_id_hash FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(session.sessionId)]
+      );
+      expect(initial.rows).toHaveLength(1);
+
+      // Hold the Step-up UPDATE open after PostgreSQL applies it. Logout uses
+      // a second checked-out connection and must wait for that row lock.
+      const gatedPool = {
+        query: async (queryText: string, values?: unknown[]) => {
+          if (queryText.includes("SET encrypted_token_bundle = $2")) {
+            const client = await appPool.connect();
+            stepUpClientPid = client.processID;
+            let transactionOpen = false;
+            try {
+              await client.query("BEGIN");
+              transactionOpen = true;
+              const result = await client.query(queryText, values as unknown[] | undefined);
+              signalUpdateApplied();
+              await updateGate;
+              await client.query("COMMIT");
+              transactionOpen = false;
+              return result;
+            } finally {
+              if (transactionOpen) {
+                try { await client.query("ROLLBACK"); } catch { /* preserve test result */ }
+              }
+              client.release();
+            }
+          }
+          return appPool.query(queryText, values as unknown[] | undefined);
+        }
+      } as unknown as typeof appPool;
+      const stepUpStore = new PostgresWebSessionStore(gatedPool, encryptionKey);
+      pendingStepUp = stepUpStore.upgradeMfaAssurance(session.sessionId, identity, {
+        accessToken: "step-up-access-token",
+        accessTokenExpiresAt: Date.now() + 300_000,
+        mfaAssurance: { acr: "urn:test:mfa", amr: ["pwd", "otp"], authTime: Date.now() }
+      });
+      await updateApplied;
+
+      logoutClient = await appPool.connect();
+      const logoutPool = {
+        query: (queryText: string, values?: unknown[]) =>
+          logoutClient!.query(queryText, values as unknown[] | undefined)
+      } as unknown as typeof appPool;
+      pendingLogout = new PostgresWebSessionStore(logoutPool, encryptionKey).revoke(session.sessionId);
+
+      let logoutWaitingForStepUp = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const waiting = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+          [logoutClient.processID]
+        );
+        if (waiting.rows[0]?.wait_event_type === "Lock") {
+          logoutWaitingForStepUp = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(logoutWaitingForStepUp).toBe(true);
+
+      releaseUpdate();
+      await expect(pendingStepUp).resolves.toBe(true);
+      await expect(pendingLogout).resolves.toBeUndefined();
+
+      const final = await adminPool.query<{
+        encrypted_token_bundle: Buffer;
+        session_id_hash: Buffer;
+        revoked_at: Date | null;
+      }>(
+        "SELECT encrypted_token_bundle, session_id_hash, revoked_at FROM web_sessions WHERE user_id = $1::uuid",
+        [userId]
+      );
+      expect(final.rows).toHaveLength(1);
+      expect(final.rows[0]?.session_id_hash).toEqual(initial.rows[0]?.session_id_hash);
+      expect(final.rows[0]?.encrypted_token_bundle).not.toEqual(initial.rows[0]?.encrypted_token_bundle);
+      expect(final.rows[0]?.revoked_at).not.toBeNull();
+      await expect(new PostgresWebSessionStore(appPool, encryptionKey).findActive(session.sessionId)).resolves.toBeNull();
+    } finally {
+      releaseUpdate?.();
+      await Promise.allSettled([pendingStepUp, pendingLogout].filter(Boolean) as Promise<unknown>[]);
+      logoutClient?.release();
+      await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+    }
+  }, 15_000);
+
+  it("rejects Step-up when Logout commits first while the Step-up UPDATE is waiting", async () => {
+    const userId = randomUUID();
+    const issuer = `https://logout-step-up-wins-${randomUUID()}.example.test`;
+    const subject = `subject-${randomUUID()}`;
+    const session = newSession(userId, issuer, subject);
+    const identity = { userId, issuer, subject };
+    const blocker = await adminPool.connect();
+    const stepUpClient = await appPool.connect();
+    let blockerOpen = false;
+    let pendingStepUp: Promise<boolean> | undefined;
+
+    try {
+      await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
+      await adminPool.query(
+        "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+        [userId, issuer, subject]
+      );
+      await new PostgresWebSessionStore(appPool, encryptionKey).create(session);
+      const initial = await adminPool.query<{ encrypted_token_bundle: Buffer; session_id_hash: Buffer }>(
+        "SELECT encrypted_token_bundle, session_id_hash FROM web_sessions WHERE session_id_hash = $1",
+        [hashOpaqueSecret(session.sessionId)]
+      );
+      expect(initial.rows).toHaveLength(1);
+
+      await blocker.query("BEGIN");
+      blockerOpen = true;
+      await blocker.query(
+        "SELECT session_id_hash FROM web_sessions WHERE session_id_hash = $1 FOR UPDATE",
+        [hashOpaqueSecret(session.sessionId)]
+      );
+
+      const stepUpPool = {
+        query: (queryText: string, values?: unknown[]) =>
+          stepUpClient.query(queryText, values as unknown[] | undefined)
+      } as unknown as typeof appPool;
+      pendingStepUp = new PostgresWebSessionStore(stepUpPool, encryptionKey).upgradeMfaAssurance(
+        session.sessionId,
+        identity,
+        {
+          accessToken: "must-not-be-persisted",
+          accessTokenExpiresAt: Date.now() + 300_000,
+          mfaAssurance: { acr: "urn:test:mfa", amr: ["pwd", "otp"], authTime: Date.now() }
+        }
+      );
+
+      let stepUpWaitingForLogout = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const waiting = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+          [stepUpClient.processID]
+        );
+        if (waiting.rows[0]?.wait_event_type === "Lock") {
+          stepUpWaitingForLogout = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(stepUpWaitingForLogout).toBe(true);
+
+      await blocker.query(
+        "UPDATE web_sessions SET revoked_at = $2, refresh_attempt_id = NULL WHERE session_id_hash = $1 AND revoked_at IS NULL",
+        [hashOpaqueSecret(session.sessionId), new Date()]
+      );
+      await blocker.query("COMMIT");
+      blockerOpen = false;
+
+      await expect(pendingStepUp).resolves.toBe(false);
+      const final = await adminPool.query<{
+        encrypted_token_bundle: Buffer;
+        session_id_hash: Buffer;
+        revoked_at: Date | null;
+      }>(
+        "SELECT encrypted_token_bundle, session_id_hash, revoked_at FROM web_sessions WHERE user_id = $1::uuid",
+        [userId]
+      );
+      expect(final.rows).toHaveLength(1);
+      expect(final.rows[0]?.session_id_hash).toEqual(initial.rows[0]?.session_id_hash);
+      expect(final.rows[0]?.encrypted_token_bundle).toEqual(initial.rows[0]?.encrypted_token_bundle);
+      expect(final.rows[0]?.revoked_at).not.toBeNull();
+      await expect(new PostgresWebSessionStore(appPool, encryptionKey).findActive(session.sessionId)).resolves.toBeNull();
+    } finally {
+      if (blockerOpen) {
+        try { await blocker.query("ROLLBACK"); } catch { /* preserve test result */ }
+      }
+      await Promise.allSettled([pendingStepUp].filter(Boolean) as Promise<unknown>[]);
+      stepUpClient.release();
+      blocker.release();
+      await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+    }
+  }, 15_000);
+
 });
