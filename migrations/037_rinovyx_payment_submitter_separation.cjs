@@ -17,11 +17,8 @@ exports.up = pgm => {
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    ALTER TABLE rinovyx_settlement_payment_submissions
-      DROP CONSTRAINT IF EXISTS rinovyx_payment_submitter_verifier_distinct;
-    ALTER TABLE rinovyx_settlement_payment_submissions
-      DROP COLUMN IF EXISTS submitted_by_user_id;
-  `);
+exports.down = () => {
+  throw new Error(
+    "Migration 037 is forward-only: rolling back would delete the payment submitter identity evidence. Use a separately reviewed forward corrective migration."
+  );
 };
