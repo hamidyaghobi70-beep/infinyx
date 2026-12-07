@@ -98,7 +98,7 @@ exports.up = (pgm) => {
       ('platform_finance_reviewer', 'platform.finance.settlement.read'),
       ('platform_finance_reviewer', 'platform.finance.payment.read'),
       ('platform_finance_reviewer', 'platform.finance.payment.reject'),
-      ('platform_access_admin', 'platform.finance.access.manage'),
+      ('platform_access_admin', 'platform.access.manage'),
       ('platform_security_auditor', 'platform.security.audit.read');
 
     DO $platform_executor_role$
@@ -205,7 +205,7 @@ exports.up = (pgm) => {
            'platform.finance.payment.read',
            'platform.finance.payment.verify',
            'platform.finance.payment.reject',
-           'platform.finance.access.manage',
+           'platform.access.manage',
            'platform.security.audit.read'
          )
          OR p_reason_code NOT IN ('account_inactive', 'permission_missing', 'policy_rejected') THEN
