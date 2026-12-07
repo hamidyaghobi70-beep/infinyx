@@ -5,16 +5,18 @@ import {
 } from "../../src/acquisition/meta-instagram-discovery.js";
 import type { DiscoveryRequest } from "../../src/acquisition/contracts.js";
 
-const request: DiscoveryRequest = {
-  profile: {
-    tenantId: "tenant-a",
-    locale: "fa",
-    products: [{ productId: "p1", name: "کفش", keywords: ["کتانی"] }]
-  },
-  limit: 10,
-  signal: new AbortController().signal,
-  deadlineAt: Date.now() + 10_000
-};
+function makeRequest(signal = new AbortController().signal): DiscoveryRequest {
+  return {
+    profile: {
+      tenantId: "tenant-a",
+      locale: "fa",
+      products: [{ productId: "p1", name: "کفش", keywords: ["کتانی"] }]
+    },
+    limit: 10,
+    signal,
+    deadlineAt: Date.now() + 10_000
+  };
+}
 
 describe("official Meta Instagram hashtag discovery adapter", () => {
   it("searches official hashtag endpoints and maps public media authors", async () => {
@@ -36,7 +38,7 @@ describe("official Meta Instagram hashtag discovery adapter", () => {
       fetchImpl
     });
 
-    const result = await adapter.discover(request);
+    const result = await adapter.discover(makeRequest());
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({
       sourceId: "public.shop",
@@ -64,7 +66,7 @@ describe("official Meta Instagram hashtag discovery adapter", () => {
       graphApiVersion: "v27.0",
       fetchImpl: async () => new Response("denied", { status: 403 })
     });
-    await expect(adapter.discover(request)).rejects.toBeInstanceOf(InstagramDiscoveryProviderError);
+    await expect(adapter.discover(makeRequest())).rejects.toBeInstanceOf(InstagramDiscoveryProviderError);
   });
 
   it("does not make provider calls after cancellation", async () => {
@@ -77,10 +79,7 @@ describe("official Meta Instagram hashtag discovery adapter", () => {
       graphApiVersion: "v27.0",
       fetchImpl
     });
-    await expect(adapter.discover({
-      ...request,
-      signal: controller.signal
-    })).resolves.toEqual([]);
+    await expect(adapter.discover(makeRequest(controller.signal))).resolves.toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

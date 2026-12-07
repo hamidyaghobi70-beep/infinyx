@@ -4,11 +4,13 @@ import {
   OpenAiCompatibleModelPort
 } from "../../src/agent/openai-compatible-model-port.js";
 
-const request = {
-  prompt: "Return a JSON object.",
-  signal: new AbortController().signal,
-  deadlineAt: Date.now() + 5_000
-};
+function makeRequest() {
+  return {
+    prompt: "Return a JSON object.",
+    signal: new AbortController().signal,
+    deadlineAt: Date.now() + 5_000
+  };
+}
 
 describe("OpenAI-compatible model adapter", () => {
   it("sends a bounded completion request and returns message content", async () => {
@@ -18,7 +20,7 @@ describe("OpenAI-compatible model adapter", () => {
       const body = JSON.parse(String(init?.body)) as { model: string };
       expect(body.model).toBe("test-model");
       return new Response(JSON.stringify({
-        choices: [{ message: { content: " { \\"ok\\": true } " } }]
+        choices: [{ message: { content: ' { "ok": true } ' } }]
       }), { status: 200 });
     });
     const model = new OpenAiCompatibleModelPort({
@@ -28,7 +30,7 @@ describe("OpenAI-compatible model adapter", () => {
       fetchImpl
     });
 
-    await expect(model.complete(request)).resolves.toBe('{ "ok": true }');
+    await expect(model.complete(makeRequest())).resolves.toBe('{ "ok": true }');
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
@@ -45,7 +47,7 @@ describe("OpenAI-compatible model adapter", () => {
       model: "test",
       fetchImpl: async () => new Response("unavailable", { status: 503 })
     });
-    await expect(model.complete(request)).rejects.toBeInstanceOf(ModelProviderRequestError);
+    await expect(model.complete(makeRequest())).rejects.toBeInstanceOf(ModelProviderRequestError);
   });
 
   it("does not call the provider after cancellation", async () => {
@@ -59,7 +61,7 @@ describe("OpenAI-compatible model adapter", () => {
       fetchImpl
     });
     await expect(model.complete({
-      ...request,
+      ...makeRequest(),
       signal: controller.signal
     })).rejects.toBeInstanceOf(ModelProviderRequestError);
     expect(fetchImpl).not.toHaveBeenCalled();
