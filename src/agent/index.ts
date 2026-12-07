@@ -14,6 +14,8 @@ export {
 } from "./agent-contracts.js";
 export { AgentModule, type AgentModuleOptions } from "./agent-module.js";
 export { AgentRuntime } from "./agent-runtime.js";
+export { OpenAiCompatibleModelPort, ModelProviderRequestError, type OpenAiCompatibleModelPortOptions } from "./openai-compatible-model-port.js";
+export { AutonomousSalesAgent, type InboundSalesRequest, type InboundSalesResult, type OpportunityRepository, type SalesDeliveryPort, type SalesFollowUpPort, type SalesPolicyPort, type SalesStoreFacts } from "./autonomous-sales-agent.js";
 export {
   DisabledModelPort,
   ModelProviderDisabledError,
