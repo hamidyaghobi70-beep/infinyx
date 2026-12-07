@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateTenantPermission } from "../../src/security/tenant-authorization.js";
+import { evaluateTenantPermission, TENANT_PERMISSIONS } from "../../src/security/tenant-authorization.js";
 
 describe("central tenant permission policy", () => {
   it("grants owner the declared tenant permission set", () => {
@@ -13,11 +13,12 @@ describe("central tenant permission policy", () => {
   it("keeps administrator access broad but separates security audit access", () => {
     expect(evaluateTenantPermission("admin", "tenant.members.manage")).toBe(true);
     expect(evaluateTenantPermission("admin", "security.audit.read")).toBe(false);
+    expect(evaluateTenantPermission("admin", "commission.read")).toBe(true);
     expect(evaluateTenantPermission("admin", "commission.manage")).toBe(false);
-    expect(evaluateTenantPermission("admin", "commission.payment.verify")).toBe(true);
-    expect(evaluateTenantPermission("admin", "commission.dispute.submit")).toBe(true);
+    expect(evaluateTenantPermission("admin", "commission.payment.verify")).toBe(false);
+    expect(evaluateTenantPermission("admin", "commission.dispute.submit")).toBe(false);
     expect(evaluateTenantPermission("admin", "commission.dispute.review")).toBe(false);
-    expect(evaluateTenantPermission("admin", "commission.adjustment.propose")).toBe(true);
+    expect(evaluateTenantPermission("admin", "commission.adjustment.propose")).toBe(false);
     expect(evaluateTenantPermission("admin", "integration.manage")).toBe(false);
   });
 
@@ -26,9 +27,10 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("manager", "tenant.members.manage")).toBe(false);
     expect(evaluateTenantPermission("manager", "integration.manage")).toBe(false);
     expect(evaluateTenantPermission("manager", "commission.payment.verify")).toBe(false);
-    expect(evaluateTenantPermission("manager", "commission.dispute.submit")).toBe(true);
+    expect(evaluateTenantPermission("manager", "commission.read")).toBe(true);
+    expect(evaluateTenantPermission("manager", "commission.dispute.submit")).toBe(false);
     expect(evaluateTenantPermission("manager", "commission.dispute.review")).toBe(false);
-    expect(evaluateTenantPermission("manager", "commission.adjustment.propose")).toBe(true);
+    expect(evaluateTenantPermission("manager", "commission.adjustment.propose")).toBe(false);
   });
 
   it("limits editors to business editing without tenant administration", () => {
@@ -36,8 +38,9 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("editor", "order.cancel")).toBe(false);
     expect(evaluateTenantPermission("editor", "tenant.settings.manage")).toBe(false);
     expect(evaluateTenantPermission("editor", "commission.payment.verify")).toBe(false);
-    expect(evaluateTenantPermission("editor", "commission.dispute.submit")).toBe(true);
-    expect(evaluateTenantPermission("editor", "commission.adjustment.propose")).toBe(true);
+    expect(evaluateTenantPermission("editor", "commission.read")).toBe(true);
+    expect(evaluateTenantPermission("editor", "commission.dispute.submit")).toBe(false);
+    expect(evaluateTenantPermission("editor", "commission.adjustment.propose")).toBe(false);
     expect(evaluateTenantPermission("editor", "commission.dispute.review")).toBe(false);
   });
 
@@ -47,6 +50,22 @@ describe("central tenant permission policy", () => {
     }
     for (const role of ["manager", "viewer"] as const) {
       expect(evaluateTenantPermission(role, "customer.followup.manage")).toBe(false);
+    }
+  });
+
+  it("restricts every financial mutation to owner while preserving non-owner read access", () => {
+    const financialMutations = TENANT_PERMISSIONS.filter(
+      permission => permission.startsWith("commission.") && permission !== "commission.read"
+    );
+    expect(financialMutations.length).toBeGreaterThan(0);
+    for (const permission of financialMutations) {
+      expect(evaluateTenantPermission("owner", permission)).toBe(true);
+      for (const role of ["admin", "manager", "editor", "viewer"] as const) {
+        expect(evaluateTenantPermission(role, permission), `${role} must not have ${permission}`).toBe(false);
+      }
+    }
+    for (const role of ["admin", "manager", "editor", "viewer"] as const) {
+      expect(evaluateTenantPermission(role, "commission.read")).toBe(true);
     }
   });
 

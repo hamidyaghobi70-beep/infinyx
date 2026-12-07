@@ -66,8 +66,8 @@ const OWNER_PERMISSIONS: readonly TenantPermission[] = [
 const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
   ...TENANT_PERMISSIONS.filter(permission =>
     permission !== "security.audit.read" &&
-    permission !== "commission.manage" &&
-    permission !== "commission.dispute.review" &&
+    // Every financial mutation is owner-only; non-owner roles may read only.
+    (!permission.startsWith("commission.") || permission === "commission.read") &&
     permission !== "integration.manage"
   )
 ];
@@ -83,8 +83,6 @@ const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
   "order.cancel",
   "marketing.manage",
   "commission.read",
-  "commission.dispute.submit",
-  "commission.adjustment.propose",
   "report.read"
 ];
 
@@ -97,9 +95,7 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   "order.create",
   "order.update",
   "marketing.manage",
-  "customer.followup.manage",
-  "commission.dispute.submit",
-  "commission.adjustment.propose"
+  "customer.followup.manage"
 ];
 
 const VIEWER_PERMISSIONS: readonly TenantPermission[] = READ_PERMISSIONS;

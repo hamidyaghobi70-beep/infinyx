@@ -8,6 +8,7 @@ on:
       - remediation/**
       - fix/external-identity-session-revocation-038
       - fix/security-session-revocation-038-pr143-integration
+      - fix/owner-only-financial-mutations
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
