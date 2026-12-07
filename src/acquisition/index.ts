@@ -1,0 +1,20 @@
+export { CustomerAcquisitionEngine } from "./acquisition-engine.js";
+export { DisabledInstagramDiscoveryPort, DisabledProspectAnalysisPort } from "./ports.js";
+export { normalizeProspectText, scoreProspect } from "./scoring.js";
+export {
+  DiscoveryProviderDisabledError,
+  type AcquisitionProduct,
+  type AcquisitionRunResult,
+  type AcquisitionSource,
+  type AiProspectAssessment,
+  type DiscoveredProspect,
+  type DiscoveryRequest,
+  type ProspectAnalysisPort,
+  type ProspectAnalysisRequest,
+  type ProspectDisposition,
+  type ProspectDiscoveryPort,
+  type ProspectSignal,
+  type ProspectSignalKind,
+  type RankedProspect,
+  type StoreAcquisitionProfile
+} from "./contracts.js";
