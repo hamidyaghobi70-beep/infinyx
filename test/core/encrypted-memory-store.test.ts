@@ -29,8 +29,9 @@ function createDependencies() {
     getIndexKey: async () => ({ keyId: "idx-v1", key: Buffer.from(indexKey) })
   };
   const nonceBudget: MemoryNonceBudgetPort = {
-    reserve: async (keyId) => {
+    reserve: async (keyId, usage) => {
       if (keyId !== "enc-v1") throw new Error("unknown key");
+      if (usage.plaintextBytes <= 0 || usage.aadBytes <= 0) throw new Error("invalid GCM usage reservation");
       reservations += 1;
     }
   };
