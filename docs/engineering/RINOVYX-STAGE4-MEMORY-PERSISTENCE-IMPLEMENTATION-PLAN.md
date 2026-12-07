@@ -262,3 +262,14 @@ The matrix defines Founder/System Owner, Independent Recovery Custodian, Runtime
 The previously approved independent-custodian requirement remains an approval in principle only. No person is appointed; identity, role mapping, provider-specific permission feasibility, and emergency delegation remain pending. The matrix is a proposal, not an enforced access-control configuration. Different usernames do not establish independence if the same person controls both underlying accounts.
 
 **Next bounded action:** once the independent custodian and intended hosting topology are identified, perform a documentation-only feasibility check against actual GitHub and host permission models. Do not configure permissions, rulesets, provider connections, resources, or credentials. WP3 remains NOT AUTHORIZED; code, tests, migrations, runtime wiring, merge, release, and deployment remain HOLD.
+
+
+## 19. Recovery tabletop exercise plan — 2026-12-07
+
+Registered [RINOVYX-STAGE4-RECOVERY-TABLETOP-EXERCISE-PLAN.md](RINOVYX-STAGE4-RECOVERY-TABLETOP-EXERCISE-PLAN.md), document ID `RINOVYX-TESTPLAN-STAGE4-RECOVERY-TTX-001`.
+
+The plan defines nine discussion scenarios: stale restored backup, witness outage/freshness uncertainty, witness ahead of the control ledger, missing/revoked key, missing or ambiguous nonce accounting, duplicate writable clone, ambiguous witness-write response, unavailable/conflicted recovery custodian, and free-tier quota exhaustion. Each scenario requires explicit fail-closed decisions, evidence, and role approvals. Scoring distinguishes PASS, PARTIAL, FAIL, and NOT TESTABLE; critical NOT TESTABLE items cannot be counted as passed.
+
+The plan is **NOT EXECUTED**. A real role-based exercise is blocked on naming the Independent Recovery Custodian, selecting the intended hosting topology, obtaining provider-specific contracts, defining numeric nonce/block ceilings, and documenting role identities/delegation. A paper walkthrough before those prerequisites is procedure review only, not validation of operational controls.
+
+**Next bounded action:** resolve the governance/topology entry criteria: Founder to identify the independent recovery custodian and intended hosting topology. After those inputs exist, perform a documentation-only provider-specific permission and contract feasibility review. No live exercise, restore, key operation, provider connection/configuration, code, tests, migration, runtime wiring, merge, release, or deployment is authorized. WP3 remains NOT AUTHORIZED.
