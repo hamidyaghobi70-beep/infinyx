@@ -152,14 +152,14 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-WP0 is complete. WP1/WP2 Founder defaults were approved and recorded on 2026-12-07. The initial allowlist remains empty. The next bounded action is to complete the provider-neutral technical implementation specification, including encryption envelope, strict size/serialization limits, backup/restore behavior, and error semantics. Concrete secret facility, named recovery custodian, service identity, and filesystem path remain operational prerequisites. WP3 still requires separate explicit implementation authorization. Do not start WP3 without separate explicit implementation authorization.
+WP0 is complete. WP1/WP2 Founder defaults were approved and recorded on 2026-12-07. The initial allowlist remains empty. The provider-neutral technical specification is drafted at [RINOVYX-STAGE4-MEMORY-PERSISTENCE-TECHNICAL-SPEC.md](RINOVYX-STAGE4-MEMORY-PERSISTENCE-TECHNICAL-SPEC.md). The next bounded action is a focused technical decision pass on its proposed JSON bounds, envelope encoding/AAD, key-provider interface, backup procedure, expiry enforcement, and ambiguous-commit reconciliation. Concrete secret facility, named recovery custodian, service identity, and filesystem path remain operational prerequisites. WP3 still requires separate explicit implementation authorization. Concrete secret facility, named recovery custodian, service identity, and filesystem path remain operational prerequisites. WP3 still requires separate explicit implementation authorization. Do not start WP3 without separate explicit implementation authorization.
 
 
 ## 8. Founder decision update — 2026-12-07
 
 The Founder approved the initial Memory data-policy boundary: only explicitly allowlisted, non-sensitive, system-generated operational state may be persisted. Personal/customer-identifying data; raw messages, DMs, emails, transcripts, uploads, and unrestricted conversation histories; passwords, API keys, tokens, sessions, private/signing/encryption keys, authentication assertions, MFA secrets/recovery codes; bank/payment/payout/financial records; health, biometric, special-category data; and unknown/unclassified data are prohibited. Unknown record types/classifications must be denied by default.
 
-This closes the policy-boundary decision only. Exact record-type allowlisting, per-type schemas, expiry/maximum retention, backup retention/purge, and tombstone duration remain pending. WP3 implementation remains unauthorized; no code or runtime changes are permitted by this decision.
+This closes the prohibited-data policy boundary. The Founder subsequently approved the empty initial allowlist, envelope v1, mandatory expiry, TTL defaults, backup defaults, and tombstone rule on 2026-12-07. No record type is approved for persistence. WP3 implementation remains unauthorized; no code or runtime changes are permitted by these decisions.
 
 
 ## 9. Founder decision update — 2026-12-07
