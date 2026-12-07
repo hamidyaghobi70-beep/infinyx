@@ -29,6 +29,7 @@ Added src/core/encrypted-memory-store.ts with EncryptedMemoryStore, a decorator 
 - The record-type allowlist defaults to empty, so writes are denied until an explicit reviewed validator is supplied.
 - A 64 KiB plaintext and 96 KiB encrypted-envelope bound is enforced.
 - The SQLite backing store now requires a service-owned private POSIX directory, creates database files with mode 0600, rejects symlink/special-file paths, and verifies owner/mode on POSIX. Windows ACL enforcement remains a host deployment responsibility.
+- SQLite Memory schema is versioned through PRAGMA user_version. Legacy version-zero tables are validated before the version advances; unknown future versions and incompatible layouts fail closed.
 
 ## 3. Mandatory external capabilities — deliberately not implemented as local fallbacks
 
@@ -52,13 +53,14 @@ test/core/encrypted-memory-store.test.ts covers:
 - address/AAD binding against ciphertext relocation;
 - fail-closed behavior when the nonce authority is unavailable;
 - rejection of shared encryption/index key material;
-- restrictive POSIX database/directory permissions and rejection of a shared parent directory.
+- restrictive POSIX database/directory permissions and rejection of a shared parent directory;
+- schema version initialization, safe version-zero migration preserving rows, and rejection of future/incompatible schemas.
 
 ## 5. CI evidence
 
 Initial implementation head e9d59aac484e6b4caca948c146500e23273656dd completed repository CI run 47874705407 with all four jobs successful: Ubuntu, macOS, Windows, and Dependency Security Audit.
 
-The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; Linux and dependency audit passed, with Windows/macOS and exact-floor checks tracked. Subsequent nonce-budget block accounting, address-binding, nonce-outage, and key-separation tests advanced the live PR head to bf9aef171ef695eee4c20f3d3028d0a65978af5f. The exact latest-head CI run 47875936085 completed successfully across all five jobs: Ubuntu, macOS, Windows, exact Node.js 22.13.0 minimum runtime, and Dependency Security Audit.
+The implementation then raised package.json and lockfile engine floor to Node.js >=22.13.0 and added an exact Node.js 22.13.0 CI job. The exact Node.js 22.13.0 job passed on head 371a3b9722b0afb11c1f1154576a50f3dcb3178f. Subsequent POSIX filesystem-hardening changes produced head 98931d4a893fc3342b333c0d62a4982ac5564574; Linux and dependency audit passed, with Windows/macOS and exact-floor checks tracked. Subsequent nonce-budget block accounting, address-binding, nonce-outage, and key-separation tests advanced the live PR head to bf9aef171ef695eee4c20f3d3028d0a65978af5f. The exact head bf9aef171ef695eee4c20f3d3028d0a65978af5f passed CI run 47875936085 across all five jobs: Ubuntu, macOS, Windows, exact Node.js 22.13.0 minimum runtime, and Dependency Security Audit. Subsequent SQLite schema-versioning changes advanced the current PR head to 6900b4afaef53c567926d458fa714df781fba991; its full CI rerun is pending.
 
 ## 6. Not complete / not approved for runtime
 
