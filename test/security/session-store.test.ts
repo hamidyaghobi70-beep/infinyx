@@ -113,7 +113,6 @@ describe("atomic MFA assurance upgrade", () => {
       { userId, issuer, subject: "subject-1" },
       {
         accessToken: "step-up-access-token",
-        refreshToken: undefined,
         accessTokenExpiresAt: now.getTime() + 600_000,
         mfaAssurance: assurance
       }
