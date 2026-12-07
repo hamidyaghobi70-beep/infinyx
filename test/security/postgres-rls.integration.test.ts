@@ -1815,11 +1815,15 @@ const fixtureClient = await adminPool.connect();
       subject: "rinovyx-adjustment-proposer", userId: proposerId
     });
     const adjustmentSubmitterOwnerId = randomUUID();
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [adjustmentSubmitterOwnerId]);
+    const adjustmentProposerOwnerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [
+      adjustmentSubmitterOwnerId, adjustmentProposerOwnerId
+    ]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'owner')`,
-      [tenantA, adjustmentSubmitterOwnerId]
+       VALUES ($1, $2::text, $2::uuid, 'owner'),
+              ($1, $3::text, $3::uuid, 'owner')`,
+      [tenantA, adjustmentSubmitterOwnerId, adjustmentProposerOwnerId]
     );
     const owner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
@@ -1828,6 +1832,10 @@ const fixtureClient = await adminPool.connect();
     const adjustmentSubmitterOwner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
       subject: "rinovyx-adjustment-owner-submitter", userId: adjustmentSubmitterOwnerId
+    });
+    const adjustmentProposerOwner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-adjustment-owner-proposer", userId: adjustmentProposerOwnerId
     });
     const app = express();
     let currentPrincipal = submitter;
@@ -1866,14 +1874,16 @@ const fixtureClient = await adminPool.connect();
       .send({ amountMinorUnits: "800", reason: "Full commission credit for the verified returned order." });
     expect(deniedProposal.status).toBe(404);
 
-    currentPrincipal = owner;
+    currentPrincipal = adjustmentProposerOwner;
     const proposal = await request(app)
       .post(`/api/commission/disputes/${disputeId}/adjustments`)
       .query({ tenantId: tenantA })
       .send({ amountMinorUnits: "800", reason: "Full commission credit for the verified returned order." });
-    expect(proposal.status).toBe(201);
+    expect(proposal.status, JSON.stringify(proposal.body)).toBe(201);
     const adjustmentId = proposal.body.adjustmentId as string;
 
+    // A different owner must approve and post; proposal self-approval is forbidden.
+    currentPrincipal = owner;
     const approval = await request(app)
       .post(`/api/commission/adjustments/${adjustmentId}/approve`)
       .query({ tenantId: tenantA })
