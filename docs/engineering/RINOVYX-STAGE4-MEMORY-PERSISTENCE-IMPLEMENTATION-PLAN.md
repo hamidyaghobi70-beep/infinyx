@@ -45,7 +45,7 @@ Before any code change:
 
 ### WP1 — Data contract and classification
 
-**Status: PROPOSAL DRAFTED — FOUNDER DECISIONS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The proposal uses a conservative non-sensitive operational-state allowlist, prohibits customer/personal/credential/payment data, and requires a versioned schema envelope distinct from CAS revisions. Retention duration and the exact initial payload allowlist are not approved.
+**Status: POLICY BOUNDARY APPROVED — RECORD ALLOWLIST AND RETENTION DETAILS PENDING.** See [RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md](../architecture/RINOVYX-STAGE4-MEMORY-DATA-CONTRACT-PROPOSAL.md). The Founder approved on 2026-12-07 the conservative boundary of non-sensitive, system-generated operational state only, with explicit prohibition of personal/customer data, raw messages/conversations, credentials/tokens/sessions, bank/payment/financial data, health/biometric/special-category data, and unknown/unclassified data. Exact record types still require allowlisting and schemas; retention duration remains pending.
 
 Define before schema implementation:
 - the permitted Memory record fields and explicit allowlist;
@@ -131,7 +131,7 @@ Stop the work and request a decision if:
 |---|---|---|
 | Architecture direction | Founder decision | APPROVED |
 | WP0 exact-head inventory | Read-only evidence | COMPLETE; Node minimum compatibility remains an explicit finding |
-| WP1 data contract/classification | Founder-approved record allowlist, classification, and retention policy | PROPOSAL DRAFTED; FOUNDER DECISION PENDING |
+| WP1 data contract/classification | Founder-approved policy boundary; explicit record allowlist, schemas, and retention policy | POLICY BOUNDARY APPROVED; DETAILS PENDING |
 | WP2 persistence/security design | Reviewed technical design | PENDING |
 | WP3 adapter implementation | Separate explicit Founder authorization | NOT AUTHORIZED |
 | WP4 automated verification | Exact-head test evidence | NOT STARTED |
@@ -152,4 +152,11 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-WP0 is complete. WP1 and WP2 proposals and the WP2 contract-compatibility addendum are registered. The technical integration boundary is now documented without changing the existing contracts. Resolve the WP1 data allowlist and retention decisions, then close the remaining operational choices in WP2 (Node.js minimum, key custody/recovery owner, backup retention/RPO/RTO, filesystem ownership). After those decisions, finalize WP1/WP2 and prepare the implementation specification. Do not start WP3 without separate explicit implementation authorization.
+WP0 is complete. WP1 and WP2 proposals and the WP2 contract-compatibility addendum are registered. The technical integration boundary is now documented without changing the existing contracts. Finalize the exact WP1 record allowlist, schemas, and retention decisions, then close the remaining operational choices in WP2 (Node.js minimum, key custody/recovery owner, backup retention/RPO/RTO, filesystem ownership). After those decisions, finalize WP1/WP2 and prepare the implementation specification. Do not start WP3 without separate explicit implementation authorization.
+
+
+## 8. Founder decision update — 2026-12-07
+
+The Founder approved the initial Memory data-policy boundary: only explicitly allowlisted, non-sensitive, system-generated operational state may be persisted. Personal/customer-identifying data; raw messages, DMs, emails, transcripts, uploads, and unrestricted conversation histories; passwords, API keys, tokens, sessions, private/signing/encryption keys, authentication assertions, MFA secrets/recovery codes; bank/payment/payout/financial records; health, biometric, special-category data; and unknown/unclassified data are prohibited. Unknown record types/classifications must be denied by default.
+
+This closes the policy-boundary decision only. Exact record-type allowlisting, per-type schemas, expiry/maximum retention, backup retention/purge, and tombstone duration remain pending. WP3 implementation remains unauthorized; no code or runtime changes are permitted by this decision.
