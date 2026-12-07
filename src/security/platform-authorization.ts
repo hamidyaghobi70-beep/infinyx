@@ -26,10 +26,10 @@ export type PlatformAuthorizationDecision =
 const PERMISSION_SET = new Set<string>(PLATFORM_PERMISSIONS);
 
 /**
- * Resolve platform authority inside the caller's already-open PostgreSQL
- * transaction. Callers performing a mutation MUST keep this transaction open
- * through the protected write and its audit insert. This helper never consults
- * tenant membership, request claims, headers, or client-supplied role values.
+ * Resolve platform authority through a narrowly scoped SECURITY DEFINER
+ * database function. The application role receives EXECUTE, never direct
+ * SELECT access to the platform staff directory or role assignments.
+ * Call this inside the same transaction as the protected operation.
  */
 export async function authorizePlatformPermission(
   client: Pick<PoolClient, "query">,
@@ -43,41 +43,22 @@ export async function authorizePlatformPermission(
     return { allowed: false, permission, reason: "unknown_permission" };
   }
 
-  const result = await client.query<{ allowed: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1
-         FROM public.platform_staff_accounts staff
-         JOIN public.platform_staff_role_assignments assignment
-           ON assignment.user_id = staff.user_id
-          AND assignment.revoked_at IS NULL
-         JOIN public.platform_role_permissions role_permission
-           ON role_permission.role_key = assignment.role_key
-        WHERE staff.user_id = $1::uuid
-          AND staff.status = 'active'
-          AND role_permission.permission_key = $2
-     ) AS allowed`,
+  const result = await client.query<{ decision: string }>(
+    "SELECT public.platform_check_permission($1::uuid, $2) AS decision",
     [principal.userId, permission]
   );
-
-  if (result.rows[0]?.allowed === true) {
+  const decision = result.rows[0]?.decision;
+  if (decision === "allowed") {
     return { allowed: true, permission: permission as PlatformPermission };
   }
-
-  const staff = await client.query<{ active: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1 FROM public.platform_staff_accounts
-        WHERE user_id = $1::uuid AND status = 'active'
-     ) AS active`,
-    [principal.userId]
-  );
   return {
     allowed: false,
     permission,
-    reason: staff.rows[0]?.active ? "permission_missing" : "staff_inactive"
+    reason: decision === "staff_inactive" ? "staff_inactive" : "permission_missing"
   };
 }
 
-/** Small, side-effect-free helper for policy tests and startup assertions. */
+/** Side-effect-free helper for policy tests and startup assertions. */
 export function isPlatformPermission(value: string): value is PlatformPermission {
   return PERMISSION_SET.has(value);
 }
