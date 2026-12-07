@@ -130,14 +130,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantBEvent.eventId, tenantBEvent.type, tenantBEvent.outcome, tenantBEvent.correlationId, tenantBEvent.actorUserId, tenantBEvent.tenantId, tenantBEvent.reasonCode, tenantBEvent.occurredAt]
     );
 
-    await adminPool.query(
-      `GRANT EXECUTE ON FUNCTION platform_check_permission(uuid, text),
-        platform_record_authorization_denial(uuid, text, text),
-        platform_verify_payment(uuid, uuid),
-        platform_reject_payment(uuid, uuid, text),
-        platform_get_payment_submission(uuid, uuid),
-        platform_list_settlements(uuid) TO ${roleName}`
-    );
+    await adminPool.query("GRANT infinyx_app TO " + roleName);
     const appUrl = new URL(databaseUrl!);
     appUrl.username = roleName;
     appUrl.password = password;
