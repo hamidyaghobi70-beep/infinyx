@@ -152,4 +152,4 @@ This plan does not authorize:
 
 ## 7. Immediate next action
 
-WP0 is complete. WP1 and WP2 proposals are drafted and registered. Resolve the WP1 data allowlist and retention decisions, then close the remaining operational choices in WP2 (Node.js minimum, key custody/recovery owner, backup retention/RPO/RTO, filesystem ownership). After those decisions, finalize WP1/WP2 and prepare the implementation specification. Do not start WP3 without separate explicit implementation authorization.
+WP0 is complete. WP1 and WP2 proposals and the WP2 contract-compatibility addendum are registered. The technical integration boundary is now documented without changing the existing contracts. Resolve the WP1 data allowlist and retention decisions, then close the remaining operational choices in WP2 (Node.js minimum, key custody/recovery owner, backup retention/RPO/RTO, filesystem ownership). After those decisions, finalize WP1/WP2 and prepare the implementation specification. Do not start WP3 without separate explicit implementation authorization.
