@@ -235,3 +235,14 @@ The storage API documents strong consistency and transactions. However, Durable 
 **Disposition:** conditional candidate only; provider not approved or connected. Founder clarification that no RINOVYX project exists in Cloudflare is preserved; no project or namespace was created. Next action is a threat-model review of control-plane administrative rollback and whether an independent non-rollbackable witness can be obtained without introducing a paid dependency. If not, reject Cloudflare as a standalone authoritative anti-rollback service.
 
 WP3 remains NOT AUTHORIZED. No cloud account/resource, namespace, key, code, tests, migration, runtime wiring, merge, release, or deployment was created or changed.
+
+
+## 16. Free anti-rollback witness assessment — 2026-12-07
+
+Registered [RINOVYX-STAGE4-FREE-ANTIROLLBACK-WITNESS-ASSESSMENT.md](RINOVYX-STAGE4-FREE-ANTIROLLBACK-WITNESS-ASSESSMENT.md). The existing connected GitHub repository was verified as public, so GitHub Free's public-repository branch protection/rulesets are a possible zero-cost append-only generation-witness mechanism. It must not be used as a per-encryption nonce counter. It can only witness authorized recovery-generation events.
+
+A separate custodian/administrative principal is mandatory; otherwise the same owner can alter both the Cloudflare control plane and GitHub protections, defeating independence. No ruleset or branch protection was configured. Upstash Redis Free (250 MB/500K commands/month) is recorded as a secondary ledger candidate, but its backup restore feature means persistence alone is not anti-rollback. Neon Free and Supabase Free have additional rollback/availability limitations.
+
+**Next gate:** Founder must identify an independent recovery custodian or reject the GitHub witness design. Do not configure rulesets, create repositories, connect providers, or create cloud resources until that authority decision is explicit.
+
+Cloudflare mobile app installation is not evidence that a Workers account, project, or Durable Object namespace exists. The existing instruction that no RINOVYX Cloudflare project exists remains in force. WP3 remains NOT AUTHORIZED.
