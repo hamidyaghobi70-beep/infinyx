@@ -18,7 +18,14 @@ describe("OIDC login transaction encryption", () => {
       nonce: createOpaqueSessionId()
     };
     expect(decryptOidcLoginPayload(encryptOidcLoginPayload(payload, key), key)).toEqual(payload);
-    const stepUpPayload = { ...payload, stepUp: true };
+    const stepUpPayload = {
+      ...payload,
+      stepUp: true,
+      stepUpSessionId: createOpaqueSessionId(),
+      stepUpUserId: "123e4567-e89b-42d3-a456-426614174000",
+      stepUpIssuer: "https://identity.example.test",
+      stepUpSubject: "oidc-subject-123"
+    };
     expect(decryptOidcLoginPayload(encryptOidcLoginPayload(stepUpPayload, key), key)).toEqual(stepUpPayload);
   });
 
