@@ -1,0 +1,151 @@
+# RINOVYX — Stage 4 Memory Persistence Implementation Plan
+
+- **Document ID:** `RINOVYX-PLAN-STAGE4-001`
+- **Version:** 1.0
+- **Status:** PRE-IMPLEMENTATION PLAN — FOUNDER ARCHITECTURE APPROVED
+- **Related architecture:** `RINOVYX-ARCH-STAGE4-001`
+- **Related baseline:** `docs/security/memory-boundary-stage4.md`
+- **Implementation authorization:** NOT GRANTED
+- **Execution boundary:** Planning and evidence preparation only
+
+## 1. Objective
+
+Define a controlled, evidence-driven sequence for implementing durable SQLite-backed Memory persistence behind the existing guarded Memory boundary.
+
+This plan does not authorize code changes, dependency installation, database creation, migration execution, runtime activation, merge, release, or deployment.
+
+## 2. Current baseline and constraints
+
+The existing Stage 4 reference boundary documents:
+- `MemoryPort` as the module-facing abstraction;
+- `GuardedMemoryPort` as the policy, tenant-scope, validation, and audit guard;
+- `InMemoryMemoryStore` as a non-durable reference implementation;
+- M1–M7 as implemented reference controls;
+- M8–M13 as not implemented: encryption, key lifecycle, retention/deletion/backup, durable audit, data classification, and migration strategy.
+
+The reference boundary states that the current MemoryPort contract is not changed by the guarded-memory work. The approved Stage 4 architecture requires a versioned persistence representation and additional controls. Any apparent contract or schema change must therefore be resolved explicitly before implementation; it must not be silently introduced by an adapter.
+
+The F-01 Audit SQLite store is a separate workstream and must remain separate from Memory persistence.
+
+## 3. Work packages and order
+
+### WP0 — Exact-head inventory and compatibility confirmation
+
+Before any code change:
+1. Identify the exact source branch and commit selected for Stage 4 work.
+2. Read the current MemoryPort contract, GuardedMemoryPort, reference store, Core composition root, package/runtime constraints, and all related tests from that exact commit.
+3. Identify existing persistence-related code or dependencies, if any.
+4. Confirm the supported Node.js version and evaluate SQLite driver compatibility without installing or changing dependencies.
+5. Reconcile the MemoryPort contract, stored-value semantics, versioned envelope, null/missing behavior, and error mapping.
+6. Confirm that the proposed Memory database path and lifecycle do not overlap the F-01 Audit database or its operator contract.
+
+**Exit evidence:** source inventory, exact commit SHA, compatibility matrix, and a concise list of decisions requiring Founder input. No implementation in WP0.
+
+### WP1 — Data contract and classification
+
+Define before schema implementation:
+- the permitted Memory record fields and explicit allowlist;
+- data classification and prohibited fields;
+- tenant, namespace, key, actor, and module scope semantics;
+- versioned record envelope and canonical serialization rules;
+- maximum record size and validation behavior;
+- retention and deletion semantics;
+- behavior for null values and missing records, consistent with the approved port contract.
+
+**Exit evidence:** reviewed data contract and schema proposal. No real customer data.
+
+### WP2 — Persistence and security design
+
+Specify:
+- SQLite schema, indexes, constraints, and transaction boundaries;
+- one-writer/single-process ownership model;
+- file permissions and filesystem assumptions;
+- encryption-at-rest approach and independently managed key custody;
+- key provisioning, rotation, revocation, and recovery;
+- failure handling for disk-full, I/O errors, corruption, locks, and unavailable storage;
+- no volatile-memory fallback after durable-store failure.
+
+**Exit evidence:** design review and threat/failure analysis. No database file or key material created.
+
+### WP3 — Adapter implementation (requires separate authorization)
+
+Only after WP0–WP2 are accepted and explicit implementation authorization is granted:
+- implement the SQLite adapter behind the approved MemoryPort boundary;
+- preserve GuardedMemoryPort enforcement and tenant scoping;
+- keep the database handle private to the adapter;
+- implement versioned serialization and controlled schema initialization;
+- keep Memory storage physically separate from F-01 Audit storage;
+- fail closed on persistence errors and never claim uncommitted writes succeeded.
+
+No implementation may activate Agents or Tools.
+
+### WP4 — Automated verification (requires implementation authorization)
+
+Add tests for:
+- tenant isolation and cross-tenant denial against the actual SQLite adapter;
+- default-deny and invalid-scope behavior through the guarded boundary;
+- allowlist enforcement and sensitive-field rejection;
+- serialization, versioned envelopes, size limits, and null/missing semantics;
+- transaction atomicity and concurrent calls within the single-process model;
+- restart persistence and recovery from interrupted operations;
+- disk-full, I/O, lock, corruption, and unavailable-store behavior;
+- encryption and key separation;
+- retention and deletion behavior;
+- migration from representative prior schema versions;
+- confirmation that no fallback to InMemoryMemoryStore occurs on persistent-store failure;
+- explicit proof that Memory and F-01 Audit files, permissions, and lifecycle are separate.
+
+Tests must run against the exact reviewed commit and supported runtime matrix.
+
+### WP5 — Operational evidence and independent review (requires separate authorization)
+
+Before any release consideration:
+- validate host directory ownership and restrictive permissions;
+- execute and verify encrypted backup and restore on the intended host profile;
+- document retention, deletion, key rotation, recovery ownership, and incident procedures;
+- capture exact-head CI evidence;
+- complete independent technical/security review;
+- reconcile all findings and rerun required tests.
+
+Passing unit tests alone does not establish operational readiness.
+
+## 4. Mandatory stop conditions
+
+Stop the work and request a decision if:
+- the current MemoryPort contract conflicts with the proposed envelope or semantics;
+- tenant identity cannot be derived from a trusted principal;
+- the selected SQLite driver is incompatible with the supported runtime;
+- encryption/key custody cannot be implemented without embedding secrets in code or the database;
+- filesystem locking or durability assumptions cannot be demonstrated;
+- the design requires combining Memory and Audit stores;
+- data classification or the permitted-field allowlist is unresolved;
+- a failure could produce false success or silent volatile fallback.
+
+## 5. Approval gates
+
+| Gate | Required approval/evidence | Current status |
+|---|---|---|
+| Architecture direction | Founder decision | APPROVED |
+| WP0 exact-head inventory | Read-only evidence | PENDING |
+| WP1 data contract/classification | Reviewed contract and explicit allowlist | PENDING |
+| WP2 persistence/security design | Reviewed technical design | PENDING |
+| WP3 adapter implementation | Separate explicit Founder authorization | NOT AUTHORIZED |
+| WP4 automated verification | Exact-head test evidence | NOT STARTED |
+| WP5 operational readiness/review | Host evidence and independent review | NOT STARTED |
+| Merge/release/deployment | Separate explicit Founder authorization | HOLD |
+
+## 6. Non-authorizations
+
+This plan does not authorize:
+- edits to application source code or package manifests;
+- dependency installation or lockfile changes;
+- database or key creation;
+- schema migration execution;
+- customer-data ingestion;
+- Agent or Tool activation;
+- Provider connection;
+- merge, release, deployment, or production operation.
+
+## 7. Immediate next action
+
+Proceed with WP0 as a read-only repository inventory against the exact current candidate commit. Record the source SHA and evidence, identify any unresolved contract conflicts, and return only decisions that genuinely require Founder input. Do not start WP3 without separate explicit authorization.
