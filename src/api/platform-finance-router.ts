@@ -23,7 +23,13 @@ async function withPlatformTransaction<T>(
     return null;
   }
 
-  const client = await pool.connect();
+  let client: PoolClient;
+  try {
+    client = await pool.connect();
+  } catch {
+    response.status(503).json({ error: "platform_finance_unavailable" });
+    return null;
+  }
   let open = false;
   try {
     await client.query("BEGIN");
