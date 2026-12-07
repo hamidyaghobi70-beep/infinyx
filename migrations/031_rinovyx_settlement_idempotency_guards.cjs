@@ -26,13 +26,8 @@ exports.up = (pgm) => {
   `);
 };
 
-exports.down = (pgm) => {
-  pgm.sql(`
-    DROP INDEX IF EXISTS rinovyx_one_active_suspension_per_tenant;
-    DROP INDEX IF EXISTS rinovyx_payment_idempotency_unique;
-    ALTER TABLE rinovyx_settlement_payment_submissions
-      DROP CONSTRAINT IF EXISTS rinovyx_payment_idempotency_key_shape;
-    ALTER TABLE rinovyx_settlement_payment_submissions
-      DROP COLUMN IF EXISTS idempotency_key;
-  `);
+exports.down = () => {
+  throw new Error(
+    "Migration 031 is forward-only: rolling back would remove payment idempotency keys and the one-active-suspension uniqueness guard. Use a separately reviewed forward corrective migration."
+  );
 };
