@@ -232,6 +232,11 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
       throw new EncryptedMemoryStoreError("MEMORY_ENCRYPTION_CONFIGURATION_INVALID", "Active AES-256 key material is invalid.");
     }
     const key = Buffer.from(active.key);
+    if (key.equals(target.indexKey)) {
+      key.fill(0);
+      bytes.fill(0);
+      throw new EncryptedMemoryStoreError("MEMORY_ENCRYPTION_CONFIGURATION_INVALID", "Encryption and index keys must be distinct key material.");
+    }
     try {
       const associatedData = aad(active.keyId, target.indexKeyId, target.address);
       try { await this.#nonceBudget.reserve(active.keyId, { plaintextBytes: bytes.byteLength, aadBytes: associatedData.byteLength }); }
@@ -264,6 +269,7 @@ export class EncryptedMemoryStore implements VersionedMemoryPort {
     if (!keyBytes || !isKeyBytes(keyBytes, AES_BYTES)) throw cryptoError("Historical encryption key is missing or invalid.");
     const key = Buffer.from(keyBytes);
     try {
+      if (key.equals(target.indexKey)) throw cryptoError("Encryption and index keys must be distinct key material.");
       const iv = decode(envelope.iv, IV_BYTES);
       const ciphertext = decode(envelope.ciphertext);
       const tag = decode(envelope.tag, TAG_BYTES);
