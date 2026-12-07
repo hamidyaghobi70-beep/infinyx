@@ -268,24 +268,32 @@ function initializeMemorySchema(database: DatabaseSync): void {
   if (version === 0) {
     database.exec("BEGIN IMMEDIATE;");
     try {
-      database.exec(\`
-        CREATE TABLE IF NOT EXISTS memory_entries (
-          namespace TEXT NOT NULL,
-          key TEXT NOT NULL,
-          value_json TEXT,
-          version INTEGER NOT NULL CHECK (version >= 0),
-          is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
-          PRIMARY KEY (namespace, key)
-        );
-      \`);
+      database.exec([
+        "CREATE TABLE IF NOT EXISTS memory_entries (",
+        "  namespace TEXT NOT NULL,",
+        "  key TEXT NOT NULL,",
+        "  value_json TEXT,",
+        "  version INTEGER NOT NULL CHECK (version >= 0),",
+        "  is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),",
+        "  PRIMARY KEY (namespace, key)",
+        ");"
+      ].join("\n"));
+      // Validate before advancing user_version so an incompatible legacy table
+      // is never permanently labelled as the current schema.
+      assertMemorySchemaLayout(database);
       database.exec("PRAGMA user_version = 1;");
       database.exec("COMMIT;");
+      return;
     } catch (error) {
       try { database.exec("ROLLBACK;"); } catch { /* preserve original migration failure */ }
       throw error;
     }
   }
 
+  assertMemorySchemaLayout(database);
+}
+
+function assertMemorySchemaLayout(database: DatabaseSync): void {
   const columns = database.prepare("PRAGMA table_info(memory_entries);").all() as Array<{
     readonly name: string;
     readonly type: string;
