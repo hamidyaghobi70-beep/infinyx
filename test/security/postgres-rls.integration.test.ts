@@ -155,11 +155,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
     const rateRuleId = randomUUID();
+    const rateTenant = `rate-rule-${randomUUID()}`;
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
+      [rateTenant, "Commission Rate History Tenant"]
+    );
     await adminPool.query(
       `INSERT INTO rinovyx_store_commission_rate_rules
          (rate_rule_id, tenant_id, version, rate_bps, reason)
        VALUES ($1::uuid, $2, 1, 500, 'initial approved rate')`,
-      [rateRuleId, tenantA]
+      [rateRuleId, rateTenant]
     );
 
     await expect(adminPool.query(
