@@ -50,16 +50,8 @@ export class SQLiteVersionedMemoryStore implements VersionedMemoryPort {
       database.exec("PRAGMA synchronous = FULL;");
       database.exec("PRAGMA locking_mode = EXCLUSIVE;");
       database.exec("PRAGMA busy_timeout = 5000;");
-      database.exec(`
-        CREATE TABLE IF NOT EXISTS memory_entries (
-          namespace TEXT NOT NULL,
-          key TEXT NOT NULL,
-          value_json TEXT,
-          version INTEGER NOT NULL CHECK (version >= 0),
-          is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
-          PRIMARY KEY (namespace, key)
-        );
-      `);
+      initializeMemorySchema(database);
+;
       this.#db = database;
       this.#path = path;
       this.#ownerPid = process.pid;
@@ -258,5 +250,61 @@ function ensurePrivateMemoryPath(path: string): void {
       }
     }
     chmodSync(path, 0o600);
+  }
+}
+
+
+const MEMORY_SCHEMA_VERSION = 1;
+
+function initializeMemorySchema(database: DatabaseSync): void {
+  const versionRow = database.prepare("PRAGMA user_version;").get() as { user_version?: unknown } | undefined;
+  const version = versionRow?.user_version;
+  if (!Number.isSafeInteger(version) || typeof version !== "number" || version < 0) {
+    throw new Error("SQLite memory schema version is invalid.");
+  }
+  if (version > MEMORY_SCHEMA_VERSION) {
+    throw new Error("SQLite memory schema is newer than this runtime supports.");
+  }
+
+  if (version === 0) {
+    database.exec("BEGIN IMMEDIATE;");
+    try {
+      database.exec(\`
+        CREATE TABLE IF NOT EXISTS memory_entries (
+          namespace TEXT NOT NULL,
+          key TEXT NOT NULL,
+          value_json TEXT,
+          version INTEGER NOT NULL CHECK (version >= 0),
+          is_present INTEGER NOT NULL CHECK (is_present IN (0, 1)),
+          PRIMARY KEY (namespace, key)
+        );
+      \`);
+      database.exec("PRAGMA user_version = 1;");
+      database.exec("COMMIT;");
+    } catch (error) {
+      try { database.exec("ROLLBACK;"); } catch { /* preserve original migration failure */ }
+      throw error;
+    }
+  }
+
+  const columns = database.prepare("PRAGMA table_info(memory_entries);").all() as Array<{
+    readonly name: string;
+    readonly type: string;
+    readonly notnull: number;
+    readonly pk: number;
+  }>;
+  const expected = [
+    { name: "namespace", type: "TEXT", notnull: 1, pk: 1 },
+    { name: "key", type: "TEXT", notnull: 1, pk: 2 },
+    { name: "value_json", type: "TEXT", notnull: 0, pk: 0 },
+    { name: "version", type: "INTEGER", notnull: 1, pk: 0 },
+    { name: "is_present", type: "INTEGER", notnull: 1, pk: 0 }
+  ];
+  if (columns.length !== expected.length || columns.some((column, index) => {
+    const required = expected[index];
+    return !required || column.name !== required.name || column.type.toUpperCase() !== required.type ||
+      column.notnull !== required.notnull || column.pk !== required.pk;
+  })) {
+    throw new Error("SQLite memory schema does not match the supported versioned layout.");
   }
 }
