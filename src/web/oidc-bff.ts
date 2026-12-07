@@ -426,31 +426,45 @@ export function createOidcBffHandlers(dependencies: OidcBffHandlerDependencies) 
         }
       }
 
-      const sessionId = createOpaqueSessionId();
-      const csrfToken = createCsrfToken();
+      const sessionId = pending.stepUp === true
+        ? pending.stepUpSessionId as string
+        : createOpaqueSessionId();
       const createdAt = now();
-      const absoluteExpiresAt = new Date(createdAt.getTime() + 8 * 60 * 60 * 1000);
-      const idleExpiresAt = new Date(createdAt.getTime() + 30 * 60 * 1000);
       try {
-        await dependencies.sessions.create({
-          sessionId,
-          csrfToken,
-          userId,
-          issuer: claims.iss,
-          subject: claims.sub,
-          tokenBundle: {
-            accessToken: tokenResponse.access_token,
-            ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
-            accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000,
-            ...(mfaAssurance === undefined ? {} : { mfaAssurance })
-          },
-          idleExpiresAt,
-          absoluteExpiresAt
-        });
-        const previousSession = readSessionCookie(request.headers.cookie);
-        if (previousSession) await dependencies.sessions.revoke(previousSession);
+        if (pending.stepUp === true) {
+          if (!mfaAssurance || !await dependencies.sessions.upgradeMfaAssurance(
+            sessionId,
+            { userId, issuer: claims.iss, subject: claims.sub },
+            mfaAssurance
+          )) {
+            sendLoginFailure(response, 401, "mfa_step_up_identity_mismatch");
+            return;
+          }
+        } else {
+          const csrfToken = createCsrfToken();
+          const absoluteExpiresAt = new Date(createdAt.getTime() + 8 * 60 * 60 * 1000);
+          const idleExpiresAt = new Date(createdAt.getTime() + 30 * 60 * 1000);
+          await dependencies.sessions.create({
+            sessionId,
+            csrfToken,
+            userId,
+            issuer: claims.iss,
+            subject: claims.sub,
+            tokenBundle: {
+              accessToken: tokenResponse.access_token,
+              ...(tokenResponse.refresh_token === undefined ? {} : { refreshToken: tokenResponse.refresh_token }),
+              accessTokenExpiresAt: createdAt.getTime() + expiresIn * 1000
+            },
+            idleExpiresAt,
+            absoluteExpiresAt
+          });
+          const previousSession = readSessionCookie(request.headers.cookie);
+          if (previousSession) await dependencies.sessions.revoke(previousSession);
+        }
       } catch {
-        try { await dependencies.sessions.revoke(sessionId); } catch { /* best-effort orphan cleanup */ }
+        if (pending.stepUp !== true) {
+          try { await dependencies.sessions.revoke(sessionId); } catch { /* best-effort orphan cleanup */ }
+        }
         sendLoginFailure(response, 500, "internal_error");
         return;
       }
