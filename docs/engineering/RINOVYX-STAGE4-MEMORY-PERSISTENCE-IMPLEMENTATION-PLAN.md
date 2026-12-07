@@ -306,3 +306,13 @@ Founder nominated the Founder's brother as the intended Independent Recovery Cus
 No account, repository, organization, permission, ruleset, provider connection, secret, key, or infrastructure was created or changed. WP3 remains NOT AUTHORIZED; provider configuration, code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
 
 **Next gate:** obtain the nominee's explicit acceptance and confirm independent control of a separate GitHub account and recovery channel; then document exact permission boundaries. Do not request or store credentials in the repository.
+
+## 23. Nominee acceptance — Independent Recovery Custodian — 2026-12-07
+
+The Founder confirmed that the previously nominated brother has accepted the Independent Recovery Custodian responsibility. The nomination record was updated to **FOUNDER-NOMINATED / NOMINEE ACCEPTED / IDENTITY AND ACCESS VERIFICATION PENDING**.
+
+This confirms acceptance only. Operational appointment remains pending identity/account mapping, a separately controlled GitHub owner/account and recovery channel, explicit permission boundaries, emergency delegation, and evidence that the nominee's administrative control is independent of the runtime operator and key custodian. No credentials or personal identifiers are stored in the repository.
+
+No account, repository, organization, permission, ruleset, provider connection, secret, key, or infrastructure was created or changed. WP3 remains NOT AUTHORIZED; provider configuration, code, tests, migration, runtime wiring, restore, merge, release, and deployment remain HOLD.
+
+**Next bounded action:** document the nominee's separate account/ownership and permission model through a secure process, without sharing passwords, tokens, recovery codes, or private keys in chat or repository.
