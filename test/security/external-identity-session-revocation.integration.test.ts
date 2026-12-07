@@ -720,7 +720,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       pendingStepUp = stepUpStore.upgradeMfaAssurance(session.sessionId, identity, {
         accessToken: "step-up-access-token",
         accessTokenExpiresAt: Date.now() + 300_000,
-        mfaAssurance: { acr: "urn:test:mfa", amr: ["pwd", "otp"], authTime: Date.now() }
+        mfaAssurance: { acr: "urn:test:mfa", amr: ["pwd", "otp"], authTime: Math.floor(Date.now() / 1000) }
       });
       await updateApplied;
 
@@ -811,7 +811,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         {
           accessToken: "must-not-be-persisted",
           accessTokenExpiresAt: Date.now() + 300_000,
-          mfaAssurance: { acr: "urn:test:mfa", amr: ["pwd", "otp"], authTime: Date.now() }
+          mfaAssurance: { acr: "urn:test:mfa", amr: ["pwd", "otp"], authTime: Math.floor(Date.now() / 1000) }
         }
       );
 
