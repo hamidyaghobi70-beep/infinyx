@@ -196,3 +196,16 @@ This draft is not executable until all of the following are complete:
 - separate explicit Founder authorization for WP3 implementation and later runtime activation.
 
 **Current decision:** operational draft only. No live actions are authorized.
+
+
+## 16. Address-index key and compatibility controls — revision 0.2
+
+The persistence boundary must pseudonymize both fully scoped namespace and key before SQLite stores them. The current GuardedMemoryPort namespace contains an encoded tenant identifier; encoding does not conceal it. The proposed design uses separate HMAC-SHA-256 tokens with domain-separated, length-prefixed canonical inputs and a dedicated index key. The index key is distinct from the AES-GCM encryption key and has its own non-secret key ID, host-managed secret custody, and separately protected recovery copy. SQLite must contain only opaque tokens, never the original namespace, tenant identifier, or key. AAD binds the exact opaque row tokens, not the original identifiers.
+
+The index key is initially stable for the database lifetime. Rotating it changes all row addresses and requires a separately designed, backup-verified, exclusive index rebuild. Do not rotate it using the ordinary encryption-key rotation procedure.
+
+The decorator receives the JSON string already serialized by GuardedMemoryPort, encrypts those exact UTF-8 bytes, and returns that original JSON string after authenticated decryption. SQLite stores the encrypted string through its own JSON serialization layer. All six port methods must be delegated once to their matching backing-store methods; CAS must never be emulated with read-then-write.
+
+GuardedMemoryPort exposes the stable public failure MEMORY_BACKEND_FAILED. Internal crypto/storage causes must be reduced to bounded redacted categories; do not leak the cause chain, raw identifiers, opaque tokens, key material, payloads, or database paths.
+
+This revision remains a non-executable draft. HMAC framing/domain separation, AAD vectors, index-key recovery/rebuild, AES-GCM usage ceilings, and exact-head tests require targeted technical review. No implementation or live operation is authorized.
