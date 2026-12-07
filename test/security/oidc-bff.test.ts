@@ -191,7 +191,11 @@ describe("OIDC-backed Node BFF handlers", () => {
       amr: ["pwd", "otp"]
     });
     const base = await openServer(f.handlers);
-    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, { redirect: "manual" });
+    const initialSessionId = createOpaqueSessionId();
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, {
+      redirect: "manual",
+      headers: { cookie: `__Host-infinyx_session=${initialSessionId}` }
+    });
     expect(login.status).toBe(302);
     expect(f.authorizationParams).toMatchObject({
       acr_values: "urn:rinovyx:loa:2",
@@ -201,12 +205,16 @@ describe("OIDC-backed Node BFF handlers", () => {
     const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
     expect(f.pendingTransactions.create).toHaveBeenCalledWith(
       f.state, expect.any(String),
-      { codeVerifier: f.verifier, nonce: f.nonce, stepUp: true },
+      {
+        codeVerifier: f.verifier, nonce: f.nonce, stepUp: true,
+        stepUpSessionId: initialSessionId, stepUpUserId: userId,
+        stepUpIssuer: issuer, stepUpSubject: "subject-123"
+      },
       expect.any(Date)
     );
     const callback = await fetch(
       `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
-      { redirect: "manual", headers: { cookie: bindingCookie } }
+      { redirect: "manual", headers: { cookie: `${bindingCookie}; __Host-infinyx_session=${initialSessionId}` } }
     );
     expect(callback.status).toBe(303);
     expect(f.createdSession).toMatchObject({
@@ -217,16 +225,82 @@ describe("OIDC-backed Node BFF handlers", () => {
   it("rejects a step-up callback when the provider omits fresh MFA assurance", async () => {
     const f = setup();
     const base = await openServer(f.handlers);
-    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, { redirect: "manual" });
+    const initialSessionId = createOpaqueSessionId();
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, {
+      redirect: "manual",
+      headers: { cookie: `__Host-infinyx_session=${initialSessionId}` }
+    });
     const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
     const callback = await fetch(
       `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
-      { redirect: "manual", headers: { cookie: bindingCookie } }
+      { redirect: "manual", headers: { cookie: `${bindingCookie}; __Host-infinyx_session=${initialSessionId}` } }
     );
     expect(callback.status).toBe(401);
     expect(f.sessions.create).not.toHaveBeenCalled();
   });
 
+
+  it("requires an active prior session before starting finance MFA step-up", async () => {
+    const f = setup();
+    vi.mocked(f.sessions.findActive).mockResolvedValueOnce(null);
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, {
+      redirect: "manual",
+      headers: { cookie: `__Host-infinyx_session=${createOpaqueSessionId()}` }
+    });
+    expect(login.status).toBe(401);
+    expect(f.pendingTransactions.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a step-up callback if the browser session was replaced", async () => {
+    const f = setup();
+    f.tokenResponse.claims = () => ({
+      iss: issuer, sub: "subject-123", aud: "infinyx-web",
+      auth_time: Math.floor(Date.now() / 1000),
+      acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"]
+    });
+    const initialSessionId = createOpaqueSessionId();
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, {
+      redirect: "manual",
+      headers: { cookie: `__Host-infinyx_session=${initialSessionId}` }
+    });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    const replacementSessionId = createOpaqueSessionId();
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: `${bindingCookie}; __Host-infinyx_session=${replacementSessionId}` } }
+    );
+    expect(callback.status).toBe(401);
+    expect(f.sessions.create).not.toHaveBeenCalled();
+    expect(f.sessions.revoke).not.toHaveBeenCalled();
+  });
+
+  it("rejects a step-up callback when the OIDC identity maps to a different internal user", async () => {
+    const f = setup();
+    f.tokenResponse.claims = () => ({
+      iss: issuer, sub: "subject-123", aud: "infinyx-web",
+      auth_time: Math.floor(Date.now() / 1000),
+      acr: "urn:rinovyx:loa:2", amr: ["pwd", "otp"]
+    });
+    const initialSessionId = createOpaqueSessionId();
+    const base = await openServer(f.handlers);
+    const login = await fetch(`${base}/auth/login?step_up=platform-finance`, {
+      redirect: "manual",
+      headers: { cookie: `__Host-infinyx_session=${initialSessionId}` }
+    });
+    const bindingCookie = getCookies(login)[0]!.split(";")[0]!;
+    vi.mocked(f.database.query).mockResolvedValueOnce({
+      rows: [{ user_id: "10000000-0000-4000-8000-000000000002" }], rowCount: 1
+    } as never);
+    const callback = await fetch(
+      `${base}/auth/callback?state=${f.state}&code=synthetic-code`,
+      { redirect: "manual", headers: { cookie: `${bindingCookie}; __Host-infinyx_session=${initialSessionId}` } }
+    );
+    expect(callback.status).toBe(401);
+    expect(f.sessions.create).not.toHaveBeenCalled();
+    expect(f.sessions.revoke).not.toHaveBeenCalled();
+  });
 
   it("starts an authorization-code login with PKCE, state, nonce, and browser binding", async () => {
     const f = setup();
