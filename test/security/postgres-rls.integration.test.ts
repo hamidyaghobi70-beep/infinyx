@@ -1816,14 +1816,16 @@ const fixtureClient = await adminPool.connect();
     });
     const adjustmentSubmitterOwnerId = randomUUID();
     const adjustmentProposerOwnerId = randomUUID();
-    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [
-      adjustmentSubmitterOwnerId, adjustmentProposerOwnerId
+    const adjustmentReviewerOwnerId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2), ($3)", [
+      adjustmentSubmitterOwnerId, adjustmentProposerOwnerId, adjustmentReviewerOwnerId
     ]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner'),
-              ($1, $3::text, $3::uuid, 'owner')`,
-      [tenantA, adjustmentSubmitterOwnerId, adjustmentProposerOwnerId]
+              ($1, $3::text, $3::uuid, 'owner'),
+              ($1, $4::text, $4::uuid, 'owner')`,
+      [tenantA, adjustmentSubmitterOwnerId, adjustmentProposerOwnerId, adjustmentReviewerOwnerId]
     );
     const owner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
@@ -1836,6 +1838,10 @@ const fixtureClient = await adminPool.connect();
     const adjustmentProposerOwner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
       subject: "rinovyx-adjustment-owner-proposer", userId: adjustmentProposerOwnerId
+    });
+    const adjustmentReviewerOwner = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-adjustment-owner-reviewer", userId: adjustmentReviewerOwnerId
     });
     const app = express();
     let currentPrincipal = submitter;
@@ -1860,6 +1866,7 @@ const fixtureClient = await adminPool.connect();
     expect(disputeResponse.status).toBe(201);
     const disputeId = disputeResponse.body.disputeId as string;
 
+    currentPrincipal = adjustmentReviewerOwner;
     const disputeReview = await request(app)
       .post(`/api/commission/disputes/${disputeId}/review`)
       .query({ tenantId: tenantA })
@@ -1883,7 +1890,7 @@ const fixtureClient = await adminPool.connect();
     const adjustmentId = proposal.body.adjustmentId as string;
 
     // A different owner must approve and post; proposal self-approval is forbidden.
-    currentPrincipal = owner;
+    currentPrincipal = adjustmentReviewerOwner;
     const approval = await request(app)
       .post(`/api/commission/adjustments/${adjustmentId}/approve`)
       .query({ tenantId: tenantA })
