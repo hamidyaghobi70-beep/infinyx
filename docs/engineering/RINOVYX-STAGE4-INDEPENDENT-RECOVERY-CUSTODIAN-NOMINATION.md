@@ -24,7 +24,7 @@ The IRC must not be the routine runtime operator and must not share all privileg
 
 ## 3. Appointment status and conditions
 
-The Founder nomination and the nominee's acceptance are recorded. **Operational appointment is not yet complete.** The Founder reports that the nominee has a separate GitHub account under his own control. The account-to-person mapping and independent ownership/recovery control have not yet been technically verified. The exact account identifier, independent recovery channel, permission scope, and demonstrable separation from runtime/key administration remain pending.
+The Founder nomination and nominee acceptance are recorded. The Founder also reports that the nominee has a separate GitHub account under his own control. These are Founder-reported facts; account-to-person mapping, independent ownership and recovery-channel control have not yet been technically verified. **Operational appointment is not yet complete.** The exact account identifier, independent recovery channel, permission scope, and demonstrable separation from runtime/key administration remain pending.
 
 Before the role is considered active, all of the following must be confirmed:
 1. The nominated person has been informed and explicitly accepts the responsibility.
@@ -47,4 +47,4 @@ This is a governance nomination only. It is not an active appointment, provider 
 
 ## 6. Next gate
 
-Obtain the nominee's explicit acceptance and confirm whether they can independently control a separate GitHub account and recovery channel. Then perform a documentation-only permission mapping against the selected provider topology.
+Obtain the nominee's public GitHub username through a non-secret channel, then perform a documentation-only account and permission mapping. Verify independent recovery-channel control without collecting credentials.
