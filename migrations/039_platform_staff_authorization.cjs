@@ -146,6 +146,8 @@ exports.up = (pgm) => {
             ON permission.role_key = assignment.role_key
          WHERE staff.user_id = p_actor_user_id
            AND staff.status = 'active'
+           AND EXISTS (SELECT 1 FROM public.user_account_security account
+                        WHERE account.user_id = p_actor_user_id AND account.status = 'active')
            AND permission.permission_key = 'platform.finance.payment.verify'
       ) THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
@@ -279,6 +281,8 @@ exports.up = (pgm) => {
             ON permission.role_key = assignment.role_key
          WHERE staff.user_id = p_actor_user_id
            AND staff.status = 'active'
+           AND EXISTS (SELECT 1 FROM public.user_account_security account
+                        WHERE account.user_id = p_actor_user_id AND account.status = 'active')
            AND permission.permission_key = 'platform.finance.payment.reject'
       ) THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
@@ -362,6 +366,8 @@ exports.up = (pgm) => {
             ON permission.role_key = assignment.role_key
          WHERE staff.user_id = p_actor_user_id
            AND staff.status = 'active'
+           AND EXISTS (SELECT 1 FROM public.user_account_security account
+                        WHERE account.user_id = p_actor_user_id AND account.status = 'active')
            AND permission.permission_key = 'platform.finance.payment.read'
       ) THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
@@ -406,6 +412,8 @@ exports.up = (pgm) => {
             ON permission.role_key = assignment.role_key
          WHERE staff.user_id = p_actor_user_id
            AND staff.status = 'active'
+           AND EXISTS (SELECT 1 FROM public.user_account_security account
+                        WHERE account.user_id = p_actor_user_id AND account.status = 'active')
            AND permission.permission_key = 'platform.finance.settlement.read'
       ) THEN
         RAISE EXCEPTION 'Platform permission denied' USING ERRCODE = '42501';
@@ -433,10 +441,13 @@ exports.up = (pgm) => {
     END;
     $function$;
 
+    GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC;
