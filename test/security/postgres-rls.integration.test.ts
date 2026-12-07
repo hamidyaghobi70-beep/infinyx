@@ -1240,6 +1240,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     expect(paymentAfterLegacyAttempt.rows[0]?.state).toBe("submitted");
 
+    const tenantOwnerPlatformAttempt = await request(app)
+      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
+      .query({ tenantId: tenantA }).send({});
+    expect(tenantOwnerPlatformAttempt.status).toBe(404);
+    const paymentAfterPlatformDenial = await adminPool.query<{ state: string }>(
+      `SELECT state FROM rinovyx_settlement_payment_submissions
+        WHERE tenant_id = $1 AND payment_submission_id = $2::uuid`,
+      [tenantA, paymentSubmissionId]
+    );
+    expect(paymentAfterPlatformDenial.rows[0]?.state).toBe("submitted");
+
     const verifierId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1)", [verifierId]);
     await adminPool.query(
