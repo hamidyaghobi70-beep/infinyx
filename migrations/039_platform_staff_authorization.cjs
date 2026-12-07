@@ -35,6 +35,7 @@ exports.up = (pgm) => {
       status_changed_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT platform_staff_account_creator_separation CHECK (created_by_user_id <> user_id),
       CONSTRAINT platform_staff_account_status_actor_check CHECK (
         (status_changed_by_user_id IS NULL AND status_changed_at IS NULL)
         OR (status_changed_by_user_id IS NOT NULL AND status_changed_at IS NOT NULL)
@@ -62,6 +63,10 @@ exports.up = (pgm) => {
       assigned_at timestamptz NOT NULL DEFAULT now(),
       revoked_by_user_id uuid REFERENCES public.users(id) ON DELETE RESTRICT,
       revoked_at timestamptz,
+      CONSTRAINT platform_staff_assignment_actor_separation CHECK (
+        assigned_by_user_id <> user_id
+        AND (revoked_by_user_id IS NULL OR revoked_by_user_id <> user_id)
+      ),
       CONSTRAINT platform_staff_assignment_revocation_check CHECK (
         (revoked_at IS NULL AND revoked_by_user_id IS NULL)
         OR (revoked_at IS NOT NULL AND revoked_by_user_id IS NOT NULL)
@@ -624,11 +629,11 @@ exports.up = (pgm) => {
       VALUES
         (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
          actor_id, NULL,
-         CASE WHEN TG_TABLE_NAME = 'platform_staff_accounts' THEN 'platform.staff_account_status'
+         CASE WHEN TG_TABLE_NAME = 'platform_staff_accounts' THEN 'platform.staff_account'
               WHEN TG_OP = 'INSERT' THEN 'platform.staff_role_assigned'
               ELSE 'platform.staff_role_revoked' END,
          target_user_id::text || COALESCE(':' || target_role, ''),
-         CASE WHEN action_name = 'staff_account_status_changed' THEN 'policy_rejected' ELSE NULL END,
+         action_name,
          clock_timestamp());
       RETURN NEW;
     END;
