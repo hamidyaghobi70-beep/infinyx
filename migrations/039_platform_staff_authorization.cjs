@@ -140,7 +140,8 @@ exports.up = (pgm) => {
     SET search_path = pg_catalog, public
     AS $function$
     BEGIN
-      IF p_actor_user_id IS NULL THEN
+      IF p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id THEN
         RETURN 'staff_inactive';
       END IF;
       IF NOT EXISTS (
@@ -179,6 +180,7 @@ exports.up = (pgm) => {
     AS $function$
     BEGIN
       IF p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
          OR p_permission NOT IN (
            'platform.finance.settlement.read',
            'platform.finance.payment.read',
@@ -213,7 +215,7 @@ exports.up = (pgm) => {
       payment_row record;
       verified_amount numeric;
     BEGIN
-      IF p_actor_user_id IS NULL OR NOT EXISTS (
+      IF p_actor_user_id IS NULL OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id OR NOT EXISTS (
         SELECT 1
           FROM public.platform_staff_accounts staff
           JOIN public.platform_staff_role_assignments assignment
@@ -350,7 +352,7 @@ exports.up = (pgm) => {
     DECLARE
       payment_row record;
     BEGIN
-      IF p_actor_user_id IS NULL OR NOT EXISTS (
+      IF p_actor_user_id IS NULL OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id OR NOT EXISTS (
         SELECT 1
           FROM public.platform_staff_accounts staff
           JOIN public.platform_staff_role_assignments assignment
@@ -432,7 +434,7 @@ exports.up = (pgm) => {
     AS $function$
     DECLARE result jsonb;
     BEGIN
-      IF p_actor_user_id IS NULL OR NOT EXISTS (
+      IF p_actor_user_id IS NULL OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id OR NOT EXISTS (
         SELECT 1
           FROM public.platform_staff_accounts staff
           JOIN public.platform_staff_role_assignments assignment
@@ -482,7 +484,7 @@ exports.up = (pgm) => {
     AS $function$
     DECLARE result jsonb;
     BEGIN
-      IF p_actor_user_id IS NULL OR NOT EXISTS (
+      IF p_actor_user_id IS NULL OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id OR NOT EXISTS (
         SELECT 1
           FROM public.platform_staff_accounts staff
           JOIN public.platform_staff_role_assignments assignment
@@ -528,7 +530,7 @@ exports.up = (pgm) => {
     AS $function$
     DECLARE result jsonb;
     BEGIN
-      IF p_actor_user_id IS NULL OR NOT EXISTS (
+      IF p_actor_user_id IS NULL OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id OR NOT EXISTS (
         SELECT 1
           FROM public.platform_staff_accounts staff
           JOIN public.platform_staff_role_assignments assignment
@@ -570,7 +572,6 @@ exports.up = (pgm) => {
 
     ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_check_permission(uuid, text) OWNER TO infinyx_platform_finance_executor;
-    ALTER FUNCTION public.platform_record_authorization_denial(uuid, text, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_verify_payment(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_payment_submissions(uuid) OWNER TO infinyx_platform_finance_executor;
