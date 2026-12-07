@@ -1,0 +1,73 @@
+# RINOVYX — Stage 4 Founder Decision Brief
+
+- **Document ID:** `RINOVYX-DECISIONS-STAGE4-001`
+- **Version:** 1.0
+- **Status:** DECISION BRIEF — PROPOSALS ONLY
+- **Date:** 2026-12-07
+- **Related work:** WP1 data contract; WP2 persistence security design
+- **Implementation authorization:** NOT GRANTED
+
+## 1. Decisions already recorded
+
+The Founder approved the initial Memory policy boundary on 2026-12-07:
+- only explicitly allowlisted, non-sensitive, system-generated operational state may be considered;
+- personal/customer-identifying data, raw messages/conversations, credentials/tokens/sessions, authentication/MFA secrets, bank/payment/financial records, health/biometric/special-category data, and unknown/unclassified data are prohibited;
+- unknown record types and classifications are rejected by default.
+
+This does not approve any concrete record type until it has a named owner, purpose, schema, and explicit allowlist entry.
+
+## 2. Remaining decisions and recommended defaults
+
+The following are recommendations for Founder review, not approved policy.
+
+| Decision | Recommended default | Reason / constraint | Status |
+|---|---|---|---|
+| Initial record allowlist | Start empty; add only named, reviewed operational record types one at a time | Prevents accidental broad JSON persistence | PROPOSED |
+| Record envelope | Version 1; fixed format, schemaVersion, recordType, classification, timestamps, expiry, payload | Separates schema evolution from CAS revision | PROPOSED |
+| Expiry | Mandatory for every record; no indefinite records | Bounds retained operational state | PROPOSED |
+| Initial TTL | 7 days by default; workflow-specific shorter TTL allowed; renewal only by explicit record-type policy | Conservative starting point; must match actual workflow needs | PROPOSED |
+| Maximum TTL | 30 days for initial release; longer retention requires a new Founder decision | Limits exposure and stale data | PROPOSED |
+| Key custody | Key supplied at runtime from a host-protected secret facility; never stored in repository or beside database | Keeps key separate from encrypted data without assuming a cloud vendor | PROPOSED |
+| Recovery copy | Separately protected offline recovery copy, with named custodian and documented access procedure | Avoids silent permanent data loss while preventing co-location with DB | PROPOSED |
+| Rotation | Support key IDs and controlled re-encryption; no automatic destructive rotation | Prevents unreadable records during key change | PROPOSED |
+| Backup | SQLite-consistent encrypted backups to a separate protected location | A raw copy of an open DB is not sufficient | PROPOSED |
+| Backup retention | 7 daily recovery points initially, with verified purge after expiry | Small bounded recovery window; capacity and restore test required | PROPOSED |
+| Recovery objectives | Initial planning targets: RPO ≤ 24 hours, RTO ≤ 4 hours | Targets are not claims until measured in restore drills | PROPOSED |
+| Tombstones | Retain until stale-writer risk is bounded by the versioning/worker model; do not time-purge by guess | Premature purge can permit stale writes | PROPOSED |
+| Runtime compatibility | Resolve declared Node minimum against built-in node:sqlite behavior; prefer a tested minimum that needs no experimental flag | WP0 found the declared 22.12 floor was not demonstrated | ENGINEERING DECISION PENDING |
+| Filesystem ownership | Dedicated service-owned directory, restrictive permissions, no overlap with F-01 Audit | Enforces separation and least privilege | PROPOSED |
+
+## 3. Record allowlist admission rule
+
+No generic `object`, `state`, `context`, `profile`, or arbitrary JSON record type is approved.
+
+A candidate record type may be admitted only when its specification contains:
+1. stable record-type name and owning module;
+2. single operational purpose and lifecycle;
+3. exact field-level schema and classification;
+4. proof that it contains no direct or indirect customer identifier, secret, credential, financial data, or raw user content;
+5. maximum serialized size and bounded collection/depth limits;
+6. mandatory expiry and deletion behavior;
+7. tenant scope derived only from trusted guarded context;
+8. tests for rejection of unknown fields, wrong classification, expired data, and cross-tenant access.
+
+Until these conditions are met, the allowlist remains empty and persistence of application records must remain disabled.
+
+## 4. Operational safety constraints
+
+- Memory and F-01 Audit remain separate databases, paths, permissions, backup policies, and lifecycles.
+- No key is generated, provisioned, or stored as part of this decision brief.
+- No database, migration, runtime wiring, or source-code change is authorized.
+- No Agent, Tool, or Provider is activated.
+- Backup and recovery targets must be proven by an isolated restore exercise before any release consideration.
+- Failure to decrypt, missing key, invalid schema, disk-full, I/O failure, or unavailable storage must fail closed; no in-memory fallback.
+
+## 5. Founder decision record
+
+Only the policy boundary in section 1 is approved.
+
+All recommendations in section 2 remain **PROPOSED / PENDING** until the Founder explicitly accepts or changes them. Silence, continued work, or approval of the architecture must not be interpreted as approval of these operational values.
+
+## 6. Next bounded action
+
+After the Founder resolves the remaining policy/operational defaults, update WP1 and WP2 once, perform one focused consistency check against the existing contracts, and prepare the WP3 implementation authorization request. Do not start implementation without that separate authorization.
