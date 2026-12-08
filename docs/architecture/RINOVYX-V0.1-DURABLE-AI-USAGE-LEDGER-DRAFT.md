@@ -173,3 +173,22 @@ The implementation must make concurrent request admission deterministic across d
 - Add database-level checks for non-negative counters, bounded token counts, valid state values, and non-negative reserved/settled monetary amounts. State transitions must be enforced through narrow functions or conditional updates; the API role must not be able to set arbitrary states or edit historical events directly.
 
 These are implementation requirements, not a claim that the current adapter already satisfies them. They must be demonstrated by concurrent PostgreSQL integration tests before external AI can be enabled.
+
+
+## 11. PostgreSQL implementation review constraints (cross-checked against current RINOVYX migrations)
+
+The existing finance and settlement migrations provide useful patterns, but the AI ledger must not reuse the finance executor role or inherit finance permissions.
+
+- Create a dedicated non-login AI ledger executor role with NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, and NOBYPASSRLS. Do not grant it membership to the finance executor or worker roles.
+- Keep the ordinary API role without direct INSERT/UPDATE/DELETE privileges on ledger, reservation, pricing, policy, aggregate, event, or control tables. Expose narrowly scoped database functions for reservation, dispatch authorization, settlement, release, and reconciliation.
+- Tenant-owned AI tables must use ENABLE ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY. Policies must bind tenant_id to the authenticated transaction context. Every foreign key crossing tenant-owned records must include tenant_id in the referenced key.
+- Security-definer functions must pin search_path to pg_catalog and the required schema, validate the authenticated tenant context, validate operation-specific arguments, and be owned by the dedicated AI role. Revoke function execution from PUBLIC and grant only the required function signatures to the runtime role.
+- Do not copy the existing finance executor's BYPASSRLS privilege into the AI subsystem. If a platform-wide control operation genuinely requires cross-tenant visibility, isolate it behind a separate platform-control function and independently audited permission; do not broaden the tenant ledger executor.
+- The platform kill-switch record and monotonic control epoch must be updated only by an independently authorized platform operator. Tenant API credentials cannot modify the switch, pricing publication, provider allowlists, or tenant budget policy.
+- Immutable event tables must deny UPDATE and DELETE to runtime roles. Corrections are compensating events; a migration owner or narrowly authorized audited correction path must not become a general runtime bypass.
+- Use exact numeric/integer arithmetic with explicit bounds before casting to PostgreSQL bigint. Aggregate updates, reservation state transitions, and event insertion must share one transaction. Add uniqueness constraints and foreign keys for tenant + operation + idempotency key, tenant + reservation + event idempotency key, and tenant + currency + period + policy version.
+- Migration must be forward-only and preflight required identity/tenant/audit foundations, role nonexistence, and conflicting schema objects. Migration CI must test fresh install, existing populated database upgrade, RLS under the actual runtime role, grants, and denied cross-tenant access. Migration execution remains separately gated and is not authorized by this architecture draft.
+
+### Review disposition
+
+Architecture direction is acceptable for continued draft design only. It is not implementation approval. The critical design boundary is that the AI accounting subsystem has its own least-privilege role and functions, with no inherited finance-worker or finance-verifier authority. Implementation should begin only after the data model, transaction contracts, and test matrix are converted into a separately reviewed migration/runtime plan.
