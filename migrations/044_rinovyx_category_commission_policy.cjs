@@ -23,12 +23,13 @@ exports.up = pgm => {
         REFERENCES rinovyx_product_categories(slug);
 
     CREATE TABLE rinovyx_commission_category_rates (
-      category_slug varchar(64) PRIMARY KEY
+      category_slug varchar(64) NOT NULL
         REFERENCES rinovyx_product_categories(slug),
       rate_bps integer NOT NULL,
       policy_version integer NOT NULL,
       effective_at timestamptz NOT NULL DEFAULT now(),
       created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (category_slug, policy_version),
       CONSTRAINT rinovyx_commission_category_rate_range
         CHECK (rate_bps BETWEEN 0 AND 10000),
       CONSTRAINT rinovyx_commission_category_policy_version
@@ -68,7 +69,6 @@ exports.up = pgm => {
       ('other', 500, 1);
 
     ALTER TABLE rinovyx_commission_category_rates ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE rinovyx_commission_category_rates FORCE ROW LEVEL SECURITY;
     CREATE POLICY rinovyx_commission_category_rates_read
       ON rinovyx_commission_category_rates
       FOR SELECT USING (true);
