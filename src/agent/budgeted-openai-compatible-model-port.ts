@@ -86,7 +86,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     if (!Number.isInteger(inputTokens) || inputTokens < 1 || inputTokens > this.options.maxInputTokens) {
       throw new TypeError("Model prompt exceeds the configured input-token limit.");
     }
-    if (request.signal.aborted || Date.now() >= request.deadlineAt) {
+    if (!Number.isFinite(request.deadlineAt) || request.signal.aborted || Date.now() >= request.deadlineAt) {
       throw new DOMException("Model request deadline exceeded.", "AbortError");
     }
     if (request.maxOutputTokens !== undefined &&
@@ -155,9 +155,9 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       const completionTokens = (usage as Record<string, unknown>).completion_tokens;
       if (!message || typeof message !== "object" ||
           typeof (message as Record<string, unknown>).content !== "string" ||
-          !Number.isInteger(promptTokens) || (promptTokens as number) < 0 ||
+          !Number.isInteger(promptTokens) || (promptTokens as number) < 1 ||
           (promptTokens as number) > inputTokens ||
-          !Number.isInteger(completionTokens) || (completionTokens as number) < 0 ||
+          !Number.isInteger(completionTokens) || (completionTokens as number) < 1 ||
           (completionTokens as number) > requestedOutput ||
           (promptTokens as number) + (completionTokens as number) > this.options.maxTotalTokensPerDay) {
         throw new ModelProviderResponseError();
