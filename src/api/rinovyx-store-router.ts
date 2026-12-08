@@ -11,6 +11,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { getCurrencyMetadata } from "../money/iso4217.js";
+import { assertMerchantCommercialOperationsNotSuspended, MerchantServiceSuspendedError } from "./rinovyx-merchant-service-guard.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -58,6 +59,10 @@ function readBody(request: Request): Record<string, unknown> | null {
 }
 
 function handleOperationError(response: Response, error: unknown): void {
+  if (error instanceof MerchantServiceSuspendedError) {
+    response.status(423).json({ error: "merchant_services_suspended" });
+    return;
+  }
   if (error instanceof TenantAuthorizationError) {
     response.status(404).json({ error: "tenant_not_found" });
     return;
@@ -401,6 +406,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.create",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        await assertMerchantCommercialOperationsNotSuspended(transaction, tenantId);
         const stores = await transaction.query<{
           currency_code: string | null;
           currency_minor_unit_exponent: number | null;
