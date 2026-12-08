@@ -225,8 +225,10 @@ exports.up = pgm => {
                   AND payment.statement_id = statement.statement_id
                   AND payment.state = 'verified'
              ), 0) > 0
-         AND ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
-               <= clock_timestamp()
+         AND COALESCE(
+               statement.closed_at,
+               ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+             ) + interval '24 hours' <= clock_timestamp()
          AND NOT EXISTS (
            SELECT 1 FROM public.rinovyx_daily_settlement_statements open_statement
             WHERE open_statement.tenant_id = statement.tenant_id
@@ -329,7 +331,7 @@ exports.up = pgm => {
 
       -- Find the latest unpaid statement without taking its row lock yet.
       -- Finance verification takes the settlement advisory lock first.
-      SELECT statement.statement_id, statement.settlement_date, statement.currency_code
+      SELECT statement.statement_id, statement.settlement_date, statement.currency_code, statement.closed_at
         INTO overdue_row
         FROM public.rinovyx_daily_settlement_statements statement
        WHERE statement.tenant_id = p_tenant_id
@@ -342,6 +344,10 @@ exports.up = pgm => {
                   AND payment.statement_id = statement.statement_id
                   AND payment.state = 'verified'
              ), 0) > 0
+         AND COALESCE(
+               statement.closed_at,
+               ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+             ) + interval '24 hours' <= clock_timestamp()
        ORDER BY statement.settlement_date DESC, statement.currency_code DESC
        LIMIT 1;
 
@@ -358,7 +364,7 @@ exports.up = pgm => {
 
       -- Re-read after acquiring the finance lock, and only then take the row
       -- lock. This avoids a lock-order inversion with payment verification.
-      SELECT statement.statement_id, statement.settlement_date, statement.currency_code
+      SELECT statement.statement_id, statement.settlement_date, statement.currency_code, statement.closed_at
         INTO overdue_row
         FROM public.rinovyx_daily_settlement_statements statement
        WHERE statement.tenant_id = p_tenant_id
@@ -371,6 +377,10 @@ exports.up = pgm => {
                   AND payment.statement_id = statement.statement_id
                   AND payment.state = 'verified'
              ), 0) > 0
+         AND COALESCE(
+               statement.closed_at,
+               ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+             ) + interval '24 hours' <= clock_timestamp()
        ORDER BY statement.settlement_date DESC, statement.currency_code DESC
        LIMIT 1
        FOR UPDATE OF statement;
@@ -379,8 +389,10 @@ exports.up = pgm => {
         RETURN jsonb_build_object('kind', 'skipped');
       END IF;
 
-      cutoff_instant :=
-        ((overdue_row.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran');
+      cutoff_instant := COALESCE(
+        overdue_row.closed_at,
+        ((overdue_row.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+      ) + interval '24 hours';
       now_instant := clock_timestamp();
       IF now_instant < cutoff_instant THEN
         RETURN jsonb_build_object('kind', 'skipped');
