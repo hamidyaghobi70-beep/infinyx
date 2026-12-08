@@ -149,14 +149,12 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             WHERE tenant_id = $1 AND campaign_id IS NOT NULL AND archived_at IS NULL
             GROUP BY campaign_id
          ), order_stats AS (
-           SELECT campaign_id,
+           SELECT campaign_id, currency_code, currency_minor_unit_exponent,
                   count(*) FILTER (WHERE status IN ('confirmed', 'fulfilled'))::text AS order_count,
-                  COALESCE(sum(total_minor_units) FILTER (WHERE status IN ('confirmed', 'fulfilled')), 0)::text AS recorded_order_value,
-                  max(currency_code) FILTER (WHERE status IN ('confirmed', 'fulfilled')) AS currency_code,
-                  max(currency_minor_unit_exponent) FILTER (WHERE status IN ('confirmed', 'fulfilled')) AS currency_minor_unit_exponent
+                  COALESCE(sum(total_minor_units) FILTER (WHERE status IN ('confirmed', 'fulfilled')), 0)::text AS recorded_order_value
              FROM orders
             WHERE tenant_id = $1 AND campaign_id IS NOT NULL
-            GROUP BY campaign_id
+            GROUP BY campaign_id, currency_code, currency_minor_unit_exponent
          )
          SELECT c.campaign_id::text AS campaign_id, c.name, c.channel, c.status, c.source_code,
                 COALESCE(cs.lead_count, '0') AS lead_count,
@@ -168,29 +166,57 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
            LEFT JOIN customer_stats cs ON cs.campaign_id = c.campaign_id
            LEFT JOIN order_stats os ON os.campaign_id = c.campaign_id
           WHERE c.tenant_id = $1
-          ORDER BY c.created_at DESC, c.campaign_id DESC
-          LIMIT 100`,
+          ORDER BY c.created_at DESC, c.campaign_id DESC, os.currency_code ASC
+          LIMIT 300`,
         [tenantId]
       )
-    }).then(rows => response.status(200).json({
-      campaigns: rows.map(row => ({
-        campaignId: row.campaign_id,
-        name: row.name,
-        channel: row.channel,
-        status: row.status,
-        sourceCode: row.source_code,
-        leads: Number(row.lead_count),
-        customers: Number(row.customer_count),
-        attributedOrders: Number(row.order_count),
-        recordedOrderValueMinorUnits: row.recorded_order_value,
-        currencyCode: row.currency_code,
-        currencyMinorUnitExponent: row.currency_minor_unit_exponent
-      })),
-      limitations: [
-        "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
-        "Ad spend and platform-level attribution are not included in this tenant report."
-      ]
-    })).catch(error => fail(response, error));
+    }).then(rows => {
+      const campaigns = new Map<string, {
+        campaignId: string; name: string; channel: string; status: string; sourceCode: string;
+        leads: number; customers: number; attributedOrders: number;
+        recordedOrderValuesByCurrency: Array<{
+          currencyCode: string; currencyMinorUnitExponent: number; attributedOrders: number;
+          recordedOrderValueMinorUnits: string;
+        }>;
+      }>();
+      for (const row of rows) {
+        let campaign = campaigns.get(row.campaign_id);
+        if (!campaign) {
+          campaign = {
+            campaignId: row.campaign_id, name: row.name, channel: row.channel,
+            status: row.status, sourceCode: row.source_code,
+            leads: Number(row.lead_count), customers: Number(row.customer_count),
+            attributedOrders: 0, recordedOrderValuesByCurrency: []
+          };
+          campaigns.set(row.campaign_id, campaign);
+        }
+        const orderCount = Number(row.order_count ?? "0");
+        campaign.attributedOrders += orderCount;
+        if (row.currency_code && row.currency_minor_unit_exponent !== null && orderCount > 0) {
+          campaign.recordedOrderValuesByCurrency.push({
+            currencyCode: row.currency_code,
+            currencyMinorUnitExponent: row.currency_minor_unit_exponent,
+            attributedOrders: orderCount,
+            recordedOrderValueMinorUnits: row.recorded_order_value
+          });
+        }
+      }
+      return response.status(200).json({
+        campaigns: [...campaigns.values()].map(campaign => ({
+          ...campaign,
+          currencyCode: campaign.recordedOrderValuesByCurrency.length === 1
+            ? campaign.recordedOrderValuesByCurrency[0]!.currencyCode : null,
+          currencyMinorUnitExponent: campaign.recordedOrderValuesByCurrency.length === 1
+            ? campaign.recordedOrderValuesByCurrency[0]!.currencyMinorUnitExponent : null,
+          recordedOrderValueMinorUnits: campaign.recordedOrderValuesByCurrency.length === 1
+            ? campaign.recordedOrderValuesByCurrency[0]!.recordedOrderValueMinorUnits : null
+        })),
+        limitations: [
+          "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
+          "Ad spend and platform-level attribution are not included in this tenant report."
+        ]
+      });
+    }).catch(error => fail(response, error));
   });
 
   return router;
