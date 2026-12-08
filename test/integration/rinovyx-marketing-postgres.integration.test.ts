@@ -338,7 +338,6 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const paidStatementId = randomUUID();
     const paymentSubmissionId = randomUUID();
     const extensionStatementId = randomUUID();
-    const verifierUserId = randomUUID();
     const settlementDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit"
     }).format(new Date(Date.now() - 72 * 60 * 60 * 1000));
@@ -347,10 +346,6 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
        VALUES ($1, 'RINOVYX Paid Worker Test Store', 'IRR', 0)`,
       [paidTenantId]
-    );
-    await adminPool.query(
-      `INSERT INTO users (id) VALUES ($1)`,
-      [verifierUserId]
     );
     await adminPool.query(
       `INSERT INTO rinovyx_daily_settlement_statements
@@ -370,7 +365,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
          (payment_submission_id, tenant_id, statement_id, amount_minor_units,
           currency_code, idempotency_key, state, submitted_by_user_id, verified_by_user_id, verified_at)
        VALUES ($1::uuid, $2, $3::uuid, 1000, 'IRR', $6, 'verified', $4::uuid, $5::uuid, now())`,
-      [paymentSubmissionId, paidTenantId, paidStatementId, userId, verifierUserId, `worker-paid:${paymentSubmissionId}`]
+      [paymentSubmissionId, paidTenantId, paidStatementId, userId, foreignUserId, `worker-paid:${paymentSubmissionId}`]
     );
 
     try {
@@ -461,8 +456,6 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         [[dueStatementId, disputedStatementId, paidStatementId, extensionStatementId]]
       );
       await adminPool.query("DELETE FROM tenants WHERE id = $1", [paidTenantId]);
-      await adminPool.query("DELETE FROM user_account_security WHERE user_id = $1", [verifierUserId]);
-      await adminPool.query("DELETE FROM users WHERE id = $1", [verifierUserId]);
     }
   });
 });
