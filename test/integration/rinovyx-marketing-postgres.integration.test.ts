@@ -366,9 +366,9 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     await adminPool.query(
       `INSERT INTO rinovyx_settlement_payment_submissions
          (payment_submission_id, tenant_id, statement_id, amount_minor_units,
-          currency_code, state, submitted_by_user_id, verified_by_user_id, verified_at)
-       VALUES ($1::uuid, $2, $3::uuid, 1000, 'IRR', 'verified', $4::uuid, $5::uuid, now())`,
-      [paymentSubmissionId, paidTenantId, paidStatementId, userId, verifierUserId]
+          currency_code, idempotency_key, state, submitted_by_user_id, verified_by_user_id, verified_at)
+       VALUES ($1::uuid, $2, $3::uuid, 1000, 'IRR', $6, 'verified', $4::uuid, $5::uuid, now())`,
+      [paymentSubmissionId, paidTenantId, paidStatementId, userId, verifierUserId, `worker-paid:${paymentSubmissionId}`]
     );
 
     try {
