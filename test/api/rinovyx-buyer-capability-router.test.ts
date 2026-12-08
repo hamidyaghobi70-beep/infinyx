@@ -40,6 +40,24 @@ describe("RINOVYX buyer capability boundary", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it("keeps buyer capability access separate from cookie-authenticated APIs", async () => {
+    const app = createApiApp({
+      publicApi: createRinovyxBuyerCapabilityRouter({
+        connect: vi.fn()
+      } as unknown as Pool),
+      authenticatedApi: {
+        middleware: (_request, response) => {
+          response.status(401).json({ error: "authentication_required" });
+        },
+        router: express.Router()
+      }
+    });
+    const response = await request(app).get("/api/rinovyx/buyer/checkouts/status");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "checkout_not_found" });
+  });
+
   it("fails closed when the database connection cannot be acquired", async () => {
     const app = express();
     app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
