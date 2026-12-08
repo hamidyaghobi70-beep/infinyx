@@ -1679,14 +1679,14 @@ const fixtureClient = await adminPool.connect();
     expect(suspensions.rows[0]!.count).toBe(0);
   });
 
-  it("applies a versioned store commission rate to an assessment and its ledger metadata", async () => {
+  it("applies the fixed 5% pilot commission rate to an assessment and its ledger metadata", async () => {
     const rateTenant = `rate-assessment-${randomUUID()}`;
     const campaignId = randomUUID();
     const orderId = randomUUID();
     const rateProductId = randomUUID();
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
-      [rateTenant, "Versioned Rate Assessment Tenant"]
+      [rateTenant, "Fixed Pilot Rate Assessment Tenant"]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
@@ -1761,12 +1761,6 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
-    const configured = await request(app)
-      .post("/api/commission/rates")
-      .query({ tenantId: rateTenant })
-      .send({ rateBps: 750, reason: "Founder-approved store rate test" });
-    expect(configured.status).toBe(201);
-    expect(configured.body.rule).toMatchObject({ rate_bps: 750, version: 1 });
 
     const assessed = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
@@ -1774,9 +1768,9 @@ const fixtureClient = await adminPool.connect();
       .send({ salePaymentConfirmed: true });
     expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
     expect(assessed.body.assessment).toMatchObject({
-      rate_bps: 750,
+      rate_bps: 500,
       eligible_net_minor_units: "10000",
-      commission_minor_units: "750"
+      commission_minor_units: "500"
     });
 
     const persisted = await adminPool.query<{
@@ -1793,9 +1787,9 @@ const fixtureClient = await adminPool.connect();
       [rateTenant, orderId]
     );
     expect(persisted.rows).toEqual([{
-      rate_bps: 750,
-      commission_minor_units: "750",
-      ledger_rate_bps: "750"
+      rate_bps: 500,
+      commission_minor_units: "500",
+      ledger_rate_bps: "500"
     }]);
   });
 
