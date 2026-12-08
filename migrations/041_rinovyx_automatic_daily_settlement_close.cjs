@@ -225,10 +225,8 @@ exports.up = pgm => {
                   AND payment.statement_id = statement.statement_id
                   AND payment.state = 'verified'
              ), 0) > 0
-         AND COALESCE(
-               statement.closed_at,
-               ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
-             ) + interval '24 hours' <= clock_timestamp()
+         AND ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+               <= clock_timestamp()
          AND NOT EXISTS (
            SELECT 1 FROM public.rinovyx_daily_settlement_statements open_statement
             WHERE open_statement.tenant_id = statement.tenant_id
@@ -344,10 +342,8 @@ exports.up = pgm => {
                   AND payment.statement_id = statement.statement_id
                   AND payment.state = 'verified'
              ), 0) > 0
-         AND COALESCE(
-               statement.closed_at,
-               ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
-             ) + interval '24 hours' <= clock_timestamp()
+         AND ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+               <= clock_timestamp()
        ORDER BY statement.settlement_date DESC, statement.currency_code DESC
        LIMIT 1;
 
@@ -377,10 +373,8 @@ exports.up = pgm => {
                   AND payment.statement_id = statement.statement_id
                   AND payment.state = 'verified'
              ), 0) > 0
-         AND COALESCE(
-               statement.closed_at,
-               ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
-             ) + interval '24 hours' <= clock_timestamp()
+         AND ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+               <= clock_timestamp()
        ORDER BY statement.settlement_date DESC, statement.currency_code DESC
        LIMIT 1
        FOR UPDATE OF statement;
@@ -389,10 +383,8 @@ exports.up = pgm => {
         RETURN jsonb_build_object('kind', 'skipped');
       END IF;
 
-      cutoff_instant := COALESCE(
-        overdue_row.closed_at,
-        ((overdue_row.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
-      ) + interval '24 hours';
+      cutoff_instant :=
+        ((overdue_row.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran');
       now_instant := clock_timestamp();
       IF now_instant < cutoff_instant THEN
         RETURN jsonb_build_object('kind', 'skipped');
