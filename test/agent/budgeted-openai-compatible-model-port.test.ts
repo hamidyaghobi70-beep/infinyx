@@ -29,7 +29,7 @@ function createPort(fetchImpl: typeof fetch, overrides: Record<string, unknown> 
     maxOutputTokens: 20,
     maxRequestsPerDay: 3,
     maxTotalTokensPerDay: 120,
-    countInputTokens: (prompt: string) => prompt.length,
+    countInputTokens: (serialized: string) => serialized.length,
     allowedHosts: ["api.example.test"],
     fetchImpl,
     ...overrides
@@ -65,6 +65,25 @@ describe("budgeted optional model adapter", () => {
     });
     await port.complete(request());
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
+  });
+
+  it("keeps the concurrency ceiling global across a UTC day rollover", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T23:59:59.000Z"));
+    let resolveFirst!: (value: Response) => void;
+    let resolveSecond!: (value: Response) => void;
+    const fetchImpl = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveSecond = resolve; })) as typeof fetch;
+    const port = createPort(fetchImpl);
+    const first = port.complete(request());
+    const second = port.complete(request());
+    vi.setSystemTime(new Date("2026-12-09T00:00:01.000Z"));
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
+    resolveFirst(response());
+    resolveSecond(response());
+    await Promise.all([first, second]);
+    vi.useRealTimers();
   });
 
   it("rejects incomplete provider responses instead of accepting unmetered output", async () => {
