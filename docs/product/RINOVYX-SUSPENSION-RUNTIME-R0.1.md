@@ -35,7 +35,7 @@
 
 Both commands are mounted under the authenticated tenant API and require the existing \`commission.manage\` permission (owner-only in the current role matrix).
 
-- \`POST /commission/suspensions/start?tenantId=...\` with \`{"settlementDate":"YYYY-MM-DD"}\`
-- \`POST /commission/suspensions/reactivate?tenantId=...\` with an empty JSON object
+- `POST /commission/suspensions/start?tenantId=...` with an empty JSON object (`{}`). The server selects the latest eligible unpaid statement and derives its Tehran cutoff; clients cannot supply or override a settlement date.
+- `POST /commission/suspensions/reactivate?tenantId=...` with an empty JSON object (`{}`).
 
-A start request before the specified Tehran cutoff returns \`409 settlement_cutoff_not_reached\`. Disputed positive balances, unclosed statements, or the absence of an unpaid undisputed balance return explicit conflict responses. Reactivation returns a conflict until both the minimum time and verified settlement conditions are met.
+A start request before the server-derived Tehran cutoff returns `409 settlement_cutoff_not_reached`. Disputed positive balances, unclosed statements, or the absence of an unpaid undisputed balance return explicit conflict responses. Reactivation returns a conflict until both the minimum time and verified settlement conditions are met.
