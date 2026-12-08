@@ -101,6 +101,20 @@ async function newPage(workspaceResponse) {
       }
     }) });
   });
+  await page.route("**/api/commission/statements**", async route => {
+    if (route.request().method() !== "GET") {
+      await route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "method_not_allowed" }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      statements: [{
+        statement_id: "statement-test-1", settlement_date: "2026-12-07", currency_code: "IRR",
+        currency_minor_unit_exponent: 0, gross_commission_minor_units: "125000",
+        amount_due_minor_units: "125000", payable_amount_minor_units: "125000",
+        state: "closed"
+      }]
+    }) });
+  });
   await page.route("**/api/store/**", async route => {
     const request = route.request();
     const method = request.method();
@@ -218,6 +232,8 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
+    await page.locator("#commission-statement-list").getByText("در انتظار تسویه").waitFor();
+    assert.match(await page.locator("#commission-statement-list").textContent(), /125000 IRR/u);
 
     // Dashboard loading and the permission-derived button state are asynchronous.
     await page.waitForFunction(() => {
