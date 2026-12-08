@@ -94,6 +94,15 @@ describe("budgeted optional model adapter", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("rejects a declared oversized response before reading its body", async () => {
+    const fetchImpl = vi.fn(async () => new Response("small", {
+      status: 200,
+      headers: { "Content-Length": "2048" }
+    })) as typeof fetch;
+    const port = createPort(fetchImpl, { maxResponseBytes: 1024 });
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  });
+
   it("rejects oversized response bodies before parsing", async () => {
     const large = new Response("x".repeat(2048), { status: 200 });
     const fetchImpl = vi.fn(async () => large) as typeof fetch;
