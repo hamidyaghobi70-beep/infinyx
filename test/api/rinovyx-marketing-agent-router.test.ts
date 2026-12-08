@@ -174,7 +174,8 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
-\n  it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
+
+  it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
     const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
