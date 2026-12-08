@@ -196,6 +196,13 @@ exports.up = pgm => {
       ) THEN
         RAISE EXCEPTION 'Invalid receipt finance review transition';
       END IF;
+      IF NEW.review_state IN ('under_review','verified','disputed','reversed')
+         AND NEW.upload_state <> 'clean' THEN
+        RAISE EXCEPTION 'Finance review requires a clean scanned receipt';
+      END IF;
+      IF NEW.upload_state = 'rejected' AND NEW.review_state <> 'rejected' THEN
+        RAISE EXCEPTION 'A rejected scan cannot enter the finance review queue';
+      END IF;
       RETURN NEW;
     END;
     $function$;
