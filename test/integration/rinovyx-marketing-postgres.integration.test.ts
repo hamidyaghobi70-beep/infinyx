@@ -10,6 +10,7 @@ import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-rout
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { assertMerchantGrowthServicesNotSuspended, MerchantServiceSuspendedError } from "../../src/api/rinovyx-merchant-service-guard.js";
 import { runRinovyxSuspensionSweep } from "../../src/core/rinovyx-suspension-worker.js";
+import { getRinovyxSettlementDate } from "../../src/core/rinovyx-daily-settlement-policy.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -23,6 +24,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   let userId: string;
   let foreignUserId: string;
   let productId: string;
+  let attributedOrderId: string;
+  let attributedCampaignId: string;
   let app: express.Express;
 
   beforeAll(async () => {
@@ -123,6 +126,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       });
     expect(created.status).toBe(201);
     const campaignId = created.body.campaign.campaignId as string;
+    attributedCampaignId = campaignId;
     const sourceCode = created.body.campaign.sourceCode as string;
     expect(sourceCode).toMatch(/^[A-Z0-9]{12}$/u);
 
@@ -151,6 +155,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .send({ customerId, items: [{ productId, quantity: 2 }] });
     expect(order.status).toBe(201);
     const orderId = order.body.orderId as string;
+    attributedOrderId = orderId;
 
     const confirmed = await request(app)
       .post(`/store/orders/${orderId}/confirm`)
@@ -461,4 +466,98 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       await adminPool.query("DELETE FROM tenants WHERE id = $1", [paidTenantId]);
     }
   });
+
+  it("automatically closes a due Tehran settlement before suspending the unpaid merchant", async () => {
+    const settlementDate = (() => {
+      const current = getRinovyxSettlementDate(new Date());
+      const [year, month, day] = current.split("-").map(Number);
+      return new Date(Date.UTC(year!, month! - 1, day! - 3)).toISOString().slice(0, 10);
+    })();
+    const assessmentId = randomUUID();
+
+    await adminPool.query(
+      "UPDATE orders SET status = 'fulfilled', fulfilled_at = now(), updated_at = now() " +
+      "WHERE tenant_id = $1 AND order_id = $2::uuid AND status = 'confirmed'",
+      [tenantId, attributedOrderId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_assessments
+         (assessment_id, tenant_id, order_id, campaign_id, currency_code,
+          currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+          commission_minor_units, settlement_date, state)
+       VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'IRR', 0, 250000, 100,
+               1000, $5::date, 'payable')`,
+      [assessmentId, tenantId, attributedOrderId, attributedCampaignId, settlementDate]
+    );
+
+    try {
+      const firstRun = await runRinovyxSuspensionSweep(appPool);
+      expect(firstRun.settlement_jobs_checked_count).toBe(1);
+      expect(firstRun.settlement_statements_closed_count).toBe(1);
+      expect(firstRun.settlement_jobs_failed_count).toBe(0);
+      expect(firstRun.suspended_count).toBe(1);
+      expect(firstRun.failed_count).toBe(0);
+
+      const statement = await adminPool.query<{
+        state: string; amount_due_minor_units: string; closed_at: Date | null;
+      }>(
+        `SELECT state, amount_due_minor_units::text AS amount_due_minor_units, closed_at
+           FROM rinovyx_daily_settlement_statements
+          WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = 'IRR'`,
+        [tenantId, settlementDate]
+      );
+      expect(statement.rows[0]).toMatchObject({
+        state: "closed",
+        amount_due_minor_units: "1000"
+      });
+      expect(statement.rows[0]?.closed_at).toBeTruthy();
+
+      const itemCount = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM rinovyx_daily_settlement_items
+          WHERE tenant_id = $1 AND assessment_id = $2::uuid`,
+        [tenantId, assessmentId]
+      );
+      expect(itemCount.rows[0]?.count).toBe("1");
+
+      const suspension = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM rinovyx_merchant_service_suspensions
+          WHERE tenant_id = $1 AND statement_id = (
+            SELECT statement_id FROM rinovyx_daily_settlement_statements
+             WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = 'IRR'
+          ) AND lifted_at IS NULL`,
+        [tenantId, settlementDate]
+      );
+      expect(suspension.rows[0]?.count).toBe("1");
+
+      const audit = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM security_audit_events
+          WHERE tenant_id = $1 AND resource_type = 'rinovyx.daily_settlement'
+            AND resource_id = $2`,
+        [tenantId, settlementDate]
+      );
+      expect(audit.rows[0]?.count).toBe("1");
+
+      const secondRun = await runRinovyxSuspensionSweep(appPool);
+      expect(secondRun.settlement_jobs_checked_count).toBe(0);
+      expect(secondRun.failed_count).toBe(0);
+    } finally {
+      await adminPool.query(
+        "DELETE FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
+        [tenantId]
+      );
+      await adminPool.query(
+        "DELETE FROM rinovyx_daily_settlement_items WHERE tenant_id = $1 AND assessment_id = $2::uuid",
+        [tenantId, assessmentId]
+      );
+      await adminPool.query(
+        "DELETE FROM rinovyx_daily_settlement_statements WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = 'IRR'",
+        [tenantId, settlementDate]
+      );
+      await adminPool.query(
+        "DELETE FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND assessment_id = $2::uuid",
+        [tenantId, assessmentId]
+      );
+    }
+  });
+
 });
