@@ -175,7 +175,7 @@ The implementation must make concurrent request admission deterministic across d
 These are implementation requirements, not a claim that the current adapter already satisfies them. They must be demonstrated by concurrent PostgreSQL integration tests before external AI can be enabled.
 
 
-## 11. PostgreSQL implementation review constraints (cross-checked against current RINOVYX migrations)
+## 12. PostgreSQL implementation review constraints (cross-checked against current RINOVYX migrations)
 
 The existing finance and settlement migrations provide useful patterns, but the AI ledger must not reuse the finance executor role or inherit finance permissions.
 
@@ -192,3 +192,27 @@ The existing finance and settlement migrations provide useful patterns, but the 
 ### Review disposition
 
 Architecture direction is acceptable for continued draft design only. It is not implementation approval. The critical design boundary is that the AI accounting subsystem has its own least-privilege role and functions, with no inherited finance-worker or finance-verifier authority. Implementation should begin only after the data model, transaction contracts, and test matrix are converted into a separately reviewed migration/runtime plan.
+
+
+## 13. Normative reservation state-transition matrix
+
+Only the following transitions are permitted. Enforce them in database functions or conditional state updates; reject every unlisted transition.
+
+| Current state | Permitted next state | Required condition |
+|---|---|---|
+| RESERVED | DISPATCH_AUTHORIZED | Atomic kill-switch/provider-enabled/epoch check succeeds; budget reservation is committed |
+| RESERVED | RELEASED | Provider dispatch has not been authorized and no handoff was attempted |
+| DISPATCH_AUTHORIZED | DISPATCHED | The single authorized worker records that it attempted the network handoff |
+| DISPATCH_AUTHORIZED | UNKNOWN_OUTCOME | Worker crash, timeout, lost connection, or any uncertainty about whether handoff occurred |
+| DISPATCH_AUTHORIZED | RELEASED | Only independent evidence proves no handoff occurred and no billable provider request can exist |
+| DISPATCHED | SETTLED | Provider identity, model, pinned pricing, currency, and usage are validated; settlement commits atomically |
+| DISPATCHED | UNKNOWN_OUTCOME | Response/usage is missing, malformed, contradictory, or otherwise ambiguous |
+| UNKNOWN_OUTCOME | SETTLED | Authoritative provider-side evidence establishes billable usage and validates the pinned pricing |
+| UNKNOWN_OUTCOME | RELEASED | Independent authoritative evidence establishes that no billable request occurred; elapsed time alone is insufficient |
+| UNKNOWN_OUTCOME | RECONCILIATION_REQUIRED | Automated evidence sources cannot resolve the outcome and an authorized manual review is required |
+| RECONCILIATION_REQUIRED | SETTLED | Independently reviewed evidence validates billable usage and settlement |
+| RECONCILIATION_REQUIRED | RELEASED | Independently reviewed evidence proves no billable request occurred |
+
+SETTLED and RELEASED are terminal states. Corrections after settlement must be compensating ledger events and must not reopen or rewrite the reservation. A reconciliation decision must record evidence class, evidence reference, actor identity, timestamp, and decision reason without storing prompts, customer messages, credentials, or raw provider responses.
+
+A state transition and its corresponding append-only event, aggregate adjustment, and usage record (when applicable) must commit in one database transaction. If any component fails, the entire transaction rolls back. No application caller may directly mutate the state column or append events outside the approved transition functions.
