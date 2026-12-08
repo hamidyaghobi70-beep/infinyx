@@ -15,6 +15,16 @@ describe("HTTP foundation", () => {
   });
 
 
+  it("serves the isolated platform finance console outside the seller dashboard", async () => {
+    const response = await request(app).get("/platform/finance");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.text).toContain("امور مالی مستقل پلتفرم");
+    expect(response.text).toContain("PLATFORM FINANCE");
+    expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
   it("mounts optional security middleware before the JSON body parser", async () => {
     const securedApp = createApiApp({
       securityBff: (request, response, next) => {
