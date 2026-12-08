@@ -185,7 +185,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(true);
     expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(true);
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
-    expect(statements.at(-1)).toBe("COMMIT");
+    expect(statements.at(-1)).toBe("ROLLBACK");
   });
 
   it("denies a viewer permission to generate plans and does not read product data", async () => {
