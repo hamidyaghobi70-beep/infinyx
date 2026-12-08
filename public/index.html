@@ -383,7 +383,7 @@
         const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
         const stateLabel=item.has_pending_payment_submission===true?"در انتظار بررسی مسئول مالی":(labels[item.state]||item.state||"نامشخص");
         const actions=[];
-        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^\\d+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&selectedWorkspaceRole==="owner"){
+        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^[0-9]+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&selectedWorkspaceRole==="owner"){
           actions.push({label:"ثبت درخواست بررسی واریز",run:()=>{
             activeCommissionSubmission={statementId:String(item.statement_id),amountMinorUnits:payableMinor,currencyCode:String(item.currency_code||""),idempotencyKey:crypto.randomUUID()};
             $("commission-payment-summary").textContent="مبلغ دقیق قابل پرداخت: "+payable+" "+String(item.currency_code||"")+" · دوره "+String(item.settlement_date||"—")+". پس از انتقال بانکی، شناسه پیگیری را در صورت وجود وارد کنید.";
