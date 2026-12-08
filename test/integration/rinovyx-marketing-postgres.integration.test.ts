@@ -461,6 +461,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         [[dueStatementId, disputedStatementId, paidStatementId, extensionStatementId]]
       );
       await adminPool.query("DELETE FROM tenants WHERE id = $1", [paidTenantId]);
+      await adminPool.query("DELETE FROM user_account_security WHERE user_id = $1", [verifierUserId]);
       await adminPool.query("DELETE FROM users WHERE id = $1", [verifierUserId]);
     }
   });
