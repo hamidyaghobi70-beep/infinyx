@@ -435,6 +435,17 @@
       button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
     }
   });
+  const resetMarketingPlan=()=>{
+    currentMarketingPlan=null;
+    $("marketing-save-draft").hidden=true;
+    $("marketing-save-draft").disabled=true;
+    $("marketing-plan-output").textContent="";
+    showEmpty($("marketing-plan-output"),"برنامه‌ای برای محصول انتخاب‌شده نداریم","برای ساخت برنامه جدید، دکمه تولید برنامه بازاریابی را بزنید.");
+    setFormStatus("marketing-status","");
+    setFormStatus("marketing-save-status","");
+  };
+  $("marketing-product-select").addEventListener("change",resetMarketingPlan);
+  $("marketing-agent-form").elements.channel.addEventListener("change",resetMarketingPlan);
   $("marketing-save-draft").addEventListener("click",async()=>{
     if(!currentMarketingPlan||!selectedTenantId)return;
     const button=$("marketing-save-draft");button.disabled=true;
@@ -531,6 +542,10 @@
     row.append(cell); $("recent-orders").append(row);
     ["product-status","customer-status","followup-status","order-status"].forEach(id => setFormStatus(id, ""));
     renderMvpData();
+    currentMarketingPlan=null;
+    $("marketing-save-draft").hidden=true;$("marketing-save-draft").disabled=true;
+    $("marketing-plan-output").textContent="";
+    showEmpty($("marketing-plan-output"),"هنوز برنامه‌ای تولید نشده است","یک محصول انتخاب و برنامه بازاریابی را تولید کنید.");
     $("marketing-performance-list").textContent="";
     showEmpty($("marketing-performance-list"),"گزارش هنوز بارگذاری نشده است","پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.");
     setFormStatus("marketing-performance-status","");
