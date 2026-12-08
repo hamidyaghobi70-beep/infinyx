@@ -1,18 +1,18 @@
 import type { TenantTransaction } from "../persistence/tenant-transaction.js";
 
-/** Raised when a tenant attempts to start a growth service during an active suspension. */
+/** Raised when a tenant attempts a new commercial operation during an active suspension. */
 export class MerchantServiceSuspendedError extends Error {
   constructor() {
-    super("RINOVYX merchant growth services are suspended.");
+    super("RINOVYX merchant commercial operations are suspended.");
     this.name = "MerchantServiceSuspendedError";
   }
 }
 
 /**
- * Serialize growth-service activation/planning against suspension start and
- * reactivation. Call inside the same tenant transaction as the protected write.
+ * Serialize new commercial operations against suspension start and reactivation.
+ * Call inside the same tenant transaction as the protected write.
  */
-export async function assertMerchantGrowthServicesNotSuspended(
+export async function assertMerchantCommercialOperationsNotSuspended(
   tx: TenantTransaction,
   tenantId: string
 ): Promise<void> {
@@ -29,3 +29,6 @@ export async function assertMerchantGrowthServicesNotSuspended(
   );
   if (active[0]) throw new MerchantServiceSuspendedError();
 }
+
+/** Backward-compatible name for existing growth-service call sites. */
+export const assertMerchantGrowthServicesNotSuspended = assertMerchantCommercialOperationsNotSuspended;
