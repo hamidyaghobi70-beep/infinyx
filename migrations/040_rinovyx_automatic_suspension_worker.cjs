@@ -137,6 +137,7 @@ exports.up = (pgm) => {
           END IF;
 
           minimum_until_instant := cutoff_instant + interval '24 hours';
+          new_suspension_id := NULL;
           INSERT INTO public.rinovyx_merchant_service_suspensions
             (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
           VALUES
