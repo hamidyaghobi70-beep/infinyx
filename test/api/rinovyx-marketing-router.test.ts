@@ -57,7 +57,8 @@ async function appWithPool(pool: unknown) {
   app.use(createRinovyxMarketingRouter(pool as never));
   return app;
 }
-\nasync function authenticatedApp() {
+
+async function authenticatedApp() {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -136,7 +137,8 @@ describe("RINOVYX marketing campaign API boundary", () => {
     expect(calls.some(call => call.sql.includes("UPDATE marketing_campaigns"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
-\n  it("defines marketing permissions for operational roles and denies viewers", () => {
+
+  it("defines marketing permissions for operational roles and denies viewers", () => {
     expect(evaluateTenantPermission("owner", "marketing.manage")).toBe(true);
     expect(evaluateTenantPermission("admin", "marketing.manage")).toBe(true);
     expect(evaluateTenantPermission("manager", "marketing.manage")).toBe(true);
