@@ -48,17 +48,30 @@ Receipt submission registers the buyer's payment claim and evidence with RINOVYX
 - Cancelled, rejected, reversed, or unverified payments must not generate a commission assessment.
 - Refunds, chargebacks, reversals and disputes must follow the existing financial adjustment/dispute ledger; never rewrite historical receipt or assessment records.
 
-## 6. Buyer-facing communication
+## 6. Mandatory pre-purchase disclosure to the buyer
 
-Before or at checkout, explain that:
-- payment is made to the seller's designated account using the order's exact payment instructions;
-- the buyer must return to RINOVYX and submit the receipt for the relevant order;
-- the purchase payment claim is registered after successful receipt submission;
-- payment remains pending verification until RINOVYX confirms the evidence;
-- the buyer can view status and any rejection reason in the order page.
+The buyer must be shown the purchase instructions BEFORE the buyer's final order confirmation and before any off-platform bank transfer is initiated. This information must be visible in the order/checkout flow itself; a link to a general help page alone is not sufficient.
+
+Display the following plain-language notice prominently:
+
+> **مهم — قبل از ثبت خرید**  
+> پرداخت این سفارش به حساب اعلام‌شده فروشگاه انجام می‌شود. پس از پرداخت، بازگشت به RINOVYX و بارگذاری رسید پرداخت برای همین سفارش الزامی است. تا زمانی که رسید توسط واحد مالی مستقل RINOVYX بررسی و تأیید نشود، پرداخت تأییدشده و خرید نهایی محسوب نمی‌شود. تصویر رسید به‌تنهایی تضمین‌کننده تأیید پرداخت نیست. وضعیت سفارش و نتیجه بررسی در همین سامانه به شما اعلام می‌شود.
+
+The buyer must actively acknowledge this notice (unchecked by default) before final order submission. Record the notice/policy version, buyer identity or order capability, order ID, acknowledgement timestamp, and locale/version of the exact text shown. Do not treat page view, preselected checkbox, or a generic terms acceptance as acknowledgement.
+
+Also explain, before or at checkout, that:
+- payment is made to the seller's designated account using the exact payment instructions attached to the order;
+- the buyer must return to RINOVYX and submit the receipt for that specific order;
+- successful receipt upload records the payment claim and evidence, not a confirmed bank settlement;
+- payment remains pending independent finance verification until RINOVYX confirms it;
+- the buyer can view status and any rejection reason in the order page;
+- the buyer must not send cash or transfer to an account not specified in the order.
+
+The notice must be accessible, responsive, readable on mobile, available in the buyer's language, and repeated in the order confirmation/payment instructions. The buyer must be able to reopen it later from the order page.
 
 ## 7. Required implementation work
 
+- Mandatory pre-purchase disclosure component and explicit acknowledgement capture before final order submission.
 - Buyer-facing receipt upload endpoint and order page flow.
 - Private receipt storage adapter; no public file URLs.
 - Receipt metadata and append-only review history schema.
