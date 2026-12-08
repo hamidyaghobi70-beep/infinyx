@@ -11,7 +11,7 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const IRAN_IBAN = /^IR[0-9]{24}$/u;
 
-function validIranianIban(value: string): boolean {
+export function isValidIranianIban(value: string): boolean {
   if (!IRAN_IBAN.test(value)) return false;
   const rearranged = value.slice(4) + "1827" + value.slice(2, 4);
   let remainder = 0;
@@ -101,7 +101,7 @@ export function createRinovyxPaymentInstructionRouter(pool: Pool): Router {
     const bankName = body.bankName === undefined || body.bankName === null
       ? null : typeof body.bankName === "string" ? body.bankName.trim() : undefined;
     if (beneficiaryName.length < 2 || beneficiaryName.length > 160 || CONTROL.test(beneficiaryName) ||
-        !validIranianIban(iban) || bankName === undefined ||
+        !isValidIranianIban(iban) || bankName === undefined ||
         (bankName !== null && (bankName.length < 2 || bankName.length > 120 || CONTROL.test(bankName)))) {
       response.status(400).json({ error: "invalid_payment_instruction" }); return;
     }
