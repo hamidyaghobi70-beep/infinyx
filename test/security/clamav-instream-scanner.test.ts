@@ -1,0 +1,86 @@
+import net, { type Server, type Socket } from "node:net";
+import { afterEach, describe, expect, it } from "vitest";
+import { ClamAvInstreamScanner } from "../../src/security/clamav-instream-scanner.js";
+
+const servers: Server[] = [];
+
+async function listen(response: string): Promise<{ host: string; port: number }> {
+  const server = net.createServer((socket: Socket) => {
+    const chunks: Buffer[] = [];
+    socket.on("data", chunk => {
+      chunks.push(Buffer.from(chunk));
+      const bytes = Buffer.concat(chunks);
+      if (bytes.includes(Buffer.alloc(4))) {
+        socket.end(Buffer.from(response, "ascii"));
+      }
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Test server did not bind.");
+  return { host: "127.0.0.1", port: address.port };
+}
+
+async function* bytes(value: string): AsyncGenerator<Uint8Array> {
+  yield Buffer.from(value, "utf8");
+}
+
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map(server =>
+    new Promise<void>(resolve => server.close(() => resolve()))
+  ));
+});
+
+describe("ClamAvInstreamScanner", () => {
+  it("returns clean only for an explicit ClamAV OK response", async () => {
+    const address = await listen("stream: OK\\0");
+    const scanner = new ClamAvInstreamScanner({ ...address, scanTimeoutMs: 1000 });
+    await expect(scanner.scan(bytes("receipt"))).resolves.toEqual({
+      status: "clean",
+      engine: "clamav"
+    });
+  });
+
+  it("returns infected with the scanner signature for a FOUND response", async () => {
+    const address = await listen("stream: Eicar-Test-Signature FOUND\\0");
+    const scanner = new ClamAvInstreamScanner({ ...address, scanTimeoutMs: 1000 });
+    await expect(scanner.scan(bytes("test"))).resolves.toEqual({
+      status: "infected",
+      engine: "clamav",
+      signature: "Eicar-Test-Signature"
+    });
+  });
+
+  it("fails closed for an invalid scanner response", async () => {
+    const address = await listen("unexpected response\\0");
+    const scanner = new ClamAvInstreamScanner({ ...address, scanTimeoutMs: 1000 });
+    const result = await scanner.scan(bytes("receipt"));
+    expect(result.status).toBe("unavailable");
+  });
+
+  it("rejects a stream that exceeds the configured byte ceiling", async () => {
+    const address = await listen("stream: OK\\0");
+    const scanner = new ClamAvInstreamScanner({
+      ...address,
+      maxBytes: 3,
+      scanTimeoutMs: 1000
+    });
+    const result = await scanner.scan(bytes("four"));
+    expect(result).toEqual({ status: "too_large", engine: "clamav", maxBytes: 3 });
+  });
+
+  it("fails closed when clamd is unavailable", async () => {
+    const scanner = new ClamAvInstreamScanner({
+      host: "127.0.0.1",
+      port: 1,
+      connectTimeoutMs: 200,
+      scanTimeoutMs: 200
+    });
+    const result = await scanner.scan(bytes("receipt"));
+    expect(result.status).toBe("unavailable");
+  });
+});
