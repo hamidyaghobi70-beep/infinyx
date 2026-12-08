@@ -361,9 +361,9 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
           adjustment_minor_units, amount_due_minor_units,
           disputed_amount_minor_units, state, closed_at)
        VALUES
-         ($1::uuid, $2, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'closed', now()),
-         ($3::uuid, $4, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'disputed', now()),
-         ($6::uuid, $7, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'closed', now())`,
+         ($1::uuid, $2, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'closed', now() - interval '72 hours'),
+         ($3::uuid, $4, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'disputed', now() - interval '72 hours'),
+         ($6::uuid, $7, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'closed', now() - interval '72 hours')`,
       [dueStatementId, tenantId, disputedStatementId, foreignTenantId,
         settlementDate, paidStatementId, paidTenantId]
     );
@@ -423,7 +423,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
             currency_minor_unit_exponent, gross_commission_minor_units,
             adjustment_minor_units, amount_due_minor_units,
             disputed_amount_minor_units, state, closed_at)
-         VALUES ($1::uuid, $2, $3::date, 'IRR', 0, 500, 0, 500, 0, 'closed', now())`,
+         VALUES ($1::uuid, $2, $3::date, 'IRR', 0, 500, 0, 500, 0, 'closed', now() - interval '48 hours')`,
         [extensionStatementId, tenantId, laterSettlementDate]
       );
 
@@ -512,8 +512,22 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       expect(firstRun.settlement_jobs_checked_count).toBe(1);
       expect(firstRun.settlement_statements_closed_count).toBe(1);
       expect(firstRun.settlement_jobs_failed_count).toBe(0);
-      expect(firstRun.suspended_count).toBe(1);
+      expect(firstRun.suspended_count).toBe(0);
       expect(firstRun.failed_count).toBe(0);
+
+      const beforeGraceExpires = await appPool.query<{ result: { kind: string } }>(
+        "SELECT public.process_rinovyx_due_suspension($1) AS result", [tenantId]
+      );
+      expect(beforeGraceExpires.rows[0]?.result.kind).toBe("skipped");
+      await adminPool.query(
+        `UPDATE rinovyx_daily_settlement_statements
+            SET closed_at = now() - interval '48 hours'
+          WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = 'IRR'`,
+        [tenantId, settlementDate]
+      );
+      const afterGraceExpires = await runRinovyxSuspensionSweep(appPool);
+      expect(afterGraceExpires.suspended_count).toBe(1);
+      expect(afterGraceExpires.failed_count).toBe(0);
 
       const statement = await adminPool.query<{
         state: string; amount_due_minor_units: string; closed_at: Date | null;
