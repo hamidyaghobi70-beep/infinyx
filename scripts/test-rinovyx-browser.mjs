@@ -101,21 +101,20 @@ async function newPage(workspaceResponse) {
       }
     }) });
   });
-  await page.route("**/api/commission/statements/**", async route => {
+  await page.route("**/api/commission/statements**", async route => {
     const request = route.request();
-    if (request.method() !== "POST" || request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
-      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && path.endsWith("/payment-submissions") &&
+        request.headers()["x-infinyx-csrf"] === "browser-test-csrf") {
+      apiState.commissionSubmissions.push({ body: request.postDataJSON(), path });
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
+        submission: { payment_submission_id: "payment-submission-test-1", state: "submitted" },
+        verificationRequired: true, idempotent: false
+      }) });
       return;
     }
-    apiState.commissionSubmissions.push({ body: request.postDataJSON(), path: new URL(request.url()).pathname });
-    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
-      submission: { payment_submission_id: "payment-submission-test-1", state: "submitted" },
-      verificationRequired: true, idempotent: false
-    }) });
-  });
-  await page.route("**/api/commission/statements**", async route => {
-    if (route.request().method() !== "GET") {
-      await route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "method_not_allowed" }) });
+    if (request.method() !== "GET") {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
       return;
     }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
