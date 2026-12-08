@@ -52,7 +52,7 @@ async function newPage(workspaceResponse) {
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
-  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], salesSuggestionHeaders: [], salesSuggestions: [], onboardingRequests: [] };
+  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [] };
   await page.route("**/auth/session", async route => {
     await route.fulfill({ status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
@@ -101,6 +101,18 @@ async function newPage(workspaceResponse) {
       }
     }) });
   });
+  await page.route("**/api/commission/statements/**", async route => {
+    const request = route.request();
+    if (request.method() !== "POST" || request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+      return;
+    }
+    apiState.commissionSubmissions.push({ body: request.postDataJSON(), path: new URL(request.url()).pathname });
+    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
+      submission: { payment_submission_id: "payment-submission-test-1", state: "submitted" },
+      verificationRequired: true, idempotent: false
+    }) });
+  });
   await page.route("**/api/commission/statements**", async route => {
     if (route.request().method() !== "GET") {
       await route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "method_not_allowed" }) });
@@ -111,7 +123,7 @@ async function newPage(workspaceResponse) {
         statement_id: "statement-test-1", settlement_date: "2026-12-07", currency_code: "IRR",
         currency_minor_unit_exponent: 0, gross_commission_minor_units: "125000",
         amount_due_minor_units: "125000", payable_amount_minor_units: "125000",
-        state: "closed"
+        has_pending_payment_submission: false, state: "closed"
       }]
     }) });
   });
@@ -234,6 +246,18 @@ try {
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
     await page.locator("#commission-statement-list").getByText("در انتظار تسویه").waitFor();
     assert.match(await page.locator("#commission-statement-list").textContent(), /125000 IRR/u);
+    await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).click();
+    await page.locator("#commission-payment-form-container").getByText(/مبلغ دقیق قابل پرداخت/u).waitFor();
+    await page.locator("#commission-payment-form [name=paymentReference]").fill("BANK-REF-TEST");
+    await page.locator("#commission-payment-form [name=evidenceNote]").fill("واریز از حساب فروشگاه");
+    await page.locator("#commission-payment-form button[type=submit]").click();
+    await page.getByText("درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.").waitFor();
+    assert.equal(test.apiState.commissionSubmissions.length, 1);
+    assert.equal(test.apiState.commissionSubmissions[0].body.amountMinorUnits, "125000");
+    assert.equal(test.apiState.commissionSubmissions[0].body.currencyCode, "IRR");
+    assert.equal(test.apiState.commissionSubmissions[0].body.paymentReference, "BANK-REF-TEST");
+    assert.equal(test.apiState.commissionSubmissions[0].body.evidenceNote, "واریز از حساب فروشگاه");
+    assert.ok(test.apiState.commissionSubmissions[0].body.idempotencyKey);
 
     // Dashboard loading and the permission-derived button state are asynchronous.
     await page.waitForFunction(() => {
@@ -392,6 +416,7 @@ try {
     assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
     assert.equal(await test.page.locator("#followup-form button[type=submit]").isDisabled(), true);
     assert.equal(await test.page.locator("#order-submit").isDisabled(), true);
+    assert.equal(await test.page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).count(), 0);
     await test.context.close();
   }
 
