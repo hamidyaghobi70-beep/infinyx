@@ -20,9 +20,9 @@ This authorization does not approve migration execution, worker activation, prod
 - The database function scans persisted statements, skips tenants with an active suspension, skips tenants with an open statement, and fails closed when a whole-statement dispute requires review.
 - Only closed/overdue statements with a positive undisputed balance remaining after independently verified payments are eligible. A submitted payment claim is not treated as verified payment.
 - The cutoff is derived from the next calendar midnight in `Asia/Tehran`; the minimum suspension end is exactly 24 elapsed hours after that cutoff.
-- A tenant-scoped PostgreSQL advisory transaction lock is shared with commercial-operation guards and manual suspension/reactivation. The settlement advisory lock is also acquired before the final payment-balance recheck to serialize against finance verification.
+- Each tenant is processed in its own database transaction, so advisory and row locks are released immediately after that tenant's audit/suspension commit. The tenant-scoped service lock is shared with commercial-operation guards and manual suspension/reactivation. The settlement-close command also takes that service lock; the settlement advisory lock is acquired before the final payment-balance recheck to serialize against finance verification.
 - Suspension creation and its append-only security audit event are committed atomically. A partial failure for one tenant is isolated; the worker reports a failure count and exits non-zero so the scheduler can alert and retry on its next run.
-- Repeated runs are idempotent. An already-active suspension is not duplicated.
+- Repeated runs are idempotent. An already-active suspension is not duplicated. If a later unpaid statement is closed while a merchant remains suspended, the worker extends the cutoff/minimum period to the later statement and writes a separate audit event; it never shortens the suspension.
 - Reactivation remains a separate owner-authorized operation requiring both the minimum suspension time to elapse and all undisputed overdue balances to be independently verified as paid.
 
 ## 3. Worker execution
@@ -58,7 +58,7 @@ The worker does not send reminders, contact merchants, initiate bank transfers, 
 - Open statements and whole-statement disputes fail closed; the worker does not infer non-payment.
 - Only independently verified payments reduce the outstanding amount.
 - The worker does not bypass the application role with a privileged database credential. Cross-tenant work is contained in one narrowly scoped `SECURITY DEFINER` database function owned by the existing non-login finance executor role; the application role receives execute permission only.
-- The function returns aggregate counters only and does not expose tenant identifiers.
+- Candidate tenant identifiers are consumed internally by the worker and are never logged or returned to API callers. Worker logs contain aggregate counters only, including newly started, extended, skipped and failed tenant counts.
 - The database migration is forward-only.
 
 ## 6. Required before pilot
