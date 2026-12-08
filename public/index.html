@@ -210,7 +210,16 @@
           <div class="panel-sub">صورتحساب‌ها بر اساس ارز جداگانه نمایش داده می‌شوند. ثبت سفارش یا مبلغ پورسانت به معنی دریافت وجه نیست.</div>
           <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="commission-statement-status" role="status"></p>
-          <p class="mvp-hint">تأیید واریز فقط توسط مسئول مالی مستقل RINOVYX انجام می‌شود؛ این بخش هیچ پرداخت یا تأیید مالی انجام نمی‌دهد.</p>
+          <div id="commission-payment-form-container" hidden>
+            <h3>ثبت درخواست بررسی واریز</h3>
+            <p class="panel-sub" id="commission-payment-summary"></p>
+            <form class="mvp-form" id="commission-payment-form">
+              <label class="wide">شناسه پیگیری بانکی (اختیاری)<input name="paymentReference" maxlength="160" autocomplete="off"></label>
+              <label class="wide">توضیح یا اطلاعات تکمیلی (اختیاری)<textarea name="evidenceNote" maxlength="1000"></textarea></label>
+              <div class="wide"><button class="action-button" id="commission-payment-submit" type="submit">ثبت درخواست بررسی واریز</button><button class="retry-button" id="commission-payment-cancel" type="button">انصراف</button><p class="form-status" id="commission-payment-status" role="status"></p></div>
+            </form>
+          </div>
+          <p class="mvp-hint">این فرم فقط درخواست بررسی واریز را ثبت می‌کند. انتقال بانکی باید خارج از RINOVYX انجام شده باشد؛ تأیید نهایی فقط با مسئول مالی مستقل RINOVYX است.</p>
         </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
@@ -287,6 +296,7 @@
   let followUps = [];
   let orders = [];
   let currentMarketingPlan = null;
+  let activeCommissionSubmission = null;
 
   async function api(path, method = "GET", body) {
     const headers = { "Accept": "application/json" };
@@ -368,13 +378,24 @@
       statements.forEach(item=>{
         const exponent=Number(item.currency_minor_unit_exponent)||0;
         const payable=formatCommissionMinorUnits(item.payable_amount_minor_units,exponent);
+        const payableMinor=String(item.payable_amount_minor_units??"0");
         const gross=formatCommissionMinorUnits(item.gross_commission_minor_units,exponent);
         const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
-        const stateLabel=labels[item.state]||item.state||"نامشخص";
+        const stateLabel=item.has_pending_payment_submission===true?"در انتظار بررسی مسئول مالی":(labels[item.state]||item.state||"نامشخص");
+        const actions=[];
+        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^\\d+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&selectedWorkspaceRole==="owner"){
+          actions.push({label:"ثبت درخواست بررسی واریز",run:()=>{
+            activeCommissionSubmission={statementId:String(item.statement_id),amountMinorUnits:payableMinor,currencyCode:String(item.currency_code||""),idempotencyKey:crypto.randomUUID()};
+            $("commission-payment-summary").textContent="مبلغ دقیق قابل پرداخت: "+payable+" "+String(item.currency_code||"")+" · دوره "+String(item.settlement_date||"—")+". پس از انتقال بانکی، شناسه پیگیری را در صورت وجود وارد کنید.";
+            $("commission-payment-form-container").hidden=false;
+            $("commission-payment-form").reset();
+            setFormStatus("commission-payment-status","");
+          }});
+        }
         makeRow(list,stateLabel,
           "دوره "+String(item.settlement_date||"—")+" · پورسانت "+gross+" "+String(item.currency_code||"")+
           " · مانده قابل پرداخت "+payable+" "+String(item.currency_code||"")+
-          " · مبلغ صورتحساب "+due+" "+String(item.currency_code||""));
+          " · مبلغ صورتحساب "+due+" "+String(item.currency_code||""),actions);
       });
       setFormStatus("commission-statement-status","اطلاعات صورتحساب از سرویس احراز هویت‌شده دریافت شد. تأیید واریز مستقل است.","success");
     } catch(error) {
@@ -384,6 +405,42 @@
       setFormStatus("commission-statement-status","بارگذاری صورتحساب انجام نشد؛ پس از تکمیل زیرساخت پایگاه داده دوباره بررسی می‌شود.","error");
     }
   }
+  $("commission-payment-cancel").addEventListener("click",()=>{
+    activeCommissionSubmission=null;
+    $("commission-payment-form-container").hidden=true;
+    $("commission-payment-form").reset();
+    setFormStatus("commission-payment-status","");
+  });
+  $("commission-payment-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!activeCommissionSubmission||selectedWorkspaceRole!=="owner")return;
+    const button=$("commission-payment-submit");
+    const data=new FormData($("commission-payment-form"));
+    button.disabled=true;
+    setFormStatus("commission-payment-status","در حال ثبت درخواست برای بررسی مستقل…");
+    try{
+      const submission=activeCommissionSubmission;
+      const result=await api("/commission/statements/"+encodeURIComponent(submission.statementId)+"/payment-submissions?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+        amountMinorUnits:submission.amountMinorUnits,
+        currencyCode:submission.currencyCode,
+        paymentReference:String(data.get("paymentReference")||"").trim()||undefined,
+        evidenceNote:String(data.get("evidenceNote")||"").trim()||undefined,
+        idempotencyKey:submission.idempotencyKey
+      });
+      if(!result.submission||result.submission.state!=="submitted"||result.verificationRequired!==true)throw new Error("invalid_submission_response");
+      activeCommissionSubmission=null;
+      $("commission-payment-form-container").hidden=true;
+      $("commission-payment-form").reset();
+      setFormStatus("commission-statement-status","درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.","success");
+      await loadCommissionStatements(selectedTenantId,requestGeneration);
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const message=reason==="payment_submission_already_pending"?"برای این صورتحساب درخواست بررسیِ در انتظار وجود دارد."
+        :reason==="statement_amount_or_currency_mismatch"?"مانده صورتحساب تغییر کرده است؛ فهرست را دوباره بارگذاری کنید."
+        :"ثبت درخواست انجام نشد؛ اطلاعات و دسترسی را بررسی کنید.";
+      setFormStatus("commission-payment-status",message,"error");
+    }finally{button.disabled=false;}
+  });
   function renderMvpData() {
     const canManageBusiness=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
