@@ -114,5 +114,80 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     }).catch(error => fail(response, error));
   });
 
+
+  router.get("/marketing/agent/performance", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async tx => tx.query<{
+        campaign_id: string;
+        name: string;
+        channel: string;
+        status: string;
+        source_code: string;
+        lead_count: string;
+        customer_count: string;
+        order_count: string;
+        recorded_order_value: string;
+        currency_code: string | null;
+      }>(
+        `WITH customer_stats AS (
+           SELECT campaign_id,
+                  count(*) FILTER (WHERE record_type = 'lead')::text AS lead_count,
+                  count(*) FILTER (WHERE record_type = 'customer')::text AS customer_count
+             FROM customers
+            WHERE tenant_id = $1 AND campaign_id IS NOT NULL AND archived_at IS NULL
+            GROUP BY campaign_id
+         ), order_stats AS (
+           SELECT campaign_id,
+                  count(*) FILTER (WHERE status IN ('confirmed', 'fulfilled'))::text AS order_count,
+                  COALESCE(sum(total_minor_units) FILTER (WHERE status IN ('confirmed', 'fulfilled')), 0)::text AS recorded_order_value,
+                  max(currency_code) FILTER (WHERE status IN ('confirmed', 'fulfilled')) AS currency_code
+             FROM orders
+            WHERE tenant_id = $1 AND campaign_id IS NOT NULL
+            GROUP BY campaign_id
+         )
+         SELECT c.campaign_id::text AS campaign_id, c.name, c.channel, c.status, c.source_code,
+                COALESCE(cs.lead_count, '0') AS lead_count,
+                COALESCE(cs.customer_count, '0') AS customer_count,
+                COALESCE(os.order_count, '0') AS order_count,
+                COALESCE(os.recorded_order_value, '0') AS recorded_order_value,
+                os.currency_code
+           FROM marketing_campaigns c
+           LEFT JOIN customer_stats cs ON cs.campaign_id = c.campaign_id
+           LEFT JOIN order_stats os ON os.campaign_id = c.campaign_id
+          WHERE c.tenant_id = $1
+          ORDER BY c.created_at DESC, c.campaign_id DESC
+          LIMIT 100`,
+        [tenantId]
+      )
+    }).then(rows => response.status(200).json({
+      campaigns: rows.map(row => ({
+        campaignId: row.campaign_id,
+        name: row.name,
+        channel: row.channel,
+        status: row.status,
+        sourceCode: row.source_code,
+        leads: Number(row.lead_count),
+        customers: Number(row.customer_count),
+        attributedOrders: Number(row.order_count),
+        recordedOrderValueMinorUnits: row.recorded_order_value,
+        currencyCode: row.currency_code
+      })),
+      limitations: [
+        "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
+        "Ad spend and platform-level attribution are not included in this tenant report."
+      ]
+    })).catch(error => fail(response, error));
+  });
+
   return router;
 }
