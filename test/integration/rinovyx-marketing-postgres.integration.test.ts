@@ -329,4 +329,96 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       await adminPool.query("DELETE FROM rinovyx_daily_settlement_statements WHERE tenant_id = $1 AND statement_id = $2::uuid", [tenantId, statementId]);
     }
   });
+
+  it("automatically suspends overdue unpaid tenants, skips disputes and verified payments, and is idempotent", async () => {
+    const paidTenantId = `paid-${randomUUID()}`;
+    const dueStatementId = randomUUID();
+    const disputedStatementId = randomUUID();
+    const paidStatementId = randomUUID();
+    const paymentSubmissionId = randomUUID();
+    const verifierUserId = randomUUID();
+    const settlementDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date(Date.now() - 72 * 60 * 60 * 1000));
+
+    await adminPool.query(
+      `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'RINOVYX Paid Worker Test Store', 'IRR', 0)`,
+      [paidTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO users (id) VALUES ($1)`,
+      [verifierUserId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          adjustment_minor_units, amount_due_minor_units,
+          disputed_amount_minor_units, state, closed_at)
+       VALUES
+         ($1::uuid, $2, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'closed', now()),
+         ($3::uuid, $4, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'disputed', now()),
+         ($6::uuid, $7, $5::date, 'IRR', 0, 1000, 0, 1000, 0, 'closed', now())`,
+      [dueStatementId, tenantId, disputedStatementId, foreignTenantId,
+        settlementDate, paidStatementId, paidTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_settlement_payment_submissions
+         (payment_submission_id, tenant_id, statement_id, amount_minor_units,
+          currency_code, state, submitted_by_user_id, verified_by_user_id, verified_at)
+       VALUES ($1::uuid, $2, $3::uuid, 1000, 'IRR', 'verified', $4::uuid, $5::uuid, now())`,
+      [paymentSubmissionId, paidTenantId, paidStatementId, userId, verifierUserId]
+    );
+
+    try {
+      const firstRun = await appPool.query<{ result: {
+        checked_count: number; suspended_count: number; skipped_count: number; failed_count: number;
+      } }>("SELECT public.process_rinovyx_due_suspensions() AS result");
+      expect(firstRun.rows[0]?.result).toMatchObject({
+        checked_count: 3,
+        suspended_count: 1,
+        skipped_count: 2,
+        failed_count: 0
+      });
+
+      const suspensions = await adminPool.query<{ tenant_id: string; cutoff_at: Date; minimum_until: Date }>(
+        `SELECT tenant_id, cutoff_at, minimum_until
+           FROM rinovyx_merchant_service_suspensions
+          WHERE tenant_id = ANY($1::text[])`,
+        [[tenantId, foreignTenantId, paidTenantId]]
+      );
+      expect(suspensions.rows).toHaveLength(1);
+      expect(suspensions.rows[0]?.tenant_id).toBe(tenantId);
+      expect(suspensions.rows[0]!.minimum_until.getTime() - suspensions.rows[0]!.cutoff_at.getTime())
+        .toBe(24 * 60 * 60 * 1000);
+
+      const audit = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM security_audit_events
+          WHERE tenant_id = $1 AND resource_type = 'rinovyx.merchant_suspension'`,
+        [tenantId]
+      );
+      expect(audit.rows[0]?.count).toBe("1");
+
+      const secondRun = await appPool.query<{ result: { suspended_count: number; failed_count: number } }>(
+        "SELECT public.process_rinovyx_due_suspensions() AS result"
+      );
+      expect(secondRun.rows[0]?.result).toMatchObject({ suspended_count: 0, failed_count: 0 });
+    } finally {
+      await adminPool.query(
+        "DELETE FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
+        [tenantId]
+      );
+      await adminPool.query(
+        "DELETE FROM rinovyx_settlement_payment_submissions WHERE payment_submission_id = $1::uuid",
+        [paymentSubmissionId]
+      );
+      await adminPool.query(
+        "DELETE FROM rinovyx_daily_settlement_statements WHERE statement_id = ANY($1::uuid[])",
+        [[dueStatementId, disputedStatementId, paidStatementId]]
+      );
+      await adminPool.query("DELETE FROM tenants WHERE id = $1", [paidTenantId]);
+      await adminPool.query("DELETE FROM users WHERE id = $1", [verifierUserId]);
+    }
+  });
 });
