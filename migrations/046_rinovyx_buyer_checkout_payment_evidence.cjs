@@ -284,6 +284,7 @@ exports.up = pgm => {
     GRANT SELECT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_platform_finance_executor;
+    GRANT SELECT ON public.tenant_memberships TO infinyx_platform_finance_executor;
     GRANT UPDATE (status, reviewed_by_user_id, reviewed_at, review_reason)
       ON rinovyx_seller_payment_instructions TO infinyx_platform_finance_executor;
 
