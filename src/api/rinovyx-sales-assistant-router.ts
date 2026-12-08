@@ -11,6 +11,7 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { assertMerchantCommercialOperationsNotSuspended, MerchantServiceSuspendedError } from "./rinovyx-merchant-service-guard.js";
 
 interface SalesContextRow {
   readonly store_name: string;
@@ -46,7 +47,8 @@ function formatPrice(minorUnits: string, exponent: number, currencyCode: string 
 }
 
 function fail(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantServiceSuspendedError) response.status(423).json({ error: "merchant_services_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
@@ -95,6 +97,7 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
       permission: "marketing.manage",
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        await assertMerchantCommercialOperationsNotSuspended(tx, tenantId);
         const rows = await tx.query<SalesContextRow>(
           `SELECT t.name AS store_name, p.name AS product_name, p.description AS product_description,
                   p.price_minor_units::text AS price_minor_units, t.currency_code,
