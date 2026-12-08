@@ -157,3 +157,19 @@ The durable reservation and dispatch protocol must distinguish permission to sen
 - Reconciliation must use provider-side usage/status evidence or a separately authorized, independently reviewed manual resolution. Time elapsed, worker restart, or an empty local response field is never sufficient by itself.
 
 These rules intentionally favor bounded financial exposure over automatic recovery. They may leave a reservation in UNKNOWN_OUTCOME until evidence is available; the system must expose and alert on that state rather than silently release it.
+
+## 11. Transaction locking and idempotency race contract
+
+The implementation must make concurrent request admission deterministic across database connections and application instances:
+
+- Resolve the authenticated tenant and validate the operation class before accepting an idempotency key. Never accept tenant_id from an untrusted request body as the accounting identity.
+- Use a single documented lock order for all ledger write paths: platform control row (only when the operation needs a consistent control snapshot), tenant-period aggregate rows in stable sorted key order, then the reservation row, then append-only event insertion. Every transaction touching more than one of these resources must follow the same order to reduce deadlocks.
+- Reservation creation must rely on the database unique constraint for (tenant_id, operation_class, idempotency_key), not a prior application-level SELECT. Concurrent first submissions may race; exactly one insert may win. The losing transaction must read the committed winner in a fresh transaction and compare the canonical request hash before returning the existing state or a stable 409 idempotency_key_reused response.
+- A uniqueness conflict must not continue with a second budget increment or event append. Reservation insert and aggregate increment must be one transaction so rollback leaves neither side effect.
+- The budget aggregate row must be created race-safely and then locked with SELECT ... FOR UPDATE (or an equivalently proven serializable strategy). All competing reservations for the same tenant/currency/period/policy key must serialize through that row. If the aggregate cannot be locked or updated safely, deny admission; never bypass the budget check.
+- For multi-currency policies, maintain separate aggregates per currency and prohibit implicit conversion or cross-currency summation. A policy must specify which currency budget applies to each provider pricing version.
+- The kill-switch epoch update and dispatch authorization must serialize on the same platform-control row. The authorization transaction must lock/read the authoritative row and conditionally transition only a RESERVED reservation whose captured epoch equals the current epoch and whose provider-enabled flag remains true. A kill-switch update must increment the epoch in the same transaction that disables dispatch. This gives a clear ordering: authorization committed first is in-flight; kill switch committed first blocks authorization.
+- Any serialization failure, deadlock victim, lock timeout, uniqueness ambiguity, or database connectivity failure before a confirmed commit returns a safe retryable/pending response and performs no provider call. The caller must reuse the same idempotency key. Never infer commit success from a lost connection.
+- Add database-level checks for non-negative counters, bounded token counts, valid state values, and non-negative reserved/settled monetary amounts. State transitions must be enforced through narrow functions or conditional updates; the API role must not be able to set arbitrary states or edit historical events directly.
+
+These are implementation requirements, not a claim that the current adapter already satisfies them. They must be demonstrated by concurrent PostgreSQL integration tests before external AI can be enabled.
