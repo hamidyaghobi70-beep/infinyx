@@ -27,6 +27,8 @@ interface StoreProfileRow {
 interface ProductRow {
   readonly product_id: string;
   readonly name: string;
+  readonly category_slug: string;
+  readonly category_label_fa: string;
   readonly description: string | null;
   readonly sku: string | null;
   readonly price_minor_units: string;
@@ -135,6 +137,8 @@ function serializeProduct(row: ProductRow) {
   return {
     productId: row.product_id,
     name: row.name,
+    categorySlug: row.category_slug,
+    categoryLabel: row.category_label_fa,
     description: row.description,
     sku: row.sku,
     price: formatMinorUnits(row.price_minor_units, row.currency_minor_unit_exponent),
@@ -351,12 +355,13 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => transaction.query<ProductRow>(
-        `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku,
+        `SELECT p.product_id::text AS product_id, p.name, p.category_slug, c.label_fa AS category_label_fa, p.description, p.sku,
                 p.price_minor_units::text AS price_minor_units, p.archived_at,
                 p.created_at, p.updated_at, t.currency_code,
                 t.currency_minor_unit_exponent
            FROM products p
            JOIN tenants t ON t.id = p.tenant_id
+           JOIN rinovyx_product_categories c ON c.slug = p.category_slug
           WHERE p.tenant_id = $1
             AND ($2::boolean OR p.archived_at IS NULL)
           ORDER BY p.created_at DESC, p.product_id DESC
@@ -387,7 +392,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     const sku = body.sku === undefined ? null : optionalText(body.sku, 64);
     if (typeof body.price !== "string" || !/^(0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/u.test(body.price) ||
         name === undefined || name === null ||
-        description === undefined || sku === undefined) {
+        categorySlug === undefined || categorySlug === null || description === undefined || sku === undefined) {
       response.status(400).json({ error: "invalid_product_fields" });
       return;
     }
@@ -414,7 +419,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (!store.currency_code || store.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
         }
-        const activeProducts = await transaction.query<{ active_count: string }>(
+        const categoryRows = await transaction.query<{ slug: string }>(\n          "SELECT slug FROM rinovyx_product_categories WHERE slug = $1 AND is_active = true",\n          [categorySlug]\n        );\n        if (categoryRows.length !== 1) return { outcome: "invalid_category" as const };\n        const activeProducts = await transaction.query<{ active_count: string }>(
           "SELECT count(*)::text AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
           [tenantId]
         );
@@ -428,7 +433,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           `INSERT INTO products
              (product_id, tenant_id, name, description, sku, price_minor_units)
            VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-          [productId, tenantId, name, description, sku, priceMinor.toString()]
+          [productId, tenantId, name, description, sku, priceMinor.toString(), categorySlug]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -444,7 +449,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).then(result => {
       if (result.outcome === "not_found") response.status(404).json({ error: "tenant_not_found" });
       else if (result.outcome === "currency_required") response.status(409).json({ error: "store_currency_required" });
-      else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });
+      else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });\n      else if (result.outcome === "invalid_category") response.status(400).json({ error: "invalid_product_category" });
       else if (result.outcome === "capacity_reached") response.status(409).json({
         error: "product_capacity_reached", limit: FREE_ACTIVE_PRODUCT_LIMIT, activeCount: result.activeCount
       });
