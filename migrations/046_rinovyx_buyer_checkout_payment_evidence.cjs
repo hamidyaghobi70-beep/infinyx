@@ -144,7 +144,8 @@ exports.up = pgm => {
       tenant_id text NOT NULL,
       checkout_id uuid NOT NULL,
       receipt_id uuid,
-      actor_user_id uuid NOT NULL,
+      actor_user_id uuid,
+      actor_kind varchar(12) NOT NULL DEFAULT 'platform' CHECK (actor_kind IN ('buyer','platform','system')),
       action varchar(20) NOT NULL
         CHECK (action IN ('received','quarantined','scan_clean','scan_rejected','review_started','verified','rejected','disputed','reversed','replacement_submitted')),
       reason_code varchar(64),
@@ -161,13 +162,45 @@ exports.up = pgm => {
     CREATE FUNCTION reject_rinovyx_buyer_finance_history_mutation()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
-      RAISE EXCEPTION 'RINOVYX buyer payment evidence and review history are immutable';
+      RAISE EXCEPTION 'RINOVYX buyer payment review events are append-only';
     END;
     $function$;
 
-    CREATE TRIGGER rinovyx_buyer_receipts_immutable
+    CREATE FUNCTION guard_rinovyx_buyer_receipt_state()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'RINOVYX buyer payment evidence is retained';
+      END IF;
+      IF (NEW.receipt_id, NEW.tenant_id, NEW.checkout_id, NEW.object_key,
+          NEW.sha256, NEW.detected_mime, NEW.byte_size, NEW.submitted_at)
+         IS DISTINCT FROM
+         (OLD.receipt_id, OLD.tenant_id, OLD.checkout_id, OLD.object_key,
+          OLD.sha256, OLD.detected_mime, OLD.byte_size, OLD.submitted_at) THEN
+        RAISE EXCEPTION 'Receipt evidence metadata is immutable';
+      END IF;
+      IF NOT (
+        (OLD.upload_state = 'quarantined' AND NEW.upload_state IN ('clean','rejected'))
+        OR OLD.upload_state = NEW.upload_state
+      ) THEN
+        RAISE EXCEPTION 'Invalid receipt scan state transition';
+      END IF;
+      IF NOT (
+        (OLD.review_state = 'submitted' AND NEW.review_state IN ('under_review','rejected'))
+        OR (OLD.review_state = 'under_review' AND NEW.review_state IN ('verified','rejected','disputed'))
+        OR (OLD.review_state = 'disputed' AND NEW.review_state IN ('verified','rejected','reversed'))
+        OR (OLD.review_state = 'verified' AND NEW.review_state = 'reversed')
+        OR OLD.review_state = NEW.review_state
+      ) THEN
+        RAISE EXCEPTION 'Invalid receipt finance review transition';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_buyer_receipts_state_guard
       BEFORE UPDATE OR DELETE ON rinovyx_buyer_payment_receipts
-      FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_buyer_finance_history_mutation();
+      FOR EACH ROW EXECUTE FUNCTION guard_rinovyx_buyer_receipt_state();
     CREATE TRIGGER rinovyx_buyer_review_events_immutable
       BEFORE UPDATE OR DELETE ON rinovyx_buyer_payment_review_events
       FOR EACH ROW EXECUTE FUNCTION reject_rinovyx_buyer_finance_history_mutation();
@@ -224,6 +257,8 @@ exports.up = pgm => {
     GRANT SELECT, INSERT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_app;
+    GRANT UPDATE (upload_state, review_state)
+      ON rinovyx_buyer_payment_receipts TO infinyx_app;
     GRANT SELECT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_platform_finance_executor;
