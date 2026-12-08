@@ -431,8 +431,8 @@
       activeCommissionSubmission=null;
       $("commission-payment-form-container").hidden=true;
       $("commission-payment-form").reset();
-      setFormStatus("commission-statement-status","درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.","success");
       await loadCommissionStatements(selectedTenantId,requestGeneration);
+      setFormStatus("commission-statement-status","درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
       const message=reason==="payment_submission_already_pending"?"برای این صورتحساب درخواست بررسیِ در انتظار وجود دارد."
