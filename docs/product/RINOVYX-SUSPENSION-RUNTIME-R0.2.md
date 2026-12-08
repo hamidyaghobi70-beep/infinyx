@@ -57,7 +57,7 @@ The worker does not send reminders, contact merchants, initiate bank transfers, 
 - Database errors do not create a suspension. A failed tenant is rolled back and retried on a later sweep.
 - Open statements and whole-statement disputes fail closed; the worker does not infer non-payment.
 - Only independently verified payments reduce the outstanding amount.
-- The worker does not bypass the application role with a privileged database credential. Cross-tenant work is contained in one narrowly scoped `SECURITY DEFINER` database function owned by the existing non-login finance executor role; the application role receives execute permission only.
+- The worker does not bypass the application role with a privileged database credential. Cross-tenant work is contained in two narrowly scoped `SECURITY DEFINER` database functions owned by the existing non-login finance executor role; the application role receives execute permission only.
 - Candidate tenant identifiers are consumed internally by the worker and are never logged or returned to API callers. Worker logs contain aggregate counters only, including newly started, extended, skipped and failed tenant counts.
 - The database migration is forward-only.
 
