@@ -78,9 +78,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  // Merchant self-service rate changes are disabled. The 5% pilot default
-  // remains authoritative unless a separately approved, platform-controlled
-  // contract workflow records an immutable merchant override.
+  // Merchant self-service rate changes are disabled. No commission rate is
+  // Founder-approved yet; assessment fails closed until an approved, versioned
+  // rule is provisioned through a separately controlled platform workflow.
   router.post("/commission/rates", (_request: Request, response: Response): void => {
     response.status(404).json({ error: "commission_rate_operation_not_available" });
   });
