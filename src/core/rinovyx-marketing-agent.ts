@@ -38,7 +38,7 @@ export interface RinovyxMarketingPlan {
 }
 
 const clean = (value: string | null, maximum: number): string =>
-  (value ?? "").replace(/[\\u0000-\\u001f\\u007f-\\u009f]/gu, " ").trim().slice(0, maximum);
+  (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").trim().slice(0, maximum);
 
 export function createRinovyxMarketingPlan(
   context: RinovyxMarketingProductContext
@@ -49,7 +49,7 @@ export function createRinovyxMarketingPlan(
   const businessDescription = clean(context.businessDescription, 500);
   const hasProductDetails = productDescription.length >= 20;
   const hasBusinessContext = businessDescription.length >= 20;
-  const hasPrice = /^\\d{1,18}$/u.test(context.priceMinorUnits);
+  const hasPrice = /^\d{1,18}$/u.test(context.priceMinorUnits);
   const missingInputs: string[] = [];
   if (!hasProductDetails) missingInputs.push("توضیحات دقیق محصول");
   if (!hasBusinessContext) missingInputs.push("معرفی کسب‌وکار");
