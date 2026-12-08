@@ -79,6 +79,15 @@ describe("budgeted optional model adapter", () => {
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
   });
 
+  it("uses a conservative UTF-8 byte bound for non-ASCII prompts before dispatch", async () => {
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl, { maxInputTokens: 5 });
+    await expect(port.complete({
+      ...request(), prompt: "سلام"
+    })).rejects.toThrow(TypeError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid per-request output token limits before dispatch", async () => {
     const fetchImpl = vi.fn() as typeof fetch;
     const port = createPort(fetchImpl);
