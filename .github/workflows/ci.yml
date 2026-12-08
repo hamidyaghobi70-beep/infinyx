@@ -20,6 +20,7 @@ on:
       - feature/rinovyx-dispute-workflow-mvp
       - feature/rinovyx-financial-adjustment-mvp
       - feat/rinovyx-free-product-capacity
+      - feat/rinovyx-product-taxonomy
       - feat/rinovyx-unified-help-center
       - feat/rinovyx-contextual-guidance
       - fix/infinyx-core-policy-cancellation
