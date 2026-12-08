@@ -30,6 +30,7 @@ function createPort(fetchImpl: typeof fetch, overrides: Record<string, unknown> 
     maxRequestsPerDay: 3,
     maxTotalTokensPerDay: 120,
     countInputTokens: (prompt: string) => prompt.length,
+    allowedHosts: ["api.example.test"],
     fetchImpl,
     ...overrides
   });
@@ -54,6 +55,7 @@ describe("budgeted optional model adapter", () => {
     expect(() => createPort(fetch, { endpoint: "http://api.example.test/v1" })).toThrow(TypeError);
     expect(() => createPort(fetch, { maxOutputTokens: 0 })).toThrow(TypeError);
     expect(() => createPort(fetch, { maxInputTokens: 5000 })).toThrow(TypeError);
+    expect(() => createPort(fetch, { allowedHosts: ["other.example.test"] })).toThrow(TypeError);
   });
 
   it("fails closed when request or daily output-token budgets are exhausted", async () => {
@@ -71,6 +73,15 @@ describe("budgeted optional model adapter", () => {
       usage: { completion_tokens: 8 }
     }), { status: 200 })) as typeof fetch);
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  });
+
+  it("rejects a prompt above the byte-size ceiling before tokenization", async () => {
+    const countInputTokens = vi.fn(() => 1);
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl, { maxPromptBytes: 4, countInputTokens });
+    await expect(port.complete({ ...request(), prompt: "longer" })).rejects.toThrow(TypeError);
+    expect(countInputTokens).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("rejects a prompt when the injected model tokenizer exceeds the input ceiling", async () => {
