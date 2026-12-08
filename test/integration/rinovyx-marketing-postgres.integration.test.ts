@@ -223,7 +223,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         .send({
           recordType: "customer",
           name: "Must Roll Back With Audit Failure",
-          source: "offline"
+          source: "manual"
         });
       expect(failed.status).toBe(500);
 
