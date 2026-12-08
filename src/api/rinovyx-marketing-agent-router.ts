@@ -3,6 +3,8 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createRinovyxMarketingPlan, type RinovyxMarketingChannel } from "../core/rinovyx-marketing-agent.js";
+import { createRinovyxMarketingPlanWithModel } from "../core/rinovyx-marketing-ai-generator.js";
+import type { ModelPort } from "../agent/model-port.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -38,8 +40,16 @@ function fail(response: Response, error: unknown): void {
   else response.status(500).json({ error: "internal_error" });
 }
 
-/** Tenant-protected, local-first campaign planning endpoint. It never publishes or spends. */
-export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
+export interface RinovyxMarketingAgentRouterOptions {
+  /** Optional injected provider. No provider is configured by default. */
+  readonly modelPort?: ModelPort;
+}
+
+/** Tenant-protected marketing planning endpoint. It never publishes or spends. */
+export function createRinovyxMarketingAgentRouter(
+  pool: Pool,
+  options: RinovyxMarketingAgentRouterOptions = {}
+): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
@@ -87,7 +97,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         );
         const row = rows[0];
         if (!row) return null;
-        const plan = createRinovyxMarketingPlan({
+        const context = {
           storeName: row.store_name,
           businessDescription: row.business_description,
           websiteUrl: row.website_url,
@@ -96,7 +106,10 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           priceMinorUnits: row.price_minor_units,
           currencyCode: row.currency_code,
           channel
-        });
+        };
+        const plan = options.modelPort
+          ? await createRinovyxMarketingPlanWithModel(context, options.modelPort)
+          : createRinovyxMarketingPlan(context);
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
