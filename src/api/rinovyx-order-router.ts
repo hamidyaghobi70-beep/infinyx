@@ -13,6 +13,7 @@ interface ProductSnapshotRow {
   readonly product_id: string;
   readonly name: string;
   readonly sku: string | null;
+  readonly category_slug: string;
   readonly price_minor_units: string;
 }
 interface OrderRow {
@@ -225,7 +226,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           attributedCampaignId = customers[0]!.campaign_id;
         }
         const products = await tx.query<ProductSnapshotRow>(
-          `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
+          `SELECT product_id::text AS product_id, name, sku, category_slug, price_minor_units::text
              FROM products WHERE tenant_id = $1 AND archived_at IS NULL
               AND product_id = ANY($2::uuid[])`,
           [tenantId, items.map(item => item.productId)]
@@ -255,11 +256,11 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             `INSERT INTO order_items
                (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
                 sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
-                currency_code, currency_minor_unit_exponent)
-             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11)`,
+                currency_code, currency_minor_unit_exponent, category_slug_snapshot)
+             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12)`,
             [randomUUID(), tenantId, orderId, snapshot.product.product_id, snapshot.product.name,
              snapshot.product.sku, snapshot.quantity, snapshot.product.price_minor_units,
-             snapshot.line, currencyCode, exponent]
+             snapshot.line, currencyCode, exponent, snapshot.product.category_slug]
           );
         }
         await recordSecurityAuditEvent(auditSink, {
