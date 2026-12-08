@@ -12,6 +12,7 @@ on:
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
+      - feat/rinovyx-automatic-suspension
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
@@ -25,6 +26,7 @@ on:
   pull_request:
     branches:
       - fix/rinovyx-suspension-growth-guard
+      - feat/rinovyx-automatic-suspension
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - feature/rinovyx-revenue-loop-mvp
