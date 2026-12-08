@@ -66,9 +66,10 @@ function validDate(value: string): boolean {
 /**
  * RINOVYX commission runtime foundation.
  * Assessment requires an explicit seller attestation that the customer paid.
- * Only fulfilled, campaign-attributed orders are eligible. Current order schema
- * has no separate shipping field, so the sum of immutable order-item line totals
- * is the eligible merchandise basis; shipping is excluded. No customer funds are held or transferred here.
+ * Only fulfilled, campaign-attributed orders are eligible. Commission is calculated
+ * on original merchandise line totals before store-funded discounts; shipping is
+ * excluded. Order-level discounts do not reduce the commission basis. No customer
+ * funds are held or transferred here.
  */
 export function createRinovyxCommissionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
