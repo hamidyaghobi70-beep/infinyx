@@ -50,7 +50,7 @@ Existing customer orders, fulfilment obligations, customer communications alread
 
 ## 4. Commission basis and settlement statement
 
-The default pilot commission remains **5% (500 basis points)** of eligible net merchandise sales attributable to RINOVYX, unless a different flat rate is expressly recorded in a signed merchant agreement and immutable rule version.
+No commission percentage or calculation basis has been explicitly approved by Founder. The earlier **5% (500 basis points)** figure is a market-testing hypothesis only, not a default or contractual rate. No assessment or ledger entry may be created until Founder approves both rate and basis and an active versioned policy is recorded.
 
 The eligible net merchandise basis:
 - includes merchandise value after merchant-funded discounts;
@@ -94,7 +94,7 @@ No customer funds are held by RINOVYX. No automatic deductions, wallet custody, 
 Before production use, the merchant agreement must clearly state:
 - the daily settlement period and Asia/Tehran time zone;
 - the exact cutoff and payment-verification method;
-- the 5% default and any agreed flat override;
+- the Founder-approved rate, calculation basis, and any agreed flat override;
 - eligible sale definition, attribution window and commission basis;
 - refund, return, chargeback and dispute rules;
 - reminder channels and timing;
@@ -107,7 +107,7 @@ Obtain jurisdiction-specific legal, tax and accounting review before collecting 
 
 This policy does not authorize production financial execution, automated bank access, payment-provider connection, automatic collection, deductions, wallet custody, public launch, deployment or merge.
 
-The policy is approved as a Founder-directed product requirement for design and implementation planning. It remains draft until the contract, accounting treatment, implementation, security review and exact-head tests are complete.
+This document is a product-policy proposal, not a Founder-approved commission decision. The settlement schedule and suspension concept remain subject to contract, accounting, implementation, security review and exact-head tests; commission rate and basis require explicit Founder approval.
 
 ## 10. Acceptance criteria
 
