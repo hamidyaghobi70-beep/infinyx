@@ -9,6 +9,7 @@ import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketi
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { assertMerchantGrowthServicesNotSuspended, MerchantServiceSuspendedError } from "../../src/api/rinovyx-merchant-service-guard.js";
+import { runRinovyxSuspensionSweep } from "../../src/core/rinovyx-suspension-worker.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -372,13 +373,12 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
 
     try {
-      const firstRun = await appPool.query<{ result: {
-        checked_count: number; suspended_count: number; skipped_count: number; failed_count: number;
-      } }>("SELECT public.process_rinovyx_due_suspensions() AS result");
-      expect(firstRun.rows[0]?.result).toMatchObject({
-        checked_count: 3,
+      const firstRun = await runRinovyxSuspensionSweep(appPool);
+      expect(firstRun).toMatchObject({
+        checked_count: 1,
         suspended_count: 1,
-        skipped_count: 2,
+        extended_count: 0,
+        skipped_count: 0,
         failed_count: 0
       });
 
@@ -400,10 +400,47 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       expect(audit.rows[0]?.count).toBe("1");
 
-      const secondRun = await appPool.query<{ result: { suspended_count: number; failed_count: number } }>(
-        "SELECT public.process_rinovyx_due_suspensions() AS result"
+      const extensionStatementId = randomUUID();
+      const laterSettlementDate = new Date(
+        Date.parse(`${settlementDate}T00:00:00.000Z`) + 24 * 60 * 60 * 1000
+      ).toISOString().slice(0, 10);
+      await adminPool.query(
+        `INSERT INTO rinovyx_daily_settlement_statements
+           (statement_id, tenant_id, settlement_date, currency_code,
+            currency_minor_unit_exponent, gross_commission_minor_units,
+            adjustment_minor_units, amount_due_minor_units,
+            disputed_amount_minor_units, state, closed_at)
+         VALUES ($1::uuid, $2, $3::date, 'IRR', 0, 500, 0, 500, 0, 'closed', now())`,
+        [extensionStatementId, tenantId, laterSettlementDate]
       );
-      expect(secondRun.rows[0]?.result).toMatchObject({ suspended_count: 0, failed_count: 0 });
+
+      const extensionRun = await runRinovyxSuspensionSweep(appPool);
+      expect(extensionRun).toMatchObject({
+        checked_count: 1,
+        suspended_count: 0,
+        extended_count: 1,
+        skipped_count: 0,
+        failed_count: 0
+      });
+
+      const extended = await adminPool.query<{ statement_id: string; cutoff_at: Date; minimum_until: Date }>(
+        `SELECT statement_id::text AS statement_id, cutoff_at, minimum_until
+           FROM rinovyx_merchant_service_suspensions
+          WHERE tenant_id = $1`,
+        [tenantId]
+      );
+      expect(extended.rows[0]?.statement_id).toBe(extensionStatementId);
+      expect(extended.rows[0]!.minimum_until.getTime() - extended.rows[0]!.cutoff_at.getTime())
+        .toBe(24 * 60 * 60 * 1000);
+
+      const thirdRun = await runRinovyxSuspensionSweep(appPool);
+      expect(thirdRun).toMatchObject({
+        checked_count: 1,
+        suspended_count: 0,
+        extended_count: 0,
+        skipped_count: 1,
+        failed_count: 0
+      });
     } finally {
       await adminPool.query(
         "DELETE FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
