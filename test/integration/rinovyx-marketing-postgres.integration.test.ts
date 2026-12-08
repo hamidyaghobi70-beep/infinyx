@@ -432,6 +432,12 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       expect(extended.rows[0]?.statement_id).toBe(extensionStatementId);
       expect(extended.rows[0]!.minimum_until.getTime() - extended.rows[0]!.cutoff_at.getTime())
         .toBe(24 * 60 * 60 * 1000);
+      const extensionAudit = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM security_audit_events
+          WHERE tenant_id = $1 AND resource_type = 'rinovyx.merchant_suspension_extended'`,
+        [tenantId]
+      );
+      expect(extensionAudit.rows[0]?.count).toBe("1");
 
       const thirdRun = await runRinovyxSuspensionSweep(appPool);
       expect(thirdRun).toMatchObject({
@@ -452,7 +458,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       await adminPool.query(
         "DELETE FROM rinovyx_daily_settlement_statements WHERE statement_id = ANY($1::uuid[])",
-        [[dueStatementId, disputedStatementId, paidStatementId]]
+        [[dueStatementId, disputedStatementId, paidStatementId, extensionStatementId]]
       );
       await adminPool.query("DELETE FROM tenants WHERE id = $1", [paidTenantId]);
       await adminPool.query("DELETE FROM users WHERE id = $1", [verifierUserId]);
