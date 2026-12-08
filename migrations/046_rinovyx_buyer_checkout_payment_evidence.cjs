@@ -233,6 +233,145 @@ exports.up = pgm => {
       ('platform_finance_reviewer', 'platform.finance.buyer_payment.reject')
     ON CONFLICT DO NOTHING;
 
+    CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
+      p_actor_user_id uuid, p_permission text, p_reason_code text
+    )
+    RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
+         OR p_permission NOT IN (
+           'platform.finance.settlement.read','platform.finance.payment.read',
+           'platform.finance.payment.verify','platform.finance.payment.reject',
+           'platform.finance.buyer_payment.read','platform.finance.buyer_payment.verify',
+           'platform.finance.buyer_payment.reject',
+           'platform.access.manage','platform.security.audit.read'
+         )
+         OR p_reason_code NOT IN ('account_inactive','permission_missing','policy_rejected') THEN
+        RAISE EXCEPTION 'Invalid platform authorization denial audit record' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO public.security_audit_events
+        (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+         resource_type,resource_id,reason_code,occurred_at)
+      VALUES
+        (gen_random_uuid(),'authorization.denied','denied',gen_random_uuid(),
+         p_actor_user_id,NULL,'platform.authorization',p_permission,p_reason_code,clock_timestamp());
+    END;
+    $function$;
+
+    CREATE FUNCTION public.platform_list_seller_payment_instructions(p_actor_user_id uuid)
+    RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE result jsonb;
+    BEGIN
+      IF p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
+         OR NOT EXISTS (
+           SELECT 1 FROM public.platform_staff_accounts staff
+           JOIN public.platform_staff_role_assignments assignment
+             ON assignment.user_id=staff.user_id AND assignment.revoked_at IS NULL
+           JOIN public.platform_role_permissions permission ON permission.role_key=assignment.role_key
+           WHERE staff.user_id=p_actor_user_id AND staff.status='active'
+             AND EXISTS (SELECT 1 FROM public.user_account_security account
+                          WHERE account.user_id=p_actor_user_id AND account.status='active')
+             AND permission.permission_key='platform.finance.buyer_payment.read'
+         ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE='42501';
+      END IF;
+      SELECT COALESCE(jsonb_agg(item ORDER BY created_at ASC), '[]'::jsonb)
+        INTO result
+        FROM (
+          SELECT jsonb_build_object(
+            'paymentInstructionId', payment_instruction_id,
+            'tenantId', tenant_id, 'version', version,
+            'beneficiaryName', beneficiary_name, 'ibanMasked',
+            left(iban,4) || repeat('*',16) || right(iban,4),
+            'bankName', bank_name, 'status', status, 'createdAt', created_at
+          ) AS item, created_at
+          FROM public.rinovyx_seller_payment_instructions
+          WHERE status='pending'
+          ORDER BY created_at ASC LIMIT 500
+        ) pending;
+      RETURN result;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.platform_review_seller_payment_instruction(
+      p_actor_user_id uuid, p_payment_instruction_id uuid,
+      p_decision text, p_reason text DEFAULT NULL
+    )
+    RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE target record;
+      required_permission text;
+    BEGIN
+      required_permission := CASE p_decision
+        WHEN 'verify' THEN 'platform.finance.buyer_payment.verify'
+        WHEN 'reject' THEN 'platform.finance.buyer_payment.reject'
+        ELSE NULL END;
+      IF required_permission IS NULL OR p_actor_user_id IS NULL
+         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
+         OR NOT EXISTS (
+           SELECT 1 FROM public.platform_staff_accounts staff
+           JOIN public.platform_staff_role_assignments assignment
+             ON assignment.user_id=staff.user_id AND assignment.revoked_at IS NULL
+           JOIN public.platform_role_permissions permission ON permission.role_key=assignment.role_key
+           WHERE staff.user_id=p_actor_user_id AND staff.status='active'
+             AND EXISTS (SELECT 1 FROM public.user_account_security account
+                          WHERE account.user_id=p_actor_user_id AND account.status='active')
+             AND permission.permission_key=required_permission
+         ) THEN
+        RAISE EXCEPTION 'Platform permission denied' USING ERRCODE='42501';
+      END IF;
+      IF p_decision='reject' AND (p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 3 AND 500
+         OR p_reason ~ '[[:cntrl:]]') THEN
+        RAISE EXCEPTION 'Invalid review reason' USING ERRCODE='22023';
+      END IF;
+
+      SELECT * INTO target FROM public.rinovyx_seller_payment_instructions
+       WHERE payment_instruction_id=p_payment_instruction_id FOR UPDATE;
+      IF NOT FOUND THEN RETURN jsonb_build_object('kind','not_found'); END IF;
+      IF target.status <> 'pending' THEN
+        RETURN jsonb_build_object('kind','not_pending','status',target.status);
+      END IF;
+
+      IF p_decision='verify' THEN
+        UPDATE public.rinovyx_seller_payment_instructions
+           SET status='disabled', reviewed_by_user_id=NULL, reviewed_at=NULL
+         WHERE tenant_id=target.tenant_id AND status='verified';
+      END IF;
+
+      UPDATE public.rinovyx_seller_payment_instructions
+         SET status=CASE WHEN p_decision='verify' THEN 'verified' ELSE 'rejected' END,
+             reviewed_by_user_id=p_actor_user_id,
+             reviewed_at=clock_timestamp(),
+             review_reason=CASE WHEN p_decision='reject' THEN btrim(p_reason) ELSE NULL END
+       WHERE payment_instruction_id=p_payment_instruction_id AND status='pending';
+
+      INSERT INTO public.security_audit_events
+        (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+         resource_type,resource_id,reason_code,occurred_at)
+      VALUES
+        (gen_random_uuid(),'privileged.action','succeeded',gen_random_uuid(),
+         p_actor_user_id,NULL,'platform.finance.seller_payment_instruction',
+         p_payment_instruction_id::text,p_decision,clock_timestamp());
+      RETURN jsonb_build_object('kind',p_decision);
+    END;
+    $function$;
+
+    ALTER FUNCTION public.platform_list_seller_payment_instructions(uuid)
+      OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.platform_review_seller_payment_instruction(uuid,uuid,text,text)
+      OWNER TO infinyx_platform_finance_executor;
+    GRANT EXECUTE ON FUNCTION public.platform_list_seller_payment_instructions(uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_review_seller_payment_instruction(uuid,uuid,text,text) TO infinyx_app;
+    REVOKE ALL ON FUNCTION public.platform_list_seller_payment_instructions(uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_review_seller_payment_instruction(uuid,uuid,text,text) FROM PUBLIC;
+
     REVOKE ALL ON FUNCTION guard_rinovyx_seller_payment_instruction() FROM PUBLIC;
     REVOKE ALL ON FUNCTION reject_rinovyx_buyer_finance_history_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION guard_rinovyx_buyer_checkout_snapshot() FROM PUBLIC;
