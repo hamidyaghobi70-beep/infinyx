@@ -265,6 +265,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        await assertMerchantCommercialOperationsNotSuspended(transaction, tenantId);
         const rows = await transaction.query<{ record_type: RecordType }>(
           `UPDATE customers SET record_type = 'customer', updated_at = now()
             WHERE customer_id = $1::uuid AND tenant_id = $2 AND record_type = 'lead'
