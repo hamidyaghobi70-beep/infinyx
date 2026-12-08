@@ -29,7 +29,7 @@ function createCampaignPool() {
       if (sql.includes("FROM tenant_memberships")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
-      if (sql.includes("FROM marketing_campaigns") || sql.includes("INSERT INTO marketing_campaigns")) {
+      if (sql.includes("FROM marketing_campaigns") || sql.includes("INSERT INTO marketing_campaigns") || sql.includes("UPDATE marketing_campaigns")) {
         if (sql.includes("UPDATE marketing_campaigns")) status = String(values[4] ?? status);
         return { rows: [campaignRow()], rowCount: 1 };
       }
