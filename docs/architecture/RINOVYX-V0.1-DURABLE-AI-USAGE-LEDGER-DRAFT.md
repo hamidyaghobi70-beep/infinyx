@@ -29,7 +29,7 @@ The runtime must continue using the deterministic local agents and DisabledModel
 
 A platform-controlled pricing table should contain:
 - provider_key and model_key;
-- pricing_version and effective_from/effective_until;
+- pricing_version and effective_from/effective_until, with a database constraint or controlled publication transaction preventing overlapping active versions for the same provider/model/currency;
 - currency_code and currency_minor_unit_exponent;
 - input_price_per_million_tokens_minor_units;
 - output_price_per_million_tokens_minor_units;
@@ -53,7 +53,8 @@ No tenant policy is implicitly enabled. A missing, expired, or inconsistent poli
 ### 3.3 Request reservation
 
 A reservation record should include:
-- reservation_id, tenant_id, idempotency_key;
+- reservation_id, tenant_id, operation_class, idempotency_key;
+- canonicalization_version and request_hash_version, so retries remain stable across future serializer changes;
 - provider_key, model_key, pricing_version;
 - request_hash, bounded request metadata, created_at;
 - reserved input/output token ceilings and reserved maximum cost;
@@ -61,7 +62,7 @@ A reservation record should include:
 - dispatch and completion timestamps;
 - correlation identifier and bounded error code.
 
-Unique constraint: (tenant_id, idempotency_key). The reservation row must not contain prompt text or customer identifiers beyond the minimum internal reference needed for audit.
+Unique constraint: (tenant_id, operation_class, idempotency_key). This matches the operation-scoped idempotency contract and prevents accidental collisions between distinct operation classes. The reservation row must not contain prompt text or customer identifiers beyond the minimum internal reference needed for audit.
 
 ### 3.4 Append-only usage events
 
@@ -133,7 +134,7 @@ This draft is not approval to merge, execute a migration, provision credentials,
 - If an existing (tenant_id, idempotency_key) reservation is found with the same canonical request hash, return its existing state/result without creating another reservation or dispatch. If the hash differs, reject with a stable conflict response (for example, HTTP 409 idempotency_key_reused) and do not disclose the prior request payload or result.
 - Hash canonicalization must be deterministic and versioned. A canonicalization-version change must not silently make an old key appear to represent a new request.
 - Cost calculation must specify the exact integer formula and overflow behavior. Use a sufficiently wide exact numeric intermediate for token_count × price_per_million and apply ceiling division by 1,000,000 separately for input and output before summing. Reject overflow, negative values, and currency/exponent mismatch; never fall back to floating point.
-- The period aggregate key must include tenant_id, currency_code, period_kind, period_start, and policy_version (or an equivalent immutable policy identity). Reserved and settled exposure must remain separately observable. Currency conversion is prohibited unless a separately approved, versioned FX policy exists.
+- The period aggregate key must include tenant_id, currency_code, period_kind, period_start, and policy_version (or an equivalent immutable policy identity). Store reserved_minor_units and settled_minor_units separately; enforce non-negative values and overflow-safe updates. Reserved and settled exposure must remain separately observable. Currency conversion is prohibited unless a separately approved, versioned FX policy exists.
 - The dispatch protocol must document the crash windows between persisting DISPATCHED and invoking the network client. If the implementation cannot prove that dispatch did not occur, it must retain the reservation as UNKNOWN_OUTCOME. A provider request ID alone is insufficient evidence to release or settle.
 - Reconciliation must define its evidence sources and authorized actor. If provider-side usage cannot be retrieved or independently verified, retain the conservative reserved exposure and require a separately audited manual resolution; never auto-release solely because a timeout elapsed.
 - The schema must enforce tenant-scoped foreign keys for reservations, events, pricing references, and aggregates where applicable. Append-only event enforcement must include UPDATE/DELETE denial for the runtime roles, with narrowly scoped owner-controlled corrective paths.
