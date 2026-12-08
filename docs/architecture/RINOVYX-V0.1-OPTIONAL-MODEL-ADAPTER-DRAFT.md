@@ -12,9 +12,11 @@ interface and is not constructed or called by the application runtime.
 - API key is sent only in the Authorization header and is never included in errors.
 - Redirects are rejected; the Authorization header is not forwarded to redirect targets.
 - Prompt payloads have an independent hard byte-size ceiling before tokenizer execution; this is a memory/CPU guard, not a token estimate.\n- Input-token admission requires an injected, model-specific tokenizer/counting
-  function. UTF-8 byte length and JavaScript character length are not treated as
-  reliable token-count upper bounds. The tokenizer implementation and version
-  must match the configured provider/model before use.
+  function that counts the provider-serialized input, including chat/message
+  framing and template overhead. Counting prompt text alone is insufficient.
+  UTF-8 byte length and JavaScript character length are not treated as reliable
+  token-count upper bounds. The tokenizer implementation and version must match
+  the configured provider/model before use.
 - Output-token ceiling, bounded timeout and caller deadline.
 - Provider response body is limited to a configurable maximum of 64 KiB by default
   (hard maximum 1 MiB), including streamed responses without Content-Length.
