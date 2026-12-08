@@ -10,7 +10,7 @@ interface and is not constructed or called by the application runtime.
 
 - HTTPS endpoints only; endpoint credentials, query strings and fragments are rejected.
 - API key is sent only in the Authorization header and is never included in errors.
-- Per-request output-token ceiling, bounded timeout and caller deadline.
+- Per-request input prompt ceiling (12,000 characters), output-token ceiling, bounded timeout and caller deadline.
 - Maximum two concurrent calls per process.
 - Per-process daily request and output-token ceilings; concurrent output reservations
   prevent simultaneous requests from overspending the configured token ceiling.
