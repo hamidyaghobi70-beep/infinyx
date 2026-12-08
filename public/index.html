@@ -185,7 +185,7 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span><a class="section-help" href="/help#capacity">راهنمای محصولات</a></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>دسته‌بندی<select name="categorySlug" id="product-category-select" required><option value="other">سایر محصولات</option></select></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">پلن رایگان: حداکثر ۲۰ محصول فعال هم‌زمان؛ ظرفیت بیشتر با پلن پولی</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -524,7 +524,7 @@
       finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
-  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
+  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categorySlug:String(d.get("categorySlug")||"other")}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
@@ -709,6 +709,25 @@
     message.textContent = detail;
     notice.hidden = false;
   };
+  async function loadProductCategories(tenantId,generation=requestGeneration){
+    const select=$("product-category-select");
+    if(!select||!tenantId)return;
+    try{
+      const result=await api("/store/product-categories?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      if(!Array.isArray(result.categories)||!result.categories.length)throw new Error("invalid_categories");
+      select.textContent="";
+      result.categories.forEach(category=>{
+        const option=document.createElement("option");
+        option.value=category.slug;option.textContent=category.label;select.append(option);
+      });
+      if(!result.categories.some(category=>category.slug==="other"))select.selectedIndex=0;
+    }catch{
+      select.textContent="";
+      const option=document.createElement("option");option.value="other";option.textContent="سایر محصولات";select.append(option);
+      setFormStatus("product-status","فهرست دسته‌بندی‌ها دریافت نشد؛ فهرست دسته‌ها در دسترس نیست.","error");
+    }
+  }
   const clearDashboard = () => {
     products=[]; customers=[]; followUps=[]; orders=[]; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
@@ -813,7 +832,7 @@
         recent.append(row);
       });
       storeCurrencyCode = data.store.currencyCode; storeTimezone = data.store.timezone;
-      await loadMvpData(tenantId, generation);
+      await loadProductCategories(tenantId,generation);\n      if (generation !== requestGeneration) return;\n      await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
       void loadMarketingPerformance(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
