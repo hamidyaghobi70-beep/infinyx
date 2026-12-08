@@ -7,7 +7,7 @@
 
 ## Implemented boundary
 
-- Manual owner-authorized start command accepts no caller-supplied settlement date. It derives eligibility from persisted unpaid statements and anchors the cutoff to the latest overdue statement.
+- The current implementation exposes a manual owner-authorized start command. It accepts no caller-supplied settlement date; it derives eligibility from persisted unpaid statements and anchors the cutoff to the latest overdue statement. This manual execution mode is not an explicitly approved substitute for the accepted 24-hour suspension policy.
 - A request cannot accelerate suspension by supplying an older date. The minimum end is exactly 24 elapsed hours after the latest unpaid statement's Tehran cutoff.
 - A partial unique index permits at most one active suspension per tenant.
 - Repeated start commands are idempotent and return the existing active suspension.
@@ -20,7 +20,7 @@
 
 ## Explicitly not implemented
 
-- No scheduler, worker, reminder delivery or automatic cutoff execution.
+- No scheduler, worker, reminder delivery or automatic cutoff execution exists yet. Whether the accepted 24-hour policy must be enforced automatically or through a manual owner command remains a Founder decision; do not claim automatic suspension.
 - No automatic suspension of all marketing channels or external social-platform execution; the current marketing runtime is local campaign workspace/template functionality only.
 - No automated bank/payment provider integration. A submitted bank-transfer claim is independently verified by a RINOVYX platform finance verifier, not by the store owner or tenant administrator. Verification/rejection requires fresh provider-verified MFA, and the submitter must differ from the verifier/reviewer.
 - No production financial execution, provider integration, deployment or release.
@@ -28,10 +28,11 @@
 ## Required before a real pilot
 
 1. Founder must decide the suspension boundary: growth/marketing services only, or all new commercial operations (including product/customer/order creation), and explicitly confirm which existing obligations and support/finance functions remain available.
-2. Add line-level dispute/adjustment records and a documented dispute resolution process.
-3. Keep PostgreSQL integration coverage green for latest-unpaid cutoff selection, tenant RLS, payment separation, idempotency and audit atomicity.
-4. Add an operational scheduler only after manual command behavior and monitoring are accepted.
-5. Review suspension notices, grace periods and merchant contract language with legal/accounting reviewers.
+2. Founder must confirm whether the 24-hour cutoff triggers automatic suspension or a manual owner command; the current implementation is manual-only.
+3. Add line-level dispute/adjustment records and a documented dispute resolution process.
+4. Keep PostgreSQL integration coverage green for latest-unpaid cutoff selection, tenant RLS, payment separation, idempotency and audit atomicity.
+5. Add an operational scheduler only after automatic execution is approved and monitoring is accepted.
+6. Review suspension notices, grace periods and merchant contract language with legal/accounting reviewers.
 
 ## Manual API contract
 
