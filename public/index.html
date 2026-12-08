@@ -93,6 +93,7 @@
         <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
+        <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -201,6 +202,28 @@
           <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
         </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
       </section>
+      <section id="marketing-agent" aria-labelledby="marketing-agent-title">
+        <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
+        <div class="mvp-grid">
+          <article class="panel">
+            <h3>ساخت برنامه بازاریابی محصول</h3>
+            <div class="panel-sub">از اطلاعات واقعی محصول استفاده می‌شود؛ مخاطبان پیشنهادی فرضیه‌اند و باید با داده فروشگاه سنجیده شوند.</div>
+            <form class="mvp-form" id="marketing-agent-form">
+              <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
+              <label>کانال<select name="channel"><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی مشتری</option><option value="offline">بازاریابی حضوری</option></select></label>
+              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">تولید برنامه بازاریابی</button><p class="form-status" id="marketing-status" role="status"></p></div>
+            </form>
+            <p class="mvp-hint">نسخه فعلی از موتور قواعد محلی استفاده می‌کند؛ اتصال هوش مصنوعی خارجی و Meta هنوز فعال نشده است.</p>
+          </article>
+          <article class="panel">
+            <h3>خروجی عامل</h3><div class="panel-sub">بررسی برنامه و ذخیره آن به‌صورت کمپین پیش‌نویس</div>
+            <div id="marketing-plan-output" class="mvp-list"><div class="empty"><strong>هنوز برنامه‌ای تولید نشده است</strong><span>یک محصول انتخاب و برنامه بازاریابی را تولید کنید.</span></div></div>
+            <button class="action-button" id="marketing-save-draft" type="button" disabled hidden>ذخیره به‌صورت پیش‌نویس کمپین</button>
+            <p class="form-status" id="marketing-save-status" role="status"></p>
+          </article>
+        </div>
+        <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، ارسال پیام و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
+      </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
   </div>
@@ -224,6 +247,7 @@
   let customers = [];
   let followUps = [];
   let orders = [];
+  let currentMarketingPlan = null;
 
   async function api(path, method = "GET", body) {
     const headers = { "Accept": "application/json" };
@@ -308,6 +332,7 @@
     setOptions($("followup-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک مشتری انتخاب کنید":"ابتدا مشتری ثبت کنید",x=>x.name);
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
     setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+    setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     const followList=$("followup-list");followList.textContent="";
     if(!followUps.length)showEmpty(followList,"پیگیری بازی وجود ندارد","پیگیری جدید از فرم ثبت می‌شود.");
     followUps.forEach(item=>{const customer=customers.find(x=>x.customerId===item.customerId);
@@ -345,6 +370,7 @@
     $("customer-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageBusiness;
     $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageFollowUps||customers.length===0;
     $("order-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady||products.length===0;
+    $("marketing-generate").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
@@ -362,6 +388,66 @@
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
+  $("marketing-agent-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!products.length)return;
+    const form=$("marketing-agent-form");
+    const button=$("marketing-generate");
+    button.disabled=true;currentMarketingPlan=null;
+    $("marketing-save-draft").hidden=true;$("marketing-save-draft").disabled=true;
+    $("marketing-plan-output").textContent="";
+    setFormStatus("marketing-status","در حال تحلیل اطلاعات محصول…");
+    setFormStatus("marketing-save-status","");
+    try{
+      const productId=String(new FormData(form).get("productId")||"");
+      const channel=String(new FormData(form).get("channel")||"instagram");
+      const result=await api("/marketing/agent/plan?tenantId="+encodeURIComponent(selectedTenantId),"POST",{productId,channel});
+      if(!result.plan||!Array.isArray(result.plan.contentVariants))throw new Error("invalid_plan");
+      currentMarketingPlan=result.plan;
+      const output=$("marketing-plan-output");
+      const add=(heading,detail)=>{
+        const row=document.createElement("div");row.className="mvp-row";
+        const main=document.createElement("div");main.className="mvp-row-main";
+        const title=document.createElement("b");title.textContent=heading;
+        const body=document.createElement("span");body.textContent=detail;
+        main.append(title,body);row.append(main);output.append(row);
+      };
+      add("هدف برنامه",result.plan.objective);
+      add("آمادگی اطلاعات",String(result.plan.readiness.score)+"٪ · "+(result.plan.readiness.missingInputs.length? "موارد ناقص: "+result.plan.readiness.missingInputs.join("، "):"اطلاعات پایه کامل است"));
+      result.plan.contentVariants.forEach((variant,index)=>add("متن پیشنهادی "+(index+1)+" · "+variant.headline,variant.primaryText+"\n\nاقدام پیشنهادی: "+variant.callToAction));
+      add("فرضیه‌های مخاطب",result.plan.audienceHypotheses.join(" · "));
+      add("گام‌های اجرا",result.plan.executionChecklist.join(" · "));
+      add("شاخص‌های سنجش",result.plan.measurement.join(" · "));
+      $("marketing-save-draft").hidden=false;
+      $("marketing-save-draft").disabled=!["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
+      setFormStatus("marketing-status","برنامه تولید شد. پیش از اجرا، اطلاعات و ادعاهای محصول را بررسی کنید.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      setFormStatus("marketing-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تولید برنامه انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
+    }finally{
+      button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+    }
+  });
+  $("marketing-save-draft").addEventListener("click",async()=>{
+    if(!currentMarketingPlan||!selectedTenantId)return;
+    const button=$("marketing-save-draft");button.disabled=true;
+    setFormStatus("marketing-save-status","در حال ذخیره پیش‌نویس کمپین…");
+    try{
+      const plan=currentMarketingPlan;
+      const product=products.find(item=>item.productId===$("marketing-product-select").value);
+      const contentDraft=plan.contentVariants.map((item,index)=>(index+1)+". "+item.headline+"\n"+item.primaryText+"\nCTA: "+item.callToAction).join("\n\n");
+      const created=await api("/marketing/campaigns?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+        name:"بازاریابی "+(product?.name||plan.productName),
+        objective:plan.objective,channel:plan.channel,contentDraft
+      });
+      const code=created.campaign?.sourceCode;
+      setFormStatus("marketing-save-status",code?"پیش‌نویس ذخیره شد. کد رهگیری کمپین: "+code:"پیش‌نویس ذخیره شد.","success");
+      button.hidden=true;
+    }catch{
+      setFormStatus("marketing-save-status","ذخیره انجام نشد؛ مجوز بازاریابی و وضعیت فروشگاه را بررسی کنید.","error");
+      button.disabled=false;
+    }
+  });
   const labels = {
     draft: "پیش‌نویس", confirmed: "تأییدشده",
     fulfilled: "تکمیل‌شده", cancelled: "لغوشده"
