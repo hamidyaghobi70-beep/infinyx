@@ -2468,6 +2468,14 @@ const fixtureClient = await adminPool.connect();
       [tenantA, orderId, fulfilledAt]
     );
 
+    // Synthetic integration fixture only; no production commission rate is approved.
+    await adminPool.query(
+      `INSERT INTO rinovyx_store_commission_rate_rules
+         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
+       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic revenue-flow fixture')`,
+      [randomUUID(), tenantA, adminUserId]
+    );
+
     const assessmentResponse = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
       .send({ salePaymentConfirmed: true });
