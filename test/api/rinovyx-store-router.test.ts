@@ -123,9 +123,16 @@ describe("RINOVYX Store API boundary", () => {
     }, release: () => undefined };
     const app = await authenticatedApp({ connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) });
     const response = await request(app).post("/store/products").query({ tenantId: "00000000-0000-4000-8000-000000000010" }).send({ name: "محصول جدید", price: "100" });
+    const update = await request(app).patch("/store/products/00000000-0000-4000-8000-000000000002")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000010" }).send({ price: "120" });
+    const restore = await request(app).patch("/store/products/00000000-0000-4000-8000-000000000002/archive")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000010" }).send({ archived: false });
     expect(response.status).toBe(423);
+    expect(update.status).toBe(423);
+    expect(restore.status).toBe(423);
     expect(response.body).toEqual({ error: "merchant_services_suspended" });
     expect(statements.some(sql => sql.includes("INSERT INTO products"))).toBe(false);
+    expect(statements.some(sql => sql.includes("UPDATE products"))).toBe(false);
     expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
   });
 
