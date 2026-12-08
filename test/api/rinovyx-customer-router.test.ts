@@ -122,6 +122,16 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
   });
 
+  it("blocks converting a lead into a customer during merchant suspension", async () => {
+    const { pool, calls } = createCustomerPool(true, true);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/customers/00000000-0000-4000-8000-000000000002/convert").query({ tenantId });
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(calls.some(call => call.sql.includes("UPDATE customers SET record_type"))).toBe(false);
+    expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
+  });
+
   it("rejects unknown or inactive campaign codes without creating a customer record", async () => {
     const { pool, calls } = createCustomerPool(false);
     const app = await appWithPool(pool);
