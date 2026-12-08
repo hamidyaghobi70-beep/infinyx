@@ -5,6 +5,7 @@ export interface OpenAICompatibleModelPortOptions {
   readonly apiKey: string;
   readonly model: string;
   readonly timeoutMs: number;
+  readonly maxInputTokens: number;
   readonly maxOutputTokens: number;
   readonly maxRequestsPerDay: number;
   readonly maxTotalTokensPerDay: number;
@@ -47,16 +48,17 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
         this.endpoint.hash || this.endpoint.search ||
         !options.apiKey.trim() || !options.model.trim() ||
         !Number.isInteger(options.timeoutMs) || options.timeoutMs < 500 || options.timeoutMs > 30_000 ||
+        !Number.isInteger(options.maxInputTokens) || options.maxInputTokens < 1 || options.maxInputTokens > 4096 ||
         !Number.isInteger(options.maxOutputTokens) || options.maxOutputTokens < 1 || options.maxOutputTokens > 2048 ||
         !Number.isInteger(options.maxRequestsPerDay) || options.maxRequestsPerDay < 1 ||
-        !Number.isInteger(options.maxTotalTokensPerDay) || options.maxTotalTokensPerDay < options.maxOutputTokens) {
+        !Number.isInteger(options.maxTotalTokensPerDay) || options.maxTotalTokensPerDay < options.maxInputTokens + options.maxOutputTokens) {
       throw new TypeError("Invalid model provider configuration.");
     }
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
   async complete(request: ModelCompletionRequest): Promise<string> {
-    if (request.prompt.length === 0 || request.prompt.length > 12_000) {
+    if (request.prompt.length === 0 || request.prompt.length > this.options.maxInputTokens) {
       throw new TypeError("Model prompt exceeds the configured input boundary.");
     }
     if (request.signal.aborted || Date.now() >= request.deadlineAt) {
@@ -69,12 +71,12 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     );
     if (budget.inFlight >= 2 ||
         budget.requests >= this.options.maxRequestsPerDay ||
-        budget.consumedTokens + budget.reservedTokens + requestedOutput > this.options.maxTotalTokensPerDay) {
+        budget.consumedTokens + budget.reservedTokens + this.options.maxInputTokens + requestedOutput > this.options.maxTotalTokensPerDay) {
       throw new ModelBudgetExceededError();
     }
 
     budget.requests += 1;
-    budget.reservedTokens += requestedOutput;
+    budget.reservedTokens += this.options.maxInputTokens + requestedOutput;
     budget.inFlight += 1;
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort(request.signal.reason);
@@ -111,6 +113,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       if (!message || typeof message !== "object" ||
           typeof (message as Record<string, unknown>).content !== "string" ||
           !Number.isInteger(promptTokens) || (promptTokens as number) < 0 ||
+          (promptTokens as number) > this.options.maxInputTokens ||
           !Number.isInteger(completionTokens) || (completionTokens as number) < 0 ||
           (completionTokens as number) > requestedOutput ||
           (promptTokens as number) + (completionTokens as number) > this.options.maxTotalTokensPerDay) throw new ModelProviderResponseError();
@@ -121,7 +124,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     } finally {
       clearTimeout(timeout);
       request.signal.removeEventListener("abort", abortFromCaller);
-      budget.reservedTokens -= requestedOutput;
+      budget.reservedTokens -= this.options.maxInputTokens + requestedOutput;
       budget.inFlight -= 1;
     }
   }
