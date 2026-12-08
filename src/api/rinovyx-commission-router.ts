@@ -180,13 +180,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           [tenantId, orderId]
         );
         if (!itemRows.length) return { kind: "not_eligible" as const };
-        const rateRows = await tx.query<{ category_slug: string; rate_bps: number }>(
-          `SELECT DISTINCT ON (category_slug) category_slug, rate_bps
+        const rateRows = await tx.query<{ category_slug: string; rate_bps: number; policy_version: number }>(
+          `SELECT DISTINCT ON (category_slug) category_slug, rate_bps, policy_version
              FROM rinovyx_commission_category_rates
             WHERE effective_at <= now()
             ORDER BY category_slug, policy_version DESC, effective_at DESC`
         );
-        const rates = new Map(rateRows.map(row => [row.category_slug, row.rate_bps]));
+        const rates = new Map(rateRows.map(row => [row.category_slug, { rateBps: row.rate_bps, policyVersion: row.policy_version }]));
+        const commissionPolicyVersion = Math.max(...rateRows.map(row => row.policy_version));
         let eligible = 0n;
         let commission = 0n;
         let weightedRateNumerator = 0n;
@@ -198,10 +199,10 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           const rate = rates.get(item.category_slug_snapshot);
           if (rate === undefined) return { kind: "rate_not_configured" as const };
           const amount = BigInt(item.eligible_minor_units);
-          const categoryCommission = calculateRinovyxCommissionMinorUnits(amount, rate);
+          const categoryCommission = calculateRinovyxCommissionMinorUnits(amount, rate.rateBps);
           eligible += amount;
           commission += categoryCommission;
-          weightedRateNumerator += amount * BigInt(rate);
+          weightedRateNumerator += amount * BigInt(rate.rateBps);
           categoryBreakdown.push({
             categorySlug: item.category_slug_snapshot,
             eligibleNetMinorUnits: amount.toString(),
@@ -235,7 +236,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
              (assessment_id, tenant_id, order_id, campaign_id, currency_code,
               currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
               commission_minor_units, settlement_date, state, commission_policy_version, category_breakdown)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', 1, $11::jsonb)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', $11, $12::jsonb)
            ON CONFLICT (tenant_id, order_id) DO NOTHING
            RETURNING assessment_id::text AS assessment_id, order_id::text AS order_id,
                      currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
@@ -243,7 +244,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                      settlement_date::text AS settlement_date, state`,
           [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
             order.currency_minor_unit_exponent, eligible.toString(),
-            commissionRateBps, commission.toString(), settlementDate, JSON.stringify(categoryBreakdown)]
+            commissionRateBps, commission.toString(), settlementDate, commissionPolicyVersion, JSON.stringify(categoryBreakdown)]
         );
         if (!inserted[0]) {
           const raced = await tx.query<AssessmentRow>(
