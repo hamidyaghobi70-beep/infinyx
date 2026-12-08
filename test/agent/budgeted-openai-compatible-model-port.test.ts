@@ -97,6 +97,21 @@ describe("budgeted optional model adapter", () => {
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
   });
 
+  it("rejects zero-token usage for a non-empty prompt and response", async () => {
+    const port = createPort(vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "non-empty output" } }],
+      usage: { prompt_tokens: 0, completion_tokens: 0 }
+    }), { status: 200 })) as typeof fetch);
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  });
+
+  it("rejects a non-finite request deadline before dispatch", async () => {
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl);
+    await expect(port.complete({ ...request(), deadlineAt: Number.NaN })).rejects.toThrow();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("rejects a prompt above the byte-size ceiling before tokenization", async () => {
     const countInputTokens = vi.fn(() => 1);
     const fetchImpl = vi.fn() as typeof fetch;
