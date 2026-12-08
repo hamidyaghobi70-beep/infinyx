@@ -58,8 +58,13 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
   }
 
   async complete(request: ModelCompletionRequest): Promise<string> {
-    if (request.prompt.length === 0 || request.prompt.length > this.options.maxInputTokens) {
-      throw new TypeError("Model prompt exceeds the configured input boundary.");
+    // UTF-8 byte length is a conservative pre-dispatch upper bound on token
+    // count: every token must consume at least one input byte. This may reject
+    // some prompts that a provider tokenizer would fit, but it prevents a
+    // character-count check from under-reserving the configured token ceiling.
+    const promptBytes = new TextEncoder().encode(request.prompt).byteLength;
+    if (promptBytes === 0 || promptBytes > this.options.maxInputTokens) {
+      throw new TypeError("Model prompt exceeds the configured input-token safety boundary.");
     }
     if (request.signal.aborted || Date.now() >= request.deadlineAt) {
       throw new DOMException("Model request deadline exceeded.", "AbortError");
