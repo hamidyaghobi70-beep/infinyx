@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { assertMerchantGrowthServicesNotSuspended, MerchantServiceSuspendedError } from "../../src/api/rinovyx-merchant-service-guard.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -273,5 +274,57 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [foreignTenantId]
     );
     expect(rlsHidden.rows[0]?.count).toBe("0");
+  });
+  it("serializes a concurrent growth-service check behind suspension start in PostgreSQL", async () => {
+    const statementId = randomUUID();
+    const first = await appPool.connect();
+    const second = await appPool.connect();
+    let firstOpen = false;
+    let secondOpen = false;
+    let suspensionInserted = false;
+    try {
+      await adminPool.query(
+        "INSERT INTO rinovyx_daily_settlement_statements (statement_id, tenant_id, settlement_date, currency_code, currency_minor_unit_exponent, amount_due_minor_units, state) VALUES ($1::uuid, $2, CURRENT_DATE, 'IRR', 0, 100, 'overdue')",
+        [statementId, tenantId]
+      );
+      await first.query("BEGIN");
+      firstOpen = true;
+      await first.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await first.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["rinovyx-service:" + tenantId]);
+      await second.query("BEGIN");
+      secondOpen = true;
+      await second.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      const secondPid = await second.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      const guardedCheck = assertMerchantGrowthServicesNotSuspended({
+        query: async <Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) =>
+          (await second.query<Row>(sql, [...values])).rows
+      }, tenantId);
+      let waitingForLock = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1", [secondPid.rows[0]!.pid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") { waitingForLock = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(waitingForLock).toBe(true);
+      await first.query(
+        "INSERT INTO rinovyx_merchant_service_suspensions (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until) VALUES ($1::uuid, $2, $3::uuid, now(), now(), now() + interval '24 hours')",
+        [randomUUID(), tenantId, statementId]
+      );
+      suspensionInserted = true;
+      await first.query("COMMIT");
+      firstOpen = false;
+      await expect(guardedCheck).rejects.toBeInstanceOf(MerchantServiceSuspendedError);
+      await second.query("ROLLBACK");
+      secondOpen = false;
+    } finally {
+      if (firstOpen) await first.query("ROLLBACK");
+      if (secondOpen) await second.query("ROLLBACK");
+      first.release();
+      second.release();
+      if (suspensionInserted) await adminPool.query("DELETE FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1 AND statement_id = $2::uuid", [tenantId, statementId]);
+      await adminPool.query("DELETE FROM rinovyx_daily_settlement_statements WHERE tenant_id = $1 AND statement_id = $2::uuid", [tenantId, statementId]);
+    }
   });
 });
