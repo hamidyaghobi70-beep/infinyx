@@ -719,12 +719,12 @@
       select.textContent="";
       result.categories.forEach(category=>{
         const option=document.createElement("option");
-        option.value=category.slug;option.textContent=category.label;select.append(option);
+        option.value=category.slug;option.textContent=category.label;option.defaultSelected=category.slug==="other";select.append(option);
       });
       if(result.categories.some(category=>category.slug==="other"))select.value="other";else select.selectedIndex=0;
     }catch{
       select.textContent="";
-      const option=document.createElement("option");option.value="other";option.textContent="سایر محصولات";select.append(option);
+      const option=document.createElement("option");option.value="other";option.textContent="سایر محصولات";option.defaultSelected=true;select.append(option);
       setFormStatus("product-status","فهرست دسته‌بندی‌ها دریافت نشد؛ فهرست دسته‌ها در دسترس نیست.","error");
     }
   }
