@@ -52,7 +52,7 @@ async function newPage(workspaceResponse) {
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
-  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], onboardingRequests: [] };
+  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], salesSuggestionHeaders: [], salesSuggestions: [], onboardingRequests: [] };
   await page.route("**/auth/session", async route => {
     await route.fulfill({ status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
@@ -78,6 +78,28 @@ async function newPage(workspaceResponse) {
       contentType: "application/json",
       body: JSON.stringify({ tenantId: "tenant-created", role: "owner" })
     });
+  });
+  await page.route("**/api/sales/**", async route => {
+    const request = route.request();
+    const body = request.postDataJSON();
+    apiState.salesSuggestionHeaders.push(request.headers()["x-infinyx-csrf"] ?? "");
+    if (request.method() !== "POST" ||
+        request.headers()["x-infinyx-csrf"] !== "browser-test-csrf" ||
+        new URL(request.url()).pathname !== "/api/sales/assistant/reply-suggestion") {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+      return;
+    }
+    apiState.salesSuggestions.push(body);
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      suggestion: {
+        agent: "RINOVYX Sales Assistant",
+        draftReply: "سلام، درباره محصول آزمایشی خوشحالیم راهنمایی‌تان کنیم.",
+        contextUsed: ["نام محصول", "قیمت ثبت‌شده محصول"],
+        missingDetails: [],
+        sellerReviewRequired: true,
+        externalMessageSent: false
+      }
+    }) });
   });
   await page.route("**/api/store/**", async route => {
     const request = route.request();
@@ -210,6 +232,16 @@ try {
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
+
+    await page.locator("#sales-assistant-form [name=productId]").selectOption(test.apiState.products[0].productId);
+    await page.locator("#sales-assistant-form [name=customerMessage]").fill("سلام، درباره محصول توضیح می‌خواهم.");
+    await page.locator("#sales-assistant-form [name=tone]").selectOption("friendly");
+    await page.locator("#sales-assistant-form button[type=submit]").click();
+    await page.getByText("پیش‌نویس آماده شد؛ بررسی و تأیید فروشنده الزامی است. هیچ پیامی ارسال نشده است.").waitFor();
+    await page.locator("#sales-reply-output").getByText("سلام، درباره محصول آزمایشی خوشحالیم راهنمایی‌تان کنیم.").waitFor();
+    assert.equal(test.apiState.salesSuggestions.length, 1);
+    assert.equal(test.apiState.salesSuggestions[0].productId, test.apiState.products[0].productId);
+    assert.deepEqual(test.apiState.salesSuggestionHeaders, ["browser-test-csrf"]);
 
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
