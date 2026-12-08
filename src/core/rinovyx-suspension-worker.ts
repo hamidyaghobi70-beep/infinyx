@@ -43,7 +43,7 @@ export async function runRinovyxSuspensionSweep(
   for (const job of jobs.rows) {
     if (!validTenantId(job.tenant_id) ||
         typeof job.settlement_date !== "string" ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/u.test(job.settlement_date)) {
+        !/^\d{4}-\d{2}-\d{2}$/u.test(job.settlement_date)) {
       settlement_jobs_failed_count += 1;
       continue;
     }
