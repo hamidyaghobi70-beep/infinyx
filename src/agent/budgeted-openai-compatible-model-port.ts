@@ -9,6 +9,9 @@ export interface OpenAICompatibleModelPortOptions {
   readonly maxOutputTokens: number;
   readonly maxRequestsPerDay: number;
   readonly maxTotalTokensPerDay: number;
+  /** Must use the exact tokenizer/version for the configured provider model. */
+  readonly countInputTokens: (prompt: string, model: string) => number;
+  readonly maxResponseBytes?: number;
   readonly fetchImpl?: typeof fetch;
 }
 
@@ -28,43 +31,44 @@ export class ModelProviderResponseError extends Error {
   }
 }
 
+const DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024;
+
 /**
  * Optional OpenAI-compatible adapter. It is inert unless explicitly
  * constructed with credentials by the host application.
  *
- * Budgets are deliberately process-local. They are a defense-in-depth
- * ceiling, not a durable multi-instance billing ledger; production activation
- * must add shared persistent accounting before relying on a monetary cap.
+ * Budgets are process-local and are not a durable financial ledger.
  */
 export class BudgetedOpenAICompatibleModelPort implements ModelPort {
   private readonly fetchImpl: typeof fetch;
   private readonly endpoint: URL;
-  private budget = { day: "", requests: 0, consumedTokens: 0, reservedTokens: 0, inFlight: 0 };
+  private readonly budgets = new Map<string, {
+    requests: number; consumedTokens: number; reservedTokens: number; inFlight: number;
+  }>();
 
   constructor(private readonly options: OpenAICompatibleModelPortOptions) {
     this.endpoint = new URL(options.endpoint);
+    const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
     if (this.endpoint.protocol !== "https:" ||
         this.endpoint.username || this.endpoint.password ||
         this.endpoint.hash || this.endpoint.search ||
         !options.apiKey.trim() || !options.model.trim() ||
+        typeof options.countInputTokens !== "function" ||
         !Number.isInteger(options.timeoutMs) || options.timeoutMs < 500 || options.timeoutMs > 30_000 ||
         !Number.isInteger(options.maxInputTokens) || options.maxInputTokens < 1 || options.maxInputTokens > 4096 ||
         !Number.isInteger(options.maxOutputTokens) || options.maxOutputTokens < 1 || options.maxOutputTokens > 2048 ||
         !Number.isInteger(options.maxRequestsPerDay) || options.maxRequestsPerDay < 1 ||
-        !Number.isInteger(options.maxTotalTokensPerDay) || options.maxTotalTokensPerDay < options.maxInputTokens + options.maxOutputTokens) {
+        !Number.isInteger(options.maxTotalTokensPerDay) || options.maxTotalTokensPerDay < options.maxInputTokens + options.maxOutputTokens ||
+        !Number.isInteger(maxResponseBytes) || maxResponseBytes < 1024 || maxResponseBytes > 1024 * 1024) {
       throw new TypeError("Invalid model provider configuration.");
     }
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
   async complete(request: ModelCompletionRequest): Promise<string> {
-    // UTF-8 byte length is a conservative pre-dispatch upper bound on token
-    // count: every token must consume at least one input byte. This may reject
-    // some prompts that a provider tokenizer would fit, but it prevents a
-    // character-count check from under-reserving the configured token ceiling.
-    const promptBytes = new TextEncoder().encode(request.prompt).byteLength;
-    if (promptBytes === 0 || promptBytes > this.options.maxInputTokens) {
-      throw new TypeError("Model prompt exceeds the configured input-token safety boundary.");
+    const inputTokens = this.options.countInputTokens(request.prompt, this.options.model);
+    if (!Number.isInteger(inputTokens) || inputTokens < 1 || inputTokens > this.options.maxInputTokens) {
+      throw new TypeError("Model prompt exceeds the configured input-token limit.");
     }
     if (request.signal.aborted || Date.now() >= request.deadlineAt) {
       throw new DOMException("Model request deadline exceeded.", "AbortError");
@@ -80,12 +84,12 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     );
     if (budget.inFlight >= 2 ||
         budget.requests >= this.options.maxRequestsPerDay ||
-        budget.consumedTokens + budget.reservedTokens + this.options.maxInputTokens + requestedOutput > this.options.maxTotalTokensPerDay) {
+        budget.consumedTokens + budget.reservedTokens + inputTokens + requestedOutput > this.options.maxTotalTokensPerDay) {
       throw new ModelBudgetExceededError();
     }
 
     budget.requests += 1;
-    budget.reservedTokens += this.options.maxInputTokens + requestedOutput;
+    budget.reservedTokens += inputTokens + requestedOutput;
     budget.inFlight += 1;
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort(request.signal.reason);
@@ -96,12 +100,10 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     let usageSettled = false;
 
     try {
-      // Once fetch is invoked, a thrown error or timeout cannot prove that the
-      // provider did not receive the request. Conservatively consume the full
-      // reservation unless validated usage settles the request.
       dispatchAttempted = true;
       const response = await this.fetchImpl(this.endpoint, {
         method: "POST",
+        redirect: "error",
         headers: {
           "Authorization": "Bearer " + this.options.apiKey,
           "Content-Type": "application/json"
@@ -118,7 +120,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
         throw new DOMException("Model request deadline exceeded.", "AbortError");
       }
       if (!response.ok) throw new ModelProviderResponseError();
-      const payload: unknown = await response.json();
+      const payload = await this.readBoundedJson(response, this.options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES);
       if (controller.signal.aborted || Date.now() >= request.deadlineAt) {
         throw new DOMException("Model request deadline exceeded.", "AbortError");
       }
@@ -134,10 +136,12 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       if (!message || typeof message !== "object" ||
           typeof (message as Record<string, unknown>).content !== "string" ||
           !Number.isInteger(promptTokens) || (promptTokens as number) < 0 ||
-          (promptTokens as number) > this.options.maxInputTokens ||
+          (promptTokens as number) > inputTokens ||
           !Number.isInteger(completionTokens) || (completionTokens as number) < 0 ||
           (completionTokens as number) > requestedOutput ||
-          (promptTokens as number) + (completionTokens as number) > this.options.maxTotalTokensPerDay) throw new ModelProviderResponseError();
+          (promptTokens as number) + (completionTokens as number) > this.options.maxTotalTokensPerDay) {
+        throw new ModelProviderResponseError();
+      }
       const output = ((message as Record<string, unknown>).content as string).trim();
       if (!output || output.length > 12_000) throw new ModelProviderResponseError();
       budget.consumedTokens += (promptTokens as number) + (completionTokens as number);
@@ -147,24 +151,57 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       clearTimeout(timeout);
       request.signal.removeEventListener("abort", abortFromCaller);
       if (dispatchAttempted && !usageSettled) {
-        budget.consumedTokens += this.options.maxInputTokens + requestedOutput;
+        budget.consumedTokens += inputTokens + requestedOutput;
       }
-      budget.reservedTokens -= this.options.maxInputTokens + requestedOutput;
+      budget.reservedTokens -= inputTokens + requestedOutput;
       budget.inFlight -= 1;
     }
   }
 
-  private currentBudget(): typeof this.budget {
-    const currentDay = new Date().toISOString().slice(0, 10);
-    if (currentDay !== this.budget.day) {
-      this.budget = {
-        day: currentDay,
-        requests: 0,
-        consumedTokens: 0,
-        reservedTokens: 0,
-        inFlight: 0
-      };
+  private async readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+    const declaredLength = response.headers.get("content-length");
+    if (declaredLength && Number(declaredLength) > maxBytes) throw new ModelProviderResponseError();
+    if (!response.body) throw new ModelProviderResponseError();
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new ModelProviderResponseError();
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
     }
-    return this.budget;
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    try {
+      return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    } catch {
+      throw new ModelProviderResponseError();
+    }
+  }
+
+  private currentBudget(): { requests: number; consumedTokens: number; reservedTokens: number; inFlight: number } {
+    const currentDay = new Date().toISOString().slice(0, 10);
+    let budget = this.budgets.get(currentDay);
+    if (!budget) {
+      budget = { requests: 0, consumedTokens: 0, reservedTokens: 0, inFlight: 0 };
+      this.budgets.set(currentDay, budget);
+    }
+    for (const [day, oldBudget] of this.budgets) {
+      if (day !== currentDay && oldBudget.inFlight === 0) this.budgets.delete(day);
+    }
+    return budget;
   }
 }
