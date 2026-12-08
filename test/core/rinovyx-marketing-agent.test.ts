@@ -40,7 +40,7 @@ describe("RINOVYX local-first marketing agent", () => {
 
   it("removes control characters from untrusted product text", () => {
     const plan = createRinovyxMarketingPlan({
-      ...base, productName: "محصول\\u0000 تست"
+      ...base, productName: "محصول\u0000 تست"
     });
     expect(plan.productName).toBe("محصول  تست");
   });
