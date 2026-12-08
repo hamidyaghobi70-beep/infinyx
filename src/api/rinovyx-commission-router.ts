@@ -193,7 +193,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         let weightedRateNumerator = 0n;
         const categoryBreakdown: {
           categorySlug: string; eligibleNetMinorUnits: string;
-          rateBps: number; commissionMinorUnits: string;
+          rateBps: number; policyVersion: number; commissionMinorUnits: string;
         }[] = [];
         for (const item of itemRows) {
           const rate = rates.get(item.category_slug_snapshot);
@@ -206,7 +206,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           categoryBreakdown.push({
             categorySlug: item.category_slug_snapshot,
             eligibleNetMinorUnits: amount.toString(),
-            rateBps: rate,
+            rateBps: rate.rateBps,
+            policyVersion: rate.policyVersion,
             commissionMinorUnits: categoryCommission.toString()
           });
         }
