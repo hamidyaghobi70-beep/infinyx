@@ -3,7 +3,8 @@ exports.shorthands = undefined;
 exports.up = pgm => {
   pgm.sql(`
     -- The finance executor can perform only the narrow, database-owned close
-    -- transition. The app role receives EXECUTE on the two functions only.
+    -- transition. A separate non-login worker group receives EXECUTE; the
+    -- tenant-facing application role receives no cross-tenant worker access.
     GRANT SELECT ON public.rinovyx_commission_assessments,
       public.rinovyx_commission_adjustments,
       public.rinovyx_daily_settlement_adjustment_allocations
@@ -449,8 +450,8 @@ exports.up = pgm => {
       OWNER TO infinyx_platform_finance_executor;
     REVOKE ALL ON FUNCTION public.list_rinovyx_due_settlement_jobs() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.process_rinovyx_due_settlement(text, date) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.list_rinovyx_due_settlement_jobs() TO infinyx_app;
-    GRANT EXECUTE ON FUNCTION public.process_rinovyx_due_settlement(text, date) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.list_rinovyx_due_settlement_jobs() TO infinyx_rinovyx_worker;
+    GRANT EXECUTE ON FUNCTION public.process_rinovyx_due_settlement(text, date) TO infinyx_rinovyx_worker;
   `);
 };
 
