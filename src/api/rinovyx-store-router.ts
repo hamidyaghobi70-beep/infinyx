@@ -517,6 +517,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        await assertMerchantCommercialOperationsNotSuspended(transaction, tenantId);
         if (Object.hasOwn(body, "price")) {
           const stores = await transaction.query<{
             currency_minor_unit_exponent: number | null;
@@ -589,6 +590,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        if (!archived) await assertMerchantCommercialOperationsNotSuspended(transaction, tenantId);
         const rows = await transaction.query<{ product_id: string }>(
           `UPDATE products
               SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
