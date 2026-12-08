@@ -24,9 +24,15 @@ exports.up = (pgm) => {
     AS $function$
     DECLARE
       active_count integer;
+      should_check_capacity boolean := false;
     BEGIN
-      IF TG_OP = 'INSERT'
-         OR (OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL) THEN
+      IF TG_OP = 'INSERT' THEN
+        should_check_capacity := true;
+      ELSIF OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL THEN
+        should_check_capacity := true;
+      END IF;
+
+      IF should_check_capacity THEN
         -- A per-tenant row lock serializes concurrent creates and restores.
         PERFORM 1 FROM public.tenants WHERE id = NEW.tenant_id FOR UPDATE;
         SELECT count(*)::integer
