@@ -181,9 +181,10 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         if (!itemRows.length) return { kind: "not_eligible" as const };
         const rateRows = await tx.query<{ category_slug: string; rate_bps: number }>(
-          `SELECT category_slug, rate_bps
+          `SELECT DISTINCT ON (category_slug) category_slug, rate_bps
              FROM rinovyx_commission_category_rates
-            WHERE effective_at <= now() AND policy_version = 1`
+            WHERE effective_at <= now()
+            ORDER BY category_slug, policy_version DESC, effective_at DESC`
         );
         const rates = new Map(rateRows.map(row => [row.category_slug, row.rate_bps]));
         let eligible = 0n;
