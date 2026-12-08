@@ -64,6 +64,10 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     if (request.signal.aborted || Date.now() >= request.deadlineAt) {
       throw new DOMException("Model request deadline exceeded.", "AbortError");
     }
+    if (request.maxOutputTokens !== undefined &&
+        (!Number.isInteger(request.maxOutputTokens) || request.maxOutputTokens < 1)) {
+      throw new TypeError("Invalid per-request output token limit.");
+    }
     const budget = this.currentBudget();
     const requestedOutput = Math.min(
       this.options.maxOutputTokens,
@@ -99,8 +103,14 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
         }),
         signal: controller.signal
       });
+      if (controller.signal.aborted || Date.now() >= request.deadlineAt) {
+        throw new DOMException("Model request deadline exceeded.", "AbortError");
+      }
       if (!response.ok) throw new ModelProviderResponseError();
       const payload: unknown = await response.json();
+      if (controller.signal.aborted || Date.now() >= request.deadlineAt) {
+        throw new DOMException("Model request deadline exceeded.", "AbortError");
+      }
       if (!payload || typeof payload !== "object") throw new ModelProviderResponseError();
       const root = payload as Record<string, unknown>;
       const choices = root.choices;
