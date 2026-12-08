@@ -61,7 +61,7 @@ async function newPage(workspaceResponse) {
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
     ],
-    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false
+    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false, financeCapabilities: { canVerify: true, canReject: true }
   };
   for (const item of apiState.financeQueue) apiState.financeDetails[item.paymentSubmissionId] = { ...item };
   await page.route("**/auth/session", async route => {
@@ -74,6 +74,10 @@ async function newPage(workspaceResponse) {
     const suffix = path.replace("/api/platform/finance", "");
     if (apiState.financeAccessDenied) {
       await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "platform_resource_not_found" }) });
+      return;
+    }
+    if (request.method() === "GET" && suffix === "/capabilities") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiState.financeCapabilities) });
       return;
     }
     if (request.method() === "GET" && suffix === "/payment-submissions") {
@@ -584,6 +588,18 @@ try {
     assert.equal(apiState.financeMutations[1].csrf, "browser-test-csrf");
     assert.deepEqual(apiState.financeMutations[0].body, {});
     assert.equal(apiState.financeMutations[1].body.reason, "رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await test.context.close();
+  }
+
+  // Read-only platform finance roles see the queue but never receive action controls.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    test.apiState.financeCapabilities = { canVerify: false, canReject: false };
+    await test.page.goto(origin + "/platform/finance");
+    await test.page.locator("#queue").getByRole("button").first().click();
+    await test.page.getByText("این حساب فقط مجوز مشاهده دارد").waitFor();
+    assert.equal(await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).count(), 0);
+    assert.equal(await test.page.getByRole("button", { name: "رد درخواست" }).count(), 0);
     await test.context.close();
   }
 
