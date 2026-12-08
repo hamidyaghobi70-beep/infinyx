@@ -489,8 +489,9 @@
       if(!Array.isArray(result.campaigns)||!result.campaigns.length){
         showEmpty(list,"هنوز کمپینی ثبت نشده است","پس از ذخیره پیش‌نویس و ثبت سرنخ یا سفارش منتسب، نتایج اینجا ظاهر می‌شوند.");
       }else result.campaigns.forEach(item=>{
-        const value=item.currencyCode
-          ? item.currencyCode+" "+formatMarketingMinor(item.recordedOrderValueMinorUnits,item.currencyMinorUnitExponent)
+        const currencyTotals=Array.isArray(item.recordedOrderValuesByCurrency)?item.recordedOrderValuesByCurrency:[];
+        const value=currencyTotals.length
+          ? currencyTotals.map(total=>total.currencyCode+" "+formatMarketingMinor(total.recordedOrderValueMinorUnits,total.currencyMinorUnitExponent)).join(" · ")
           : "بدون سفارش منتسب";
         const actions=[];
         if(item.status==="draft"&&["owner","admin","manager","editor"].includes(selectedWorkspaceRole)){
