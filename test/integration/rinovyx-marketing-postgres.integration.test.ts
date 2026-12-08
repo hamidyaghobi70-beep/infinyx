@@ -282,6 +282,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     let firstOpen = false;
     let secondOpen = false;
     let suspensionInserted = false;
+    let guardedCheck: Promise<void> | undefined;
     try {
       await adminPool.query(
         "INSERT INTO rinovyx_daily_settlement_statements (statement_id, tenant_id, settlement_date, currency_code, currency_minor_unit_exponent, amount_due_minor_units, state) VALUES ($1::uuid, $2, CURRENT_DATE, 'IRR', 0, 100, 'overdue')",
@@ -295,7 +296,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       secondOpen = true;
       await second.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const secondPid = await second.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
-      const guardedCheck = assertMerchantGrowthServicesNotSuspended({
+      guardedCheck = assertMerchantGrowthServicesNotSuspended({
         query: async <Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) =>
           (await second.query(sql, [...values])).rows as Row[]
       }, tenantId);
@@ -320,6 +321,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       secondOpen = false;
     } finally {
       if (firstOpen) await first.query("ROLLBACK");
+      if (guardedCheck) await guardedCheck.catch(() => undefined);
       if (secondOpen) await second.query("ROLLBACK");
       first.release();
       second.release();
