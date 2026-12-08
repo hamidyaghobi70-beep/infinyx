@@ -89,6 +89,8 @@ exports.up = pgm => {
       tenant_id text NOT NULL,
       order_id uuid NOT NULL,
       buyer_access_token_hash bytea NOT NULL CHECK (octet_length(buyer_access_token_hash) = 32),
+      buyer_access_expires_at timestamptz NOT NULL,
+      buyer_access_revoked_at timestamptz,
       buyer_name varchar(160) NOT NULL,
       buyer_phone varchar(32) NOT NULL,
       buyer_email varchar(254),
@@ -113,7 +115,9 @@ exports.up = pgm => {
       CHECK (buyer_phone = btrim(buyer_phone) AND char_length(buyer_phone) BETWEEN 7 AND 32),
       CHECK (buyer_email IS NULL OR (buyer_email = btrim(buyer_email) AND char_length(buyer_email) BETWEEN 3 AND 254)),
       CHECK (jsonb_typeof(order_summary) = 'object'),
-      CHECK (payment_instruction_version > 0)
+      CHECK (payment_instruction_version > 0),
+      CHECK (buyer_access_expires_at > created_at AND buyer_access_expires_at <= created_at + interval '90 days'),
+      CHECK (buyer_access_revoked_at IS NULL OR buyer_access_revoked_at >= created_at)
     );
 
     CREATE TABLE rinovyx_buyer_payment_receipts (
@@ -217,16 +221,20 @@ exports.up = pgm => {
     CREATE FUNCTION guard_rinovyx_buyer_checkout_snapshot()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
-      IF (NEW.tenant_id, NEW.order_id, NEW.buyer_access_token_hash, NEW.buyer_name,
+      IF (NEW.tenant_id, NEW.order_id, NEW.buyer_access_token_hash, NEW.buyer_access_expires_at, NEW.buyer_name,
           NEW.buyer_phone, NEW.buyer_email, NEW.disclosure_version,
           NEW.disclosure_content_sha256, NEW.order_summary, NEW.order_summary_sha256,
           NEW.acknowledged_at, NEW.payment_instruction_id, NEW.payment_instruction_version)
          IS DISTINCT FROM
-         (OLD.tenant_id, OLD.order_id, OLD.buyer_access_token_hash, OLD.buyer_name,
+         (OLD.tenant_id, OLD.order_id, OLD.buyer_access_token_hash, OLD.buyer_access_expires_at, OLD.buyer_name,
           OLD.buyer_phone, OLD.buyer_email, OLD.disclosure_version,
           OLD.disclosure_content_sha256, OLD.order_summary, OLD.order_summary_sha256,
           OLD.acknowledged_at, OLD.payment_instruction_id, OLD.payment_instruction_version) THEN
         RAISE EXCEPTION 'Buyer checkout terms and acknowledgement snapshot are immutable';
+      END IF;
+      IF OLD.buyer_access_revoked_at IS NOT NULL
+         AND NEW.buyer_access_revoked_at IS DISTINCT FROM OLD.buyer_access_revoked_at THEN
+        RAISE EXCEPTION 'Buyer access revocation is immutable';
       END IF;
       IF OLD.payment_status IN ('verified','reversed') AND NEW.payment_status <> OLD.payment_status THEN
         RAISE EXCEPTION 'Verified or reversed buyer payment requires a separately audited corrective flow';
