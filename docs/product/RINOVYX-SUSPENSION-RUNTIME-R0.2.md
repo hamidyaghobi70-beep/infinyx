@@ -1,43 +1,31 @@
-# RINOVYX — Merchant Suspension and Daily Settlement Runtime R0.3
+# RINOVYX — Merchant Suspension Runtime R0.2
 
 - Document ID: RINOVYX-SUSPENSION-RUNTIME-001
-- Revision: R0.3
-- Supersedes: R0.2
-- Status: IMPLEMENTATION DRAFT — AUTOMATIC DAILY CLOSE AND SUSPENSION CODED; NOT APPROVED FOR PRODUCTION
-- Scope: private MVP financial close and suspension automation
+- Revision: R0.2
+- Supersedes: R0.1
+- Status: IMPLEMENTATION DRAFT — AUTOMATIC SUSPENSION CODED; NOT APPROVED FOR PRODUCTION
+- Scope: private MVP suspension enforcement
 - Time zone: Asia/Tehran
 
 ## 1. Founder authorization and implementation boundary
 
-Founder authorized design and implementation of:
-1. Automatic daily settlement statement closure after the Tehran calendar day ends.
-2. Automatic merchant suspension when an eligible closed statement remains overdue after the cutoff.
-3. A one-shot worker that runs both stages in order.
+Founder authorized design and implementation of automatic merchant suspension after the settlement cutoff. This revision adds a database-owned, idempotent suspension sweep and a one-shot worker command.
 
-This authorization covers code, migration source, documentation and tests only. It does not approve migration execution outside disposable CI databases, worker/scheduler activation, production financial execution, provider connection, merge, release or deployment.
+This authorization does not approve migration execution, worker activation, production financial execution, provider connection, merge, release or deployment.
 
-## 2. Automated daily settlement close
+## 2. Automatic suspension behavior
 
-- The worker discovers payable commission assessments whose settlement date is earlier than the current Asia/Tehran calendar date.
-- It processes each tenant/date pair in its own database transaction.
-- It uses the same tenant service lock and settlement-date advisory lock as commercial guards, manual close and suspension. The lock order is service lock first, settlement lock second.
-- It groups commission assessments by currency and minor-unit exponent, creates the daily statement idempotently, attaches assessment items, and closes the statement.
-- Only posted commission adjustments are eligible as credits. They are allocated FIFO by posting time and adjustment ID. Allocation records remain immutable, unused credit remains available, and historical statements are not rewritten.
-- Each statement close and its append-only security audit event commit atomically. Any failure rolls back that tenant/date transaction; other jobs continue and the worker exits non-zero if any job failed.
-- Existing closed, settled, overdue or disputed statements are never rewritten. A disputed statement is not silently closed or altered.
-- A day with no payable commission assessments does not create a zero-value statement.
-
-## 3. Automatic suspension after close
-
-- After the close sweep, the same worker runs the existing idempotent suspension sweep.
-- A tenant is excluded from suspension while any past payable assessment is missing its corresponding closed/overdue/settled statement. The database suspension function enforces this guard itself as well as the candidate scan, so a direct invocation cannot bypass a failed close.
-- Only closed/overdue statements with a positive undisputed balance remaining after independently verified payments are eligible. Submitted payment claims are not treated as verified payment.
-- The payment deadline (cutoff) is 24 elapsed hours after the statement's actual closed_at timestamp. For legacy closed statements without closed_at, the fallback is 24 elapsed hours after the scheduled Tehran day-end. Suspension starts only after that deadline; the minimum suspension end is another 24 elapsed hours after the cutoff.
-- A whole-statement dispute or any open statement fails closed and blocks suspension.
-- If a later unpaid statement is closed while a merchant remains suspended, the worker extends the cutoff/minimum period to the later statement and writes a separate audit event; it never shortens the suspension.
+- The worker is designed to run every minute through an external scheduler.
+- Each run calls `public.process_rinovyx_due_suspensions()`; it does not accept tenant IDs, settlement dates or suspension timestamps from a caller.
+- The database function scans persisted statements, skips tenants with an active suspension, skips tenants with an open statement, and fails closed when a whole-statement dispute requires review.
+- Only closed/overdue statements with a positive undisputed balance remaining after independently verified payments are eligible. A submitted payment claim is not treated as verified payment.
+- The cutoff is derived from the next calendar midnight in `Asia/Tehran`; the minimum suspension end is exactly 24 elapsed hours after that cutoff.
+- Each tenant is processed in its own database transaction, so advisory and row locks are released immediately after that tenant's audit/suspension commit. The tenant-scoped service lock is shared with commercial-operation guards and manual suspension/reactivation. The settlement-close command also takes that service lock; the settlement advisory lock is acquired before the final payment-balance recheck to serialize against finance verification.
+- Suspension creation and its append-only security audit event are committed atomically. A partial failure for one tenant is isolated; the worker reports a failure count and exits non-zero so the scheduler can alert and retry on its next run.
+- Repeated runs are idempotent. An already-active suspension is not duplicated. If a later unpaid statement is closed while a merchant remains suspended, the worker extends the cutoff/minimum period to the later statement and writes a separate audit event; it never shortens the suspension.
 - Reactivation remains a separate owner-authorized operation requiring both the minimum suspension time to elapse and all undisputed overdue balances to be independently verified as paid.
 
-## 4. Worker execution
+## 3. Worker execution
 
 Build the application once during the deployment build:
 
@@ -46,33 +34,38 @@ npm ci
 npm run build
 ```
 
-The hosting platform scheduler is intended to run this command every minute:
+Configure the hosting platform's scheduler to run this command every minute:
 
 ```sh
 npm run rinovyx:suspension:run
 ```
 
-Each invocation first closes due Tehran settlement days and then evaluates suspensions. It uses the existing PostgreSQL connection and TLS configuration (DATABASE_URL, DATABASE_SSL, and existing TLS CA/server-name settings where required). It requires no external queue or new provider.
+The worker uses the existing PostgreSQL connection and TLS configuration (`DATABASE_URL`, `DATABASE_SSL`, and the existing TLS CA/server-name settings where required). It does not require a new provider, external queue, or additional database credential.
 
-The worker emits aggregate counters only: settlement jobs checked, statements closed, settlement failures, suspension tenants checked, suspended, extended, skipped and failed. It exits non-zero on any failed job so the scheduler can alert and retry.
+Operational acceptance requires retained worker logs, alerting on non-zero exit, and confirmation that the scheduler has not silently stopped. No scheduler has been configured or activated by this change.
 
-No scheduler has been configured or activated by this change.
+## 4. Explicit dependency and current limitation
 
-## 5. Failure, concurrency and financial safety
+The existing daily settlement close operation remains an owner-authorized API command. This worker processes persisted `closed`/`overdue` statements; it does not close a daily statement or create financial ledger entries.
 
-- Each tenant/date close is one atomic database function call; one tenant's failure does not prevent other jobs from running.
-- Daily close, manual close, payment verification, suspension and commercial operations coordinate through PostgreSQL advisory locks.
-- The suspension candidate scan blocks any tenant with a past payable assessment that has not been closed. This prevents suspension based on an incomplete settlement history.
-- Posted credits are allocated with row locks and immutable allocation rows; duplicate worker runs cannot spend the same credit twice.
-- Only independently verified payments reduce the outstanding balance. The worker never verifies or rejects payment evidence.
-- Cross-tenant processing is confined to narrowly scoped SECURITY DEFINER functions owned by the existing non-login finance executor. The application role receives execute permission, not direct cross-tenant table access.
-- Security audit events are written in the same transaction as the financial close or suspension transition.
-- The migration is forward-only.
+Therefore, automatic suspension is implemented once a statement has been closed and its cutoff is due, but the full end-to-end midnight workflow is not yet autonomous. Automating daily statement closure is a separate financial-state transition and requires separate Founder authorization before implementation. Until then, an authorized owner must close each eligible Tehran settlement day for the automatic suspension worker to act on it.
+
+The worker does not send reminders, contact merchants, initiate bank transfers, verify payments, or automatically reactivate accounts.
+
+## 5. Failure and safety behavior
+
+- Database errors do not create a suspension. A failed tenant is rolled back and retried on a later sweep.
+- Open statements and whole-statement disputes fail closed; the worker does not infer non-payment.
+- Only independently verified payments reduce the outstanding amount.
+- The worker does not bypass the application role with a privileged database credential. Cross-tenant work is contained in two narrowly scoped `SECURITY DEFINER` database functions owned by the existing non-login finance executor role; the application role receives execute permission only.
+- Candidate tenant identifiers are consumed internally by the worker and are never logged or returned to API callers. Worker logs contain aggregate counters only, including newly started, extended, skipped and failed tenant counts.
+- The database migration is forward-only.
 
 ## 6. Required before pilot
 
-1. Review and execute migrations 040 and 041 through the separately approved migration process.
-2. Configure the scheduler only after deployment authorization; run every minute and alert on failed executions.
-3. Verify PostgreSQL grants, RLS bypass boundaries, audit atomicity, FIFO credit allocation, concurrency, retry and idempotency in the target staging database.
-4. Validate merchant notices, contract language and dispute handling with legal/accounting reviewers.
-5. Keep merge, release, deployment, provider connection, scheduler activation and real financial execution behind separate Founder approvals.
+1. Review and execute migration 040 through the separately approved migration process.
+2. Obtain Founder authorization for automatic daily statement closure if full midnight-to-suspension automation is required.
+3. Configure the scheduler only after deployment authorization; run every minute and alert on failed executions.
+4. Verify PostgreSQL grants, RLS behavior, audit atomicity, concurrency, and idempotency in the target staging database.
+5. Validate merchant notices, contract language, and dispute handling with legal/accounting reviewers.
+6. Keep merge, release, deployment, provider connection, and real financial execution behind separate Founder approvals.
