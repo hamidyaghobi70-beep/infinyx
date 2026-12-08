@@ -297,7 +297,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       const secondPid = await second.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
       const guardedCheck = assertMerchantGrowthServicesNotSuspended({
         query: async <Row = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) =>
-          (await second.query<Row>(sql, [...values])).rows
+          (await second.query(sql, [...values])).rows as Row[]
       }, tenantId);
       let waitingForLock = false;
       for (let attempt = 0; attempt < 100; attempt += 1) {
