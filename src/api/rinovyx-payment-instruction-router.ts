@@ -11,6 +11,16 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const IRAN_IBAN = /^IR[0-9]{24}$/u;
 
+function validIranianIban(value: string): boolean {
+  if (!IRAN_IBAN.test(value)) return false;
+  const rearranged = value.slice(4) + "1827" + value.slice(2, 4);
+  let remainder = 0;
+  for (const digit of rearranged) {
+    remainder = (remainder * 10 + Number(digit)) % 97;
+  }
+  return remainder === 1;
+}
+
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
   if (typeof value !== "string" || !value.trim() || value.length > 256 || CONTROL.test(value)) {
@@ -33,7 +43,7 @@ function operationError(response: Response, error: unknown): void {
 }
 
 function maskIban(value: string): string {
-  return value.slice(0, 4) + "*".repeat(16) + value.slice(-4);
+  return value.slice(0, 4) + "*".repeat(18) + value.slice(-4);
 }
 
 /** Seller-managed bank instructions. A submitted account is never displayed as payable until independently verified. */
@@ -91,7 +101,7 @@ export function createRinovyxPaymentInstructionRouter(pool: Pool): Router {
     const bankName = body.bankName === undefined || body.bankName === null
       ? null : typeof body.bankName === "string" ? body.bankName.trim() : undefined;
     if (beneficiaryName.length < 2 || beneficiaryName.length > 160 || CONTROL.test(beneficiaryName) ||
-        !IRAN_IBAN.test(iban) || bankName === undefined ||
+        !validIranianIban(iban) || bankName === undefined ||
         (bankName !== null && (bankName.length < 2 || bankName.length > 120 || CONTROL.test(bankName)))) {
       response.status(400).json({ error: "invalid_payment_instruction" }); return;
     }
