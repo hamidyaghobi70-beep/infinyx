@@ -9,7 +9,11 @@ export interface OpenAICompatibleModelPortOptions {
   readonly maxOutputTokens: number;
   readonly maxRequestsPerDay: number;
   readonly maxTotalTokensPerDay: number;
-  /** Must use the exact tokenizer/version for the configured provider model. */
+  /**
+   * Must count provider-serialized input, including chat/message framing and
+   * template overhead, using the exact tokenizer/version for this model.
+   * Counting prompt text alone is insufficient.
+   */
   readonly countInputTokens: (prompt: string, model: string) => number;
   readonly allowedHosts: readonly string[];
   readonly maxPromptBytes?: number;
@@ -172,7 +176,10 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
 
   private async readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
     const declaredLength = response.headers.get("content-length");
-    if (declaredLength && Number(declaredLength) > maxBytes) throw new ModelProviderResponseError();
+    if (declaredLength && Number(declaredLength) > maxBytes) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new ModelProviderResponseError();
+    }
     if (!response.body) throw new ModelProviderResponseError();
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
