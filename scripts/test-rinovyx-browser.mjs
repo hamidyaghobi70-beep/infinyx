@@ -508,7 +508,7 @@ try {
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
     await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
-    await page.getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    await page.getByText("فرصت خرید و فروش یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
