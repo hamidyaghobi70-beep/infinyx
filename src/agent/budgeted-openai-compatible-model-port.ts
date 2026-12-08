@@ -11,6 +11,8 @@ export interface OpenAICompatibleModelPortOptions {
   readonly maxTotalTokensPerDay: number;
   /** Must use the exact tokenizer/version for the configured provider model. */
   readonly countInputTokens: (prompt: string, model: string) => number;
+  readonly allowedHosts: readonly string[];
+  readonly maxPromptBytes?: number;
   readonly maxResponseBytes?: number;
   readonly fetchImpl?: typeof fetch;
 }
@@ -54,6 +56,10 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
         this.endpoint.hash || this.endpoint.search ||
         !options.apiKey.trim() || !options.model.trim() ||
         typeof options.countInputTokens !== "function" ||
+        !Array.isArray(options.allowedHosts) || options.allowedHosts.length === 0 ||
+        !options.allowedHosts.includes(this.endpoint.hostname.toLowerCase()) ||
+        !Number.isInteger(options.maxPromptBytes ?? 64 * 1024) ||
+        (options.maxPromptBytes ?? 64 * 1024) < 1 || (options.maxPromptBytes ?? 64 * 1024) > 256 * 1024 ||
         !Number.isInteger(options.timeoutMs) || options.timeoutMs < 500 || options.timeoutMs > 30_000 ||
         !Number.isInteger(options.maxInputTokens) || options.maxInputTokens < 1 || options.maxInputTokens > 4096 ||
         !Number.isInteger(options.maxOutputTokens) || options.maxOutputTokens < 1 || options.maxOutputTokens > 2048 ||
@@ -66,6 +72,9 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
   }
 
   async complete(request: ModelCompletionRequest): Promise<string> {
+    if (new TextEncoder().encode(request.prompt).byteLength > (this.options.maxPromptBytes ?? 64 * 1024)) {
+      throw new TypeError("Model prompt exceeds the configured byte-size limit.");
+    }
     const inputTokens = this.options.countInputTokens(request.prompt, this.options.model);
     if (!Number.isInteger(inputTokens) || inputTokens < 1 || inputTokens > this.options.maxInputTokens) {
       throw new TypeError("Model prompt exceeds the configured input-token limit.");
@@ -119,7 +128,10 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       if (controller.signal.aborted || Date.now() >= request.deadlineAt) {
         throw new DOMException("Model request deadline exceeded.", "AbortError");
       }
-      if (!response.ok) throw new ModelProviderResponseError();
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new ModelProviderResponseError();
+      }
       const payload = await this.readBoundedJson(response, this.options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES);
       if (controller.signal.aborted || Date.now() >= request.deadlineAt) {
         throw new DOMException("Model request deadline exceeded.", "AbortError");
