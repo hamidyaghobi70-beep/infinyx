@@ -94,6 +94,7 @@
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی</a>
+        <a href="#sales-assistant"><span class="nav-icon">✧</span>دستیار فروش</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -231,6 +232,27 @@
           <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
         </article>
       </section>
+      <section id="sales-assistant" aria-labelledby="sales-assistant-title">
+        <div class="section-head"><h2 id="sales-assistant-title">دستیار فروش امیرعلی</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
+        <div class="mvp-grid">
+          <article class="panel">
+            <h3>تهیه پیش‌نویس پاسخ</h3>
+            <div class="panel-sub">پاسخ فقط از اطلاعات ثبت‌شده محصول ساخته می‌شود؛ اطلاعات ناموجود حدس زده نمی‌شوند.</div>
+            <form class="mvp-form" id="sales-assistant-form">
+              <label class="wide">محصول<select name="productId" id="sales-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
+              <label>لحن پاسخ<select name="tone"><option value="professional">رسمی</option><option value="friendly">دوستانه</option><option value="concise">کوتاه</option></select></label>
+              <label class="wide">پیام مشتری (اختیاری)<textarea name="customerMessage" maxlength="1200" placeholder="متن پیام را برای درنظرگرفتن زمینه وارد کنید؛ این متن ذخیره نمی‌شود."></textarea></label>
+              <div class="wide"><button class="action-button" id="sales-suggest-button" type="submit" disabled>تهیه پیشنهاد پاسخ</button><p class="form-status" id="sales-assistant-status" role="status"></p></div>
+            </form>
+          </article>
+          <article class="panel">
+            <h3>پیش‌نویس پیشنهادی امیرعلی</h3>
+            <div class="panel-sub">پیش از استفاده، متن و شرایط واقعی فروش را بررسی کنید.</div>
+            <div id="sales-reply-output" class="mvp-list"><div class="empty"><strong>هنوز پاسخی تولید نشده است</strong><span>یک محصول انتخاب و درخواست پیشنهاد پاسخ را ثبت کنید.</span></div></div>
+          </article>
+        </div>
+        <div class="footnote">این قابلیت صرفاً پیش‌نویس تولید می‌کند. هیچ پیامی برای مشتری ارسال نمی‌شود و هیچ سرویس هوش مصنوعی خارجی فراخوانی نمی‌شود.</div>
+      </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
   </div>
@@ -340,6 +362,7 @@
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
     setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+    setOptions($("sales-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     const followList=$("followup-list");followList.textContent="";
     if(!followUps.length)showEmpty(followList,"پیگیری بازی وجود ندارد","پیگیری جدید از فرم ثبت می‌شود.");
     followUps.forEach(item=>{const customer=customers.find(x=>x.customerId===item.customerId);
@@ -378,6 +401,7 @@
     $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageFollowUps||customers.length===0;
     $("order-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
+    $("sales-suggest-button").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
@@ -434,6 +458,54 @@
     }finally{
       button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
     }
+  });
+  $("sales-assistant-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!products.length)return;
+    const button=$("sales-suggest-button");
+    const form=$("sales-assistant-form");
+    const data=new FormData(form);
+    button.disabled=true;
+    $("sales-reply-output").textContent="";
+    setFormStatus("sales-assistant-status","در حال تهیه پیش‌نویس پاسخ…");
+    try{
+      const result=await api("/sales/assistant/reply-suggestion?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+        productId:String(data.get("productId")||""),
+        customerMessage:String(data.get("customerMessage")||"").trim()||null,
+        tone:String(data.get("tone")||"professional")
+      });
+      if(!result.suggestion||typeof result.suggestion.draftReply!=="string")throw new Error("invalid_suggestion");
+      const suggestion=result.suggestion;
+      const output=$("sales-reply-output");
+      const draft=document.createElement("div");draft.className="mvp-row";
+      const main=document.createElement("div");main.className="mvp-row-main";
+      const heading=document.createElement("b");heading.textContent="متن پیشنهادی";
+      const body=document.createElement("span");body.textContent=suggestion.draftReply;
+      main.append(heading,body);draft.append(main);output.append(draft);
+      const facts=document.createElement("div");facts.className="mvp-row";
+      const factMain=document.createElement("div");factMain.className="mvp-row-main";
+      const factHeading=document.createElement("b");factHeading.textContent="اطلاعات استفاده‌شده";
+      const factBody=document.createElement("span");factBody.textContent=(suggestion.contextUsed||[]).join(" · ")||"—";
+      factMain.append(factHeading,factBody);facts.append(factMain);output.append(facts);
+      if(Array.isArray(suggestion.missingDetails)&&suggestion.missingDetails.length){
+        const missing=document.createElement("div");missing.className="mvp-row";
+        const missingMain=document.createElement("div");missingMain.className="mvp-row-main";
+        const missingHeading=document.createElement("b");missingHeading.textContent="اطلاعات تکمیلی موردنیاز";
+        const missingBody=document.createElement("span");missingBody.textContent=suggestion.missingDetails.join("، ");
+        missingMain.append(missingHeading,missingBody);missing.append(missingMain);output.append(missing);
+      }
+      setFormStatus("sales-assistant-status","پیش‌نویس آماده شد؛ بررسی و تأیید فروشنده الزامی است. هیچ پیامی ارسال نشده است.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      setFormStatus("sales-assistant-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تهیه پیشنهاد انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
+    }finally{
+      button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+    }
+  });
+  $("sales-product-select").addEventListener("change",()=>{
+    $("sales-reply-output").textContent="";
+    showEmpty($("sales-reply-output"),"هنوز پاسخی تولید نشده است","برای محصول انتخاب‌شده، پیشنهاد پاسخ جدید بسازید.");
+    setFormStatus("sales-assistant-status","");
   });
   const resetMarketingPlan=()=>{
     currentMarketingPlan=null;
@@ -551,6 +623,9 @@
     showEmpty($("marketing-performance-list"),"گزارش هنوز بارگذاری نشده است","پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.");
     setFormStatus("marketing-performance-status","");
     $("marketing-performance-refresh").disabled=true;
+    $("sales-reply-output").textContent="";
+    showEmpty($("sales-reply-output"),"هنوز پاسخی تولید نشده است","یک محصول انتخاب و درخواست پیشنهاد پاسخ را ثبت کنید.");
+    setFormStatus("sales-assistant-status","");
   };
   const dateLabel = (instant, timezone) => {
     const date = new Date(instant);
