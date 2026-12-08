@@ -474,6 +474,18 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       return new Date(Date.UTC(year!, month! - 1, day! - 3)).toISOString().slice(0, 10);
     })();
     const assessmentId = randomUUID();
+    const earlierStatementId = randomUUID();
+    const earlierSettlementDate = new Date(Date.parse(`${settlementDate}T00:00:00.000Z`) - 24 * 60 * 60 * 1000)
+      .toISOString().slice(0, 10);
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          adjustment_minor_units, amount_due_minor_units,
+          disputed_amount_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, $3::date, 'IRR', 0, 500, 0, 500, 0, 'closed', now())`,
+      [earlierStatementId, tenantId, earlierSettlementDate]
+    );
 
     await adminPool.query(
       "UPDATE orders SET status = 'fulfilled', fulfilled_at = now(), updated_at = now() " +
@@ -491,6 +503,11 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
 
     try {
+      const prematureSuspension = await appPool.query<{ result: { kind: string } }>(
+        "SELECT public.process_rinovyx_due_suspension($1) AS result", [tenantId]
+      );
+      expect(prematureSuspension.rows[0]?.result.kind).toBe("skipped");
+
       const firstRun = await runRinovyxSuspensionSweep(appPool);
       expect(firstRun.settlement_jobs_checked_count).toBe(1);
       expect(firstRun.settlement_statements_closed_count).toBe(1);
@@ -552,6 +569,10 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       await adminPool.query(
         "DELETE FROM rinovyx_daily_settlement_statements WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = 'IRR'",
         [tenantId, settlementDate]
+      );
+      await adminPool.query(
+        "DELETE FROM rinovyx_daily_settlement_statements WHERE tenant_id = $1 AND statement_id = $2::uuid",
+        [tenantId, earlierStatementId]
       );
       await adminPool.query(
         "DELETE FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND assessment_id = $2::uuid",
