@@ -28,7 +28,7 @@ Required settings:
 - `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.
 - `PORT` may be supplied by Railway; otherwise the runtime default is 3000.
 
-The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder.
+The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder. Before the listener opens, startup also checks the presence of the complete identity, seller, marketing, settlement, suspension, dispute, adjustment and platform-finance table inventory. This is a presence check only; it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness.
 
 ## 3. Railway service settings (not provisioned)
 
@@ -80,7 +80,7 @@ No migration is run by this code change. The database migration remains a separa
 - STG-05: PostgreSQL TLS requires a CA and explicit DNS server identity.
 - STG-06: OIDC issuer, public origin, and callback remain HTTPS and same-origin.
 - STG-07: session, transaction, and rate-limit keys remain distinct 32-byte values.
-- STG-08: PostgreSQL connectivity is checked before HTTP traffic is accepted.
+- STG-08: PostgreSQL connectivity and required schema-table presence are checked before HTTP traffic is accepted.
 - STG-09: migrations remain a separate manual operation.
 - STG-10: shutdown drains HTTP before Core-owned PostgreSQL/SQLite resources close.
 
