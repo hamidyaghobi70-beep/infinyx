@@ -162,7 +162,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
                 COALESCE(cs.customer_count, '0') AS customer_count,
                 COALESCE(os.order_count, '0') AS order_count,
                 COALESCE(os.recorded_order_value, '0') AS recorded_order_value,
-                os.currency_code
+                os.currency_code, os.currency_minor_unit_exponent
            FROM marketing_campaigns c
            LEFT JOIN customer_stats cs ON cs.campaign_id = c.campaign_id
            LEFT JOIN order_stats os ON os.campaign_id = c.campaign_id
