@@ -8,6 +8,12 @@ exports.up = pgm => {
       public.rinovyx_commission_adjustments,
       public.rinovyx_daily_settlement_adjustment_allocations
       TO infinyx_platform_finance_executor;
+    -- PostgreSQL requires UPDATE privilege on a selected column for SELECT
+    -- FOR UPDATE. The function uses this only to lock posted credits; it never
+    -- mutates adjustment rows.
+    GRANT UPDATE (adjustment_id)
+      ON public.rinovyx_commission_adjustments
+      TO infinyx_platform_finance_executor;
     GRANT SELECT, INSERT ON public.rinovyx_daily_settlement_statements,
       public.rinovyx_daily_settlement_items,
       public.rinovyx_daily_settlement_adjustment_allocations
