@@ -4,17 +4,44 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+const tenantId = "00000000-0000-4000-8000-000000000010";
+const campaignId = "00000000-0000-4000-8000-000000000030";
+const userId = "00000000-0000-4000-8000-000000000001";
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-async function authenticatedApp() {
+function createCustomerPool(attributable = true) {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM tenant_memberships")) {
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM marketing_campaigns")) {
+        return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) },
+    calls
+  };
+}
+
+async function appWithPool(pool: unknown) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
     subject: "rinovyx-customer-api-test",
-    userId: "00000000-0000-4000-8000-000000000001"
+    userId
   });
   const app = express();
   app.use((_request, response, next) => {
@@ -22,9 +49,10 @@ async function authenticatedApp() {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxCustomerRouter(unusedPool as never));
+  app.use(createRinovyxCustomerRouter(pool as never));
   return app;
 }
+async function authenticatedApp() { return appWithPool(unusedPool); }
 
 describe("RINOVYX Lead and Customer API boundary", () => {
   it("rejects unauthenticated reads and writes", async () => {
@@ -67,5 +95,30 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(update.status).toBe(400);
     expect(convert.status).toBe(400);
     expect(archive.status).toBe(400);
+  });
+
+  it("attaches an active campaign to a lead only after tenant-scoped source-code validation", async () => {
+    const { pool, calls } = createCustomerPool(true);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/customers").query({ tenantId })
+      .send({ recordType: "lead", name: "مشتری آزمایشی", source: "instagram", sourceCode: "ABC12345" });
+    expect(response.status).toBe(201);
+    const campaignLookup = calls.find(call => call.sql.includes("FROM marketing_campaigns"));
+    expect(campaignLookup?.values).toEqual([tenantId, "ABC12345", "active"]);
+    const insert = calls.find(call => call.sql.includes("INSERT INTO customers"));
+    expect(insert?.values[1]).toBe(tenantId);
+    expect(insert?.values[8]).toBe(campaignId);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("rejects unknown or inactive campaign codes without creating a customer record", async () => {
+    const { pool, calls } = createCustomerPool(false);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/customers").query({ tenantId })
+      .send({ recordType: "lead", name: "مشتری آزمایشی", sourceCode: "UNKNOWN1" });
+    expect(response.status).toBe(422);
+    expect(response.body).toEqual({ error: "campaign_not_attributable" });
+    expect(calls.some(call => call.sql.includes("INSERT INTO customers"))).toBe(false);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 });
