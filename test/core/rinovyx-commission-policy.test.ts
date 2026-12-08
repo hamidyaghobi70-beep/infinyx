@@ -4,7 +4,7 @@ import { calculateRinovyxCommissionMinorUnits } from "../../src/core/rinovyx-com
 describe("RINOVYX commission policy", () => {
   it("requires the caller to supply the approved rate explicitly", () => {
     expect(calculateRinovyxCommissionMinorUnits(1_000_000n, 500)).toBe(50_000n);
-    expect(() => (calculateRinovyxCommissionMinorUnits as (amount: bigint) => bigint)(1_000_000n)).toThrow();
+    expect(() => calculateRinovyxCommissionMinorUnits(1_000_000n, undefined as unknown as number)).toThrow(RangeError);
   });
 
   it("supports a contract-specific flat rate without introducing tiers", () => {
