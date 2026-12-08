@@ -88,28 +88,32 @@
     .panel-sub,.crumb{color:#a9c8e8}
   
 
-    /* RINOVYX monogram — custom high-contrast display treatment */
+    /* RINOVYX monogram — balanced custom R, tuned for desktop and mobile */
     .infinity-mark{
-      display:block;
+      display:grid;
+      place-items:center;
+      width:100%;
+      height:100%;
       font-family:"Arial Black","Segoe UI Black",system-ui,sans-serif;
-      font-size:29px;
-      font-weight:950;
-      font-style:italic;
+      font-size:27px;
+      font-weight:900;
+      font-style:normal;
       line-height:1;
-      letter-spacing:-3px;
-      transform:translateX(-1px);
-      background:linear-gradient(135deg,#54c4ff 8%,#318bff 42%,#ff8735 88%);
+      letter-spacing:-1.8px;
+      padding-right:2px;
+      background:linear-gradient(145deg,#ff9a45 8%,#ff7418 58%,#42b7ff 100%);
       -webkit-background-clip:text;
       background-clip:text;
       color:transparent;
       -webkit-text-fill-color:transparent;
-      filter:drop-shadow(0 0 7px rgba(56,170,255,.42)) drop-shadow(0 0 10px rgba(255,122,26,.28));
+      filter:drop-shadow(0 0 7px rgba(255,122,26,.42)) drop-shadow(0 0 8px rgba(56,170,255,.22));
     }
     .logo{
-      background:linear-gradient(145deg,#111d32,#24150f);
-      border-color:rgba(56,170,255,.68);
-      box-shadow:0 0 22px rgba(56,170,255,.18),inset 0 0 18px rgba(255,122,26,.12);
+      background:linear-gradient(145deg,#171b2b,#24150f);
+      border-color:rgba(255,122,26,.72);
+      box-shadow:0 0 20px rgba(255,122,26,.20),inset 0 0 16px rgba(56,170,255,.10);
     }
+    @media(max-width:760px){.infinity-mark{font-size:23px;letter-spacing:-1.4px}}
   
 
     .language-control{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}
