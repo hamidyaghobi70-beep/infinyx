@@ -87,8 +87,14 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     request.signal.addEventListener("abort", abortFromCaller, { once: true });
     const remaining = Math.max(1, Math.min(this.options.timeoutMs, request.deadlineAt - Date.now()));
     const timeout = setTimeout(() => controller.abort(new Error("Model provider timeout.")), remaining);
+    let dispatchAttempted = false;
+    let usageSettled = false;
 
     try {
+      // Once fetch is invoked, a thrown error or timeout cannot prove that the
+      // provider did not receive the request. Conservatively consume the full
+      // reservation unless validated usage settles the request.
+      dispatchAttempted = true;
       const response = await this.fetchImpl(this.endpoint, {
         method: "POST",
         headers: {
@@ -130,10 +136,14 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       const output = ((message as Record<string, unknown>).content as string).trim();
       if (!output || output.length > 12_000) throw new ModelProviderResponseError();
       budget.consumedTokens += (promptTokens as number) + (completionTokens as number);
+      usageSettled = true;
       return output;
     } finally {
       clearTimeout(timeout);
       request.signal.removeEventListener("abort", abortFromCaller);
+      if (dispatchAttempted && !usageSettled) {
+        budget.consumedTokens += this.options.maxInputTokens + requestedOutput;
+      }
       budget.reservedTokens -= this.options.maxInputTokens + requestedOutput;
       budget.inFlight -= 1;
     }
