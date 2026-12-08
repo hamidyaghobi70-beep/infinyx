@@ -58,15 +58,15 @@ A reservation record should include:
 - provider_key, model_key, pricing_version;
 - request_hash, bounded request metadata, created_at;
 - reserved input/output token ceilings and reserved maximum cost;
-- state: RESERVED, DISPATCHED, SETTLED, RELEASED, UNKNOWN_OUTCOME, or RECONCILIATION_REQUIRED;
-- dispatch and completion timestamps;
+- state: RESERVED, DISPATCH_AUTHORIZED, DISPATCHED, SETTLED, RELEASED, UNKNOWN_OUTCOME, or RECONCILIATION_REQUIRED;
+- dispatch authorization epoch, dispatch and completion timestamps;
 - correlation identifier and bounded error code.
 
 Unique constraint: (tenant_id, operation_class, idempotency_key). This matches the operation-scoped idempotency contract and prevents accidental collisions between distinct operation classes. The reservation row must not contain prompt text or customer identifiers beyond the minimum internal reference needed for audit.
 
 ### 3.4 Append-only usage events
 
-An immutable event stream should record reservation, dispatch, settlement, release, unknown outcome, reconciliation, and administrative adjustment. Each event must reference tenant_id and reservation_id, carry a unique idempotency key, timestamp, event type, and bounded JSON metadata. Enforce append-only behavior with database privileges and mutation-rejection triggers.
+An immutable event stream should record reservation, dispatch authorization, dispatch attempt, settlement, release, unknown outcome, reconciliation, and administrative adjustment. Each event must reference tenant_id and reservation_id, carry a unique idempotency key, timestamp, event type, and bounded JSON metadata. Enforce append-only behavior with database privileges and mutation-rejection triggers.
 
 Actual usage records input_tokens, output_tokens, cost_minor_units, currency, pricing_version, and provider request identifier only when safe and available. A provider request identifier is metadata, not proof of successful billing by itself.
 
@@ -82,11 +82,13 @@ The accounting timezone and period boundary must be explicit and consistent. Do 
 2. Calculate a conservative maximum cost using integer arithmetic.
 3. In one database transaction, lock the tenant-period budget, verify limits, create the idempotent reservation, append the RESERVED event, and increase reserved exposure.
 4. Commit before dispatch.
-5. Mark DISPATCHED and append the dispatch event before or atomically with the controlled network handoff. The implementation must define the exact crash boundary; if it cannot prove whether dispatch occurred, classify the reservation UNKNOWN_OUTCOME.
-6. Validate the response and reported usage. Calculate actual cost from the pinned pricing version.
-7. In one transaction, append the settlement event, write immutable actual usage, reduce reserved exposure, increase consumed exposure, and mark SETTLED.
-8. If the request provably never left the process, append RELEASED and remove reserved exposure. If outcome is ambiguous, retain the reserved exposure and queue reconciliation.
-9. Reconciliation is idempotent, auditable, bounded, and cannot exceed the original reservation without a new explicit authorization.
+5. In a second database transaction, atomically verify that the reservation is still RESERVED and the current platform control epoch equals the captured epoch; if the kill switch is active or the epoch changed, deny dispatch. Otherwise transition to DISPATCH_AUTHORIZED and append the corresponding event. This is the durable authorization boundary, not proof that bytes reached the provider.
+6. Invoke the provider at most once for a reservation unless the provider's idempotency contract is explicitly verified and a stable provider idempotency key derived from reservation_id is reused. Do not perform automatic retries for providers without proven idempotency semantics.
+7. Record DISPATCHED only as an observation that the network handoff was attempted; it must not be interpreted as proof that the provider accepted or billed the request.
+8. Validate the response and reported usage. Calculate actual cost from the pinned pricing version.
+9. In one transaction, append the settlement event, write immutable actual usage, reduce reserved exposure, increase consumed exposure, and mark SETTLED.
+10. If a request fails before dispatch authorization, append RELEASED and remove reserved exposure. After DISPATCH_AUTHORIZED, any process crash, timeout, connection loss, or uncertainty about whether the handoff occurred must become UNKNOWN_OUTCOME and retain the full reserved exposure. Do not retry automatically in this state.
+11. Reconciliation is idempotent, auditable, bounded, and cannot exceed the original reservation without a new explicit authorization.
 
 ## 5. Security and operations
 
@@ -94,7 +96,7 @@ The accounting timezone and period boundary must be explicit and consistent. Do 
 - Apply ENABLE and FORCE ROW LEVEL SECURITY to tenant-owned records. Every tenant-owned foreign key and uniqueness boundary must include tenant_id where needed to prevent cross-tenant references.
 - Platform pricing, global provider enablement, and kill-switch administration require platform-staff permissions and independent audit.
 - Secrets are injected through the deployment secret manager and never persisted in plaintext database rows, logs, PR descriptions, or telemetry.
-- The kill switch must prevent new reservations and new dispatch authorizations. A monotonic platform control epoch must be checked atomically when a RESERVED request transitions to DISPATCHED; a stale reservation from an earlier epoch cannot obtain dispatch authorization after the switch changes.
+- The kill switch must prevent new reservations and new dispatch authorizations. A monotonic platform control epoch must be checked atomically when a RESERVED request transitions to DISPATCH_AUTHORIZED; a stale reservation from an earlier epoch cannot obtain dispatch authorization after the switch changes.
 - A dispatch authorization already committed before the kill-switch transition is considered in flight and cannot be assumed cancellable at the provider. The switch must not erase or rewrite those reservations; ambiguous outcomes remain UNKNOWN_OUTCOME and retain reserved exposure.
 - Monitor reserved exposure, settled cost, unknown outcomes, budget denials, provider failures, and reconciliation age. Alerting failure must not disable enforcement.
 - Provider calls use HTTPS, bounded deadlines, bounded concurrency, strict response limits, no automatic retries unless idempotency semantics are proven, and an explicit egress allowlist.
@@ -103,10 +105,10 @@ The accounting timezone and period boundary must be explicit and consistent. Do 
 ## 6. Required tests before activation
 
 - Concurrent reservations at the exact tenant budget boundary across multiple DB connections and application instances.
-- Duplicate idempotency keys, transaction rollback, process crash before dispatch, crash after dispatch, timeout, and ambiguous network outcome.
+- Duplicate idempotency keys, transaction rollback, process crash before dispatch, crash after dispatch authorization, crash after network handoff, timeout, and ambiguous network outcome.
 - Correct integer rounding, pricing-version pinning, effective-date boundaries, currency mismatch, and missing pricing.
 - Tenant RLS isolation, cross-tenant foreign-key rejection, API-role least privilege, and platform-staff separation.
-- Kill-switch behavior during new requests and in-flight requests.
+- Kill-switch behavior during new requests and in-flight requests, including stale authorization attempts.
 - Settlement/release/reconciliation idempotency and append-only enforcement.
 - Multi-instance daily/monthly limit enforcement and timezone-boundary tests.
 - Prompt/data minimization and log/telemetry redaction tests.
@@ -140,3 +142,18 @@ This draft is not approval to merge, execute a migration, provision credentials,
 - Reconciliation must define its evidence sources and authorized actor. If provider-side usage cannot be retrieved or independently verified, retain the conservative reserved exposure and require a separately audited manual resolution; never auto-release solely because a timeout elapsed.
 - The schema must enforce tenant-scoped foreign keys for reservations, events, pricing references, and aggregates where applicable. Append-only event enforcement must include UPDATE/DELETE denial for the runtime roles, with narrowly scoped owner-controlled corrective paths.
 - The API contract must define safe retry behavior for RESERVED, DISPATCHED, SETTLED, RELEASED, and UNKNOWN_OUTCOME states, including which states can be resumed and which must return a pending/conflict response.
+
+## 10. Dispatch crash-window contract (required implementation rule)
+
+The durable reservation and dispatch protocol must distinguish permission to send from evidence that sending occurred:
+
+- RESERVED means budget exposure is committed, but no provider dispatch is authorized.
+- DISPATCH_AUTHORIZED is written in a committed transaction that checks the current kill-switch state and monotonic control epoch. Only the worker that wins this transition may attempt the handoff.
+- DISPATCHED records that the network handoff was attempted. It is not evidence of provider acceptance, successful completion, or billable usage.
+- The worker must never reclaim and send a DISPATCH_AUTHORIZED or DISPATCHED reservation merely because a lease expired. A lease timeout cannot prove that the earlier worker did not send.
+- A crash after DISPATCH_AUTHORIZED but before a provable handoff is UNKNOWN_OUTCOME. A crash after handoff but before recording the response is also UNKNOWN_OUTCOME. Both retain the full reservation pending reconciliation.
+- For a provider with verified idempotency support, a retry may be considered only with the exact same provider idempotency key, request body identity, and within the provider's documented idempotency retention window. Otherwise, no automatic retry is permitted.
+- A reservation may be RELEASED after authorization only with independent evidence that no provider handoff occurred and no billable request can exist. Absence of a locally recorded provider request ID is not such evidence.
+- Reconciliation must use provider-side usage/status evidence or a separately authorized, independently reviewed manual resolution. Time elapsed, worker restart, or an empty local response field is never sufficient by itself.
+
+These rules intentionally favor bounded financial exposure over automatic recovery. They may leave a reservation in UNKNOWN_OUTCOME until evidence is available; the system must expose and alert on that state rather than silently release it.
