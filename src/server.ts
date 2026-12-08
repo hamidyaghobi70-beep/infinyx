@@ -5,6 +5,7 @@ import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
+import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
   if (typeof value !== "string" || value.length === 0) {
@@ -29,6 +30,7 @@ try {
 
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
+    await assertRinovyxSchemaReady(pool);
 
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
