@@ -18,7 +18,9 @@ const postgresDescribe = describe.skipIf(!databaseUrl);
 postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   let adminPool: Pool;
   let appPool: Pool;
+  let workerPool: Pool;
   let roleName: string;
+  let workerRoleName: string;
   let tenantId: string;
   let foreignTenantId: string;
   let userId: string;
@@ -31,7 +33,9 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
     roleName = `rinovyx_marketing_${randomUUID().replaceAll("-", "")}`;
+    workerRoleName = `rinovyx_worker_${randomUUID().replaceAll("-", "")}`;
     const password = randomBytes(32).toString("hex");
+    const workerPassword = randomBytes(32).toString("hex");
     tenantId = `marketing-${randomUUID()}`;
     foreignTenantId = `foreign-${randomUUID()}`;
     userId = randomUUID();
@@ -45,6 +49,11 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     await adminPool.query(`GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO ${roleName}`);
     await adminPool.query(`GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO ${roleName}`);
     await adminPool.query(`GRANT infinyx_app TO ${roleName}`);
+    await adminPool.query(
+      `CREATE ROLE ${workerRoleName} LOGIN PASSWORD '${workerPassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await adminPool.query(`GRANT USAGE ON SCHEMA public TO ${workerRoleName}`);
+    await adminPool.query(`GRANT infinyx_rinovyx_worker TO ${workerRoleName}`);
 
     await adminPool.query(
       `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
@@ -76,6 +85,17 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     appUrl.username = roleName;
     appUrl.password = password;
     appPool = new Pool({ connectionString: appUrl.toString(), ssl: false });
+    const workerUrl = new URL(databaseUrl!);
+    workerUrl.username = workerRoleName;
+    workerUrl.password = workerPassword;
+    workerPool = new Pool({ connectionString: workerUrl.toString(), ssl: false });
+
+    await expect(
+      appPool.query("SELECT * FROM public.list_rinovyx_suspension_tenant_ids()")
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      appPool.query("SELECT * FROM public.list_rinovyx_due_settlement_jobs()")
+    ).rejects.toMatchObject({ code: "42501" });
 
     const principal = await createTestPrincipal({
       issuer: "https://issuer.rinovyx.integration.test",
@@ -97,10 +117,15 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
 
   afterAll(async () => {
     await appPool?.end();
+    await workerPool?.end();
     if (adminPool) {
       if (roleName) {
         await adminPool.query(`DROP OWNED BY ${roleName}`);
         await adminPool.query(`DROP ROLE ${roleName}`);
+      }
+      if (workerRoleName) {
+        await adminPool.query(`DROP OWNED BY ${workerRoleName}`);
+        await adminPool.query(`DROP ROLE ${workerRoleName}`);
       }
       await adminPool.end();
     }
@@ -384,14 +409,14 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       expect(storedPayment.rows[0]).toMatchObject({ state: "verified", amount_minor_units: "1000" });
 
-      const candidateRows = await appPool.query<{ tenant_id: string }>(
+      const candidateRows = await workerPool.query<{ tenant_id: string }>(
         "SELECT tenant_id FROM public.list_rinovyx_suspension_tenant_ids()"
       );
       const candidateTenantIds = candidateRows.rows.map(row => row.tenant_id);
       expect(candidateTenantIds).not.toContain(foreignTenantId);
       expect(candidateTenantIds).not.toContain(paidTenantId);
 
-      const firstRun = await runRinovyxSuspensionSweep(appPool);
+      const firstRun = await runRinovyxSuspensionSweep(workerPool);
       expect(firstRun.checked_count).toBeGreaterThanOrEqual(1);
       expect(firstRun.suspended_count).toBeGreaterThanOrEqual(1);
       expect(firstRun.failed_count).toBe(0);
@@ -427,7 +452,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         [extensionStatementId, tenantId, laterSettlementDate]
       );
 
-      const extensionRun = await runRinovyxSuspensionSweep(appPool);
+      const extensionRun = await runRinovyxSuspensionSweep(workerPool);
       expect(extensionRun.extended_count).toBeGreaterThanOrEqual(1);
       expect(extensionRun.failed_count).toBe(0);
 
@@ -447,7 +472,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       expect(extensionAudit.rows[0]?.count).toBe("1");
 
-      const thirdRun = await runRinovyxSuspensionSweep(appPool);
+      const thirdRun = await runRinovyxSuspensionSweep(workerPool);
       expect(thirdRun.failed_count).toBe(0);
       expect(thirdRun.skipped_count).toBeGreaterThanOrEqual(1);
     } finally {
@@ -503,12 +528,12 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
 
     try {
-      const prematureSuspension = await appPool.query<{ result: { kind: string } }>(
+      const prematureSuspension = await workerPool.query<{ result: { kind: string } }>(
         "SELECT public.process_rinovyx_due_suspension($1) AS result", [tenantId]
       );
       expect(prematureSuspension.rows[0]?.result.kind).toBe("skipped");
 
-      const firstRun = await runRinovyxSuspensionSweep(appPool);
+      const firstRun = await runRinovyxSuspensionSweep(workerPool);
       expect(firstRun.settlement_jobs_checked_count).toBe(1);
       expect(firstRun.settlement_statements_closed_count).toBe(1);
       expect(firstRun.settlement_jobs_failed_count).toBe(0);
@@ -554,7 +579,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       expect(audit.rows[0]?.count).toBe("1");
 
-      const secondRun = await runRinovyxSuspensionSweep(appPool);
+      const secondRun = await runRinovyxSuspensionSweep(workerPool);
       expect(secondRun.settlement_jobs_checked_count).toBe(0);
       expect(secondRun.failed_count).toBe(0);
     } finally {
