@@ -28,6 +28,15 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
+  it("rejects unauthenticated campaign performance requests", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
+    const response = await request(app).get("/marketing/agent/performance")
+      .query({ tenantId: "tenant-a" });
+    expect(response.status).toBe(401);
+  });
+
   it("rejects unauthenticated plan requests", async () => {
     const app = express();
     app.use(express.json());
