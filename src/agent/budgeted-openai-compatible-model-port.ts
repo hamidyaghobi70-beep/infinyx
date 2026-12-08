@@ -60,6 +60,9 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
   }
 
   async complete(request: ModelCompletionRequest): Promise<string> {
+    if (request.prompt.length === 0 || request.prompt.length > 12_000) {
+      throw new TypeError("Model prompt exceeds the configured input boundary.");
+    }
     if (request.signal.aborted || Date.now() >= request.deadlineAt) {
       throw new DOMException("Model request deadline exceeded.", "AbortError");
     }
