@@ -227,5 +227,13 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [tenantId]
     );
     expect(noLeak.rows[0]?.count).toBe("0");
+
+    // The application role must not see tenant-owned campaigns without a
+    // transaction-scoped tenant context, even when it has table privileges.
+    const rlsHidden = await appPool.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM marketing_campaigns WHERE tenant_id = $1",
+      [foreignTenantId]
+    );
+    expect(rlsHidden.rows[0]?.count).toBe("0");
   });
 });
