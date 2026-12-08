@@ -2,6 +2,20 @@ exports.shorthands = undefined;
 
 exports.up = (pgm) => {
   pgm.sql(`
+    DO $worker_role$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles
+         WHERE rolname = 'infinyx_rinovyx_worker'
+      ) THEN
+        RAISE EXCEPTION 'RINOVYX worker role already exists; refusing to adopt unknown privileges';
+      END IF;
+      EXECUTE 'CREATE ROLE infinyx_rinovyx_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION';
+    END;
+    $worker_role$;
+
+    GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_worker;
+
     -- Cross-tenant reads/writes are confined to two narrow functions owned by
     -- the existing non-login finance executor. The application role receives
     -- EXECUTE only; it receives no direct table access from this migration.
@@ -213,8 +227,8 @@ exports.up = (pgm) => {
 
     REVOKE ALL ON FUNCTION public.list_rinovyx_suspension_tenant_ids() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.process_rinovyx_due_suspension(text) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.list_rinovyx_suspension_tenant_ids() TO infinyx_app;
-    GRANT EXECUTE ON FUNCTION public.process_rinovyx_due_suspension(text) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.list_rinovyx_suspension_tenant_ids() TO infinyx_rinovyx_worker;
+    GRANT EXECUTE ON FUNCTION public.process_rinovyx_due_suspension(text) TO infinyx_rinovyx_worker;
   `);
 };
 
