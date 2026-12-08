@@ -1,7 +1,7 @@
 # RINOVYX — Merchant Suspension Runtime R0.1
 
 - Document ID: RINOVYX-SUSPENSION-RUNTIME-001
-- Status: IMPLEMENTATION DRAFT — NOT APPROVED FOR PRODUCTION
+- Status: IMPLEMENTATION DRAFT — SUSPENSION SCOPE REQUIRES FOUNDER DECISION; NOT APPROVED FOR PRODUCTION
 - Scope: private MVP manual owner operations
 - Time zone: Asia/Tehran
 
@@ -14,22 +14,24 @@
 - Reactivation requires the minimum instant to have elapsed and every non-settled positive-balance statement to be cleared by the existing verified-payment workflow.
 - Disputed balances fail closed for suspension/reactivation until the dispute workflow establishes the payable undisputed amount.
 - Privileged start/reactivation operations write security audit events.
-- Marketing campaign creation, campaign activation, campaign-template draft generation and marketing-agent plan generation are blocked while a merchant has an active suspension. The campaign workspace and marketing-agent performance reports remain readable. Dashboard, statements, support, dispute handling, payment submission, existing customer orders and seller fulfilment obligations are not blocked. Campaign pausing and non-activation edits remain available.
+- The current limited guard blocks marketing campaign creation, campaign activation, campaign-template draft generation and marketing-agent plan generation while a merchant has an active suspension. This is a growth-service restriction only; it does not yet block creation of new products, customers or orders.
+- Dashboard, statements, support, dispute handling, payment submission, existing orders and fulfilment are currently left available by this draft implementation. This preservation boundary was proposed during implementation but has not been explicitly approved by Founder. It must not be treated as the final account-suspension policy.
 - Growth-service checks share the same tenant-scoped PostgreSQL advisory transaction lock as suspension start/reactivation, preventing a concurrent request from bypassing the suspension boundary.
 
 ## Explicitly not implemented
 
 - No scheduler, worker, reminder delivery or automatic cutoff execution.
 - No automatic suspension of all marketing channels or external social-platform execution; the current marketing runtime is local campaign workspace/template functionality only.
-- No automated bank/payment verification. A bank-transfer claim must be verified by a different authorized user from the submitter. The dedicated `commission.payment.verify` permission is granted to tenant owners and administrators; legacy submissions without a recorded submitter fail closed.
+- No automated bank/payment provider integration. A submitted bank-transfer claim is independently verified by a RINOVYX platform finance verifier, not by the store owner or tenant administrator. Verification/rejection requires fresh provider-verified MFA, and the submitter must differ from the verifier/reviewer.
 - No production financial execution, provider integration, deployment or release.
 
 ## Required before a real pilot
 
-1. Add line-level dispute/adjustment records and a documented dispute resolution process.
-2. Keep PostgreSQL integration coverage green for latest-unpaid cutoff selection, tenant RLS, payment separation, idempotency and audit atomicity.
-3. Add an operational scheduler only after manual command behavior and monitoring are accepted.
-4. Review suspension notices, grace periods and merchant contract language with legal/accounting reviewers.
+1. Founder must decide the suspension boundary: growth/marketing services only, or all new commercial operations (including product/customer/order creation), and explicitly confirm which existing obligations and support/finance functions remain available.
+2. Add line-level dispute/adjustment records and a documented dispute resolution process.
+3. Keep PostgreSQL integration coverage green for latest-unpaid cutoff selection, tenant RLS, payment separation, idempotency and audit atomicity.
+4. Add an operational scheduler only after manual command behavior and monitoring are accepted.
+5. Review suspension notices, grace periods and merchant contract language with legal/accounting reviewers.
 
 ## Manual API contract
 
