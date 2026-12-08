@@ -13,7 +13,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database intentionally unavailable."); }
 };
 
-function createPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
+function createPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, activeSuspension = false) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -28,6 +28,7 @@ function createPool(role: "owner" | "manager" | "viewer" = "manager", allowedTen
           rowCount: matches ? 1 : 0
         };
       }
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions")) { return { rows: activeSuspension ? [{ suspension_id: "00000000-0000-4000-8000-000000000050" }] : [], rowCount: activeSuspension ? 1 : 0 }; }
       if (sql.includes("JOIN products p ON p.tenant_id = t.id")) {
         return {
           rows: [{
@@ -109,6 +110,16 @@ describe("RINOVYX sales assistant API boundary", () => {
     expect(statements.some(sql => sql.includes("JOIN products p ON p.tenant_id = t.id"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("blocks sales reply suggestions during merchant suspension before reading product data", async () => {
+    const { pool, statements } = createPool("manager", tenantId, true);
+    const app = await createApp(pool);
+    const response = await request(app).post("/sales/assistant/reply-suggestion").query({ tenantId }).send({ productId });
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(statements.some(sql => sql.includes("JOIN products p ON p.tenant_id = t.id"))).toBe(false);
+    expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
   });
 
   it("denies a viewer and does not read product data", async () => {

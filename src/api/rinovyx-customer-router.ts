@@ -7,6 +7,7 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { assertMerchantCommercialOperationsNotSuspended, MerchantServiceSuspendedError } from "./rinovyx-merchant-service-guard.js";
 
 type RecordType = "lead" | "customer";
 type Source = "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
@@ -76,7 +77,8 @@ function serialize(row: CustomerRow) {
 }
 
 function handleError(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantServiceSuspendedError) response.status(423).json({ error: "merchant_services_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
@@ -152,21 +154,9 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        await assertMerchantCommercialOperationsNotSuspended(transaction, tenantId);
         let campaignId: string | null = null;
         if (sourceCode !== null) {
-          // Serialize attributed acquisition against suspension enforcement.
-          // Manual customer records remain available while suspended.
-          await transaction.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            ["rinovyx-service:" + tenantId]
-          );
-          const activeSuspensions = await transaction.query<{ suspension_id: string }>(
-            `SELECT suspension_id::text AS suspension_id
-               FROM rinovyx_merchant_service_suspensions
-              WHERE tenant_id = $1 AND lifted_at IS NULL
-              LIMIT 1 FOR SHARE`, [tenantId]
-          );
-          if (activeSuspensions.length > 0) return "merchant_suspended" as const;
           const campaigns = await transaction.query<{ campaign_id: string }>(
             `SELECT campaign_id::text AS campaign_id
                FROM marketing_campaigns
@@ -193,10 +183,6 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     }).then(result => {
       if (result === "campaign_not_attributable") {
         response.status(422).json({ error: "campaign_not_attributable" });
-        return;
-      }
-      if (result === "merchant_suspended") {
-        response.status(409).json({ error: "merchant_suspended" });
         return;
       }
       response.status(201).json({ customerId: id });
@@ -275,6 +261,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        await assertMerchantCommercialOperationsNotSuspended(transaction, tenantId);
         const rows = await transaction.query<{ record_type: RecordType }>(
           `UPDATE customers SET record_type = 'customer', updated_at = now()
             WHERE customer_id = $1::uuid AND tenant_id = $2 AND record_type = 'lead'

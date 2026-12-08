@@ -13,7 +13,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, suspended = false) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -28,6 +28,12 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             version: "1"
           }] : [],
           rowCount: matchesTenant ? 1 : 0
+        };
+      }
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions")) {
+        return {
+          rows: suspended ? [{ suspension_id: "00000000-0000-4000-8000-000000000050" }] : [],
+          rowCount: suspended ? 1 : 0
         };
       }
       if (sql.includes("FROM tenants t JOIN products p")) {
@@ -165,6 +171,21 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("blocks marketing plan generation during an active merchant suspension", async () => {
+    const { pool, statements } = createMarketingPool("manager", tenantId, true);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/plan")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram" });
+
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
+    expect(statements.at(-1)).toBe("ROLLBACK");
   });
 
   it("denies a viewer permission to generate plans and does not read product data", async () => {

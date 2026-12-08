@@ -9,7 +9,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-async function authenticatedApp() {
+async function authenticatedApp(pool: unknown = unusedPool) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
@@ -22,7 +22,7 @@ async function authenticatedApp() {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxStoreRouter(unusedPool as never));
+  app.use(createRinovyxStoreRouter(pool as never));
   return app;
 }
 
@@ -111,6 +111,29 @@ describe("RINOVYX Store API boundary", () => {
     expect(price.body).toEqual({ error: "invalid_product_fields" });
     expect(malformedId.status).toBe(400);
     expect(malformedId.body).toEqual({ error: "invalid_product_id" });
+  });
+
+  it("blocks product creation during merchant suspension before any product write", async () => {
+    const statements: string[] = [];
+    const client = { query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes("FROM tenant_memberships")) return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions")) return { rows: [{ suspension_id: "00000000-0000-4000-8000-000000000050" }], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
+    }, release: () => undefined };
+    const app = await authenticatedApp({ connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) });
+    const response = await request(app).post("/store/products").query({ tenantId: "00000000-0000-4000-8000-000000000010" }).send({ name: "محصول جدید", price: "100" });
+    const update = await request(app).patch("/store/products/00000000-0000-4000-8000-000000000002")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000010" }).send({ price: "120" });
+    const restore = await request(app).patch("/store/products/00000000-0000-4000-8000-000000000002/archive")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000010" }).send({ archived: false });
+    expect(response.status).toBe(423);
+    expect(update.status).toBe(423);
+    expect(restore.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(statements.some(sql => sql.includes("INSERT INTO products"))).toBe(false);
+    expect(statements.some(sql => sql.includes("UPDATE products"))).toBe(false);
+    expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
   });
 
   it("rejects invalid archive states and unsupported list filters", async () => {

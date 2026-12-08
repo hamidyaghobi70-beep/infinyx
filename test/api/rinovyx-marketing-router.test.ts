@@ -14,7 +14,7 @@ const unavailablePool = {
 const tenantId = "00000000-0000-4000-8000-000000000010";
 const campaignId = "00000000-0000-4000-8000-000000000030";
 
-function createCampaignPool() {
+function createCampaignPool(activeSuspension = false) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   let status = "draft";
   const campaignRow = () => ({
@@ -26,6 +26,15 @@ function createCampaignPool() {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
+      if (sql.includes("pg_advisory_xact_lock")) {
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions")) {
+        return {
+          rows: activeSuspension ? [{ suspension_id: "00000000-0000-4000-8000-000000000050" }] : [],
+          rowCount: activeSuspension ? 1 : 0
+        };
+      }
       if (sql.includes("FROM tenant_memberships")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
@@ -136,6 +145,33 @@ describe("RINOVYX marketing campaign API boundary", () => {
     expect(activated.body.campaign.status).toBe("active");
     expect(calls.some(call => call.sql.includes("UPDATE marketing_campaigns"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("blocks campaign creation and activation while merchant growth services are suspended", async () => {
+    const createFixture = createCampaignPool(true);
+    const createApp = await appWithPool(createFixture.pool);
+    const created = await request(createApp).post("/marketing/campaigns").query({ tenantId })
+      .send({
+        name: "Must remain blocked",
+        objective: "Suspension regression",
+        channel: "instagram",
+        contentDraft: "Must not be persisted"
+      });
+
+    expect(created.status).toBe(423);
+    expect(created.body).toEqual({ error: "merchant_services_suspended" });
+    expect(createFixture.calls.some(call => call.sql.includes("INSERT INTO marketing_campaigns"))).toBe(false);
+
+    const activateFixture = createCampaignPool(true);
+    const activateApp = await appWithPool(activateFixture.pool);
+    const activated = await request(activateApp)
+      .patch("/marketing/campaigns/" + campaignId)
+      .query({ tenantId })
+      .send({ status: "active" });
+
+    expect(activated.status).toBe(423);
+    expect(activated.body).toEqual({ error: "merchant_services_suspended" });
+    expect(activateFixture.calls.some(call => call.sql.includes("UPDATE marketing_campaigns"))).toBe(false);
   });
 
   it("defines marketing permissions for operational roles and denies viewers", () => {

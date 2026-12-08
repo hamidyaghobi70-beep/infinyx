@@ -14,7 +14,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-function createOrderPool() {
+function createOrderPool(activeSuspension = false) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
@@ -22,6 +22,7 @@ function createOrderPool() {
       if (sql.includes("FROM tenant_memberships")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions")) { return { rows: activeSuspension ? [{ suspension_id: "00000000-0000-4000-8000-000000000050" }] : [], rowCount: activeSuspension ? 1 : 0 }; }
       if (sql.includes("FROM tenants WHERE id")) {
         return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0 }], rowCount: 1 };
       }
@@ -100,6 +101,26 @@ describe("RINOVYX Order API boundary", () => {
     const response = await request(app).post("/store/orders/not-a-uuid/confirm").query({ tenantId: "tenant-a" }).send({});
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "invalid_order_id" });
+  });
+
+  it("blocks new order creation while the merchant is suspended", async () => {
+    const { pool, calls } = createOrderPool(true);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/orders").query({ tenantId }).send({ items: [{ productId, quantity: 1 }] });
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(calls.some(call => call.sql.includes("INSERT INTO orders"))).toBe(false);
+    expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
+  });
+
+  it("blocks confirming a draft order during merchant suspension", async () => {
+    const { pool, calls } = createOrderPool(true);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/orders/00000000-0000-4000-8000-000000000070/confirm").query({ tenantId });
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+    expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
   });
 
   it("copies the customer's campaign attribution onto the new order inside the same tenant transaction", async () => {

@@ -7,6 +7,7 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { assertMerchantCommercialOperationsNotSuspended, MerchantServiceSuspendedError } from "./rinovyx-merchant-service-guard.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -92,7 +93,8 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantServiceSuspendedError) response.status(423).json({ error: "merchant_services_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
@@ -209,6 +211,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.create", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        await assertMerchantCommercialOperationsNotSuspended(tx, tenantId);
         let attributedCampaignId: string | null = null;
         const stores = await tx.query<{ currency_code: string | null; currency_minor_unit_exponent: number | null }>(
           "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1", [tenantId]
@@ -412,6 +415,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
           if (action === "confirm") {
+            await assertMerchantCommercialOperationsNotSuspended(tx, tenantId);
             const count = await tx.query<{ count: string }>(
               "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
               [tenantId, orderId]
