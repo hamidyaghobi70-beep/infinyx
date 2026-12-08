@@ -400,7 +400,13 @@ exports.up = pgm => {
       IF target.status <> 'pending' THEN
         RETURN jsonb_build_object('kind','not_pending','status',target.status);
       END IF;
-      IF target.submitted_by_user_id = p_actor_user_id THEN
+      IF target.submitted_by_user_id = p_actor_user_id
+         OR EXISTS (
+           SELECT 1 FROM public.tenant_memberships membership
+            WHERE membership.tenant_id = target.tenant_id
+              AND membership.user_id = p_actor_user_id::text
+              AND membership.status IN ('active','suspended')
+         ) THEN
         RETURN jsonb_build_object('kind','actor_conflict');
       END IF;
 
