@@ -10,8 +10,18 @@ async function listen(response: string): Promise<{ host: string; port: number }>
     socket.on("data", chunk => {
       chunks.push(Buffer.from(chunk));
       const bytes = Buffer.concat(chunks);
-      if (bytes.includes(Buffer.alloc(4))) {
-        socket.end(Buffer.from(response, "ascii"));
+      const command = Buffer.from("zINSTREAM\\0", "ascii");
+      if (bytes.length < command.length || !bytes.subarray(0, command.length).equals(command)) return;
+      let offset = command.length;
+      while (bytes.length >= offset + 4) {
+        const length = bytes.readUInt32BE(offset);
+        offset += 4;
+        if (length === 0) {
+          socket.end(Buffer.from(response, "ascii"));
+          return;
+        }
+        if (bytes.length < offset + length) return;
+        offset += length;
       }
     });
   });
