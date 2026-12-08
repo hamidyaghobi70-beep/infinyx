@@ -25,9 +25,10 @@ function createPort(fetchImpl: typeof fetch, overrides: Record<string, unknown> 
     apiKey: "test-secret",
     model: "low-cost-model",
     timeoutMs: 2_000,
+    maxInputTokens: 100,
     maxOutputTokens: 20,
     maxRequestsPerDay: 3,
-    maxTotalTokensPerDay: 40,
+    maxTotalTokensPerDay: 120,
     fetchImpl,
     ...overrides
   });
@@ -50,12 +51,13 @@ describe("budgeted optional model adapter", () => {
   it("rejects non-HTTPS endpoints and invalid limits", () => {
     expect(() => createPort(fetch, { endpoint: "http://api.example.test/v1" })).toThrow(TypeError);
     expect(() => createPort(fetch, { maxOutputTokens: 0 })).toThrow(TypeError);
+    expect(() => createPort(fetch, { maxInputTokens: 5000 })).toThrow(TypeError);
   });
 
   it("fails closed when request or daily output-token budgets are exhausted", async () => {
     const port = createPort(vi.fn(async () => response("Draft text", 20)) as typeof fetch, {
       maxRequestsPerDay: 1,
-      maxTotalTokensPerDay: 25
+      maxTotalTokensPerDay: 120
     });
     await port.complete(request());
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
