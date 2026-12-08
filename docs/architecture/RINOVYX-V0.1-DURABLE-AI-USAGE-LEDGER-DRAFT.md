@@ -216,3 +216,95 @@ Only the following transitions are permitted. Enforce them in database functions
 SETTLED and RELEASED are terminal states. Corrections after settlement must be compensating ledger events and must not reopen or rewrite the reservation. A reconciliation decision must record evidence class, evidence reference, actor identity, timestamp, and decision reason without storing prompts, customer messages, credentials, or raw provider responses.
 
 A state transition and its corresponding append-only event, aggregate adjustment, and usage record (when applicable) must commit in one database transaction. If any component fails, the entire transaction rolls back. No application caller may directly mutate the state column or append events outside the approved transition functions.
+
+
+## 14. Concrete PostgreSQL schema blueprint (draft, not executable SQL)
+
+The following logical schema is the implementation target. Physical names, column types, and migration numbering must be reconciled with the current repository before authoring a migration. No production schema is changed by this document.
+
+### 14.1 Platform-controlled tables
+
+- `ai_platform_control`: singleton key, provider_dispatch_enabled, monotonically increasing control_epoch, updated_at, updated_by. Exactly one authoritative row. Tenant roles cannot read or mutate this table directly.
+- `ai_provider_pricing_versions`: immutable provider/model/version, currency and minor-unit exponent, input/output price per million tokens, effective interval, source reference, approval actor and timestamp, publication state. Enforce non-negative prices, valid currency/exponent, unique version identity, and no overlapping published effective intervals for a provider/model/currency.
+- `ai_provider_allowlist`: immutable or versioned provider/model/region capability policy. Activation is explicit and platform-controlled; a missing allowlist row denies dispatch.
+
+### 14.2 Tenant-owned tables
+
+- `ai_tenant_budget_policies`: tenant_id, immutable policy_version, currency, daily/monthly limits, request/token ceilings, provider/model allowlist references, enabled flag, effective interval, approver and audit reference. Policy changes create a new version; never rewrite a policy used by a reservation.
+- `ai_usage_reservations`: tenant_id, reservation_id, operation_class, idempotency_key, canonicalization_version, request_hash, provider/model/pricing version, budget_policy_version, period keys, input/output token ceilings, reserved cost by currency, state, captured control_epoch, timestamps, bounded error code. Unique (tenant_id, operation_class, idempotency_key). Include tenant-scoped unique keys needed by composite foreign keys.
+- `ai_usage_events`: tenant_id, event_id, reservation_id, event_type, event_idempotency_key, actor class/id, occurred_at, evidence class/reference, bounded metadata. Unique (tenant_id, reservation_id, event_idempotency_key); FK (tenant_id, reservation_id) to the reservation. Append-only for runtime roles.
+- `ai_usage_records`: tenant_id, usage_id, reservation_id, provider/model/pricing version, input/output tokens, input/output cost minor units, total cost minor units, currency, provider request reference (if safe), settled_at. Unique (tenant_id, reservation_id); one successful settlement per reservation.
+- `ai_budget_period_aggregates`: tenant_id, currency, period_kind, period_start, policy_version, reserved_minor_units, settled_minor_units, reserved_requests, settled_requests, updated_at. Unique over the full aggregate key. Enforce all counters non-negative and bounded.
+- `ai_reconciliation_cases` (if needed as a separate operational queue): tenant_id, reservation_id, case_state, evidence classification/reference, assigned actor, resolution actor/time, resolution reason. Do not duplicate financial amounts as a second source of truth; reference the reservation and append-only events.
+
+All tenant-owned primary/unique keys referenced by another tenant-owned table must include tenant_id. Use restrictive deletion behavior; tenant deletion must not cascade-delete financial/accounting history. Retention or erasure must use a separately approved anonymization policy that preserves accounting integrity.
+
+### 14.3 Database function boundary
+
+Expose narrow functions rather than granting table writes to API/worker roles. Exact SQL signatures are finalized only after the existing identity and tenant transaction context are verified.
+
+- `ai_reserve_usage(...)`: validates authenticated tenant context, active budget policy, provider/model/pricing eligibility, period boundaries and limits; calculates exact maximum cost; inserts reservation/event and increments reserved aggregates atomically. Returns reservation ID and state only.
+- `ai_authorize_dispatch(reservation_id)`: locks authoritative control row and reservation in the prescribed order; checks enabled flag and captured epoch; conditionally transitions RESERVED to DISPATCH_AUTHORIZED and appends event atomically. Returns a one-time authorization result; no direct provider call occurs inside PostgreSQL.
+- `ai_mark_dispatch_attempted(reservation_id, attempt_metadata)`: records the authorized worker's attempt as DISPATCHED. It must not create a second attempt or imply provider acceptance.
+- `ai_mark_unknown_outcome(reservation_id, bounded_reason)`: transitions an eligible post-authorization state to UNKNOWN_OUTCOME while retaining reserved exposure.
+- `ai_settle_usage(reservation_id, validated_usage, provider_evidence)`: validates pinned provider/model/pricing/currency and token ceilings; computes cost using exact numeric intermediates; atomically appends event, inserts usage record, moves reserved to settled aggregate exposure, and marks SETTLED.
+- `ai_release_reservation(reservation_id, evidence)`: only permits pre-authorization release or post-authorization release with independently verifiable no-billable-request evidence. Atomically appends event and reduces reserved exposure.
+- `ai_open_reconciliation_case(reservation_id, reason)` and `ai_resolve_reconciliation_case(...)`: restrict manual resolution to a separately authorized independent reviewer, require evidence reference and actor, and route outcomes through settlement/release functions. Manual action cannot directly edit states or aggregates.
+- `ai_publish_pricing_version(...)`, `ai_publish_tenant_budget_policy(...)`, and `ai_set_platform_control(...)`: platform-staff-only operations with independent audit. Tenant API and AI executor roles cannot invoke these.
+
+Every function must validate caller identity/tenant context itself; do not rely solely on router-level authorization. Security-definer functions pin search_path, use schema-qualified references, reject null/invalid arguments, and have explicit PUBLIC revocations and narrowly scoped grants.
+
+### 14.4 Exact monetary arithmetic
+
+For each dimension, compute with an exact wide numeric intermediate:
+`ceil(token_count * price_per_million_minor_units / 1,000,000)`.
+Compute input and output separately, then sum. Validate token counts and prices before multiplication, check the result against configured bounds before conversion to bigint, and reject overflow. Do not round down, use floating point, or silently saturate. The database and application must use the same test vectors.
+
+### 14.5 Period aggregation
+
+Daily and monthly periods are distinct rows. A reservation increments reserved exposure in every applicable period aggregate in one transaction; settlement moves the corresponding reserved exposure to settled exposure in those same aggregates. Release removes reserved exposure only. If daily and monthly policy boundaries use different timezone rules, calculate and persist both period_start values at reservation time from the immutable policy version. Later policy changes must not move an existing reservation between periods.
+
+### 14.6 Migration sequence proposal
+
+1. Preflight: verify existing tenant identity context, API role names, migration conventions, schema ownership, RLS helper functions, and audit event patterns. Fail if expected roles or objects conflict.
+2. Create dedicated AI non-login executor role and required schema objects; do not grant finance role membership or BYPASSRLS.
+3. Create platform control, pricing, allowlist, tenant policy, reservation, event, usage, aggregate, and optional reconciliation tables with checks, composite keys, and restrictive foreign keys.
+4. Enable and FORCE RLS on every tenant-owned table; add policies tied to the verified transaction tenant context.
+5. Create append-only enforcement and narrow SECURITY DEFINER functions; revoke PUBLIC and broad table/function privileges; grant only exact required signatures.
+6. Add rollback-safe, forward-only migration validation and tests against fresh and populated databases.
+7. Add repository integration layer and tests only after schema/role contracts are reviewed. Keep the runtime adapter disconnected until durable ledger tests and Founder decisions pass.
+8. Run migration only in an explicitly approved staging environment; production execution is a separate approval.
+
+### 14.7 Required acceptance evidence
+
+The implementation PR must attach:
+- schema diff and role/grant matrix;
+- proof that the API role has no direct table writes and the AI executor is NOBYPASSRLS;
+- RLS tests executed as the actual API and AI runtime roles, including cross-tenant denial;
+- concurrent PostgreSQL tests with independent connections for duplicate idempotency keys, exact budget-boundary admission, daily/monthly aggregate updates, and kill-switch/dispatch races;
+- crash-window tests proving that DISPATCH_AUTHORIZED/DISPATCHED reservations are never reclaimed for blind resend;
+- exact arithmetic test vectors for rounding, overflow, negative inputs, currency mismatch, and pricing-version pinning;
+- append-only and invalid-state-transition denial tests;
+- populated-database upgrade and fresh-install migration tests;
+- redaction tests proving prompts, customer content, secrets, and raw provider responses are absent from ledger rows, logs, and telemetry.
+
+## 15. Review checklist and current disposition
+
+- [x] Durable reservation precedes dispatch.
+- [x] Tenant + operation scoped idempotency and canonical request hash.
+- [x] Budget reservation and aggregate updates are atomic by contract.
+- [x] UNKNOWN_OUTCOME retains conservative reserved exposure.
+- [x] Kill-switch epoch fences stale dispatch authorization.
+- [x] Immutable pricing and usage history.
+- [x] Exact integer monetary arithmetic and overflow rejection.
+- [x] Explicit reservation state-transition matrix.
+- [x] Dedicated AI role; no inherited finance executor/BYPASSRLS privileges.
+- [x] RLS, tenant-scoped foreign keys, append-only enforcement.
+- [x] Migration sequence and required integration acceptance evidence.
+- [ ] Physical schema names and tenant-context mechanism verified against current repository implementation.
+- [ ] Exact database role names, ownership, grants and migration conventions verified against current repository.
+- [ ] Independent security review of concrete SQL and SECURITY DEFINER functions.
+- [ ] Founder decisions on provider, pricing currency/source, quotas, data policy, timezone and activation authority.
+- [ ] Implementation and multi-connection PostgreSQL evidence.
+
+Disposition: COMPLETE FOR ARCHITECTURE DRAFTING; NOT APPROVED FOR IMPLEMENTATION OR ACTIVATION. The remaining unchecked items require repository-specific verification, independent review, or Founder decisions. Do not represent this draft as a production-ready schema or as completed implementation.
