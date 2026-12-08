@@ -8,13 +8,13 @@ async function main(): Promise<void> {
     pool = createPostgresPool();
     const summary = await runRinovyxSuspensionSweep(pool);
     if (summary.failed_count > 0) {
-      logger.error({ summary }, "RINOVYX automatic suspension sweep completed with tenant failures");
+      logger.error({ summary }, "RINOVYX automatic settlement and suspension sweep completed with tenant failures");
       process.exitCode = 1;
       return;
     }
-    logger.info({ summary }, "RINOVYX automatic suspension sweep completed");
+    logger.info({ summary }, "RINOVYX automatic settlement and suspension sweep completed");
   } catch (error) {
-    logger.error({ err: error }, "RINOVYX automatic suspension sweep failed");
+    logger.error({ err: error }, "RINOVYX automatic settlement and suspension sweep failed");
     process.exitCode = 1;
   } finally {
     if (pool) {
