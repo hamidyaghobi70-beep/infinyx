@@ -29,6 +29,41 @@ exports.up = pgm => {
       ON rinovyx_seller_payment_instructions(tenant_id)
       WHERE status = 'verified';
 
+    CREATE FUNCTION guard_rinovyx_seller_payment_instruction()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      IF TG_OP = 'UPDATE' THEN
+        IF (NEW.tenant_id, NEW.version, NEW.beneficiary_name, NEW.iban, NEW.bank_name,
+            NEW.submitted_by_user_id, NEW.created_at)
+           IS DISTINCT FROM
+           (OLD.tenant_id, OLD.version, OLD.beneficiary_name, OLD.iban, OLD.bank_name,
+            OLD.submitted_by_user_id, OLD.created_at) THEN
+          RAISE EXCEPTION 'Seller payment instruction details are immutable; submit a new version';
+        END IF;
+        IF NOT (
+          (OLD.status = 'pending' AND NEW.status IN ('verified','rejected','disabled'))
+          OR (OLD.status = 'verified' AND NEW.status = 'disabled')
+          OR (OLD.status = NEW.status)
+        ) THEN
+          RAISE EXCEPTION 'Invalid seller payment instruction state transition';
+        END IF;
+        IF OLD.status IN ('verified','rejected','disabled')
+           AND NEW.status = OLD.status
+           AND (NEW.reviewed_by_user_id, NEW.reviewed_at, NEW.review_reason)
+               IS DISTINCT FROM
+               (OLD.reviewed_by_user_id, OLD.reviewed_at, OLD.review_reason) THEN
+          RAISE EXCEPTION 'Reviewed payment instruction history is immutable';
+        END IF;
+      ELSIF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'Seller payment instruction history is retained';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+    CREATE TRIGGER rinovyx_seller_payment_instruction_guard
+      BEFORE UPDATE OR DELETE ON rinovyx_seller_payment_instructions
+      FOR EACH ROW EXECUTE FUNCTION guard_rinovyx_seller_payment_instruction();
+
     CREATE TABLE rinovyx_buyer_disclosure_versions (
       disclosure_version integer PRIMARY KEY CHECK (disclosure_version > 0),
       locale varchar(12) NOT NULL,
@@ -198,6 +233,7 @@ exports.up = pgm => {
       ('platform_finance_reviewer', 'platform.finance.buyer_payment.reject')
     ON CONFLICT DO NOTHING;
 
+    REVOKE ALL ON FUNCTION guard_rinovyx_seller_payment_instruction() FROM PUBLIC;
     REVOKE ALL ON FUNCTION reject_rinovyx_buyer_finance_history_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION guard_rinovyx_buyer_checkout_snapshot() FROM PUBLIC;
   `);
