@@ -206,19 +206,28 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   });
 
   it("enforces the 20-active-product limit atomically for concurrent creates and restores", async () => {
-    await adminPool.query("DELETE FROM products WHERE tenant_id = $1", [tenantId]);
+    const capacityTenantId = `capacity-${randomUUID()}`;
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Capacity Integration Store', 'IRR', 0)",
+      [capacityTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'manager')`,
+      [capacityTenantId, userId]
+    );
     const seededIds = Array.from({ length: 19 }, () => randomUUID());
     for (const [index, id] of seededIds.entries()) {
       await adminPool.query(
         `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
          VALUES ($1::uuid, $2, $3, 100)`,
-        [id, tenantId, `Capacity Seed ${index + 1}`]
+        [id, capacityTenantId, `Capacity Seed ${index + 1}`]
       );
     }
 
     const createProduct = (name: string) => request(app)
       .post("/store/products")
-      .query({ tenantId })
+      .query({ tenantId: capacityTenantId })
       .send({ name, price: "1" });
 
     const concurrent = await Promise.all([
@@ -236,7 +245,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const archivedId = seededIds[0]!;
     const archived = await request(app)
       .patch(`/store/products/${archivedId}/archive`)
-      .query({ tenantId })
+      .query({ tenantId: capacityTenantId })
       .send({ archived: true });
     expect(archived.status).toBe(200);
     expect(archived.body.status).toBe("archived");
@@ -246,7 +255,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
 
     const restore = await request(app)
       .patch(`/store/products/${archivedId}/archive`)
-      .query({ tenantId })
+      .query({ tenantId: capacityTenantId })
       .send({ archived: false });
     expect(restore.status).toBe(409);
     expect(restore.body).toMatchObject({
@@ -259,7 +268,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       adminPool.query(
         `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
          VALUES ($1::uuid, $2, 'Direct Database Overflow', 100)`,
-        [randomUUID(), tenantId]
+        [randomUUID(), capacityTenantId]
       )
     ).rejects.toThrow(/at most 20 active products/u);
   });
