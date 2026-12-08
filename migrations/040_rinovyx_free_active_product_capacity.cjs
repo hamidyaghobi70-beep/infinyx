@@ -27,7 +27,7 @@ exports.up = (pgm) => {
       should_check_capacity boolean := false;
     BEGIN
       IF TG_OP = 'INSERT' THEN
-        should_check_capacity := true;
+        should_check_capacity := NEW.archived_at IS NULL;
       ELSIF (OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL) OR
             (OLD.tenant_id IS DISTINCT FROM NEW.tenant_id AND NEW.archived_at IS NULL) THEN
         should_check_capacity := true;
