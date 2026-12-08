@@ -13,7 +13,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager") {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string) => {
@@ -159,7 +159,22 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
-  it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
+
+  it("does not disclose data when an authenticated user selects a tenant without active membership", async () => {
+    const foreignTenantId = "00000000-0000-4000-8000-000000000099";
+    const { pool, statements } = createMarketingPool("manager", tenantId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/plan")
+      .query({ tenantId: foreignTenantId })
+      .send({ productId, channel: "instagram" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "tenant_not_found" });
+    expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
+    expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+\n  it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
     const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
