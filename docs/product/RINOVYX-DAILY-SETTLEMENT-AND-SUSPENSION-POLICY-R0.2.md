@@ -29,7 +29,7 @@ For the first release, a sale enters the daily commission statement only after:
 2. The merchant confirms receipt of the customer's payment, or an explicitly approved reliable evidence source confirms it.
 3. The eligible net merchandise basis can be calculated from the immutable order snapshot.
 
-The default pilot commission is 5% (500 basis points), unless a different flat contractual rate is explicitly agreed and stored as a versioned rule.
+No commission percentage has been approved by Founder. The 5% (500 basis points) figure in earlier drafts is provisional only and is not an authoritative rate. Runtime assessment must fail closed until a Founder-approved flat rate is recorded as an active, versioned rule; no assessment or commission ledger entry may be created without it.
 
 Commission is calculated per eligible order in integer minor units using half-up rounding. The basis excludes tax, shipping, delivery and separately stated payment fees, and excludes cancelled, duplicate, non-attributable and unpaid orders.
 
@@ -42,7 +42,7 @@ A later return, refund or chargeback creates a linked adjustment in a later stat
 - Reminders are idempotent and do not create a new payable or duplicate ledger entry.
 - The merchant pays the full undisputed daily amount by the 00:00 cutoff.
 - A submitted screenshot or payment reference is not proof of receipt.
-- Only an authorized reconciliation actor, different from the submitter, may verify a payment. The runtime enforces a dedicated owner/admin permission and fails closed for legacy submissions with no recorded submitter.
+- Only an independent RINOVYX platform finance verifier, different from the submitter, may verify a payment after human bank reconciliation and fresh provider-verified MFA. Tenant owners and administrators cannot verify or reject platform payments. Legacy tenant verification/rejection routes are disabled.
 - Partial payments remain recorded but do not settle the statement or prevent suspension unless a separately approved contract rule says otherwise.
 
 ## 4. Suspension — minimum 24 elapsed hours
@@ -84,7 +84,7 @@ Suspension blocks new campaign activation/execution, new RINOVYX-sourced acquisi
 
 This policy authorizes design and implementation of the private MVP workflow only. It does not authorize production financial execution, external payment-provider connection, public launch, deployment or merge.
 
-Merchant contract wording and jurisdiction-specific legal, tax and accounting review are required before real commission collection.
+Founder approval of the commission percentage and calculation basis, merchant contract wording, and jurisdiction-specific legal, tax and accounting review are required before real commission collection.
 
 ## 8. Acceptance criteria
 
