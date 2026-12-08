@@ -721,7 +721,7 @@
         const option=document.createElement("option");
         option.value=category.slug;option.textContent=category.label;select.append(option);
       });
-      if(!result.categories.some(category=>category.slug==="other"))select.selectedIndex=0;
+      if(result.categories.some(category=>category.slug==="other"))select.value="other";else select.selectedIndex=0;
     }catch{
       select.textContent="";
       const option=document.createElement("option");option.value="other";option.textContent="سایر محصولات";select.append(option);
