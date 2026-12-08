@@ -54,3 +54,24 @@ This pass reviewed the registered document headers and relevant approval/runtime
 ## 5. Scope exclusions
 
 This reconciliation made no code changes, did not merge any pull request, did not provision infrastructure, did not run migrations, did not deploy or release, did not connect or activate Providers/Agents, and did not perform financial operations.
+
+
+## 6. Status update — 2026-12-08
+
+A follow-up read-only check supersedes the stale statements above where noted:
+
+- The complete Founder-approved Private Staging R0.5 artifact is present at `04-operations/RINOVYX-OPS-PRIVATE-STAGING-001-R0.5.md`; its current blob SHA is `51be7e34a611907178a6822f3130c79ce64e2bd5`. The document is registered in `DOCUMENT-REGISTER.md`. This is document approval only; implementation remains unauthorized.
+- PR #156 (external identity session-revocation remediation) is now closed and merged, with merge commit `e5674dcb4f476bd5070aed41642225135b50129a`. Its audited head `872ab0e2e7b30b3741d79ca5d0f61b226e694aba` has recorded 9/9 Push CI and 9/9 Pull Request CI success.
+- PR #156 was merged into the isolated review base `security/revocation-038-review-base`, not into PR #143 or `main`. A GitHub compare of PR #143 head `8e94176ef9070f5dc2eca4197abf4da37dafd1ce` against PR #156 merge commit shows diverged histories; the nine Migration 038 remediation files are additions/changes on the isolated review line. Therefore the remediation is validated in isolation but is **not yet integrated into PR #143's candidate**.
+- PR #143 remains Draft/Open/Unmerged. No merge, deployment, persistent database migration, or production activation is implied by the PR #156 merge.
+- The previous inventory and baseline remain historical snapshots dated 2026-12-06; this addendum records only the above verified deltas and does not silently rewrite their original snapshot dates.
+
+## 7. Updated next actions
+
+1. Preserve PR #156's isolated merge and exact-head audit evidence.
+2. Plan an explicit, reviewed integration of Migration 038 and its session-store/test changes into the PR #143 line; do not cherry-pick blindly or merge the isolated review branch wholesale.
+3. Re-run the exact required CI and route/session race tests on the resulting integrated candidate SHA.
+4. Reconcile runtime-role grants and membership on the exact staging role before any authenticated traffic.
+5. Keep staging provisioning, migration execution, deployment, release and financial operations on HOLD until their separate Founder gates are satisfied.
+
+This update is read-only status reconciliation. It authorizes no code changes, branch integration, migration, provisioning, deployment or release.
