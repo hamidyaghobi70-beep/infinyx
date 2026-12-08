@@ -481,9 +481,21 @@
         const value=item.currencyCode
           ? item.currencyCode+" "+formatMarketingMinor(item.recordedOrderValueMinorUnits,item.currencyMinorUnitExponent)
           : "بدون سفارش منتسب";
+        const actions=[];
+        if(item.status==="draft"&&["owner","admin","manager","editor"].includes(selectedWorkspaceRole)){
+          actions.push({label:"فعال‌سازی کد رهگیری",run:async()=>{
+            try{
+              await api("/marketing/campaigns/"+encodeURIComponent(item.campaignId)+"?tenantId="+encodeURIComponent(tenantId),"PATCH",{status:"active"});
+              await loadMarketingPerformance(tenantId,requestGeneration);
+              setFormStatus("marketing-performance-status","کد رهگیری کمپین فعال شد؛ این اقدام هیچ محتوا یا تبلیغی را منتشر نمی‌کند.","success");
+            }catch{
+              setFormStatus("marketing-performance-status","فعال‌سازی کد رهگیری انجام نشد؛ وضعیت فروشگاه و مجوز را بررسی کنید.","error");
+            }
+          }});
+        }
         makeRow(list,item.name,
           "کد "+item.sourceCode+" · "+item.status+" · سرنخ "+item.leads+" · مشتری "+item.customers+
-          " · سفارش منتسب "+item.attributedOrders+" · مبلغ ثبت‌شده "+value,[]);
+          " · سفارش منتسب "+item.attributedOrders+" · مبلغ ثبت‌شده "+value,actions);
       });
       setFormStatus("marketing-performance-status","گزارش از داده‌های ثبت‌شده همین فروشگاه دریافت شد.","success");
     }catch{
