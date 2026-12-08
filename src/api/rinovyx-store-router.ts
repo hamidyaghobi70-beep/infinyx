@@ -478,7 +478,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).then(result => {
       if (result.outcome === "not_found") response.status(404).json({ error: "tenant_not_found" });
       else if (result.outcome === "currency_required") response.status(409).json({ error: "store_currency_required" });
-      else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });\n      else if (result.outcome === "invalid_category") response.status(400).json({ error: "invalid_product_category" });
+      else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });
+      else if (result.outcome === "invalid_category") response.status(400).json({ error: "invalid_product_category" });
       else if (result.outcome === "capacity_reached") response.status(409).json({
         error: "product_capacity_reached", limit: FREE_ACTIVE_PRODUCT_LIMIT, activeCount: result.activeCount
       });
