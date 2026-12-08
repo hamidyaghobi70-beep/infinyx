@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
+import { assertRinovyxSchemaReady } from "../../src/persistence/rinovyx-schema-readiness.js";
 import { createTenantSqlPool } from "../../src/persistence/postgres-pool-adapter.js";
 import {
   TenantAuthorizationError,
@@ -159,6 +160,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("confirms all required private-pilot tables exist after migrations", async () => {
+    await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
