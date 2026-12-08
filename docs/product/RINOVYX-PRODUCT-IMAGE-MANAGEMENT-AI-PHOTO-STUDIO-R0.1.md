@@ -74,9 +74,9 @@ Each asset has a clear role, such as:
 - ORIGINAL — immutable source upload;
 - PREVIEW — system-generated display derivative;
 - AI_OUTPUT — output from a completed AI processing job;
-- SELLER_APPROVED — an AI output explicitly approved for product publication.
 
-An AI output never replaces the original. The system records parent/source asset, processing job, provider/model version where applicable, creation time, validation outcome, and seller approval state. The published product image pointer changes only after an explicit seller action.
+
+An AI output never replaces the original. The system records parent/source asset, processing job, provider/model version where applicable, creation time, validation outcome, and a separate seller-review state (PENDING_REVIEW, APPROVED_FOR_PUBLICATION, or REJECTED). Approval is metadata/state, not a duplicate file. The published product image pointer changes only after an explicit seller action.
 
 ## 5. AI processing and customer-credit lifecycle
 
