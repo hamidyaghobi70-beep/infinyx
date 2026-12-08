@@ -274,6 +274,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        // Serialize settlement close with the automatic suspension decision.
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          ["rinovyx-service:" + tenantId]
+        );
         const settlementLockKey = `rinovyx-settlement:${tenantId}:${settlementDate}`;
         await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [settlementLockKey]);
         const groups = await tx.query<StatementGroup>(
