@@ -54,7 +54,8 @@ exports.up = (pgm) => {
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE
-      active_suspension record;
+      active_suspension_id uuid;
+      active_cutoff_at timestamptz;
       overdue_row record;
       cutoff_instant timestamptz;
       minimum_until_instant timestamptz;
@@ -72,8 +73,8 @@ exports.up = (pgm) => {
         pg_catalog.hashtextextended('rinovyx-service:' || p_tenant_id, 0)
       );
 
-      SELECT suspension.suspension_id, suspension.cutoff_at, suspension.minimum_until
-        INTO active_suspension
+      SELECT suspension.suspension_id, suspension.cutoff_at
+        INTO active_suspension_id, active_cutoff_at
         FROM public.rinovyx_merchant_service_suspensions suspension
        WHERE suspension.tenant_id = p_tenant_id
          AND suspension.lifted_at IS NULL
@@ -154,10 +155,10 @@ exports.up = (pgm) => {
       END IF;
       minimum_until_instant := cutoff_instant + interval '24 hours';
 
-      IF active_suspension.suspension_id IS NOT NULL THEN
+      IF active_suspension_id IS NOT NULL THEN
         -- A later unpaid statement discovered after the original suspension
         -- extends, never shortens, the minimum period.
-        IF cutoff_instant <= active_suspension.cutoff_at THEN
+        IF cutoff_instant <= active_cutoff_at THEN
           RETURN jsonb_build_object('kind', 'skipped');
         END IF;
 
@@ -165,7 +166,7 @@ exports.up = (pgm) => {
            SET statement_id = overdue_row.statement_id,
                cutoff_at = cutoff_instant,
                minimum_until = GREATEST(minimum_until, minimum_until_instant)
-         WHERE suspension_id = active_suspension.suspension_id
+         WHERE suspension_id = active_suspension_id
            AND tenant_id = p_tenant_id
            AND lifted_at IS NULL;
 
@@ -175,7 +176,7 @@ exports.up = (pgm) => {
         VALUES
           (gen_random_uuid(), 'privileged.action', 'succeeded', gen_random_uuid(),
            NULL, p_tenant_id, 'rinovyx.merchant_suspension_extended',
-           active_suspension.suspension_id::text, NULL, clock_timestamp());
+           active_suspension_id::text, NULL, clock_timestamp());
 
         RETURN jsonb_build_object('kind', 'extended');
       END IF;
