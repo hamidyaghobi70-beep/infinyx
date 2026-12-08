@@ -138,6 +138,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         order_count: string;
         recorded_order_value: string;
         currency_code: string | null;
+        currency_minor_unit_exponent: number | null;
       }>(
         `WITH customer_stats AS (
            SELECT campaign_id,
@@ -150,7 +151,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
            SELECT campaign_id,
                   count(*) FILTER (WHERE status IN ('confirmed', 'fulfilled'))::text AS order_count,
                   COALESCE(sum(total_minor_units) FILTER (WHERE status IN ('confirmed', 'fulfilled')), 0)::text AS recorded_order_value,
-                  max(currency_code) FILTER (WHERE status IN ('confirmed', 'fulfilled')) AS currency_code
+                  max(currency_code) FILTER (WHERE status IN ('confirmed', 'fulfilled')) AS currency_code,
+                  max(currency_minor_unit_exponent) FILTER (WHERE status IN ('confirmed', 'fulfilled')) AS currency_minor_unit_exponent
              FROM orders
             WHERE tenant_id = $1 AND campaign_id IS NOT NULL
             GROUP BY campaign_id
@@ -180,7 +182,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         customers: Number(row.customer_count),
         attributedOrders: Number(row.order_count),
         recordedOrderValueMinorUnits: row.recorded_order_value,
-        currencyCode: row.currency_code
+        currencyCode: row.currency_code,
+        currencyMinorUnitExponent: row.currency_minor_unit_exponent
       })),
       limitations: [
         "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
