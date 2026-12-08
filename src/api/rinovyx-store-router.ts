@@ -331,6 +331,29 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
+  router.get("/store/product-categories", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "product.read",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: transaction => transaction.query<{
+        slug: string; label_fa: string; listing_type: string; parent_slug: string | null;
+      }>(
+        `SELECT slug, label_fa, listing_type, parent_slug
+           FROM rinovyx_product_categories
+          WHERE is_active = true
+          ORDER BY sort_order ASC, slug ASC`
+      )
+    }).then(categories => response.status(200).json({ categories: categories.map(category => ({
+      slug: category.slug, label: category.label_fa,
+      listingType: category.listing_type, parentSlug: category.parent_slug
+    })) })).catch(error => handleOperationError(response, error));
+  });
+
   router.get("/store/products", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
@@ -383,7 +406,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = readBody(request);
     if (!body || Object.keys(body).some(key =>
-      !["name", "description", "sku", "price"].includes(key))) {
+      !["name", "description", "sku", "price", "categorySlug"].includes(key))) {
       response.status(400).json({ error: "invalid_product" });
       return;
     }
@@ -475,7 +498,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_product" });
       return;
     }
-    const allowed = new Set(["name", "description", "sku", "price"]);
+    const allowed = new Set(["name", "description", "sku", "price", "categorySlug"]);
     const keys = Object.keys(body);
     if (keys.length === 0 || keys.some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_product_fields" });
@@ -504,6 +527,15 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       }
       pushUpdate("description", value);
     }
+    if (Object.hasOwn(body, "categorySlug")) {
+      const value = optionalText(body.categorySlug, 64);
+      if (value === undefined || value === null) {
+        response.status(400).json({ error: "invalid_product_category" });
+        return;
+      }
+      pushUpdate("category_slug", value);
+    }
+
     if (Object.hasOwn(body, "sku")) {
       const value = optionalText(body.sku, 64);
       if (value === undefined) {
@@ -528,6 +560,13 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        if (Object.hasOwn(body, "categorySlug")) {
+          const categories = await transaction.query<{ slug: string }>(
+            "SELECT slug FROM rinovyx_product_categories WHERE slug = $1 AND is_active = true",
+            [body.categorySlug]
+          );
+          if (categories.length !== 1) return "invalid_category" as const;
+        }
         if (Object.hasOwn(body, "price")) {
           const stores = await transaction.query<{
             currency_minor_unit_exponent: number | null;
