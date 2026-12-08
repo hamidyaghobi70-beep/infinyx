@@ -51,16 +51,16 @@ jobs:
           test -n "$DATABASE_URL"
           node - <<'NODE'
           const url = new URL(process.env.DATABASE_URL);
-          if (!url.hostname.startsWith("ep-broad-king-bgd7qcnl.")) {
+          if (!/^ep-broad-king-bgd7qcnl(?:-pooler)?\\.[a-z0-9.-]+\\.neon\\.tech$/i.test(url.hostname)) {
             throw new Error("Refusing to run: DATABASE_URL is not the approved Neon validation endpoint.");
           }
-          if (decodeURIComponent(url.pathname.replace(/^\\//, "")) !== "rinovyx_test") {
+          if (decodeURIComponent(url.pathname.slice(1)) !== "rinovyx_test") {
             throw new Error("Refusing to run: database name is not rinovyx_test.");
           }
           if (decodeURIComponent(url.username) !== "rinovyx_app") {
             throw new Error("Refusing to run: unexpected migration role.");
           }
-          process.stdout.write("Target guard passed: approved test endpoint and database.\n");
+          process.stdout.write("Target guard passed: approved test endpoint and database.\\n");
           NODE
 
       - name: Install locked dependencies
