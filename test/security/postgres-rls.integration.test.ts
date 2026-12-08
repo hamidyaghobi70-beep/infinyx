@@ -1679,7 +1679,7 @@ const fixtureClient = await adminPool.connect();
     expect(suspensions.rows[0]!.count).toBe(0);
   });
 
-  it("applies the fixed 5% pilot commission rate to an assessment and its ledger metadata", async () => {
+  it("fails closed without a configured commission rate and applies an explicit rate to the ledger", async () => {
     const rateTenant = `rate-assessment-${randomUUID()}`;
     const campaignId = randomUUID();
     const orderId = randomUUID();
@@ -1761,6 +1761,27 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
+
+    const unconfigured = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: rateTenant })
+      .send({ salePaymentConfirmed: true });
+    expect(unconfigured.status).toBe(409);
+    expect(unconfigured.body).toEqual({ error: "commission_rate_not_configured" });
+
+    const noAssessment = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [rateTenant, orderId]
+    );
+    expect(noAssessment.rows[0]!.count).toBe(0);
+
+    // Synthetic integration fixture only; production rates remain a Founder-approved policy decision.
+    await adminPool.query(
+      `INSERT INTO rinovyx_store_commission_rate_rules
+         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
+       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic integration fixture')`,
+      [randomUUID(), rateTenant, adminUserId]
+    );
 
     const assessed = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
