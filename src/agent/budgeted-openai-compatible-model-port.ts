@@ -41,6 +41,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
   private day = "";
   private requestsToday = 0;
   private outputTokensToday = 0;
+  private reservedOutputTokens = 0;
   private inFlight = 0;
 
   constructor(private readonly options: OpenAICompatibleModelPortOptions) {
@@ -69,11 +70,12 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     );
     if (this.inFlight >= 2 ||
         this.requestsToday >= this.options.maxRequestsPerDay ||
-        this.outputTokensToday + requestedOutput > this.options.maxOutputTokensPerDay) {
+        this.outputTokensToday + this.reservedOutputTokens + requestedOutput > this.options.maxOutputTokensPerDay) {
       throw new ModelBudgetExceededError();
     }
 
     this.requestsToday += 1;
+    this.reservedOutputTokens += requestedOutput;
     this.inFlight += 1;
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort(request.signal.reason);
@@ -117,6 +119,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     } finally {
       clearTimeout(timeout);
       request.signal.removeEventListener("abort", abortFromCaller);
+      this.reservedOutputTokens -= requestedOutput;
       this.inFlight -= 1;
     }
   }
@@ -127,6 +130,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       this.day = currentDay;
       this.requestsToday = 0;
       this.outputTokensToday = 0;
+      this.reservedOutputTokens = 0;
     }
   }
 }
