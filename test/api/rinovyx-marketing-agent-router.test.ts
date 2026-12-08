@@ -4,18 +4,80 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+const productId = "00000000-0000-4000-8000-000000000001";
+const tenantId = "00000000-0000-4000-8000-000000000010";
+const userId = "00000000-0000-4000-8000-000000000001";
+
 const unavailablePool = {
   connect: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); },
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
-const productId = "00000000-0000-4000-8000-000000000001";
 
-async function authenticatedApp() {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager") {
+  const statements: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes("FROM tenant_memberships")) {
+        return {
+          rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role, generation: 1, version: "1" }],
+          rowCount: 1
+        };
+      }
+      if (sql.includes("FROM tenants t JOIN products p")) {
+        return {
+          rows: [{
+            store_name: "فروشگاه آزمایشی",
+            business_description: "فروش محصولات کاربردی",
+            website_url: null,
+            product_name: "محصول آزمایشی",
+            product_description: "توضیحات معتبر و کافی برای معرفی محصول آزمایشی",
+            price_minor_units: "1250000",
+            currency_code: "IRR"
+          }],
+          rowCount: 1
+        };
+      }
+      if (sql.includes("WITH customer_stats")) {
+        return {
+          rows: [{
+            campaign_id: "00000000-0000-4000-8000-000000000030",
+            name: "کمپین آزمایشی",
+            channel: "instagram",
+            status: "active",
+            source_code: "ABC12345",
+            lead_count: "4",
+            customer_count: "2",
+            order_count: "1",
+            recorded_order_value: "1250000",
+            currency_code: "IRR",
+            currency_minor_unit_exponent: 0
+          }],
+          rowCount: 1
+        };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    },
+    statements
+  };
+}
+
+async function createApp(pool: unknown) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
     audience: "infinyx-test",
     subject: "rinovyx-marketing-agent-test",
-    userId: "00000000-0000-4000-8000-000000000001"
+    userId
   });
   const app = express();
   app.use((_request, response, next) => {
@@ -23,7 +85,7 @@ async function authenticatedApp() {
     next();
   });
   app.use(express.json());
-  app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
+  app.use(createRinovyxMarketingAgentRouter(pool as never));
   return app;
 }
 
@@ -33,7 +95,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     app.use(express.json());
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
     const response = await request(app).get("/marketing/agent/performance")
-      .query({ tenantId: "tenant-a" });
+      .query({ tenantId });
     expect(response.status).toBe(401);
   });
 
@@ -42,28 +104,77 @@ describe("RINOVYX marketing agent API boundary", () => {
     app.use(express.json());
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
     const response = await request(app).post("/marketing/agent/plan")
-      .query({ tenantId: "tenant-a" })
+      .query({ tenantId })
       .send({ productId, channel: "instagram" });
     expect(response.status).toBe(401);
   });
 
   it("rejects unknown fields and unsupported channels before persistence", async () => {
-    const app = await authenticatedApp();
+    const app = await createApp(unavailablePool);
     const unknown = await request(app).post("/marketing/agent/plan")
-      .query({ tenantId: "tenant-a" })
+      .query({ tenantId })
       .send({ productId, channel: "instagram", publishNow: true });
     const unsupported = await request(app).post("/marketing/agent/plan")
-      .query({ tenantId: "tenant-a" })
+      .query({ tenantId })
       .send({ productId, channel: "scrape-social" });
     expect(unknown.status).toBe(400);
     expect(unsupported.status).toBe(400);
   });
 
   it("validates a product identifier before database access", async () => {
-    const app = await authenticatedApp();
+    const app = await createApp(unavailablePool);
     const response = await request(app).post("/marketing/agent/plan")
-      .query({ tenantId: "tenant-a" })
+      .query({ tenantId })
       .send({ productId: "not-a-uuid", channel: "instagram" });
     expect(response.status).toBe(400);
+  });
+
+  it("generates a local-only plan for an authorized tenant and persists its audit event", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/plan")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.plan.agent).toBe("RINOVYX AI Marketing Agent");
+    expect(response.body.plan.mode).toBe("local_rules_no_external_ai");
+    expect(response.body.plan.contentVariants).toHaveLength(3);
+    expect(response.body.plan.readiness.score).toBeGreaterThan(0);
+    expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("denies a viewer permission to generate plans and does not read product data", async () => {
+    const { pool, statements } = createMarketingPool("viewer");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/plan")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram" });
+
+    expect(response.status).toBe(404);
+    expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(false);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("returns tenant-scoped campaign attribution metrics without claiming paid revenue", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/performance").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.campaigns).toHaveLength(1);
+    expect(response.body.campaigns[0]).toMatchObject({
+      campaignId: "00000000-0000-4000-8000-000000000030",
+      leads: 4,
+      customers: 2,
+      attributedOrders: 1,
+      recordedOrderValueMinorUnits: "1250000"
+    });
+    expect(response.body.limitations.join(" ")).toContain("not proof of payment");
+    expect(statements.some(sql => sql.includes("WITH customer_stats"))).toBe(true);
+    expect(statements.at(-1)).toBe("COMMIT");
   });
 });
