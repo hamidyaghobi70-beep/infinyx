@@ -69,21 +69,24 @@ describe("budgeted optional model adapter", () => {
 
   it("keeps the concurrency ceiling global across a UTC day rollover", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-08T23:59:59.000Z"));
-    let resolveFirst!: (value: Response) => void;
-    let resolveSecond!: (value: Response) => void;
-    const fetchImpl = vi.fn()
-      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveFirst = resolve; }))
-      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveSecond = resolve; })) as typeof fetch;
-    const port = createPort(fetchImpl, { maxTotalTokensPerDay: 500 });
-    const first = port.complete(request());
-    const second = port.complete(request());
-    vi.setSystemTime(new Date("2026-12-09T00:00:01.000Z"));
-    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
-    resolveFirst(response());
-    resolveSecond(response());
-    await Promise.all([first, second]);
-    vi.useRealTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-08T23:59:59.000Z"));
+      let resolveFirst!: (value: Response) => void;
+      let resolveSecond!: (value: Response) => void;
+      const fetchImpl = vi.fn()
+        .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveFirst = resolve; }))
+        .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveSecond = resolve; })) as typeof fetch;
+      const port = createPort(fetchImpl, { maxTotalTokensPerDay: 500 });
+      const first = port.complete(request());
+      const second = port.complete(request());
+      vi.setSystemTime(new Date("2026-12-09T00:00:01.000Z"));
+      await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
+      resolveFirst(response());
+      resolveSecond(response());
+      await Promise.all([first, second]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects incomplete provider responses instead of accepting unmetered output", async () => {
