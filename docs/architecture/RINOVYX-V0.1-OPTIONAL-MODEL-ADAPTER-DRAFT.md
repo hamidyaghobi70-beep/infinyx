@@ -20,7 +20,7 @@ interface and is not constructed or called by the application runtime.
 - Output-token ceiling, bounded timeout and caller deadline.
 - Provider response body is limited to a configurable maximum of 64 KiB by default
   (hard maximum 1 MiB), including streamed responses without Content-Length.
-- Maximum two concurrent calls per process.
+- Maximum two concurrent calls per process, enforced across UTC day rollover (not reset with daily budget buckets).
 - Per-process daily request and total-token ceilings; each request reserves the
   tokenizer-reported input count plus its output ceiling before dispatch.
 - Budget state is retained separately across UTC day boundaries while older-day
