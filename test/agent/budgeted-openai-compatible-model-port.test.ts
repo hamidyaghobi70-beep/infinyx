@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  BudgetedOpenAICompatibleModelPort,
+  ModelBudgetExceededError,
+  ModelProviderResponseError
+} from "../../src/agent/budgeted-openai-compatible-model-port.js";
+
+const request = () => ({
+  prompt: "Create a short product description.",
+  signal: new AbortController().signal,
+  deadlineAt: Date.now() + 5_000,
+  maxOutputTokens: 20
+});
+
+function response(content = "Draft text", completionTokens = 8): Response {
+  return new Response(JSON.stringify({
+    choices: [{ message: { content } }],
+    usage: { prompt_tokens: 5, completion_tokens: completionTokens }
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
+function createPort(fetchImpl: typeof fetch, overrides: Record<string, unknown> = {}) {
+  return new BudgetedOpenAICompatibleModelPort({
+    endpoint: "https://api.example.test/v1/chat/completions",
+    apiKey: "test-secret",
+    model: "low-cost-model",
+    timeoutMs: 2_000,
+    maxInputTokens: 100,
+    maxOutputTokens: 20,
+    maxRequestsPerDay: 3,
+    maxTotalTokensPerDay: 120,
+    fetchImpl,
+    ...overrides
+  });
+}
+
+describe("budgeted optional model adapter", () => {
+  it("sends bounded requests to an HTTPS OpenAI-compatible endpoint", async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.headers).toMatchObject({ Authorization: "Bearer test-secret" });
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      expect(body.max_tokens).toBe(20);
+      expect(body.model).toBe("low-cost-model");
+      return response();
+    }) as typeof fetch;
+    const port = createPort(fetchImpl);
+    await expect(port.complete(request())).resolves.toBe("Draft text");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects non-HTTPS endpoints and invalid limits", () => {
+    expect(() => createPort(fetch, { endpoint: "http://api.example.test/v1" })).toThrow(TypeError);
+    expect(() => createPort(fetch, { maxOutputTokens: 0 })).toThrow(TypeError);
+    expect(() => createPort(fetch, { maxInputTokens: 5000 })).toThrow(TypeError);
+  });
+
+  it("fails closed when request or daily output-token budgets are exhausted", async () => {
+    const port = createPort(vi.fn(async () => response("Draft text", 20)) as typeof fetch, {
+      maxRequestsPerDay: 1,
+      maxTotalTokensPerDay: 120
+    });
+    await port.complete(request());
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
+  });
+
+  it("rejects incomplete provider responses instead of accepting unmetered output", async () => {
+    const port = createPort(vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "unmetered" } }],
+      usage: { completion_tokens: 8 }
+    }), { status: 200 })) as typeof fetch);
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  });
+
+  it("rejects responses that omit prompt-token usage", async () => {
+    const port = createPort(vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "draft" } }],
+      usage: { completion_tokens: 8 }
+    }), { status: 200 })) as typeof fetch);
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  });
+
+  it("rejects invalid per-request output token limits before dispatch", async () => {
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl);
+    await expect(port.complete({ ...request(), maxOutputTokens: -1 })).rejects.toThrow(TypeError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not send a request after the caller deadline has expired", async () => {
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl);
+    await expect(port.complete({
+      ...request(), deadlineAt: Date.now() - 1
+    })).rejects.toThrow();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
