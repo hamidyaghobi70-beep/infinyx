@@ -30,9 +30,9 @@ This authorization covers code, migration source, documentation and tests only. 
 ## 3. Automatic suspension after close
 
 - After the close sweep, the same worker runs the existing idempotent suspension sweep.
-- A tenant is excluded from suspension while any past payable assessment is missing its corresponding closed/overdue/settled statement. A failed close cannot be bypassed by an older overdue statement.
+- A tenant is excluded from suspension while any past payable assessment is missing its corresponding closed/overdue/settled statement. The database suspension function enforces this guard itself as well as the candidate scan, so a direct invocation cannot bypass a failed close.
 - Only closed/overdue statements with a positive undisputed balance remaining after independently verified payments are eligible. Submitted payment claims are not treated as verified payment.
-- The cutoff is the next calendar midnight in Asia/Tehran; the minimum suspension end is exactly 24 elapsed hours after that cutoff.
+- The payment deadline (cutoff) is 24 elapsed hours after the statement's actual closed_at timestamp. For legacy closed statements without closed_at, the fallback is 24 elapsed hours after the scheduled Tehran day-end. Suspension starts only after that deadline; the minimum suspension end is another 24 elapsed hours after the cutoff.
 - A whole-statement dispute or any open statement fails closed and blocks suspension.
 - If a later unpaid statement is closed while a merchant remains suspended, the worker extends the cutoff/minimum period to the later statement and writes a separate audit event; it never shortens the suspension.
 - Reactivation remains a separate owner-authorized operation requiring both the minimum suspension time to elapse and all undisputed overdue balances to be independently verified as paid.
