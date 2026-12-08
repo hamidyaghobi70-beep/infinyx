@@ -1,11 +1,10 @@
 /**
- * RINOVYX first-release commission policy primitives.
+ * RINOVYX commission calculation primitive.
  *
- * The 5% default is a calculation input only. This module does not establish
- * attribution, verify payment, approve an assessment, post a ledger entry,
- * create a payable, collect money or execute settlement.
+ * A rate must be supplied explicitly from an approved, versioned policy.
+ * This module does not select a business rate, establish attribution, verify
+ * payment, approve an assessment, post a ledger entry, collect money or settle.
  */
-export const DEFAULT_RINOVYX_COMMISSION_RATE_BPS = 500;
 export const MAX_RINOVYX_COMMISSION_RATE_BPS = 10_000;
 
 /**
@@ -15,7 +14,7 @@ export const MAX_RINOVYX_COMMISSION_RATE_BPS = 10_000;
  */
 export function calculateRinovyxCommissionMinorUnits(
   eligibleNetMerchandiseMinorUnits: bigint,
-  rateBps = DEFAULT_RINOVYX_COMMISSION_RATE_BPS
+  rateBps: number
 ): bigint {
   if (eligibleNetMerchandiseMinorUnits < 0n) {
     throw new RangeError("Eligible net merchandise amount cannot be negative.");
