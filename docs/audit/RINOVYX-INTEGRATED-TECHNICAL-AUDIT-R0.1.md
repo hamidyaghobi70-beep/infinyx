@@ -3,8 +3,11 @@
 - Audit ID: RINOVYX-INTEGRATED-AUDIT-001
 - Auditor: Hanieh
 - Scope: PR #163 → PR #164 → PR #165 integrated code path
-- Reviewed head: 6e64752c34ed2adf1207f8d9ce1ae588d75e21a1
-- Status: CONDITIONAL PASS — final macOS CI matrix still pending; operational readiness not approved
+- Code review baseline: 6e64752c34ed2adf1207f8d9ce1ae588d75e21a1
+- Latest verification head: 35628708cdb79228d459a290678b78f32edff0a8
+- Latest CI run: 48109024394 (run #4391)
+- Latest Browser E2E run: 48109024412 (run #688)
+- Status: CONDITIONAL PASS — two macOS matrix jobs remain queued and latest Browser E2E remains in progress; operational readiness not approved
 - Environment: repository and disposable CI only
 - Production status: NOT DEPLOYED
 
@@ -19,10 +22,10 @@ This is not a production-readiness approval. Staging, database migration executi
 ## 2. Reviewed pull-request chain
 
 1. PR #163 — RINOVYX V0.1 product completion. Open, Draft, Unmerged.
-2. PR #164 — merchant suspension guard across new commercial operations. Open, Draft, Unmerged. Its CI and Browser E2E passed.
+2. PR #164 — merchant suspension guard across new commercial operations. Open, Draft, Unmerged. Its recorded CI and Browser E2E verification passed.
 3. PR #165 — automatic daily settlement close and merchant suspension. Descendant of PR #164; keep merge order #163 → #164 → #165. Open, Draft, Unmerged.
 
-The PR #163 CI run had one cancelled macOS Node 24 matrix job; its other jobs passed and Browser E2E passed. The integrated PR #165 branch is being verified as a complete descendant of the preceding code.
+The latest PR #165 verification is running against head 35628708cdb79228d459a290678b78f32edff0a8. The latest PR #163 and #164 metadata checks also confirm both remain Draft/Open/Unmerged. No PR in the chain has been merged.
 
 ## 3. Scope and control findings
 
@@ -58,23 +61,28 @@ Correction:
 
 PostgreSQL integration tests verify denial of all four worker functions to the API role, absence of direct financial table reads for the worker login, and successful worker execution.
 
-## 4. Verification evidence
+## 4. Verification evidence — latest head
 
-Latest reviewed CI head: 6e64752c34ed2adf1207f8d9ce1ae588d75e21a1
+Latest verification head: 35628708cdb79228d459a290678b78f32edff0a8
 
+CI run #4391 (48109024394):
 - PostgreSQL RLS integration: 5 test files, 46/46 tests passed.
 - Dependency security audit: passed.
-- Keycloak OIDC + PostgreSQL BFF interoperability: pending in the latest CI run.
-- Ubuntu Node 22/24: passed.
-- Windows Node 22/24: one passed; the other is still running in the latest CI run.
-- macOS Node 22/24: queued in the latest CI run.
-- RINOVYX RTL Browser E2E: passed.
+- Ubuntu Node 22 and Node 24: passed.
+- Windows Node 22 and Node 24: passed.
+- Keycloak OIDC + PostgreSQL BFF interoperability: passed.
+- macOS Node 22 and Node 24: queued; no result yet.
 
-The latest CI run has not completed; therefore this audit remains conditional until the full matrix is green.
+Browser E2E run #688 (48109024412):
+- Workflow remains in progress.
+- Repository checkout is in progress; Chromium installation and the RTL Browser E2E test step have not completed.
+- Browser E2E passed on the preceding code head, but that result is not substituted for the latest-head run.
+
+The latest CI matrix and latest Browser E2E have not completed; therefore this audit remains conditional. No complete-matrix or latest-head E2E pass is claimed.
 
 ## 5. Required before pilot
 
-1. Complete the remaining macOS and interoperability CI jobs.
+1. Complete the remaining macOS Node 22/24 and latest-head Browser E2E jobs.
 2. Obtain Founder approval for the commission rate and any final calculation terms; runtime assessment correctly fails closed while no approved active rate exists.
 3. Complete legal, tax and accounting review of merchant terms, refund/chargeback handling, suspension notices and disputes.
 4. Decide whether the policy's daily reminders (18:00, 21:00 and 23:30 Tehran time) remain required. Reminder scheduling/dispatch is not implemented in this PR.
@@ -98,4 +106,4 @@ This audit does not authorize:
 
 ## 7. Final disposition
 
-CONDITIONAL PASS for the reviewed code scope, pending completion of the latest CI matrix. NOT READY FOR PILOT until the operational and Founder-controlled items in Section 5 are completed and separately approved.
+CONDITIONAL PASS for the reviewed code scope, pending completion of the latest CI matrix and latest-head Browser E2E. NOT READY FOR PILOT until the operational and Founder-controlled items in Section 5 are completed and separately approved.
