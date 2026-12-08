@@ -7,7 +7,6 @@ on:
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
-      - feat/rinovyx-automatic-suspension
   pull_request:
     branches:
       - fix/rinovyx-suspension-growth-guard
