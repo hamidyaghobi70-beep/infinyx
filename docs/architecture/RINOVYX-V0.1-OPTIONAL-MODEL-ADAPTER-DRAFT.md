@@ -10,27 +10,41 @@ interface and is not constructed or called by the application runtime.
 
 - HTTPS endpoints only; endpoint credentials, query strings and fragments are rejected.
 - API key is sent only in the Authorization header and is never included in errors.
-- Per-request input-token ceiling (maximum 4,096; prompt character length is conservatively bounded to the configured ceiling), output-token ceiling, bounded timeout and caller deadline.
+- Redirects are rejected; the Authorization header is not forwarded to redirect targets.
+- Input-token admission requires an injected, model-specific tokenizer/counting
+  function. UTF-8 byte length and JavaScript character length are not treated as
+  reliable token-count upper bounds. The tokenizer implementation and version
+  must match the configured provider/model before use.
+- Output-token ceiling, bounded timeout and caller deadline.
+- Provider response body is limited to a configurable maximum of 64 KiB by default
+  (hard maximum 1 MiB), including streamed responses without Content-Length.
 - Maximum two concurrent calls per process.
-- Per-process daily request and total-token ceilings; each request reserves its full
-  configured input and output token ceilings before dispatch, preventing concurrent
-  requests from overspending the configured token ceiling.
+- Per-process daily request and total-token ceilings; each request reserves the
+  tokenizer-reported input count plus its output ceiling before dispatch.
+- Budget state is retained separately across UTC day boundaries while older-day
+  requests remain in flight, so their final accounting is not erased by midnight reset.
 - Provider responses must report both prompt and completion token usage; actual usage
   is checked against the per-request limits before the response is accepted.
-- Provider responses without explicit completion-token usage are rejected.
-- Invalid, empty or oversized output is rejected.
+- Provider responses without explicit usage, invalid JSON, empty output, oversized
+  response bodies or oversized output are rejected.
 - Provider HTTP errors fail closed; no automatic retry is performed.
+- Once dispatch is attempted, missing/invalid usage conservatively consumes the
+  full reservation because provider receipt and billing cannot be disproven.
 
-## Important limitation
+## Important limitations
 
-The daily ceilings are process-local and reset on UTC date boundaries. They are
-not a durable financial cost ledger and do not coordinate across multiple
-instances or survive process restarts. They must not be represented as a
-monetary spend cap. Token ceilings are not equivalent to currency ceilings;
-provider-specific input/output pricing, currency conversion where relevant,
-and durable shared spend enforcement are required before activation. Before enabling a provider in a pilot, add shared durable
-usage accounting, provider-specific pricing configuration, per-tenant limits,
-and a kill switch with operational monitoring.
+The daily ceilings are process-local and do not coordinate across multiple
+instances or survive process restarts. They are not a durable financial cost
+ledger and must not be represented as a monetary spend cap. The injected
+tokenizer is a critical trusted dependency: it must be validated against the
+provider's exact model/tokenizer version and must fail closed on uncertainty.
+Token ceilings are not equivalent to currency ceilings; provider-specific
+input/output pricing, currency conversion where relevant, and durable shared
+spend enforcement are required before activation.
+
+Before enabling a provider in a pilot, add shared durable usage accounting,
+provider-specific immutable pricing configuration, per-tenant limits, a
+platform kill switch and operational monitoring.
 
 ## Activation boundary
 
