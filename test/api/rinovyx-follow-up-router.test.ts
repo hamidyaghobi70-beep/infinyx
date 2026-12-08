@@ -42,7 +42,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     const statements: string[] = [];
     const client = { query: async (sql: string) => {
       statements.push(sql);
-      if (sql.includes("FROM tenant_memberships")) return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+      if (sql.includes("FROM tenant_memberships")) return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "editor", generation: 1, version: "1" }], rowCount: 1 };
       if (sql.includes("FROM rinovyx_merchant_service_suspensions")) return { rows: [{ suspension_id: "00000000-0000-4000-8000-000000000050" }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     }, release: () => undefined };
