@@ -79,6 +79,13 @@ describe("budgeted optional model adapter", () => {
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
   });
 
+  it("rejects invalid per-request output token limits before dispatch", async () => {
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl);
+    await expect(port.complete({ ...request(), maxOutputTokens: -1 })).rejects.toThrow(TypeError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("does not send a request after the caller deadline has expired", async () => {
     const fetchImpl = vi.fn() as typeof fetch;
     const port = createPort(fetchImpl);
