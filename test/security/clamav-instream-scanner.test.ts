@@ -10,7 +10,7 @@ async function listen(response: string): Promise<{ host: string; port: number }>
     socket.on("data", chunk => {
       chunks.push(Buffer.from(chunk));
       const bytes = Buffer.concat(chunks);
-      const command = Buffer.from("zINSTREAM\\0", "ascii");
+      const command = Buffer.from("zINSTREAM\0", "ascii");
       if (bytes.length < command.length || !bytes.subarray(0, command.length).equals(command)) return;
       let offset = command.length;
       while (bytes.length >= offset + 4) {
@@ -47,7 +47,7 @@ afterEach(async () => {
 
 describe("ClamAvInstreamScanner", () => {
   it("returns clean only for an explicit ClamAV OK response", async () => {
-    const address = await listen("stream: OK\\0");
+    const address = await listen("stream: OK\0");
     const scanner = new ClamAvInstreamScanner({ ...address, scanTimeoutMs: 1000 });
     await expect(scanner.scan(bytes("receipt"))).resolves.toEqual({
       status: "clean",
@@ -56,7 +56,7 @@ describe("ClamAvInstreamScanner", () => {
   });
 
   it("returns infected with the scanner signature for a FOUND response", async () => {
-    const address = await listen("stream: Eicar-Test-Signature FOUND\\0");
+    const address = await listen("stream: Eicar-Test-Signature FOUND\0");
     const scanner = new ClamAvInstreamScanner({ ...address, scanTimeoutMs: 1000 });
     await expect(scanner.scan(bytes("test"))).resolves.toEqual({
       status: "infected",
@@ -66,14 +66,14 @@ describe("ClamAvInstreamScanner", () => {
   });
 
   it("fails closed for an invalid scanner response", async () => {
-    const address = await listen("unexpected response\\0");
+    const address = await listen("unexpected response\0");
     const scanner = new ClamAvInstreamScanner({ ...address, scanTimeoutMs: 1000 });
     const result = await scanner.scan(bytes("receipt"));
     expect(result.status).toBe("unavailable");
   });
 
   it("rejects a stream that exceeds the configured byte ceiling", async () => {
-    const address = await listen("stream: OK\\0");
+    const address = await listen("stream: OK\0");
     const scanner = new ClamAvInstreamScanner({
       ...address,
       maxBytes: 3,
