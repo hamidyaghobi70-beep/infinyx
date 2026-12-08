@@ -14,7 +14,7 @@ export interface OpenAICompatibleModelPortOptions {
    * template overhead, using the exact tokenizer/version for this model.
    * Counting prompt text alone is insufficient.
    */
-  readonly countInputTokens: (prompt: string, model: string) => number;
+  readonly countInputTokens: (providerSerializedInput: string, model: string) => number;
   readonly allowedHosts: readonly string[];
   readonly maxPromptBytes?: number;
   readonly maxResponseBytes?: number;
@@ -48,6 +48,7 @@ const DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024;
 export class BudgetedOpenAICompatibleModelPort implements ModelPort {
   private readonly fetchImpl: typeof fetch;
   private readonly endpoint: URL;
+  private inFlight = 0;
   private readonly budgets = new Map<string, {
     requests: number; consumedTokens: number; reservedTokens: number; inFlight: number;
   }>();
@@ -79,7 +80,9 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     if (new TextEncoder().encode(request.prompt).byteLength > (this.options.maxPromptBytes ?? 64 * 1024)) {
       throw new TypeError("Model prompt exceeds the configured byte-size limit.");
     }
-    const inputTokens = this.options.countInputTokens(request.prompt, this.options.model);
+    const messages = [{ role: "user", content: request.prompt }];
+    const providerSerializedInput = JSON.stringify(messages);
+    const inputTokens = this.options.countInputTokens(providerSerializedInput, this.options.model);
     if (!Number.isInteger(inputTokens) || inputTokens < 1 || inputTokens > this.options.maxInputTokens) {
       throw new TypeError("Model prompt exceeds the configured input-token limit.");
     }
@@ -95,7 +98,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       this.options.maxOutputTokens,
       request.maxOutputTokens ?? this.options.maxOutputTokens
     );
-    if (budget.inFlight >= 2 ||
+    if (this.inFlight >= 2 ||
         budget.requests >= this.options.maxRequestsPerDay ||
         budget.consumedTokens + budget.reservedTokens + inputTokens + requestedOutput > this.options.maxTotalTokensPerDay) {
       throw new ModelBudgetExceededError();
@@ -104,6 +107,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
     budget.requests += 1;
     budget.reservedTokens += inputTokens + requestedOutput;
     budget.inFlight += 1;
+    this.inFlight += 1;
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort(request.signal.reason);
     request.signal.addEventListener("abort", abortFromCaller, { once: true });
@@ -123,7 +127,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
         },
         body: JSON.stringify({
           model: this.options.model,
-          messages: [{ role: "user", content: request.prompt }],
+          messages,
           max_tokens: requestedOutput,
           temperature: 0.2
         }),
@@ -171,6 +175,7 @@ export class BudgetedOpenAICompatibleModelPort implements ModelPort {
       }
       budget.reservedTokens -= inputTokens + requestedOutput;
       budget.inFlight -= 1;
+      this.inFlight -= 1;
     }
   }
 
