@@ -218,12 +218,14 @@ exports.up = pgm => {
       ON rinovyx_buyer_disclosure_versions FOR SELECT USING (active = true);
 
     GRANT SELECT ON rinovyx_buyer_disclosure_versions TO infinyx_app;
-    GRANT SELECT, INSERT, UPDATE ON rinovyx_seller_payment_instructions,
+    GRANT SELECT, INSERT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_app;
     GRANT SELECT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_platform_finance_executor;
+    GRANT UPDATE (status, reviewed_by_user_id, reviewed_at, review_reason)
+      ON rinovyx_seller_payment_instructions TO infinyx_platform_finance_executor;
 
     INSERT INTO public.platform_role_permissions(role_key, permission_key) VALUES
       ('platform_finance_viewer', 'platform.finance.buyer_payment.read'),
