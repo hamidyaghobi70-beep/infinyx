@@ -15,7 +15,7 @@ describe("HTTP foundation", () => {
   });
 
 
-  it("serves the isolated platform finance console outside the seller dashboard", async () => {
+  it("serves the public help center for buyers and sellers", async () => {\n    const response = await request(app).get("/help");\n    expect(response.status).toBe(200);\n    expect(response.headers["content-type"]).toContain("text/html");\n    expect(response.text).toContain("راهنما، قوانین و توضیحات");\n    expect(response.text).toContain("راهنمای خریداران");\n    expect(response.text).toContain("راهنمای فروشندگان");\n    expect(response.text).toContain("حداکثر ۲۰ محصول");\n    expect(response.text).toContain("تمام پردازش‌های هوش مصنوعی تصویر از اولین پردازش پولی‌اند");\n    expect(response.headers["x-powered-by"]).toBeUndefined();\n  });\n\n  it("serves the isolated platform finance console outside the seller dashboard", async () => {
     const response = await request(app).get("/platform/finance");
 
     expect(response.status).toBe(200);
