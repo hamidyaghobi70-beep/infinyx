@@ -2,41 +2,56 @@ import { describe, expect, it, vi } from "vitest";
 import { runRinovyxSuspensionSweep } from "../../src/core/rinovyx-suspension-worker.js";
 
 describe("RINOVYX automatic suspension worker client", () => {
-  it("invokes the database-owned sweep and returns validated counters", async () => {
-    const query = vi.fn().mockResolvedValue({
-      rows: [{
-        result: {
-          checked_count: 8,
-          suspended_count: 2,
-          skipped_count: 6,
-          failed_count: 0,
-          checked_at: "2026-12-08T15:00:00.000Z"
-        }
-      }]
-    });
+  it("processes each candidate tenant in its own transaction and aggregates outcomes", async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ tenant_id: "tenant-a" }, { tenant_id: "tenant-b" }] })
+      .mockResolvedValueOnce({ rows: [{ result: { kind: "suspended" } }] })
+      .mockResolvedValueOnce({ rows: [{ result: { kind: "extended" } }] });
     const summary = await runRinovyxSuspensionSweep({ query } as never);
 
-    expect(query).toHaveBeenCalledWith(
-      "SELECT public.process_rinovyx_due_suspensions() AS result"
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      "SELECT tenant_id FROM public.list_rinovyx_suspension_tenant_ids()"
     );
-    expect(summary).toEqual({
-      checked_count: 8,
-      suspended_count: 2,
-      skipped_count: 6,
-      failed_count: 0,
-      checked_at: "2026-12-08T15:00:00.000Z"
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      "SELECT public.process_rinovyx_due_suspension($1) AS result",
+      ["tenant-a"]
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      "SELECT public.process_rinovyx_due_suspension($1) AS result",
+      ["tenant-b"]
+    );
+    expect(summary).toMatchObject({
+      checked_count: 2,
+      suspended_count: 1,
+      extended_count: 1,
+      skipped_count: 0,
+      failed_count: 0
     });
+    expect(Number.isNaN(Date.parse(summary.checked_at))).toBe(false);
     expect(Object.isFrozen(summary)).toBe(true);
   });
 
-  it("rejects malformed database results", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ result: { checked_count: -1 } }] });
-    await expect(runRinovyxSuspensionSweep({ query } as never)).rejects.toThrow(
-      "RINOVYX suspension sweep returned invalid counters."
-    );
+  it("isolates a tenant failure and continues processing later tenants", async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ tenant_id: "tenant-a" }, { tenant_id: "tenant-b" }] })
+      .mockRejectedValueOnce(new Error("tenant transaction failed"))
+      .mockResolvedValueOnce({ rows: [{ result: { kind: "skipped" } }] });
+    const summary = await runRinovyxSuspensionSweep({ query } as never);
+
+    expect(summary).toMatchObject({
+      checked_count: 2,
+      suspended_count: 0,
+      extended_count: 0,
+      skipped_count: 1,
+      failed_count: 1
+    });
+    expect(query).toHaveBeenCalledTimes(3);
   });
 
-  it("propagates database failures so the scheduler can alert and retry", async () => {
+  it("rejects failure of the candidate-list query so the scheduler can alert", async () => {
     const query = vi.fn().mockRejectedValue(new Error("database unavailable"));
     await expect(runRinovyxSuspensionSweep({ query } as never)).rejects.toThrow("database unavailable");
   });
