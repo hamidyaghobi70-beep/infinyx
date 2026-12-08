@@ -720,7 +720,7 @@ exports.down = () => {
             'paymentInstructionId', payment_instruction_id,
             'tenantId', tenant_id, 'version', version,
             'beneficiaryName', beneficiary_name, 'ibanMasked',
-            left(iban,4) || repeat('*',16) || right(iban,4),
+            left(iban,4) || repeat('*',18) || right(iban,4),
             'bankName', bank_name, 'status', status, 'createdAt', created_at
           ) AS item, created_at
           FROM public.rinovyx_seller_payment_instructions
