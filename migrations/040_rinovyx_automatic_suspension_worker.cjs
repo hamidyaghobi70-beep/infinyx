@@ -89,8 +89,7 @@ exports.up = (pgm) => {
                       AND payment.state = 'verified'
                  ), 0) > 0
            ORDER BY statement.settlement_date DESC, statement.currency_code DESC
-           LIMIT 1
-           FOR UPDATE OF statement;
+           LIMIT 1;
 
           IF NOT FOUND THEN
             skipped_count := skipped_count + 1;
