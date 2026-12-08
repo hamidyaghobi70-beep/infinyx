@@ -7,25 +7,23 @@
 - Effective in runtime: NOT YET IMPLEMENTED
 - Financial execution: NOT AUTHORIZED
 
-## 1. Decision
+## 1. Decision status
 
-The default RINOVYX pilot commission is **5% (500 basis points)** of eligible net merchandise sales attributable to RINOVYX.
+No commission percentage or calculation basis has been explicitly approved by Founder. **5% (500 basis points) is an initial market-testing hypothesis only**, not an approved default, contractual tariff or runtime setting.
 
-The rate is charged only when the sale is supported by the required attribution and payment evidence. A recorded order or unverified payment report is not enough.
+No commission assessment or ledger entry may be created until Founder explicitly approves both the rate and the calculation basis, and the approved policy is represented by an immutable, versioned rule. A recorded order or unverified payment report is never sufficient evidence for commission eligibility.
 
-A merchant may have a different **flat contractual rate** only when explicitly agreed in its signed merchant agreement and represented by an immutable, versioned rule. The 5% default is not silently overridden by a user/client request.
-
-Progressive, marginal, volume-band, threshold-triggered and retroactive commission tiers are excluded from the MVP.
+A merchant-specific **flat contractual rate** may be considered only after the base policy is approved, explicitly agreed in a signed merchant agreement and represented by an immutable, versioned rule. Progressive, marginal, volume-band, threshold-triggered and retroactive tiers are excluded from the MVP.
 
 ## 2. Why 5%
 
 Public e-commerce affiliate benchmarks vary by category and business economics. Shopify's 2026 guide describes physical-goods affiliate commissions commonly in the 5%–15% range; its cited merchant-program sample has a 10% median. A 2026 marketplace/e-commerce benchmark compilation reports an 8% median for physical goods and 10% for marketplaces/fintech. These are reference points, not universal tariffs.
 
-RINOVYX is serving small stores and is designed to reduce their upfront risk: no mandatory subscription, no RINOVYX-funded advertising budget, and commission only on attributed verified sales. Starting at the lower end of the published physical-goods range is therefore a conservative pilot choice. It leaves room for store margin and makes the value exchange easier to test. It must still be validated against each store's gross margin and actual incremental acquisition cost.
+RINOVYX is serving small stores and is designed to reduce their upfront risk: no mandatory subscription, no RINOVYX-funded advertising budget, and a performance-based model only after eligibility and payment evidence are verified. A 5% rate may be evaluated as a conservative hypothesis, but it is not selected. Any rate must be validated against each store's gross margin and actual incremental acquisition cost and explicitly approved by Founder.
 
 ## 3. Commissionable basis
 
-Default eligible net merchandise amount per order:
+Proposed (not approved) eligible net merchandise amount per order:
 
 1. Start with the merchandise line-item value.
 2. Subtract discounts funded by the merchant.
@@ -38,9 +36,9 @@ Formula:
 
 `commission_minor_units = round_half_up(eligible_net_merchandise_minor_units × rate_bps ÷ 10,000)`
 
-Default `rate_bps = 500`. Use the order currency and its standard minor-unit precision. No implicit foreign-exchange conversion is permitted. If a sale is partially refunded, calculate a linked proportional reversal using the original rule and original currency; never rewrite the original assessment.
+Do not assign a default `rate_bps`. Use the order currency and its standard minor-unit precision. No implicit foreign-exchange conversion is permitted. If a sale is partially refunded, calculate a linked proportional reversal using the original approved rule and original currency; never rewrite the original assessment. The proposed basis itself requires Founder approval before implementation is enabled.
 
-Example: for 1,000,000 toman of eligible net merchandise value, the 5% commission is 50,000 toman.
+Illustrative arithmetic only: at a hypothetical 5% rate, 1,000,000 toman would produce 50,000 toman. This is not an approved rate or charge.
 
 ## 4. Eligibility and payable boundary
 
@@ -76,7 +74,7 @@ RINOVYX does not guarantee sales. Paid advertising is funded and approved separa
 
 ## 7. Approval boundaries
 
-This policy sets a product-level default requested by the Founder. It does not constitute legal, tax or accounting advice and does not by itself authorize:
+This document is a product-policy proposal. It does not record a Founder-approved rate or basis. It does not constitute legal, tax or accounting advice and does not by itself authorize:
 - real commission calculation or ledger posting in production;
 - automatic collection, deductions, wallet balances or payouts;
 - payment-provider connection;
@@ -90,4 +88,4 @@ Production activation requires implementation, tests, merchant contract language
 - Shopify, “Affiliate Commission Guide: Structures + Industry Benchmarks” (2026): https://www.shopify.com/blog/affiliate-commission
 - TrackRev, “Affiliate Program Benchmarks 2026” (Q2 2026): https://www.trackrev.io/data/affiliate-program-benchmarks
 
-These references support the reasonableness of a 5% low-end physical-goods starting rate; they do not prove that 5% is optimal for every merchant or category.
+These references may inform evaluation of a 5% hypothesis; they do not prove that 5% is optimal or approved for RINOVYX.
