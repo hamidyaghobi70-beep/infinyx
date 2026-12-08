@@ -20,6 +20,8 @@ on:
       - feature/rinovyx-dispute-workflow-mvp
       - feature/rinovyx-financial-adjustment-mvp
       - feat/rinovyx-free-product-capacity
+      - feat/rinovyx-unified-help-center
+      - feat/rinovyx-contextual-guidance
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
@@ -40,6 +42,8 @@ on:
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
       - security/revocation-038-review-base
+      - feat/rinovyx-unified-help-center
+      - feat/rinovyx-contextual-guidance
 
 permissions:
   contents: read
