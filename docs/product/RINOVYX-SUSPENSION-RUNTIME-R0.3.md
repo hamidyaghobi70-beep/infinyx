@@ -56,7 +56,7 @@ Each invocation first closes due Tehran settlement days and then evaluates suspe
 
 The worker emits aggregate counters only: settlement jobs checked, statements closed, settlement failures, suspension tenants checked, suspended, extended, skipped and failed. It exits non-zero on any failed job so the scheduler can alert and retry.
 
-No scheduler has been configured or activated by this change.
+No scheduler has been configured or activated by this change. This worker does not enqueue or send merchant reminders; the separate reminder schedule in the settlement policy (18:00, 21:00 and 23:30 Tehran time) is not implemented in this PR, and no messaging provider is connected.
 
 ## 5. Failure, concurrency and financial safety
 
@@ -72,9 +72,10 @@ No scheduler has been configured or activated by this change.
 ## 6. Required before pilot
 
 1. Review and execute migrations 040 and 041 through the separately approved migration process.
-2. Provision a dedicated LOGIN role (for example `rinovyx_worker_login`) with a strong secret, grant it membership in `infinyx_rinovyx_worker`, and verify it has no `infinyx_app` membership, direct table grants, SUPERUSER or BYPASSRLS.
-3. Store that credential only as the `RINOVYX_WORKER_DATABASE_URL` runtime secret; never reuse the API `DATABASE_URL` for the worker.
-4. Configure the scheduler only after deployment authorization; run every minute and alert on failed executions.
-5. Verify PostgreSQL grants, RLS bypass boundaries, audit atomicity, FIFO credit allocation, concurrency, retry and idempotency in the target staging database.
-6. Validate merchant notices, contract language and dispute handling with legal/accounting reviewers.
-7. Keep merge, release, deployment, provider connection, scheduler activation and real financial execution behind separate Founder approvals.
+2. Decide whether the policy's three daily merchant reminders remain required; if so, design and implement their idempotent scheduling/dispatch separately, with provider connection and message activation behind separate Founder authorization.
+3. Provision a dedicated LOGIN role (for example `rinovyx_worker_login`) with a strong secret, grant it membership in `infinyx_rinovyx_worker`, and verify it has no `infinyx_app` membership, direct table grants, SUPERUSER or BYPASSRLS.
+4. Store that credential only as the `RINOVYX_WORKER_DATABASE_URL` runtime secret; never reuse the API `DATABASE_URL` for the worker.
+5. Configure the scheduler only after deployment authorization; run every minute and alert on failed executions.
+6. Verify PostgreSQL grants, RLS bypass boundaries, audit atomicity, FIFO credit allocation, concurrency, retry and idempotency in the target staging database.
+7. Validate merchant notices, contract language and dispute handling with legal/accounting reviewers.
+8. Keep merge, release, deployment, provider connection, scheduler activation and real financial execution behind separate Founder approvals.
