@@ -415,6 +415,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
           if (action === "confirm") {
+            await assertMerchantCommercialOperationsNotSuspended(tx, tenantId);
             const count = await tx.query<{ count: string }>(
               "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
               [tenantId, orderId]
