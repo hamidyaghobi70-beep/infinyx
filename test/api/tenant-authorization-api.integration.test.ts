@@ -77,7 +77,7 @@ async function appFor(router: express.Router) {
 
 describe("RINOVYX tenant authorization API role boundaries", () => {
   it.each(["admin", "manager", "editor", "viewer"])(
-    "denies %s from changing commission rates (owner-only financial permission)",
+    "keeps %s from accessing the disabled merchant commission-rate mutation",
     async role => {
       const { pool, statements } = authorizationPool(role);
       const app = await appFor(createRinovyxCommissionRouter(pool as never));
@@ -88,11 +88,11 @@ describe("RINOVYX tenant authorization API role boundaries", () => {
         .send({ rateBps: 750, reason: "Approved rate policy test" });
 
       expect(response.status).toBe(404);
-      expect(response.body).toEqual({ error: "tenant_not_found_or_forbidden" });
+      expect(response.body).toEqual({ error: "commission_rate_operation_not_available" });
       expect(statements.some(sql => sql.includes("INSERT INTO rinovyx_store_commission_rate_rules"))).toBe(false);
       expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(false);
-      expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
-      expect(statements.at(-1)).toBe("COMMIT");
+      expect(statements).toHaveLength(0);
+      expect(statements.at(-1)).toBeUndefined();
     }
   );
 
