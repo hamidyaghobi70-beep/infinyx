@@ -65,14 +65,16 @@ No scheduler has been configured or activated by this change.
 - The suspension candidate scan blocks any tenant with a past payable assessment that has not been closed. This prevents suspension based on an incomplete settlement history.
 - Posted credits are allocated with row locks and immutable allocation rows; duplicate worker runs cannot spend the same credit twice.
 - Only independently verified payments reduce the outstanding balance. The worker never verifies or rejects payment evidence.
-- Cross-tenant processing is confined to narrowly scoped SECURITY DEFINER functions owned by the existing non-login finance executor. The application role receives execute permission, not direct cross-tenant table access.
+- Cross-tenant processing is confined to narrowly scoped SECURITY DEFINER functions owned by the existing non-login finance executor. EXECUTE is granted only to the separate NOLOGIN `infinyx_rinovyx_worker` group role; it is explicitly not granted to `infinyx_app`. The worker process must use a separately provisioned login role that is a member of `infinyx_rinovyx_worker`, with no membership in `infinyx_app` and no direct table privileges.
 - Security audit events are written in the same transaction as the financial close or suspension transition.
 - The migration is forward-only.
 
 ## 6. Required before pilot
 
 1. Review and execute migrations 040 and 041 through the separately approved migration process.
-2. Configure the scheduler only after deployment authorization; run every minute and alert on failed executions.
-3. Verify PostgreSQL grants, RLS bypass boundaries, audit atomicity, FIFO credit allocation, concurrency, retry and idempotency in the target staging database.
-4. Validate merchant notices, contract language and dispute handling with legal/accounting reviewers.
-5. Keep merge, release, deployment, provider connection, scheduler activation and real financial execution behind separate Founder approvals.
+2. Provision a dedicated LOGIN role (for example `rinovyx_worker_login`) with a strong secret, grant it membership in `infinyx_rinovyx_worker`, and verify it has no `infinyx_app` membership, direct table grants, SUPERUSER or BYPASSRLS.
+3. Store that credential only as the `RINOVYX_WORKER_DATABASE_URL` runtime secret; never reuse the API `DATABASE_URL` for the worker.
+4. Configure the scheduler only after deployment authorization; run every minute and alert on failed executions.
+5. Verify PostgreSQL grants, RLS bypass boundaries, audit atomicity, FIFO credit allocation, concurrency, retry and idempotency in the target staging database.
+6. Validate merchant notices, contract language and dispute handling with legal/accounting reviewers.
+7. Keep merge, release, deployment, provider connection, scheduler activation and real financial execution behind separate Founder approvals.
