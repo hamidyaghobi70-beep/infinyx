@@ -24,7 +24,8 @@ Required settings:
 - `AUDIT_DB_PATH=/data/audit.sqlite` (inside the persistent volume)
 - `DATABASE_SSL=require`
 - `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME` for verified PostgreSQL TLS
-- `DATABASE_URL` for a dedicated staging-only PostgreSQL database.
+- `DATABASE_URL` for the API's dedicated staging-only PostgreSQL login (member of `infinyx_app`).
+- `RINOVYX_WORKER_DATABASE_URL` for a separate staging-only worker login (member of `infinyx_rinovyx_worker`, not `infinyx_app`); it must have no direct table grants, SUPERUSER or BYPASSRLS. Keep this credential separate from the API database URL.
 - `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `PUBLIC_ORIGIN`, and `API_AUDIENCE` for a dedicated staging OIDC realm/client.
 - `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.
 - `PORT` may be supplied by Railway; otherwise the runtime default is 3000.
@@ -72,6 +73,8 @@ Migration 038 establishes the external-identity session-revocation boundary:
 
 No migration is run by this code change. The database migration remains a separately authorized staging operation.
 
+Migrations 040 and 041 add the non-login `infinyx_rinovyx_worker` group and grant it only the four narrowly scoped settlement/suspension worker functions. The API role `infinyx_app` receives no EXECUTE permission on those cross-tenant functions. Provision a separate LOGIN role for the scheduled worker, grant membership in `infinyx_rinovyx_worker` only, and store its connection string as `RINOVYX_WORKER_DATABASE_URL`. The worker uses this credential and does not run inside the API process.
+
 ## 5. Acceptance tests
 
 - STG-01: incomplete staging configuration fails before listener startup.
@@ -98,4 +101,7 @@ No production configuration change, no automatic migration, no external payment 
 - [ ] Generate and store independent secrets in the platform secret manager.
 - [ ] Confirm one replica and no production resource references.
 - [ ] Review backup/restore and incident response procedures.
+- [ ] Provision a dedicated worker login role with membership in `infinyx_rinovyx_worker` only; verify no direct table grants, `infinyx_app` membership, SUPERUSER or BYPASSRLS.
+- [ ] Store `RINOVYX_WORKER_DATABASE_URL` as a separate secret and configure the one-shot worker command `npm run rinovyx:suspension:run` in a scheduler at one-minute intervals.
+- [ ] Keep the scheduler disabled until separately authorized by the Founder; verify alerting and retry behavior before activation.
 - [ ] Obtain separate Founder authorization before provisioning/deployment.
