@@ -106,7 +106,8 @@ export async function createRinovyxMarketingPlanWithModel(
     const raw = await model.complete({
       prompt,
       signal: controller.signal,
-      deadlineAt: startedAt + MODEL_DEADLINE_MS
+      deadlineAt: startedAt + MODEL_DEADLINE_MS,
+      maxOutputTokens: 700
     });
     if (controller.signal.aborted) return fallback;
     const enhancement = parseModelEnhancement(raw);
