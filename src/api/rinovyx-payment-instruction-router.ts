@@ -103,8 +103,9 @@ export function createRinovyxPaymentInstructionRouter(pool: Pool): Router {
       permission: "tenant.settings.manage",
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        await tx.query("SELECT id FROM tenants WHERE id = $1 FOR UPDATE", [tenantId]);
         const current = await tx.query<{ version: number }>(
-          "SELECT COALESCE(MAX(version), 0)::int AS version FROM rinovyx_seller_payment_instructions WHERE tenant_id = $1 FOR UPDATE",
+          "SELECT COALESCE(MAX(version), 0)::int AS version FROM rinovyx_seller_payment_instructions WHERE tenant_id = $1",
           [tenantId]
         );
         const version = (current[0]?.version ?? 0) + 1;
