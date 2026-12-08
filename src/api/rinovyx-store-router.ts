@@ -413,6 +413,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     const name = optionalText(body.name, 160);
     const description = body.description === undefined ? null : optionalText(body.description, 2000);
     const sku = body.sku === undefined ? null : optionalText(body.sku, 64);
+    const categorySlug = body.categorySlug === undefined ? "other" : optionalText(body.categorySlug, 64);
     if (typeof body.price !== "string" || !/^(0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/u.test(body.price) ||
         name === undefined || name === null ||
         categorySlug === undefined || categorySlug === null || description === undefined || sku === undefined) {
@@ -442,7 +443,12 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (!store.currency_code || store.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
         }
-        const categoryRows = await transaction.query<{ slug: string }>(\n          "SELECT slug FROM rinovyx_product_categories WHERE slug = $1 AND is_active = true",\n          [categorySlug]\n        );\n        if (categoryRows.length !== 1) return { outcome: "invalid_category" as const };\n        const activeProducts = await transaction.query<{ active_count: string }>(
+        const categoryRows = await transaction.query<{ slug: string }>(
+          "SELECT slug FROM rinovyx_product_categories WHERE slug = $1 AND is_active = true",
+          [categorySlug]
+        );
+        if (categoryRows.length !== 1) return { outcome: "invalid_category" as const };
+        const activeProducts = await transaction.query<{ active_count: string }>(
           "SELECT count(*)::text AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
           [tenantId]
         );
@@ -454,8 +460,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (priceMinor === null) return { outcome: "invalid_price" as const };
         await transaction.query(
           `INSERT INTO products
-             (product_id, tenant_id, name, description, sku, price_minor_units)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
+             (product_id, tenant_id, name, description, sku, price_minor_units, category_slug)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
           [productId, tenantId, name, description, sku, priceMinor.toString(), categorySlug]
         );
         await recordSecurityAuditEvent(auditSink, {
