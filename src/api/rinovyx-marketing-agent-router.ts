@@ -141,19 +141,26 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         currency_code: string | null;
         currency_minor_unit_exponent: number | null;
       }>(
-        `WITH customer_stats AS (
+        `WITH campaign_scope AS (
+           SELECT campaign_id, name, channel, status, source_code, created_at
+             FROM marketing_campaigns
+            WHERE tenant_id = $1
+            ORDER BY created_at DESC, campaign_id DESC
+            LIMIT 100
+         ), customer_stats AS (
            SELECT campaign_id,
                   count(*) FILTER (WHERE record_type = 'lead')::text AS lead_count,
                   count(*) FILTER (WHERE record_type = 'customer')::text AS customer_count
              FROM customers
-            WHERE tenant_id = $1 AND campaign_id IS NOT NULL AND archived_at IS NULL
+            WHERE tenant_id = $1 AND campaign_id IN (SELECT campaign_id FROM campaign_scope)
+              AND archived_at IS NULL
             GROUP BY campaign_id
          ), order_stats AS (
            SELECT campaign_id, currency_code, currency_minor_unit_exponent,
                   count(*) FILTER (WHERE status IN ('confirmed', 'fulfilled'))::text AS order_count,
                   COALESCE(sum(total_minor_units) FILTER (WHERE status IN ('confirmed', 'fulfilled')), 0)::text AS recorded_order_value
              FROM orders
-            WHERE tenant_id = $1 AND campaign_id IS NOT NULL
+            WHERE tenant_id = $1 AND campaign_id IN (SELECT campaign_id FROM campaign_scope)
             GROUP BY campaign_id, currency_code, currency_minor_unit_exponent
          )
          SELECT c.campaign_id::text AS campaign_id, c.name, c.channel, c.status, c.source_code,
@@ -162,12 +169,10 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
                 COALESCE(os.order_count, '0') AS order_count,
                 COALESCE(os.recorded_order_value, '0') AS recorded_order_value,
                 os.currency_code, os.currency_minor_unit_exponent
-           FROM marketing_campaigns c
+           FROM campaign_scope c
            LEFT JOIN customer_stats cs ON cs.campaign_id = c.campaign_id
            LEFT JOIN order_stats os ON os.campaign_id = c.campaign_id
-          WHERE c.tenant_id = $1
-          ORDER BY c.created_at DESC, c.campaign_id DESC, os.currency_code ASC
-          LIMIT 300`,
+          ORDER BY c.created_at DESC, c.campaign_id DESC, os.currency_code ASC`,
         [tenantId]
       )
     }).then(rows => {
