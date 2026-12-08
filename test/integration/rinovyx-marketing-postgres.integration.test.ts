@@ -21,6 +21,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   let tenantId: string;
   let foreignTenantId: string;
   let userId: string;
+  let foreignUserId: string;
   let productId: string;
   let app: express.Express;
 
@@ -31,6 +32,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     tenantId = `marketing-${randomUUID()}`;
     foreignTenantId = `foreign-${randomUUID()}`;
     userId = randomUUID();
+    foreignUserId = randomUUID();
     productId = randomUUID();
 
     await adminPool.query(
@@ -47,7 +49,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
               ($2, 'RINOVYX Foreign Store', 'USD', 2)`,
       [tenantId, foreignTenantId]
     );
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [userId]);
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [userId, foreignUserId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'manager')`,
