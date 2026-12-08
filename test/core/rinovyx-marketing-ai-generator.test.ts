@@ -45,6 +45,7 @@ describe("RINOVYX guarded optional AI marketing generator", () => {
     expect(model.request?.prompt).toContain(context.productName);
     expect(model.request?.prompt).not.toContain("customerId");
     expect(model.request?.signal.aborted).toBe(false);
+    expect(model.request?.maxOutputTokens).toBe(700);
   });
 
   it("falls back to local rules when the provider returns malformed or unsafe structure", async () => {
