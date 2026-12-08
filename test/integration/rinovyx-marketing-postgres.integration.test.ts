@@ -96,6 +96,23 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     await expect(
       appPool.query("SELECT * FROM public.list_rinovyx_due_settlement_jobs()")
     ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      appPool.query("SELECT public.process_rinovyx_due_suspension($1)", [tenantId])
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      appPool.query("SELECT public.process_rinovyx_due_settlement($1, CURRENT_DATE - 1)", [tenantId])
+    ).rejects.toMatchObject({ code: "42501" });
+
+    const workerTablePrivileges = await adminPool.query<{ can_read_statements: boolean; can_read_assessments: boolean }>(
+      `SELECT
+         has_table_privilege($1, 'public.rinovyx_daily_settlement_statements', 'SELECT') AS can_read_statements,
+         has_table_privilege($1, 'public.rinovyx_commission_assessments', 'SELECT') AS can_read_assessments`,
+      [workerRoleName]
+    );
+    expect(workerTablePrivileges.rows[0]).toEqual({
+      can_read_statements: false,
+      can_read_assessments: false
+    });
 
     const principal = await createTestPrincipal({
       issuer: "https://issuer.rinovyx.integration.test",
