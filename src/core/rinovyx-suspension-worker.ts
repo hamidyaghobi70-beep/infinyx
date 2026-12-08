@@ -5,6 +5,8 @@ export interface RinovyxSuspensionSweepSummary {
   readonly settlement_statements_closed_count: number;
   readonly settlement_jobs_failed_count: number;
   readonly suspension_tenants_checked_count: number;
+  /** Backward-compatible alias for suspension_tenants_checked_count. */
+  readonly checked_count: number;
   readonly suspended_count: number;
   readonly extended_count: number;
   readonly skipped_count: number;
@@ -116,6 +118,7 @@ export async function runRinovyxSuspensionSweep(
     settlement_statements_closed_count,
     settlement_jobs_failed_count,
     suspension_tenants_checked_count: tenantIds.length,
+    checked_count: tenantIds.length,
     suspended_count,
     extended_count,
     skipped_count,
