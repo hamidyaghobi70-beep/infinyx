@@ -144,7 +144,7 @@ exports.up = pgm => {
       tenant_id text NOT NULL,
       checkout_id uuid NOT NULL,
       receipt_id uuid,
-      actor_user_id uuid,
+      actor_user_id uuid REFERENCES users(id) ON DELETE RESTRICT,
       actor_kind varchar(12) NOT NULL DEFAULT 'platform' CHECK (actor_kind IN ('buyer','platform','system')),
       action varchar(20) NOT NULL
         CHECK (action IN ('received','quarantined','scan_clean','scan_rejected','review_started','verified','rejected','disputed','reversed','replacement_submitted')),
@@ -153,6 +153,8 @@ exports.up = pgm => {
       evidence_reference varchar(512),
       correlation_id uuid NOT NULL,
       occurred_at timestamptz NOT NULL DEFAULT now(),
+      CHECK ((actor_kind = 'platform' AND actor_user_id IS NOT NULL) OR
+             (actor_kind IN ('buyer','system') AND actor_user_id IS NULL)),
       FOREIGN KEY (tenant_id, checkout_id)
         REFERENCES rinovyx_buyer_checkouts(tenant_id, checkout_id) ON DELETE RESTRICT,
       FOREIGN KEY (tenant_id, receipt_id)
@@ -377,6 +379,9 @@ exports.up = pgm => {
       IF NOT FOUND THEN RETURN jsonb_build_object('kind','not_found'); END IF;
       IF target.status <> 'pending' THEN
         RETURN jsonb_build_object('kind','not_pending','status',target.status);
+      END IF;
+      IF target.submitted_by_user_id = p_actor_user_id THEN
+        RETURN jsonb_build_object('kind','actor_conflict');
       END IF;
 
       IF p_decision='verify' THEN
