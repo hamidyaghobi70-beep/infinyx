@@ -224,6 +224,14 @@
         </div>
         <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، ارسال پیام و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
       </section>
+        <article class="panel" style="margin-top:14px">
+          <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
+          <div class="panel-sub">سرنخ‌ها، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
+          <div class="mvp-list" id="marketing-performance-list"><div class="empty"><strong>گزارش هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.</span></div></div>
+          <p class="form-status" id="marketing-performance-status" role="status"></p>
+          <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
+        </article>
+      </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
   </div>
@@ -443,11 +451,50 @@
       const code=created.campaign?.sourceCode;
       setFormStatus("marketing-save-status",code?"پیش‌نویس ذخیره شد. کد رهگیری کمپین: "+code:"پیش‌نویس ذخیره شد.","success");
       button.hidden=true;
+      await loadMarketingPerformance(selectedTenantId,requestGeneration);
     }catch{
       setFormStatus("marketing-save-status","ذخیره انجام نشد؛ مجوز بازاریابی و وضعیت فروشگاه را بررسی کنید.","error");
       button.disabled=false;
     }
   });
+  function formatMarketingMinor(value,exponent){
+    try{
+      const minor=BigInt(value);
+      const scale=10n**BigInt(exponent||0);
+      const whole=minor/scale;
+      if(!exponent)return new Intl.NumberFormat("fa-IR").format(whole);
+      const fraction=(minor%scale).toString().padStart(exponent,"0");
+      return new Intl.NumberFormat("fa-IR").format(whole)+"."+fraction;
+    }catch{return "—";}
+  }
+  async function loadMarketingPerformance(tenantId,generation=requestGeneration){
+    if(!tenantId)return;
+    const button=$("marketing-performance-refresh");
+    button.disabled=true;
+    setFormStatus("marketing-performance-status","در حال دریافت عملکرد کمپین‌ها…");
+    try{
+      const result=await api("/marketing/agent/performance?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const list=$("marketing-performance-list");list.textContent="";
+      if(!Array.isArray(result.campaigns)||!result.campaigns.length){
+        showEmpty(list,"هنوز کمپینی ثبت نشده است","پس از ذخیره پیش‌نویس و ثبت سرنخ یا سفارش منتسب، نتایج اینجا ظاهر می‌شوند.");
+      }else result.campaigns.forEach(item=>{
+        const value=item.currencyCode
+          ? item.currencyCode+" "+formatMarketingMinor(item.recordedOrderValueMinorUnits,item.currencyMinorUnitExponent)
+          : "بدون سفارش منتسب";
+        makeRow(list,item.name,
+          "کد "+item.sourceCode+" · "+item.status+" · سرنخ "+item.leads+" · مشتری "+item.customers+
+          " · سفارش منتسب "+item.attributedOrders+" · مبلغ ثبت‌شده "+value,[]);
+      });
+      setFormStatus("marketing-performance-status","گزارش از داده‌های ثبت‌شده همین فروشگاه دریافت شد.","success");
+    }catch{
+      if(generation!==requestGeneration)return;
+      setFormStatus("marketing-performance-status","گزارش عملکرد در دسترس نیست؛ مجوز گزارش بازاریابی را بررسی کنید.","error");
+    }finally{
+      if(generation===requestGeneration)button.disabled=!selectedTenantId;
+    }
+  }
+  $("marketing-performance-refresh").addEventListener("click",()=>loadMarketingPerformance(selectedTenantId));
   const labels = {
     draft: "پیش‌نویس", confirmed: "تأییدشده",
     fulfilled: "تکمیل‌شده", cancelled: "لغوشده"
@@ -473,6 +520,10 @@
     row.append(cell); $("recent-orders").append(row);
     ["product-status","customer-status","followup-status","order-status"].forEach(id => setFormStatus(id, ""));
     renderMvpData();
+    $("marketing-performance-list").textContent="";
+    showEmpty($("marketing-performance-list"),"گزارش هنوز بارگذاری نشده است","پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.");
+    setFormStatus("marketing-performance-status","");
+    $("marketing-performance-refresh").disabled=true;
   };
   const dateLabel = (instant, timezone) => {
     const date = new Date(instant);
@@ -553,6 +604,7 @@
       storeCurrencyCode = data.store.currencyCode; storeTimezone = data.store.timezone;
       await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
+      void loadMarketingPerformance(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
     } catch (error) {
       if (generation !== requestGeneration) return;
