@@ -832,7 +832,9 @@
         recent.append(row);
       });
       storeCurrencyCode = data.store.currencyCode; storeTimezone = data.store.timezone;
-      await loadProductCategories(tenantId,generation);\n      if (generation !== requestGeneration) return;\n      await loadMvpData(tenantId, generation);
+      await loadProductCategories(tenantId,generation);
+      if (generation !== requestGeneration) return;
+      await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
       void loadMarketingPerformance(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
