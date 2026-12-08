@@ -148,6 +148,12 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                       AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
                       AND p.state = 'verified'
                  ), 0))::text AS payable_amount_minor_units,
+                EXISTS(
+                  SELECT 1 FROM rinovyx_settlement_payment_submissions p
+                   WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                     AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                     AND p.state = 'submitted'
+                ) AS has_pending_payment_submission,
                 state, closed_at, settled_at
            FROM rinovyx_daily_settlement_statements
           WHERE tenant_id = $1
