@@ -337,6 +337,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const disputedStatementId = randomUUID();
     const paidStatementId = randomUUID();
     const paymentSubmissionId = randomUUID();
+    const extensionStatementId = randomUUID();
     const verifierUserId = randomUUID();
     const settlementDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit"
@@ -400,7 +401,6 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       );
       expect(audit.rows[0]?.count).toBe("1");
 
-      const extensionStatementId = randomUUID();
       const laterSettlementDate = new Date(
         Date.parse(`${settlementDate}T00:00:00.000Z`) + 24 * 60 * 60 * 1000
       ).toISOString().slice(0, 10);
