@@ -76,12 +76,11 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const rows = await tx.query<ProductContextRow>(
-          \`SELECT t.name AS store_name, t.business_description, t.website_url,
-                  p.name AS product_name, p.description AS product_description,
-                  p.price_minor_units::text AS price_minor_units, t.currency_code
-             FROM tenants t
-             JOIN products p ON p.tenant_id = t.id
-            WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL\`,
+          "SELECT t.name AS store_name, t.business_description, t.website_url, " +
+          "p.name AS product_name, p.description AS product_description, " +
+          "p.price_minor_units::text AS price_minor_units, t.currency_code " +
+          "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
+          "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL",
           [tenantId, input.productId]
         );
         const row = rows[0];
