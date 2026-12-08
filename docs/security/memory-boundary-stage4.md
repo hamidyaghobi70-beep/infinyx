@@ -82,6 +82,15 @@ For `read`, `write` and `delete`, in this order:
 - Policy evaluation and audit publication have deadlines (`policyTimeoutMs` and `auditTimeoutMs`,
   default 5000 ms each; integer 1 to 2147483647). Neither is cancelled: a timed-out policy keeps
   running, and a timed-out audit handler may still complete and record the event after refusal.
+- An audit publication timeout is an **unknown publication outcome**, not proof that the
+  sink rejected or discarded the event. The guard refuses the allowed memory operation, but
+  it does not cancel the in-flight publication, emit a durable unresolved marker, or reconcile
+  a later acknowledgement. A handler may therefore complete after the caller has received
+  `MEMORY_AUDIT_UNAVAILABLE`. The current `MemoryAuditPort` contract exposes no operation ID,
+  status lookup, idempotency key, or reconciliation method; final audit state cannot be
+  asserted from the timeout result alone. Do not describe this behavior as reconciled or
+  exactly-once. A follow-up contract and adapter design must define correlation, late-result
+  handling, idempotency, and durable unresolved-state recording before claiming reconciliation.
 - Backing-store calls have no deadline or cancellation in the guard; a store that never settles
   leaves the operation pending. Give production backends their own deadlines.
 - Audit publication awaits the dedicated sink up to `auditTimeoutMs`. Keep the sink fast and
@@ -89,6 +98,42 @@ For `read`, `write` and `delete`, in this order:
   deadlines can refuse legitimate slow work.
 - Concurrent writes to the same address are last-write-wins. No compare-and-set exists.
 - Audit events carry namespace and key (not values). Treat those as non-secret identifiers.
+
+## Audit reconciliation implementation gate
+
+The in-process `MemoryAuditPort` and test adapter built by `createAuditPort()`
+remain the only audit path used by `GuardedMemoryPort`. A separate PostgreSQL audit-adapter
+prototype, schema migration, and disposable-database integration tests now exist on Draft
+PR #84. That prototype is deliberately isolated: it is not wired into the memory runtime,
+does not change `MemoryAuditPort`, and does not provide a reconciliation worker or a
+production durability guarantee.
+
+Therefore reconciliation is **not implementable or verifiable as a runtime guarantee for
+`GuardedMemoryPort` in the current repository state**. The prototype demonstrates
+operation-ID idempotency, status lookup, append-only outcome records, and bounded unresolved
+listing against PostgreSQL in CI. It does not establish process termination/restart recovery
+against an independently restarted deployed service, a production durability configuration,
+or atomicity between an audit record and a memory side effect.
+
+Before runtime integration, the approved contract and adapter must specify and test all of the
+following:
+
+1. A stable operation ID generated before publication and carried through every attempt.
+2. A durable append/acceptance acknowledgement whose meaning is explicit (accepted by the
+   durable store, not merely queued in process memory).
+3. Idempotent handling keyed by operation ID, including duplicate delivery after retries.
+4. A durable `PENDING`/unresolved record written before or atomically with publication, plus
+   terminal states for accepted, rejected, and unresolved outcomes.
+5. A status/reconciliation API that can recover after process restart and safely process late
+   acknowledgements without changing an already committed terminal result.
+6. Tests for timeout followed by late success, timeout followed by late failure, duplicate
+   acknowledgement, crash/restart recovery, unavailable status store, and concurrent
+   reconciliation.
+
+Until those prerequisites exist, the safe Stage 4 behavior remains fail-closed for allowed
+memory operations when audit publication times out, with the audit outcome explicitly
+reported as unknown. No exactly-once, durable-audit, or reconciled-state guarantee may be
+claimed.
 
 ## Decisions required from the project owner before a persistent adapter
 
@@ -104,3 +149,29 @@ For `read`, `write` and `delete`, in this order:
 Per the change protocol: independent review of the exact head commit is required, and no
 merge to `main`, release or deployment is implied. Stage 5 (identity, agent runtime, tool
 execution) remains disabled and out of scope.
+
+
+## Isolated PostgreSQL audit prototype boundary
+
+The separate Stage 4 PostgreSQL prototype now routes decision and outcome writes
+through migration-owned `SECURITY DEFINER` functions. Its runtime role has SELECT
+and function EXECUTE only; direct table INSERT/UPDATE/DELETE/TRUNCATE is revoked.
+The functions enforce immutable decision matching, event idempotency, allowed
+outcome transitions, and bounded field validation. CI verifies that direct runtime
+table writes are rejected and validated function writes succeed.
+
+This remains an isolated audit-adapter prototype, not the `MemoryAuditPort` used by
+`GuardedMemoryPort`. It does not resolve trusted actor/tenant provenance, durable
+tamper evidence against database administrators, key custody, retention, backup,
+or production runtime-role membership. It does not authorize persistent memory
+integration or production use.
+
+## Reconciliation scan completeness
+
+The PostgreSQL adapter's `listUnresolved` method uses bounded UUID-keyset
+pagination. It is not a snapshot-consistent scan: a lower-sorting UUID inserted
+after the current cursor has passed may be missed until the next scan. A caller
+must periodically restart enumeration from `cursor = null` and walk all pages.
+An empty page only completes that pass; it does not prove that concurrent inserts
+were included. Reconciliation remains observational and must never replay a
+memory read/write/delete effect.
