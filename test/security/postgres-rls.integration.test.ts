@@ -1774,6 +1774,11 @@ const fixtureClient = await adminPool.connect();
       [rateTenant, orderId]
     );
     expect(noAssessment.rows[0]!.count).toBe(0);
+    const noCommissionLedger = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_financial_ledger WHERE tenant_id = $1 AND entry_type = 'commission_assessed'",
+      [rateTenant]
+    );
+    expect(noCommissionLedger.rows[0]!.count).toBe(0);
 
     // Synthetic integration fixture only; production rates remain a Founder-approved policy decision.
     await adminPool.query(
