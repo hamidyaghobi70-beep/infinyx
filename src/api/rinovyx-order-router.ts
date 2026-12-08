@@ -338,7 +338,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         let snapshots: Array<{ product: ProductSnapshotRow; quantity: number; line: string }> | null = null;
         if (itemsForUpdate !== undefined) {
           const products = await tx.query<ProductSnapshotRow>(
-            `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
+            `SELECT product_id::text AS product_id, name, sku, category_slug, price_minor_units::text
                FROM products WHERE tenant_id = $1 AND archived_at IS NULL
                 AND product_id = ANY($2::uuid[])`,
             [tenantId, itemsForUpdate.map(item => item.productId)]
@@ -370,11 +370,11 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
               `INSERT INTO order_items
                  (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
                   sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
-                  currency_code, currency_minor_unit_exponent)
-               VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11)`,
+                  currency_code, currency_minor_unit_exponent, category_slug_snapshot)
+               VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12)`,
               [randomUUID(), tenantId, orderId, item.product.product_id, item.product.name,
                item.product.sku, item.quantity, item.product.price_minor_units, item.line,
-               order.currency_code, order.currency_minor_unit_exponent]
+               order.currency_code, order.currency_minor_unit_exponent, item.product.category_slug]
             );
           }
         }
