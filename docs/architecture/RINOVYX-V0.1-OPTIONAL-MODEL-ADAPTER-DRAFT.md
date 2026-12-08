@@ -8,10 +8,10 @@ interface and is not constructed or called by the application runtime.
 
 ## Guardrails implemented in the adapter
 
-- HTTPS endpoints only; endpoint credentials, query strings and fragments are rejected.
+- HTTPS endpoints only; endpoint credentials, query strings and fragments are rejected. The endpoint hostname must exactly match a configured host allowlist; deployment egress controls must independently prevent private-network and metadata-service access.
 - API key is sent only in the Authorization header and is never included in errors.
 - Redirects are rejected; the Authorization header is not forwarded to redirect targets.
-- Input-token admission requires an injected, model-specific tokenizer/counting
+- Prompt payloads have an independent hard byte-size ceiling before tokenizer execution; this is a memory/CPU guard, not a token estimate.\n- Input-token admission requires an injected, model-specific tokenizer/counting
   function. UTF-8 byte length and JavaScript character length are not treated as
   reliable token-count upper bounds. The tokenizer implementation and version
   must match the configured provider/model before use.
@@ -27,7 +27,7 @@ interface and is not constructed or called by the application runtime.
   is checked against the per-request limits before the response is accepted.
 - Provider responses without explicit usage, invalid JSON, empty output, oversized
   response bodies or oversized output are rejected.
-- Provider HTTP errors fail closed; no automatic retry is performed.
+- Provider HTTP errors fail closed and response bodies are cancelled; no automatic retry is performed.
 - Once dispatch is attempted, missing/invalid usage conservatively consumes the
   full reservation because provider receipt and billing cannot be disproven.
 
