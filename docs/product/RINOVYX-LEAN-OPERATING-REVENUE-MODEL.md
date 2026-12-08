@@ -20,8 +20,8 @@ Marketing and customer acquisition are the product's primary value. Commission i
 
 - No mandatory monthly subscription for the initial pilot.
 - No substantial fixed onboarding fee for standard self-service onboarding.
-- RINOVYX earns commission only on eligible, verified sales attributable to RINOVYX activity.
-- **Default pilot rate: 5% of eligible net merchandise sales.** This is the standard starting rate unless a different flat rate is explicitly agreed in the individual store contract.
+- RINOVYX may earn commission only on eligible, verified sales attributable to RINOVYX activity, after the commercial policy is approved.
+- No commission percentage or calculation basis has been explicitly approved by Founder. The earlier 5% figure is a market-testing hypothesis only, not a default, contract term or runtime setting. Assessment must remain disabled until both rate and basis receive explicit approval and are stored in a versioned rule.
 - Rates are configured per store/agreement and snapshotted for each assessment. Progressive, volume-based or retroactive tiers are excluded from the MVP.
 - Optional managed or custom marketing services may be priced separately only after scope, delivery cost and seller approval are clear. They are not required for pilot participation.
 
@@ -41,13 +41,13 @@ The MVP must distinguish **order recorded**, **payment reported**, **payment ver
 
 Use a transparent, auditable formula:
 
-`Commission = 5% × eligible net merchandise amount` (unless the store's signed contract specifies another flat rate).
+`Commission = Founder-approved rate × Founder-approved eligible sales basis` (only after both are explicitly approved and recorded in a versioned rule).
 
-For the MVP default, eligible net merchandise amount means the merchandise value after store-funded discounts, excluding VAT/sales tax, shipping, delivery and separately stated payment/handling fees, and reduced by cancellations, refunds, returns and chargebacks attributable to the order. The same currency is used; no implicit FX conversion is allowed. Calculate from integer minor units and round once per order using the currency's standard minor-unit precision and a documented half-up rule.
+The proposed eligible net merchandise basis is merchandise value after store-funded discounts, excluding VAT/sales tax, shipping, delivery and separately stated payment/handling fees, and reduced by cancellations, refunds, returns and chargebacks attributable to the order. This basis is not approved and must not be used for runtime assessment until Founder confirms it. The same currency is used; no implicit FX conversion is allowed. Calculate from integer minor units and round once per order using the currency's standard minor-unit precision and a documented half-up rule.
 
 A payment-reported order is not commission-eligible. The store must confirm receipt of payment or an approved integration must provide reliable evidence. Refund/return/dispute adjustments must create linked corrections; they must not rewrite a prior assessment. The store contract must state the applicable return/dispute maturity point before a commission becomes payable.
 
-The 5% default is a pilot starting point, not a universal optimum. A different merchant-specific flat rate requires an explicit contract/rule version and must be economically sustainable for that store. Progressive, volume-based, marginal and retroactive tiers are not part of the MVP.
+The 5% figure is a provisional hypothesis, not a Founder-approved pilot starting point. Any approved merchant-specific flat rate requires an explicit contract/rule version and must be economically sustainable for that store. Progressive, volume-based, marginal and retroactive tiers are not part of the MVP.
 
 ### 2.4 Settlement
 
@@ -170,7 +170,7 @@ Each such action requires its own explicit Founder approval and the relevant tec
 
 - Initial pilot cohort and store onboarding criteria.
 - Contract language and attribution window.
-- Store-specific contract deviations from the 5% default, if any, and the agreed return/dispute maturity point.
+- Founder approval of the initial commission percentage and calculation basis, any store-specific contract rate, and the agreed return/dispute maturity point.
 - Payment evidence acceptable for commission eligibility.
 - Dispute, refund, return and chargeback handling.
 - Settlement schedule and manual reconciliation owner.
