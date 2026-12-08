@@ -28,7 +28,8 @@ exports.up = (pgm) => {
     BEGIN
       IF TG_OP = 'INSERT' THEN
         should_check_capacity := true;
-      ELSIF OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL THEN
+      ELSIF (OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL) OR
+            (OLD.tenant_id IS DISTINCT FROM NEW.tenant_id AND NEW.archived_at IS NULL) THEN
         should_check_capacity := true;
       END IF;
 
@@ -53,7 +54,7 @@ exports.up = (pgm) => {
     $function$;
 
     CREATE TRIGGER products_active_capacity_guard
-      BEFORE INSERT OR UPDATE OF archived_at ON public.products
+      BEFORE INSERT OR UPDATE OF tenant_id, archived_at ON public.products
       FOR EACH ROW EXECUTE FUNCTION public.enforce_free_active_product_capacity();
 
     REVOKE ALL ON FUNCTION public.enforce_free_active_product_capacity() FROM PUBLIC;
