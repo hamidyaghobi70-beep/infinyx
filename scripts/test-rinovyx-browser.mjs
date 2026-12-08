@@ -567,9 +567,9 @@ try {
     const { page, apiState } = test;
     await page.goto(origin + "/platform/finance");
     await page.getByText("صف درخواست‌های در انتظار بررسی").waitFor();
-    await page.getByText("رسید آزمایشی اول").waitFor();
+    await page.getByText("125000 IRR").waitFor();
     await page.locator("#queue").getByRole("button").first().click();
-    await page.getByText("شناسه پیگیری بانکی").waitFor();
+    await page.getByText("رسید آزمایشی اول").waitFor();
     page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
     await page.getByText("1 درخواست در صف بررسی است.").waitFor();
@@ -592,7 +592,7 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeMfaRequired = true;
     await test.page.goto(origin + "/platform/finance");
-    await test.page.getByText("رسید آزمایشی اول").waitFor();
+    await test.page.getByText("125000 IRR").waitFor();
     await test.page.locator("#queue").getByRole("button").first().click();
     await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).waitFor();
     test.page.once("dialog", dialog => dialog.accept());
