@@ -1,6 +1,6 @@
 import type { Express, Router } from "express";
 import type { Pool } from "pg";
-import { createApiApp } from "./app.js";
+import { createApiApp } from "./app.js";\nimport { createRinovyxBuyerCapabilityRouter } from "./rinovyx-buyer-capability-router.js";
 import { createSecurityBffMiddleware } from "../web/security-bff.js";
 import { createWebSessionAuthMiddleware } from "../web/session-auth.js";
 import { PostgresWebSessionStore } from "../web/session-store.js";
