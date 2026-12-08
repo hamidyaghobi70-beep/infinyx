@@ -3,8 +3,9 @@ import { logger } from "../core/logger.js";
 import { runRinovyxSuspensionSweep } from "../core/rinovyx-suspension-worker.js";
 
 async function main(): Promise<void> {
-  const pool = createPostgresPool();
+  let pool: ReturnType<typeof createPostgresPool> | undefined;
   try {
+    pool = createPostgresPool();
     const summary = await runRinovyxSuspensionSweep(pool);
     if (summary.failed_count > 0) {
       logger.error({ summary }, "RINOVYX automatic suspension sweep completed with tenant failures");
@@ -16,7 +17,14 @@ async function main(): Promise<void> {
     logger.error({ err: error }, "RINOVYX automatic suspension sweep failed");
     process.exitCode = 1;
   } finally {
-    await pool.end();
+    if (pool) {
+      try {
+        await pool.end();
+      } catch (error) {
+        logger.error({ err: error }, "RINOVYX suspension worker could not close its PostgreSQL pool");
+        process.exitCode = 1;
+      }
+    }
   }
 }
 
