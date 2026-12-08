@@ -113,6 +113,16 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
   });
 
+  it("blocks confirming a draft order during merchant suspension", async () => {
+    const { pool, calls } = createOrderPool(true);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/orders/00000000-0000-4000-8000-000000000070/confirm").query({ tenantId });
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET status"))).toBe(false);
+    expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
+  });
+
   it("copies the customer's campaign attribution onto the new order inside the same tenant transaction", async () => {
     const { pool, calls } = createOrderPool();
     const app = await appWithPool(pool);
