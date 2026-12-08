@@ -187,7 +187,7 @@
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
         <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
         <div class="mvp-grid"><article class="panel"><h3>ثبت مشتری یا سرنخ</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
-          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">سرنخ</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
+          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">سرنخ</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
         </article><article class="panel"><h3>فهرست مشتریان و سرنخ‌ها</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
       </section>
       <section id="followup-workflow" aria-labelledby="followup-workflow-title">
@@ -223,7 +223,6 @@
           </article>
         </div>
         <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، ارسال پیام و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
-      </section>
         <article class="panel" style="margin-top:14px">
           <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
           <div class="panel-sub">سرنخ‌ها، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
@@ -393,7 +392,7 @@
     });
   }
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
-  void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),notes:String(d.get("notes")||"")||null}));
+  void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
   $("marketing-agent-form").addEventListener("submit",async event=>{
