@@ -56,8 +56,8 @@ async function withPlatformTransaction<T>(
     }
     if ((permission === "platform.finance.payment.verify" ||
          permission === "platform.finance.payment.reject" ||
-         permission === "platform.finance.buyer_payment.verify" ||
-         permission === "platform.finance.buyer_payment.reject") &&
+         permission === "platform.finance.buyer.payment.verify" ||
+         permission === "platform.finance.buyer.payment.reject") &&
         !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
       await client.query("ROLLBACK");
       open = false;
@@ -123,7 +123,7 @@ export function createPlatformFinanceRouter(
 
   router.get("/finance/buyer-payment-instructions", (request: Request, response: Response): void => {
     void withPlatformTransaction(
-      pool, request, response, "platform.finance.buyer_payment.read",
+      pool, request, response, "platform.finance.buyer.payment.read",
       async client => {
         const result = await client.query<{ result: unknown }>(
           "SELECT public.platform_list_seller_payment_instructions($1::uuid) AS result",
@@ -146,7 +146,7 @@ export function createPlatformFinanceRouter(
       response.status(400).json({ error: "verification_body_must_be_empty" }); return;
     }
     void withPlatformTransaction(
-      pool, request, response, "platform.finance.buyer_payment.verify",
+      pool, request, response, "platform.finance.buyer.payment.verify",
       async client => {
         const result = await client.query<{ result: { kind: string; status?: string } }>(
           "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'verify', NULL) AS result",
@@ -174,7 +174,7 @@ export function createPlatformFinanceRouter(
       response.status(400).json({ error: "invalid_rejection_reason" }); return;
     }
     void withPlatformTransaction(
-      pool, request, response, "platform.finance.buyer_payment.reject",
+      pool, request, response, "platform.finance.buyer.payment.reject",
       async client => {
         const result = await client.query<{ result: { kind: string; status?: string } }>(
           "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'reject', $3) AS result",
