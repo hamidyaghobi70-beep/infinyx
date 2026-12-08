@@ -94,7 +94,8 @@
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی</a>
-        <a href="#sales-assistant"><span class="nav-icon">✧</span>دستیار فروش</a>
+        <a href="#sales-assistant"><span class="nav-icon">✧</span>پیشنهاد پاسخ مشتری</a>
+        <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -202,6 +203,15 @@
         <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
           <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
         </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
+      </section>
+      <section id="commission-workflow" aria-labelledby="commission-workflow-title">
+        <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
+        <article class="panel">
+          <div class="panel-sub">صورتحساب‌ها بر اساس ارز جداگانه نمایش داده می‌شوند. ثبت سفارش یا مبلغ پورسانت به معنی دریافت وجه نیست.</div>
+          <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
+          <p class="form-status" id="commission-statement-status" role="status"></p>
+          <p class="mvp-hint">تأیید واریز فقط توسط مسئول مالی مستقل RINOVYX انجام می‌شود؛ این بخش هیچ پرداخت یا تأیید مالی انجام نمی‌دهد.</p>
+        </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
         <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
@@ -328,10 +338,50 @@
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
       renderMvpData();
+      void loadCommissionStatements(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=[];customers=[];followUps=[];orders=[];renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
+    }
+  }
+  function formatCommissionMinorUnits(value, exponent) {
+    try {
+      const amount=BigInt(value);
+      const digits=Math.max(0,Math.min(3,Number(exponent)||0));
+      const scale=10n**BigInt(digits);
+      const whole=amount/scale;
+      if(!digits)return whole.toString();
+      const fraction=(amount%scale).toString().padStart(digits,"0").replace(/0+$/u,"");
+      return fraction?whole.toString()+"."+fraction:whole.toString();
+    } catch { return "—"; }
+  }
+  async function loadCommissionStatements(tenantId,generation) {
+    const list=$("commission-statement-list");
+    try {
+      const result=await api("/commission/statements?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const statements=Array.isArray(result.statements)?result.statements:[];
+      list.textContent="";
+      if(!statements.length)showEmpty(list,"صورتحسابی ثبت نشده است","پس از بسته‌شدن دوره تسویه و ایجاد صورتحساب، اطلاعات اینجا نمایش داده می‌شود.");
+      const labels={open:"در حال محاسبه",closed:"بسته‌شده و در انتظار تسویه",settled:"تسویه‌شده",disputed:"دارای اختلاف",partially_settled:"تسویه بخشی"};
+      statements.forEach(item=>{
+        const exponent=Number(item.currency_minor_unit_exponent)||0;
+        const payable=formatCommissionMinorUnits(item.payable_amount_minor_units,exponent);
+        const gross=formatCommissionMinorUnits(item.gross_commission_minor_units,exponent);
+        const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
+        const stateLabel=labels[item.state]||item.state||"نامشخص";
+        makeRow(list,stateLabel,
+          "دوره "+String(item.settlement_date||"—")+" · پورسانت "+gross+" "+String(item.currency_code||"")+
+          " · مانده قابل پرداخت "+payable+" "+String(item.currency_code||"")+
+          " · مبلغ صورتحساب "+due+" "+String(item.currency_code||""));
+      });
+      setFormStatus("commission-statement-status","اطلاعات صورتحساب از سرویس احراز هویت‌شده دریافت شد. تأیید واریز مستقل است.","success");
+    } catch(error) {
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      list.textContent="";
+      showEmpty(list,"صورتحساب در دسترس نیست","اطلاعات تسویه هنوز بارگذاری نشده یا سرویس مربوطه در دسترس نیست.");
+      setFormStatus("commission-statement-status","بارگذاری صورتحساب انجام نشد؛ پس از تکمیل زیرساخت پایگاه داده دوباره بررسی می‌شود.","error");
     }
   }
   function renderMvpData() {
