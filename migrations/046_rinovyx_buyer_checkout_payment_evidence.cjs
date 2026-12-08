@@ -236,8 +236,15 @@ exports.up = pgm => {
          AND NEW.buyer_access_revoked_at IS DISTINCT FROM OLD.buyer_access_revoked_at THEN
         RAISE EXCEPTION 'Buyer access revocation is immutable';
       END IF;
-      IF OLD.payment_status IN ('verified','reversed') AND NEW.payment_status <> OLD.payment_status THEN
-        RAISE EXCEPTION 'Verified or reversed buyer payment requires a separately audited corrective flow';
+      IF NOT (
+        (OLD.payment_status = 'awaiting_payment' AND NEW.payment_status IN ('receipt_submitted','rejected'))
+        OR (OLD.payment_status = 'receipt_submitted' AND NEW.payment_status IN ('under_finance_review','rejected'))
+        OR (OLD.payment_status = 'under_finance_review' AND NEW.payment_status IN ('verified','rejected','disputed'))
+        OR (OLD.payment_status = 'disputed' AND NEW.payment_status IN ('verified','rejected','reversed'))
+        OR (OLD.payment_status = 'verified' AND NEW.payment_status = 'reversed')
+        OR OLD.payment_status = NEW.payment_status
+      ) THEN
+        RAISE EXCEPTION 'Invalid buyer payment state transition';
       END IF;
       RETURN NEW;
     END;
@@ -274,8 +281,6 @@ exports.up = pgm => {
     GRANT SELECT, INSERT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_app;
-    GRANT UPDATE (upload_state, review_state)
-      ON rinovyx_buyer_payment_receipts TO infinyx_app;
     GRANT SELECT ON rinovyx_seller_payment_instructions,
       rinovyx_buyer_checkouts, rinovyx_buyer_payment_receipts,
       rinovyx_buyer_payment_review_events TO infinyx_platform_finance_executor;
@@ -345,7 +350,7 @@ exports.up = pgm => {
             'paymentInstructionId', payment_instruction_id,
             'tenantId', tenant_id, 'version', version,
             'beneficiaryName', beneficiary_name, 'ibanMasked',
-            left(iban,4) || repeat('*',16) || right(iban,4),
+            left(iban,4) || repeat('*',18) || right(iban,4),
             'bankName', bank_name, 'status', status, 'createdAt', created_at
           ) AS item, created_at
           FROM public.rinovyx_seller_payment_instructions
