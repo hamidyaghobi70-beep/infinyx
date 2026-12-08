@@ -271,6 +271,38 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         [randomUUID(), capacityTenantId]
       )
     ).rejects.toThrow(/at most 20 active products/u);
+
+    // An active product cannot be moved into a full tenant to bypass the API limit.
+    const sourceTenantId = `capacity-move-source-${randomUUID()}`;
+    const movingProductId = randomUUID();
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Capacity Move Source', 'IRR', 0)",
+      [sourceTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
+       VALUES ($1::uuid, $2, 'Product That Must Not Move Into Full Tenant', 100)`,
+      [movingProductId, sourceTenantId]
+    );
+    await expect(
+      adminPool.query(
+        "UPDATE products SET tenant_id = $1 WHERE product_id = $2::uuid",
+        [capacityTenantId, movingProductId]
+      )
+    ).rejects.toThrow(/at most 20 active products/u);
+
+    // Pre-archived imports do not consume capacity and remain permitted.
+    const archivedImportId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO products (product_id, tenant_id, name, price_minor_units, archived_at)
+       VALUES ($1::uuid, $2, 'Pre-archived Product Import', 100, now())`,
+      [archivedImportId, capacityTenantId]
+    );
+    const capacityAfterArchivedImport = await adminPool.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+      [capacityTenantId]
+    );
+    expect(capacityAfterArchivedImport.rows[0]?.count).toBe("20");
   });
 
   it("rolls back a customer write when its audit event cannot be persisted", async () => {
