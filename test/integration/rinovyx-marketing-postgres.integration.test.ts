@@ -371,6 +371,21 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
 
     try {
+      const storedPayment = await adminPool.query<{ state: string; amount_minor_units: string }>(
+        `SELECT state, amount_minor_units::text AS amount_minor_units
+           FROM rinovyx_settlement_payment_submissions
+          WHERE payment_submission_id = $1::uuid`,
+        [paymentSubmissionId]
+      );
+      expect(storedPayment.rows[0]).toMatchObject({ state: "verified", amount_minor_units: "1000" });
+
+      const candidateRows = await appPool.query<{ tenant_id: string }>(
+        "SELECT tenant_id FROM public.list_rinovyx_suspension_tenant_ids()"
+      );
+      const candidateTenantIds = candidateRows.rows.map(row => row.tenant_id);
+      expect(candidateTenantIds).not.toContain(foreignTenantId);
+      expect(candidateTenantIds).not.toContain(paidTenantId);
+
       const firstRun = await runRinovyxSuspensionSweep(appPool);
       expect(firstRun.checked_count).toBeGreaterThanOrEqual(1);
       expect(firstRun.suspended_count).toBeGreaterThanOrEqual(1);
