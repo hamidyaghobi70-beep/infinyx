@@ -21,7 +21,7 @@ export interface RinovyxMarketingContentVariant {
 export interface RinovyxMarketingPlan {
   readonly agent: "RINOVYX AI Marketing Agent";
   readonly version: "0.1.0";
-  readonly mode: "local_rules_no_external_ai";
+  readonly mode: "local_rules_no_external_ai" | "model_assisted_review_required";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
   readonly objective: string;
