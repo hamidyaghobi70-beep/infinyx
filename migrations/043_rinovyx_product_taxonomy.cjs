@@ -51,6 +51,7 @@ exports.up = (pgm) => {
     ALTER TABLE products ADD COLUMN category_slug varchar(64);
     UPDATE products SET category_slug = 'other';
     ALTER TABLE products ALTER COLUMN category_slug SET NOT NULL;
+    ALTER TABLE products ALTER COLUMN category_slug SET DEFAULT 'other';
     ALTER TABLE products ADD CONSTRAINT products_category_fk
       FOREIGN KEY (category_slug) REFERENCES rinovyx_product_categories(slug);
     CREATE INDEX products_tenant_category_active_idx
@@ -60,6 +61,7 @@ exports.up = (pgm) => {
     ALTER TABLE rinovyx_product_categories FORCE ROW LEVEL SECURITY;
     CREATE POLICY rinovyx_product_categories_read ON rinovyx_product_categories
       FOR SELECT USING (is_active = true);
+    GRANT SELECT ON rinovyx_product_categories TO infinyx_app;
   `);
 };
 
