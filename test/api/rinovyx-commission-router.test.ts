@@ -35,20 +35,20 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.status).toBe(401);
   });
 
-  it("rejects invalid commission rate rules before database access", async () => {
+  it("keeps merchant self-service commission rate changes unavailable", async () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/rates")
-      .query({ tenantId: "tenant-a" }).send({ rateBps: 10001, reason: "Invalid rate" });
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_commission_rate_rule" });
+      .query({ tenantId: "tenant-a" }).send({ rateBps: 0, reason: "Owner requests zero commission" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "commission_rate_operation_not_available" });
   });
 
-  it("requires an audited reason when setting a commission rate", async () => {
+  it("does not expose merchant rate overrides without platform contract approval", async () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/rates")
       .query({ tenantId: "tenant-a" }).send({ rateBps: 750 });
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_commission_rate_rule" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "commission_rate_operation_not_available" });
   });
 
   it("validates seller payment confirmation before database access", async () => {
