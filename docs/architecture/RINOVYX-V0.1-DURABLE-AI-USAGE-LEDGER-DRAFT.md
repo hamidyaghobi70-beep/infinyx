@@ -301,10 +301,36 @@ The implementation PR must attach:
 - [x] Dedicated AI role; no inherited finance executor/BYPASSRLS privileges.
 - [x] RLS, tenant-scoped foreign keys, append-only enforcement.
 - [x] Migration sequence and required integration acceptance evidence.
-- [ ] Physical schema names and tenant-context mechanism verified against current repository implementation.
-- [ ] Exact database role names, ownership, grants and migration conventions verified against current repository.
+- [x] Physical schema names and tenant-context mechanism verified against current repository implementation (see Repository-specific mapping below).
+- [x] Exact database role names, ownership, grants and migration conventions verified against current repository (see Repository-specific mapping below).
 - [ ] Independent security review of concrete SQL and SECURITY DEFINER functions.
 - [ ] Founder decisions on provider, pricing currency/source, quotas, data policy, timezone and activation authority.
 - [ ] Implementation and multi-connection PostgreSQL evidence.
 
 Disposition: COMPLETE FOR ARCHITECTURE DRAFTING; NOT APPROVED FOR IMPLEMENTATION OR ACTIVATION. The remaining unchecked items require repository-specific verification, independent review, or Founder decisions. Do not represent this draft as a production-ready schema or as completed implementation.
+
+
+## 16. Repository-specific mapping — verified against current source
+
+This section records source-backed implementation facts so a later migration plan does not invent local conventions. It does not approve the schema or authorize implementation.
+
+### Identity and tenant context
+- The canonical tenant RLS context currently used by the repository is the transaction-local PostgreSQL setting `app.tenant_id`; the foundational tenant policies compare tenant columns against `current_setting('app.tenant_id', true)`.
+- Tenant-owned tables use `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`. New AI tenant tables must follow both settings and use the same established tenant context, but database functions must still validate the authenticated caller and tenant rather than trusting an arbitrary request-supplied tenant ID.
+- The current API database group role is `infinyx_app`, created/validated as `NOLOGIN NOBYPASSRLS`. The deployed login is expected to be a separately provisioned member of that group.
+
+### Existing privileged roles — do not reuse
+- `infinyx_platform_finance_executor` is a dedicated finance SECURITY DEFINER owner with `BYPASSRLS`; it is strictly out of bounds for AI accounting.
+- `infinyx_rinovyx_worker` is a separate `NOLOGIN NOBYPASSRLS` group for the RINOVYX settlement/suspension worker. It has only the explicitly granted worker-function execution boundary and must not be reused for AI.
+- The AI subsystem therefore needs its own dedicated role boundary, separate from the API, finance executor, and RINOVYX settlement worker. The proposed AI role must remain `NOBYPASSRLS`; no membership inheritance from either privileged role is permitted.
+
+### Audit and migration conventions
+- The established append-only audit table is `public.security_audit_events`; migration 020 installs mutation rejection and forced RLS. New AI events should be separately tenant-scoped and append-only, with any platform-level administrative audit routed through a narrowly scoped, independently authorized boundary.
+- The repository uses `node-pg-migrate` CommonJS migration files under `migrations/`, numbered sequentially through migration 041 on the reviewed RINOVYX branch. The package scripts explicitly validate migration source files and keep migration execution separate from server startup.
+- Existing RINOVYX cross-tenant workers demonstrate that the API role must not receive EXECUTE on cross-tenant worker functions. Their separate worker login is provisioned outside application startup. AI background processing must follow an equally explicit and independently reviewed privilege design.
+
+### Consequence for the implementation plan
+- Tenant-scoped reservation and usage functions should execute only under the authenticated tenant context and the dedicated AI role, with RLS enforced.
+- Platform pricing publication and global kill-switch mutation are platform-control operations; they must not be bundled into the tenant API function grants or delegated to the ordinary AI executor.
+- If a future worker must reconcile multiple tenants, its narrow cross-tenant capability must be designed and tested explicitly without granting `BYPASSRLS`; a caller-supplied tenant identifier alone is not an authorization mechanism.
+- The concrete migration plan must specify function ownership, caller validation, RLS behavior under `FORCE ROW LEVEL SECURITY`, and exact grants before SQL is authored. This is a design gate, not permission to create or run the migration.
