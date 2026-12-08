@@ -5,9 +5,11 @@ on:
     branches:
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
+      - feature/rinovyx-v0.1-product-completion
   pull_request:
     branches:
       - release/core-engine-b01-baseline
+      - feature/security-foundation-v1-integrated
 
 permissions:
   contents: read
