@@ -134,6 +134,22 @@ export function createPlatformFinanceRouter(
     });
   });
 
+  router.get("/finance/capabilities", (request: Request, response: Response): void => {
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.payment.read",
+      async client => {
+        const principal = getAuthenticatedPrincipal(request)!;
+        const [verify, reject] = await Promise.all([
+          authorizePlatformPermission(client, principal, "platform.finance.payment.verify"),
+          authorizePlatformPermission(client, principal, "platform.finance.payment.reject")
+        ]);
+        return { canVerify: verify.allowed, canReject: reject.allowed };
+      }
+    ).then(capabilities => {
+      if (capabilities !== null) response.status(200).json(capabilities);
+    });
+  });
+
   router.get("/finance/payment-submissions", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.read",
