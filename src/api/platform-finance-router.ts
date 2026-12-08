@@ -158,6 +158,7 @@ export function createPlatformFinanceRouter(
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "payment_instruction_not_found" });
       else if (result.kind === "not_pending") response.status(409).json({ error: "payment_instruction_not_pending", status: result.status });
+      else if (result.kind === "actor_conflict") response.status(409).json({ error: "independent_reviewer_required" });
       else response.status(200).json({ status: "verified" });
     });
   });
@@ -186,6 +187,7 @@ export function createPlatformFinanceRouter(
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "payment_instruction_not_found" });
       else if (result.kind === "not_pending") response.status(409).json({ error: "payment_instruction_not_pending", status: result.status });
+      else if (result.kind === "actor_conflict") response.status(409).json({ error: "independent_reviewer_required" });
       else response.status(200).json({ status: "rejected" });
     });
   });
