@@ -7,6 +7,7 @@ on:
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
+      - feat/rinovyx-product-taxonomy
   pull_request:
     branches:
       - release/core-engine-b01-baseline
