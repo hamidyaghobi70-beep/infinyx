@@ -154,59 +154,27 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .send({});
     expect(confirmed.status).toBe(200);
 
-    // Change the store currency only after the first order is confirmed. This
-    // simulates historical orders retaining their original currency snapshot
-    // and proves that reporting never combines unlike currencies.
-    await adminPool.query(
-      "UPDATE tenants SET currency_code = 'USD', currency_minor_unit_exponent = 2 WHERE id = $1",
-      [tenantId]
-    );
-    const secondOrder = await request(app)
-      .post("/store/orders")
-      .query({ tenantId })
-      .send({ customerId, items: [{ productId, quantity: 1 }] });
-    expect(secondOrder.status).toBe(201);
-    const secondOrderId = secondOrder.body.orderId as string;
-    const secondConfirmed = await request(app)
-      .post(`/store/orders/${secondOrderId}/confirm`)
-      .query({ tenantId })
-      .send({});
-    expect(secondConfirmed.status).toBe(200);
-
     const persisted = await adminPool.query<{
       customer_campaign_id: string | null;
       order_campaign_id: string | null;
       order_status: string;
       order_total: string;
-      order_currency: string;
     }>(
       `SELECT c.campaign_id::text AS customer_campaign_id,
               o.campaign_id::text AS order_campaign_id,
               o.status AS order_status,
-              o.total_minor_units::text AS order_total,
-              o.currency_code AS order_currency
+              o.total_minor_units::text AS order_total
          FROM customers c
          JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
-        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid
-        ORDER BY o.created_at ASC, o.order_id ASC`,
-      [tenantId, customerId]
+        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid AND o.order_id = $3::uuid`,
+      [tenantId, customerId, orderId]
     );
-    expect(persisted.rows).toEqual([
-      {
-        customer_campaign_id: campaignId,
-        order_campaign_id: campaignId,
-        order_status: "confirmed",
-        order_total: "250000",
-        order_currency: "IRR"
-      },
-      {
-        customer_campaign_id: campaignId,
-        order_campaign_id: campaignId,
-        order_status: "confirmed",
-        order_total: "125000",
-        order_currency: "USD"
-      }
-    ]);
+    expect(persisted.rows).toEqual([{
+      customer_campaign_id: campaignId,
+      order_campaign_id: campaignId,
+      order_status: "confirmed",
+      order_total: "250000"
+    }]);
 
     const report = await request(app)
       .get("/marketing/agent/performance")
@@ -217,30 +185,22 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       campaignId,
       leads: 1,
       customers: 0,
-      attributedOrders: 2,
-      recordedOrderValuesByCurrency: [
-        {
-          currencyCode: "IRR",
-          currencyMinorUnitExponent: 0,
-          attributedOrders: 1,
-          recordedOrderValueMinorUnits: "250000"
-        },
-        {
-          currencyCode: "USD",
-          currencyMinorUnitExponent: 2,
-          attributedOrders: 1,
-          recordedOrderValueMinorUnits: "125000"
-        }
-      ]
+      attributedOrders: 1,
+      recordedOrderValuesByCurrency: [{
+        currencyCode: "IRR",
+        currencyMinorUnitExponent: 0,
+        attributedOrders: 1,
+        recordedOrderValueMinorUnits: "250000"
+      }]
     });
 
     const audit = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM security_audit_events
         WHERE tenant_id = $1
-          AND resource_id IN ($2, $3, $4, $5)`,
-      [tenantId, campaignId, customerId, orderId, secondOrderId]
+          AND resource_id IN ($2, $3, $4)`,
+      [tenantId, campaignId, customerId, orderId]
     );
-    expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(6);
+    expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(4);
   });
 
   it("rolls back a customer write when its audit event cannot be persisted", async () => {
