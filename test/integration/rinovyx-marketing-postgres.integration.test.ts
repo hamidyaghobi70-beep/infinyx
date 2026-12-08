@@ -237,23 +237,20 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const audit = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM security_audit_events
         WHERE tenant_id = $1
-          AND resource_id IN ($2, $3, $4)`,
+          AND resource_id IN ($2, $3, $4, $5)`,
       [tenantId, campaignId, customerId, orderId, secondOrderId]
     );
     expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(6);
   });
 
   it("rolls back a customer write when its audit event cannot be persisted", async () => {
-    await adminPool.query(`
-      CREATE OR REPLACE FUNCTION rinovyx_test_reject_customer_audit()
-      RETURNS trigger LANGUAGE plpgsql AS $
-      BEGIN
-        IF NEW.resource_type = 'customer' THEN
-          RAISE EXCEPTION 'forced audit persistence failure';
-        END IF;
-        RETURN NEW;
-      END;
-      $`);
+    await adminPool.query(
+      "CREATE OR REPLACE FUNCTION rinovyx_test_reject_customer_audit() " +
+      "RETURNS trigger LANGUAGE plpgsql AS 'BEGIN " +
+      "IF NEW.resource_type = ''customer'' THEN " +
+      "RAISE EXCEPTION ''forced audit persistence failure''; " +
+      "END IF; RETURN NEW; END;'"
+    );
     await adminPool.query(`
       CREATE TRIGGER rinovyx_test_reject_customer_audit_trigger
       BEFORE INSERT ON security_audit_events
