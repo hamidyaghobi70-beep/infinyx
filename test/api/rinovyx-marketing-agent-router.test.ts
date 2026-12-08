@@ -58,8 +58,20 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             recorded_order_value: "1250000",
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
+          }, {
+            campaign_id: "00000000-0000-4000-8000-000000000030",
+            name: "کمپین آزمایشی",
+            channel: "instagram",
+            status: "active",
+            source_code: "ABC12345",
+            lead_count: "4",
+            customer_count: "2",
+            order_count: "2",
+            recorded_order_value: "2500",
+            currency_code: "USD",
+            currency_minor_unit_exponent: 2
           }],
-          rowCount: 1
+          rowCount: 2
         };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
@@ -194,8 +206,23 @@ describe("RINOVYX marketing agent API boundary", () => {
       campaignId: "00000000-0000-4000-8000-000000000030",
       leads: 4,
       customers: 2,
-      attributedOrders: 1,
-      recordedOrderValueMinorUnits: "1250000"
+      attributedOrders: 3,
+      recordedOrderValueMinorUnits: null,
+      currencyCode: null,
+      recordedOrderValuesByCurrency: [
+        {
+          currencyCode: "IRR",
+          currencyMinorUnitExponent: 0,
+          attributedOrders: 1,
+          recordedOrderValueMinorUnits: "1250000"
+        },
+        {
+          currencyCode: "USD",
+          currencyMinorUnitExponent: 2,
+          attributedOrders: 2,
+          recordedOrderValueMinorUnits: "2500"
+        }
+      ]
     });
     expect(response.body.limitations.join(" ")).toContain("not proof of payment");
     expect(statements.some(sql => sql.includes("WITH customer_stats"))).toBe(true);
