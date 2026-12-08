@@ -29,7 +29,7 @@ function createOrderPool() {
         return { rows: [{ customer_id: customerId, campaign_id: campaignId }], rowCount: 1 };
       }
       if (sql.includes("FROM products WHERE tenant_id")) {
-        return { rows: [{ product_id: productId, name: "محصول آزمایشی", sku: "SKU-1", price_minor_units: "1250000" }], rowCount: 1 };
+        return { rows: [{ product_id: productId, name: "محصول آزمایشی", sku: "SKU-1", category_slug: "apparel", price_minor_units: "1250000" }], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
