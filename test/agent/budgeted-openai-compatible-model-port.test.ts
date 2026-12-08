@@ -15,7 +15,7 @@ const request = () => ({
 function response(content = "Draft text", completionTokens = 8): Response {
   return new Response(JSON.stringify({
     choices: [{ message: { content } }],
-    usage: { completion_tokens: completionTokens }
+    usage: { prompt_tokens: 5, completion_tokens: completionTokens }
   }), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
@@ -27,7 +27,7 @@ function createPort(fetchImpl: typeof fetch, overrides: Record<string, unknown> 
     timeoutMs: 2_000,
     maxOutputTokens: 20,
     maxRequestsPerDay: 3,
-    maxOutputTokensPerDay: 40,
+    maxTotalTokensPerDay: 40,
     fetchImpl,
     ...overrides
   });
@@ -55,7 +55,7 @@ describe("budgeted optional model adapter", () => {
   it("fails closed when request or daily output-token budgets are exhausted", async () => {
     const port = createPort(vi.fn(async () => response("Draft text", 20)) as typeof fetch, {
       maxRequestsPerDay: 1,
-      maxOutputTokensPerDay: 20
+      maxTotalTokensPerDay: 25
     });
     await port.complete(request());
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelBudgetExceededError);
@@ -63,7 +63,16 @@ describe("budgeted optional model adapter", () => {
 
   it("rejects incomplete provider responses instead of accepting unmetered output", async () => {
     const port = createPort(vi.fn(async () => new Response(JSON.stringify({
-      choices: [{ message: { content: "unmetered" } }]
+      choices: [{ message: { content: "unmetered" } }],
+      usage: { completion_tokens: 8 }
+    }), { status: 200 })) as typeof fetch);
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  });
+
+  it("rejects responses that omit prompt-token usage", async () => {
+    const port = createPort(vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "draft" } }],
+      usage: { completion_tokens: 8 }
     }), { status: 200 })) as typeof fetch);
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
   });
