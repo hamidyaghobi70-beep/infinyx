@@ -14,7 +14,8 @@
 - Reactivation requires the minimum instant to have elapsed and every non-settled positive-balance statement to be cleared by the existing verified-payment workflow.
 - Disputed balances fail closed for suspension/reactivation until the dispute workflow establishes the payable undisputed amount.
 - Privileged start/reactivation operations write security audit events.
-- Marketing campaign creation, campaign activation and local draft generation are blocked while a merchant has an active suspension. Read-only dashboard, statement, support and payment-submission paths are not blocked by this guard. Campaign pausing and non-activation edits remain available.
+- Marketing campaign creation, campaign activation, campaign-template draft generation and marketing-agent plan generation are blocked while a merchant has an active suspension. The campaign workspace and marketing-agent performance reports remain readable. Dashboard, statements, support, dispute handling, payment submission, existing customer orders and seller fulfilment obligations are not blocked. Campaign pausing and non-activation edits remain available.
+- Growth-service checks share the same tenant-scoped PostgreSQL advisory transaction lock as suspension start/reactivation, preventing a concurrent request from bypassing the suspension boundary.
 
 ## Explicitly not implemented
 
@@ -34,7 +35,7 @@
 
 Both commands are mounted under the authenticated tenant API and require the existing \`commission.manage\` permission (owner-only in the current role matrix).
 
-- \`POST /commission/suspensions/start?tenantId=...\` with \`{"settlementDate":"YYYY-MM-DD"}\`
-- \`POST /commission/suspensions/reactivate?tenantId=...\` with an empty JSON object
+- `POST /commission/suspensions/start?tenantId=...` with an empty JSON object (`{}`). The server selects the latest eligible unpaid statement and derives its Tehran cutoff; clients cannot supply or override a settlement date.
+- `POST /commission/suspensions/reactivate?tenantId=...` with an empty JSON object (`{}`).
 
-A start request before the specified Tehran cutoff returns \`409 settlement_cutoff_not_reached\`. Disputed positive balances, unclosed statements, or the absence of an unpaid undisputed balance return explicit conflict responses. Reactivation returns a conflict until both the minimum time and verified settlement conditions are met.
+A start request before the server-derived Tehran cutoff returns `409 settlement_cutoff_not_reached`. Disputed positive balances, unclosed statements, or the absence of an unpaid undisputed balance return explicit conflict responses. Reactivation returns a conflict until both the minimum time and verified settlement conditions are met.
