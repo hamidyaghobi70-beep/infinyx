@@ -12,7 +12,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-function createCustomerPool(attributable = true) {
+function createCustomerPool(attributable = true, activeSuspension = false) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
@@ -20,6 +20,7 @@ function createCustomerPool(attributable = true) {
       if (sql.includes("FROM tenant_memberships")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions")) { return { rows: activeSuspension ? [{ suspension_id: "00000000-0000-4000-8000-000000000050" }] : [], rowCount: activeSuspension ? 1 : 0 }; }
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
@@ -109,6 +110,16 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(insert?.values[1]).toBe(tenantId);
     expect(insert?.values[8]).toBe(campaignId);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("blocks every new customer record while the merchant is suspended", async () => {
+    const { pool, calls } = createCustomerPool(true, true);
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/customers").query({ tenantId }).send({ recordType: "customer", name: "مشتری جدید" });
+    expect(response.status).toBe(423);
+    expect(response.body).toEqual({ error: "merchant_services_suspended" });
+    expect(calls.some(call => call.sql.includes("INSERT INTO customers"))).toBe(false);
+    expect(calls.some(call => call.sql === "ROLLBACK")).toBe(true);
   });
 
   it("rejects unknown or inactive campaign codes without creating a customer record", async () => {
