@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { calculateRinovyxCommissionMinorUnits, DEFAULT_RINOVYX_COMMISSION_RATE_BPS } from "../core/rinovyx-commission-policy.js";
+import { calculateRinovyxCommissionMinorUnits } from "../core/rinovyx-commission-policy.js";
 import { getRinovyxSettlementDate } from "../core/rinovyx-daily-settlement-policy.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -174,7 +174,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             ORDER BY version DESC
             LIMIT 1`, [tenantId]
         );
-        const commissionRateBps = rateRows[0]?.rate_bps ?? DEFAULT_RINOVYX_COMMISSION_RATE_BPS;
+        const commissionRateBps = rateRows[0]?.rate_bps;
+        if (commissionRateBps === undefined) return { kind: "rate_not_configured" as const };
         const eligible = BigInt(order.total_minor_units);
         const commission = calculateRinovyxCommissionMinorUnits(eligible, commissionRateBps);
         if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
@@ -243,6 +244,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
+      if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
       if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
       if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
       response.status(result.kind === "created" ? 201 : 200).json({
