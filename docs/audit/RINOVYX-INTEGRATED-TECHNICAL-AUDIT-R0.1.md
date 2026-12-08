@@ -4,18 +4,20 @@
 - Auditor: Hanieh
 - Scope: PR #163 → PR #164 → PR #165 integrated code path
 - Code review baseline: 6e64752c34ed2adf1207f8d9ce1ae588d75e21a1
-- Verified code head: 097d0ae91b2090be588deec129807137d2214fb9
-- CI run: 48110481396 (run #4392) — COMPLETED, 9/9 jobs successful
-- Browser E2E run: 48110481475 (run #689) — COMPLETED, successful
+- Verified code head: b2100b4ab21b0ddb2aafef4928455c49f9255f53
+- CI run: 48115536564 (run #4393) — COMPLETED, 9/9 jobs successful
+- Browser E2E run: 48115536423 (run #690) — COMPLETED, successful
 - Status: PASS — integrated code verification complete; NOT READY FOR PILOT
 - Environment: repository and disposable CI only
 - Production status: NOT DEPLOYED
 
 ## 1. Executive result
 
-The integrated RINOVYX V0.1 code path passed the completed CI matrix and latest-head RTL Browser E2E on verified code head 097d0ae91b2090be588deec129807137d2214fb9.
+The integrated RINOVYX V0.1 code path passed the completed CI matrix and latest-head RTL Browser E2E on verified code head b2100b4ab21b0ddb2aafef4928455c49f9255f53.
 
 The reviewed scope includes the seller workflow, isolated platform-finance controls, tenant-scoped suspension guard, daily settlement closure, and automatic suspension worker. The worker's cross-tenant database capability is isolated behind a dedicated NOLOGIN group role; the tenant-facing application role is denied execution of all four worker functions, and the worker login has no direct financial-table read privileges.
+
+The platform-finance payment verify/reject path requires fresh MFA assurance with approved ACR/AMR evidence. If the configured policy or assurance evidence is absent or cannot be established, the operation fails closed. This confirms the application-side enforcement gate; deployed identity-provider challenge behavior, claim issuance, policy configuration and finance-staff enrollment still require staging acceptance.
 
 This is a code-scope audit only. It does not establish operational readiness. Staging, database migration execution, worker credential provisioning, scheduler activation, merge, release, deployment and real financial operations remain unapproved and unperformed.
 
@@ -23,14 +25,9 @@ This is a code-scope audit only. It does not establish operational readiness. St
 
 1. PR #163 — RINOVYX V0.1 product completion. Open, Draft, Unmerged. Head: cbbdb7036ed232f5e79c533c3b2f6a1beec7e379.
 2. PR #164 — merchant suspension guard across new commercial operations. Open, Draft, Unmerged. Head: 964ca132374d279173a7c35576003159ae64d7e0.
-3. PR #165 — automatic daily settlement close and merchant suspension. Open, Draft, Unmerged. Head: 097d0ae91b2090be588deec129807137d2214fb9.
+3. PR #165 — automatic daily settlement close and merchant suspension. Open, Draft, Unmerged. Verified code head: b2100b4ab21b0ddb2aafef4928455c49f9255f53.
 
-Commit ancestry was independently verified:
-- PR #163 head → PR #164 head: 39 commits ahead, 0 behind.
-- PR #164 head → PR #165 head: 67 commits ahead, 0 behind.
-- PR #163 head → PR #165 head: 106 commits ahead, 0 behind.
-
-PR #165 was retargeted to base branch fix/rinovyx-suspension-growth-guard at exact base SHA 964ca132374d279173a7c35576003159ae64d7e0. Its current diff is now limited to its own 15 files (+1,561 / -11), rather than including the PR #164 changes. The intended merge order remains #163 → #164 → #165. No PR has been merged.
+The verified PR stack remains #163 → #164 → #165. PR #165 base is fix/rinovyx-suspension-growth-guard at exact base SHA 964ca132374d279173a7c35576003159ae64d7e0, matching PR #164 head. PR #165's current diff is limited to its own 15 files. All three PRs remain Draft/Open/Unmerged; no merge has occurred.
 
 ## 3. Scope and control findings
 
@@ -67,11 +64,20 @@ Correction:
 
 PostgreSQL integration tests verify denial of all four worker functions to the API role, absence of direct financial table reads for the worker login, successful worker execution, daily close before suspension, and idempotent suspension behavior.
 
+### 3.4 Independent platform-finance controls
+
+- Tenant roles cannot verify or reject merchant payments.
+- Payment verification/rejection is restricted to the independent platform-finance permission boundary.
+- The code requires fresh MFA assurance and validates approved ACR/AMR evidence against the configured policy.
+- Missing policy or unproven assurance fails closed.
+- Changes to finance-staff identity/role state invalidate that staff member's active sessions.
+- Staging verification of the real OIDC provider's MFA challenge and claims, approved policy configuration, and independent staff provisioning remain outstanding.
+
 ## 4. Verification evidence — verified code head
 
-Verified code head: 097d0ae91b2090be588deec129807137d2214fb9
+Verified code head: b2100b4ab21b0ddb2aafef4928455c49f9255f53
 
-CI run #4392 (48110481396):
+CI run #4393 (48115536564):
 - Ubuntu Node 22: passed.
 - Ubuntu Node 24: passed.
 - Windows Node 22: passed.
@@ -82,13 +88,13 @@ CI run #4392 (48110481396):
 - Keycloak OIDC + PostgreSQL BFF interoperability: passed.
 - Dependency Security Audit: passed.
 
-Result: 9/9 jobs successful. The first attempt of this run had three cancelled jobs; the failed/cancelled jobs were rerun after the workflow had completed, and the final attempt completed successfully.
+Result: 9/9 jobs successful; workflow conclusion: success.
 
-Browser E2E run #689 (48110481475):
+Browser E2E run #690 (48115536423):
 - RTL Browser E2E: passed.
 - Chromium installation and browser test execution completed successfully on the verified code head.
 
-The audit-document refresh is documentation-only; the code head and implementation evidence above remain unchanged.
+The CI and Browser E2E workflows both completed successfully for the same verified code head. The audit-document refresh is documentation-only and does not change the reviewed application code.
 
 ## 5. Required before pilot
 
@@ -99,8 +105,8 @@ The audit-document refresh is documentation-only; the code head and implementati
 5. Execute migrations 040/041 only after separate migration approval and target-database/backup review.
 6. Provision a dedicated worker login and store its connection as RINOVYX_WORKER_DATABASE_URL; do not reuse the API database credential.
 7. Configure the one-minute scheduler only after separate runtime activation approval; establish alerts, retry monitoring and retained logs.
-8. Provision independent RINOVYX finance staff and role assignments through a reviewed administrative process; configure the approved OIDC MFA assurance policy and verify bank-reconciliation controls.
-9. Complete staging acceptance for RLS, grants, concurrency, idempotency, audit atomicity, backup/restore and recovery.
+8. Provision independent RINOVYX finance staff and role assignments through a reviewed administrative process; configure the approved OIDC MFA assurance policy and verify real provider challenge/claim behavior.
+9. Complete staging acceptance for RLS, grants, concurrency, idempotency, audit atomicity, finance MFA, backup/restore and recovery.
 
 ## 6. Explicit non-approval boundary
 
@@ -115,6 +121,6 @@ This audit does not authorize:
 
 ## 7. Final disposition
 
-PASS for the reviewed integrated code scope: the full CI matrix and latest-head Browser E2E are successful, commit ancestry is verified, and the worker privilege boundary is covered by PostgreSQL integration tests.
+PASS for the reviewed integrated code scope: the complete CI matrix (9/9) and latest-head Browser E2E are successful, the PR stack/base relationship is verified, and the worker privilege boundary and platform-finance authorization gates are covered by automated tests and code review.
 
 NOT READY FOR PILOT until all Founder-controlled and operational items in Section 5 are completed and separately approved. All three PRs remain Draft/Open/Unmerged.
