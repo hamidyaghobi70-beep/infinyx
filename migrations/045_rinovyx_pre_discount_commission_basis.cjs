@@ -6,7 +6,7 @@ exports.up = pgm => {
       RENAME COLUMN eligible_net_minor_units TO commissionable_merchandise_minor_units;
 
     COMMENT ON COLUMN order_items.line_total_minor_units IS
-      'Immutable gross merchandise line amount before store-funded discounts; excludes shipping and is the commission basis.';
+      'Original gross merchandise line amount before store-funded discounts; excludes shipping and is the commission basis.';
     COMMENT ON COLUMN rinovyx_commission_assessments.commissionable_merchandise_minor_units IS
       'Sum of original merchandise line totals before store-funded discounts; shipping excluded.';
   `);
