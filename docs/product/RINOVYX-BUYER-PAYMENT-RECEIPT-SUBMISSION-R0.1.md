@@ -1,7 +1,7 @@
 # RINOVYX — Buyer Payment Receipt Submission Policy R0.1
 
 **Decision status:** FOUNDER-DIRECTED PRODUCT RULE  
-**Implementation status:** DRAFT — NOT IMPLEMENTED / NOT DEPLOYED
+**Implementation status:** DRAFT — SPECIFICATION UPDATED; CODE NOT YET IMPLEMENTED / NOT DEPLOYED
 
 ## 1. Mandatory buyer action
 
@@ -37,7 +37,7 @@ Receipt submission registers the buyer's payment claim and evidence with RINOVYX
 - A receipt image is evidence, not authoritative bank settlement data.
 - Verification must match amount, currency, beneficiary/seller account, transaction reference and payment date against the order and available seller/bank evidence.
 - Verification actor, decision, reason, timestamp and evidence reference must be auditable.
-- The final verification authority and any bank-statement/provider integration remain separate implementation decisions; do not silently assign platform finance authority or seller self-approval without an approved authorization design.
+- Final verification authority: an independent RINOVYX finance officer, separate from the seller and buyer, reviews and decides each receipt. The seller may not approve their own payment evidence. Finance permissions must be narrowly scoped, tenant-isolated where applicable, and fully audited. Any bank-statement/provider integration remains a separate implementation decision.
 - No automated acceptance based only on OCR, image appearance, or buyer-entered transaction text.
 
 ## 5. Commission and fulfilment gates
