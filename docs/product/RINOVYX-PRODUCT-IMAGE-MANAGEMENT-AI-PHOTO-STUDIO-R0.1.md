@@ -8,7 +8,7 @@
 
 ## 1. Product decisions already established
 
-1. Uploading and storing product images is free to the seller within the applicable product capacity and published storage/security limits.
+1. Uploading product images is free to the seller; no upload fee is charged. Image storage remains subject to the applicable product capacity and separately published storage/security limits.
 2. Every free-plan store may have up to **20 active products at the same time**. This is a concurrent capacity limit, not a lifetime upload count.
 3. The seller independently chooses which product to archive or delete when making room for another product. RINOVYX does not choose products for the seller. Archiving/deleting a product frees one active-product slot; restoring an archived product is subject to the same active-capacity check.
 4. AI Photo Studio processing is paid from the first processing. There are no free AI image runs, introductory image credits, or three-image trial allowance.
