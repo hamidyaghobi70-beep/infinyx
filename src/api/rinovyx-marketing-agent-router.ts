@@ -66,6 +66,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       return;
     }
 
+    const productId = input.productId as string;
+    const channel = input.channel as RinovyxMarketingChannel;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool,
@@ -81,7 +83,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           "p.price_minor_units::text AS price_minor_units, t.currency_code " +
           "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
           "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL",
-          [tenantId, input.productId]
+          [tenantId, productId]
         );
         const row = rows[0];
         if (!row) return null;
@@ -93,7 +95,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           productDescription: row.product_description,
           priceMinorUnits: row.price_minor_units,
           currencyCode: row.currency_code,
-          channel: input.channel as RinovyxMarketingChannel
+          channel
         });
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -102,7 +104,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           actorUserId: principal.userId,
           tenantId,
           resourceType: "rinovyx.marketing_agent_plan",
-          resourceId: input.productId
+          resourceId: productId
         }, tx);
         return plan;
       }
