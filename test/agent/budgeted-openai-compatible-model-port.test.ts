@@ -29,15 +29,17 @@ function createPort(fetchImpl: typeof fetch, overrides: Record<string, unknown> 
     maxOutputTokens: 20,
     maxRequestsPerDay: 3,
     maxTotalTokensPerDay: 120,
+    countInputTokens: (prompt: string) => prompt.length,
     fetchImpl,
     ...overrides
   });
 }
 
 describe("budgeted optional model adapter", () => {
-  it("sends bounded requests to an HTTPS OpenAI-compatible endpoint", async () => {
+  it("sends bounded requests to an HTTPS endpoint without following redirects", async () => {
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect(init?.headers).toMatchObject({ Authorization: "Bearer test-secret" });
+      expect(init?.redirect).toBe("error");
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       expect(body.max_tokens).toBe(20);
       expect(body.model).toBe("low-cost-model");
@@ -71,21 +73,21 @@ describe("budgeted optional model adapter", () => {
     await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
   });
 
-  it("rejects responses that omit prompt-token usage", async () => {
-    const port = createPort(vi.fn(async () => new Response(JSON.stringify({
-      choices: [{ message: { content: "draft" } }],
-      usage: { completion_tokens: 8 }
-    }), { status: 200 })) as typeof fetch);
-    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
+  it("rejects a prompt when the injected model tokenizer exceeds the input ceiling", async () => {
+    const fetchImpl = vi.fn() as typeof fetch;
+    const port = createPort(fetchImpl, {
+      maxInputTokens: 5,
+      countInputTokens: () => 6
+    });
+    await expect(port.complete({ ...request(), prompt: "سلام" })).rejects.toThrow(TypeError);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("uses a conservative UTF-8 byte bound for non-ASCII prompts before dispatch", async () => {
-    const fetchImpl = vi.fn() as typeof fetch;
-    const port = createPort(fetchImpl, { maxInputTokens: 5 });
-    await expect(port.complete({
-      ...request(), prompt: "سلام"
-    })).rejects.toThrow(TypeError);
-    expect(fetchImpl).not.toHaveBeenCalled();
+  it("rejects oversized response bodies before parsing", async () => {
+    const large = new Response("x".repeat(2048), { status: 200 });
+    const fetchImpl = vi.fn(async () => large) as typeof fetch;
+    const port = createPort(fetchImpl, { maxResponseBytes: 1024 });
+    await expect(port.complete(request())).rejects.toBeInstanceOf(ModelProviderResponseError);
   });
 
   it("rejects invalid per-request output token limits before dispatch", async () => {
@@ -98,9 +100,7 @@ describe("budgeted optional model adapter", () => {
   it("does not send a request after the caller deadline has expired", async () => {
     const fetchImpl = vi.fn() as typeof fetch;
     const port = createPort(fetchImpl);
-    await expect(port.complete({
-      ...request(), deadlineAt: Date.now() - 1
-    })).rejects.toThrow();
+    await expect(port.complete({ ...request(), deadlineAt: Date.now() - 1 })).rejects.toThrow();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
