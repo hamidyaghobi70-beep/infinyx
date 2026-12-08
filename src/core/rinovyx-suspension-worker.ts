@@ -26,8 +26,13 @@ export async function runRinovyxSuspensionSweep(
   let failed_count = 0;
 
   for (const tenantId of tenantIds) {
+    const hasControlCharacter = typeof tenantId === "string" &&
+      [...tenantId].some(character => {
+        const code = character.charCodeAt(0);
+        return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+      });
     if (typeof tenantId !== "string" || tenantId.length < 1 || tenantId.length > 256 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(tenantId)) {
+        hasControlCharacter) {
       failed_count += 1;
       continue;
     }
