@@ -1,7 +1,7 @@
 # RINOVYX — Merchant Suspension Runtime R0.1
 
 - Document ID: RINOVYX-SUSPENSION-RUNTIME-001
-- Status: IMPLEMENTATION DRAFT — SUSPENSION SCOPE REQUIRES FOUNDER DECISION; NOT APPROVED FOR PRODUCTION
+- Status: IMPLEMENTATION DRAFT — FOUNDER APPROVED SUSPENSION SCOPE; NOT APPROVED FOR PRODUCTION
 - Scope: private MVP manual owner operations
 - Time zone: Asia/Tehran
 
@@ -14,9 +14,11 @@
 - Reactivation requires the minimum instant to have elapsed and every non-settled positive-balance statement to be cleared by the existing verified-payment workflow.
 - Disputed balances fail closed for suspension/reactivation until the dispute workflow establishes the payable undisputed amount.
 - Privileged start/reactivation operations write security audit events.
-- The current limited guard blocks marketing campaign creation, campaign activation, campaign-template draft generation and marketing-agent plan generation while a merchant has an active suspension. This is a growth-service restriction only; it does not yet block creation of new products, customers or orders.
-- Dashboard, statements, support, dispute handling, payment submission, existing orders and fulfilment are currently left available by this draft implementation. This preservation boundary was proposed during implementation but has not been explicitly approved by Founder. It must not be treated as the final account-suspension policy.
-- Growth-service checks share the same tenant-scoped PostgreSQL advisory transaction lock as suspension start/reactivation, preventing a concurrent request from bypassing the suspension boundary.
+- Founder-approved suspension boundary: **all new commercial operations are blocked** while a merchant suspension is active. The rule applies to product creation and edits, new lead/customer creation and lead conversion, new order creation and draft-order confirmation, campaign creation/activation/draft generation, new follow-up creation, marketing-agent planning and sales-reply suggestions.
+- The shared guard acquires the same tenant-scoped PostgreSQL advisory transaction lock used by suspension start/reactivation, then checks for an active suspension inside the same transaction before any protected write or commercial-context read. Rejected operations return HTTP 423 `merchant_services_suspended`; no commercial record is inserted or activated.
+- Existing obligations and account administration remain available: reading dashboards/reports/statements; editing existing customer and follow-up records; pausing/completing campaigns; cancelling or fulfilling existing orders; support and dispute handling; commission assessment/ledger work for existing orders; bank-transfer payment submission and independent finance verification/rejection. These are not permission to create new orders or sales activity.
+- Product archiving to remove an existing listing remains available; restoring an archived product or changing an existing product's commercial details is blocked during suspension.
+- Suspension checks are tenant-scoped and serialized against concurrent start/reactivation. A request racing suspension start cannot slip a new commercial operation through after the suspension commits.
 
 ## Explicitly not implemented
 
@@ -27,8 +29,8 @@
 
 ## Required before a real pilot
 
-1. Founder must decide the suspension boundary: growth/marketing services only, or all new commercial operations (including product/customer/order creation), and explicitly confirm which existing obligations and support/finance functions remain available.
-2. Founder must confirm whether the 24-hour cutoff triggers automatic suspension or a manual owner command; the current implementation is manual-only.
+1. Implement and verify the Founder-approved full commercial suspension boundary across every create/activate path, while preserving existing obligations, support, dispute and finance workflows.
+2. The current implementation still exposes a manual owner-authorized suspension command only. Automatic cutoff enforcement requires a separate scheduler/worker design, operational monitoring and explicit implementation approval.
 3. Add line-level dispute/adjustment records and a documented dispute resolution process.
 4. Keep PostgreSQL integration coverage green for latest-unpaid cutoff selection, tenant RLS, payment separation, idempotency and audit atomicity.
 5. Add an operational scheduler only after automatic execution is approved and monitoring is accepted.
