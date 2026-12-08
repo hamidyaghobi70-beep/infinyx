@@ -185,10 +185,6 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
         response.status(422).json({ error: "campaign_not_attributable" });
         return;
       }
-      if (result === "merchant_suspended") {
-        response.status(409).json({ error: "merchant_suspended" });
-        return;
-      }
       response.status(201).json({ customerId: id });
     }).catch(error => handleError(response, error));
   });
