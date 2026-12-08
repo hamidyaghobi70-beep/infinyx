@@ -75,7 +75,7 @@ describe("budgeted optional model adapter", () => {
     const fetchImpl = vi.fn()
       .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveFirst = resolve; }))
       .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveSecond = resolve; })) as typeof fetch;
-    const port = createPort(fetchImpl);
+    const port = createPort(fetchImpl, { maxTotalTokensPerDay: 500 });
     const first = port.complete(request());
     const second = port.complete(request());
     vi.setSystemTime(new Date("2026-12-09T00:00:01.000Z"));
