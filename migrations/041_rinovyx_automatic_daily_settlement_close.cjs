@@ -30,6 +30,14 @@ exports.up = pgm => {
        WHERE assessment.state = 'payable'
          AND assessment.settlement_date <
              (clock_timestamp() AT TIME ZONE 'Asia/Tehran')::date
+         AND NOT EXISTS (
+           SELECT 1
+             FROM public.rinovyx_daily_settlement_statements statement
+            WHERE statement.tenant_id = assessment.tenant_id
+              AND statement.settlement_date = assessment.settlement_date
+              AND statement.currency_code = assessment.currency_code
+              AND statement.state <> 'open'
+         )
        ORDER BY assessment.tenant_id, assessment.settlement_date
     $function$;
 
@@ -49,6 +57,7 @@ exports.up = pgm => {
       applied_credit bigint;
       available_credit bigint;
       allocation_amount bigint;
+      inserted_allocation bigint;
       closed_count integer := 0;
     BEGIN
       IF p_tenant_id IS NULL OR char_length(p_tenant_id) NOT BETWEEN 1 AND 256
@@ -148,14 +157,18 @@ exports.up = pgm => {
           available_credit := credit_row.remaining_minor_units;
           allocation_amount := LEAST(available_credit, remaining_amount);
           IF allocation_amount <= 0 THEN CONTINUE; END IF;
+          inserted_allocation := NULL;
           INSERT INTO public.rinovyx_daily_settlement_adjustment_allocations
             (tenant_id, statement_id, adjustment_id, amount_minor_units)
           VALUES
             (p_tenant_id, statement_row.statement_id,
              credit_row.adjustment_id, allocation_amount)
-          ON CONFLICT (tenant_id, statement_id, adjustment_id) DO NOTHING;
-          applied_credit := applied_credit + allocation_amount;
-          remaining_amount := remaining_amount - allocation_amount;
+          ON CONFLICT (tenant_id, statement_id, adjustment_id) DO NOTHING
+          RETURNING amount_minor_units INTO inserted_allocation;
+          IF inserted_allocation IS NOT NULL THEN
+            applied_credit := applied_credit + inserted_allocation;
+            remaining_amount := remaining_amount - inserted_allocation;
+          END IF;
         END LOOP;
 
         UPDATE public.rinovyx_daily_settlement_statements
@@ -186,6 +199,58 @@ exports.up = pgm => {
       );
     END;
     $function$;
+
+
+    -- Never suspend a merchant while any older payable assessment still lacks
+    -- a closed statement. A failed close job must block, not bypass, closure.
+    CREATE OR REPLACE FUNCTION public.list_rinovyx_suspension_tenant_ids()
+    RETURNS TABLE(tenant_id text)
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+      SELECT DISTINCT statement.tenant_id
+        FROM public.rinovyx_daily_settlement_statements statement
+       WHERE statement.state IN ('closed', 'overdue')
+         AND statement.amount_due_minor_units - statement.disputed_amount_minor_units -
+             COALESCE((
+               SELECT SUM(payment.amount_minor_units)
+                 FROM public.rinovyx_settlement_payment_submissions payment
+                WHERE payment.tenant_id = statement.tenant_id
+                  AND payment.statement_id = statement.statement_id
+                  AND payment.state = 'verified'
+             ), 0) > 0
+         AND ((statement.settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')
+               <= clock_timestamp()
+         AND NOT EXISTS (
+           SELECT 1 FROM public.rinovyx_daily_settlement_statements open_statement
+            WHERE open_statement.tenant_id = statement.tenant_id
+              AND open_statement.state = 'open'
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM public.rinovyx_daily_settlement_statements disputed_statement
+            WHERE disputed_statement.tenant_id = statement.tenant_id
+              AND disputed_statement.state = 'disputed'
+         )
+         AND NOT EXISTS (
+           SELECT 1
+             FROM public.rinovyx_commission_assessments assessment
+            WHERE assessment.tenant_id = statement.tenant_id
+              AND assessment.state = 'payable'
+              AND assessment.settlement_date <
+                  (clock_timestamp() AT TIME ZONE 'Asia/Tehran')::date
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM public.rinovyx_daily_settlement_statements unclosed
+                 WHERE unclosed.tenant_id = assessment.tenant_id
+                   AND unclosed.settlement_date = assessment.settlement_date
+                   AND unclosed.currency_code = assessment.currency_code
+                   AND unclosed.state IN ('closed', 'overdue', 'settled')
+              )
+         )
+       ORDER BY statement.tenant_id
+    $function$;
+    ALTER FUNCTION public.list_rinovyx_suspension_tenant_ids()
+      OWNER TO infinyx_platform_finance_executor;
 
     ALTER FUNCTION public.list_rinovyx_due_settlement_jobs()
       OWNER TO infinyx_platform_finance_executor;
