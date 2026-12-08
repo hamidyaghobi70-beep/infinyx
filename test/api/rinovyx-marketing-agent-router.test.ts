@@ -16,12 +16,18 @@ const unavailablePool = {
 function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
   const statements: string[] = [];
   const client = {
-    query: async (sql: string) => {
+    query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
       if (sql.includes("FROM tenant_memberships")) {
+        const matchesTenant = values?.[0] === allowedTenantId;
         return {
-          rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role, generation: 1, version: "1" }],
-          rowCount: 1
+          rows: matchesTenant ? [{
+            membership_id: "00000000-0000-4000-8000-000000000020",
+            role,
+            generation: 1,
+            version: "1"
+          }] : [],
+          rowCount: matchesTenant ? 1 : 0
         };
       }
       if (sql.includes("FROM tenants t JOIN products p")) {
@@ -57,7 +63,10 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
         };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
-        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        return {
+          rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }],
+          rowCount: 1
+        };
       }
       return { rows: [], rowCount: 0 };
     },
@@ -66,7 +75,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
   return {
     pool: {
       connect: async () => client,
-      query: async () => ({ rows: [], rowCount: 0 })
+      query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
     },
     statements
   };
@@ -158,7 +167,6 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
   });
-
 
   it("does not disclose data when an authenticated user selects a tenant without active membership", async () => {
     const foreignTenantId = "00000000-0000-4000-8000-000000000099";
