@@ -8,9 +8,11 @@ const playwrightModule = process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright";
 const { chromium } = require(playwrightModule);
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-const server = createServer((_request, response) => {
+const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
+const server = createServer((request, response) => {
+  const content = new URL(request.url ?? "/", "http://localhost").pathname === "/platform/finance" ? financeHtml : html;
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  response.end(html);
+  response.end(content);
 });
 await new Promise((resolve, reject) => {
   server.once("error", reject);
@@ -52,10 +54,68 @@ async function newPage(workspaceResponse) {
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
-  const apiState = { products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [] };
+  const apiState = {
+    products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
+    salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
+    financeQueue: [
+      { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
+      { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
+    ],
+    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false
+  };
+  for (const item of apiState.financeQueue) apiState.financeDetails[item.paymentSubmissionId] = { ...item };
   await page.route("**/auth/session", async route => {
     await route.fulfill({ status: 200, contentType: "application/json",
       body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+  });
+  await page.route("**/api/platform/finance/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const suffix = path.replace("/api/platform/finance", "");
+    if (apiState.financeAccessDenied) {
+      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "platform_resource_not_found" }) });
+      return;
+    }
+    if (request.method() === "GET" && suffix === "/payment-submissions") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ submissions: apiState.financeQueue }) });
+      return;
+    }
+    const detailMatch = suffix.match(/^\/payment-submissions\/([0-9a-f-]+)$/u);
+    if (request.method() === "GET" && detailMatch) {
+      const detail = apiState.financeDetails[detailMatch[1]];
+      await route.fulfill({ status: detail ? 200 : 404, contentType: "application/json", body: JSON.stringify(detail ? { submission: detail } : { error: "payment_submission_not_found" }) });
+      return;
+    }
+    const mutationMatch = suffix.match(/^\/payment-submissions\/([0-9a-f-]+)\/(verify|reject)$/u);
+    if (request.method() === "POST" && mutationMatch) {
+      const csrf = request.headers()["x-infinyx-csrf"] ?? "";
+      const body = request.postDataJSON();
+      apiState.financeMutations.push({ path: suffix, body, csrf });
+      if (csrf !== "browser-test-csrf") {
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+        return;
+      }
+      if (apiState.financeMfaRequired) {
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" }) });
+        return;
+      }
+      const detail = apiState.financeDetails[mutationMatch[1]];
+      if (!detail || detail.state !== "submitted") {
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "payment_submission_not_verifiable" }) });
+        return;
+      }
+      if (mutationMatch[2] === "verify") {
+        detail.state = "verified";
+        apiState.financeQueue = apiState.financeQueue.filter(item => item.paymentSubmissionId !== mutationMatch[1]);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false, statementId: detail.statementId }) });
+      } else {
+        detail.state = "rejected"; detail.rejectionReason = body.reason;
+        apiState.financeQueue = apiState.financeQueue.filter(item => item.paymentSubmissionId !== mutationMatch[1]);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ rejected: true, idempotent: false }) });
+      }
+      return;
+    }
+    await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
   });
   await page.route("**/api/tenant", async route => {
     const request = route.request();
@@ -377,7 +437,7 @@ try {
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
     await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
-    await page.locator("#customer-list").getByText("مشتری یا سرنخی ثبت نشده است").waitFor();
+    await page.locator("#customer-list").getByText("فرصت خرید و فروش یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
@@ -494,6 +554,64 @@ try {
     await test.context.close();
   }
 
+  // Finance staff use a dedicated page; it is never linked or embedded in the seller workspace.
+  {
+    const seller = await newPage({ status: 200, body: { workspaces: [{ tenantId: "tenant-seller", name: "فروشگاه فروشنده", role: "owner" }] } });
+    await seller.page.goto(origin);
+    await seller.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.equal(await seller.page.locator('a[href="/platform/finance"]').count(), 0);
+    assert.equal(await seller.page.locator("#platform-finance").count(), 0);
+    await seller.context.close();
+
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    const { page, apiState } = test;
+    await page.goto(origin + "/platform/finance");
+    await page.getByText("صف درخواست‌های در انتظار بررسی").waitFor();
+    await page.getByText("رسید آزمایشی اول").waitFor();
+    await page.locator("#queue").getByRole("button").first().click();
+    await page.getByText("شناسه پیگیری بانکی").waitFor();
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
+    await page.getByText("1 درخواست در صف بررسی است.").waitFor();
+    await page.locator("#queue").getByRole("button").first().click();
+    await page.getByRole("button", { name: "رد درخواست" }).click();
+    await page.locator("#rejection-reason").fill("رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "ثبت رد درخواست" }).click();
+    await page.getByText("0 درخواست در صف بررسی است.").waitFor();
+    assert.deepEqual(apiState.financeMutations.map(item => item.path.split("/").at(-1)), ["verify", "reject"]);
+    assert.equal(apiState.financeMutations[0].csrf, "browser-test-csrf");
+    assert.equal(apiState.financeMutations[1].csrf, "browser-test-csrf");
+    assert.deepEqual(apiState.financeMutations[0].body, {});
+    assert.equal(apiState.financeMutations[1].body.reason, "رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await test.context.close();
+  }
+
+  // The finance API's step-up response sends the operator through fresh MFA before a mutation can proceed.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    test.apiState.financeMfaRequired = true;
+    await test.page.goto(origin + "/platform/finance");
+    await test.page.getByText("رسید آزمایشی اول").waitFor();
+    await test.page.locator("#queue").getByRole("button").first().click();
+    await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).waitFor();
+    test.page.once("dialog", dialog => dialog.accept());
+    await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
+    await test.page.waitForURL("**/auth/login?step_up=platform-finance");
+    assert.equal(test.apiState.financeMutations.length, 1);
+    await test.context.close();
+  }
+
+  // Platform staff without finance-read permission fail closed and receive no queue data.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    test.apiState.financeAccessDenied = true;
+    await test.page.goto(origin + "/platform/finance");
+    await test.page.getByText("دسترسی به پنل مالی برای این حساب مجاز نیست.").waitFor();
+    assert.equal(await test.page.locator("#queue .item").count(), 0);
+    await test.context.close();
+  }
+
   // Expired/missing session produces a signed-out state without dashboard data.
   {
     const test = await newPage({ status: 401, body: { error: "unauthorized" } });
@@ -513,7 +631,7 @@ try {
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: workspace selection, authenticated Store onboarding, dashboard, retry, stale-data clearing, signed-out, empty and invalid states, RTL and mobile layout.");
+  console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
