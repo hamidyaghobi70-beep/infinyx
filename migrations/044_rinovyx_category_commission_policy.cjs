@@ -18,6 +18,7 @@ exports.up = pgm => {
 
     ALTER TABLE order_items
       ALTER COLUMN category_slug_snapshot SET NOT NULL,
+      ALTER COLUMN category_slug_snapshot SET DEFAULT 'other',
       ADD CONSTRAINT order_items_category_snapshot_fk
         FOREIGN KEY (category_slug_snapshot)
         REFERENCES rinovyx_product_categories(slug);
@@ -72,6 +73,7 @@ exports.up = pgm => {
     CREATE POLICY rinovyx_commission_category_rates_read
       ON rinovyx_commission_category_rates
       FOR SELECT USING (true);
+    GRANT SELECT ON rinovyx_commission_category_rates TO infinyx_app;
 
     CREATE FUNCTION reject_rinovyx_commission_category_rate_mutation()
     RETURNS trigger LANGUAGE plpgsql AS $function$
