@@ -41,6 +41,7 @@ export type EntitlementDenialReason =
   | "subscription_inactive"
   | "entitlement_set_missing"
   | "invalid_snapshot"
+  | "tenant_mismatch"
   | "not_yet_effective"
   | "expired"
   | "unknown_feature"
@@ -64,6 +65,7 @@ function isValidIdentifier(value: string): boolean {
  */
 export function evaluateFeatureEntitlement(
   snapshot: RinovyxEntitlementSnapshot | null,
+  authenticatedStoreId: string,
   feature: string,
   at: Date = new Date()
 ): FeatureEntitlementDecision {
@@ -73,6 +75,14 @@ export function evaluateFeatureEntitlement(
 
   if (!snapshot) {
     return { allowed: false, reason: "no_subscription" };
+  }
+
+  if (!isValidIdentifier(authenticatedStoreId)) {
+    return { allowed: false, reason: "invalid_snapshot" };
+  }
+
+  if (snapshot.storeId !== authenticatedStoreId) {
+    return { allowed: false, reason: "tenant_mismatch" };
   }
 
   if (
@@ -141,10 +151,11 @@ export class FeatureNotEntitledError extends Error {
 
 export function assertFeatureEntitled(
   snapshot: RinovyxEntitlementSnapshot | null,
+  authenticatedStoreId: string,
   feature: string,
   at: Date = new Date()
 ): void {
-  const decision = evaluateFeatureEntitlement(snapshot, feature, at);
+  const decision = evaluateFeatureEntitlement(snapshot, authenticatedStoreId, feature, at);
 
   if (!decision.allowed) {
     throw new FeatureNotEntitledError(feature, decision.reason);
