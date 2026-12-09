@@ -56,7 +56,7 @@ describe("RINOVYX commission API boundary", () => {
     const response = await request(app)
       .post("/commission/orders/00000000-0000-4000-8000-000000000010/assess")
       .query({ tenantId: "tenant-a" })
-      .send({});
+      .send({ salePaymentConfirmed: true });
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "payment_receipt_event_required" });
   });
@@ -66,7 +66,7 @@ describe("RINOVYX commission API boundary", () => {
     const response = await request(app)
       .post("/commission/orders/not-a-uuid/assess")
       .query({ tenantId: "tenant-a" })
-      .send({ salePaymentConfirmed: true });
+      .send({});
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "invalid_order_id" });
   });
