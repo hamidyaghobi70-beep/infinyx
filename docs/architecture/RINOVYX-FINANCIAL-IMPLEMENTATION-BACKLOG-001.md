@@ -30,15 +30,15 @@ These decisions block final implementation contracts. Record each decision and i
 | DEC-FIN-05 | **FOUNDER APPROVED (2026-12-10) — POLICY SCOPE:** 7-day trial; renewal with explicit store consent; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preserve store data and restrict paid features only; no automatic trial-to-paid conversion; UNKNOWN_OUTCOME held until resolved; retain access through paid-through date after cancellation. | Exact retry cadence, trial eligibility/card requirement, proration and detailed refund rules remain unresolved. Policy/design only; legal review before publication. | Billing lifecycle and customer terms |
 | DEC-FIN-06 | Confirm plan price anchors and discount schedule for eventual publication | Design baseline only: Basic 299k, Professional 699k, Pro 1.49m, Business from 3.9m toman; quarterly 5%, semiannual 10%, annual 15% | Catalog publication and invoice snapshots |
 | DEC-FIN-07 | **FOUNDER APPROVED (2026-12-10) — POLICY ONLY:** finite monthly plan-specific AI Credits; model-aware versioned conversion; atomic pre-handoff reservation; exactly-once usage settlement; hold UNKNOWN_OUTCOME; no carryover, automatic overage or automatic top-up in V0.1. Numeric quotas, request/concurrency limits and additional-credit pricing remain pending benchmarks. | Approved policy/design; numeric values and provider-cost evidence absent; no provider or paid benchmark authorization | AI quota policy and future metering contracts |
-| DEC-FIN-08 | AI unknown-outcome and customer-visible retry/refund policy | Provider billing outcome may remain ambiguous | Usage settlement and support runbooks |
+| DEC-FIN-08 | **FOUNDER APPROVED (2026-12-10) — POLICY ONLY:** logical request identity, pre-handoff reservation, UNKNOWN_OUTCOME hold, no blind retry, at-most-once settlement and evidence-based retry/reconciliation. | Provider-specific idempotency and reconciliation evidence remain unverified; operational thresholds remain open. | Usage settlement and support runbooks |
 | DEC-FIN-09 | **FOUNDER APPROVED (2026-12-10) — POLICY ONLY:** 24-hour commission due clock from immutable DB-owned seller customer-payment receipt timestamp; overdue notice and manual finance review only in V0.1; no automatic suspension; dispute pauses enforcement for disputed amount; partial payment settles only verified amount; UNKNOWN_OUTCOME remains unresolved pending reliable evidence; future restriction requires separate Founder decision and operational authorization with notice, appeal, human review and reinstatement. Store data/records are never deleted for debt. | Approved policy/design; outbox path is dormant and no active worker was established in reviewed source/scripts inventory. | Future enforcement design, notice/review/appeal and reinstatement runbooks; operational readiness gates |
-| DEC-FIN-10 | Legal entity, tax/invoice requirements, currency presentation and merchant agreement language | Requires jurisdiction-specific legal/accounting review | Customer billing and publication |
+| DEC-FIN-10 | **FOUNDER APPROVED (2026-12-10) — POLICY ONLY:** supplier-of-record boundaries, separate invoice domains, no store-proceeds custody/split settlement, mandatory legal gate, immutable evidence and counsel-defined retention. | Written Iran-specific legal/accounting sign-off remains outstanding; policy approval is not legal certification. | Customer billing and publication |
 
 **Decision rule:** No engineering default may silently resolve a commercial decision. Where no decision exists, fail closed or keep the feature unavailable.
 
 ## 2.1 Founder decision record — 2026-12-10
 
-DEC-FIN-01 through DEC-FIN-05 and DEC-FIN-07 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03 and DEC-FIN-04 were approved by Founder on 2026-12-10. Numeric commission rates remain unapproved; implementation remains gated by separate authorization.
+DEC-FIN-01 through DEC-FIN-10 are approved within their recorded policy/design scopes, and DEC-SEC-01 is approved as policy/architecture only. These approvals do not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. Numeric commission rates remain unapproved; AI quotas and provider-specific thresholds await measured benchmarks; written Iran-specific legal/accounting sign-off remains mandatory.
 
 ## 3. Work packages and dependency order
 
@@ -179,7 +179,7 @@ Waves may overlap only where dependencies are satisfied and domain ownership rem
 
 ## 6. Immediate next work
 
-The next safe task is to turn DEC-FIN-01 through DEC-FIN-10 into a Founder decision record, starting with commission eligibility and commission basis because they directly affect merchant promises and ledger calculations. Until those decisions are recorded, the dependent implementation tasks remain blocked.
+The Founder policy decisions DEC-FIN-01 through DEC-FIN-10 and DEC-SEC-01 are now recorded. The next safe task is technical contract closure and evidence-backed implementation planning; unresolved numeric/commercial inputs and external legal review remain explicit blockers. No implementation permission is implied.
 
 **Disposition: PLANNING BASELINE ONLY — NO IMPLEMENTATION AUTHORIZATION.**
 
@@ -216,7 +216,7 @@ No provider connection, paid test, code change, migration, worker/scheduler acti
 
 ## 2.6 Security policy proposal — DEC-SEC-01 (2026-12-10)
 
-**Status: PENDING FOUNDER APPROVAL.** A separate technical policy proposal has been registered: `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`.
+**Status: FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY.** The separate policy is registered at `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`; security assurance and all production acceptance gates remain open.
 
 Scope includes server-derived tenant context, deny-by-default authorization, repository and database isolation, RLS/grant verification, least-privilege boundaries between Subscription/AI Usage/Commission, privileged platform-finance controls, webhook authenticity and replay protection, secret management, data minimization, audit logging, incident response and mandatory production security acceptance gates.
 
@@ -248,7 +248,7 @@ Founder approved DEC-FIN-09 on 2026-12-10 as policy/design only. No worker activ
 
 ## DEC-FIN-10 — legal, tax, invoice and merchant-contract readiness (P0 decision gate)
 
-**Status: PENDING FOUNDER DECISION; LEGAL/ACCOUNTING REVIEW REQUIRED.** Proposal document: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`.
+**Status: FOUNDER APPROVED — POLICY ONLY; WRITTEN LEGAL/ACCOUNTING REVIEW REQUIRED.** Policy document: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`. Legal/tax applicability remains NOT VERIFIED.
 
 Required before commercial publication/financial activation: confirm legal operating entity and taxpayer status; review Persian platform terms, subscription terms, store commission agreement and privacy/data-processing terms; determine the legal supplier and invoice issuer for platform subscriptions, platform commission and store-to-customer sales separately; verify current Iranian electronic-invoicing/VAT obligations and approved integration route; confirm consumer/e-commerce disclosures and payment-acquiring terms; define counsel-approved record-retention schedule. Keep statutory tax invoice evidence distinct from payment evidence. No statutory invoice issuance on behalf of stores, tax-system integration, custody/escrow/split settlement, billing activation or publication without separate legal review and authorization.
 
