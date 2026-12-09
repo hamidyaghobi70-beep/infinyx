@@ -48,3 +48,12 @@ Therefore:
 - Foreign-exchange and canonical currency conversion must be auditable; floating-point arithmetic is not acceptable for money.
 
 Acceptance requires versioned provider/model price snapshots, raw usage evidence, exact monetary arithmetic, tenant/request attribution, variance thresholds and exception workflow, plus benchmark scenarios using actual provider pricing. No provider was selected or connected and no paid benchmark was run.
+
+
+## AI provider-cost contract reconciliation (R0.2.0)
+
+The detailed target contract is `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md` (R0.1.0). It requires raw provider usage/cost evidence, immutable model-price versions, tenant/request attribution, canonical currency normalization, estimate-vs-actual variance records and evidence-based reconciliation.
+
+No provider/model is selected and no measured cost dataset is established. The 8% direct AI cost, 25% total variable cost and 75% contribution margin remain planning targets, not validated unit economics. Numeric quotas and credit conversion remain blocked on authorized benchmarks.
+
+**Disposition:** DRAFT — DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No provider connection, paid benchmark, cost ingestion, code, schema, worker or financial activation is authorized.
