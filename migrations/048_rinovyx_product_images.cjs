@@ -15,6 +15,8 @@ exports.up = pgm => {
       detected_mime varchar(32) NOT NULL
         CHECK (detected_mime IN ('image/jpeg','image/png','image/webp')),
       byte_size bigint NOT NULL CHECK (byte_size BETWEEN 1 AND 10485760),
+      scan_status varchar(16) NOT NULL DEFAULT 'quarantined'
+        CHECK (scan_status IN ('quarantined','clean','rejected')),
       uploaded_by_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
       created_at timestamptz NOT NULL DEFAULT now(),
       archived_at timestamptz,
@@ -49,6 +51,10 @@ exports.up = pgm => {
       END IF;
       IF OLD.archived_at IS NOT NULL AND NEW.archived_at IS DISTINCT FROM OLD.archived_at THEN
         RAISE EXCEPTION 'Product image archive history is immutable';
+      END IF;
+      IF NOT ((OLD.scan_status = 'quarantined' AND NEW.scan_status IN ('clean','rejected'))
+              OR OLD.scan_status = NEW.scan_status) THEN
+        RAISE EXCEPTION 'Invalid product image scan state transition';
       END IF;
       RETURN NEW;
     END;
