@@ -1896,3 +1896,90 @@ Continue architecture-only work in this order:
 5. Present only the consolidated Founder decisions that block implementation; do not ask for approval on routine documentation steps.
 
 Implementation and operational activation remain blocked until separately and explicitly authorized by the Founder.
+
+## 42. Canonical Billing Glossary and Domain State-Transition Matrix
+
+### 42.1 Purpose and authority
+
+This section consolidates terminology and candidate state boundaries used across sections 31–41. It is a normalization artifact, not a replacement for approved domain policies or provider-specific contracts. Where a state name or transition differs from an existing source contract, the existing source must be inspected and a versioned decision recorded before implementation. No state label in this section is approved for runtime use merely by appearing here.
+
+### 42.2 Canonical domain glossary
+
+| Term | Canonical meaning | Must not be confused with |
+|---|---|---|
+| Plan | A product packaging definition and entitlement catalogue entry. | A price, subscription, invoice or payment. |
+| Price version | Immutable commercial terms effective for a defined publication/effective period, including currency and billing interval. | The mutable current catalog display value. |
+| Subscription | Tenant's versioned agreement to a plan and billing cadence. | Tenant account, invoice or payment method. |
+| Subscription period | The immutable start/end interval to which a subscription charge and entitlement evaluation relate. | A fixed number of days unless the approved interval policy explicitly defines that. |
+| Quote | A time-bounded calculation of proposed commercial terms. | Issued invoice, payment authorization or entitlement grant. |
+| Invoice | A durable financial demand/obligation with immutable issued terms and lifecycle. | Payment attempt, provider event or journal. |
+| Payment attempt | One logical attempt to collect an invoice amount through a payment method/provider. | The invoice itself or proof of settlement. |
+| Provider event | A provider-originated message with authenticated source identity and payload fingerprint after trust checks. | A financial journal entry or proof of bank payout. |
+| Payment allocation | The controlled application of a confirmed payment amount to an invoice or receivable. | Provider authorization or settlement payout. |
+| Settlement | Reconciled transfer/payout evidence from a provider or financial institution under a defined source policy. | A webhook or invoice-paid flag alone. |
+| Subscription journal | Immutable, balanced accounting entries for subscription receivables, collections, refunds, credits and reversals. | Commission ledger, invoice status or audit log. |
+| Commission ledger | Separate immutable record of commission assessments, adjustments and verified settlements. | Subscription receivable/payable or seller's customer receipts. |
+| Entitlement | A capability/limit resolved from subscription, plan version, usage and policy. | Payment status or a restriction hold. |
+| Restriction hold | An independent reasoned restriction such as commission, security, legal or manual review. | Subscription cancellation or an invoice state. |
+| Grace period | A policy-bounded collection interval with explicitly defined access behavior. | Payment success or invoice settlement. |
+| Refund | A separate request and provider-side return of previously captured funds. | Credit note, void, chargeback or cancellation. |
+| Credit note/account credit | An accounting credit under approved policy. | Cash returned to the original payment instrument. |
+| Void | Cancellation of an eligible unfinalized invoice/authorization under accounting/provider rules. | Rewriting an issued invoice or refunding captured funds. |
+| Chargeback/reversal | A provider/bank-originated reversal or dispute flow. | Ordinary customer-requested refund. |
+| Reconciliation exception | A classified mismatch between internal records and external evidence. | An automatic permission to mutate financial records. |
+| UNKNOWN_OUTCOME | A durable state where an external/database operation may have taken effect but authoritative confirmation is unavailable. | Failed, declined, rolled back or safe-to-retry. |
+
+### 42.3 Candidate state domains and transitions
+
+The following matrix separates aggregates. Exact enum values, terminal states, transition guards and event names require implementation-level contract review.
+
+| Aggregate | Candidate progression | Guard / invariant |
+|---|---|---|
+| Subscription | pending → active → cancellation_scheduled → cancelled / expired | Activation requires the approved activation gate; cancellation timing is policy-driven; historical periods remain immutable. |
+| Plan change | requested → quoted → accepted/scheduled → effective / rejected / expired | Quote fingerprint and expiry validated; effective change is version-fenced and cannot rewrite issued invoices. |
+| Invoice | draft → issued → due → paid / partially_paid / voided / disputed | Issued terms immutable; payment allocation is bounded by outstanding amount; dispute is not equivalent to paid. |
+| Payment attempt | created → submitted → pending → succeeded / failed / cancelled / unknown_outcome | Provider handoff identity persists before network call; unknown outcome blocks blind duplicate attempts. |
+| Collection | not_due → due → retry_scheduled / grace → recovered / exhausted / manual_review | Retry/grace policy versioned; duplicate events do not extend deadlines; definitive failure differs from timeout. |
+| Refund | requested → reserved → submitted → pending → succeeded / failed / unknown_outcome / review_required | Cumulative refundable balance locked/reserved; provider result authenticated and reconciled; no duplicate handoff. |
+| Credit | proposed → approved → posted / rejected | Credit is not cash; posting requires separate authority and balanced journal. |
+| Reconciliation exception | detected → investigating → waiting_external / escalated → resolved / accepted_variance | Observation alone never posts money; resolution command is idempotent, authorized and evidence-linked. |
+| Entitlement projection | pending → current / stale → recomputed | Derived from authoritative subscription, payment, usage and hold facts; version-fenced; never the sole financial source of truth. |
+| Restriction hold | proposed → active → released / expired | Hold type, scope, actor, reason and policy are explicit; resolving one hold does not clear another. |
+
+### 42.4 Cross-aggregate transition rules
+
+1. A quote may create an invoice only through an authorized acceptance/issuance command; quote expiry or price-version change invalidates the old quote according to policy.
+2. Invoice issuance creates a financial obligation; it does not prove payment, provider capture or entitlement activation.
+3. Payment-attempt success must be authenticated and correlated before payment allocation. Invoice paid status and journal posting must be atomic or recoverable through an explicitly designed outbox/saga.
+4. Provider authorization, capture, settlement/payout and invoice allocation remain separate facts. Provider-specific contracts determine which evidence can authorize each transition.
+5. Subscription activation/renewal and entitlement updates must use the approved financial/access gate. A payment event must not directly clear commission, security, legal or manual holds.
+6. Cancellation changes subscription lifecycle according to its effective-time policy; it does not erase invoices, payments, journal entries, commission obligations or disputes.
+7. Refund success creates a compensating financial effect linked to the original payment; it does not rewrite the original payment or automatically reinstate a cancelled subscription.
+8. Chargeback/reversal events enter their dedicated dispute/reconciliation path; they must not be silently mapped to ordinary refund or cancellation.
+9. Reconciliation may identify a correction but cannot itself mutate an invoice, payment or journal. A separate approved resolution command is required.
+10. Every command and event consumer must define duplicate replay, changed-payload conflict, out-of-order delivery, stale version, timeout/unknown outcome and tenant isolation behavior.
+
+### 42.5 Invariants shared across all aggregates
+
+- Every tenant-owned object is scoped from authenticated principal/membership or a trusted machine identity, never solely from client-supplied tenant ID.
+- Financial amounts use integer minor units or an explicitly approved exact-decimal model; currency exponent and rounding are explicit.
+- Issued invoices and posted journal entries are immutable; corrections use linked compensating records.
+- Idempotency identity is scoped to a documented command/provider namespace and bound to a canonical payload fingerprint.
+- An unknown outcome is not a failure and is not permission to retry with a new identity.
+- Provider I/O, email and other external side effects do not execute inside a transaction callback that may be replayed.
+- Database state transition, audit and outbox intent are atomic where they share a database boundary; external delivery is separately idempotent and recoverable.
+- Entitlement is a derived capability decision; financial facts and independent restriction holds remain authoritative.
+- Commission accounting and subscription billing accounting remain separate unless a separately approved explicit cross-domain journal/command is designed.
+- No state transition is activated merely because its architecture is documented.
+
+### 42.6 Unresolved semantics
+
+The following cannot be finalized by this glossary: exact state enum spellings; whether partial payment is supported; invoice due-date semantics; authorization-versus-capture model; payment allocation order; grace and retry timing; subscription cardinality; immediate versus period-end cancellation; refund/credit/void eligibility; chargeback accounting; settlement source precedence; terminal/manual-review states; entitlement behavior during dispute; and data retention. These require Founder and relevant finance/legal/provider decisions.
+
+### 42.7 Verification obligations
+
+Before implementation, convert each row into transition tests that prove allowed and rejected edges, authorization, audit/outbox atomicity, idempotent replay, changed-fingerprint conflict, out-of-order event handling, concurrency/version fencing, lost-COMMIT recovery, journal balance, tenant isolation and projection rebuild. Include model/property-based tests for prohibited transitions and invariant preservation across random event orderings. These are test requirements, not evidence that tests have been run.
+
+### 42.8 Status and authorization boundary
+
+This canonical glossary and matrix are DRAFT — NOT APPROVED — DESIGN ONLY. They do not authorize enum/API/schema changes, migrations, roles/grants/RLS changes, provider integration, payment/refund operations, worker activation, customer communication, production enforcement, release or deployment.
