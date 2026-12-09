@@ -173,3 +173,16 @@ Founder explicitly approved the V0.1 AI quota policy as policy/architecture only
 - Founder explicitly withheld numeric quota values, request/concurrency limits and any additional-credit price pending benchmarks.
 
 **Authorization boundary:** This is policy/design approval only. It does not authorize provider connection, paid benchmarking, code changes, database migrations, quota enforcement/activation, customer billing, publication, merge, release or deployment.
+
+
+## 2.5 Recorded Founder decision — DEC-FIN-08 (2026-12-10)
+
+Founder approved the V0.1 policy for AI request failures, duplicate requests, ambiguous usage and recovery:
+
+- Every logical request has an independent, traceable identity; reserve credits before provider handoff.
+- Preserve UNKNOWN_OUTCOME while the result is ambiguous. Keep the reservation until reliable evidence resolves it; do not automatically release it or re-execute the request.
+- Settle usage at most once.
+- Retry only when non-execution of the previous attempt is proven or the provider supplies a valid idempotency guarantee.
+- Keep all attempts, errors, corrections and financial events auditable and linked to the original logical request.
+
+**Authorization boundary:** Policy/architecture approval only. No provider connection, paid tests, code changes, database migrations, worker/scheduler activation, quota enforcement, customer billing, financial activation, publication, merge, release or deployment is authorized. Provider-specific thresholds and operational parameters remain subject to evidence and separate review.
