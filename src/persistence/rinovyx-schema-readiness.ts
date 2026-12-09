@@ -17,6 +17,7 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "customer_follow_ups",
   "orders",
   "rinovyx_order_payment_receipts",
+  "rinovyx_commission_suspension_outbox",
   "order_items",
   "marketing_campaigns",
   "rinovyx_store_commission_rate_rules",
