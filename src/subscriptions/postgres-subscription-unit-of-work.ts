@@ -8,13 +8,13 @@
 
 import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
+  getTenantTransactionContext,
   withTenantTransaction,
   type TenantSqlPool,
   type TenantTransaction
 } from "../persistence/tenant-transaction.js";
 import {
   SubscriptionRepositoryBoundaryError,
-  type SubscriptionAuditEvent,
   type SubscriptionCreateInput,
   type SubscriptionRecord,
   type SubscriptionStatus
@@ -125,10 +125,14 @@ async function appendAudit(
 }
 
 function createTransactionAdapter(
-  transaction: TenantTransaction
+  transaction: TenantTransaction,
+  tenantId: string
 ): SubscriptionTransaction {
   return Object.freeze({
     async getById(key: SubscriptionAggregateKey): Promise<SubscriptionRecord | null> {
+      if (key.tenantId !== tenantId) {
+        throw new SubscriptionRepositoryBoundaryError("Subscription query tenant mismatch");
+      }
       const rows = await transaction.query<SubscriptionRow>(
         `SELECT subscription_id, store_id, plan_version_id, price_version_id,
                 status, current_period_start, current_period_end,
@@ -148,13 +152,16 @@ function createTransactionAdapter(
         throw new SubscriptionRepositoryBoundaryError("Only a new pending subscription can be created");
       }
       assertAuditMatches(
-        input.auditEvent.tenantId,
+        tenantId,
         record.subscriptionId,
         input.auditEvent,
         0,
         0
       );
-      if (input.auditEvent.action !== "create_pending") {
+      if (input.auditEvent.action !== "create_pending" ||
+          input.actor.actorId !== input.auditEvent.actor.actorId ||
+          input.actor.actorType !== input.auditEvent.actor.actorType ||
+          input.correlationId !== input.auditEvent.correlationId) {
         throw new SubscriptionRepositoryBoundaryError("Invalid subscription creation audit action");
       }
       const rows = await transaction.query<SubscriptionRow>(
@@ -167,7 +174,7 @@ function createTransactionAdapter(
                    status, current_period_start, current_period_end,
                    cancel_at_period_end, version, updated_at`,
         [
-          input.auditEvent.tenantId,
+          tenantId,
           record.subscriptionId,
           record.storeId,
           record.planVersionId,
@@ -184,8 +191,11 @@ function createTransactionAdapter(
     },
 
     async compareAndSwapWithAudit(input): Promise<SubscriptionWriteResult> {
+      if (input.key.tenantId !== tenantId) {
+        throw new SubscriptionRepositoryBoundaryError("Subscription write tenant mismatch");
+      }
       assertAuditMatches(
-        input.key.tenantId,
+        tenantId,
         input.key.subscriptionId,
         input.auditEvent,
         input.expectedVersion,
@@ -261,7 +271,13 @@ export function createPostgresSubscriptionUnitOfWork(input: {
         input.pool,
         input.principal,
         input.tenantId,
-        transaction => work(createTransactionAdapter(transaction))
+        transaction => {
+          const context = getTenantTransactionContext(transaction, input.principal);
+          if (context.tenantId !== input.tenantId) {
+            throw new SubscriptionRepositoryBoundaryError("Authenticated tenant context mismatch");
+          }
+          return work(createTransactionAdapter(transaction, context.tenantId));
+        }
       );
     }
   });
