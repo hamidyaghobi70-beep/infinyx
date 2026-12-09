@@ -7,6 +7,7 @@ import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "../../src/persistence/rinovyx-schema-readiness.js";
 import { createTenantSqlPool } from "../../src/persistence/postgres-pool-adapter.js";
 import {
+  MerchantSuspendedError,
   TenantAuthorizationError,
   withTenantTransaction
 } from "../../src/persistence/tenant-transaction.js";
@@ -2879,4 +2880,97 @@ const fixtureClient = await adminPool.connect();
     expect(new Date(persisted.rows[0]!.minimum_until).getTime())
       .toBe(expectedCutoff.getTime() + 24 * 60 * 60 * 1000);
   });
+
+  it("blocks every configured commercial-write permission for a suspended tenant under real PostgreSQL RLS", async () => {
+    const suspensionTenant = `tenant-suspension-matrix-${randomUUID()}`;
+    const statementId = randomUUID();
+    const suspensionId = randomUUID();
+    const now = new Date();
+    const minimumUntil = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    await adminPool.query(
+      `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Suspension Permission Matrix', 'USD', 2)`,
+      [suspensionTenant]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [suspensionTenant, adminUserId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, '2099-01-01', 'USD', 2, 100, 100, 'closed', now())`,
+      [statementId, suspensionTenant]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_merchant_service_suspensions
+         (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz, $5::timestamptz)`,
+      [suspensionId, suspensionTenant, statementId, now.toISOString(), minimumUntil.toISOString()]
+    );
+
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-suspension-permission-matrix",
+      userId: adminUserId
+    });
+    const tenantPool = createTenantSqlPool(appPool);
+    const auditSink = new PostgresSecurityAuditSink(appPool);
+    const blockedPermissions = [
+      "customer.create",
+      "customer.update",
+      "customer.delete",
+      "customer.followup.manage",
+      "product.create",
+      "product.update",
+      "product.delete",
+      "order.create",
+      "order.update",
+      "order.cancel",
+      "marketing.manage",
+      "sales.reply.suggest"
+    ] as const;
+
+    for (const permission of blockedPermissions) {
+      const execute = vi.fn(async () => "must-not-run");
+      await expect(runAuthorizedTenantOperation({
+        pool: tenantPool,
+        principal,
+        tenantId: suspensionTenant,
+        resourceTenantId: suspensionTenant,
+        permission,
+        audit: { sink: auditSink, correlationId: randomUUID() },
+        execute
+      })).rejects.toBeInstanceOf(MerchantSuspendedError);
+      expect(execute).not.toHaveBeenCalled();
+    }
+
+    const debtResolution = await runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId: suspensionTenant,
+      resourceTenantId: suspensionTenant,
+      permission: "commission.manage",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async () => "debt-resolution-available"
+    });
+    expect(debtResolution).toBe("debt-resolution-available");
+
+    const denialCount = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM security_audit_events
+        WHERE tenant_id = $1
+          AND resource_type = 'rinovyx.merchant_suspension'
+          AND resource_id = $2
+          AND reason_code = 'merchant_suspended'`,
+      [suspensionTenant, suspensionId]
+    );
+    expect(Number(denialCount.rows[0]?.count)).toBe(blockedPermissions.length);
+  });
+
 });
