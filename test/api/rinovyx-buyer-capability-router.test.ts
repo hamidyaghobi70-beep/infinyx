@@ -102,7 +102,7 @@ describe("RINOVYX buyer capability boundary", () => {
       openClean: vi.fn(),
       delete: vi.fn().mockResolvedValue(undefined)
     };
-    const scanner = { scan: vi.fn().mockResolvedValue({ status: "clean", engine: "clamav" }) };
+    const scanner = { scan: vi.fn().mockResolvedValue({ status: "clean" as const, engine: "clamav" as const }) };
     const query = vi.fn().mockResolvedValue({
       rows: [{ receipt: { kind: "recorded", receiptId: "00000000-0000-4000-8000-000000000011", paymentStatus: "receipt_submitted" } }]
     });
@@ -138,7 +138,7 @@ describe("RINOVYX buyer capability boundary", () => {
       delete: vi.fn().mockResolvedValue(undefined)
     };
     const scanner = { scan: vi.fn().mockResolvedValue({
-      status: "infected", engine: "clamav", signature: "test-signature"
+      status: "infected" as const, engine: "clamav" as const, signature: "test-signature"
     }) };
     const query = vi.fn();
     const app = express();
