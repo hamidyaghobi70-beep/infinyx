@@ -81,3 +81,38 @@ Required evidence before AI usage can pass acceptance:
 - exact-commit integration tests covering duplicate events, concurrent requests, failures, retries and cross-tenant access.
 
 Until these exist and pass, AI quotas, credit debits, overage billing and the 8%/25%/75% economic targets must remain unverified. No provider connection, paid test, schema or runtime activation is authorized by this audit.
+
+
+## Integrated contract traceability and exact-HEAD gate (R0.2.0)
+
+The following design contracts are now registered and must be treated as the normative technical test inputs, subordinate to Founder-approved policy:
+- `RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md`: canonical currency, order decomposition, discount allocation, full-payment receipt, net-merchandise commission basis, refunds and order-level acceptance.
+- `RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md`: offer snapshots, trial, renewal/grace, cancellation, expiry, invoice/payment trust, refunds and entitlement separation.
+- `RINOVYX-AI-USAGE-COST-CONTRACT-001.md`: model-aware credit, atomic reservation, exactly-once settlement, UNKNOWN_OUTCOME, provider-cost evidence and reconciliation.
+- `RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md`: separate ledgers, immutable event envelope, reconstruction, corrections, tenant isolation and cross-domain reporting.
+
+### Integrated critical invariants
+1. One canonical money representation across domains: ISO IRR integer minor units, pinned exponent, toman display snapshot and versioned exact conversion; no IRT or floating-point money.
+2. Subscription, AI customer usage, AI provider cost and Commission retain independent posting ownership and idempotency namespaces.
+3. No entitlement activation from unpaid/ambiguous subscription payment.
+4. No AI provider handoff without durable atomic reservation; no ambiguous outcome release or blind retry.
+5. No commission assessment without fulfilled + campaign-attributed order, full seller receipt, accepted effective versioned agreement and net-merchandise component evidence.
+6. Tax, shipping and other non-merchandise charges are excluded from commission basis.
+7. Refunds, reversals and corrections are append-only and source-linked.
+8. Tenant authorization, actual RLS/grants and pooled-connection isolation must pass negative tests.
+9. Reporting across domains is read-only; no automatic cross-domain netting.
+10. No live provider, worker, billing or financial activation as a side effect of test execution.
+
+### Acceptance evidence status
+The new contracts are design artifacts, not passing tests. At this revision:
+- Order amount decomposition and discount allocation: NOT IMPLEMENTED / NOT TESTED.
+- Subscription persistence/API/invoice/provider/worker end-to-end: NOT PROVEN.
+- AI quota reservation/metering/provider-cost reconciliation: NOT IMPLEMENTED / NOT PROVEN.
+- Commission net-merchandise basis alignment: NOT IMPLEMENTED / NOT TESTED.
+- Separate operational Subscription and AI ledgers: NOT IMPLEMENTED / NOT PROVEN.
+- Legal/accounting sign-off for Iran: NOT RECEIVED / NOT VERIFIED.
+- Exact-current-HEAD full financial acceptance: NOT RUN / NOT ESTABLISHED.
+
+A suite is PASS only when its reproducible result, environment, database migration and role context, exact commit SHA, artifacts and reviewer are recorded. Design coverage, test-source presence, earlier CI runs and successful browser E2E do not substitute for exact-HEAD financial acceptance.
+
+**Disposition:** FINANCIAL RELEASE HOLD. This addendum authorizes no implementation, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment.
