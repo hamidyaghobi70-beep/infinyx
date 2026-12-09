@@ -35,3 +35,16 @@ Proration, trial rules, grace period, retries, cancellation cutoff, refunds, cha
 
 ## Non-authorization
 No checkout, provider connection, collection, refund, migration, production route, worker, deployment or release is authorized.
+
+## Repository implementation status (R0.1.1)
+
+The branch contains plan identity/publication guards, pure subscription lifecycle transitions, server-side entitlement evaluation, a tenant-scoped application service, PostgreSQL unit-of-work source, payment reconciliation/processing contracts and refund workflow source, with corresponding subscription tests.
+
+However:
+- The plan catalog explicitly leaves all four plans in `draft`, with null price and entitlement-set version references.
+- The PostgreSQL subscription adapter explicitly says it is not wired to an API route and requires proposed subscription tables.
+- The PostgreSQL payment adapter is explicitly dormant and is not wired to an API or provider.
+- The reviewed authenticated API composition does not mount a subscription router.
+- The reviewed migration inventory has no subscription-specific schema migration.
+
+Therefore this is a meaningful domain-code foundation, not an operational subscription billing system. No purchase, invoice issuance, payment collection, renewal, paid entitlement activation or expiry enforcement is proven by these files. The FIN-002 target lifecycle remains a design requirement until schema, API, trusted billing boundary, operational wiring and exact-commit tests are verified.
