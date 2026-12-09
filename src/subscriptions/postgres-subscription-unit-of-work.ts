@@ -149,7 +149,9 @@ function createTransactionAdapter(
     async createPending(input: SubscriptionCreateInput): Promise<SubscriptionWriteResult> {
       const record = input.record;
       if (record.status !== "pending_payment" || record.version !== 0 ||
-          record.currentPeriodStart !== null || record.currentPeriodEnd !== null) {
+          record.storeId !== tenantId ||
+          record.currentPeriodStart !== null || record.currentPeriodEnd !== null ||
+          record.cancelAtPeriodEnd || record.updatedAt !== input.occurredAt) {
         throw new SubscriptionRepositoryBoundaryError("Only a new pending subscription can be created");
       }
       assertAuditMatches(
@@ -162,7 +164,8 @@ function createTransactionAdapter(
       if (input.auditEvent.action !== "create_pending" ||
           input.actor.actorId !== input.auditEvent.actor.actorId ||
           input.actor.actorType !== input.auditEvent.actor.actorType ||
-          input.correlationId !== input.auditEvent.correlationId) {
+          input.correlationId !== input.auditEvent.correlationId ||
+          input.occurredAt !== input.auditEvent.occurredAt) {
         throw new SubscriptionRepositoryBoundaryError("Invalid subscription creation audit action");
       }
       const rows = await transaction.query<SubscriptionRow>(
