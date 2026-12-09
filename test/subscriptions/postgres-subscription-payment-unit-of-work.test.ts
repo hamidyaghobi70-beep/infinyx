@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createTestPrincipal } from "../security/test-principal.js";
 import {
@@ -62,12 +63,29 @@ const input = {
   actor: { actorId: "system-billing", actorType: "system" as const },
   event
 };
+function stableEventFingerprint(value: typeof event): string {
+  const canonical = JSON.stringify({
+    tenantId: value.tenantId,
+    providerNamespace: value.providerNamespace,
+    providerAccountRef: value.providerAccountRef,
+    providerEventId: value.providerEventId,
+    invoiceId: value.invoiceId,
+    eventType: value.eventType,
+    authenticity: value.authenticity,
+    amountMinorUnits: value.amountMinorUnits,
+    currencyCode: value.currencyCode,
+    currencyMinorUnitExponent: value.currencyMinorUnitExponent,
+    providerOccurredAt: value.providerOccurredAt
+  });
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
+}
 
 function fakePool(options: {
   failAudit?: boolean;
   duplicate?: boolean;
   identicalDuplicate?: boolean;
   duplicateTenantId?: string;
+  duplicateFingerprint?: string;
 } = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let released = 0;
@@ -95,9 +113,8 @@ function fakePool(options: {
         return { rows: [{
           payment_event_id: input.paymentEventId,
           tenant_id: options.duplicateTenantId ?? "tenant-a",
-          payload_fingerprint: options.identicalDuplicate
-            ? claimedFingerprint
-            : "a".repeat(64),
+          payload_fingerprint: options.duplicateFingerprint ??
+            (options.identicalDuplicate ? claimedFingerprint : "a".repeat(64)),
           verification_state: "verified"
         } as Row], rowCount: 1 };
       }
@@ -174,6 +191,22 @@ describe("PostgreSQL subscription payment unit of work", () => {
     expect(result).toEqual({ status: "duplicate_event", existingState: "verified" });
     expect(db.calls.some(call => call.sql.includes("FROM rinovyx_subscription_invoices"))).toBe(false);
     expect(db.calls.at(-1)?.sql).toBe("COMMIT");
+  });
+
+  it("treats a redelivered provider event as identical when only local verifiedAt changes", async () => {
+    const db = fakePool({
+      duplicate: true,
+      duplicateFingerprint: stableEventFingerprint(event)
+    });
+    const unit = createPostgresSubscriptionPaymentUnitOfWork({
+      pool: db.pool, principal, tenantId: "tenant-a"
+    });
+    const result = await processSubscriptionPayment(unit, {
+      ...input,
+      event: { ...event, verifiedAt: "2026-12-10T09:00:03.000Z" }
+    });
+    expect(result).toEqual({ status: "duplicate_event", existingState: "verified" });
+    expect(db.calls.some(call => call.sql.includes("FROM rinovyx_subscription_invoices"))).toBe(false);
   });
 
   it("does not disclose or process a provider identity owned by another tenant", async () => {
