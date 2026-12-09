@@ -12,16 +12,23 @@ import {
 import {
   SubscriptionRefundRepositoryBoundaryError,
   type SubscriptionRefundAuditEvent,
+  type SubscriptionRefundTransaction,
   type SubscriptionRefundUnitOfWork
 } from "./subscription-refund-repository.js";
 import type { SubscriptionActor } from "./subscription-repository.js";
 
 export interface SubscriptionRefundAuthorizationPolicy {
   /** Must consult trusted server-side permissions; never infer access from request data. */
+  /**
+   * Authorization must use this tenant-scoped transaction when permission
+   * state is persisted, so the decision and refund mutation share one
+   * transaction boundary. Implementations must not trust request-supplied roles.
+   */
   authorize(input: {
     readonly tenantId: string;
     readonly actor: SubscriptionActor;
     readonly action: SubscriptionRefundCommand["type"];
+    readonly transaction: SubscriptionRefundTransaction;
   }): Promise<boolean>;
 }
 
@@ -56,16 +63,17 @@ export async function applySubscriptionRefundCommand(
   requireIdentifier(input.auditEventId, "audit event ID");
   requireIdentifier(input.correlationId, "correlation ID");
 
-  const authorized = await authorization.authorize({
-    tenantId: input.authenticatedTenantId,
-    actor: input.actor,
-    action: input.command.type
-  });
-  if (!authorized) {
-    throw new SubscriptionRefundRepositoryBoundaryError("Refund command is not authorized");
-  }
-
   return unitOfWork.transaction(input.authenticatedTenantId, async tx => {
+    const authorized = await authorization.authorize({
+      tenantId: input.authenticatedTenantId,
+      actor: input.actor,
+      action: input.command.type,
+      transaction: tx
+    });
+    if (!authorized) {
+      throw new SubscriptionRefundRepositoryBoundaryError("Refund command is not authorized");
+    }
+
     const current = await tx.getById({
       tenantId: input.authenticatedTenantId,
       refundRequestId: input.refundRequestId
