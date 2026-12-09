@@ -1,6 +1,6 @@
 # RINOVYX Founder Financial Decision Brief
 **ID:** RINOVYX-FOUNDER-FIN-DECISIONS-001 | **Revision:** R0.1.0
-**Status:** DRAFT — RECOMMENDATIONS ONLY — FOUNDER DECISIONS PENDING
+**Status:** DRAFT — POLICY DECISIONS RECORDED — NOT APPROVED FOR IMPLEMENTATION
 **Parent:** RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md
 
 > This document proposes defaults for Founder review. No recommendation below is an approved commercial policy unless the Founder explicitly approves the exact decision. It does not authorize implementation, provider connection, paid testing, worker activation, billing, suspension, merge, release or deployment.
@@ -13,7 +13,7 @@
 | DEC-FIN-02 — Commission basis | Net merchandise amount actually collected: exclude separately identified tax and shipping; subtract discounts; apply refund/chargeback adjustments. Do not calculate from a single opaque order total. | Easier to explain and reconcile; avoids charging commission on pass-through tax/shipping or amounts the seller did not retain. | **FOUNDER APPROVED** |
 | DEC-FIN-03 — Refunds/cancellations | Cancelled or unfulfilled orders produce no final commission. Full refunds reverse the full related commission; partial refunds create proportional linked adjustments. Chargebacks remain disputed/held until outcome. Never edit posted entries. | Preserves append-only ledger and prevents commission on revenue ultimately returned. | **FOUNDER APPROVED** |
 | DEC-FIN-04 — Commission rate governance | Per-store, agreement-versioned rate; Founder approval for rate schedule and authorized platform finance provisioning; effective-dated, immutable snapshots; no retroactive rate change. | Prevents silent rate changes and supports auditable seller contracts. | **FOUNDER APPROVED** |
-| DEC-FIN-05 — Subscription lifecycle | Keep 7-day trial as a proposal only; one trial per eligible store subject to abuse controls. Renewal requires advance notice; payment failure enters a defined grace/dunning state; expiry restricts paid features but preserves store data. Refund/proration rules must be disclosed before sale. | Predictable customer experience and safer entitlement enforcement. Exact trial and grace periods still need approval. | PENDING |
+| DEC-FIN-05 — Subscription lifecycle | 7-day trial; renewal only with store consent; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preserve store data; no automatic trial-to-paid conversion; UNKNOWN_OUTCOME held pending reconciliation; paid-through access retained after cancellation. | Founder approved the stated policy/design scope. Fine-grained retry cadence, trial eligibility/card requirement, proration and refund details remain unresolved. | **FOUNDER APPROVED — POLICY SCOPE** |
 | DEC-FIN-06 — Plan pricing/discounts | Retain approved design anchors: Basic 299,000; Professional 699,000; Pro 1,490,000; Business from 3,900,000 toman/month contract-based. Proposed prepay discounts: quarterly 5%, semiannual 10%, annual 15%. Do not publish yet. | Keeps the current design baseline stable while economics, taxes and terms are validated. | DESIGN BASELINE APPROVED; PUBLICATION PENDING |
 | DEC-FIN-07 — AI quota | Use plan-included monthly credits with explicit usage units, hard tenant-level reservation limits and separately disclosed top-up/overage only after provider cost benchmarking. No unlimited AI usage. | Protects margin and prevents concurrent requests exceeding quota. Quota numbers remain unapproved until measured. | PENDING |
 | DEC-FIN-08 — AI unknown outcome | If provider handoff outcome or billable usage is ambiguous, mark UNKNOWN_OUTCOME, reserve the disputed amount/credit, reconcile against provider evidence, and do not auto-retry or double-charge. | Prevents duplicate model execution and disputed usage charges. | PENDING |
@@ -109,14 +109,14 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 
 ## 5. Current gate
 
-**DEC-FIN-01 through DEC-FIN-04 are APPROVED as policy/design decisions.** DEC-FIN-05, DEC-FIN-07, DEC-FIN-08, DEC-FIN-09 and DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
+**DEC-FIN-01 through DEC-FIN-05 are APPROVED as policy/design decisions.** DEC-FIN-07, DEC-FIN-08, DEC-FIN-09 and DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
 
-**Next required Founder decisions:** DEC-FIN-05 (subscription lifecycle), followed by DEC-FIN-07 (AI quota policy). Numeric commission rates remain unapproved and require a separate commercial decision.
+**Next required Founder decision:** DEC-FIN-07 (AI quota policy). Numeric commission rates remain unapproved and require a separate commercial decision.
 
 
-## 3.2 Decision preparation — DEC-FIN-05 Subscription lifecycle (PENDING)
+## 3.2 Decision preparation — DEC-FIN-05 Subscription lifecycle (APPROVED POLICY SCOPE; DETAILS OPEN)
 
-**Status:** Recommendation for Founder disposition only. The existing FIN-002 domain design and code audit are evidence; they do not prove operational billing. No implementation or activation is authorized.
+**Status:** Founder approved the policy scope recorded in section 2.3. The detailed recommendations below are not all independently approved; see the scope-precision note. The existing FIN-002 domain design and code audit do not prove operational billing. No implementation or activation is authorized.
 
 ### Repository evidence and constraints
 - Subscription lifecycle transition logic, tenant-scoped application-service contracts, plan publication guards, payment reconciliation contracts and refund workflow source exist.
@@ -138,7 +138,7 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 9. **Subscription refunds:** keep subscription refunds separate from commission reversals and AI usage credits. Recommend case-based, auditable refunds for duplicate payment, material service non-delivery or legal requirement; voluntary cancellation alone stops renewal and does not silently trigger a refund of the already-started period. Any refund must be linked to the original invoice/payment and reconciled; never edit posted financial history.
 10. **Customer notices and audit:** record immutable plan/price/period/terms snapshots, consent evidence, actor, timestamps, invoice/payment identities, retry attempts, state transitions and notification delivery outcomes. Notices must state amounts in toman display while preserving canonical IRR accounting representation.
 
-### Exact Founder choices still required
+### Remaining policy details requiring separate resolution
 - Approve cardless 7-day trial and one-trial-per-verified-store rule.
 - Approve no automatic trial-to-paid conversion; explicit plan selection, terms acceptance and payment required.
 - Approve 7-day grace and retry schedule at days 0/1/3/5, with UNKNOWN_OUTCOME held for reconciliation.
@@ -146,4 +146,14 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 - Approve no automatic proration in V0.1; downgrade next period and upgrade after payment.
 - Approve the subscription refund direction above, subject to mandatory consumer-law rights and legal/accounting review.
 
-**No numerical or legal promise should be published before the relevant legal/accounting review.** Founder approval of this decision remains policy/design only; implementation, schema migration, provider connection, collection, scheduler/worker activation, customer billing, publication, merge and release require separate authorization.
+**No numerical or legal promise should be published before the relevant legal/accounting review.** Founder approval of the stated policy scope is policy/design only; implementation, schema migration, provider connection, collection, scheduler/worker activation, customer billing, publication, merge and release require separate authorization.
+
+
+## 2.3 Recorded Founder decision — DEC-FIN-05 (2026-12-10)
+
+Founder explicitly approved DEC-FIN-05 as a policy/design decision:
+
+- **DEC-FIN-05 — APPROVED:** Subscription lifecycle policy covers a 7-day trial; renewal only with the store's explicit consent; failed-payment handling with a 7-day grace period; cancellation, upgrade/downgrade and expiry; preservation of store data after expiry with paid-feature restriction only; no automatic conversion of trial to paid subscription; UNKNOWN_OUTCOME payments remain on hold until resolved; cancellation does not cut off access during an already-paid period.
+- **Scope precision:** The approval does not independently settle details not stated in the Founder decision text, including exact retry timestamps, trial card requirement and eligibility/anti-abuse criteria, proration formula, and detailed subscription refund eligibility. These remain subject to separate policy clarification and applicable legal/accounting review.
+- **Founder authorization boundary:** Policy/architecture approval only. No implementation, code changes, database migrations, provider/payment-gateway connection, payment collection, refund execution, worker/scheduler activation, financial activation, publication, merge, release or deployment is authorized.
+
