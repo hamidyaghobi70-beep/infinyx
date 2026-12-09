@@ -1,6 +1,6 @@
 # RINOVYX — DEC-FIN-07 AI Quota Policy Proposal
 **ID:** RINOVYX-DEC-FIN-07-AI-QUOTA-001 | **Revision:** R0.1.0
-**Status:** FOUNDER REVIEW REQUIRED — NOT APPROVED
+**Status:** FOUNDER APPROVED — POLICY ONLY; NUMERIC LIMITS PENDING
 **Scope:** Policy and architecture proposal only.
 
 > This document does not authorize code changes, database migrations, provider connections, paid benchmarks, customer billing, quota enforcement, worker activation, financial activation, publication, merge, release or deployment.
@@ -79,4 +79,8 @@ Provider selection, paid benchmarking, numeric quotas and activation each requir
 **REVISE:** provide replacement policy wording.
 **HOLD:** keep DEC-FIN-07 unresolved and block dependent implementation design.
 
-**Decision status: PENDING FOUNDER APPROVAL.**
+**Decision status: FOUNDER APPROVED (2026-12-10) — POLICY/ARCHITECTURE ONLY.**
+
+## 8. Recorded Founder approval and scope boundary
+
+Founder approved the V0.1 policy defaults in section 5, including finite monthly plan allowances, model-aware versioned conversion, atomic reservation, exactly-once settlement, UNKNOWN_OUTCOME hold/reconciliation, hard stop on new AI work at exhaustion, no carryover, no automatic overage/top-up, and separation of subscription, AI usage and provider-cost records. Numeric plan allowances, per-request/concurrency limits and additional-credit pricing remain unapproved pending cost benchmarks. No provider connection, paid test, code change, migration, quota enforcement/activation, financial activation, publication, merge, release or deployment is authorized.
