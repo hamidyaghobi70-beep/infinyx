@@ -161,9 +161,10 @@ describe("PostgreSQL subscription payment unit of work", () => {
 
     expect(result.status).toBe("activated_or_renewed");
     expect(db.calls[0]?.sql).toBe("BEGIN");
-    expect(db.calls.some(call => call.sql.includes("ON CONFLICT (provider_namespace, provider_account_ref, provider_event_id) DO NOTHING"))).toBe(true);
+    expect(db.calls.some(call => call.sql.replace(/\\s+/gu, " ").includes("ON CONFLICT (provider_namespace, provider_account_ref, provider_event_id) DO NOTHING"))).toBe(true);
     const claim = db.calls.find(call => call.sql.startsWith("INSERT INTO rinovyx_subscription_payment_events"));
-    expect(String(claim?.values?.[6])).toMatch(/^[0-9a-f]{64}$/u);
+    expect(String(claim?.values?.[6])).toMatch(/^[0-9a-f]{64}$/u); // provider identity idempotency key
+    expect(String(claim?.values?.[8])).toMatch(/^[0-9a-f]{64}$/u); // immutable payload fingerprint
     expect(db.calls.some(call => call.sql.startsWith("UPDATE rinovyx_subscription_invoices") && call.sql.includes("paid_at = $5"))).toBe(true);
     expect(db.calls.some(call => call.sql.startsWith("UPDATE rinovyx_subscriptions") && call.sql.includes("version = $3"))).toBe(true);
     expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_subscription_audit_events"))).toBe(true);
