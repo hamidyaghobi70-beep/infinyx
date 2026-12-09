@@ -378,3 +378,16 @@ It explicitly preserves legacy order/receipt/assessment/ledger history; classifi
 **Baseline reviewed:** PR #177 head `0e9d363239c9015041f3314069f66ca4e6e0fa79`. Refresh and reconcile exact HEAD before any implementation use.
 
 **Disposition:** DRAFT — MIGRATION DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No SQL migration, code, backfill, database operation, role/grant/RLS change, receipt/commission runtime change, provider, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Draft/Open/Not Merged.
+
+
+## 24. Order financial PostgreSQL test specification — R0.1.0
+
+Registered test-design artifact: `docs/architecture/RINOVYX-ORDER-FINANCIAL-POSTGRESQL-TEST-SPEC-001.md` (ID: `RINOVYX-ORDER-FIN-PG-TEST-SPEC-001`).
+
+The specification converts the migration plan acceptance matrix into explicit PostgreSQL scenarios and expected outcomes across migration integrity, snapshot lifecycle, arithmetic/discount allocation, historical classification, full-payable receipt validation, net-merchandise commission, tenant RLS/grants, concurrency/idempotency and recovery/restore. It defines synthetic fixture classes, exact-HEAD pass semantics and a reproducible evidence-report template.
+
+Critical controls include explicit-zero versus missing-evidence distinction, no fabricated historical components, immutable financial history, real-role RLS/pooled-connection tests, no duplicate financial effects, UNKNOWN_OUTCOME handling and side-effect-free shadow mode. Receipt and commission runtime suites remain independently gated.
+
+**Baseline:** PR #177 head `5dc9c9b5aa88cf618e71a3c614bbd183c96a7666` before this test-spec documentation commit. Refresh exact HEAD before any future implementation or acceptance work.
+
+**Disposition:** DRAFT — TEST DESIGN ONLY — NOT EXECUTED / NOT APPROVED FOR IMPLEMENTATION. No test code, SQL, migration, backfill, database/security change, receipt/commission runtime change, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Draft/Open/Not Merged.
