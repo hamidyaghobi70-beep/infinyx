@@ -227,6 +227,16 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
       [tenantId, first.body.receipt.receiptId]
     )).rejects.toThrow(/identity is immutable/u);
+
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET state = 'processing',
+              attempt_count = attempt_count + 1,
+              locked_by = 'premature-test-worker',
+              locked_until = now() + interval '1 minute'
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/not due for claim/u);
   });
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
