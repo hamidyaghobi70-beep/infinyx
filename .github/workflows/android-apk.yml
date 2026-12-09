@@ -1,20 +1,14 @@
-name: RINOVYX Android Beta Build
+name: RINOVYX Signed Android Build
 
 on:
-  push:
-    branches:
-      - feature/android-release-signing-v0.1
-    paths:
-      - "android/**"
-      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  android-debug:
-    name: Build and verify Android beta APK
+  android-release:
+    name: Build stable-key RINOVYX APK
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -37,27 +31,39 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Verify toolchain
+      - name: Restore private signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          java -version
-          gradle --version
-          sdkmanager --list_installed
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 Actions secret"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/rinovyx-beta-release.jks"
+          test -s "$RUNNER_TEMP/rinovyx-beta-release.jks"
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
-
-      - name: Verify APK signature
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/rinovyx-beta-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          gradle --no-daemon clean assembleRelease
+
+      - name: Verify release signature and certificate continuity
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+          grep -Fqi "28:76:92:2B:13:52:D1:38:AA:E3:40:7C:D1:49:9F:95:82:D0:67:E8:63:E4:D3:43:F8:C3:E5:D1:C9:BE:9F:98" "$RUNNER_TEMP/apk-signature.txt"
           sha256sum "$APK"
 
-      - name: Upload beta APK
+      - name: Upload signed installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: rinovyx-android-beta-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: rinovyx-android-stable-signed
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
