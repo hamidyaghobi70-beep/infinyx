@@ -1,102 +1,66 @@
-name: RINOVYX Android APK
+name: RINOVYX Android Beta Build
 
 on:
   push:
-    branches: [feature/android-release-signing-v0.1]
-    paths: ['android/**', '.github/workflows/android-apk.yml']
+    branches:
+      - feature/android-release-signing-v0.1
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-android-apk:
+  android-debug:
+    name: Build and verify Android beta APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/rinovyx-release.jks
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-      - name: Detect signing configuration
-        id: signing
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
-            test -s "$ANDROID_KEYSTORE_FILE"
-            chmod 600 "$ANDROID_KEYSTORE_FILE"
-            echo "variant=release" >> "$GITHUB_OUTPUT"
-          else
-            echo "variant=debug" >> "$GITHUB_OUTPUT"
-            echo "Signing secrets are not configured; building an installable debug-signed beta APK."
-          fi
-
-      - uses: actions/setup-java@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
         with:
           packages: |
             platform-tools
             platforms;android-35
             build-tools;35.0.0
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: "8.9"
 
-      - name: Verify build toolchain
+      - name: Verify toolchain
         run: |
           java -version
           gradle --version
           sdkmanager --list_installed
 
-      - name: Build APK
+      - name: Build debug APK
         working-directory: android
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "${{ steps.signing.outputs.variant }}" == "release" ]]; then
-            gradle assembleRelease
-          else
-            gradle assembleDebug
-          fi
+        run: gradle --no-daemon assembleDebug
 
       - name: Verify APK signature
-        shell: bash
         run: |
-          set -euo pipefail
-          if [[ "${{ steps.signing.outputs.variant }}" == "release" ]]; then
-            APK="android/app/build/outputs/apk/release/app-release.apk"
-          else
-            APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          fi
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK"
 
-      - name: Preserve build diagnostics on failure
-        if: failure()
+      - name: Upload beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: rinovyx-android-build-diagnostics
-          path: |
-            android/app/build/reports/
-            android/app/build/outputs/logs/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rinovyx-android-${{ steps.signing.outputs.variant }}-beta
-          path: ${{ env.APK_PATH }}
+          name: rinovyx-android-beta-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
