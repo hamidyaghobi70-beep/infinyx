@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { createRinovyxMarketingPlan, type RinovyxMarketingChannel } from "../core/rinovyx-marketing-agent.js";
+import { type RinovyxMarketingChannel } from "../core/rinovyx-marketing-agent.js";
+import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -46,6 +47,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
+  const orchestrator = new RinovyxLocalAgentOrchestrator();
 
   router.post("/marketing/agent/plan", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
@@ -97,7 +99,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           currencyCode: row.currency_code,
           channel
         };
-        const plan = createRinovyxMarketingPlan(context);
+        const plan = orchestrator.run({ agent: "marketing", context });
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
