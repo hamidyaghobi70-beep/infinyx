@@ -146,6 +146,11 @@ export function createRinovyxBuyerCapabilityRouter(
         response.status(200).json({ status: "receipt_already_submitted" });
         return;
       }
+      if (result?.kind === "already_submitted") {
+        await media.store.delete(objectKey);
+        response.status(409).json({ error: "receipt_already_under_review" });
+        return;
+      }
       if (result?.kind !== "recorded") {
         await media.store.delete(objectKey);
         response.status(404).json({ error: "checkout_not_found" });
