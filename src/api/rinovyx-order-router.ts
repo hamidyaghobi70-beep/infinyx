@@ -469,6 +469,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
              (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
               currency_minor_unit_exponent, recorded_by_user_id, idempotency_key)
            VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8)
+           ON CONFLICT DO NOTHING
            RETURNING receipt_id::text, order_id::text, received_at,
                      amount_minor_units::text, currency_code,
                      currency_minor_unit_exponent, idempotency_key`,
@@ -476,7 +477,9 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
            order.currency_code, order.currency_minor_unit_exponent, principal.userId, idempotencyKey]
         );
         const receipt = inserted[0];
-        if (!receipt) throw new Error("payment_receipt_insert_failed");
+        if (!receipt) {
+          return { kind: "conflict" as const };
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
