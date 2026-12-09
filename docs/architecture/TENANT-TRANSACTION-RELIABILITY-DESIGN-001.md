@@ -2790,3 +2790,98 @@ The following is a test plan, not permission to execute it against production:
 ### 50.7 Authorization boundary
 
 This is a static read-only review and architecture record only. No source code, SQL migration, database schema, role, grant, provider, financial operation, worker, test execution, release or deployment was changed or activated. Existing document status remains **DRAFT — NOT APPROVED — DESIGN ONLY**.
+
+
+---
+
+## 51. Tenant security closure plan and verification evidence matrix
+
+**Revision:** R0.9.0  
+**Parent review:** Section 50, R0.8.0.  
+**Status:** DRAFT — NOT APPROVED — DESIGN ONLY.  
+**Purpose:** convert the Section 50 findings into a dependency-ordered closure plan. This section defines work packages and acceptance evidence; it does not authorize execution.
+
+### 51.1 Closure order
+
+| Order | Work package | Priority | Dependency | Deliverable | Exit condition |
+|---|---|---|---|---|---|
+| SEC-51-A | Invitation lookup privilege trace | P0 — release blocker | Exact migration history and live function ACL | Function owner, SECURITY DEFINER status, fixed search_path, PUBLIC ACL, app-role EXECUTE grant and caller path report | The application call is proven executable only by the intended principal, with no broader tenant data exposure |
+| SEC-51-B | Runtime database identity proof | P0 — release blocker | Staging DB access and exact runtime credential inventory | Role/membership/owner/BYPASSRLS report for API, migration, operator, platform executor and worker credentials | API login cannot become owner, superuser, platform executor or any bypass role |
+| SEC-51-C | Complete RLS coverage inventory | P0 — release blocker | Migration inventory and deployed schema snapshot | Table/view/partition/policy/grant matrix | Every tenant-owned relation has intentional RLS, FORCE RLS where required, correct policy and least-privilege grants |
+| SEC-51-D | Platform finance executor review | P0 — release blocker | SEC-51-B and SEC-51-C | SECURITY DEFINER function inventory and adversarial authorization report | Every privileged function has safe owner, search_path, ACL, actor binding, permission check and durable audit |
+| SEC-51-E | SQL-injection and GUC threat-model closure | P1 — security architecture | Agreed application/database threat model | Threat model decision and mitigation design | Custom GUC is explicitly treated as mutable by the DB session; required residual-risk controls are accepted |
+| SEC-51-F | Tenant route authorization inventory | P1 — security architecture | Complete route list at fixed commit | Route-to-principal/tenant/permission/suspension/audit/SQL-scope matrix | Every route has one traceable enforcement path; no direct tenant SQL path is unaccounted for |
+| SEC-51-G | Pool and transaction adversarial tests | P1 — verification | Test DB with same role as staging | Automated isolation, context cleanup, concurrency and failure-injection results | Cross-tenant access and stale-context tests pass under real pool reuse |
+| SEC-51-H | Worker identity and outbox authorization | P1 — execution boundary | Worker inventory and role model | Worker-to-table/function privilege matrix | Each worker has only the required claim/complete scope; no implicit API or platform-finance privilege |
+| SEC-51-I | Evidence package and independent review | P2 — final gate | SEC-51-A through SEC-51-H | Versioned security evidence bundle tied to commit and schema version | All P0/P1 findings closed or explicitly accepted by Founder with documented residual risk |
+
+### 51.2 Required artifacts per work package
+
+**SEC-51-A — Invitation lookup**
+- Full migration search for every CREATE/ALTER/GRANT/REVOKE concerning `lookup_tenant_for_invitation_token(bytea)`.
+- Exact database output for `pg_proc.proowner`, `prosecdef`, `proconfig`, `proacl`, and effective EXECUTE privileges.
+- Caller trace from `withInvitationTenantTransaction` to the active database login.
+- Negative tests for PUBLIC, unrelated tenant users and unrelated application roles.
+
+**SEC-51-B — Runtime identity**
+- Credential inventory by workload; no secret values in the report.
+- `pg_roles` attributes and recursive `pg_auth_members` membership closure.
+- Effective `session_user`, `current_user`, role and ownership for API and worker sessions.
+- Proof that the API credential cannot SET ROLE or inherit platform executor, schema owner or migration-owner privileges.
+
+**SEC-51-C — RLS coverage**
+- Inventory all tenant-bearing tables, partitions, views, materialized views and functions.
+- Compare each relation's owner, RLS enabled/forced flags, policies, grants and tenant-aware FK constraints.
+- Identify any privileged view/function that reads tenant tables outside the caller's RLS scope.
+- Explicitly classify global catalog tables and platform-only tables so they are not incorrectly treated as tenant data.
+
+**SEC-51-D — Platform finance**
+- Enumerate every SECURITY DEFINER function, not only functions created by migration 039.
+- Validate the function owner is the dedicated NOLOGIN executor and that the executor has no unnecessary schema/table rights.
+- Validate fixed search_path, argument validation, actor/session binding, role permission, row locking, idempotency and audit behavior.
+- Prove application code cannot directly update settlement payment or statement rows or insert arbitrary commission ledger entries.
+
+**SEC-51-E — GUC threat model**
+- State that `app.tenant_id` and `app.user_id` are session settings, not independently authenticated claims.
+- Distinguish accidental application query bugs from arbitrary SQL execution and credential compromise.
+- If stronger DB-enforced tenant context is required, prepare a separate design for a restricted context setter or per-tenant credential/role strategy. Do not choose one without security and operational review.
+- No security control may rely on hiding a GUC name or assuming an ordinary application role cannot call `set_config`.
+
+**SEC-51-F — Route matrix**
+For every authenticated route, record:
+1. authentication middleware and trusted principal accessor;
+2. tenant selector source and validation;
+3. membership verification and transaction entry point;
+4. exact permission key and role allowlist;
+5. suspension policy, if applicable;
+6. audit event and correlation identity;
+7. tenant predicates and RLS-protected relations touched;
+8. external side effects, outbox identity and idempotency boundary;
+9. negative tests for missing, inactive, cross-tenant and underprivileged callers.
+
+### 51.3 Evidence quality levels
+
+| Level | Meaning | May be called PASS? |
+|---|---|---|
+| E0 — Design statement | Architecture document or implementation claim | No |
+| E1 — Source evidence | Exact code/migration at a pinned commit | No; source alignment only |
+| E2 — Static database definition | Migration/schema/ACL definitions inspected, not deployed | No; definition coverage only |
+| E3 — Live database observation | Query output from the actual target database and runtime role | Only for the observed environment and timestamp |
+| E4 — Adversarial verification | Reproducible tests against the actual runtime role and representative data | Yes, limited to the tested controls and version |
+| E5 — Independent closure | Reviewer other than the implementer validates E3/E4 artifacts and residual risks | Required for final security acceptance |
+
+No Section 50 finding currently has E3 or E4 evidence attached. The current work is primarily E1/E2.
+
+### 51.4 Permission boundary and sequencing
+
+The following may proceed as read-only source review and documentation: migration text search, route inventory, static grant/function inventory, source-to-route trace, and test-plan preparation.
+
+The following require a separate explicit Founder authorization before execution: connecting to a target database; running SQL against staging or production; creating or altering roles/grants/owners/policies/functions; adding or executing a migration; changing runtime credentials; running worker processes; performing payment or settlement operations; enabling production routes; merging, releasing or deploying.
+
+If a source-level gap is found, record the exact file and proposed correction first. Do not silently repair it through a migration or code change under this architecture-only authorization.
+
+### 51.5 Exit decision
+
+Tenant isolation is not accepted for release until all P0 work packages have E3/E4 evidence and all P1 work packages have either E4 evidence or a Founder-approved, time-bounded residual-risk record. E5 independent review is required before final integrated security acceptance.
+
+**Section 51 disposition: PLAN DEFINED — EXECUTION NOT AUTHORIZED.** Section 50 remains REVISE REQUIRED / NOT RELEASE-READY. The subscription and commission ledgers remain separate. No migration, code, role, grant, database, provider, financial operation, worker, release or deployment action is authorized by this plan.
