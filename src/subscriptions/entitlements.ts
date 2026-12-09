@@ -81,10 +81,6 @@ export function evaluateFeatureEntitlement(
     return { allowed: false, reason: "invalid_snapshot" };
   }
 
-  if (snapshot.storeId !== authenticatedStoreId) {
-    return { allowed: false, reason: "tenant_mismatch" };
-  }
-
   if (
     !isValidIdentifier(snapshot.storeId) ||
     !isValidIdentifier(snapshot.planVersionId) ||
@@ -94,6 +90,10 @@ export function evaluateFeatureEntitlement(
     !Number.isFinite(at.getTime())
   ) {
     return { allowed: false, reason: "invalid_snapshot" };
+  }
+
+  if (snapshot.storeId !== authenticatedStoreId) {
+    return { allowed: false, reason: "tenant_mismatch" };
   }
 
   if (snapshot.subscriptionStatus !== "active") {
