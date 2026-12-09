@@ -1,8 +1,8 @@
 # RINOVYX — Plan Entitlement Matrix
 
 **Document ID:** RINOVYX-PLAN-ENTITLEMENT-MATRIX-001  
-**Revision:** R0.1.0  
-**Status:** DRAFT — NOT APPROVED  
+**Revision:** R0.2.0  
+**Status:** DRAFT — FOUNDER DESIGN BASELINE APPROVED — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
 **Parent architecture:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
 **Release:** HOLD
 
@@ -130,3 +130,52 @@ Commission is not a plan entitlement.
 This matrix does not authorize pricing, quotas, paid feature activation, database migrations, provider connection, payment collection, commission rate changes, role/grant changes, deployment, or release.
 
 **Decision state:** Proposed packaging only. All plan versions remain unpublished and non-purchasable.
+
+
+## 10. Founder pricing decision addendum — R0.2.0
+
+**Decision record:** Founder approved the proposed price anchors as the design baseline. Publication and activation explicitly require separate authorization.
+
+### 10.1 Monthly price anchors
+
+| Plan | Monthly design price |
+|---|---:|
+| Basic | 299,000 toman |
+| Professional | 699,000 toman |
+| Pro | 1,490,000 toman |
+| Business | From 3,900,000 toman; contract-based |
+
+These are not published or purchasable prices.
+
+### 10.2 Billing-period discount design
+
+- Monthly: 0%
+- Quarterly: 5%
+- Semiannual: 10%
+- Annual: 15%
+
+Calculated totals and the corresponding effective monthly revenue must be taken from `RINOVYX-PRICING-AND-QUOTA-POLICY-001`. Economic validation remains required before publication.
+
+### 10.3 Preliminary capacity proposal
+
+| Dimension | Basic | Professional | Pro | Business |
+|---|---:|---:|---:|---|
+| Stores/workspaces | 1 | 1 | 1 | Contracted |
+| Concurrent seats | 1 | 3 | 10 | Contracted |
+| Active products | 100 | 500 | 2,000 | Contracted |
+| Active customers/leads | 500 | 3,000 | 15,000 | Contracted |
+| AI credits/month | 250 | 800 | 2,000 | Contracted |
+
+These are proposed planning values only. They are not configured, enforced, or promised to customers. AI credits require provider-specific cost coefficients and measured pilot validation.
+
+### 10.4 Economic guardrails
+
+Initial internal targets are AI direct cost <= 8% of net subscription revenue and total variable service cost <= 25%, with contribution margin >= 75% before fixed overhead and tax. Budgets must be calculated after discounts; annual-discount effective monthly revenue is 85% of list price. These are targets, not verified actual margins.
+
+### 10.5 Decision-state correction
+
+The following are now decided for design purposes: monthly price anchors and discount schedule. The following remain open: provider cost coefficients, final numeric quota commitments, Business scope, trial eligibility, proration, grace/retry rules, cancellation/refund policy, tax/invoice treatment, legal seller/jurisdiction, and final feature readiness.
+
+The detailed commercial baseline is maintained in `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`. This addendum supersedes earlier statements in this matrix that pricing itself remains wholly undecided.
+
+**Authorization boundary:** design approval only. No publication, purchase, collection, production configuration, deployment, or release is authorized.
