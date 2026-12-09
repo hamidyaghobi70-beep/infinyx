@@ -152,3 +152,14 @@ These findings add a migration-integrity validation gate; they do not assert tha
 ### Migration prefix 030 — pinned runner clarification
 
 The exact upstream `node-pg-migrate@7.6.1` source confirms deterministic tie-breaking by migration name when numeric prefixes are equal. Therefore the two 030 files do not, by themselves, prove a migration collision or a failed database state. The verified check gap is that `db:migrate:check` omits syntax-checking the lead-conversion file; CI separately runs the full migration-up command. Preserve filenames, inspect the applied migration ledger in a controlled non-production environment, and close the syntax-check omission under separate implementation authorization.
+
+
+## Order financial snapshot schema traceability (R0.5.0)
+
+Logical schema design registered at `docs/architecture/RINOVYX-ORDER-FINANCIAL-SCHEMA-DESIGN-001.md` (ID: `RINOVYX-ORDER-FIN-SCHEMA-DESIGN-001`, R0.1.0).
+
+The proposal preserves legacy order columns while adding a separate immutable financial snapshot, item-level discount allocations and typed tax/shipping/other charge evidence. It separates the two downstream amounts: seller receipt must match full customer payable; commission must use net merchandise only. Historical rows lacking source evidence must not receive fabricated component values and are ineligible for new commission processing until evidence-backed resolution.
+
+This is design coverage only. No migration or runtime behavior has been added. Required exact-HEAD acceptance includes atomic confirmation, arithmetic and discount-allocation invariants, snapshot immutability, receipt/full-payable validation, commission/net-merchandise validation, tenant isolation, concurrency, and legacy/backfill classification.
+
+**Disposition:** FINANCIAL RELEASE HOLD. No implementation, migration, backfill, receipt or commission runtime change, provider, worker, billing, financial operation, publication, merge, release or deployment is authorized.
