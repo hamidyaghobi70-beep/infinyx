@@ -13,6 +13,7 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "tenant_invitation_audit_events",
   "api_rate_limit_counters",
   "products",
+  "rinovyx_product_images",
   "customers",
   "customer_follow_ups",
   "orders",
