@@ -36,3 +36,15 @@ Every financial event has one owning domain; cross-domain references are immutab
 
 ## Non-authorization
 No schema, migration, database permission/RLS change, provider integration, payment operation, worker activation, production enforcement, deployment, release or onboarding is authorized.
+
+## Repository evidence reconciliation (R0.1.1)
+
+Read-only review of PR branch HEAD `7c5f4c1be46fe98afafbc2e29b18415a13d4cbbe` distinguishes design from implementation:
+
+- Commission has a PostgreSQL-backed runtime foundation, dedicated API routers, migrations and a commission financial ledger.
+- Subscription has plan-catalog, lifecycle, entitlement, application-service, payment-reconciliation and PostgreSQL adapter source plus unit tests. The PostgreSQL adapter states that it is not wired to an API route and requires proposed tables; the branch migration inventory contains no subscription schema migration.
+- No dedicated AI usage reservation/metering ledger or quota-enforcement module was identified in the reviewed source tree. Agent/model runtime code is not evidence of financial usage metering.
+- The authenticated RINOVYX router mounts commission and seller operations but does not mount a subscription API. No AI usage API is mounted.
+- Existing platform finance routes provide manual payment-submission review; they are not a generic online payment gateway.
+
+These findings are evidence snapshots, not claims that later commits cannot change the state. The architecture remains the target design; implementation status must be rechecked at the exact commit under review.
