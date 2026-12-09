@@ -396,6 +396,113 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
     });
   });
 
+
+  /**
+   * Records the seller's assertion that the complete customer payment for an
+   * order has been received. The database owns received_at; this is not bank
+   * verification and does not activate commission collection or suspension.
+   */
+  router.post("/store/orders/:orderId/payment-receipt", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" }); return;
+    }
+    const body = objectBody(request);
+    const allowed = new Set(["idempotencyKey"]);
+    if (!body || Object.keys(body).length !== 1 ||
+        Object.keys(body).some(key => !allowed.has(key)) ||
+        typeof body.idempotencyKey !== "string" ||
+        !/^[A-Za-z0-9._:-]{16,128}$/u.test(body.idempotencyKey)) {
+      response.status(400).json({ error: "invalid_payment_receipt_request" }); return;
+    }
+    const idempotencyKey = body.idempotencyKey;
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.payment.receipt.record",
+      audit: { sink: auditSink, correlationId },
+      execute: async tx => {
+        const orders = await tx.query<{
+          status: OrderStatus; total_minor_units: string;
+          currency_code: string; currency_minor_unit_exponent: number;
+        }>(
+          `SELECT status, total_minor_units::text, currency_code, currency_minor_unit_exponent
+             FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
+          [tenantId, orderId]
+        );
+        const order = orders[0];
+        if (!order) return { kind: "not_found" as const };
+        if (order.status !== "confirmed" && order.status !== "fulfilled") {
+          return { kind: "order_not_payable" as const };
+        }
+
+        const existing = await tx.query<{
+          receipt_id: string; order_id: string; received_at: Date | string;
+          amount_minor_units: string; currency_code: string;
+          currency_minor_unit_exponent: number; idempotency_key: string;
+        }>(
+          `SELECT receipt_id::text, order_id::text, received_at,
+                  amount_minor_units::text, currency_code,
+                  currency_minor_unit_exponent, idempotency_key
+             FROM rinovyx_order_payment_receipts
+            WHERE tenant_id = $1 AND (order_id = $2::uuid OR idempotency_key = $3)
+            LIMIT 1`,
+          [tenantId, orderId, idempotencyKey]
+        );
+        if (existing[0]) {
+          if (existing[0].order_id === orderId && existing[0].idempotency_key === idempotencyKey) {
+            return { kind: "recorded" as const, receipt: existing[0], replay: true };
+          }
+          return { kind: "conflict" as const };
+        }
+
+        const inserted = await tx.query<{
+          receipt_id: string; order_id: string; received_at: Date | string;
+          amount_minor_units: string; currency_code: string;
+          currency_minor_unit_exponent: number; idempotency_key: string;
+        }>(
+          `INSERT INTO rinovyx_order_payment_receipts
+             (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+              currency_minor_unit_exponent, recorded_by_user_id, idempotency_key)
+           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8)
+           RETURNING receipt_id::text, order_id::text, received_at,
+                     amount_minor_units::text, currency_code,
+                     currency_minor_unit_exponent, idempotency_key`,
+          [randomUUID(), tenantId, orderId, order.total_minor_units,
+           order.currency_code, order.currency_minor_unit_exponent, principal.userId, idempotencyKey]
+        );
+        const receipt = inserted[0];
+        if (!receipt) throw new Error("payment_receipt_insert_failed");
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.order_payment_receipt", resourceId: receipt.receipt_id
+        }, tx);
+        return { kind: "recorded" as const, receipt, replay: false };
+      }
+    }).then(result => {
+      if (result.kind === "not_found") response.status(404).json({ error: "order_not_found" });
+      else if (result.kind === "order_not_payable") response.status(409).json({ error: "order_not_confirmed" });
+      else if (result.kind === "conflict") response.status(409).json({ error: "payment_receipt_already_recorded_or_idempotency_conflict" });
+      else response.status(result.replay ? 200 : 201).json({
+        receipt: {
+          receiptId: result.receipt.receipt_id,
+          orderId: result.receipt.order_id,
+          amountMinorUnits: result.receipt.amount_minor_units,
+          currencyCode: result.receipt.currency_code,
+          currencyMinorUnitExponent: result.receipt.currency_minor_unit_exponent,
+          assertionType: "seller_full_payment",
+          receivedAt: iso(result.receipt.received_at)
+        },
+        replayed: result.replay
+      });
+    }).catch(error => fail(response, error));
+  });
+
   const transition = (action: "confirm" | "fulfill" | "cancel") =>
     (request: Request, response: Response): void => {
       const principal = getAuthenticatedPrincipal(request);
