@@ -357,3 +357,53 @@ Runtime invariants:
 The matrix is a proposed packaging decision, not an approved promise of
 availability. Product implementation status must be verified independently
 before any tier includes a feature in a customer-facing offer.
+
+
+## 17. Subscription lifecycle domain foundation (R0.1.1)
+
+The pure lifecycle transition module is implemented in
+`src/subscriptions/subscription-lifecycle.ts`. It deliberately does not
+persist records, verify external payments, issue invoices, or activate
+entitlements by itself.
+
+Supported state vocabulary:
+- `pending_payment`
+- `active`
+- `past_due`
+- `cancel_scheduled`
+- `cancelled`
+- `expired`
+- `suspended`
+
+Implemented transition safeguards:
+1. Initial activation requires payment evidence marked as originating from
+   the trusted billing boundary; client callbacks and seller assertions are
+   not payment verification.
+2. Renewal cannot shorten the existing paid-through period.
+3. Expiry cannot occur before the recorded paid-through timestamp.
+4. Scheduled cancellation preserves the already-paid period boundary.
+5. Terminal `cancelled` and `expired` states cannot be silently reactivated.
+6. Every transition requires the expected aggregate version and increments
+   that version, providing an optimistic-concurrency contract for persistence.
+7. The returned state is immutable; persistence must atomically store it with
+   an append-only audit event.
+
+Important integration boundary:
+- The TypeScript payment-evidence shape is not cryptographic proof and is not
+  an authorization boundary. Only an internal adapter that has independently
+  authenticated and reconciled provider evidence may construct it.
+- The database layer must enforce unique provider event/idempotency keys,
+  expected-version compare-and-swap, tenant ownership, and atomic audit
+  persistence. None of those guarantees is supplied by this pure module.
+- The current lifecycle is not connected to API routes, database tables,
+  payment providers, schedulers, or entitlement activation.
+- Grace periods, refunds, proration, plan changes, trial periods, and
+  post-cancellation read-only access remain product decisions.
+
+Tests are specified in
+`test/subscriptions/subscription-lifecycle.test.ts`. They cover verified
+activation, invalid evidence, stale versions, paid-period preservation,
+cancellation scheduling, expiry boundaries, and suspension separation.
+
+**Implementation state:** domain transition foundation only; no persistence
+or live billing. Release remains HOLD.
