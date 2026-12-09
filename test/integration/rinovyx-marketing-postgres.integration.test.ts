@@ -306,6 +306,10 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(blocked.status).toBe(423);
     expect(blocked.body).toEqual({ error: "merchant_suspended" });
 
+    await adminPool.query(
+      "UPDATE tenant_memberships SET role = 'owner' WHERE tenant_id = $1 AND internal_user_id = $2::uuid",
+      [tenantId, userId]
+    );
     const payment = await request(app)
       .post(`/commission/statements/${statementId}/payment-submissions`)
       .query({ tenantId })
@@ -318,6 +322,10 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(payment.status).toBe(201);
     expect(payment.body.submission.state).toBe("submitted");
     expect(payment.body.verificationRequired).toBe(true);
+    await adminPool.query(
+      "UPDATE tenant_memberships SET role = 'manager' WHERE tenant_id = $1 AND internal_user_id = $2::uuid",
+      [tenantId, userId]
+    );
 
     const deniedAudit = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM security_audit_events
