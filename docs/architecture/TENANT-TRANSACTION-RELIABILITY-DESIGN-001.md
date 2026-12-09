@@ -3123,3 +3123,105 @@ The report must capture the environment identifier, schema migration version, qu
 **PRIVILEGED DATABASE REVIEW: REVISE REQUIRED — NOT RELEASE-READY.** The source contains explicit privileged-function patterns and a distinct platform executor, but the invitation lookup grant path, full SECURITY DEFINER inventory, live role graph, effective ACLs, RLS behavior and adversarial tests remain unproven.
 
 No database connection, SQL execution, migration, role/grant change, source-code change, provider action, financial operation, worker activation, merge, release or deployment occurred. Section 53 does not authorize any of those actions.
+
+
+---
+
+## 54. Subscription entitlement enforcement and runtime integration review
+
+**Revision:** R1.2.0  
+**Review commit:** `efc8b34e8f5615c3cb3a6cc86f886ed26f54d919`.  
+**Scope:** plan publication, entitlement evaluator, subscription persistence ports, authenticated API composition and RINOVYX route enforcement.  
+**Evidence class:** E1 — pinned source inspection.  
+**Status:** DRAFT — NOT APPROVED — DESIGN ONLY.
+
+### 54.1 Executive result
+
+The repository contains a fail-closed plan identity catalog and a pure server-side feature entitlement evaluator. However, the four plans are all draft, have no price version or entitlement-set version, and are not purchasable. The entitlement evaluator accepts a trusted snapshot as an input but the inspected subscription repository does not expose an entitlement-snapshot loading operation. The authenticated RINOVYX API router does not mount a subscription router, and the inspected domain routers do not invoke `assertFeatureEntitled`.
+
+**Disposition: SUBSCRIPTION FEATURE GATING IS DESIGN/DOMAIN FOUNDATION ONLY — NOT ACTIVE IN THE AUTHENTICATED STORE API.** This is consistent with the current PR description; it must not be represented as a completed subscription paywall or active plan enforcement.
+
+### 54.2 Source evidence
+
+| Component | Pinned source | Observed behavior | Classification |
+|---|---|---|---|
+| Plan identity catalog | `src/subscriptions/plan-catalog.ts` | Basic, Professional, Pro and Business are hard-coded as draft; priceVersionId, entitlementSetVersionId and effective windows are null | SOURCE IMPLEMENTED; NO PLAN PUBLISHED |
+| Plan availability guard | `evaluatePlanAvailability`, `assertPlanPurchasable` | Fail-closed on draft/retired state, missing price, missing entitlement set and invalid/effective windows | SOURCE IMPLEMENTED |
+| Feature evaluator | `src/subscriptions/entitlements.ts` | Validates feature key, trusted snapshot shape, store identity, active status, entitlement-set ID and effective time window | SOURCE IMPLEMENTED; PURE DOMAIN FUNCTION |
+| Feature assertion | `assertFeatureEntitled` | Throws a typed denial when evaluator rejects the supplied snapshot | SOURCE IMPLEMENTED; NO ROUTE CALL OBSERVED |
+| Subscription repository port | `src/subscriptions/subscription-repository.ts` | Tenant-scoped aggregate read/create-pending/compare-and-swap with audit boundary | SOURCE IMPLEMENTED |
+| Subscription service | `src/subscriptions/subscription-service.ts` | Applies subscription lifecycle commands through a unit of work | SOURCE IMPLEMENTED |
+| PostgreSQL subscription UoW | `src/subscriptions/postgres-subscription-unit-of-work.ts` | Reads and mutates subscription aggregate under tenant-scoped transaction | SOURCE IMPLEMENTED; depends on proposed subscription schema |
+| Subscription payment UoW | `src/subscriptions/postgres-subscription-payment-unit-of-work.ts` | File explicitly describes adapter as dormant and dependent on proposed schema/payment-event tables | DORMANT / DESIGN-DEPENDENT |
+| Authenticated router composition | `src/api/rinovyx-authenticated-router.ts` | Mounts tenant, workspace, dashboard, store, customer, follow-up, order, marketing, agent, commission, suspension, dispute and adjustment routers; no subscription router is mounted | SOURCE IMPLEMENTED; SUBSCRIPTION ROUTE ABSENT |
+| Store domain routes | `src/api/rinovyx-store-router.ts` and other inspected RINOVYX routers | Shared tenant authorization is present; no entitlement assertion call was observed in the bounded router set | PARTIAL — AUTHORIZATION EXISTS, SUBSCRIPTION GATE NOT OBSERVED |
+
+### 54.3 Missing runtime chain
+
+A production subscription entitlement check requires a complete trusted chain:
+
+1. Authenticate the user and resolve the active tenant membership.
+2. Load the tenant's authoritative subscription aggregate inside the same trusted tenant scope.
+3. Resolve immutable plan, price and entitlement-set versions effective for the subscription period.
+4. Build the entitlement snapshot on the server; never accept plan code, feature list, status or dates from client input.
+5. Call `assertFeatureEntitled` for the exact feature required by the route or operation.
+6. Deny by default when subscription, snapshot, entitlement set, effective window or feature is missing/invalid.
+7. Record a security/business audit event without leaking another tenant's subscription state.
+8. Re-evaluate entitlement at the mutation boundary for sensitive actions; do not rely only on a UI visibility check.
+9. Define explicit grace, suspension, cancellation, refund and dispute semantics before allowing state transitions to change access.
+10. Test tenant mismatch, stale cache, concurrent renewal, expired period, pending payment, payment reversal, missing entitlement and unknown feature.
+
+The inspected source provides portions of steps 1, 5 and the subscription aggregate persistence boundary. It does not establish the complete chain as an active API control.
+
+### 54.4 Separation from commission
+
+Subscription entitlement state and commission collection remain separate domains:
+- A paid subscription plan grants only its approved product capabilities.
+- Commission debt, seller receipt attestation, settlement, disputes and adjustments must not be interpreted as subscription payment or entitlement evidence.
+- Subscription payment success must not automatically clear a commission balance.
+- Commission suspension must not be silently substituted for subscription expiration or grace-period policy.
+- Any cross-domain access restriction must be expressed as an explicit policy with separate source event, actor, reason and audit record.
+
+No shared balance, journal, payment status or provider event is accepted as authoritative for both domains.
+
+### 54.5 Product and architecture decisions still required
+
+| ID | Decision | Why it blocks activation | Current state |
+|---|---|---|---|
+| SUB-54-01 | Authoritative store-to-billing-account identity | Prevents billing one workspace while granting another workspace access | OPEN |
+| SUB-54-02 | Subscription cardinality and replacement policy | Determines whether one store can have multiple active subscriptions, add-ons or scheduled changes | OPEN |
+| SUB-54-03 | Exact plan feature matrix and immutable entitlement versions | Determines what Basic, Professional, Pro and Business actually grant | OPEN |
+| SUB-54-04 | Price, currency, tax and billing interval | Required before any plan can be purchasable | OPEN |
+| SUB-54-05 | Grace, overdue, cancellation, pause and reactivation policy | Determines access during payment failure and subscription lifecycle changes | OPEN |
+| SUB-54-06 | Entitlement snapshot source, cache and invalidation | Prevents stale or client-forged access decisions | OPEN |
+| SUB-54-07 | Route-to-feature mapping | Ensures each paid capability is checked at the correct API/domain boundary | OPEN |
+| SUB-54-08 | Subscription payment verification and refund authority | Prevents unverified events from granting/revoking paid access | OPEN |
+| SUB-54-09 | Existing customer migration and trial policy | Prevents accidental loss or free grant of access during rollout | OPEN |
+| SUB-54-10 | Founder approval of commercial role and plan policy | Architecture must not silently choose business rules | PENDING |
+
+### 54.6 Release acceptance gates
+
+| Gate | Acceptance evidence | Current state |
+|---|---|---|
+| ENT-54-A | Approved plan/feature matrix with immutable version IDs | NOT READY |
+| ENT-54-B | Published price and entitlement versions with valid effective windows | NOT READY |
+| ENT-54-C | Trusted server-side entitlement snapshot loader | NOT FOUND IN BOUNDED SOURCE REVIEW |
+| ENT-54-D | Every protected API/domain operation mapped to a feature key | NOT READY |
+| ENT-54-E | Entitlement enforcement runs at server-side operation boundary | NOT OBSERVED IN ROUTER COMPOSITION |
+| ENT-54-F | Cache invalidation and renewal/expiry concurrency behavior | NOT VERIFIED |
+| ENT-54-G | Separate subscription and commission accounting/access policies | DESIGN PRINCIPLE DOCUMENTED; IMPLEMENTATION NOT VERIFIED |
+| ENT-54-H | Adversarial multi-tenant and lifecycle tests | NOT RUN IN THIS REVIEW |
+| ENT-54-I | Founder approval of commercial and access policy | PENDING |
+
+### 54.7 Next safe work package
+
+The next architecture-only deliverable is a **Route-to-Feature Entitlement Matrix**. It should map each current authenticated route and domain command to one of:
+- included in all active plans;
+- plan-gated by an explicit feature key;
+- internal/platform-only;
+- not included in V0.1;
+- disabled pending a separate approval.
+
+This matrix must not assign features to plan tiers or invent quotas/prices. Those are Founder commercial decisions. Once the mapping is approved, a separate implementation authorization is required before adding repository loaders, middleware, route guards, migrations, tests that alter runtime code, or activation wiring.
+
+**Section 54 disposition: DESIGN FOUNDATION PRESENT — RUNTIME ENFORCEMENT NOT ACTIVE — NOT RELEASE-READY.** No plan has been published or made purchasable. No subscription gate was wired into a route. No code, migration, database, role, grant, provider, payment, worker, release or deployment was changed or activated.
