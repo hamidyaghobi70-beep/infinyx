@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.8
+- Revision: 0.1.9
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
@@ -244,17 +244,11 @@ The eventual worker must re-read all policy inputs under the tenant transaction 
 
 This section is an architecture contract only. It does not add a migration, grant a worker role, implement a worker, enable a scheduler, or authorize runtime activation.
 
-## 13. Lease-token fencing boundary — implemented schema/function, dormant (revision 0.1.7)
+## 13. Lease-token fencing boundary — superseded by revision 0.1.8
 
-Migration 045 adds nullable `lease_token` and a validated table constraint requiring all three lease fields (`locked_by`, `locked_until`, and `lease_token`) exactly while a job is in `processing`. It replaces the update guard so a claim requires a fresh token and finite future lease; renewal must preserve the owner and token, extend the existing unexpired lease, and leave the attempt count unchanged; and transitions out of processing must release all lease fields while the prior lease is still valid.
+Migration 045 introduced per-claim lease tokens and a tenant-scoped SECURITY INVOKER transition function. The original section 13 described the state before migration 046 and is retained here only as a revision-history marker. Its statements that claim and recovery functions did not exist are superseded by section 14 below.
 
-The migration adds `transition_rinovyx_commission_suspension_outbox_lease`, a SECURITY INVOKER database function. It checks the active `app.tenant_id` context and matches tenant, job, worker ID, lease token, processing state, and unexpired lease in one conditional update. It supports bounded renewal and retry, completion, cancellation, and dead-letter transitions. Stale or replaced tokens match no row and return false. Retry does not increment attempts a second time; the claim already consumed that attempt. Error codes are constrained to sanitized identifiers.
-
-The transition function is revoked from PUBLIC and `infinyx_app`; no worker role is created and no worker permission is granted. The ordinary application role remains INSERT-only on the outbox. There is still no claim function, lease-recovery function, worker process, scheduler, or runtime activation. In particular, expired processing jobs are **not yet automatically recovered**. A future migration must add a restricted claim/recovery boundary with atomic expired-lease compare-and-set behavior and tests for exhausted attempts and concurrent recovery.
-
-The PostgreSQL integration test seeds a processing fixture (the real receipt is not yet 24 hours old), then exercises successful renewal, stale-token rejection, and retry without a second attempt increment. This is not evidence of a real due-job claim. These assertions were pending CI at revision 0.1.7 and are not verified test evidence. This revision is architecture/implementation work only and grants no activation permission.
-
-## 14. Atomic claim and expired-lease recovery functions — implemented, dormant (revision 0.1.8)
+## 14. Atomic claim and expired-lease recovery functions — implemented, dormant (revision 0.1.9)
 
 Migration 046 adds two SECURITY INVOKER functions:
 
@@ -263,7 +257,12 @@ Migration 046 adds two SECURITY INVOKER functions:
 
 The update guard permits an expired processing row to be recovered only through the defined pending/dead-letter shape, with all lease fields cleared, a database-future retry time, and the exact recovery error code. A stale worker cannot renew or complete after expiry. The claim and recovery functions are revoked from PUBLIC and `infinyx_app`. No worker role is created, no function grant is issued, and no scheduler or runtime process is activated. The ordinary application role remains INSERT-only.
 
-The PostgreSQL integration test seeds processing rows as controlled fixtures because the normal payment receipt deadline is 24 hours and must not be bypassed in production. It checks renewal, stale-token rejection, retry without double-counting, concurrent recovery with one total winner, retryable recovery, exhausted-attempt dead-letter, and refusal to claim a not-yet-due job. These are test assertions pending current-HEAD CI; they are not yet verified results. A real due-job claim through the production worker identity and the end-to-end suspension transaction remain future work.
+The PostgreSQL integration test seeds processing rows as controlled fixtures because the normal payment receipt deadline is 24 hours and must not be bypassed in production. It checks renewal, stale-token rejection, retry without double-counting, concurrent recovery with one total winner, retryable recovery, exhausted-attempt dead-letter, and refusal to claim a not-yet-due job. The full CI run for PR #163 at HEAD `24a52a55ce9941e8fad50df9441cff1406cbd95e` completed successfully: PostgreSQL RLS integration, dependency security audit, Ubuntu Node 22/24, Windows Node 22/24, macOS Node 22/24, and Keycloak OIDC/PostgreSQL BFF interoperability all passed. The separate RINOVYX RTL Browser E2E run also passed. This verifies the current assertions, not a production worker or a real due-job claim through a worker identity. A real due-job claim through the production worker identity and the end-to-end suspension transaction remain future work.
 
 F-02 therefore remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. This section records database primitives only and grants no worker, scheduler, provider, or runtime activation permission.
 
+## 15. Verification record — PR #163 HEAD 24a52a55 (2026-12-09)
+
+The CI and Browser E2E workflows for the stated HEAD completed successfully. All nine CI jobs passed: PostgreSQL RLS Integration; Dependency Security Audit; Ubuntu Node 22 and 24; Windows Node 22 and 24; macOS Node 22 and 24; and Keycloak OIDC/PostgreSQL BFF Interoperability. RINOVYX RTL Browser E2E passed separately.
+
+This verification record is limited to the workflow checks and fixtures actually executed. It does not establish a running worker, worker-role grants, live scheduler, provider activation, real 24-hour-due claim under a worker identity, or end-to-end merchant suspension. F-02 remains OPEN / NOT IMPLEMENTED operationally. Founder approval remains PENDING and runtime activation remains PROHIBITED.
