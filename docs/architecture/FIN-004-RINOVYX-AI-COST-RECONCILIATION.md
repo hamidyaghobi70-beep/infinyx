@@ -35,3 +35,16 @@ No provider account, credential, connection, paid benchmark or financial operati
 ## Repository cost-evidence status (R0.1.1)
 
 The reviewed source tree contains agent/model execution abstractions but no dedicated AI usage ledger, provider-cost repository, usage reconciliation worker or provider billing adapter was identified. No provider/model pricing schedule, measured token-cost sample, or production cost dataset was established by this review. Consequently, the 8% direct AI-cost target, 25% total variable-cost ceiling and 75% contribution-margin target remain unvalidated planning thresholds. The quota budget figures must not be presented as demonstrated unit economics until real provider/model benchmark evidence and infrastructure allocation are collected.
+
+## Deep repository verification — cost attribution (R0.1.2)
+
+No dedicated provider billing adapter, provider usage import, model price schedule registry, AI cost repository, or cost reconciliation worker was identified in the reviewed branch evidence. No measured provider/model usage sample or production cost dataset is available to validate the financial targets in this document.
+
+Therefore:
+- The 8% AI cost ceiling, 25% total variable-cost ceiling and 75% contribution-margin target remain planning thresholds only.
+- Per-plan quota quantities cannot yet be defended as cost-safe.
+- Estimated model cost cannot be represented as actual cost; provider invoice/usage evidence must be independently matched to an internal request and tenant.
+- Retries, tool calls, cached/reasoning tokens and provider-specific billable dimensions need immutable price-version treatment.
+- Foreign-exchange and canonical currency conversion must be auditable; floating-point arithmetic is not acceptable for money.
+
+Acceptance requires versioned provider/model price snapshots, raw usage evidence, exact monetary arithmetic, tenant/request attribution, variance thresholds and exception workflow, plus benchmark scenarios using actual provider pricing. No provider was selected or connected and no paid benchmark was run.
