@@ -705,7 +705,9 @@
           }});
         }
         makeRow(list,item.name,
-          "کد "+item.sourceCode+" · "+item.status+" · فرصت "+item.leads+" · مشتری "+item.customers+
+          "کد "+item.sourceCode+" · "+item.status+" · سرنخ منتسب "+item.leads+
+          " · تبدیل‌شده "+(Number.isSafeInteger(item.convertedLeads)?item.convertedLeads:0)+
+          " · نرخ تبدیل "+(Number.isFinite(item.conversionRatePercent)?item.conversionRatePercent:0)+"%"+
           " · سفارش منتسب "+item.attributedOrders+" · مبلغ ثبت‌شده "+value,actions);
       });
       setFormStatus("marketing-performance-status","گزارش از داده‌های ثبت‌شده همین فروشگاه دریافت شد.","success");
