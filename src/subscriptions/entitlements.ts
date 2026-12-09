@@ -6,7 +6,7 @@
  * A plan label alone is not an entitlement grant.
  */
 
-import type { RinovyxPlanCode } from "./plan-catalog.js";
+import { isRinovyxPlanCode, type RinovyxPlanCode } from "./plan-catalog.js";
 
 export const RINOVYX_FEATURE_KEYS = Object.freeze([
   "store.profile.manage",
@@ -78,7 +78,9 @@ export function evaluateFeatureEntitlement(
   if (
     !isValidIdentifier(snapshot.storeId) ||
     !isValidIdentifier(snapshot.planVersionId) ||
-    !isValidIdentifier(snapshot.planCode) ||
+    !isRinovyxPlanCode(snapshot.planCode) ||
+    !Array.isArray(snapshot.features) ||
+    snapshot.features.some((candidate) => typeof candidate !== "string" || !isFeatureKey(candidate)) ||
     !Number.isFinite(at.getTime())
   ) {
     return { allowed: false, reason: "invalid_snapshot" };
