@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -108,6 +109,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
     ownerApp.use(express.json());
     ownerApp.use(createRinovyxOrderRouter(appPool));
+    ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -247,6 +249,34 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .query({ tenantId })
       .send({});
     expect(confirmed.status).toBe(200);
+
+    const fulfilled = await request(ownerApp)
+      .post(`/store/orders/${orderId}/fulfill`)
+      .query({ tenantId })
+      .send({});
+    expect(fulfilled.status).toBe(200);
+
+    const assessmentWithoutReceipt = await request(ownerApp)
+      .post(`/commission/orders/${orderId}/assess`)
+      .query({ tenantId })
+      .send({});
+    expect(assessmentWithoutReceipt.status).toBe(409);
+    expect(assessmentWithoutReceipt.body).toEqual({ error: "payment_receipt_required" });
+
+    const receipt = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: `commission-receipt-${randomUUID()}` });
+    expect(receipt.status).toBe(201);
+
+    const assessmentAfterReceipt = await request(ownerApp)
+      .post(`/commission/orders/${orderId}/assess`)
+      .query({ tenantId })
+      .send({});
+    // Receipt validation has passed; the next fail-closed gate is the
+    // intentionally unconfigured Founder-approved commission rate.
+    expect(assessmentAfterReceipt.status).toBe(409);
+    expect(assessmentAfterReceipt.body).toEqual({ error: "commission_rate_not_configured" });
 
     const persisted = await adminPool.query<{
       customer_campaign_id: string | null;
