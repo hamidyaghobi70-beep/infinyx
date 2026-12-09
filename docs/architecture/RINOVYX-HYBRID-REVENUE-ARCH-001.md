@@ -323,3 +323,37 @@ This document does not authorize:
 - production deployment, release, or customer onboarding.
 
 **Current decision state:** Architecture DRAFT. Plan identities recorded. Commercial configuration unresolved. Release HOLD.
+
+
+## 16. Entitlement matrix and runtime guard (R0.1.0 extension)
+
+The proposed tier packaging is maintained separately in
+`docs/product/RINOVYX-PLAN-ENTITLEMENT-MATRIX-001.md`. It uses only capabilities
+identified in the current product roadmap and clearly distinguishes roadmap
+candidates from implemented/release-ready features.
+
+The first code foundation is:
+- `src/subscriptions/plan-catalog.ts`: stable four-plan identifiers and
+  fail-closed publication/purchase guard;
+- `src/subscriptions/entitlements.ts`: server-side feature entitlement
+  evaluation against a trusted, tenant-scoped, time-bounded snapshot;
+- `test/subscriptions/plan-catalog.test.ts` and
+  `test/subscriptions/entitlements.test.ts`: unit-level denial and validity
+  coverage.
+
+Runtime invariants:
+1. A plan code or UI label alone never grants access.
+2. A missing subscription, inactive subscription, missing entitlement-set
+   version, malformed effective window, unknown feature, or absent feature
+   grant is denied.
+3. The entitlement snapshot must be loaded by the server for the authenticated
+   store; never accept it from client input.
+4. The current catalog contains no published plan, price, quota, or feature
+   assignment. The guard is a foundation, not live subscription activation.
+5. These pure functions are not yet wired into production API authorization.
+   Integration requires an approved persistence model, RLS, authenticated
+   repository, and route-by-route authorization tests.
+
+The matrix is a proposed packaging decision, not an approved promise of
+availability. Product implementation status must be verified independently
+before any tier includes a feature in a customer-facing offer.
