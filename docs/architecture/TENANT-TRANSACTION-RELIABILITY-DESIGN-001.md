@@ -917,3 +917,65 @@ Invitation acceptance is not closed end-to-end in the current bounded source rev
 
 No code, tests, schema, migration, provider, endpoint, worker, or runtime behavior was changed. No tests were executed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
+## 30. Commission receipt and suspension outbox end-to-end audit
+
+### 30.1 Seller receipt is the durable trigger, not bank verification
+
+The order API's `POST /store/orders/:orderId/payment-receipt` accepts a bounded caller idempotency key and locks the order row. It records a seller assertion that the full customer payment was received; the database owns `received_at`. The route explicitly states that this is not bank verification.
+
+The receipt transaction:
+- rejects orders that are neither confirmed nor fulfilled;
+- looks up an existing receipt by order ID or idempotency key and returns the original receipt only when both order and key match;
+- inserts the receipt with amount/currency copied from the order;
+- inserts one durable suspension-evaluation outbox row with `due_at = received_at + 24 hours`;
+- appends the security audit event in the same tenant transaction.
+
+The receipt table's uniqueness constraints and the outbox unique key `(tenant_id, receipt_id, job_type)` are intended to prevent duplicate receipt/evaluation identities. Since receipt, outbox row, and audit are in one transaction, a definitive rollback should leave none of them; an applied-but-unacknowledged COMMIT requires read-back by the same order/idempotency identity. The route has no explicit transaction-level read-back path, and the generic tenant helper still has the uncertain-client disposal defect documented earlier.
+
+### 30.2 Outbox is durable but not operationally activated
+
+Migrations 042–046 define a progressively hardened outbox:
+- tenant RLS and an immutable receipt/job identity;
+- a database-enforced due time exactly 24 hours after receipt;
+- bounded attempt count, claim timing and terminal transitions;
+- `FOR UPDATE SKIP LOCKED` batch claiming;
+- finite leases and per-claim lease tokens;
+- lease-fenced renew/retry/complete/cancel/dead-letter transitions;
+- expired-lease recovery with bounded exponential backoff and dead-lettering.
+
+However, the current source tree contains no worker/scheduler implementation for this outbox. The authenticated API router mounts the order and manual suspension routers, but does not mount a worker (nor should an HTTP router itself activate one). Migration 045 revokes the lease-transition function from PUBLIC and `infinyx_app`; migration 046 similarly revokes claim and recovery functions from PUBLIC and `infinyx_app`. The reviewed migrations do not grant those functions to a separately named worker role, and no worker role provisioning or worker adapter was found in the bounded migration/source scan.
+
+The order route comments explicitly describe the inserted job as durable but dormant and state that no worker, scheduler, or automatic suspension starts on insertion. The manual suspension router likewise documents that no scheduler/background worker is started. Therefore the 24-hour outbox is a prepared durable mechanism, not an active automatic suspension system.
+
+### 30.3 Current tests do not close the end-to-end contract
+
+The inspected `test/api/rinovyx-order-router.test.ts` covers authentication, request validation, order creation and audit insertion; it has no payment-receipt/outbox test. The commission router tests cover API boundary validation and unavailable/disabled operations, not assessment or settlement transaction behavior. The suspension router tests cover request validation and authentication boundary behavior, not actual suspension transitions. The bounded test-tree scan found no dedicated outbox worker, claim/lease, recovery, or PostgreSQL lost-ack integration suite.
+
+This is a test-coverage finding from the inspected branch tree, not a claim that no external operational test exists.
+
+### 30.4 Critical separation of financial states
+
+The following states must remain distinct:
+1. Customer says payment was received — seller assertion/receipt.
+2. Commission assessment — internal calculation from an eligible fulfilled order and approved rate.
+3. Daily statement — aggregation and close of payable commission.
+4. Store pays INFINYX — currently represented by seller-submitted payment evidence and a separately controlled platform verification flow.
+5. Suspension — a policy enforcement action after the authoritative due/cutoff conditions are met.
+
+A seller receipt must never be treated as proof that the store paid INFINYX. Likewise, the outbox's 24-hour evaluation due time is anchored to the customer's payment receipt, whereas the suspension router's eligibility is derived from persisted settlement statements and the settlement cutoff policy. Those are distinct clocks and business events; any automatic worker must not equate them without an approved policy and a complete reconciliation model.
+
+### 30.5 Required closure before automatic suspension
+
+Before enabling any worker or scheduler:
+- define the exact authoritative event that starts the merchant's 24-hour commission-payment deadline and prove it matches the agreed business policy;
+- reconcile the receipt-relative outbox due time with statement-close, payment-submission, verified-payment, dispute, grace, and suspension-cutoff rules;
+- provision a least-privilege dedicated worker role and explicitly grant only the required claim/recovery/transition functions and table access;
+- implement a worker with durable job identity, lease-token fencing, bounded attempts, observability, alerting and dead-letter review;
+- make the worker's suspension decision idempotent against current statement/payment/dispute state under the same tenant/service lock;
+- prove that stale workers cannot complete or mutate jobs after lease expiry/reclaim;
+- prove that worker crash after side effect but before outbox completion cannot create duplicate suspension or inconsistent audit;
+- add PostgreSQL integration tests for concurrent claims, lease expiry/reclaim, stale lease token, retry exhaustion, receipt/outbox atomicity, COMMIT lost acknowledgement, dispute and verified-payment races;
+- keep worker activation, provider access, and automatic enforcement disabled until separate Founder approval.
+
+No worker, scheduler, role, grant, migration, provider, payment, or suspension operation was created or activated. No tests were executed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
