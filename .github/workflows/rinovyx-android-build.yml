@@ -34,7 +34,8 @@ jobs:
           sdkmanager_path="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$sdkmanager_path"
           echo "$(dirname "$sdkmanager_path")" >> "$GITHUB_PATH"
-          yes | "$sdkmanager_path" --sdk_root="$sdk_root" --licenses
+          # sdkmanager closes the input pipe after accepting all licenses; ignore only that expected pipe-close status.
+          yes | "$sdkmanager_path" --sdk_root="$sdk_root" --licenses || true
           "$sdkmanager_path" --sdk_root="$sdk_root" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
