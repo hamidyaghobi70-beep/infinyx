@@ -232,3 +232,12 @@ No implementation, role/grant/RLS change, secret provisioning, provider connecti
 **Status: APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approved the V0.1 financial security, tenant isolation, access control and sensitive-data protection policy. Access must derive from authenticated identity, active membership and least privilege. Tenant isolation must be enforced at application, repository and database layers and demonstrated through negative tests. Subscription, AI Usage and Commission retain separate access and financial-operation boundaries. Privileged operations and financial corrections must be auditable.
 
 Mandatory production acceptance evidence remains outstanding. No code change, migration, RLS/grant modification, provider connection, live-data access, publication or operational activation is authorized.
+
+
+## 2.8 DEC-FIN-09 proposal — commission overdue and enforcement (2026-12-10)
+
+**Status: PENDING FOUNDER APPROVAL.** Proposal registered at `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`.
+
+Recommended V0.1 default: preserve the 24-hour due time calculated from the database-owned seller customer-payment receipt timestamp; after expiry, move the valid obligation to an overdue manual finance-review queue. No automatic store suspension in V0.1. A dispute pauses enforcement for the disputed amount; payment submission or an ambiguous transfer is not settlement; only trusted verification settles an obligation. Any future restriction requires separate Founder decision and operational authorization, evidence-backed review, notice, appeal, proportionate scope and tested reinstatement.
+
+Existing outbox insertion is dormant and does not establish an active worker. No worker activation, automatic suspension, payment-provider connection, money movement, code change, migration, publication or deployment is authorized.
