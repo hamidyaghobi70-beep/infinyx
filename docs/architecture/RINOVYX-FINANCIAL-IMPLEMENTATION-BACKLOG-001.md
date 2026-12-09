@@ -27,7 +27,7 @@ These decisions block final implementation contracts. Record each decision and i
 | DEC-FIN-02 | **FOUNDER APPROVED (2026-12-10):** net merchandise amount actually collected; exclude separately identified tax/shipping, subtract discounts, and handle refunds/chargebacks through linked adjustments. | Current total_minor_units basis is insufficient; order components must be modeled before implementation | Assessment calculation and statements |
 | DEC-FIN-03 | Refund, cancellation, chargeback and partial-refund treatment | Must preserve posted history through linked adjustments/reversals | Ledger and dispute workflows |
 | DEC-FIN-04 | Effective commission rates, who may propose/approve them, and version/effective-date rules | No Founder-approved rate; assessment fails closed without effective rule | Rate provisioning and assessment |
-| DEC-FIN-05 | Subscription policy: trial eligibility, one-trial rule, grace, retry/dunning, cancellation, renewal, proration and refund | Trial concept discussed; several policy details unresolved | Billing lifecycle and customer terms |
+| DEC-FIN-05 | **PENDING Founder disposition:** cardless 7-day trial once per verified store; no automatic trial-to-paid conversion; explicit renewal consent; 7-day grace; retry schedule days 0/1/3/5; UNKNOWN_OUTCOME held for reconciliation; cancel renewal anytime with access through paid-through date; no automatic V0.1 proration; linked, auditable subscription refunds | Detailed recommendation prepared in Founder decision brief. These are proposals only; consumer-law/legal review required. No billing activation or implementation authorization. | Billing lifecycle and customer terms |
 | DEC-FIN-06 | Confirm plan price anchors and discount schedule for eventual publication | Design baseline only: Basic 299k, Professional 699k, Pro 1.49m, Business from 3.9m toman; quarterly 5%, semiannual 10%, annual 15% | Catalog publication and invoice snapshots |
 | DEC-FIN-07 | AI quota units, included credits, overage policy and plan entitlements | Quotas provisional; provider cost benchmarks absent | Reservation and entitlement enforcement |
 | DEC-FIN-08 | AI unknown-outcome and customer-visible retry/refund policy | Provider billing outcome may remain ambiguous | Usage settlement and support runbooks |
@@ -182,3 +182,10 @@ Waves may overlap only where dependencies are satisfied and domain ownership rem
 The next safe task is to turn DEC-FIN-01 through DEC-FIN-10 into a Founder decision record, starting with commission eligibility and commission basis because they directly affect merchant promises and ledger calculations. Until those decisions are recorded, the dependent implementation tasks remain blocked.
 
 **Disposition: PLANNING BASELINE ONLY — NO IMPLEMENTATION AUTHORIZATION.**
+
+
+## 2.2 DEC-FIN-05 preparation status — 2026-12-10
+
+A detailed subscription-lifecycle recommendation has been added to the Founder decision brief. DEC-FIN-05 remains **PENDING** until the Founder explicitly approves or modifies the exact policy. The recommended defaults cover trial eligibility/conversion, renewal consent, failed-payment retries, grace, cancellation, expiry, reinstatement, plan changes/proration, refunds and immutable audit evidence.
+
+The current subscription implementation is a dormant domain foundation, not an operational billing service. No migration, API wiring, invoice issuance, provider integration, payment collection, refund execution, scheduler/worker activation or paid entitlement enforcement is authorized by this preparation.
