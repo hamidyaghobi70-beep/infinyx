@@ -35,6 +35,8 @@ export interface PaymentEventIdentity {
 }
 
 export interface PaymentEventClaim {
+  /** Tenant persisted with the globally unique provider-event identity. */
+  readonly tenantId: string;
   readonly paymentEventId: string;
   readonly payloadMatches: boolean;
   readonly state: PersistedPaymentEventState;
