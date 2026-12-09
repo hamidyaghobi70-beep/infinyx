@@ -119,3 +119,77 @@ Required tests for this boundary:
 7. Audit insertion failure aborts the same transaction as suspension and outbox completion.
 
 Status: BLOCKING / DESIGN DECISION REQUIRED. Worker implementation and activation remain unauthorized.
+
+## 10. Proposed system transaction boundary — design proposal, not implementation
+
+### 10.1 Context model
+
+Do not overload the current human `TenantTransactionContext`. Introduce a distinct internal system context type in the persistence boundary, held in the same private WeakMap/registry and distinguishable by a closed discriminant (for example `kind: "system"`). A transaction is accepted as system-scoped only if it was created by the dedicated internal factory; callers cannot construct or register a context themselves.
+
+The factory must:
+- be module-private to the worker/persistence composition root; it must not be exported from request-facing API modules.
+- accept a validated claimed job identity (tenant ID, job ID, worker ID, lease token) rather than an arbitrary tenant selector.
+- open one database transaction, establish the RLS tenant setting, and re-read/lock the outbox row using all four identifiers plus `state = 'processing'` and an unexpired lease.
+- refuse to register the context unless the database confirms exactly one matching row and the receipt belongs to the same tenant.
+- bind the context to the transaction object and immutable tenant/job/lease identity; reject use after commit/rollback and reject any tenant mismatch.
+- never create an `AuthenticatedPrincipal`, membership, or human user ID.
+
+The lease validation is a transaction-entry check, not a substitute for final compare-and-set. The final outbox completion must still be fenced by the same lease token and occur in the business transaction.
+
+### 10.2 Database role and RLS boundary
+
+A future worker database role is a separate approval item. If approved, it must be a non-owner, non-superuser, non-`BYPASSRLS` role with only the exact table/function privileges required by the worker. It must not inherit `infinyx_app` or a broad migration/admin role. No credential or grant is created by this proposal.
+
+RLS remains enabled and forced on every tenant-owned table touched by the worker. The tenant GUC must be set transaction-locally only after the system process has authenticated to the database and validated the claimed job. The worker must not accept tenant IDs from HTTP/request input. Database role authentication proves the service class; the lease tuple proves authority over the particular job; RLS scopes every row access. These are separate controls and none replaces the others.
+
+The existing outbox claim/recovery functions are SECURITY INVOKER and require tenant session context. Their execution is currently revoked from PUBLIC and `infinyx_app`. Any future grant must be made only to the separately approved worker role, after privilege tests prove that the role cannot access unrelated tenant data or mutate unrelated rows. The existing application role must remain unable to SELECT/UPDATE/DELETE outbox rows or execute claim/recovery/transition functions.
+
+### 10.3 Audit event policy
+
+The current `SECURITY_AUDIT_EVENT_TYPES` list does not contain a worker suspension event. Do not reuse `privileged.action` as an unrestricted generic escape hatch.
+
+Add one narrowly named event type only after its schema contract is approved (proposed: `merchant.suspension.automated`). For system-context appends, enforce all of the following in the audit boundary, not merely in worker call sites:
+- event type exactly the approved automated suspension event;
+- outcome exactly `succeeded` for the committed suspension event;
+- tenant ID equals the immutable system transaction tenant;
+- actor user ID is always null;
+- resource type exactly `rinovyx.merchant_suspension`;
+- resource ID is the suspension row created in this same transaction;
+- correlation ID is a UUID derived from the durable outbox job ID (or a separately specified deterministic UUID mapping), never a user or request correlation ID;
+- occurred-at time is database-derived for persistence, or validated against a database timestamp contract; it must not be supplied by an untrusted job payload.
+
+A system transaction must not be able to append `tenant.access.denied`, authentication/session events, membership changes, arbitrary `privileged.action` records, or any event with a human actor. Human-context behavior remains unchanged.
+
+The current sink's tenant-context check should be refactored to validate a closed context union. The system branch must validate the event allowlist and immutable context before using the exact same transaction object for INSERT. It must not acquire a separate pool connection or commit independently.
+
+### 10.4 Atomic processing contract
+
+Within the one system transaction:
+1. Acquire the same `rinovyx-service:<tenant_id>` advisory transaction lock used by manual suspension and protected commercial writes.
+2. Re-read receipt, order, closed statements, disputes, verified payments, posted adjustments and active suspension state under tenant RLS.
+3. Re-evaluate eligibility from persisted rows; do not trust claimed payload fields.
+4. Insert one suspension row only if eligibility still holds.
+5. Append exactly one approved system audit event through the same transaction.
+6. Complete the outbox row with a compare-and-set on tenant, job, worker, lease token and unexpired lease.
+7. Commit all three effects together. If audit insertion or outbox completion fails, roll back the suspension insert as well.
+
+If eligibility no longer holds, do not insert a suspension or success audit. Transition the job to a policy-defined retry/cancel state using the same current lease and record only a bounded, sanitized outcome. The policy for open statements, disputed balances and not-yet-assessed commissions must be finalized before coding terminal transitions.
+
+### 10.5 Required security and concurrency tests
+
+- Human transaction cannot be cast, relabeled or passed as a system transaction.
+- A caller-created object or stale transaction cannot enter the system registry.
+- System context cannot append any event other than the approved automated suspension event.
+- System context cannot supply a human actor, a different tenant, a different resource type, or a non-job correlation ID.
+- A claimed job with wrong tenant, worker ID, token, state or expired lease cannot open a system transaction.
+- A valid lease that expires before final completion cannot complete the job or create a suspension.
+- Tenant RLS applies to every read and write; cross-tenant receipt, statement and suspension identifiers are rejected.
+- Ordinary `infinyx_app` cannot claim, read, renew, recover or complete outbox jobs.
+- Audit failure rolls back suspension and outbox completion.
+- Outbox completion failure rolls back suspension and audit.
+- Suspension insert failure creates neither audit nor completed outbox state.
+- Two concurrent workers/manual suspension paths produce at most one active suspension and one success audit.
+- Duplicate delivery after commit is a no-op and does not create a second audit event.
+- Correlation ID is stable across retries for the same durable job.
+
+Status: PROPOSED DESIGN ONLY. No code, role, grant, credential, scheduler or runtime worker is created or authorized by this section.
