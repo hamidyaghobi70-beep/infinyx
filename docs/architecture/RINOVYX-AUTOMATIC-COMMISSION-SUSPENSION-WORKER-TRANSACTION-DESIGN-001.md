@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.7
+- Revision: 0.1.8
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -614,3 +614,29 @@ Blocking ownership decision before a processor migration:
 6. Run cross-tenant negative tests under the actual worker login and the function's effective owner. Include a deliberately mismatched `app.tenant_id` and verify no row is read or changed.
 
 The current migrations' unqualified ownership is a deployment-role dependency, not proof of a production privilege escalation. The proposed dedicated owner and processor boundary are design requirements only. No role, ownership, grant, migration, credential or runtime change is made by this revision.
+
+
+### 14.13 Real-PostgreSQL role-isolation test design
+
+The current `test/security/postgres-rls.integration.test.ts` creates a per-suite login role with `NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`, grants it broad tenant-domain test privileges, and uses it for the existing tenant/API scenarios. It does not provision a dedicated outbox worker login, a non-login routine owner, or execute the claim/recovery/lease lifecycle functions. The existing outbox assertions are catalog/ACL assertions under the administrative connection; they do not prove behavior under a worker identity.
+
+The test design must use three distinct database identities, created only inside the disposable CI database:
+- Migration/admin identity: applies migrations and inspects catalogs; never used as the application/worker caller in behavioral assertions.
+- Routine owner: dedicated NOLOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE role. It owns only the approved narrow routines and has only the minimum underlying object rights required by the chosen SECURITY INVOKER/DEFINER model.
+- Worker login: LOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE; not a member of the routine owner; no table ownership and no direct outbox UPDATE/DELETE; EXECUTE only on explicitly approved worker entry points once Founder approval exists.
+
+The test fixture should create at least two tenants and jobs in each. Under the worker login:
+1. With tenant A context, claim returns only tenant A's due rows; tenant B rows remain untouched.
+2. Missing or mismatched tenant context is rejected and leaves all rows unchanged.
+3. Direct SELECT/INSERT/UPDATE/DELETE against the outbox is denied unless a separately reviewed privilege is strictly required.
+4. Direct invocation of claim/recovery/transition functions is denied unless that exact function is explicitly approved for the worker role.
+5. A worker cannot call a function by SET ROLE to the routine owner; membership and role inheritance are absent.
+6. A worker cannot alter function definitions, table ownership, policies, triggers, grants or role attributes.
+7. The routine owner is verified non-login, non-superuser and NOBYPASSRLS; the worker is not owner and not BYPASSRLS.
+8. Catalog assertions compare table `relowner`, routine `proowner`, `prosecdef`, ACLs, role attributes, role memberships and effective table/function privileges against an explicit allow-list.
+
+For the proposed processor, test under the actual worker login and inspect the effective role inside the routine. A SECURITY DEFINER processor must prove its owner remains subject to RLS and cannot read or mutate another tenant even when the caller supplies a foreign tenant ID. A SECURITY INVOKER processor must prove the worker has only the minimum table privileges needed and that all writes remain protected by forced RLS. Do not combine both privilege models in one test expectation.
+
+The first test-only stage can validate the current dormant baseline: app/PUBLIC cannot execute lifecycle functions; the current worker role does not exist; no worker grants exist; no worker login can mutate the outbox. Tests that require an enabled worker role or processor function are gated until the corrective migration, security review and explicit Founder approval. The test suite must never create production roles or grants.
+
+This is a test plan, not an implementation authorization. No role, function, grant, credential, migration or activation is added by this revision.
