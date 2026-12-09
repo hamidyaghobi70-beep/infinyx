@@ -212,3 +212,20 @@ Required closure:
 **HOLD — NOT READY FOR RELEASE OR AUTOMATIC WORKER APPROVAL.**
 
 F-01 central suspension enforcement has a recorded implementation and PostgreSQL test path, but current-HEAD CI remains incomplete until macOS Node 24 finishes. F-02 automatic worker activation remains unimplemented and unauthorized. F-05 is an additional source-level security blocker. The current evidence does not authorize production migration, worker privileges, scheduler activation, merge, or release.
+
+
+## CI completion addendum — 2026-12-09
+
+The previously in-progress workflow runs for the documentation-integrated commit `8e3e2c2a65d5750eaafa20480b85d0e4d4cc910b` have now completed:
+
+- CI run `48381339234`: SUCCESS, all 9 jobs successful.
+- RINOVYX RTL Browser E2E run `48381338903`: SUCCESS.
+- PostgreSQL RLS Integration: SUCCESS.
+- Keycloak OIDC and PostgreSQL BFF Interoperability: SUCCESS.
+- Dependency Security Audit: SUCCESS.
+- Node 22 verification: Ubuntu, Windows and macOS SUCCESS.
+- Node 24 verification: Ubuntu, Windows and macOS SUCCESS.
+
+This closes the CI-completion item for commit `8e3e2c2` only. It does not close the standalone outbox completion bypass (F-05), does not execute the dormant worker lifecycle, and does not establish production deployment, live OIDC realm MFA enforcement, provisioned finance staff, an approved commission rate/basis, or Android device QA.
+
+PR #163 remains OPEN / DRAFT / NOT MERGED. Release remains HOLD.
