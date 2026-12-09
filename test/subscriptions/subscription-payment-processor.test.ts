@@ -66,8 +66,8 @@ function fixture(overrides: Partial<SubscriptionPaymentTransaction> = {}) {
 
 const input = {
   authenticatedTenantId: "tenant-a",
-  paymentEventId: "payment-event-001",
-  auditEventId: "audit-event-001",
+  paymentEventId: "11111111-1111-4111-8111-111111111111",
+  auditEventId: "22222222-2222-4222-8222-222222222222",
   correlationId: "correlation-001",
   actor: { actorId: "system-billing", actorType: "system" as const },
   event
@@ -83,12 +83,12 @@ describe("atomic subscription payment processor", () => {
       tenantId: "tenant-a",
       invoiceId: "invoice-001",
       expectedStatus: "issued",
-      paymentEventId: "payment-event-001",
+      paymentEventId: "11111111-1111-4111-8111-111111111111",
       paidAt: event.verifiedAt
     });
     expect(tx.setPaymentEventState).toHaveBeenCalledWith({
       tenantId: "tenant-a",
-      paymentEventId: "payment-event-001",
+      paymentEventId: "11111111-1111-4111-8111-111111111111",
       state: "verified",
       verifiedAt: event.verifiedAt
     });
@@ -100,7 +100,7 @@ describe("atomic subscription payment processor", () => {
       claimProviderEvent: vi.fn(async () => ({
         claimed: false as const,
         existing: {
-          paymentEventId: "payment-event-existing",
+          paymentEventId: "33333333-3333-4333-8333-333333333333",
           payloadMatches: true,
           state: "verified" as const
         }
