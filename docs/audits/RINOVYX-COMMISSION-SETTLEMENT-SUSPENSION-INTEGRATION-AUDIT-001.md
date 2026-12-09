@@ -101,3 +101,11 @@ This is an implementation addendum only; it does not close F-02 or grant release
 3. PostgreSQL integration assertions were added for attempts above the maximum, an attempt time earlier than the due time, and mutation of the immutable due time. `db:migrate:check` now includes migration 043.
 4. These new assertions are awaiting the CI run for the current PR head. They are implementation evidence, not yet verified test evidence.
 5. F-02 remains OPEN / NOT IMPLEMENTED: no worker, scheduler, processor, or automatic suspension is active. Release remains HOLD; PR #163 remains OPEN / DRAFT / NOT MERGED.
+
+
+## Branch follow-up — Outbox claim boundary (2026-12-09)
+
+1. Migration 044 adds a database constraint enforcing `attempt_count <= max_attempts` for all rows and an update guard rejecting pending-to-processing claims before `next_attempt_at`.
+2. The migration syntax check includes 044. A PostgreSQL integration assertion attempts an early claim and expects the database to reject it.
+3. The migration and assertion are committed but remain unverified until the CI run for the current HEAD completes. This does not activate a worker or grant claim privileges to the application role.
+4. F-02 remains OPEN / NOT IMPLEMENTED. Automatic suspension remains inactive; release remains HOLD.
