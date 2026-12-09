@@ -17,7 +17,7 @@ This document authorizes design only. It does not authorize a scheduler, worker 
 ## 2. Existing implementation facts
 
 1. Orders expose `confirmed_at` and `fulfilled_at`. Migration 041 adds `rinovyx_order_payment_receipts`, an immutable tenant-scoped event table for seller assertions of full customer payment.
-2. Commission assessment currently requires a fulfilled, campaign-attributed order and a seller assertion `salePaymentConfirmed: true`. This assessment flag remains separate from the new payment-receipt event.
+2. Commission assessment now requires a persisted payment-receipt event for the same tenant/order; the legacy caller-supplied `salePaymentConfirmed` flag is rejected. Existing assessments remain idempotently readable.
 3. Daily settlement statements are grouped by Tehran calendar date and currency.
 4. Manual suspension currently evaluates closed/overdue statements and anchors its cutoff to the statement settlement date. The current minimum suspension is 24 hours after that cutoff.
 5. A central tenant-operation guard blocks configured commercial write permissions while a suspension is active. Commission read, payment submission, dispute handling and reactivation paths are intentionally kept available.
@@ -30,11 +30,11 @@ Migration 041 and `POST /store/orders/:orderId/payment-receipt` now record the a
 
 The table is protected by forced tenant RLS, a unique receipt per order and tenant/idempotency key, a database trigger that validates order status and exact total/currency, and an append-only update/delete guard. The API requires the owner-only `order.payment.receipt.record` permission and writes its security audit event in the same transaction. A matching retry returns the original receipt; a conflicting receipt is rejected.
 
-This V0.1 boundary records full-payment assertions only; partial customer payments are not supported by this endpoint. It is not bank verification. It does not assess commission, calculate or schedule a due job, suspend a merchant, or activate a worker.
+This V0.1 boundary records full-payment assertions only; partial customer payments are not supported by this endpoint. It is not bank verification. Commission assessment now checks for this persisted event before creating a new assessment. It does not schedule a due job, suspend a merchant, or activate a worker.
 
 ## 4. Remaining policy gap — automatic suspension timing
 
-The Founder policy is 24 hours from the store's receipt of customer payment. The current order lifecycle does not persist that event. Neither `fulfilled_at`, assessment creation time, nor the daily settlement cutoff is a safe substitute:
+The payment receipt timestamp and nominal 24-hour deadline are now persisted and exposed. The remaining gap is the durable evaluation path that reconciles this deadline with commission eligibility and the daily settlement lifecycle. Neither `fulfilled_at`, assessment creation time, nor the daily settlement cutoff is a safe substitute:
 
 - fulfillment can occur after customer payment;
 - commission assessment can be delayed after fulfillment;
@@ -42,13 +42,13 @@ The Founder policy is 24 hours from the store's receipt of customer payment. The
 
 Therefore automatic suspension MUST NOT be implemented by simply scheduling from `fulfilled_at`, `assessed_at`, or `settlement_date`.
 
-A future implementation requires a durable, tenant-scoped payment-receipt assertion/event on the order, recorded with a database timestamp and authenticated actor, idempotently and with an immutable audit trail. This event records the merchant's assertion, not independent bank/payment-provider proof. If stronger proof is required, a separately approved provider integration and verification boundary will be needed.
+The recorded event is the merchant's assertion, not independent bank/payment-provider proof. If stronger proof is required, a separately approved provider integration and verification boundary will be needed.
 
 ## 5. Proposed state and timing model
 
-### 5.1 Payment receipt event
+### 5.1 Payment receipt event — implemented
 
-Proposed order event fields:
+The event schema and endpoint described in Section 3 are implemented. The nominal deadline is database-derived. No second event or mutable order-level timestamp should be introduced. The event fields are:
 
 - `payment_receipt_event_id` UUID primary key;
 - `tenant_id`, `order_id`;
@@ -58,7 +58,7 @@ Proposed order event fields:
 - `idempotency_key` unique within tenant;
 - immutable creation metadata.
 
-Only an authorized seller action can record receipt. Client-supplied timestamps are rejected. Repeated requests with the same idempotency key and identical payload return the original event; reuse with different order or payload is rejected. A second conflicting receipt event for the same order is not silently accepted.
+Only the owner-authorized seller action can record receipt. Client-supplied timestamps are rejected. A matching idempotent retry returns the original event; a second conflicting receipt for the same order is rejected. Commission assessment checks the persisted event rather than trusting a request-body assertion.
 
 ### 5.2 Commission eligibility and due time
 
