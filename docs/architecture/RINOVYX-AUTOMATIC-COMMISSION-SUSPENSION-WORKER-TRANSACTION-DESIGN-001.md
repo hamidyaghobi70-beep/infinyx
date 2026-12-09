@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.0
+- Revision: 0.1.1
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -26,10 +26,10 @@ One job is processed in one PostgreSQL transaction using a separately provisione
    - states considered: `open`, `closed`, `overdue`, `disputed`;
    - a disputed statement blocks automatic suspension;
    - an open statement prevents suspension until it is closed;
-   - only closed/overdue statements with positive undisputed balance are candidates.
+   - only closed/overdue statements satisfying the existing manual-route predicate `amount_due_minor_units > disputed_amount_minor_units` are candidates. Do not replace this with a positive gross balance check.
 6. Check for an existing active suspension under the same tenant lock. If one exists, do not create another.
 7. Evaluate the newest unpaid eligible statement's Tehran settlement cutoff. Compute the instant for midnight after the settlement date using the IANA zone `Asia/Tehran` (equivalent PostgreSQL expression: `((settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')`). The minimum suspension end is cutoff plus an elapsed 24 hours.
-8. If suspension is eligible, insert exactly one `rinovyx_merchant_service_suspensions` row with `cutoff_at`, `suspended_at`, and `minimum_until`; append one `privileged.action / succeeded` security audit event with resource type `rinovyx.merchant_suspension` and the new suspension ID; mark the outbox job `completed` and set `completed_at`. These three writes must commit or roll back together.
+8. If suspension is eligible, insert exactly one `rinovyx_merchant_service_suspensions` row with `cutoff_at`, `suspended_at`, and `minimum_until`; append one `privileged.action / succeeded` security audit event with resource type `rinovyx.merchant_suspension` and the new suspension ID. The audit API permits a null user actor; do not fabricate a human `actorUserId` for a system worker. Use the outbox job UUID as the correlation ID only if the audit correlation semantics are approved for this purpose; mark the outbox job `completed` and set `completed_at`. These three writes must commit or roll back together.
 9. Commit. Any failure to append the audit event must roll back the suspension and outbox completion. No best-effort or out-of-transaction audit write is acceptable.
 
 ## 3. Non-suspension outcomes
@@ -87,3 +87,10 @@ The exact role membership, RLS policy, column-level grants, function ownership, 
 ## 7. Explicit non-authorization
 
 This document is a draft design only. It does not authorize implementation of a live worker, creation of credentials/roles/grants, scheduler activation, deployment, release, or automatic merchant suspension. Founder approval is required before the worker boundary is implemented or activated. PR #163 remains open and Draft; release remains HOLD.
+
+
+## 8. Source alignment note — revision 0.1.1
+
+The existing manual suspension route is the source-of-truth behavior for eligibility. Its SQL considers statement states `open`, `closed`, `overdue`, and `disputed`, and selects rows where the state is disputed or `amount_due_minor_units > disputed_amount_minor_units`. It rejects the whole evaluation if any selected statement is disputed or any selected statement remains open. It then considers closed/overdue rows and anchors the cutoff to the newest eligible statement. The worker must reuse this exact predicate and ordering, not an approximate balance calculation.
+
+The manual route also passes the active transaction into `recordSecurityAuditEvent`; the audit sink therefore participates in the same transaction. The worker must preserve that property. The audit event schema allows `actorUserId` to be absent/null, so a system worker must not impersonate a store owner or platform staff member. The correlation-ID convention for system-originated events is still a design decision and must be settled before implementation.
