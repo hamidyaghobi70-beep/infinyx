@@ -472,6 +472,13 @@ Transitions are version-fenced. Provider results are accepted only after a
 trusted internal provider boundary supplies the evidence; the TypeScript
 source marker is not cryptographic verification.
 
+The tenant-scoped persistence contract is now defined in
+`src/subscriptions/subscription-refund-repository.ts`. It requires locking the
+original verified payment, reserving cumulative partial-refund amounts,
+checking tenant-scoped idempotency, atomically inserting the request and audit,
+and version-fencing later changes. The detailed transaction sequence is in
+`RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001.md`.
+
 Safety boundaries:
 - Approval records an internal decision only. It does not contact a provider.
 - `handoff_started` is a workflow marker, not proof that a provider received
@@ -481,9 +488,10 @@ Safety boundaries:
   `succeeded` or `failed`.
 - Provider result amount and currency must exactly match the refund request.
   The request amount cannot exceed the original payment amount.
-- Concurrent and cumulative partial refunds require a tenant-scoped database
-  lock/serializable invariant against the original payment; the pure domain
-  check alone is insufficient.
+- Concurrent and cumulative partial refunds require the tenant-scoped
+  original-payment lock and reservation accounting specified in the
+  subscription persistence design; the pure domain check alone is
+  insufficient.
 - Successful refund evidence must be append-only and linked to the original
   payment and invoice. Do not rewrite the original successful payment event.
 - No automatic invoice credit note, entitlement revocation/proration,
@@ -491,6 +499,7 @@ Safety boundaries:
   implemented by this domain module. Each requires separate policy and
   persistence design approval.
 
-**Implementation state:** pure refund-request transition logic and unit tests
-only. No refund persistence adapter, provider handoff, migration, API route,
-worker, or real financial operation exists. Release HOLD.
+**Implementation state:** pure refund-request transition logic, unit tests,
+and a tenant-scoped persistence port exist. No refund application service,
+PostgreSQL adapter, schema, migration, provider handoff, API route, worker,
+or real financial operation exists. Release HOLD.
