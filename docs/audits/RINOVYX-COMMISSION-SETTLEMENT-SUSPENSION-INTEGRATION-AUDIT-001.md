@@ -365,3 +365,14 @@ The current retry state machine is incompatible with the approved F-07 policy un
 The manual route's current rule remains authoritative: relevant disputed or open statements block automatic suspension. Whether these cases should be automatically rechecked, sent to manual review, or terminally cancelled remains a Founder/product policy question; this audit does not select an outcome.
 
 **Disposition:** design specification only. No migration or runtime code changed. F-05/F-06 remain open; the F-07 retry-budget compatibility gap is now specified but not implemented. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
+
+
+## 21. Application-clock versus database-clock mismatch (2026-12-09)
+
+**Finding:** the manual suspension router uses application-process `new Date()` for cutoff and reactivation decisions and for `suspended_at`, while receipt/outbox due times and lease expiry use database-generated timestamps / `clock_timestamp()`. The suspension table columns `suspended_at` and `minimum_until` are required values without database defaults. The route also captures the decision time before waiting for the tenant advisory lock.
+
+**Impact:** application clock skew can make manual suspension or reactivation early or late relative to database-generated financial events. A stale pre-lock timestamp can cause a safe but unnecessary deferral. The current source does not demonstrate production exploitation; this is a correctness and consistency blocker for automatic processing because manual and worker paths must share one authoritative clock.
+
+**Required closure:** use a transaction-scoped database instant sampled after the tenant advisory lock for cutoff eligibility, reactivation eligibility, and persisted `suspended_at`; derive all worker scheduling and policy evaluation from the same authoritative clock contract. Keep Asia/Tehran date-boundary logic deterministic and validate it against deployed timezone data. Add tests for positive/negative app clock skew, pre-lock delay, exact cutoff boundaries, and manual/worker parity.
+
+**Disposition:** read-only source finding; no code or migration change. This is an additional blocker alongside F-05, F-06 and F-07. Release remains HOLD.
