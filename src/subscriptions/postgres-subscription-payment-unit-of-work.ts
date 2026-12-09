@@ -229,7 +229,13 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
     async compareAndSwapSubscriptionWithAudit(input: Parameters<SubscriptionPaymentTransaction["compareAndSwapSubscriptionWithAudit"]>[0]): Promise<boolean> {
       if (input.tenantId !== tenantId || input.auditEvent.tenantId !== tenantId ||
           input.auditEvent.subscriptionId !== input.nextRecord.subscriptionId ||
-          input.nextRecord.version !== input.expectedVersion + 1) {
+          input.nextRecord.version !== input.expectedVersion + 1 ||
+          input.auditEvent.previousVersion !== input.expectedVersion ||
+          input.auditEvent.resultingVersion !== input.nextRecord.version ||
+          !input.auditEvent.actor.actorId.trim() ||
+          !input.auditEvent.correlationId.trim() ||
+          !input.auditEvent.action.trim() ||
+          !Number.isFinite(Date.parse(input.auditEvent.occurredAt))) {
         throw new SubscriptionRepositoryBoundaryError("Payment subscription CAS boundary mismatch");
       }
       const rows = await tx.query<SubscriptionRow>(
