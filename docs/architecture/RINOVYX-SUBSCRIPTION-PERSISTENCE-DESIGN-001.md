@@ -364,3 +364,51 @@ These tests must pass in CI before this work is considered verified.
 No provider, webhook, checkout, payment credential, migration, database
 role/grant/RLS change, subscription activation route, or production billing
 operation was added or enabled. Release remains HOLD.
+
+## 16. Atomic payment processing application boundary (R0.1.3)
+
+A provider-neutral application service and persistence port now exist:
+
+- `src/subscriptions/subscription-payment-processor.ts`
+- `test/subscriptions/subscription-payment-processor.test.ts`
+
+The processor requires an authenticated tenant and a normalized event from
+the trusted provider boundary. It claims the provider event under its
+(provider namespace, merchant account, provider event ID) identity before
+reconciliation. The persistence adapter must implement this claim with a
+database uniqueness constraint and immutable payload comparison.
+
+Within one tenant-scoped transaction, the service:
+1. Claims the provider event as `received`, or returns a duplicate/conflict
+   without repeating financial side effects.
+2. Loads the exact invoice named by the provider event and checks tenant,
+   invoice identity, amount, currency, exponent, event type, authenticity, and
+   timestamps.
+3. Marks an exact payable invoice as paid and the payment event as verified.
+4. Applies the subscription lifecycle transition and appends its audit event
+   through an atomic compare-and-swap contract.
+5. Rolls back and requests retry if the invoice state or subscription version
+   changes concurrently.
+
+A payment that is valid but cannot activate the current subscription state is
+retained as verified payment evidence with the invoice paid, while activation
+is blocked for reconciliation. A second distinct successful payment against
+an already-paid invoice is surfaced for review rather than activating again.
+An identical provider event is idempotently ignored; reuse of the same
+provider identity with a different immutable payload is a conflict.
+
+**Critical implementation boundary:** this is an application port and
+orchestration contract only. No concrete persistence adapter for payment
+events or invoices exists yet. The existing subscription PostgreSQL adapter
+does not implement this new port, and the proposed tables are not deployed.
+The service is not mounted on an API route and cannot process real payments.
+The trusted adapter must also verify provider signature/authenticity,
+merchant account, and event freshness before this service is called.
+
+Focused tests cover successful processing, duplicate delivery, identity
+conflict, rejected amount, blocked activation with retained payment evidence,
+and retry behavior on invoice/subscription concurrency conflicts. CI is the
+required verification gate.
+
+No migration, RLS policy, database role/grant, provider connection, webhook,
+checkout, or production billing action was enabled. Release remains HOLD.
