@@ -214,6 +214,70 @@ describe("subscription refund request application service", () => {
   });
 
 
+  it("keeps unknown provider outcomes reserved against the refund limit", async () => {
+    const db = fakeUnit();
+    const created = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(created.status).toBe("created");
+    if (created.status !== "created") return;
+
+    const authorize = { authorize: async () => true };
+    const commands = [
+      { type: "approve" as const, expectedVersion: 0, occurredAt: "2026-12-10T11:01:00.000Z" },
+      { type: "begin_handoff" as const, expectedVersion: 1, occurredAt: "2026-12-10T11:02:00.000Z" },
+      { type: "mark_unknown_outcome" as const, expectedVersion: 2, occurredAt: "2026-12-10T11:03:00.000Z" }
+    ];
+    for (const [index, command] of commands.entries()) {
+      const updated = await applySubscriptionRefundCommand(db.unit, authorize, {
+        authenticatedTenantId: "tenant-a",
+        refundRequestId: created.request.refundRequestId,
+        actor: { actorId: "finance-001", actorType: "platform_operator" },
+        auditEventId: `audit-unknown-${index}`,
+        correlationId: "corr-unknown",
+        command
+      });
+      expect(updated.status).toBe("updated");
+    }
+
+    const next = await createSubscriptionRefundRequest(db.unit, {
+      ...baseInput,
+      refundRequestId: "refund-after-unknown",
+      auditEventId: "audit-after-unknown",
+      idempotencyKey: "idem-after-unknown",
+      amountMinorUnits: "4000"
+    });
+    expect(next.status).toBe("refund_limit_exceeded");
+    expect(db.requests.size).toBe(1);
+  });
+
+  it("releases a rejected request from the reserved refund total", async () => {
+    const db = fakeUnit();
+    const created = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(created.status).toBe("created");
+    if (created.status !== "created") return;
+
+    const rejected = await applySubscriptionRefundCommand(db.unit, {
+      authorize: async () => true
+    }, {
+      authenticatedTenantId: "tenant-a",
+      refundRequestId: created.request.refundRequestId,
+      actor: { actorId: "finance-001", actorType: "platform_operator" },
+      auditEventId: "audit-reject-001",
+      correlationId: "corr-reject",
+      command: { type: "reject", expectedVersion: 0, occurredAt: "2026-12-10T11:04:00.000Z" }
+    });
+    expect(rejected.status).toBe("updated");
+
+    const next = await createSubscriptionRefundRequest(db.unit, {
+      ...baseInput,
+      refundRequestId: "refund-after-reject",
+      auditEventId: "audit-after-reject",
+      idempotencyKey: "idem-after-reject",
+      amountMinorUnits: "4000"
+    });
+    expect(next.status).toBe("created");
+    expect(db.requests.size).toBe(2);
+  });
+
   it("serializes concurrent partial-refund reservations and prevents over-refund", async () => {
     const db = fakeUnit();
     const firstInput: CreateSubscriptionRefundRequestInput = {
