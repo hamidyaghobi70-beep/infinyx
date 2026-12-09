@@ -149,3 +149,13 @@ F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capab
 Added `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-WORKER-TRANSACTION-DESIGN-001.md` revision 0.1.0. It defines the intended atomic boundary for lease validation, tenant serialization, live settlement re-evaluation, suspension insertion, security audit append, and outbox completion. It also records fail-closed outcomes, concurrency/idempotency controls, future least-privilege worker-role requirements, and required failure-injection tests.
 
 This is a design artifact only. No worker code, role, grants, scheduler, credential, or runtime activation was created. The disputed-statement retry policy remains an explicit open decision. F-02 remains OPEN / NOT IMPLEMENTED as an operational capability. Release remains HOLD; PR #163 remains OPEN / DRAFT / NOT MERGED.
+
+### Worker transaction design source-alignment update (2026-12-09)
+
+Worker transaction design revised to 0.1.1 after direct comparison with the current manual suspension route and audit API:
+- Exact statement eligibility predicate retained: selected statement states are open/closed/overdue/disputed and the existing SQL uses `state='disputed' OR amount_due_minor_units > disputed_amount_minor_units`.
+- Any selected disputed statement or open statement fails closed; cutoff is anchored to the newest closed/overdue eligible statement.
+- Audit append must receive the same transaction object as the suspension insert and outbox completion.
+- A system worker must not impersonate a human user. The audit schema permits a null actor; correlation-ID convention for system-originated actions remains OPEN pending approval.
+
+No worker implementation or activation has occurred. F-02 remains OPEN / NOT IMPLEMENTED. Release HOLD.
