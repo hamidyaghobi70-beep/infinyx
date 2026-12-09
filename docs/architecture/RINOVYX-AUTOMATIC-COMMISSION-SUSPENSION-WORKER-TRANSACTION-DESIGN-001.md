@@ -296,3 +296,125 @@ Use a disposable PostgreSQL instance and assert all of the following from catalo
 This proposal does not authorize creating either role, changing migrations, granting EXECUTE, changing function security modes, provisioning credentials, connecting a worker, enabling a scheduler, or activating processing. Those require a separate migration review and explicit Founder authorization.
 
 Status: PROPOSED SECURITY DESIGN / DRAFT — NOT APPROVED.
+
+## 13. Final processing entry-point contract — revision 0.1.6
+
+This section defines the proposed contract for the single-job processing capability. It is an API/security contract for review, not SQL implementation and not authorization to create or grant the function.
+
+### 13.1 Logical interface
+
+Proposed entry point:
+
+    process_commission_suspension_job(p_tenant_id, p_job_id, p_worker_id, p_lease_token)
+
+The exact PostgreSQL types and function owner remain subject to migration review. The function accepts only the four identifiers needed to bind the operation to a previously claimed lease. It must not accept a receipt timestamp, due timestamp, statement ID, debt amount, currency, dispute amount, suspension cutoff, audit payload, actor ID, or caller-selected outcome.
+
+The function executes the complete operation in the caller's single database transaction. It must not open another connection, commit internally, call an external provider, or enqueue a second asynchronous side effect. The caller must treat a database error as transaction failure and roll back.
+
+### 13.2 Input validation and authority binding
+
+Before any business mutation, the entry point must:
+1. Reject null/invalid tenant ID, job ID, worker ID or lease token; apply strict length/format bounds to worker ID.
+2. Establish or verify transaction-local tenant context from the supplied tenant only after validating the persisted job under the database security boundary. A caller-supplied tenant ID is a selector, not proof of authority.
+3. Lock the outbox row by the complete tuple (tenant_id, job_id) and verify job_type = evaluate_commission_suspension, state = processing, exact locked_by, exact lease token and locked_until > clock_timestamp().
+4. Verify that the persisted receipt belongs to the same tenant and receipt ID referenced by the outbox row, and that the persisted due time has elapsed.
+5. Reject any mismatch without exposing cross-tenant row details. A missing row, wrong tenant, wrong worker, wrong token, wrong state or expired lease must produce a fenced result and no business writes.
+
+The tenant transaction/advisory lock order must be standardized and tested against manual suspension and commercial operations. The recommended order is: validate and lock the claimed outbox row; establish immutable system transaction context; acquire the tenant service advisory transaction lock; then lock/re-read financial facts in deterministic order. If source inspection demonstrates an opposing lock order in an existing route, the implementation must resolve the order consistently before coding rather than introduce a deadlock cycle.
+
+### 13.3 Authoritative re-evaluation
+
+The entry point must derive every decision from current persisted records under tenant RLS. It must re-read, as applicable:
+- immutable seller payment receipt and its database-generated received_at;
+- order identity, tenant and payment snapshot consistency;
+- commission assessment and current settlement statement state;
+- verified settlement payments and their ledger effects;
+- approved disputes and posted adjustments, using only the existing authoritative ledger/statement rules;
+- active suspension state and the active-suspension uniqueness invariant.
+
+The receipt's 24-hour due time triggers evaluation only. It does not establish that commission is assessed, unpaid, undisputed, overdue or eligible for suspension. No client-provided amount or cached claim-time facts may override the database state.
+
+Use the exact manual suspension eligibility predicate and Tehran cutoff semantics already documented in this file. An open statement, disputed balance, future cutoff, missing assessment, or insufficient positive undisputed amount must never be converted into an automatic suspension by approximation.
+
+### 13.4 Result contract
+
+Return one fixed, non-sensitive result shape with an enumerated outcome and stable job/suspension identifiers only. Do not return financial rows, customer data, raw SQL errors, lease tokens or cross-tenant existence information.
+
+| Outcome | Meaning | Required persisted effect |
+|---|---|---|
+| suspended | Current authoritative facts qualify and a new suspension was inserted | One suspension + one dedicated system audit event + outbox completed, atomically |
+| already_suspended | An active suspension already exists for this tenant | No new suspension and no duplicate success audit; complete the job idempotently under the valid lease |
+| not_eligible | Evaluation completed and authoritative facts do not qualify, with no transient condition requiring recheck | Complete the job with a bounded sanitized outcome; no suspension and no success audit |
+| retry_scheduled | A transient or time-dependent condition requires another evaluation | Move processing job to pending with a database-derived bounded next_attempt_at; no suspension and no success audit |
+| manual_review | Policy requires human review, including unresolved dispute handling or exhausted attempts | Move to the approved terminal/manual-review state; until a dedicated state exists, use dead-letter with a fixed sanitized reason code |
+| fenced_noop | Lease tuple is stale, expired or mismatched | No business mutation; stale caller cannot complete, renew or reschedule another worker's job |
+
+Do not introduce a new outbox state in application code without a separately reviewed migration and state-machine update. If the existing schema cannot represent a required result distinctly, preserve the existing safe terminal/retry behavior and record the gap as a migration decision.
+
+### 13.5 Atomic write sequence for eligible suspension
+
+After revalidation and lock acquisition, the eligible path must execute this order in the same transaction:
+1. Insert the suspension row using database-derived timestamps and the exact approved cutoff/minimum-duration rule.
+2. Append exactly one dedicated automated-suspension audit event through the approved system transaction context. The actor user ID must be NULL; the event type/resource/outcome must match the narrow allowlist; correlation must be deterministically bound to the durable job ID.
+3. Complete the outbox row with a compare-and-set that repeats tenant ID, job ID, worker ID, lease token, state = processing, and locked_until > clock_timestamp(). Set completed_at using the database clock and clear lease fields as required by the table constraints.
+4. Require exactly one affected outbox row. If the final lease fence fails, raise an error so the suspension and audit insert roll back.
+5. Commit only at the outer transaction boundary.
+
+The active-suspension uniqueness constraint and a unique/idempotent audit correlation constraint (or an equivalent database-enforced deduplication mechanism) must be treated as final safeguards, not replaced by application pre-checks. The precise audit uniqueness key must be confirmed against the current audit schema before migration design.
+
+### 13.6 Retry and terminal transitions
+
+For a valid current lease, retry scheduling must:
+- preserve the attempt count already consumed by the successful claim; never increment it in processing or recovery;
+- derive retry time in PostgreSQL, enforce next_attempt_at >= due_at, and cap exponential backoff at the approved maximum;
+- use only fixed, sanitized reason codes, never raw error messages or customer/payment details;
+- clear lease owner/token/expiry consistently with the existing outbox state constraints;
+- transition to dead-letter/manual review when attempts are exhausted or policy explicitly requires human review.
+
+A transient database/audit failure is not a business outcome and must abort the transaction. The lease recovery mechanism, not a partially committed retry update, handles that failure. For a known business condition such as an open statement or future cutoff, the function may commit a retry transition only after a valid lease is rechecked and the state transition passes the existing guards.
+
+Dispute behavior remains a blocking policy decision: do not automatically retry indefinitely and do not suspend disputed balances. Before implementation, Founder/product policy must choose a bounded dispute recheck schedule or manual-review terminal handling. The current draft recommends manual review unless a separately approved dispute lifecycle event explicitly requests re-evaluation.
+
+### 13.7 Failure and rollback matrix
+
+| Injected failure | Required result after transaction rollback |
+|---|---|
+| Suspension insert/constraint failure | No suspension, no success audit, no completed outbox row |
+| System audit validation/insert failure | No suspension, no completed outbox row |
+| Final lease compare-and-set affects zero rows | No suspension, no audit event, no completion |
+| Outbox completion constraint/trigger failure | No suspension and no audit event |
+| Tenant RLS or tenant binding failure | No cross-tenant read/write; no business effect |
+| Process crash before outer commit | PostgreSQL rolls back all three writes |
+| Commit succeeds but worker loses response | Redelivery observes completed job; no duplicate suspension or success audit |
+| Lease expires during evaluation | Final fence fails; entire eligible transaction rolls back |
+
+### 13.8 Required function-level tests
+
+In addition to the broader privilege tests in Section 12, real-PostgreSQL tests must assert:
+- exact input signature rejects nulls, malformed identifiers and out-of-bound worker IDs;
+- all invalid lease tuple variants return fenced/no-op with no mutation;
+- caller cannot smuggle business amounts, actor identity, tenant override or audit fields because no such parameters exist;
+- receipt tenant/order mismatch and receipt not yet due cannot suspend;
+- unpaid/paid/partially disputed/fully disputed/adjusted/posted-adjustment cases match the manual route's authoritative ledger predicate;
+- open statement, future cutoff, no assessment and no statements never suspend prematurely;
+- active suspension produces idempotent completion without a second suspension/audit;
+- audit event is exactly the dedicated event, null actor, correct tenant/resource, and stable job correlation;
+- each injected write failure rolls back all preceding writes;
+- two concurrent jobs for one tenant and a concurrent manual suspension cannot produce duplicate active suspensions;
+- duplicate delivery after committed completion is harmless;
+- retry scheduling does not consume an additional attempt and respects the bounded delay;
+- all behavior is tested with RLS forced and the actual proposed runtime/function-owner roles, not a superuser-only test connection.
+
+### 13.9 Decision register and implementation gate
+
+Still OPEN and blocking implementation:
+1. Exact PostgreSQL argument/return types and whether the function is a SECURITY DEFINER wrapper over private INVOKER routines.
+2. Final lock ordering verified against all existing manual and commercial transaction paths.
+3. Exact authoritative sources/joins for commission assessment, verified payments, disputes and posted adjustments.
+4. Audit event type, schema validation, and database-enforced idempotency key for one success event per durable job.
+5. Mapping of non-eligible, dispute and retry outcomes to the existing outbox state machine and fixed reason codes.
+6. Real-PostgreSQL role/ACL/RLS proof for runtime role and NOLOGIN function-owner role.
+
+No role, function, grant, migration, credential, scheduler, processor, worker code, runtime connection, deployment or activation is authorized by this contract. Founder approval remains PENDING; PR #163 remains Draft and unmerged; release remains HOLD.
+
+Status: PROPOSED FUNCTION CONTRACT / DRAFT — NOT APPROVED.
