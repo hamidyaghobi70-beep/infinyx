@@ -91,3 +91,16 @@ Approve or revise the following policy/design defaults:
 **DEC-FIN-10: PENDING FOUNDER DECISION.**
 **Commercial legal/tax readiness: NOT VERIFIED.**
 **Financial activation: NOT AUTHORIZED.**
+
+
+## 12. Founder decision record — DEC-FIN-10 (2026-12-10)
+
+**Status: APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approved all six proposed defaults:
+1. RINOVYX is a software/service provider and sales-assistance platform; each store remains seller of record for its own goods/services unless a separately reviewed lawful model is approved.
+2. Subscription invoices, RINOVYX commission invoices and store-to-customer sales invoices remain separate and are issued by the legally responsible supplier.
+3. RINOVYX must not issue statutory tax invoices on behalf of stores without legal/tax review and a separately authorized lawful delegated-invoicing model.
+4. V0.1 does not collect, custody, escrow, split-settle or pay out store customer-sale proceeds.
+5. Written legal/accounting sign-off is mandatory before commercial publication, subscription/commission billing activation or tax integration.
+6. Contracts, invoice snapshots, tax evidence and corrections must be versioned, immutable and auditable; retention periods and statutory obligations are determined by qualified counsel/adviser.
+
+**Important qualification:** This is Founder policy/design approval, not a legal compliance certificate. Iran-specific legal and tax applicability remains NOT VERIFIED until written review is obtained for the actual operating entity, taxpayer status and transaction flows. No code, migration, tax-system/provider connection, payment collection, money movement, invoice issuance, publication, merge, release or deployment is authorized.
