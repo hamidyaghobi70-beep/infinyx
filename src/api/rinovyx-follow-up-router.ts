@@ -81,7 +81,8 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
   }
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
-  const auditSink = new PostgresSecurityAuditSink(pool);\n  const orchestrator = new RinovyxLocalAgentOrchestrator();
+  const auditSink = new PostgresSecurityAuditSink(pool);
+  const orchestrator = new RinovyxLocalAgentOrchestrator();
 
   router.post("/store/follow-ups/agent/suggest", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
