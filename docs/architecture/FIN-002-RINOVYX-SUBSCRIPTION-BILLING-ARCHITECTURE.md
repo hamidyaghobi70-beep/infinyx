@@ -76,3 +76,23 @@ Critical gaps before operational billing:
 8. Upgrade/downgrade proration and subscription plan-change orchestration are not established in the reviewed source.
 
 Conclusion: the subscription domain is a substantial but dormant code foundation. No end-to-end purchase, recurring billing, refund execution or paid entitlement enforcement is proven. The design-only Founder price baseline must not be activated by changing the plan catalog alone.
+
+
+## DEC-FIN-05 policy closure and subscription billing contract (R0.2.0)
+
+Approved subscription policy is now reflected as follows:
+- Seven-day trial; no automatic conversion to paid.
+- Renewal requires reconciled payment evidence.
+- Failed payment receives a seven-day grace period.
+- Cancellation at period end preserves access through the paid-through period.
+- Expiry restricts paid features only; store data and records are retained.
+- UNKNOWN_OUTCOME remains unresolved and cannot trigger duplicate collection or entitlement activation.
+- Plan pricing/discount design anchors remain unpublished until separate publication/activation authorization.
+- Subscription, AI Usage/Cost and Commission remain separate financial domains.
+
+Detailed target behavior and acceptance criteria are specified in `docs/architecture/RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md` (R0.1.0).
+
+### Current implementation gap remains unchanged
+The plan catalog is draft; subscription persistence schema/migrations, authenticated API wiring, invoice issuance, trusted provider adapter, refund execution and scheduled renewal/grace/expiry workers are not proven operational. Domain source files and tests alone do not establish end-to-end billing.
+
+**Disposition:** design contract drafted; NOT READY for customer billing. No code, migration, provider connection, invoice issuance, payment collection, refund execution, worker activation, entitlement activation, publication, merge, release or deployment is authorized.
