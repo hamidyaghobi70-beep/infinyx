@@ -14,8 +14,6 @@ import {
   type TenantTransaction
 } from "../persistence/tenant-transaction.js";
 import {
-  SubscriptionRepositoryBoundaryError,
-  type SubscriptionCreateInput,
   type SubscriptionRecord,
   type SubscriptionStatus
 } from "./subscription-lifecycle.js";
