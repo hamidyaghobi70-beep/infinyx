@@ -268,3 +268,47 @@ This is distinct from a definitive SQLSTATE indicating that PostgreSQL aborted t
 ### 15.4 Scope and authorization
 
 This is a source-level finding and a required remediation specification only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. Implementation remains unauthorized pending explicit Founder approval.
+
+## 16. Control-statement failure taxonomy
+
+This section defines the required observable contract for a future helper revision. It does not prescribe a code patch or authorize implementation.
+
+| Phase | What is known | Required client handling | Public result / retry rule |
+|---|---|---|---|
+| Pool connect | No transaction callback has started; a client may not have been acquired | If acquisition fails, no release is possible unless the pool returned a client | Sanitized persistence-unavailable result; no callback retry by default |
+| `BEGIN` failure | Transaction start was not confirmed; protocol/connection state may be uncertain | Destroy the acquired client | Sanitized begin failure; callback must not run; no automatic retry by default |
+| Tenant context setup failure | `BEGIN` succeeded, tenant context did not | Attempt rollback; destroy client if rollback fails | Sanitized persistence failure; callback must not run |
+| Membership lookup failure | Transaction and tenant context exist, authorization decision is not established | Roll back; destroy client if rollback fails | Sanitized persistence failure; never reinterpret as authorization denial |
+| Membership denied | Authorization was definitively not granted | Roll back; release healthy client only if rollback succeeds; run any global denial audit only after release | Authorization denial; no retry |
+| Work callback/domain failure | Callback started; callback may have performed arbitrary effects | Invalidate transaction facade, attempt rollback, destroy client if rollback fails | Preserve safe domain error or sanitized DB failure; never replay callback automatically |
+| Transaction-bound query failure | Database operation failed; SQLSTATE may be useful internally | Mark transaction failed; rollback; destroy client if rollback fails | Sanitized persistence error; do not let callback swallowing the query error turn transaction into success |
+| `COMMIT` success | Server confirmed commit | Release healthy client | Return callback result |
+| `COMMIT` failure with authoritative PostgreSQL error response | Server returned a protocol-level error; SQLSTATE may establish a definitive abort for a specifically reviewed code | Destroy client regardless; do not issue a second transaction on it | Return a typed sanitized commit failure with internal classification; any retry must be separately authorized and only for an allowlisted definitive-abort class and replay-safe callback |
+| `COMMIT` failure without authoritative server response (network loss, timeout, protocol failure) | Commit outcome is unknown | Destroy client unconditionally; do not treat rollback attempt as proof that commit did not occur | Distinct unknown-commit-outcome result; no retry; reconcile with durable idempotency identity |
+| `ROLLBACK` failure | Transaction cleanup is not confirmed | Destroy client unconditionally | Preserve primary failure classification while recording cleanup failure internally; never return client as healthy |
+
+### 16.1 Error information boundary
+
+The current `TenantPersistenceError` intentionally hides raw database details. A future implementation may retain a narrow internal classification (for example, SQLSTATE, phase, and transport-vs-server-response) for retry policy and observability, but must not expose raw SQL, parameter values, provider payloads, connection strings, or driver messages through public errors or logs.
+
+Do not infer SQLSTATE from message text. Read a driver-provided code only when it is structurally present and validate it against the expected SQLSTATE format. Keep the original driver error private to the persistence boundary. The public error should expose only a stable code/name and safe correlation reference, if available.
+
+### 16.2 COMMIT and ROLLBACK ordering
+
+After a COMMIT request fails, client destruction is unconditional. A best-effort ROLLBACK may be considered only as protocol cleanup if the connection is still usable, but it cannot change an unknown outcome into a known abort and must never cause the client to be returned as healthy. For transport/protocol failures, do not send further commands; destroy immediately.
+
+A ROLLBACK failure always destroys the client. If the operation already has a primary error, cleanup failure must not replace that primary public error; retain both classifications internally without leaking driver details.
+
+### 16.3 Retry eligibility is not implied by SQLSTATE alone
+
+The existing design's candidate retry codes remain `40001` (serialization failure) and `40P01` (deadlock detected), but these are only candidates for a separately approved retry runner. A retry decision requires all of the following: authoritative server error response, failure known to have aborted the transaction, error code explicitly allowlisted for that phase, bounded attempts, a fresh connection, tenant and membership revalidation, and a callback contract independently reviewed as database-only and replay-safe. No retries for connection acquisition, BEGIN ambiguity, authorization/domain failures, arbitrary constraints, unknown COMMIT outcomes, or cleanup failures.
+
+### 16.4 Required test matrix
+
+Extend the existing fake-client tests for both ordinary and invitation helpers to assert: BEGIN failure destroys and does not invoke work; context setup and membership lookup failures roll back; membership denial callback runs only after release; callback/query failures roll back; swallowed query failure still fails; rollback failure destroys while preserving the primary error; COMMIT failure destroys even when a subsequent fake rollback succeeds; COMMIT failure plus rollback failure destroys; COMMIT callback is invoked exactly once; and invitation helper has equivalent COMMIT/ROLLBACK assertions.
+
+Add focused tests for safe SQLSTATE extraction and sanitization, distinguishing a server error response from a transport error without relying on message text. Fake clients cannot establish PostgreSQL's actual commit outcome or pool protocol behavior; retain the separate disposable-PostgreSQL integration requirements.
+
+### 16.5 Scope
+
+This taxonomy is a draft design contract only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. Implementation remains subject to explicit Founder authorization.
