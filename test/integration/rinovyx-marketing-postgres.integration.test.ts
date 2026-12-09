@@ -238,13 +238,15 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [tenantId, first.body.receipt.receiptId]
     )).rejects.toThrow(/not due for claim/u);
 
-    const job = await adminPool.query<{ job_id: string }>(
-      `SELECT job_id::text FROM rinovyx_commission_suspension_outbox
+    const job = await adminPool.query<{ job_id: string; due_at: string }>(
+      `SELECT job_id::text, due_at::text FROM rinovyx_commission_suspension_outbox
         WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
       [tenantId, first.body.receipt.receiptId]
     );
     const jobId = job.rows[0]?.job_id;
+    const exactDueAt = job.rows[0]?.due_at;
     expect(jobId).toBeTruthy();
+    expect(exactDueAt).toBeTruthy();
     const workerId = `lease-test-${randomUUID()}`;
     const leaseToken = randomUUID();
 
@@ -261,7 +263,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
          attempt_count, max_attempts, locked_by, locked_until, lease_token)
        VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
                'processing', 1, 12, $5, clock_timestamp() + interval '30 seconds', $6::uuid)`,
-      [jobId, tenantId, first.body.receipt.receiptId, first.body.receipt.dueAt, workerId, leaseToken]
+      [jobId, tenantId, first.body.receipt.receiptId, exactDueAt, workerId, leaseToken]
     );
 
     const leaseClient = await adminPool.connect();
@@ -328,7 +330,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
          attempt_count, max_attempts, locked_by, locked_until, lease_token)
        VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
                'processing', 2, 12, $5, clock_timestamp() - interval '1 second', $6::uuid)`,
-      [jobId, tenantId, first.body.receipt.receiptId, first.body.receipt.dueAt, workerId, randomUUID()]
+      [jobId, tenantId, first.body.receipt.receiptId, exactDueAt, workerId, randomUUID()]
     );
 
     const recoveryClients = await Promise.all([adminPool.connect(), adminPool.connect()]);
@@ -375,7 +377,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
          attempt_count, max_attempts, locked_by, locked_until, lease_token)
        VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
                'processing', 1, 1, $5, clock_timestamp() - interval '1 second', $6::uuid)`,
-      [jobId, tenantId, first.body.receipt.receiptId, first.body.receipt.dueAt, workerId, randomUUID()]
+      [jobId, tenantId, first.body.receipt.receiptId, exactDueAt, workerId, randomUUID()]
     );
     const exhausted = await adminPool.query<{ recovered: number }>(
       `SELECT public.recover_expired_rinovyx_commission_suspension_outbox($1, 10) AS recovered`,
