@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.8
+- Revision: 0.1.9
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -640,3 +640,15 @@ For the proposed processor, test under the actual worker login and inspect the e
 The first test-only stage can validate the current dormant baseline: app/PUBLIC cannot execute lifecycle functions; the current worker role does not exist; no worker grants exist; no worker login can mutate the outbox. Tests that require an enabled worker role or processor function are gated until the corrective migration, security review and explicit Founder approval. The test suite must never create production roles or grants.
 
 This is a test plan, not an implementation authorization. No role, function, grant, credential, migration or activation is added by this revision.
+
+
+### 14.14 Implemented dormant-baseline ownership assertions
+
+The real-PostgreSQL integration test now extends the existing dormant ACL assertion for the three current lifecycle functions. It checks that:
+- The app role is not the function owner and is not a member of the owner role (therefore cannot assume that owner through role membership).
+- The functions remain SECURITY INVOKER.
+- PUBLIC and `infinyx_app` cannot execute them.
+- `infinyx_app` is neither superuser nor BYPASSRLS.
+- The existing outbox table assertion continues to verify forced RLS and INSERT-only app access.
+
+This test verifies the current dormant baseline only. It does not establish the safety of a future dedicated worker identity or processor, and it does not execute claim, recovery, lease transition or completion. Those remain gated by a reviewed corrective migration and explicit Founder approval.
