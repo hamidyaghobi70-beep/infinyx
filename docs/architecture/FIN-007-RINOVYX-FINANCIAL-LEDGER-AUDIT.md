@@ -28,3 +28,9 @@ Retention, chart of accounts, legal audit requirements, dual-control thresholds,
 
 ## Non-authorization
 No ledger persistence, migration, privileged role, financial write operation or activation is authorized.
+
+## Repository implementation status (R0.1.1)
+
+A commission-specific table named `rinovyx_financial_ledger` exists in the reviewed migration set, with tenant scope, reference/idempotency fields and constrained commission-related entry types. The commission assessment path writes to it. The reviewed migration set and source tree do not establish separate subscription and AI usage ledgers or a shared cross-domain ledger service.
+
+The three-ledger model in this document is therefore the target architecture. Do not report subscription/AI ledger reconstruction, cross-domain financial reconciliation or a complete financial audit trail as implemented until corresponding persistence, correction controls, readers and tests exist.
