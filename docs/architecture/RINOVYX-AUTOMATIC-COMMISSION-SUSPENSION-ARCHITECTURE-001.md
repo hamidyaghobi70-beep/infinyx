@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.1
+- Revision: 0.1.2
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
