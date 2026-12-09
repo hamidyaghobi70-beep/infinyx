@@ -1,7 +1,7 @@
 # INFINYX — Tenant Transaction Reliability Design
 
 **Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
-**Revision:** R0.6.0  
+**Revision:** R0.7.0  
 **Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
@@ -2497,3 +2497,186 @@ The target persistence model is now structurally defined at the architecture lev
 ### 48.8 Authorization boundary
 
 Documentation and architecture only. No source code, SQL artifact, migration, database, role, grant, RLS policy, provider, payment, refund, worker, test environment, production system, merge, release or deployment was changed or activated. DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 49. Subscription Logical ERD and Aggregate Ownership Map
+
+### 49.1 Purpose and modelling rules
+
+This logical model converts sections 47–48 into an entity/ownership map for later review. It is not a physical schema, migration, approved cardinality policy or implementation instruction.
+
+- Platform catalog entities are global and platform-administered.
+- Commercial/financial records are tenant-scoped and must carry tenant identity through every relationship.
+- Provider raw evidence, its processing projection, invoice state and accounting postings are separate concepts.
+- Commission records remain outside this model.
+- BillingAccount and Store/Workspace are shown as unresolved domain concepts; the current repository still assumes `store_id = tenant_id`.
+
+### 49.2 Logical relationship diagram
+
+```mermaid
+erDiagram
+  PLAN_VERSION }o--|| ENTITLEMENT_SET_VERSION : selects
+  PLAN_VERSION ||--o{ PRICE_VERSION : priced_as
+  ENTITLEMENT_SET_VERSION ||--o{ ENTITLEMENT_GRANT : contains
+  ENTITLEMENT_DEFINITION ||--o{ ENTITLEMENT_GRANT : types
+
+  TENANT ||--o{ SUBSCRIPTION : owns_under_current_model
+  SUBSCRIPTION }o--|| PLAN_VERSION : snapshots
+  SUBSCRIPTION }o--|| PRICE_VERSION : snapshots
+  SUBSCRIPTION ||--o{ INVOICE : billed_by
+  SUBSCRIPTION ||--o{ SUBSCRIPTION_AUDIT : records
+  INVOICE ||--o{ PROVIDER_EVENT_INBOX : receives_evidence
+  PROVIDER_EVENT_INBOX ||--o| PAYMENT_EVENT_PROJECTION : processed_as
+  SUBSCRIPTION ||--o{ BILLING_JOURNAL : posts
+  INVOICE ||--o{ BILLING_JOURNAL : source_for
+  BILLING_JOURNAL ||--|{ BILLING_JOURNAL_LINE : balances
+  PROVIDER_EVENT_INBOX ||--o{ REFUND_REQUEST : original_payment
+  REFUND_REQUEST ||--o{ REFUND_AUDIT : records
+  REFUND_REQUEST ||--o{ REFUND_PROVIDER_EVIDENCE : reconciled_by
+
+  TENANT {
+    string tenant_id PK
+  }
+  PLAN_VERSION {
+    string plan_version_id PK
+    string plan_code
+    int version_number
+    string publication_state
+  }
+  PRICE_VERSION {
+    string price_version_id PK
+    string plan_version_id FK
+    string currency_code
+    string billing_interval
+    string publication_state
+  }
+  ENTITLEMENT_SET_VERSION {
+    string entitlement_set_version_id PK
+    int version_number
+  }
+  ENTITLEMENT_DEFINITION {
+    string entitlement_key PK
+    string value_kind
+  }
+  ENTITLEMENT_GRANT {
+    string entitlement_set_version_id FK
+    string entitlement_key FK
+    string typed_value
+  }
+  SUBSCRIPTION {
+    string tenant_id PK
+    string subscription_id PK
+    string plan_version_id FK
+    string price_version_id FK
+    string status
+    int version
+  }
+  INVOICE {
+    string tenant_id PK
+    string invoice_id PK
+    string subscription_id FK
+    string period_identity
+    string status
+    bigint total_minor_units
+  }
+  PROVIDER_EVENT_INBOX {
+    string tenant_id PK
+    string payment_event_id PK
+    string provider_identity
+    string payload_fingerprint
+  }
+  PAYMENT_EVENT_PROJECTION {
+    string tenant_id PK
+    string payment_event_id PK
+    string verification_state
+    int version
+  }
+  SUBSCRIPTION_AUDIT {
+    string tenant_id PK
+    string event_id PK
+    string subscription_id FK
+    int previous_version
+    int resulting_version
+  }
+  BILLING_JOURNAL {
+    string tenant_id PK
+    string journal_id PK
+    string source_command_id
+    string status
+  }
+  BILLING_JOURNAL_LINE {
+    string tenant_id PK
+    string journal_id FK
+    string account_code
+    string currency_code
+    bigint debit_minor_units
+    bigint credit_minor_units
+  }
+  REFUND_REQUEST {
+    string tenant_id PK
+    string refund_request_id PK
+    string original_payment_event_id FK
+    string status
+    bigint amount_minor_units
+  }
+  REFUND_AUDIT {
+    string tenant_id PK
+    string event_id PK
+    string refund_request_id FK
+  }
+  REFUND_PROVIDER_EVIDENCE {
+    string tenant_id PK
+    string evidence_id PK
+    string refund_request_id FK
+    string provider_identity
+  }
+```
+
+### 49.3 Aggregate ownership and transaction boundaries
+
+| Aggregate / record group | Authoritative owner | Atomic write boundary | Cross-aggregate rule |
+|---|---|---|---|
+| Plan/price/entitlement catalog | Platform catalog administration | One catalog publication transaction | Published versions immutable; tenant cannot write |
+| Subscription | Tenant subscription service | Subscription CAS + audit + outbox/journal references as required | Must use authenticated tenant and approved plan/price versions |
+| Invoice | Subscription billing service | Invoice issue + frozen commercial snapshot + audit + journal/outbox as specified | Issued commercial terms never overwritten |
+| Provider event inbox | Trusted provider ingress boundary | Durable event identity + immutable raw/normalized evidence | Does not itself activate subscription |
+| Payment projection | Payment reconciliation service | Versioned verification/processing transition | Must reference inbox evidence; no client-authored verified state |
+| Subscription journal | Billing accounting service | Balanced journal batch + source identity + audit | No posting into commission ledger |
+| Refund request | Refund command service | Original-payment lock + reservation + idempotency + audit | Unknown outcome continues to reserve available refund amount |
+| Refund provider evidence | Trusted refund provider boundary | Evidence append + refund projection/journal reconciliation | Never blindly replay ambiguous handoff |
+| Entitlement projection | Server-side entitlement resolver | Rebuild/update from authoritative subscription/catalog state | Projection is not commercial source of truth |
+
+### 49.4 Identity and cardinality caveats
+
+1. **Tenant vs store:** current repository and SQL draft use tenant as store identity. This diagram does not create a Store entity or permit multiple stores under one tenant.
+2. **Billing account:** whether a billing account is identical to tenant, owns one store, or owns multiple stores remains open under FIN-01. If distinct, it must be modelled as an explicit aggregate with authorized tenant/store membership and invoice ownership; do not infer it from user ID.
+3. **Subscription cardinality:** the diagram's Tenant-to-Subscription relationship is deliberately one-to-many as a neutral logical possibility, not an approved commercial rule. The eventual uniqueness rule must follow FIN-01.
+4. **Provider event identity:** global provider/account/event identity may be unique across tenants while reads remain tenant-scoped and non-disclosing. Verify conflict behavior under actual RLS.
+5. **Journal source identity:** every posted journal must reference one stable source command and be idempotent. A single source may create multiple balanced journal batches only where explicit correction/reversal semantics require it.
+6. **Refund relation:** a refund request references the original verified payment evidence; it does not directly mutate the invoice, subscription or commission ledger. Financial effects require explicit journal commands.
+
+### 49.5 Unresolved relationship decisions
+
+- FIN-01 determines whether Subscription belongs directly to Tenant or to a new BillingAccount aggregate.
+- GOV-01 determines the canonical actor/principal and tenant membership relationship for every command.
+- PAY-01 determines provider namespace/account ownership and event identity scope.
+- ACC-01 determines journal batch, account and line structure.
+- REF-01 determines refund-to-credit-note/invoice correction relationships.
+- PRIV-01 determines retention, deletion restriction and lawful anonymization behavior.
+
+### 49.6 Model acceptance checklist
+
+Before any physical schema is proposed:
+- Every tenant-owned foreign key must carry tenant identity.
+- Every financial mutation must have a stable command identity and immutable audit evidence.
+- Every posted journal must balance per currency.
+- Every issued invoice must retain a frozen commercial snapshot.
+- Every provider event must be authenticated before trusted reconciliation.
+- Every refund must reserve against the original verified payment under one serialization boundary.
+- Every entitlement must be derived from a trusted server-side source.
+- No relation or posting may couple subscription billing to commission settlement.
+- Effective RLS, grants and role ownership must be proven using real database roles.
+- All unresolved Founder decisions remain open until explicitly recorded.
+
+### 49.7 Authorization boundary
+
+Logical ERD and aggregate design only. No physical schema, SQL, migration, API, database, role, grant, provider, financial operation, worker, test, release or deployment was created or activated. DRAFT — NOT APPROVED — DESIGN ONLY.
