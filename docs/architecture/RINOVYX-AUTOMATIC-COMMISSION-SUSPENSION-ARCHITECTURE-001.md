@@ -1,0 +1,179 @@
+# RINOVYX Automatic Commission Suspension Architecture 001
+
+- Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
+- Revision: 0.1.0
+- Status: DRAFT — NOT APPROVED
+- Founder approval: PENDING
+- Runtime activation: PROHIBITED / NOT INCLUDED
+- Branch: `feature/rinovyx-v0.1-product-completion`
+- Scope: durable design for the 24-hour unpaid-commission suspension policy
+
+## 1. Purpose
+
+Define a retry-safe, auditable, tenant-isolated mechanism that can eventually suspend a merchant when an undisputed RINOVYX commission remains unpaid 24 hours after the merchant's recorded receipt of the customer's payment.
+
+This document authorizes design only. It does not authorize a scheduler, worker process, provider, notification delivery, production migration, or operational activation.
+
+## 2. Existing implementation facts
+
+1. Orders currently expose `confirmed_at` and `fulfilled_at`; the order schema has no authoritative `customer_payment_received_at` field or payment-receipt event.
+2. Commission assessment currently requires a fulfilled, campaign-attributed order and a seller assertion `salePaymentConfirmed: true`. That assertion is not stored as a payment-receipt timestamp.
+3. Daily settlement statements are grouped by Tehran calendar date and currency.
+4. Manual suspension currently evaluates closed/overdue statements and anchors its cutoff to the statement settlement date. The current minimum suspension is 24 hours after that cutoff.
+5. A central tenant-operation guard blocks configured commercial write permissions while a suspension is active. Commission read, payment submission, dispute handling and reactivation paths are intentionally kept available.
+6. Payment submission is not payment verification. Only the separate platform-finance boundary can verify receipt and post the settlement ledger entry.
+7. Existing suspension creation is idempotent per tenant through a partial unique index allowing one active suspension.
+
+## 3. Critical policy gap — payment timestamp
+
+The Founder policy is 24 hours from the store's receipt of customer payment. The current order lifecycle does not persist that event. Neither `fulfilled_at`, assessment creation time, nor the daily settlement cutoff is a safe substitute:
+
+- fulfillment can occur after customer payment;
+- commission assessment can be delayed after fulfillment;
+- settlement cutoff is a calendar boundary and can shift the deadline by many hours.
+
+Therefore automatic suspension MUST NOT be implemented by simply scheduling from `fulfilled_at`, `assessed_at`, or `settlement_date`.
+
+A future implementation requires a durable, tenant-scoped payment-receipt assertion/event on the order, recorded with a database timestamp and authenticated actor, idempotently and with an immutable audit trail. This event records the merchant's assertion, not independent bank/payment-provider proof. If stronger proof is required, a separately approved provider integration and verification boundary will be needed.
+
+## 4. Proposed state and timing model
+
+### 4.1 Payment receipt event
+
+Proposed order event fields:
+
+- `payment_receipt_event_id` UUID primary key;
+- `tenant_id`, `order_id`;
+- `received_at` set by the database, never accepted from the client;
+- `recorded_by_user_id`;
+- `source` constrained to the approved V0.1 source (initially authenticated merchant assertion);
+- `idempotency_key` unique within tenant;
+- immutable creation metadata.
+
+Only an authorized seller action can record receipt. Client-supplied timestamps are rejected. Repeated requests with the same idempotency key and identical payload return the original event; reuse with different order or payload is rejected. A second conflicting receipt event for the same order is not silently accepted.
+
+### 4.2 Commission eligibility and due time
+
+The nominal commission deadline is:
+
+`commission_due_at = payment_receipt_event.received_at + INTERVAL '24 hours'`
+
+The deadline is not reset by retries, fulfillment, settlement close, reminder delivery, or repeated API calls.
+
+Suspension eligibility requires ALL of the following:
+
+1. The payment-receipt event exists and its 24-hour deadline has passed.
+2. The related order has become commission-eligible under the existing approved assessment rules.
+3. The applicable daily statement is closed and has a positive undisputed payable balance.
+4. The statement has no unresolved dispute that blocks suspension.
+5. Verified payments and posted adjustments have been applied using the existing authoritative ledger rules.
+6. No active suspension already exists for the tenant.
+
+If the 24-hour deadline passes before an eligible assessment is included in a closed statement, the job remains pending/retryable; it must not invent a debt amount or suspend on an unclosed statement. Once the debt is represented by a closed statement, the worker may proceed if the original deadline has already passed.
+
+The current manual suspension cutoff/minimum-duration policy must be reconciled with this payment-receipt deadline before implementation. In particular, the minimum 24-hour suspension duration is a separate control from the 24-hour payment deadline and must not be conflated with it.
+
+## 5. Durable work queue / outbox
+
+A future migration should add a tenant-scoped durable work table, conceptually:
+
+- `job_id` UUID primary key;
+- `tenant_id` and source event reference;
+- `job_type` constrained to commission-suspension evaluation;
+- `idempotency_key` unique per tenant and business event;
+- `due_at`, `next_attempt_at`;
+- `state`: pending, processing, completed, cancelled, dead_letter;
+- `attempt_count`, bounded maximum attempts;
+- `locked_by`, `locked_until` lease;
+- `last_error_code` (sanitized code only);
+- `created_at`, `updated_at`, `completed_at`.
+
+The event and its outbox job must be inserted in the same database transaction. A committed payment-receipt event without its durable job is not acceptable. The outbox is not a notification queue and does not itself contact a customer or provider.
+
+Suggested indexes:
+- unique (`tenant_id`, `idempotency_key`);
+- partial due-work index on (`next_attempt_at`, `due_at`, `created_at`) for pending jobs;
+- lease recovery index on `locked_until` for processing jobs.
+
+RLS must be enabled and forced with tenant policies. Worker access must use a separately reviewed least-privilege database role and an explicit service boundary; ordinary merchant sessions must not claim or mutate global work.
+
+## 6. Worker algorithm — design only
+
+When separately authorized and activated, a worker should:
+
+1. Claim a bounded batch in a short transaction using `FOR UPDATE SKIP LOCKED`.
+2. Set a finite lease and increment attempt count atomically.
+3. Commit the claim before doing any longer processing.
+4. Re-read the tenant, source event, order, statement, disputes, verified payments, and active suspension state inside a fresh transaction.
+5. Acquire the same tenant service advisory lock used by suspension start/reactivation.
+6. Re-evaluate every eligibility condition from authoritative database rows; never trust job payload amounts or client-supplied tenant IDs.
+7. Create at most one active suspension using the existing partial unique constraint and a stable idempotency reference.
+8. Write the security audit event and any permitted ledger event in the same transaction as the suspension state change.
+9. Mark the job completed in that transaction.
+10. On transient failure, schedule bounded exponential backoff with jitter and preserve the same idempotency key. On permanent policy/data conflict, move to cancelled or dead_letter with a sanitized reason and explicit audit evidence.
+11. Recover expired processing leases safely. A worker crash must not lose a job or create a second suspension.
+12. Never retry an external side effect blindly. The V0.1 suspension workflow should remain database-local; notifications are a separate outbox and approval.
+
+No worker may use `setInterval` as its source of truth. The database queue is authoritative; polling cadence is merely an operational trigger and may be introduced only after explicit activation approval.
+
+## 7. Race and idempotency controls
+
+- Payment event and job creation: one transaction.
+- Duplicate API request: unique tenant idempotency key.
+- Multiple workers: `SKIP LOCKED` plus expiring lease.
+- Duplicate suspension: tenant advisory lock plus existing one-active-suspension partial unique index.
+- Concurrent payment verification/reactivation/suspension: consistent lock order and re-read under transaction.
+- Payment submission does not count as payment; only verified receipt does.
+- A dispute must prevent automatic suspension for the disputed amount and follow the existing dispute policy.
+- Reactivation remains gated by the minimum suspension duration and all undisputed statements being verified paid.
+- All state transitions must be auditable and tenant-scoped.
+
+## 8. Failure handling and operational safety
+
+- Database unavailable: do not suspend; retry later.
+- Missing/invalid payment event: do not infer a deadline; quarantine for review.
+- Statement open or absent: do not suspend; retry when settlement becomes eligible.
+- Unresolved dispute: do not suspend based on the disputed amount.
+- Pending payment submission: do not treat as paid; retain the existing policy response and allow the review/payment paths.
+- Duplicate active suspension: return idempotent success internally; do not create another row.
+- Exhausted retries: dead-letter and alert through a separately approved operational channel; never silently drop.
+- Clock source: database timestamps in UTC; Tehran is used only for settlement calendar grouping, not for adding the 24-hour elapsed duration.
+
+## 9. Required tests before activation
+
+1. Payment-receipt event timestamp is database-generated and immutable.
+2. Duplicate event request is idempotent; conflicting key reuse is rejected.
+3. Event and outbox insertion roll back together.
+4. No job executes before due_at; exactly-once business effect under repeated execution.
+5. Worker crash before and after claim commit is recoverable.
+6. Lease expiry permits safe re-claim.
+7. Concurrent workers cannot create duplicate active suspensions.
+8. A payment verified before evaluation prevents suspension.
+9. A submitted-but-unverified payment does not count as paid.
+10. Disputed balance is excluded; undisputed remainder is handled according to approved policy.
+11. Open or missing statement delays action without losing the job.
+12. Tenant A jobs cannot read or mutate tenant B data.
+13. Suspension blocks the defined commercial writes while preserving allowed debt-resolution operations.
+14. Reactivation obeys both the minimum duration and verified-payment requirements.
+15. Audit rows and all state changes commit atomically.
+16. Worker is not started by application boot, tests, or migrations unless an explicit runtime feature flag and deployment authorization are both present.
+
+## 10. Activation gates
+
+All items below require separate review/approval:
+
+- Founder confirmation of the payment-receipt event semantics and whether merchant assertion is sufficient for V0.1;
+- Founder confirmation of the exact 24-hour deadline and its interaction with the daily settlement close;
+- architecture and migration review;
+- PostgreSQL concurrency/RLS integration suite;
+- security review of worker database privileges and service identity;
+- operational runbook, monitoring, retry/dead-letter handling and recovery drill;
+- explicit approval to activate a scheduler/worker in a target environment.
+
+Until all gates pass, the system remains manual-suspension only. No background worker, scheduler, provider, or notification is activated by this document.
+
+## 11. Current decision
+
+**DRAFT — NOT APPROVED.**
+
+The durable outbox/worker design is defined at architecture level. Implementation is held at the payment-receipt timestamp boundary because the current order schema does not record the actual receipt event. The existing manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline.
