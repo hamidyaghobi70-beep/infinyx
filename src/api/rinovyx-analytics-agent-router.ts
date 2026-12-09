@@ -67,7 +67,8 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
                  AND (record_type = 'lead' OR converted_at IS NOT NULL)
              )::text AS leads,
              count(*) FILTER (
-               WHERE converted_at >= now() - interval '30 days'
+               WHERE created_at >= now() - interval '30 days'
+                 AND converted_at IS NOT NULL
              )::text AS customers
            FROM customers
            WHERE tenant_id = $1 AND archived_at IS NULL`,
@@ -113,7 +114,8 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
         limitations: [
           "گزارش فقط داده‌های ثبت‌شده ۳۰ روز اخیر را بررسی می‌کند.",
           "مبلغ سفارش‌ها مبلغ ثبت‌شده سفارش‌های تأیید یا تکمیل‌شده است؛ اثبات پرداخت، درآمد شناسایی‌شده یا سود نیست.",
-          "مبالغ فقط در ارز پایه فروشگاه محاسبه می‌شوند؛ سفارش‌های سایر ارزها در این جمع لحاظ نشده‌اند."
+          "مبالغ فقط در ارز پایه فروشگاه محاسبه می‌شوند؛ سفارش‌های سایر ارزها در این جمع لحاظ نشده‌اند.",
+          "نسبت سفارش به مشتری از تعداد سفارش‌ها تقسیم بر مشتریان تبدیل‌شده به دست می‌آید؛ سفارش تکراری می‌تواند نسبت را از ۱۰۰ درصد بالاتر ببرد و این شاخص تعداد خریداران یکتا نیست."
         ]
       });
     }).catch(error => fail(response, error));
