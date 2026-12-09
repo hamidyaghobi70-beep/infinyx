@@ -207,7 +207,10 @@ export function transitionSubscription(
       if (record.status !== "active" && record.status !== "cancel_scheduled") {
         throw new SubscriptionTransitionError("invalid_transition");
       }
-      return replace(record, { status: "past_due", cancelAtPeriodEnd: false }, command.occurredAt);
+      // A failed renewal must not silently erase a previously scheduled
+      // end-of-period cancellation. Keep the cancellation intent as an
+      // independent flag while exposing the past-due payment state.
+      return replace(record, { status: "past_due" }, command.occurredAt);
     }
 
     case "schedule_cancellation": {
