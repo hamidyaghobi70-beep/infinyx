@@ -364,3 +364,11 @@ The source-level review also shows that the existing PostgreSQL audit sink unit 
 ### 18.2 Scope
 
 Sections 17–18 are draft design and audit findings only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. The findings do not authorize implementation or database operations.
+
+## 19. Confirmed unit-test inventory — global audit COMMIT
+
+The current `test/security/postgres-security-audit-sink.test.ts` covers tenant-scoped audit insertion, rejection without a trusted tenant transaction, tenant/actor context mismatch, successful global-event insertion, sanitized global INSERT failure with rollback, and client disposal when rollback fails.
+
+It does **not** cover a global audit `COMMIT` failure. In particular, there is no assertion that the client is discarded when COMMIT throws but a subsequent ROLLBACK succeeds. The existing fake pool also does not model “server committed, acknowledgement lost”; that remains a separate proxy-backed PostgreSQL integration scenario described in section 17.3.
+
+This confirms the section 18 finding as a test gap, not merely a theoretical recommendation. No test was executed or modified during this review.
