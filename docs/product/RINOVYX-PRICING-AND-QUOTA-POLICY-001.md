@@ -186,3 +186,11 @@ This document does not authorize:
 - worker/scheduler activation, deployment, release, or customer onboarding.
 
 **Disposition:** Founder-approved commercial design baseline; all live commercial operations remain on HOLD.
+
+
+
+## Revision and authority clarification (R0.2.0)
+
+This addendum clarifies that the Founder-approved price and discount schedule is a design baseline only. It does not authorize publication, sale, checkout, collection, production configuration or activation. Numeric plan quotas remain provisional pending provider-cost benchmarks and pilot evidence. The AI budget percentages and contribution-margin thresholds are internal planning targets, not verified unit economics.
+
+Currency handling must be finalized at the billing boundary. The design must explicitly distinguish IRR currency from toman display denomination and use integer minor units or exact decimal arithmetic. The FIN-001 through FIN-010 documents provide the detailed financial architecture; where earlier wording is broader or ambiguous, the explicit non-authorization and design-only boundaries in this revision govern.
