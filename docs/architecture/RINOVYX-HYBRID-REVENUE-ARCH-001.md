@@ -1,0 +1,325 @@
+# RINOVYX — Hybrid Revenue & Subscription Architecture
+
+**Document ID:** RINOVYX-HYBRID-REVENUE-ARCH-001  
+**Revision:** R0.1.0  
+**Status:** DRAFT — NOT APPROVED  
+**Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
+**Scope:** Subscription packaging, entitlement control, subscription billing boundaries, and coexistence with sales commission  
+**Release status:** HOLD
+
+## 1. Executive decision
+
+RINOVYX is designed as a **hybrid monetization product** with two independent revenue streams:
+
+1. **Subscription revenue:** recurring or otherwise time-bounded consideration for access to a selected service plan.
+2. **Sales commission revenue:** a separately governed commercial obligation arising from eligible, attributable sales under a versioned store-specific commission agreement.
+
+The streams may share a store identity and reporting surface, but must not share mutable balances, settlement state, payment evidence, or lifecycle authority.
+
+Four plan identities are required:
+
+- `basic` — معمولی
+- `professional` — حرفه‌ای
+- `pro` — پرو
+- `business` — تجاری
+
+The plan identities are established. Prices, billing intervals, included quotas, feature entitlements, taxes, trial rules, grace periods, renewal rules, cancellation semantics, and plan-to-commission discounts are **not established by this document**.
+
+## 2. Architectural principles
+
+1. **Separate commercial products:** subscription access and commission participation are different contractual products.
+2. **Entitlements, not UI labels:** backend authorization derives from effective entitlements, never from a client-supplied plan name.
+3. **Versioned commercial terms:** plan, price, entitlement, and commission terms are immutable versions once used by a customer or financial record.
+4. **No retroactive repricing:** a plan or commission change cannot rewrite historical invoices, orders, assessments, or ledger entries.
+5. **Verified payment only:** a client assertion or submitted receipt is not sufficient to activate a paid subscription.
+6. **Idempotent financial ingestion:** duplicate payment/provider events cannot create duplicate subscription credits or commission settlements.
+7. **Tenant isolation:** all store-specific subscriptions, invoices, entitlements, and commission agreements are tenant-scoped and protected by the established authorization/RLS boundary.
+8. **Fail closed:** missing, expired, ambiguous, or unverified commercial configuration never grants paid entitlement or creates an inferred commission amount.
+9. **Auditable administration:** every price, entitlement, subscription status, contract rate, override, and financial correction has actor, reason, timestamp, and before/after version references.
+10. **No payment custody:** this architecture does not introduce a wallet, stored-value balance, payment initiation, or payout capability.
+
+## 3. Bounded contexts and ownership
+
+### 3.1 Plan Catalog
+
+Owns the definitions of the four plan identities and immutable plan versions.
+
+A plan version may contain:
+- plan code and version;
+- localized display name and description;
+- publication state (`draft`, `published`, `retired`);
+- references to a price version and entitlement-set version;
+- effective-from/effective-until timestamps;
+- publication actor and audit reference.
+
+A published version is immutable. Corrections create a new version. Draft plans are not purchasable.
+
+### 3.2 Pricing Catalog
+
+Owns subscription prices independently of plan identity.
+
+A price version must eventually define:
+- amount using decimal-safe representation;
+- ISO 4217 currency;
+- billing interval and interval count;
+- tax inclusion/exclusion treatment;
+- effective dates;
+- applicable market/region, if differentiated;
+- rounding and invoice presentation rules.
+
+No amount, currency, billing interval, or tax treatment is configured in R0.1.0. No production checkout may be enabled until these decisions are approved.
+
+### 3.3 Entitlement Catalog
+
+Maps a published plan version to explicit machine-enforceable capabilities and quotas.
+
+An entitlement may represent:
+- feature access;
+- quantity/usage limit;
+- seat/member limit;
+- agent capability or execution allowance;
+- reporting or data-retention capability.
+
+Entitlement keys must be stable and documented. Unknown keys fail closed. Quotas require a defined unit, reset window, measurement source, and overage behavior. The catalog must not infer entitlements from plan rank.
+
+### 3.4 Subscription Lifecycle
+
+Owns the store's subscription contract and its lifecycle, including:
+- selected plan and immutable plan version;
+- selected price version;
+- subscription status;
+- billing period boundaries;
+- renewal/cancellation instructions;
+- invoice references;
+- verified payment references;
+- entitlement-effective interval.
+
+The subscription service does not calculate sales commission and cannot post to the commission ledger.
+
+### 3.5 Subscription Billing
+
+Owns subscription invoices and subscription payment evidence. A payment confirmation must originate from a trusted, reconciled payment boundary. Manual upload or seller self-assertion is not verification.
+
+Provider selection, credentials, payment initiation, automatic collection, refunds, and production payment operations are outside this design authorization.
+
+### 3.6 Commission Contract & Settlement
+
+Remains the existing independent commission domain:
+- store-specific, versioned commission agreement;
+- attribution and eligibility rules;
+- commission assessment;
+- commission ledger;
+- dispute and adjustment lifecycle;
+- settlement and suspension policy.
+
+A commission agreement may optionally reference a negotiated commercial tier or volume schedule. This is not an entitlement and must not be derived automatically from the subscription plan.
+
+## 4. Core domain relationships
+
+```text
+Store
+ ├── Subscription (0..n historical; at most one effective current subscription by policy)
+ │    ├── PlanVersion
+ │    │    ├── PriceVersion
+ │    │    └── EntitlementSetVersion
+ │    ├── SubscriptionInvoice (0..n)
+ │    └── SubscriptionPaymentEvidence (0..n)
+ │
+ ├── CommissionAgreement (0..n historical; versioned)
+ │    ├── CommissionRateRuleVersion
+ │    └── EffectivePeriod
+ │
+ └── Orders / Attribution
+      └── CommissionAssessment
+           └── CommissionLedger / Settlement
+```
+
+The exact cardinality and replacement semantics for overlapping subscriptions require a product decision. The implementation must prevent two simultaneously effective subscriptions from granting conflicting entitlements to the same store.
+
+## 5. Subscription lifecycle
+
+Proposed state vocabulary (final transition policy requires approval):
+
+- `pending_payment`: checkout/activation has been requested; no paid entitlement is granted.
+- `active`: a valid subscription period exists and trusted payment evidence has been accepted, or a separately approved non-payment entitlement applies.
+- `past_due`: a renewal obligation is unpaid or unverified; grace behavior is not yet defined.
+- `cancel_scheduled`: cancellation is scheduled for a future boundary; effective date and access behavior require approval.
+- `cancelled`: subscription has ended by an authorized transition.
+- `expired`: the paid/authorized term ended.
+- `suspended`: access restriction applied under an explicit subscription policy; this is not the commission-debt suspension state.
+
+No production transition may be inferred from an arbitrary HTTP request. State changes must be performed by an authorized domain operation and backed by an immutable event/audit record.
+
+### 5.1 Activation invariant
+
+A store may receive paid entitlements only when all of the following hold:
+- selected plan version is published and purchasable;
+- selected price version is valid for the applicable date and market;
+- the subscription record is valid and tenant-owned;
+- payment evidence is trusted, reconciled, and idempotently accepted, or an explicitly approved non-payment grant exists;
+- the entitlement set is valid and effective.
+
+A pending checkout, uploaded receipt, client callback, or UI state is not sufficient.
+
+### 5.2 Expiry and restricted access
+
+Subscription expiry must not erase or settle commission liabilities. Commission debt, disputes, historical invoices, orders, audit records, and settlement evidence remain available to authorized actors.
+
+A future product policy should define a minimal recovery surface during subscription lapse (for example, account access, billing recovery, records export, and financial history). The exact paid-feature restrictions and grace period are open decisions.
+
+## 6. Commission independence
+
+The following invariants are mandatory:
+
+- Subscription invoices never enter the commission ledger.
+- Commission assessments never become subscription invoices.
+- Subscription payment never automatically offsets commission debt.
+- Commission payment never renews a subscription.
+- Subscription cancellation does not erase commission obligations already incurred.
+- Commission suspension and subscription restriction are distinct states with distinct reasons, permissions, audit events, and recovery paths.
+- Plan upgrade/downgrade does not automatically alter commission rates.
+- Any preferential commission rate requires a separately approved, versioned commission agreement with explicit eligibility, effective dates, calculation basis, currency, and authorized approver.
+- Every order/assessment uses the commission agreement version applicable under the approved effective-time policy; historical assessments remain immutable and corrections use the established adjustment mechanism.
+
+## 7. Store onboarding sequence
+
+1. Create a preliminary account/store registration record.
+2. Verify identity and store ownership through the existing authenticated membership flow.
+3. Present only published, purchasable plan versions.
+4. Store the selected plan and price version as a pending subscription intent.
+5. Create a subscription invoice/checkout intent through an approved billing boundary.
+6. Receive and reconcile trusted payment confirmation.
+7. Atomically activate the subscription and effective entitlement snapshot.
+8. Complete store operational onboarding and expose the entitled workspace.
+
+The account-registration shell may exist before payment. The paid operational workspace must not be activated before the activation invariant is satisfied. The product must make this distinction explicit in UX and API behavior.
+
+## 8. Data and audit model (logical; not a migration)
+
+Proposed records:
+- `plan_catalog` / `plan_versions`
+- `price_versions`
+- `entitlement_sets` / `entitlement_items`
+- `store_subscriptions`
+- `subscription_invoices`
+- `subscription_payment_events`
+- `subscription_audit_events`
+
+Every store-owned record carries `store_id`. Global catalog rows are platform-owned and not writable by tenant roles.
+
+Financial amounts use decimal-safe storage and explicit currency. Timestamps are database-owned, timezone-aware instants. Provider event identifiers and idempotency keys are unique within their documented namespace. Raw payment credentials, card data, and unnecessary provider payloads must not be stored.
+
+A future schema must define:
+- tenant RLS and platform-only catalog administration;
+- immutable published versions;
+- append-only audit/payment evidence;
+- uniqueness for active/effective subscriptions;
+- idempotent payment event ingestion;
+- atomic entitlement activation;
+- safe deletion/retention and legal hold behavior.
+
+## 9. Authorization boundaries
+
+| Actor | Allowed responsibility | Explicitly not allowed |
+|---|---|---|
+| Store owner | View plans, request a plan, view own subscription/invoices, request cancellation | Publish plans/prices, alter payment evidence, alter commission agreement |
+| Store staff | View entitlements and subscription state as permitted by role | Change subscription contract or commercial terms |
+| Platform catalog administrator | Draft and publish plan/price/entitlement versions under dual-control policy | Alter historical subscription invoices/payments |
+| Billing integration principal | Submit authenticated payment events through narrow idempotent boundary | Direct table DML or commission ledger writes |
+| Finance operator | Reconcile subscription payments under separately provisioned permissions | Edit plan catalog or tenant entitlements directly |
+| Commission finance operator | Operate commission verification/settlement within existing controls | Renew or cancel subscriptions |
+
+Actual role names, dual-control thresholds, and provisioning require security review and Founder approval.
+
+## 10. API contract direction (not yet enabled)
+
+Proposed tenant-facing operations:
+- `GET /store/plans` — published plans only.
+- `GET /store/subscription` — current subscription and effective entitlements.
+- `POST /store/subscription-intents` — request a plan; creates pending intent only.
+- `GET /store/subscription/invoices` — own invoices.
+- `POST /store/subscription/cancellation-requests` — request only; final semantics depend on approved policy.
+
+Proposed platform/internal operations:
+- plan/price/entitlement draft and publish operations;
+- trusted payment event ingestion;
+- reconciliation and exception handling;
+- audited subscription correction operations.
+
+No endpoint is authorized for production exposure by this document.
+
+## 11. Failure, concurrency, and consistency
+
+- Plan publication and subscription activation use immutable version references.
+- Duplicate payment events return the original outcome and do not duplicate invoices, payment evidence, or entitlements.
+- Payment event processing and subscription activation are atomic or use a durable outbox with idempotent completion.
+- Concurrent plan-change requests are serialized per store subscription.
+- Entitlement evaluation uses a stable effective-time snapshot and fails closed on missing catalog references.
+- Provider timeout/unknown outcome is not treated as payment failure or success; reconciliation is required.
+- Subscription billing retries are independent from commission settlement retries.
+- No worker, scheduler, provider, or automated collection is activated by this design.
+
+## 12. Reporting and revenue recognition boundaries
+
+Product reporting must show separately:
+- subscription billed amount;
+- subscription payment-confirmed amount;
+- commission assessed amount;
+- commission paid/settled amount;
+- disputed, adjusted, overdue, and outstanding amounts.
+
+These are operational metrics, not a declaration of accounting revenue recognition. Tax, invoicing, refunds, credit notes, and statutory accounting treatment require jurisdiction-specific review before launch.
+
+## 13. Rollout plan
+
+**Phase 0 — Contract and domain foundation**
+- Approve plan names and packaging principles.
+- Define plan/price/entitlement version contracts.
+- Define subscription lifecycle and restriction/recovery behavior.
+- Preserve commission independence.
+- No migration, payment provider, or production endpoint.
+
+**Phase 1 — Non-financial catalog foundation**
+- Implement typed plan identifiers and draft catalog.
+- Implement validation that prevents unconfigured/draft plans from being sold.
+- Add unit tests for plan identity and fail-closed publication checks.
+- No prices, live entitlements, or persistence.
+
+**Phase 2 — Persistence and entitlement resolution**
+- After approval, design tenant-safe schema, RLS, versioning, and immutable audit.
+- Implement entitlement resolution and authenticated read APIs.
+- Add PostgreSQL integration and cross-tenant tests.
+
+**Phase 3 — Subscription lifecycle**
+- After pricing, period, cancellation, and payment policies are approved, implement subscription state transitions, invoices, and reconciliation.
+- Keep payment provider and finance roles disabled until separately authorized.
+
+**Phase 4 — Controlled commercial activation**
+- Staging rehearsal, independent security/financial audit, support and recovery tests.
+- Separate Founder authorization for provider provisioning, real payment operations, customer onboarding, and release.
+
+## 14. Decisions still required
+
+The following must remain unresolved until explicitly decided:
+1. Price and currency for each plan.
+2. Billing interval and whether monthly/annual options exist.
+3. Tax-inclusive/exclusive presentation and invoice requirements.
+4. Feature matrix and exact quotas for each plan.
+5. Trial, discount, coupon, and introductory offer rules.
+6. Grace period, failed renewal handling, cancellation timing, and refund policy.
+7. Whether multiple stores can share one subscription or one store can hold multiple subscriptions.
+8. Whether commission rates are identical by default and the exact eligibility for negotiated rates.
+9. Commission basis, exclusions, refunds/returns, and attribution dispute rules.
+10. Applicable legal entity, jurisdiction, consumer/business terms, privacy and retention requirements.
+
+## 15. Explicit non-authorization
+
+This document does not authorize:
+- schema changes or migration creation/execution;
+- database role, grant, owner, SECURITY DEFINER, or RLS changes;
+- payment provider connection, credential creation, checkout, collection, refund, payout, or financial operation;
+- production subscription/commission rates, prices, taxes, or contractual terms;
+- worker/scheduler activation;
+- production deployment, release, or customer onboarding.
+
+**Current decision state:** Architecture DRAFT. Plan identities recorded. Commercial configuration unresolved. Release HOLD.
