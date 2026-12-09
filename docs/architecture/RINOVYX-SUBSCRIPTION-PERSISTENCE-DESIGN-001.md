@@ -283,3 +283,41 @@ enforce the tenant predicate and RLS; the application-level store comparison
 is an additional fail-closed ownership check, not a replacement for database
 isolation. A regression test covers distinct tenant/store identifiers and a
 mismatched store identity.
+
+
+## 14. PostgreSQL adapter implementation (R0.1.3)
+
+A dormant adapter implementation has been added at
+`src/subscriptions/postgres-subscription-unit-of-work.ts`.
+
+It is bound to a verified `AuthenticatedPrincipal` and a server-resolved
+tenant ID, then delegates transaction creation, membership validation,
+transaction-local `app.tenant_id`, commit, rollback, and connection release
+to the existing `withTenantTransaction` boundary. The adapter additionally
+rejects tenant IDs that differ from its bound tenant and includes explicit
+tenant predicates in subscription SQL.
+
+Aggregate compare-and-swap is performed with a tenant + subscription + version
+predicate. The audit append is issued on the same tenant transaction after the
+aggregate write; an audit insert error must therefore abort the transaction.
+The adapter also distinguishes a missing aggregate from a version conflict
+when the conditional update returns no row.
+
+A focused test file,
+`test/subscriptions/postgres-subscription-unit-of-work.test.ts`, covers
+transaction-bound tenant context, tenant mismatch rejection, store ownership
+mismatch, and rollback when audit insertion fails.
+
+**Important limitation:** the proposed subscription relations do not yet
+exist in the database. This adapter is not connected to any API route and has
+not been verified against PostgreSQL, the real application database role, or
+real RLS policies. The tests currently exercise the adapter through a fake
+PostgreSQL client; they are not PostgreSQL integration evidence.
+
+No migration, database grant, role, RLS policy, provider, API route, or
+production billing flow was created or enabled. The adapter remains dormant
+until the schema and commercial decisions are approved and a separately
+authorized migration plus real-role integration test is completed.
+
+**Implementation state:** adapter code and focused fake-client tests added;
+database schema and real PostgreSQL verification remain pending. Release HOLD.
