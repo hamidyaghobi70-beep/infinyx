@@ -251,3 +251,8 @@ Founder approved DEC-FIN-09 on 2026-12-10 as policy/design only. No worker activ
 **Status: PENDING FOUNDER DECISION; LEGAL/ACCOUNTING REVIEW REQUIRED.** Proposal document: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`.
 
 Required before commercial publication/financial activation: confirm legal operating entity and taxpayer status; review Persian platform terms, subscription terms, store commission agreement and privacy/data-processing terms; determine the legal supplier and invoice issuer for platform subscriptions, platform commission and store-to-customer sales separately; verify current Iranian electronic-invoicing/VAT obligations and approved integration route; confirm consumer/e-commerce disclosures and payment-acquiring terms; define counsel-approved record-retention schedule. Keep statutory tax invoice evidence distinct from payment evidence. No statutory invoice issuance on behalf of stores, tax-system integration, custody/escrow/split settlement, billing activation or publication without separate legal review and authorization.
+
+
+## DEC-FIN-10 disposition — FOUNDER APPROVED (2026-12-10), POLICY ONLY
+
+Founder approved the six legal/tax/invoicing policy defaults in `RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`. Treat the policy decision as resolved for architecture planning, but retain the mandatory written Iranian legal/accounting review as a hard pre-publication and pre-financial-activation gate. The legal/tax status itself is not certified. No tax-system integration, statutory invoice issuance, collection, money movement, code, migration, publication, merge or deployment is authorized.
