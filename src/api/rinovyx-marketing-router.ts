@@ -183,7 +183,6 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "marketing.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
-        if (body.status === "active") await assertMarketingServiceNotSuspended(tx, tenantId);
         const currentRows = await tx.query<CampaignRow>(
           `SELECT campaign_id::text AS campaign_id, name, objective, channel, status,
                   source_code, content_draft, starts_at, ends_at, created_at, updated_at
