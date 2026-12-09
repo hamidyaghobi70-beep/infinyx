@@ -542,6 +542,7 @@ try {
     await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
     assert.equal(apiState.orders[0].status, "fulfilled");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
 
     assert.ok(apiState.mutationHeaders.length >= 7);
