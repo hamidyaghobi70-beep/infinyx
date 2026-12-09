@@ -11,8 +11,8 @@
 |---|---|---|---|
 | DEC-FIN-01 — Commission eligibility | V0.1 commission applies only to fulfilled orders with auditable INFINYX/RINOVYX campaign attribution. Unattributed/organic sales are excluded. | Aligns the fee with demonstrable incremental contribution, limits seller disputes and matches current runtime behavior. Broader all-sales commission requires a separate opt-in contract and reliable measurement. | **FOUNDER APPROVED** |
 | DEC-FIN-02 — Commission basis | Net merchandise amount actually collected: exclude separately identified tax and shipping; subtract discounts; apply refund/chargeback adjustments. Do not calculate from a single opaque order total. | Easier to explain and reconcile; avoids charging commission on pass-through tax/shipping or amounts the seller did not retain. | **FOUNDER APPROVED** |
-| DEC-FIN-03 — Refunds/cancellations | Cancelled or unfulfilled orders produce no final commission. Full refunds reverse the full related commission; partial refunds create proportional linked adjustments. Chargebacks remain disputed/held until outcome. Never edit posted entries. | Preserves append-only ledger and prevents commission on revenue ultimately returned. | PENDING |
-| DEC-FIN-04 — Commission rate governance | Per-store, agreement-versioned rate; Founder approval for rate schedule and authorized platform finance provisioning; effective-dated, immutable snapshots; no retroactive rate change. | Prevents silent rate changes and supports auditable seller contracts. | PENDING |
+| DEC-FIN-03 — Refunds/cancellations | Cancelled or unfulfilled orders produce no final commission. Full refunds reverse the full related commission; partial refunds create proportional linked adjustments. Chargebacks remain disputed/held until outcome. Never edit posted entries. | Preserves append-only ledger and prevents commission on revenue ultimately returned. | **FOUNDER APPROVED** |
+| DEC-FIN-04 — Commission rate governance | Per-store, agreement-versioned rate; Founder approval for rate schedule and authorized platform finance provisioning; effective-dated, immutable snapshots; no retroactive rate change. | Prevents silent rate changes and supports auditable seller contracts. | **FOUNDER APPROVED** |
 | DEC-FIN-05 — Subscription lifecycle | Keep 7-day trial as a proposal only; one trial per eligible store subject to abuse controls. Renewal requires advance notice; payment failure enters a defined grace/dunning state; expiry restricts paid features but preserves store data. Refund/proration rules must be disclosed before sale. | Predictable customer experience and safer entitlement enforcement. Exact trial and grace periods still need approval. | PENDING |
 | DEC-FIN-06 — Plan pricing/discounts | Retain approved design anchors: Basic 299,000; Professional 699,000; Pro 1,490,000; Business from 3,900,000 toman/month contract-based. Proposed prepay discounts: quarterly 5%, semiannual 10%, annual 15%. Do not publish yet. | Keeps the current design baseline stable while economics, taxes and terms are validated. | DESIGN BASELINE APPROVED; PUBLICATION PENDING |
 | DEC-FIN-07 — AI quota | Use plan-included monthly credits with explicit usage units, hard tenant-level reservation limits and separately disclosed top-up/overage only after provider cost benchmarking. No unlimited AI usage. | Protects margin and prevents concurrent requests exceeding quota. Quota numbers remain unapproved until measured. | PENDING |
@@ -27,6 +27,14 @@ Founder explicitly approved the recommended defaults for DEC-FIN-01 and DEC-FIN-
 - **DEC-FIN-01 — APPROVED:** V0.1 commission eligibility is limited to fulfilled orders with auditable INFINYX/RINOVYX campaign attribution. Unattributed/organic sales are excluded from this commission policy.
 - **DEC-FIN-02 — APPROVED:** Commission basis is net merchandise amount actually collected: separately identified tax and shipping are excluded; discounts reduce the basis; refunds/chargebacks are handled through linked adjustments under the approved policy. The current opaque `total_minor_units` field alone is insufficient to implement this basis correctly.
 - **Founder note:** No implementation authorization is granted. These approvals settle policy/design only; code, schema, migrations, provider connections, paid tests, worker activation, automatic suspension, billing activation, merge, release and deployment remain separately gated.
+
+## 2.2 Recorded Founder decision — 2026-12-10
+
+Founder explicitly approved DEC-FIN-03 and DEC-FIN-04 as policy/design decisions:
+
+- **DEC-FIN-03 — APPROVED:** Refund, cancellation, full/partial refund and chargeback policy is approved. All corrections must be independent financial records linked to the original transaction; posted historical records must never be deleted or edited.
+- **DEC-FIN-04 — APPROVED:** Each store must have an independent, versioned commission agreement. Rate changes require authorized approval, a new recorded version and store acceptance. Retroactive rate changes are prohibited. If no valid effective rate exists, commission assessment must fail closed.
+- **Founder authorization boundary:** These approvals cover policy and architecture only. They do not authorize implementation, code changes, database migrations, provider/payment-gateway connections, financial activation, publication, merge or release.
 
 ## 3. Technical consequences of the approved decisions
 
@@ -101,6 +109,6 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 
 ## 5. Current gate
 
-**DEC-FIN-01 and DEC-FIN-02 are APPROVED as policy/design decisions.** DEC-FIN-03 through DEC-FIN-05 and DEC-FIN-07 through DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
+**DEC-FIN-01 through DEC-FIN-04 are APPROVED as policy/design decisions.** DEC-FIN-05, DEC-FIN-07, DEC-FIN-08, DEC-FIN-09 and DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
 
-**Next required Founder decisions:** DEC-FIN-03 and DEC-FIN-04, covering refunds/chargebacks and commission-rate governance. The decision-preparation section above records recommended defaults and implementation constraints only; both decisions remain PENDING.
+**Next required Founder decisions:** DEC-FIN-05 (subscription lifecycle), followed by DEC-FIN-07 (AI quota policy). Numeric commission rates remain unapproved and require a separate commercial decision.
