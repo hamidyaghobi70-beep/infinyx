@@ -43,3 +43,12 @@ The current branch has a real commission runtime foundation:
 The 24-hour due timestamp is concretely derived from seller receipt time. The receipt route inserts a durable suspension-evaluation outbox item due at receipt + 24 hours. The route explicitly describes this work as dormant: insertion does not start a worker, scheduler or automatic suspension. Migrations 042–046 provide outbox validation/claim/lease/recovery safeguards, but no active worker was found in the reviewed source/scripts inventory.
 
 Important boundary: this is a commission obligation and seller payment-evidence flow, not custody or transfer of customer funds. The 24-hour deadline and automatic suspension must not be described as operationally enforced until a worker, monitoring, retry/dead-letter handling and recovery are implemented and verified. Commission rate self-service is disabled; assessment fails closed if no effective rate rule exists.
+
+
+## Commission eligibility and basis constraints (R0.1.2)
+
+The inspected assessment implementation currently accepts only orders that are both fulfilled and campaign-attributed (`campaign_id` must be present). Organic/unattributed orders are rejected as ineligible by this path. This is a material scope constraint: if the commercial agreement intends commission on all qualifying store sales, the campaign-only condition must be reconciled before implementation changes or customer commitments.
+
+The current order schema has no separate tax/shipping fields, and the assessment path uses the order's `total_minor_units` as the eligible merchandise basis for this release. The stored field is named `eligible_net_minor_units`, but the reviewed path does not independently subtract tax, shipping, discounts or returns. Do not describe this as a fully normalized net-sales basis until those components and adjustment rules are modeled.
+
+The rate lookup requires an effective tenant rate rule. Merchant self-service rate mutation is disabled, and no rate-provisioning route was identified in the inspected platform finance router. The code comments state that no commission rate is Founder-approved and assessment fails closed when no effective rule exists. Rate governance/provisioning therefore remains a prerequisite, not a completed customer-facing workflow.
