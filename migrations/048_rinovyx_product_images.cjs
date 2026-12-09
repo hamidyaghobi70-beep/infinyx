@@ -91,6 +91,19 @@ exports.up = pgm => {
     END;
     $function$;
 
+    DO $media_executor_role$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rinovyx_media_executor') THEN
+        RAISE EXCEPTION 'RINOVYX media executor role already exists; refusing to adopt unknown privileges';
+      END IF;
+      CREATE ROLE infinyx_rinovyx_media_executor
+        NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END;
+    $media_executor_role$;
+    GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_media_executor;
+    GRANT SELECT, UPDATE (scan_status) ON TABLE rinovyx_product_images TO infinyx_rinovyx_media_executor;
+    ALTER FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar)
+      OWNER TO infinyx_rinovyx_media_executor;
     REVOKE ALL ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) TO infinyx_app;
     REVOKE ALL ON TABLE rinovyx_product_images FROM PUBLIC;
@@ -102,8 +115,11 @@ exports.up = pgm => {
 
 exports.down = pgm => {
   pgm.sql(`
+    REVOKE ALL ON TABLE rinovyx_product_images FROM infinyx_rinovyx_media_executor;
     DROP FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar);
     DROP TABLE rinovyx_product_images;
+    REVOKE USAGE ON SCHEMA public FROM infinyx_rinovyx_media_executor;
+    DROP ROLE infinyx_rinovyx_media_executor;
     DROP FUNCTION guard_rinovyx_product_image_metadata();
     ALTER TABLE products DROP CONSTRAINT products_tenant_product_unique;
   `);
