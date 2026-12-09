@@ -37,7 +37,8 @@ describe("central tenant permission policy", () => {
 
   it("limits editors to business editing without tenant administration", () => {
     expect(evaluateTenantPermission("editor", "product.update")).toBe(true);
-    expect(evaluateTenantPermission("editor", "sales.reply.suggest")).toBe(true);
+    expect(evaluateTenantPermission("editor", "marketing.manage")).toBe(true);
+    expect(evaluateTenantPermission("editor", "sales.reply.suggest")).toBe(false);
     expect(evaluateTenantPermission("editor", "order.cancel")).toBe(false);
     expect(evaluateTenantPermission("editor", "tenant.settings.manage")).toBe(false);
     expect(evaluateTenantPermission("editor", "commission.payment.verify")).toBe(false);
@@ -75,7 +76,6 @@ describe("central tenant permission policy", () => {
   it("keeps sales reply suggestions independent from marketing management", () => {
     expect(TENANT_PERMISSIONS).toContain("sales.reply.suggest");
     expect(evaluateTenantPermission("manager", "sales.reply.suggest")).toBe(true);
-    expect(evaluateTenantPermission("editor", "sales.reply.suggest")).toBe(true);
     expect(evaluateTenantPermission("viewer", "sales.reply.suggest")).toBe(false);
     expect(evaluateTenantPermission("manager", "marketing.manage")).toBe(true);
     expect(evaluateTenantPermission("viewer", "marketing.manage")).toBe(false);
