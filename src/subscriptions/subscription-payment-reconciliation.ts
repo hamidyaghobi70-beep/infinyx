@@ -127,7 +127,11 @@ export function reconcileSubscriptionPayment(input: {
     return { kind: "rejected", reason: "tenant_mismatch" };
   }
 
-  if (invoice.invoiceId !== event.invoiceId) {\n    return { kind: "rejected", reason: "invalid_invoice" };\n  }\n\n  if (invoice.status !== "issued" && invoice.status !== "paid") {
+  if (invoice.invoiceId !== event.invoiceId) {
+    return { kind: "rejected", reason: "invalid_invoice" };
+  }
+
+  if (invoice.status !== "issued" && invoice.status !== "paid") {
     return { kind: "rejected", reason: "invoice_not_payable" };
   }
 
