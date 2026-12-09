@@ -212,3 +212,16 @@ Numeric plan quotas, per-request/concurrency limits and any additional-credit pr
 Implementation dependencies: provider-specific idempotency semantics, reconciliation evidence interfaces, operational thresholds and retention details must be validated before implementation planning is finalized.
 
 No provider connection, paid test, code change, migration, worker/scheduler activation, quota enforcement, financial activation, publication, merge, release or deployment is authorized by this decision.
+
+
+## 2.6 Security policy proposal — DEC-SEC-01 (2026-12-10)
+
+**Status: PENDING FOUNDER APPROVAL.** A separate technical policy proposal has been registered: `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`.
+
+Scope includes server-derived tenant context, deny-by-default authorization, repository and database isolation, RLS/grant verification, least-privilege boundaries between Subscription/AI Usage/Commission, privileged platform-finance controls, webhook authenticity and replay protection, secret management, data minimization, audit logging, incident response and mandatory production security acceptance gates.
+
+Existing evidence includes authenticated principal/membership checks, transaction-scoped tenant context, tenant-scoped queries, receipt-table RLS/immutability and separated platform-finance permissions/MFA. Full RLS/grant verification, negative cross-tenant tests, pooled-connection isolation, backup/restore validation and independent security assurance remain unproven.
+
+**Identifier integrity:** DEC-FIN-09 is already reserved in the P0 register for the separate 24-hour commission-payment enforcement decision. This security proposal therefore uses DEC-SEC-01 and does not renumber or overwrite DEC-FIN-09.
+
+No implementation, role/grant/RLS change, secret provisioning, provider connection, production exposure, worker activation, publication, merge, release or deployment is authorized.
