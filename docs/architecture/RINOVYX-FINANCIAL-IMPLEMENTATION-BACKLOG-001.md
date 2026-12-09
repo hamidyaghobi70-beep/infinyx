@@ -244,3 +244,10 @@ Existing outbox insertion is dormant and does not establish an active worker. No
 
 
 Founder approved DEC-FIN-09 on 2026-12-10 as policy/design only. No worker activation, automatic suspension, provider connection, money movement, code change, migration, publication, merge, release or deployment is authorized.
+
+
+## DEC-FIN-10 — legal, tax, invoice and merchant-contract readiness (P0 decision gate)
+
+**Status: PENDING FOUNDER DECISION; LEGAL/ACCOUNTING REVIEW REQUIRED.** Proposal document: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`.
+
+Required before commercial publication/financial activation: confirm legal operating entity and taxpayer status; review Persian platform terms, subscription terms, store commission agreement and privacy/data-processing terms; determine the legal supplier and invoice issuer for platform subscriptions, platform commission and store-to-customer sales separately; verify current Iranian electronic-invoicing/VAT obligations and approved integration route; confirm consumer/e-commerce disclosures and payment-acquiring terms; define counsel-approved record-retention schedule. Keep statutory tax invoice evidence distinct from payment evidence. No statutory invoice issuance on behalf of stores, tax-system integration, custody/escrow/split settlement, billing activation or publication without separate legal review and authorization.
