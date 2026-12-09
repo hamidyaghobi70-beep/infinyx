@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import {
+  createSubscriptionRefundRequest,
+  type CreateSubscriptionRefundRequestInput
+} from "../../src/subscriptions/subscription-refund-service.js";
+import type {
+  SubscriptionRefundUnitOfWork,
+  SubscriptionRefundTransaction,
+  SubscriptionRefundAuditEvent,
+  CreateSubscriptionRefundInput
+} from "../../src/subscriptions/subscription-refund-repository.js";
+import type { SubscriptionRefundRequest } from "../../src/subscriptions/subscription-refund-workflow.js";
+
+const baseInput: CreateSubscriptionRefundRequestInput = {
+  authenticatedTenantId: "tenant-a",
+  refundRequestId: "refund-001",
+  auditEventId: "audit-001",
+  invoiceId: "invoice-001",
+  originalPaymentEventId: "payment-001",
+  amountMinorUnits: "7000",
+  currencyCode: "IRR",
+  idempotencyKey: "idem-001",
+  correlationId: "corr-001",
+  actor: { actorId: "owner-001", actorType: "store_user" },
+  occurredAt: "2026-12-10T11:00:00.000Z"
+};
+
+function fakeUnit(options: {
+  reserved?: string;
+  paymentTenant?: string;
+  paymentState?: "verified" | "unverified";
+} = {}) {
+  const requests = new Map<string, SubscriptionRefundRequest>();
+  const fingerprints = new Map<string, string>();
+  const audit: SubscriptionRefundAuditEvent[] = [];
+  let lockCount = 0;
+  const payment = {
+    tenantId: options.paymentTenant ?? "tenant-a",
+    invoiceId: "invoice-001",
+    paymentEventId: "payment-001",
+    providerNamespace: "provider-x",
+    providerAccountRef: "merchant-a",
+    amountMinorUnits: "10000",
+    currencyCode: "IRR",
+    verificationState: options.paymentState ?? "verified"
+  } as const;
+
+  const tx: SubscriptionRefundTransaction = {
+    async lockOriginalPayment(input) {
+      lockCount++;
+      return input.tenantId === payment.tenantId &&
+        input.invoiceId === payment.invoiceId &&
+        input.paymentEventId === payment.paymentEventId ? payment : null;
+    },
+    async getReservedRefundTotal() {
+      if (options.reserved !== undefined) return options.reserved;
+      return [...requests.values()]
+        .filter(r => ["requested", "approved", "handoff_started", "unknown_outcome", "succeeded"].includes(r.status))
+        .reduce((sum, r) => sum + BigInt(r.amountMinorUnits), 0n).toString();
+    },
+    async findByIdempotencyKey(input) {
+      const request = requests.get(input.idempotencyKey);
+      if (!request) return null;
+      return { request, payloadFingerprint: fingerprints.get(input.idempotencyKey)! };
+    },
+    async createWithAudit(input: CreateSubscriptionRefundInput & { payloadFingerprint: string }) {
+      const existing = requests.get(input.idempotencyKey);
+      if (existing) {
+        return fingerprints.get(input.idempotencyKey) === input.payloadFingerprint
+          ? { status: "idempotent_replay" as const, request: existing }
+          : { status: "idempotency_conflict" as const };
+      }
+      requests.set(input.idempotencyKey, input.request);
+      fingerprints.set(input.idempotencyKey, input.payloadFingerprint);
+      audit.push(input.auditEvent);
+      return { status: "created" as const, request: input.request };
+    },
+    async compareAndSwapWithAudit(input) {
+      const current = [...requests.values()].find(r => r.refundRequestId === input.refundRequestId);
+      if (!current || current.tenantId !== input.tenantId || current.version !== input.expectedVersion) return false;
+      requests.set(input.auditEvent.correlationId, input.nextRequest);
+      audit.push(input.auditEvent);
+      return true;
+    }
+  };
+  const unit: SubscriptionRefundUnitOfWork = {
+    async transaction(tenantId, work) {
+      if (tenantId !== "tenant-a") throw new Error("tenant mismatch");
+      return work(tx);
+    }
+  };
+  return { unit, requests, audit, get lockCount() { return lockCount; } };
+}
+
+describe("subscription refund request application service", () => {
+  it("creates a tenant-scoped request and its initial audit contract", async () => {
+    const db = fakeUnit();
+    const result = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(result.status).toBe("created");
+    if (result.status !== "created") return;
+    expect(result.request.status).toBe("requested");
+    expect(result.request.originalPaymentAmountMinorUnits).toBe("10000");
+    expect(db.audit).toHaveLength(1);
+    expect(db.audit[0]?.previousVersion).toBe(-1);
+    expect(db.audit[0]?.resultingVersion).toBe(0);
+    expect(db.lockCount).toBe(1);
+  });
+
+  it("returns the original request for an identical idempotent replay", async () => {
+    const db = fakeUnit();
+    const first = await createSubscriptionRefundRequest(db.unit, baseInput);
+    const replay = await createSubscriptionRefundRequest(db.unit, {
+      ...baseInput, refundRequestId: "refund-duplicate", auditEventId: "audit-duplicate"
+    });
+    expect(first.status).toBe("created");
+    expect(replay.status).toBe("idempotent_replay");
+    if (first.status === "created" && replay.status === "idempotent_replay") {
+      expect(replay.request.refundRequestId).toBe(first.request.refundRequestId);
+    }
+    expect(db.audit).toHaveLength(1);
+  });
+
+  it("rejects cumulative reservations above the original payment", async () => {
+    const db = fakeUnit({ reserved: "4000" });
+    const result = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(result.status).toBe("refund_limit_exceeded");
+    expect(db.requests.size).toBe(0);
+    expect(db.audit).toHaveLength(0);
+  });
+
+  it("fails closed when original payment evidence is not verified", async () => {
+    const db = fakeUnit({ paymentState: "unverified" });
+    const result = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(result.status).toBe("original_payment_mismatch");
+    expect(db.requests.size).toBe(0);
+  });
+
+  it("does not accept a payment snapshot from another tenant", async () => {
+    const db = fakeUnit({ paymentTenant: "tenant-b" });
+    const result = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(result.status).toBe("original_payment_not_found");
+    expect(db.requests.size).toBe(0);
+  });
+});
