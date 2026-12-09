@@ -54,3 +54,12 @@ Consequences:
 - AI feature availability must not imply included quota or paid overage until entitlement-to-metering enforcement is connected and tested.
 
 Required implementation evidence before acceptance: atomic tenant-scoped reservation with a unique idempotency key; immutable policy and price snapshots; provider usage capture; durable commit/release state transitions; replay-safe reconciliation; concurrent quota tests; and cross-tenant negative tests. This is a documentation audit only; no code, schema, provider or worker was changed.
+
+
+## AI usage contract reconciliation (R0.2.0)
+
+The detailed target contract is `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md` (R0.1.0). It defines separate customer AI usage and provider-cost records; finite plan allowances; model-aware versioned credits; reserve-before-handoff; exactly-once settlement; UNKNOWN_OUTCOME retention; hard stop at exhaustion; no carryover/automatic overage/top-up; tenant isolation; and exact acceptance tests.
+
+DEC-FIN-07 is Founder-approved at policy level. Numeric allowances, per-request limits and concurrency ceilings remain unset pending authorized provider/model benchmark evidence. Repository evidence still does not establish an operational usage ledger, reservation store, metering service, authenticated usage API or durable reconciliation worker.
+
+**Disposition:** DRAFT — DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No provider, paid test, code, schema, quota enforcement or activation is authorized.
