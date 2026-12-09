@@ -256,3 +256,12 @@ Required before commercial publication/financial activation: confirm legal opera
 ## DEC-FIN-10 disposition — FOUNDER APPROVED (2026-12-10), POLICY ONLY
 
 Founder approved the six legal/tax/invoicing policy defaults in `RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`. Treat the policy decision as resolved for architecture planning, but retain the mandatory written Iranian legal/accounting review as a hard pre-publication and pre-financial-activation gate. The legal/tax status itself is not certified. No tax-system integration, statutory invoice issuance, collection, money movement, code, migration, publication, merge or deployment is authorized.
+
+## 14. Financial contract closure artifact — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-FINANCIAL-CONTRACT-CLOSURE-001.md` (ID: `RINOVYX-FIN-CONTRACT-CLOSURE-001`).
+
+The artifact consolidates the approved currency/denomination boundary, order amount decomposition, net-merchandise commission basis, agreement snapshots, separate financial-domain ledgers, invoice/payment ownership, append-only corrections and exact-HEAD acceptance gates.
+
+**Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. The document records repository mismatches and work packages; it does not authorize code, migrations, provider connections, paid tests, financial operations, invoice issuance, worker activation, publication, merge, release or deployment.
+
