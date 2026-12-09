@@ -18,6 +18,7 @@ export interface TrustedSubscriptionPaymentEvent {
   readonly providerNamespace: string;
   readonly providerAccountRef: string;
   readonly providerEventId: string;
+  readonly invoiceId: string;
   readonly eventType: SubscriptionPaymentEventType;
   readonly authenticity: "verified" | "unverified";
   readonly amountMinorUnits: string;
@@ -99,7 +100,8 @@ export function reconcileSubscriptionPayment(input: {
       !validIdentifier(event.tenantId) ||
       !validIdentifier(event.providerNamespace) ||
       !validIdentifier(event.providerAccountRef) ||
-      !validIdentifier(event.providerEventId)) {
+      !validIdentifier(event.providerEventId) ||
+      !validIdentifier(event.invoiceId)) {
     return { kind: "rejected", reason: "invalid_event" };
   }
 
@@ -125,7 +127,7 @@ export function reconcileSubscriptionPayment(input: {
     return { kind: "rejected", reason: "tenant_mismatch" };
   }
 
-  if (invoice.status === "paid") {
+  if (invoice.invoiceId !== event.invoiceId) {\n    return { kind: "rejected", reason: "invalid_invoice" };\n  }\n\n  if (invoice.status === "paid") {
     return { kind: "already_paid" };
   }
 
