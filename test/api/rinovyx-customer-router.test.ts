@@ -125,6 +125,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     const conversion = calls.find(call => call.sql.includes("UPDATE customers SET record_type = 'customer'"));
     expect(conversion?.values).toEqual([customerId, tenantId]);
     expect(conversion?.sql).toContain("record_type = 'lead'");
+    expect(conversion?.sql).toContain("converted_at = now()");
     expect(conversion?.sql).toContain("archived_at IS NULL");
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
