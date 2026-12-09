@@ -523,7 +523,7 @@ Required closure:
 
 At the reviewed PR head, the inspected tests for platform finance, tenant onboarding, web session creation, and SQLite memory cover selected success, validation, rollback, authorization, and concurrency cases. They do not close the specific BEGIN/COMMIT unknown-outcome gaps described above. No test suite was executed during this review; these are source and test-file inspection findings, not runtime verification.
 
-The next review pass should inspect the exact SQL definitions and constraints behind platform finance mutations, then close the PostgreSQL lost-ack scenarios for onboarding and sessions and the local SQLite COMMIT fault model. No transparent retries should be added while these identities and reconciliation paths remain unresolved.
+The exact SQL definitions and constraints behind platform finance mutations are now reviewed in section 24. Onboarding and web-session identity/reconciliation contracts are specified in section 25. Remaining evidence gaps are runtime PostgreSQL lost-ack fault injection for those paths and the local SQLite COMMIT fault model. No transparent retries should be added outside the explicit, stable-identity reconciliation contracts while those tests remain outstanding.
 
 No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
 
