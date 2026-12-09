@@ -2991,3 +2991,135 @@ The platform finance routes include settlement listing, payment-submission listi
 ### 52.7 Authorization boundary
 
 This section is a static source review and architecture record only. Existing document status remains **DRAFT — NOT APPROVED — DESIGN ONLY**.
+
+
+---
+
+## 53. Privileged database function and workspace-directory review
+
+**Revision:** R1.1.0  
+**Review commit:** `2c2e126ee9d88001b494653f370f7228eb195464`.  
+**Evidence class:** E1/E2 — pinned source and migration definitions only.  
+**Status:** DRAFT — NOT APPROVED — DESIGN ONLY.
+
+### 53.1 SECURITY DEFINER inventory in the bounded source set
+
+| Function | Defined in | Owner assignment / ACL observed | Purpose | Review result |
+|---|---|---|---|---|
+| `lookup_tenant_for_invitation_token(bytea)` | Migration 003 | SECURITY DEFINER; fixed `pg_catalog, public` search_path; PUBLIC revoked; explicit owner and application EXECUTE grant not established in the reviewed definition | Resolve tenant selector from invitation token hash before tenant context exists | BLOCKED — effective caller privilege path must be proven |
+| `platform_check_permission(uuid,text)` | Migration 039 | Owner assigned to `infinyx_platform_finance_executor`; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Check active platform staff and role permission against transaction-local actor ID | SOURCE IMPLEMENTED; live role and ACL proof pending |
+| `platform_record_authorization_denial(uuid,text,text)` | Migration 039 | Same executor owner; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Append platform authorization denial event | SOURCE IMPLEMENTED; audit-abuse and durability tests pending |
+| `platform_verify_payment(uuid,uuid)` | Migration 039 | Same executor owner; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Verify eligible platform payment submission and post its finance effects | HIGH-IMPACT PRIVILEGED PATH; database verification pending |
+| `platform_reject_payment(uuid,uuid,text)` | Migration 039 | Same executor owner; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Reject eligible platform payment submission | HIGH-IMPACT PRIVILEGED PATH; database verification pending |
+| `platform_list_payment_submissions(uuid)` | Migration 039 | Same executor owner; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Read platform payment submissions | CROSS-TENANT READ PATH; database verification pending |
+| `platform_get_payment_submission(uuid,uuid)` | Migration 039 | Same executor owner; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Read a specific platform payment submission | CROSS-TENANT READ PATH; database verification pending |
+| `platform_list_settlements(uuid)` | Migration 039 | Same executor owner; PUBLIC revoked; EXECUTE granted to `infinyx_app` | Read platform-wide settlements | CROSS-TENANT READ PATH; database verification pending |
+| `audit_platform_staff_security_change()` | Migration 039 | SECURITY DEFINER; executor owner; PUBLIC revoked; trigger invocation | Write staff/role assignment audit events | SOURCE IMPLEMENTED; trigger and owner verification pending |
+| `revoke_platform_staff_sessions()` | Migration 039 | SECURITY DEFINER; executor owner; PUBLIC revoked; trigger invocation | Revoke sessions and increment user security generation after staff access changes | SOURCE IMPLEMENTED; trigger and owner verification pending |
+
+The inventory above covers the SECURITY DEFINER functions found in the two specifically inspected migration files and their directly related router/transaction paths. It is not a repository-wide proof that no other SECURITY DEFINER function exists. A full migration-wide and live-catalog inventory remains required.
+
+### 53.2 Invitation lookup — privilege path unresolved
+
+Migration 003 creates `lookup_tenant_for_invitation_token(bytea)` as SECURITY DEFINER, fixes its search path, returns only the tenant identifier associated with the supplied token hash, and revokes all privileges from PUBLIC. The invitation transaction calls this function after BEGIN and before setting `app.tenant_id`; the token hash is required to be a 32-byte Buffer and is supplied as a bound parameter.
+
+**Critical unresolved point:** the inspected definition does not itself grant EXECUTE to `infinyx_app` or another named application role. The bounded review has not established a later grant, the function owner in the deployed database, or the actual login-to-group-role membership path. Therefore the source call path is visible, but successful execution under the intended production credential is not proven.
+
+Required closure:
+1. Trace every migration after 003 for CREATE/ALTER/GRANT/REVOKE affecting this exact function signature.
+2. Query the deployed `pg_proc` owner, `prosecdef`, `proconfig`, `proacl` and effective privileges.
+3. Identify the exact login role used by the API and prove its only relevant path to EXECUTE.
+4. Test invalid, expired, consumed, revoked and cross-tenant invitation tokens using that exact role.
+5. Confirm that no token-derived response reveals membership or tenant data beyond the minimum required to accept the invitation.
+
+Until these artifacts exist, classify invitation acceptance as **BLOCKED FOR SECURITY RELEASE VERIFICATION**, not as confirmed broken and not as proven safe.
+
+### 53.3 Platform finance executor — least-privilege review
+
+Migration 039 creates `infinyx_platform_finance_executor` as NOLOGIN, NOSUPERUSER, NOBYPASS-independent except that it explicitly has BYPASSRLS, and without database creation, role creation or replication attributes. The role receives column-scoped update privileges for payment submissions and settlement statements, selected reads, ledger inserts, audit inserts, and the minimum session-revocation column privileges visible in the migration. The SECURITY DEFINER functions are assigned to this role. PUBLIC execution is revoked and the functions are granted to the NOLOGIN `infinyx_app` group role.
+
+Positive design properties:
+- The executor is not intended to authenticate directly.
+- The app group role is explicitly created or validated as NOLOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE and NOREPLICATION.
+- Platform functions bind their actor argument to transaction-local `app.user_id`.
+- Finance functions independently check active user account, active staff status and the relevant platform permission.
+- Function search_path is fixed to `pg_catalog, public`.
+- The executor's schema CREATE privilege is revoked after function ownership is assigned.
+- Function PUBLIC ACLs are revoked.
+
+Residual high-impact risks:
+- BYPASSRLS makes the executor a database-wide privilege boundary. Any function owned by it must be reviewed as privileged code, including functions not in migration 039.
+- The application login's role memberships and ability to SET ROLE are not visible in source and have not been checked against the live database.
+- Function owner privileges and all underlying table grants have not been queried from the deployed catalog.
+- The exact behavior of platform finance functions under RLS, triggers, concurrent verification, duplicate submissions and transaction failure has not been exercised against PostgreSQL.
+- The source migration alone cannot prove that the actual application connection cannot obtain owner or executor privileges through another role membership.
+
+**Disposition:** defensible source-level separation pattern, but not accepted as a proven database security boundary until SEC-51-B, SEC-51-C and SEC-51-D have E3/E4 evidence.
+
+### 53.4 Platform denial-audit function — caller scope
+
+The denial-audit function checks that the supplied actor matches `app.user_id`, and constrains permission and reason values to enumerated sets. The authenticated platform finance router invokes it after the platform permission check denies access, then commits the denial event before returning a non-disclosing response.
+
+The function is executable by `infinyx_app`; it does not independently require that the actor be an active platform staff member or hold the permission named in the denial event. This is consistent with recording denials for unauthorized callers, but it means the database function itself is an audit-write primitive available to the application group role when the actor GUC is set.
+
+Required controls:
+- Keep the function's accepted permission/reason vocabulary closed and bounded.
+- Ensure only the trusted API path can set the actor context in normal operation; retain the Section 50 warning that a custom GUC is mutable by arbitrary SQL under the same DB credential.
+- Apply rate limits and alerting for denial-event volume.
+- Test that denial-audit failure fails closed and that forged or repeated events cannot suppress, overwrite or impersonate successful privileged actions.
+- Verify append-only ownership and grants on the audit table.
+
+Classification: **SOURCE IMPLEMENTED — ABUSE RESISTANCE NOT VERIFIED.**
+
+### 53.5 Workspace directory path
+
+The `GET /workspaces` route:
+- requires a trusted authenticated principal;
+- sets no-store response headers;
+- delegates to `listActiveUserWorkspaces`;
+- uses `BEGIN READ ONLY`;
+- sets `app.user_id` transaction-locally from the verified principal;
+- binds that user ID as a SQL parameter;
+- selects only active memberships and joins the tenant display name;
+- exposes no generic query callback for writes;
+- commits or rolls back and releases the pooled client.
+
+This is a deliberately cross-tenant read of the authenticated user's own active workspace list, rather than a tenant-selected operation. It is reasonable only if the membership RLS policy is keyed to the trusted `app.user_id`, the runtime login has no broader direct read path, and the directory query cannot be reused as a general tenant discovery endpoint.
+
+Open evidence:
+- exact deployed RLS policy on `tenant_memberships` and `tenants`;
+- effective grants for the API login;
+- negative tests for user A attempting to list user B's memberships;
+- pooled-connection context reset and no-context behavior;
+- verification that inactive, revoked and pending memberships are never returned.
+
+Classification: **SOURCE IMPLEMENTED — DATABASE POLICY AND ADVERSARIAL TESTS NOT VERIFIED.**
+
+### 53.6 New closure findings
+
+| ID | Finding | Priority | Current classification | Closure |
+|---|---|---|---|---|
+| PRIV-53-01 | Invitation token lookup has PUBLIC revoked, but its intended application EXECUTE grant and effective owner path are not established by the inspected migration. | P0 | BLOCKED | Full migration grant trace plus live function ACL and role-membership evidence |
+| PRIV-53-02 | The platform finance executor is a BYPASSRLS function owner with cross-tenant financial read/write privileges. | P0 | SOURCE DESIGN PRESENT; LIVE BOUNDARY UNVERIFIED | Enumerate all executor-owned functions, grants, memberships and direct table privileges in target DB |
+| PRIV-53-03 | The platform denial-audit function is executable by the application group role and validates actor GUC plus bounded values, not active staff authorization. | P1 | SOURCE IMPLEMENTED; ABUSE RESISTANCE UNVERIFIED | Threat test, rate limit, append-only proof and audit failure injection |
+| PRIV-53-04 | Workspace directory is a cross-tenant user-scoped read relying on `app.user_id` and RLS rather than tenant transaction context. | P1 | SOURCE IMPLEMENTED; RLS DEPENDENCY UNVERIFIED | Two-user adversarial test and live policy/grant inspection |
+| PRIV-53-05 | The inspected migration set is not yet a complete repository-wide SECURITY DEFINER inventory. | P0 | PARTIAL | Exhaustive migration scan plus live `pg_proc` inventory, including triggers and views |
+
+### 53.7 Required database evidence queries (plan only)
+
+The following query families must be run only in an explicitly authorized non-production verification environment first. They are not executed by this review.
+
+- Function catalog: `pg_proc`, `pg_namespace`, owner role, `prosecdef`, `proconfig`, argument identity and ACL.
+- Role graph: `pg_roles`, `pg_auth_members`, role inheritance and SET options, login identity and session identity.
+- Effective privileges: `has_function_privilege`, `has_table_privilege`, schema privileges and column privileges for every runtime credential.
+- RLS: `pg_class.relrowsecurity`, `relforcerowsecurity`, `pg_policy`, relation owner and partition membership.
+- Trigger inventory: `pg_trigger`, trigger function owner, enabled state and referenced relation.
+- Session identity: `session_user`, `current_user`, `current_setting('role')`, `app.user_id` and `app.tenant_id` across pool reuse.
+
+The report must capture the environment identifier, schema migration version, query timestamp, runtime role identity and exact source commit. Credentials and personal data must be excluded.
+
+### 53.8 Section disposition
+
+**PRIVILEGED DATABASE REVIEW: REVISE REQUIRED — NOT RELEASE-READY.** The source contains explicit privileged-function patterns and a distinct platform executor, but the invitation lookup grant path, full SECURITY DEFINER inventory, live role graph, effective ACLs, RLS behavior and adversarial tests remain unproven.
+
+No database connection, SQL execution, migration, role/grant change, source-code change, provider action, financial operation, worker activation, merge, release or deployment occurred. Section 53 does not authorize any of those actions.
