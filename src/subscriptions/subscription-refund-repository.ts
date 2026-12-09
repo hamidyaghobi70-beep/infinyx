@@ -66,6 +66,12 @@ export interface SubscriptionRefundTransaction {
     readonly paymentEventId: string;
   }): Promise<string>;
 
+  /** Read one refund request by its tenant-scoped aggregate identity. */
+  getById(input: {
+    readonly tenantId: string;
+    readonly refundRequestId: string;
+  }): Promise<SubscriptionRefundRequest | null>;
+
   /** Tenant-scoped idempotency lookup; payload comparison is mandatory. */
   findByIdempotencyKey(input: {
     readonly tenantId: string;
