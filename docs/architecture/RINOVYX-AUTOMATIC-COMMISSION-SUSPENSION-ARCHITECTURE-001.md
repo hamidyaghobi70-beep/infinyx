@@ -26,11 +26,11 @@ This document authorizes design only. It does not authorize a scheduler, worker 
 
 ## 3. Payment-receipt event — implemented boundary
 
-Migration 041 and `POST /store/orders/:orderId/payment-receipt` now record the authenticated store owner's assertion that the **full order total** has been received. The database sets `received_at` using `clock_timestamp()`; the client cannot supply an amount, currency, actor, or timestamp. The event stores the order total/currency snapshot, user ID, `seller_full_payment` assertion type and tenant-scoped idempotency key. The API derives `dueAt` from the database timestamp as `received_at + 24 hours`; it is informational timing data only, not a scheduled job or suspension trigger.
+Migration 041 and `POST /store/orders/:orderId/payment-receipt` now record the authenticated store owner's assertion that the **full order total** has been received. The database sets `received_at` using `clock_timestamp()`; the client cannot supply an amount, currency, actor, or timestamp. The event stores the order total/currency snapshot, user ID, `seller_full_payment` assertion type and tenant-scoped idempotency key. The API derives `dueAt` from the database timestamp as `received_at + 24 hours`. In the same transaction, it inserts one dormant commission-suspension evaluation outbox row with that exact deadline. The row is durable work metadata only: no scheduler, worker, claim, notification, or suspension action is started.
 
 The table is protected by forced tenant RLS, a unique receipt per order and tenant/idempotency key, a database trigger that validates order status and exact total/currency, and an append-only update/delete guard. The API requires the owner-only `order.payment.receipt.record` permission and writes its security audit event in the same transaction. A matching retry returns the original receipt; a conflicting receipt is rejected.
 
-This V0.1 boundary records full-payment assertions only; partial customer payments are not supported by this endpoint. It is not bank verification. Commission assessment now checks for this persisted event before creating a new assessment. It does not schedule a due job, suspend a merchant, or activate a worker.
+This V0.1 boundary records full-payment assertions only; partial customer payments are not supported by this endpoint. It is not bank verification. Commission assessment now checks for this persisted event before creating a new assessment. It does not execute a due job, suspend a merchant, or activate a worker.
 
 ## 4. Remaining policy gap — automatic suspension timing
 
@@ -82,29 +82,24 @@ If the 24-hour deadline passes before an eligible assessment is included in a cl
 
 The current manual suspension cutoff/minimum-duration policy must be reconciled with this payment-receipt deadline before implementation. In particular, the minimum 24-hour suspension duration is a separate control from the 24-hour payment deadline and must not be conflated with it.
 
-## 6. Durable work queue / outbox
+## 6. Durable work queue / outbox — persisted, dormant
 
-A future migration should add a tenant-scoped durable work table, conceptually:
+Migration 042 adds `rinovyx_commission_suspension_outbox`. A new payment-receipt event and its outbox row are inserted in the same tenant-scoped database transaction. If either insert or the audit event fails, the transaction rolls back both records.
+
+The current row contains:
 
 - `job_id` UUID primary key;
-- `tenant_id` and source event reference;
-- `job_type` constrained to commission-suspension evaluation;
-- `idempotency_key` unique per tenant and business event;
-- `due_at`, `next_attempt_at`;
-- `state`: pending, processing, completed, cancelled, dead_letter;
-- `attempt_count`, bounded maximum attempts;
-- `locked_by`, `locked_until` lease;
-- `last_error_code` (sanitized code only);
-- `created_at`, `updated_at`, `completed_at`.
+- `tenant_id` and `receipt_id`, with a composite foreign key to the immutable receipt;
+- `job_type` constrained to `evaluate_commission_suspension`;
+- `due_at` and `next_attempt_at`, both set to the database-derived receipt timestamp plus exactly 24 hours;
+- `state` initially `pending`;
+- bounded `attempt_count` and `max_attempts`;
+- reserved lease, sanitized error-code, and completion fields for a future worker;
+- creation/update timestamps.
 
-The event and its outbox job must be inserted in the same database transaction. A committed payment-receipt event without its durable job is not acceptable. The outbox is not a notification queue and does not itself contact a customer or provider.
+A database trigger rejects an outbox row whose due time does not exactly match its source receipt. A unique tenant/receipt/job-type constraint prevents duplicate evaluation work. Partial indexes support future pending-work and lease-recovery queries.
 
-Suggested indexes:
-- unique (`tenant_id`, `idempotency_key`);
-- partial due-work index on (`next_attempt_at`, `due_at`, `created_at`) for pending jobs;
-- lease recovery index on `locked_until` for processing jobs.
-
-RLS must be enabled and forced with tenant policies. Worker access must use a separately reviewed least-privilege database role and an explicit service boundary; ordinary merchant sessions must not claim or mutate global work.
+The table has forced tenant RLS. The ordinary application role can INSERT only; it cannot SELECT, UPDATE, DELETE, truncate, claim, or complete work. No worker role or worker grant is provisioned in this revision. The row remains `pending` and inert until a separately reviewed worker boundary is implemented and explicitly activated. This is a durable outbox record, not a running queue consumer.
 
 ## 7. Worker algorithm — design only
 
