@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.1
+- Revision: 0.1.2
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -94,3 +94,28 @@ This document is a draft design only. It does not authorize implementation of a 
 The existing manual suspension route is the source-of-truth behavior for eligibility. Its SQL considers statement states `open`, `closed`, `overdue`, and `disputed`, and selects rows where the state is disputed or `amount_due_minor_units > disputed_amount_minor_units`. It rejects the whole evaluation if any selected statement is disputed or any selected statement remains open. It then considers closed/overdue rows and anchors the cutoff to the newest eligible statement. The worker must reuse this exact predicate and ordering, not an approximate balance calculation.
 
 The manual route also passes the active transaction into `recordSecurityAuditEvent`; the audit sink therefore participates in the same transaction. The worker must preserve that property. The audit event schema allows `actorUserId` to be absent/null, so a system worker must not impersonate a store owner or platform staff member. The correlation-ID convention for system-originated events is still a design decision and must be settled before implementation.
+
+
+## 9. Blocking architecture gap — system tenant transaction and audit context
+
+Direct source inspection found that the current tenant audit sink cannot yet be reused by a background system worker without an additional supported system-transaction design:
+
+- `PostgresSecurityAuditSink.append` requires a `TenantTransaction` for every event with a non-null tenant ID.
+- It calls `getTenantTransactionContext(transaction)`, which only recognizes transaction objects registered by the current user-membership transaction helper.
+- That helper requires a valid authenticated human principal and an active tenant membership, and records a human `userId` in its private transaction context.
+- The sink permits `actorUserId = null` without comparing a human actor, but this does not remove the requirement for a registered tenant transaction context.
+
+Therefore, the earlier statement that a null actor alone makes the existing sink worker-compatible was incomplete. A worker cannot construct an accepted transaction object itself, cannot fabricate a human principal, and must not bypass RLS or write the audit row on a separate connection.
+
+Before implementation, choose and independently review one explicit system-transaction mechanism. Candidate design: a dedicated internal system transaction helper that (a) is not exported through public request paths, (b) establishes tenant RLS context only after validating the claimed outbox row and lease under the database transaction, (c) registers a distinct system context type in the transaction-context registry, (d) allows the audit sink to accept that system context only for explicitly enumerated system-originated event types/resources, (e) forces `actor_user_id IS NULL`, and (f) uses a non-user system identity/correlation convention. Database role and function privileges remain separate, least-privilege review items. No service identity, worker role, or grant is authorized by this design draft.
+
+Required tests for this boundary:
+1. A user transaction context cannot be relabeled as system context.
+2. A system context cannot append arbitrary event types or arbitrary resource types.
+3. A system context cannot set a non-null actor user ID.
+4. A system context cannot change tenant ID after transaction creation.
+5. An unregistered or expired system transaction cannot append audit events.
+6. Tenant RLS remains active and cross-tenant rows remain invisible.
+7. Audit insertion failure aborts the same transaction as suspension and outbox completion.
+
+Status: BLOCKING / DESIGN DECISION REQUIRED. Worker implementation and activation remain unauthorized.
