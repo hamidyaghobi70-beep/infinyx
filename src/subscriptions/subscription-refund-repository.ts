@@ -16,7 +16,7 @@ export interface OriginalSubscriptionPaymentSnapshot {
   readonly providerAccountRef: string;
   readonly amountMinorUnits: string;
   readonly currencyCode: string;
-  readonly verificationState: "verified";
+  readonly verificationState: "verified" | "unverified" | "review_required";
 }
 
 export interface SubscriptionRefundAuditEvent {
