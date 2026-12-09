@@ -868,3 +868,52 @@ Before implementation authorization:
 
 This review is static source inspection only. No tests were executed, no provider was called, and no runtime behavior was changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
+## 29. Invitation acceptance closure and dormant subscription/refund wiring
+
+### 29.1 Invitation schema and SQL function evidence
+
+The reviewed `migrations/003_tenant_invitations.cjs` defines:
+- a unique token-hash identity and tenant-scoped invitation record;
+- pending-to-accepted/revoked/expired state transitions with version increment;
+- mandatory matching audit row for every status transition, enforced by a deferred constraint trigger;
+- an RLS-protected invitation delivery outbox;
+- `lookup_tenant_for_invitation_token(bytea)`, a SECURITY DEFINER lookup function that returns the tenant ID for a token hash.
+
+The lookup function only resolves tenant scope. It does not consume the token, lock the invitation, check pending status/expiry, create membership, mark accepted, or append acceptance audit. The migration's trigger and constraints require a correct consumer to perform the status transition and audit insert atomically, but they do not themselves implement acceptance.
+
+### 29.2 Invitation consumer status
+
+The current source tree contains `withInvitationTenantTransaction`, its cryptographic token helpers, the migration and unit tests for token-based tenant resolution. The bounded tree scan did not identify an invitation acceptance route/service or a production caller of `withInvitationTenantTransaction`. The inspected helper tests only verify tenant resolution, transaction query scope, and denial when token lookup returns no tenant; they do not prove end-to-end token consumption, membership creation, or acceptance audit.
+
+Therefore, invitation acceptance is not merely an unreviewed callback: in this branch scan, the complete acceptance consumer was not found. This may indicate an intentionally dormant capability or a consumer located outside the scanned TypeScript source set; neither possibility is assumed as fact. No acceptance endpoint or workflow should be represented as operational based on the helper and schema alone.
+
+### 29.3 Required acceptance contract if the feature is activated
+
+A future acceptance transaction must, in one tenant-scoped transaction:
+1. Resolve tenant from the token hash using the approved boundary.
+2. Lock the exact invitation row and verify status is pending, expiry is in the future, identity binding is valid, and role is permitted.
+3. Verify the authenticated user's identity against the invitation's normalized identity fingerprint using the correct key version.
+4. Create or reactivate the membership according to an explicit membership-generation policy; do not infer this policy from the invitation schema.
+5. Insert the successful acceptance audit event and update invitation status/version/accepted metadata atomically.
+6. Enforce a single successful consumer under concurrency; a second attempt must fail closed and must not create a second membership generation.
+7. On ambiguous COMMIT, discard the original client and reconcile on a fresh connection by the same invitation ID/token hash and resulting membership/audit identity. Never mint a replacement invitation or silently repeat acceptance.
+8. Define how a lost acknowledgement is reported to the user when the invitation has already been consumed; the response must not expose the token or invitee identity.
+
+Required tests include simultaneous acceptance attempts, expired/revoked/accepted token rejection, identity mismatch, membership uniqueness/generation, audit atomicity, definitive rollback, commit-applied/ack-dropped, commit-not-applied, and connection disposal.
+
+### 29.4 Subscription/refund runtime wiring
+
+The branch tree includes subscription and refund domain services and PostgreSQL unit-of-work adapters, but the inspected API router set contains no subscription/refund router, and the subscription adapter comments explicitly state that the proposed schema is required and the adapter is not wired to an API route. The payment adapter similarly identifies itself as dormant. The refund repository is an interface/port; no production PostgreSQL refund adapter was found in the bounded source scan.
+
+Accordingly:
+- the subscription/payment/refund services should be treated as architecture/domain code, not evidence of an active customer billing path;
+- no provider connection, subscription charge, refund handoff, commission-ledger mutation, or financial workflow is established by these modules;
+- the presence of idempotency and CAS logic in application services does not establish database uniqueness or lost-ack safety until a real adapter and PostgreSQL integration tests exist;
+- any future wiring must separately approve schema/migration work, provider trust boundary, payment/refund state machine, outbox, reconciliation, and operational controls.
+
+### 29.5 Review conclusion
+
+Invitation acceptance is not closed end-to-end in the current bounded source review. Subscription and refund runtime wiring is not established in the inspected API tree. These are capability/evidence gaps, not authorization to implement them.
+
+No code, tests, schema, migration, provider, endpoint, worker, or runtime behavior was changed. No tests were executed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
