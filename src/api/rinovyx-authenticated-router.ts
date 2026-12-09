@@ -4,7 +4,8 @@ import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
 import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
-import { createRinovyxProductImageRouter, type RinovyxProductImageDependencies } from "./rinovyx-product-image-router.js";
+import { createRinovyxProductImageRouter } from "./rinovyx-product-image-router.js";
+import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 import { createRinovyxPaymentInstructionRouter } from "./rinovyx-payment-instruction-router.js";
 import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
@@ -31,7 +32,7 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 export function createRinovyxAuthenticatedApiRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
-  productMedia?: RinovyxProductImageDependencies
+  productMedia?: RinovyxMediaDependencies
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
