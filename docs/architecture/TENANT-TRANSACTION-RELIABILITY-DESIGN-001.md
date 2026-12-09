@@ -1,7 +1,7 @@
 # INFINYX — Tenant Transaction Reliability Design
 
 **Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
-**Revision:** R0.1.0  
+**Revision:** R0.2.0  
 **Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
@@ -1829,3 +1829,70 @@ No financial values, timelines, retries, access exceptions or legal conclusions 
 Sections 26–40 are architecture proposals and repository observations with explicitly bounded evidence. They do not collectively constitute Founder approval, implementation authorization, provider selection, payment authorization, migration approval, role/grant/RLS approval, worker activation, customer onboarding, production enforcement, release or deployment. All unresolved policies remain OPEN; this document remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
 The next action requiring Founder input is to review and decide the policy items in section 40.7. Until then, architecture work may continue only where it does not presuppose those decisions; implementation and operational activation remain blocked.
+
+## 41. Integrated Architecture Audit — Sections 26–40
+
+### 41.1 Audit scope and evidence boundary
+
+This review covers the structure and cross-section consistency of sections 26–40 in this document at the reviewed source revision. It checks stated transaction boundaries, commission/subscription separation, lifecycle and financial controls, provider trust, reconciliation, security and approval gates. It is a document-level architecture audit, not a fresh exhaustive source-code audit of every repository caller, migration, database object or deployed environment.
+
+The reviewed document revision is R0.2.0. The exact reviewed source commit before this audit entry is `49f4cf87042c161359b853634d0ed5c57066fa1e`. Findings inherited from earlier source inspections remain bounded by the paths and tests explicitly named in their respective sections. No new runtime test or PostgreSQL/provider experiment is claimed here.
+
+### 41.2 Cross-section consistency findings
+
+**A. Transaction and ambiguous-outcome handling — CONSISTENT, IMPLEMENTATION GAP OPEN.** Sections 26–28 distinguish SQLite memory/audit behavior from PostgreSQL pooled transaction behavior and identify COMMIT ambiguity as a separate outcome from definitive rollback. Sections 35–38 consistently require stable command/provider identities, fresh-connection reconciliation for uncertain PostgreSQL outcomes, and no blind replay or duplicate external handoff. Section 41 does not infer that the proposed recovery behavior has been implemented.
+
+**B. Commission and subscription financial separation — CONSISTENT.** Sections 30–31 distinguish seller-asserted customer payment, commission assessment/settlement and the commission ledger from subscription invoices, payment attempts, refunds and the proposed subscription journal. Sections 32 and 37–38 preserve that separation. The 24-hour commission suspension-evaluation clock is not a subscription invoice due date, renewal interval or grace period. No automatic cross-ledger netting is authorized.
+
+**C. Subscription lifecycle and entitlement behavior — CONSISTENT AT POLICY-DRAFT LEVEL.** Sections 33–36 distinguish subscription state, immutable plan/price snapshots, entitlements, plan changes, renewal invoices and payment attempts. Sections 35–37 correctly keep requested, accepted/scheduled, financially settled and effective access outcomes separate. Independent commission, security, legal and manual holds are not cleared merely by subscription payment.
+
+**D. Provider trust and financial evidence — CONSISTENT.** Sections 28, 31 and 36–39 do not treat a typed event or webhook as authenticated evidence. Signature/account/environment/replay validation, immutable event identity, payload fingerprinting, amount/currency correlation and settlement reconciliation remain required. Provider success, invoice settlement and bank payout are not treated as interchangeable facts.
+
+**E. Cancellation, refund and reconciliation — CONSISTENT.** Section 37 distinguishes void, credit, refund and chargeback; section 38 treats reconciliation as observation and exception management rather than an implicit financial mutation. Corrections require separately authorized commands and balanced compensating journal entries. A refund request is not a confirmed refund.
+
+**F. Security and authorization — CONSISTENT, CANONICAL ROLE MAPPING OPEN.** Section 39's proposed capabilities are explicitly not canonical repository roles. It requires mapping to the existing principal/membership model before implementation and keeps least-privilege worker grants, RLS and secret-management as approval-gated work.
+
+**G. Approval and release governance — CONSISTENT.** Sections 26–40 repeatedly preserve DRAFT / NOT APPROVED / DESIGN ONLY and HOLD boundaries. Section 40 correctly states that architecture completeness, green CI, sandbox success or a document count does not itself grant implementation or production permission.
+
+### 41.3 Findings requiring closure before implementation
+
+1. **Canonical identity and tenant authorization:** reconcile the proposed billing roles and machine identities with the repository's actual principal, membership, tenant-context and platform-operator model. The role names in section 39 are capability concepts, not approved role definitions.
+2. **Transaction owner remediation:** close every material owner in the section 27 matrix, including COMMIT/BEGIN/ROLLBACK disposal behavior, stable command identity, read-back/reconciliation and caller replay safety. Selected-caller audits in sections 28–29 are not proof that all repository callers are closed.
+3. **Commission suspension worker:** section 30 records a durable but dormant outbox and missing separately provisioned worker privilege path in the reviewed tree. Do not treat section 39's generic least-privilege worker design as evidence that the commission worker exists or is authorized.
+4. **Subscription billing persistence:** the reviewed subscription/payment adapters remain dormant and the subscription journal/schema/provider integration is not established as active. A balanced chart of accounts, journal schema, invoice identity and payment allocation rules still require a consolidated design and approval.
+5. **Command and event identity catalogue:** define one canonical registry of idempotency scope, canonical fingerprint rules, provider event identity, retention window, result replay semantics and conflict handling. The same principle appears across sections, but per-command contracts must be normalized before implementation.
+6. **Lifecycle transition catalogue:** consolidate subscription, invoice, payment attempt, collection/grace, cancellation, refund, dispute and entitlement transitions into one authoritative transition matrix with guards, actors, emitted events and terminal/unknown states. Current sections are conceptually aligned but distributed.
+7. **Financial policy decisions:** Founder/finance/legal must decide price publication, billing period, tax, proration, renewal due date, retry and grace policy, cancellation timing, refunds/credits, chargebacks, write-offs, retention and jurisdictional invoice obligations.
+8. **Provider-specific contract:** provider choice, merchant-account topology, idempotency guarantees, webhook signature scheme, event ordering, refund query capability, settlement evidence and rate limits remain unresolved. Generic architecture cannot replace a provider contract review.
+9. **Operational ownership:** name accountable owners and service objectives for dunning, unknown outcomes, reconciliation exceptions, manual financial approvals, security incidents and customer support before any operational activation.
+10. **Verification evidence:** required PostgreSQL integration, provider sandbox, fault-injection, cross-tenant security, money arithmetic, journal-balance and end-to-end worker tests are specifications only. They have not been established as passing by this document audit.
+
+### 41.4 Structural/documentation corrections
+
+- Revision metadata was stale at R0.1.0 despite the document having grown through section 40; this integrated audit advances the document label to R0.2.0.
+- Sections 26–40 have sequential top-level numbering with no duplicate section number detected in the reviewed document.
+- Each reviewed section retains the draft/non-authorization boundary. The document header remains DRAFT — NOT APPROVED — DESIGN ONLY and Release status HOLD.
+- Repeated controls such as idempotency, unknown outcomes, tenant isolation and outbox atomicity are intentional cross-cutting invariants, but implementation should consume a single canonical contract rather than independently reimplementing slightly different versions in each subsystem.
+
+### 41.5 Integrated audit disposition
+
+**Architecture consistency:** PASS WITH OPEN ITEMS. No direct cross-section contradiction was identified in the reviewed sections 26–40. The major domain boundaries are aligned: SQLite versus PostgreSQL transaction semantics; commission versus subscription finance; invoice versus payment attempt versus provider settlement; subscription access versus independent holds; and cancellation versus refund/credit/void/chargeback.
+
+**Implementation readiness:** NOT READY. The unresolved items in section 41.3 are material dependencies, not cosmetic documentation tasks.
+
+**Runtime/test readiness:** NOT VERIFIED BY THIS AUDIT. No test execution, database experiment, provider test, worker activation or production evidence is claimed.
+
+**Founder approval:** PENDING. No policy in sections 26–41 is promoted to an approved commercial or financial rule by this audit.
+
+**Authorization:** HOLD. This audit authorizes no source-code changes, tests or migrations, schema/role/grant/RLS changes, provider connection, payment/refund/settlement, worker/scheduler activation, customer communications, production enforcement, merge, release or deployment.
+
+### 41.6 Next safe sequence
+
+Continue architecture-only work in this order:
+1. Produce a canonical domain glossary and state-transition matrix for subscription, invoice, payment attempt, collection, entitlement, cancellation and refund.
+2. Produce a single command/event idempotency catalogue with exact identity scope and unknown-outcome recovery rules.
+3. Produce a dependency/ownership matrix linking each open policy to the responsible Founder, finance, legal, security or engineering decision.
+4. Reconcile these artifacts against the repository's current source and migration evidence without modifying runtime code.
+5. Present only the consolidated Founder decisions that block implementation; do not ask for approval on routine documentation steps.
+
+Implementation and operational activation remain blocked until separately and explicitly authorized by the Founder.
