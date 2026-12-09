@@ -198,3 +198,10 @@ Founder approved the V0.1 financial security and tenant-isolation policy:
 - Privileged administrative operations and financial corrections are traceable and auditable.
 
 **Authorization boundary:** Policy/architecture approval only. No code changes, migrations, RLS/grant changes, provider connections, access to live customer data, publication or operational activation is authorized. All production security acceptance gates remain mandatory and unverified until evidenced.
+
+
+## Recorded Founder decision brief — DEC-FIN-09 (2026-12-10)
+
+**Status: PENDING FOUNDER APPROVAL.** Recommended V0.1 policy: 24-hour commission due clock from database-owned seller customer-payment receipt timestamp; overdue manual finance review only; no automatic store suspension; disputes pause enforcement for the disputed amount; ambiguous payment outcomes remain unresolved and are not treated as settled or unpaid; only trusted finance verification settles payment; any future restriction requires a separate Founder decision and operational authorization with notice, appeal and reinstatement safeguards.
+
+No automatic suspension, worker activation, payment-provider connection, money movement, code change, migration, publication or deployment is authorized by this proposal.
