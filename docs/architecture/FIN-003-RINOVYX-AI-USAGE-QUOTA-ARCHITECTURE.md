@@ -41,3 +41,16 @@ No provider selection/connection, paid test, code/schema change, worker or activ
 The reviewed source tree contains agent runtime/orchestration and model-port code, but no dedicated AI usage ledger, quota reservation repository, metering policy module, cost reconciliation service or authenticated AI-usage API was identified. Agent execution capability must not be treated as proof of credit metering or quota enforcement.
 
 Accordingly, all allowance values, credit accounting, reserve/commit/release lifecycle and exhaustion controls in this document remain target architecture only. No AI credit debit, provider-cost attribution, automatic overage or per-plan AI quota enforcement is currently established by the reviewed evidence. Revalidate at the exact future implementation commit.
+
+## Deep repository verification — AI usage (R0.1.2)
+
+The current evidence review reconfirms that agent/model execution abstractions exist, but the reviewed source tree does not establish a dedicated usage ledger, atomic quota reservation store, metering policy/version registry, authenticated usage API, or durable reconciliation worker. No executable path was evidenced that reserves plan allowance before model execution, commits measured usage exactly once, or releases unused reservation after a verified non-billable failure.
+
+Consequences:
+- Plan-level AI allowances and credit quotas are not enforced by this repository evidence.
+- Concurrent overspend prevention, duplicate debit protection, tenant-attributed usage history and reservation recovery are not proven.
+- Agent runtime success/failure states must not be used as financial usage evidence without a separate metering boundary.
+- UNKNOWN_OUTCOME must remain a first-class state where provider billing cannot be determined; retrying blindly could double-charge or double-debit.
+- AI feature availability must not imply included quota or paid overage until entitlement-to-metering enforcement is connected and tested.
+
+Required implementation evidence before acceptance: atomic tenant-scoped reservation with a unique idempotency key; immutable policy and price snapshots; provider usage capture; durable commit/release state transitions; replay-safe reconciliation; concurrent quota tests; and cross-tenant negative tests. This is a documentation audit only; no code, schema, provider or worker was changed.
