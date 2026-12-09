@@ -193,3 +193,65 @@ If eligibility no longer holds, do not insert a suspension or success audit. Tra
 - Correlation ID is stable across retries for the same durable job.
 
 Status: PROPOSED DESIGN ONLY. No code, role, grant, credential, scheduler or runtime worker is created or authorized by this section.
+
+## 11. Worker database-role contract and privilege verification plan
+
+This section specifies the target privilege boundary only. It does not create a PostgreSQL role, password, secret, grant, policy, or runtime connection.
+
+### 11.1 Role topology
+
+- Use one dedicated runtime role for this worker class, separate from `infinyx_app`, migration owner, administrator, and all human/platform roles.
+- The runtime role must be a non-owner, non-superuser, non-`BYPASSRLS` role. It must not be a member of a broader role and must not be able to `SET ROLE` into one.
+- It must not inherit privileges from `infinyx_app`; no shared credential or connection pool may cross the application/worker boundary.
+- The role must not have database/schema creation, role management, replication, bypass-RLS, trigger, truncate, references, or unrestricted function execution privileges.
+- Schema usage and table/function privileges must be granted object-by-object. Do not grant `ALL` on schema, tables, sequences or functions.
+- The worker must connect only through a separately provisioned secret and dedicated pool. Secret creation/rotation and production connection are later operational approvals, not part of this design.
+
+### 11.2 Minimum capability inventory
+
+Subject to exact schema inspection and PostgreSQL privilege tests, the intended capability set is:
+
+| Object class | Intended capability | Explicit exclusions |
+|---|---|---|
+| Outbox | SELECT only for tenant-scoped claimed job details; state changes only through lease-fenced operations | no arbitrary UPDATE/DELETE/TRUNCATE |
+| Receipt/order | SELECT required persisted facts for eligibility | no INSERT/UPDATE/DELETE |
+| Statements/payments/disputes/ledger/adjustments | SELECT only fields required for debt re-evaluation | no financial mutation |
+| Merchant suspensions | INSERT one eligible suspension; SELECT active state | no UPDATE/DELETE; lifting remains a separate authorized flow |
+| Security audit | INSERT only the dedicated automated event through the approved transaction boundary | no SELECT/UPDATE/DELETE; no generic event writer |
+| Claim/recovery/lease functions | EXECUTE only exact approved signatures | no PUBLIC or `infinyx_app` execution; no unrelated function execution |
+| Other schema objects | none | no default privileges that silently broaden access |
+
+The current outbox claim/recovery/transition functions are SECURITY INVOKER. Their use therefore requires underlying object privileges and RLS policies that are deliberately designed for the worker role. If a narrower SECURITY DEFINER function is later proposed, it requires a separate security review: fixed search_path, owner isolation, strict argument validation, explicit tenant binding, no dynamic SQL, and revoked PUBLIC execution. Do not silently convert the existing functions to SECURITY DEFINER.
+
+The role's ability to INSERT a suspension must be constrained by database constraints/triggers and the reviewed transaction boundary; table INSERT permission alone is not an authorization policy. The worker must not receive permission to lift suspensions or alter ledger/payment records.
+
+### 11.3 Mandatory privilege tests (real PostgreSQL)
+
+Tests must query PostgreSQL catalogs and verify both positive and negative privileges for the exact runtime role:
+- `rolsuper = false`, `rolbypassrls = false`, `rolcreaterole = false`, `rolcreatedb = false`.
+- `pg_has_role(worker_role, 'infinyx_app', 'MEMBER') = false` and no path to any owner/admin role.
+- `has_table_privilege` true only for the explicitly approved SELECT/INSERT capabilities; false for outbox UPDATE/DELETE/TRUNCATE, financial-table writes, suspension UPDATE/DELETE, and audit UPDATE/DELETE.
+- `has_function_privilege` true only for the exact claim/recovery/lease signatures; false for unrelated privileged functions and for PUBLIC/`infinyx_app` where execution is meant to be revoked.
+- `has_schema_privilege` is limited to schema USAGE; no CREATE.
+- `pg_default_acl` inspection proves no future default grant expands the worker's access.
+- RLS enabled and forced for every tenant table used; worker is not owner and cannot bypass policies.
+- Under tenant A context, tenant B rows cannot be read or mutated even when their UUIDs are known.
+- Missing tenant context, null tenant, mismatched tenant parameter, expired lease and wrong lease token all fail closed.
+- Application role cannot inherit worker capabilities or invoke worker-only functions.
+- A role with the worker name but without the separately provisioned secret cannot be used by the application process; credential lifecycle remains an operations control.
+
+### 11.4 CI isolation
+
+Privilege tests must provision disposable roles in an isolated PostgreSQL instance as a migration/admin test fixture, then drop them at fixture teardown. They must never connect to or mutate production. CI must report the exact migration HEAD and role ACL assertions. The test suite must fail if a privilege is broader than the allowlist, not merely if required privileges are missing.
+
+No worker role or grant is authorized by this document. The next implementation gate is a reviewed migration and real-PostgreSQL test plan, followed by explicit Founder approval for any role/grant change. Scheduler, credential provisioning, worker activation, deployment and release remain separate gates.
+
+### 11.5 Open decisions before migration
+
+1. Confirm whether claim/recovery/transition functions remain SECURITY INVOKER or are replaced with narrowly reviewed SECURITY DEFINER wrappers.
+2. Confirm the exact columns/tables required for statement, payment, dispute, adjustment and active-suspension re-evaluation.
+3. Confirm the narrowest feasible audit INSERT path while preserving same-transaction atomicity and immutable audit rows.
+4. Confirm whether the worker role is provisioned only in non-production first; production role creation requires separate explicit approval.
+5. Confirm the deterministic job-to-correlation UUID mapping and idempotency uniqueness for the automated suspension audit event.
+
+Status: DESIGN CONTRACT ONLY / NOT APPROVED FOR ROLE OR GRANT IMPLEMENTATION.
