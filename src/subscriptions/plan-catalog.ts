@@ -42,7 +42,7 @@ export type PlanAvailability =
   | { readonly purchasable: true }
   | { readonly purchasable: false; readonly reason: PlanAvailabilityReason };
 
-const PLAN_CATALOG: readonly RinovyxPlanCatalogEntry[] = Object.freeze([
+const PLAN_CATALOG = Object.freeze([
   Object.freeze({
     code: "basic",
     displayNameFa: "معمولی",
@@ -83,7 +83,7 @@ const PLAN_CATALOG: readonly RinovyxPlanCatalogEntry[] = Object.freeze([
     effectiveFrom: null,
     effectiveUntil: null
   })
-]);
+] satisfies readonly RinovyxPlanCatalogEntry[]);
 
 export function isRinovyxPlanCode(value: string): value is RinovyxPlanCode {
   return (RINOVYX_PLAN_CODES as readonly string[]).includes(value);
