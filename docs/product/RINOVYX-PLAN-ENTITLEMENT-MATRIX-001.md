@@ -179,3 +179,13 @@ The following are now decided for design purposes: monthly price anchors and dis
 The detailed commercial baseline is maintained in `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`. This addendum supersedes earlier statements in this matrix that pricing itself remains wholly undecided.
 
 **Authorization boundary:** design approval only. No publication, purchase, collection, production configuration, deployment, or release is authorized.
+
+
+
+## Commercial baseline clarification (R0.2.1)
+
+The four plan price anchors and billing-period discount proposal are approved by Founder for design use only, as recorded in RINOVYX-PRICING-AND-QUOTA-POLICY-001. This does not publish or activate plans. Preliminary numeric quotas in the pricing policy are planning assumptions only and do not replace product-readiness evidence.
+
+Earlier statements that all prices and billing intervals are wholly undecided are superseded only for the approved design anchors and discount schedule. Final quota commitments, feature availability, tax treatment, legal terms, provider costs, proration, grace period and refund rules remain open. A plan entitlement must never grant a feature that is not independently implemented, secured, tested and released.
+
+The FIN-001 through FIN-010 documents define the financial domain, billing, metering, payment, ledger, security and verification boundaries. They remain DRAFT and do not authorize implementation or activation.
