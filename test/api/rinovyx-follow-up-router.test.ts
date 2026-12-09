@@ -155,6 +155,8 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       .send({ customerId: "bad-id", title: "Call back", dueAt: "2026-12-06T10:00:00Z" });
     const date = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
       .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "tomorrow" });
+    const invalidCalendarDate = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "2026-02-31T10:00:00Z" });
     const extra = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
       .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "2026-12-06T10:00:00Z", sendEmail: true });
     const patch = await request(app).patch("/store/follow-ups/bad-id").query({ tenantId: "tenant-a" }).send({ status: "sent" });
@@ -162,6 +164,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(filter.status).toBe(400);
     expect(customer.status).toBe(400);
     expect(date.status).toBe(400);
+    expect(invalidCalendarDate.status).toBe(400);
     expect(extra.status).toBe(400);
     expect(patch.status).toBe(400);
   });
