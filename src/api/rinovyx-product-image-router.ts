@@ -121,6 +121,11 @@ export function createRinovyxProductImageRouter(
         }
         return;
       }
+      if (stored.byteSize < 1) {
+        await dependencies.store.delete(stored.objectKey);
+        response.status(400).json({ error: "empty_image_file" });
+        return;
+      }
       const detectedMime = await detectImageMime(dependencies.store, stored.objectKey);
       if (!detectedMime) {
         await dependencies.store.delete(stored.objectKey);
@@ -155,10 +160,11 @@ export function createRinovyxProductImageRouter(
           pool: tenantPool, principal, tenantId: selectedTenantId, resourceTenantId: selectedTenantId,
           permission: "product.update", audit: { sink: auditSink, correlationId },
           execute: async tx => {
-            await tx.query(
-              "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'rejected')",
+            const transition = await tx.query<{ changed: boolean }>(
+              "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'rejected') AS changed",
               [selectedTenantId, imageId]
             );
+            if (transition[0]?.changed !== true) throw new Error("Product image scan transition was not applied.");
             await recordSecurityAuditEvent(auditSink, {
               type: "privileged.action", outcome: "denied", correlationId,
               actorUserId: principal.userId, tenantId: selectedTenantId,
@@ -180,10 +186,11 @@ export function createRinovyxProductImageRouter(
         pool: tenantPool, principal, tenantId: selectedTenantId, resourceTenantId: selectedTenantId,
         permission: "product.update", audit: { sink: auditSink, correlationId },
         execute: async tx => {
-          await tx.query(
-            "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'clean')",
+          const transition = await tx.query<{ changed: boolean }>(
+            "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'clean') AS changed",
             [selectedTenantId, imageId]
           );
+          if (transition[0]?.changed !== true) throw new Error("Product image scan transition was not applied.");
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
             actorUserId: principal.userId, tenantId: selectedTenantId,
