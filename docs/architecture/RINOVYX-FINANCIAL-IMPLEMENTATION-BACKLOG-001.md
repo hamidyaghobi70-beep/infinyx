@@ -25,9 +25,9 @@ These decisions block final implementation contracts. Record each decision and i
 |---|---|---|---|
 | DEC-FIN-01 | **FOUNDER APPROVED (2026-12-10):** V0.1 commission applies only to fulfilled orders with auditable INFINYX/RINOVYX campaign attribution; unattributed/organic sales excluded. | Approved policy/design; implementation still blocked by separate authorization | Commission eligibility and merchant promise |
 | DEC-FIN-02 | **FOUNDER APPROVED (2026-12-10):** net merchandise amount actually collected; exclude separately identified tax/shipping, subtract discounts, and handle refunds/chargebacks through linked adjustments. | Current total_minor_units basis is insufficient; order components must be modeled before implementation | Assessment calculation and statements |
-| DEC-FIN-03 | Refund, cancellation, chargeback and partial-refund treatment | Must preserve posted history through linked adjustments/reversals | Ledger and dispute workflows |
-| DEC-FIN-04 | Effective commission rates, who may propose/approve them, and version/effective-date rules | No Founder-approved rate; assessment fails closed without effective rule | Rate provisioning and assessment |
-| DEC-FIN-05 | **PENDING Founder disposition:** cardless 7-day trial once per verified store; no automatic trial-to-paid conversion; explicit renewal consent; 7-day grace; retry schedule days 0/1/3/5; UNKNOWN_OUTCOME held for reconciliation; cancel renewal anytime with access through paid-through date; no automatic V0.1 proration; linked, auditable subscription refunds | Detailed recommendation prepared in Founder decision brief. These are proposals only; consumer-law/legal review required. No billing activation or implementation authorization. | Billing lifecycle and customer terms |
+| DEC-FIN-03 | **FOUNDER APPROVED (2026-12-10):** cancellation/unfulfilled, full/partial refund and chargeback corrections are separate append-only records linked to the original transaction; posted history is immutable. | Approved policy/design only | Ledger and dispute workflows |
+| DEC-FIN-04 | **FOUNDER APPROVED (2026-12-10):** per-store versioned commission agreement; authorized approval, new version and store acceptance for changes; no retroactive change; fail closed without valid rate. | Numeric rate remains undecided; implementation separately gated | Rate provisioning and assessment |
+| DEC-FIN-05 | **FOUNDER APPROVED (2026-12-10) — POLICY SCOPE:** 7-day trial; renewal with explicit store consent; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preserve store data and restrict paid features only; no automatic trial-to-paid conversion; UNKNOWN_OUTCOME held until resolved; retain access through paid-through date after cancellation. | Exact retry cadence, trial eligibility/card requirement, proration and detailed refund rules remain unresolved. Policy/design only; legal review before publication. | Billing lifecycle and customer terms |
 | DEC-FIN-06 | Confirm plan price anchors and discount schedule for eventual publication | Design baseline only: Basic 299k, Professional 699k, Pro 1.49m, Business from 3.9m toman; quarterly 5%, semiannual 10%, annual 15% | Catalog publication and invoice snapshots |
 | DEC-FIN-07 | AI quota units, included credits, overage policy and plan entitlements | Quotas provisional; provider cost benchmarks absent | Reservation and entitlement enforcement |
 | DEC-FIN-08 | AI unknown-outcome and customer-visible retry/refund policy | Provider billing outcome may remain ambiguous | Usage settlement and support runbooks |
@@ -38,7 +38,7 @@ These decisions block final implementation contracts. Record each decision and i
 
 ## 2.1 Founder decision record — 2026-12-10
 
-DEC-FIN-01 through DEC-FIN-04 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03 and DEC-FIN-04 were approved by Founder on 2026-12-10. Numeric commission rates remain unapproved; implementation remains gated by separate authorization.
+DEC-FIN-01 through DEC-FIN-05 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03 and DEC-FIN-04 were approved by Founder on 2026-12-10. Numeric commission rates remain unapproved; implementation remains gated by separate authorization.
 
 ## 3. Work packages and dependency order
 
@@ -184,8 +184,15 @@ The next safe task is to turn DEC-FIN-01 through DEC-FIN-10 into a Founder decis
 **Disposition: PLANNING BASELINE ONLY — NO IMPLEMENTATION AUTHORIZATION.**
 
 
-## 2.2 DEC-FIN-05 preparation status — 2026-12-10
+## 2.2 DEC-FIN-05 preparation status — superseded by Founder approval on 2026-12-10
 
-A detailed subscription-lifecycle recommendation has been added to the Founder decision brief. DEC-FIN-05 remains **PENDING** until the Founder explicitly approves or modifies the exact policy. The recommended defaults cover trial eligibility/conversion, renewal consent, failed-payment retries, grace, cancellation, expiry, reinstatement, plan changes/proration, refunds and immutable audit evidence.
+The Founder has approved the policy scope recorded in section 2.3. Fine-grained retry timestamps, trial eligibility/card requirement, proration and detailed refund rules remain unresolved.
 
 The current subscription implementation is a dormant domain foundation, not an operational billing service. No migration, API wiring, invoice issuance, provider integration, payment collection, refund execution, scheduler/worker activation or paid entitlement enforcement is authorized by this preparation.
+
+
+## 2.3 Founder decision record — DEC-FIN-05 (2026-12-10)
+
+Founder approved the stated subscription-lifecycle policy scope: 7-day trial; explicit store consent for renewal; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preservation of store data after expiry with paid-feature restriction only; no automatic trial-to-paid conversion; hold UNKNOWN_OUTCOME until resolved; and continued access through the paid-through date after cancellation.
+
+This is policy/design approval only. Exact retry timestamps, trial eligibility/card requirement, proration and detailed refund rules remain unresolved. No implementation, migration, provider connection, collection, refund execution, worker/scheduler activation, financial activation, publication, merge, release or deployment is authorized.
