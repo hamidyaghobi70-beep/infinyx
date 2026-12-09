@@ -31,3 +31,15 @@ Commission basis, exclusions, returns/refunds, attribution disputes, contract va
 
 ## Non-authorization
 No commission rate/agreement change, provider connection, collection, settlement, suspension enforcement, migration, worker or production activation is authorized.
+
+## Repository implementation status (R0.1.1)
+
+The current branch has a real commission runtime foundation:
+- Seller payment-receipt endpoint records the seller's assertion of full customer payment; the database owns `received_at`, enforces amount/currency/order matching, and makes receipt evidence immutable.
+- Commission assessment requires a fulfilled, campaign-attributed order, a recorded payment receipt and an effective versioned store commission rate. Assessment is idempotent per tenant/order and posts a commission entry to `rinovyx_financial_ledger`.
+- Daily statements, disputes, adjustments, payment submissions and platform-only verification/rejection routes exist.
+- Store payment submission is not self-verification: platform finance verification/rejection requires the separate platform permission boundary and fresh MFA step-up.
+
+The 24-hour due timestamp is concretely derived from seller receipt time. The receipt route inserts a durable suspension-evaluation outbox item due at receipt + 24 hours. The route explicitly describes this work as dormant: insertion does not start a worker, scheduler or automatic suspension. Migrations 042–046 provide outbox validation/claim/lease/recovery safeguards, but no active worker was found in the reviewed source/scripts inventory.
+
+Important boundary: this is a commission obligation and seller payment-evidence flow, not custody or transfer of customer funds. The 24-hour deadline and automatic suspension must not be described as operationally enforced until a worker, monitoring, retry/dead-letter handling and recovery are implemented and verified. Commission rate self-service is disabled; assessment fails closed if no effective rate rule exists.
