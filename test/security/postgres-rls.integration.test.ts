@@ -1220,7 +1220,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA })
       .send({ name: "Suspended campaign", objective: "Test suspension enforcement", channel: "instagram" });
     expect(blockedCampaign.status).toBe(423);
-    expect(blockedCampaign.body).toEqual({ error: "merchant_services_suspended" });
+    expect(blockedCampaign.body).toEqual({ error: "merchant_suspended" });
 
     const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(dashboard.status).toBe(200);
