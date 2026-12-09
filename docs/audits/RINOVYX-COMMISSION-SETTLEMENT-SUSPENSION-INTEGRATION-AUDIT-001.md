@@ -1,0 +1,81 @@
+# RINOVYX Commission, Settlement and Suspension Integration Audit 001
+
+- Date: 2026-12-09
+- Branch: `feature/rinovyx-v0.1-product-completion`
+- Reviewed HEAD: `a25a688f3d2be7b200b34afe68164f9f5e823e3c`
+- Pull request: #163 (OPEN / DRAFT / NOT MERGED)
+- Review type: read-only source and test inspection
+- Approval status: NOT APPROVED FOR RELEASE
+- Implementation status: findings recorded; no production code changed by this audit
+
+## Scope
+
+Reviewed the commission assessment and daily close paths, payment submission and platform verification boundaries, suspension and reactivation paths, tenant authorization entry point, order/store APIs, relevant migrations, and the current CI workflow state.
+
+## Verified controls
+
+1. Commission assessment is limited to fulfilled, campaign-attributed orders and requires an explicit seller payment-confirmation assertion. It fails closed when no effective commission rate is configured. Merchant self-service rate changes return unavailable.
+2. Daily settlement groups by Tehran calendar date and currency. Assessment and close share a tenant/date advisory lock. Closed statements are not silently amended by later assessments.
+3. Payment submission requires a positive integer amount, currency, and idempotency key. Reuse of a key with different request data is rejected. A pending submission blocks a second pending submission for that statement.
+4. Payment verification and rejection are exposed through the platform finance router, not tenant-level legacy routes. Fresh MFA is required for verify/reject. The database functions independently check platform staff status and permission.
+5. The payment submitter is stored. Verification and rejection fail closed when the submitter is unknown or equals the acting verifier/reviewer. Migration 037 adds a submitter/verifier separation constraint.
+6. Verified payments update statement state and append a ledger entry in the same database transaction. The ledger is protected against update/delete by its trigger.
+7. Suspension start derives eligibility and cutoff from persisted statements, not caller-provided dates. It refuses to proceed while statements are open or disputed, anchors the minimum suspension period to the latest unpaid statement cutoff, and has a unique active-suspension guard.
+8. Reactivation requires both elapsed minimum suspension time and no remaining undisputed unpaid statements. The policy helper uses an elapsed 24-hour minimum from the Tehran settlement cutoff.
+9. Dispute approval does not itself change the financial ledger. Financial adjustment follows a separate propose/approve/post lifecycle; only posting appends the ledger adjustment.
+
+## Findings requiring completion
+
+### F-01 — Merchant suspension is not enforced at the shared tenant-operation boundary
+**Severity: BLOCKER**
+
+The suspension router can create and lift suspension records, but the shared `runAuthorizedTenantOperation` path and the inspected store/order routers do not check for an active merchant suspension. As a result, the repository evidence does not establish that a suspended merchant is prevented from continuing normal commercial writes. A persisted suspension record alone is not an enforcement boundary.
+
+Required follow-up:
+- Define the exact operations blocked during suspension (at minimum order/product/customer/marketing mutations and customer-facing sales actions).
+- Preserve access to settlement reads, payment submission, dispute handling, and reactivation so the merchant can resolve the debt.
+- Enforce the rule centrally or through a single mandatory authorization guard, not scattered UI checks.
+- Add PostgreSQL-backed integration tests proving blocked writes and allowed debt-resolution operations for the same suspended tenant.
+
+### F-02 — Suspension is manual; no automatic 24-hour enforcement worker exists
+**Severity: BLOCKER for automatic policy; not a blocker if Founder explicitly accepts manual operations for V0.1**
+
+The suspension router documentation explicitly states that no scheduler or background worker is started. The current code exposes a manual start command. This does not implement automatic suspension at the end of the payment window.
+
+Required follow-up:
+- Decide whether V0.1 requires automatic suspension or a documented manual operations process.
+- If automatic: implement a durable, idempotent scheduled job/outbox workflow with retry safety, audit evidence, and no duplicate active suspensions.
+- Do not activate a scheduler or external provider without separate operational authorization.
+
+### F-03 — Current API tests do not prove the full database lifecycle
+**Severity: HIGH**
+
+The inspected commission and suspension router tests are primarily boundary tests using an intentionally unavailable database. They prove input/authentication/fail-closed responses, but do not prove real transaction behavior for partial payment, exact remaining balance, concurrent verification, suspension start/reactivation, or dispute interaction.
+
+Required follow-up:
+- Add PostgreSQL integration coverage for full settlement lifecycle and race conditions.
+- Include unknown legacy submitter, submitter/verifier collision, repeated idempotency key, duplicate concurrent verification, disputed balance, and reactivation before/after the 24-hour threshold.
+
+### F-04 — Partial payment is not supported by the current submission contract
+**Severity: MEDIUM / policy confirmation required**
+
+The tenant payment-submission route requires the submitted amount to equal the entire undisputed outstanding balance. Platform verification also checks the exact remaining amount. This is internally consistent for full-balance-only settlement, but the product policy must explicitly confirm that partial payments are not allowed.
+
+## CI snapshot for reviewed HEAD
+
+- RINOVYX Browser E2E: SUCCESS.
+- Dependency Security Audit: SUCCESS.
+- PostgreSQL RLS Integration: SUCCESS.
+- Keycloak OIDC / PostgreSQL BFF interoperability: SUCCESS.
+- Ubuntu and Windows verification jobs on Node 22 and 24: SUCCESS.
+- macOS Node 24: SUCCESS.
+- macOS Node 22: QUEUED at the time of this audit.
+- Overall CI: NOT YET COMPLETE; do not treat this commit as fully green until the remaining job completes.
+
+## Release recommendation
+
+**HOLD — NOT READY FOR RELEASE.**
+
+F-01 must be closed before claiming that merchant suspension is enforced. F-02 requires a Founder decision on automatic versus manual enforcement. F-03 requires real PostgreSQL lifecycle coverage before financial correctness can be considered fully verified. PR #163 must remain OPEN and DRAFT pending these items and Founder approval.
+
+No merge, release, deployment, external payment action, provider activation, or financial operation was performed.
