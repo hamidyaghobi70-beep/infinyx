@@ -277,3 +277,14 @@ This section supersedes earlier queued/running CI snapshots above for the exact 
 - PR #176 remains Open / Draft / Not Merged. Its Debug APK success is evidenced by run `48381638698` on prior source HEAD `b2571ee4254c597a4e2670e8866d3ab987ad7c10`. The QA report was subsequently updated on Android branch HEAD `abcd84195f3c6f53207a73ca96b794875ad53129`; no new Android build result is claimed for that documentation-only commit.
 
 **Current decision:** CI for PR #163 is green on the exact HEAD above; Release remains HOLD. F-05 and the worker/security, finance, production OIDC/MFA, hosting, policy, and Android device/release integration gates remain open. No Migration 047, worker role/grant/credential, processor, scheduler, merge, deployment, or release was performed.
+
+
+## 14. Independent worker privilege-model review — 2026-12-09
+
+**New blocker F-06: SECURITY INVOKER / least-privilege mismatch.**
+
+Migrations 045 and 046 define the lease-transition, claim and recovery routines as SECURITY INVOKER. These routines perform SELECT/UPDATE operations on the outbox table. The worker design, however, requires a worker identity with EXECUTE-only access and no direct outbox UPDATE/DELETE. Under SECURITY INVOKER, EXECUTE alone does not confer the underlying table privileges; granting the worker the necessary broad table privileges would undermine the stated direct-mutation boundary. The current app role has no table SELECT/UPDATE/DELETE and cannot execute the routines; no worker identity exists. This is a future-provisioning blocker, not evidence of present reachability.
+
+**Required closure:** select and verify one model before worker provisioning: (A) narrowly scoped SECURITY DEFINER routines owned by a dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS owner demonstrably subject to forced RLS, with fixed search_path and cross-tenant behavioral tests; or (B) SECURITY INVOKER with explicitly documented minimum table privileges and comprehensive proof that direct SQL cannot bypass lifecycle controls. Do not provision either model until separate Founder authorization. Add real-PostgreSQL tests under the actual worker login and effective routine identity, including mismatched tenant context, direct table access, ACLs, role membership, and rollback.
+
+**Current state:** F-05 and F-06 remain open. No migration, function security mode, owner, role, grant, credential, scheduler, processor or runtime activation was changed. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
