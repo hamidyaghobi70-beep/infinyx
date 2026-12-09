@@ -1,7 +1,7 @@
 # RINOVYX — DEC-FIN-08 AI Failure, Ambiguous Outcome and Recovery Policy
 **ID:** RINOVYX-DEC-FIN-08-AI-RECOVERY-001  
 **Revision:** R0.1.0  
-**Status:** FOUNDER REVIEW REQUIRED — NOT APPROVED  
+**Status:** FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY  
 **Scope:** V0.1 policy and architecture proposal only.
 
 > This document does not authorize provider connection, paid tests, code changes, database migrations, worker/scheduler activation, quota enforcement, customer billing, financial activation, publication, merge, release or deployment.
@@ -115,4 +115,10 @@ Measure at minimum: request outcomes by state, UNKNOWN_OUTCOME count/age, reserv
 **REVISE:** provide replacement policy wording.  
 **HOLD:** leave DEC-FIN-08 unresolved and block dependent implementation design.
 
-**Decision status: PENDING FOUNDER APPROVAL.**
+**Decision status: APPROVED by Founder on 2026-12-10 — POLICY/ARCHITECTURE ONLY.**
+
+## 11. Founder approval record
+
+Founder approved DEC-FIN-08 on 2026-12-10. The approval confirms the policy defaults above, including request identity, pre-handoff reservation, holding UNKNOWN_OUTCOME reservations until reliable reconciliation, at-most-once settlement, safe retry conditions and auditable linked records.
+
+This approval does not authorize provider connection, paid tests, code changes, database migrations, worker/scheduler activation, quota enforcement, financial activation, publication, merge, release or deployment.
