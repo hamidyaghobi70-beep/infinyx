@@ -19,8 +19,8 @@ android {
         applicationId = "ir.infinyx.app.beta"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.2-beta"
+        versionCode = 3
+        versionName = "0.1.3-beta"
     }
 
     signingConfigs {
