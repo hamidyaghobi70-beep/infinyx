@@ -133,8 +133,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_order_id" }); return;
     }
     const body = bodyObject(request);
-    if (!body || Object.keys(body).length !== 1 || body.salePaymentConfirmed !== true) {
-      response.status(400).json({ error: "seller_payment_confirmation_required" }); return;
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "payment_receipt_event_required" }); return;
     }
 
     const correlationId = randomUUID();
@@ -166,6 +166,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             FOR UPDATE`, [tenantId, orderId]
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
+
+        const paymentReceipts = await tx.query<{ receipt_id: string }>(
+          `SELECT receipt_id::text AS receipt_id
+             FROM rinovyx_order_payment_receipts
+            WHERE tenant_id = $1 AND order_id = $2::uuid
+            FOR SHARE`, [tenantId, orderId]
+        );
+        if (!paymentReceipts[0]) return { kind: "payment_receipt_required" as const };
 
         const rateRows = await tx.query<{ rate_bps: number }>(
           `SELECT rate_bps
@@ -244,7 +252,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
-      if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
+      if (result.kind === "payment_receipt_required") { response.status(409).json({ error: "payment_receipt_required" }); return; }\n      if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
       if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
       if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
       response.status(result.kind === "created" ? 201 : 200).json({
