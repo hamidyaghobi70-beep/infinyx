@@ -101,6 +101,7 @@ describe("atomic subscription payment processor", () => {
         claimed: false as const,
         existing: {
           paymentEventId: "33333333-3333-4333-8333-333333333333",
+          tenantId: "tenant-a",
           payloadMatches: true,
           state: "verified" as const
         }
@@ -122,7 +123,8 @@ describe("atomic subscription payment processor", () => {
       claimProviderEvent: vi.fn(async () => ({
         claimed: false as const,
         existing: {
-          paymentEventId: "payment-event-existing",
+          paymentEventId: "33333333-3333-4333-8333-333333333333",
+          tenantId: "tenant-a",
           payloadMatches: false,
           state: "verified" as const
         }
@@ -143,7 +145,7 @@ describe("atomic subscription payment processor", () => {
     expect(result).toEqual({ status: "rejected", reason: "amount_mismatch" });
     expect(tx.setPaymentEventState).toHaveBeenCalledWith({
       tenantId: "tenant-a",
-      paymentEventId: "payment-event-001",
+      paymentEventId: "11111111-1111-4111-8111-111111111111",
       state: "rejected",
       verifiedAt: null
     });
@@ -167,7 +169,7 @@ describe("atomic subscription payment processor", () => {
     expect(tx.markInvoicePaid).toHaveBeenCalledOnce();
     expect(tx.setPaymentEventState).toHaveBeenCalledWith({
       tenantId: "tenant-a",
-      paymentEventId: "payment-event-001",
+      paymentEventId: "11111111-1111-4111-8111-111111111111",
       state: "verified",
       verifiedAt: event.verifiedAt
     });
