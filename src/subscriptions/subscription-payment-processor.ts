@@ -25,6 +25,7 @@ export type PersistedPaymentEventState =
   | "received"
   | "verified"
   | "rejected"
+  | "review_required"
   | "reversed"
   | "unknown_outcome";
 
@@ -107,6 +108,7 @@ export type ProcessSubscriptionPaymentResult =
   | { readonly status: "duplicate_event"; readonly existingState: PersistedPaymentEventState }
   | { readonly status: "provider_event_identity_conflict" }
   | { readonly status: "rejected"; readonly reason: string }
+  | { readonly status: "financial_event_review_required"; readonly eventType: "payment_reversed" | "payment_refunded" }
   | { readonly status: "invoice_already_paid_review_required" }
   | { readonly status: "invoice_not_found" };
 
@@ -165,6 +167,24 @@ export async function processSubscriptionPayment(
         status: "duplicate_event",
         existingState: claim.existing.state
       } as const;
+    }
+
+    if (input.event.eventType === "payment_reversed" ||
+        input.event.eventType === "payment_refunded") {
+      const authenticated = input.event.authenticity === "verified";
+      await tx.setPaymentEventState({
+        tenantId: input.authenticatedTenantId,
+        paymentEventId: input.paymentEventId,
+        state: authenticated ? "review_required" : "rejected",
+        verifiedAt: authenticated ? input.event.verifiedAt : null
+      });
+      if (authenticated) {
+        return {
+          status: "financial_event_review_required",
+          eventType: input.event.eventType
+        } as const;
+      }
+      return { status: "rejected", reason: "event_not_authenticated" } as const;
     }
 
     const invoice = await tx.getInvoice(
