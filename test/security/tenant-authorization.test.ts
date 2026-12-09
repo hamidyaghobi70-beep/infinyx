@@ -10,6 +10,14 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("owner", "commission.payment.verify")).toBe(false);
   });
 
+  it("restricts customer payment receipt declarations to the store owner", () => {
+    expect(TENANT_PERMISSIONS).toContain("order.payment.receipt.record");
+    expect(evaluateTenantPermission("owner", "order.payment.receipt.record")).toBe(true);
+    for (const role of ["admin", "manager", "editor", "viewer"] as const) {
+      expect(evaluateTenantPermission(role, "order.payment.receipt.record")).toBe(false);
+    }
+  });
+
   it("keeps administrator access broad but separates security audit access", () => {
     expect(evaluateTenantPermission("admin", "tenant.members.manage")).toBe(true);
     expect(evaluateTenantPermission("admin", "security.audit.read")).toBe(false);
