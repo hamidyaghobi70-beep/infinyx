@@ -343,3 +343,25 @@ If each normal time-based eligibility recheck consumes an attempt, the job can b
 Required verification includes more than 12 policy deferrals without premature dead-letter, genuine repeated worker failures reaching the configured failure ceiling, no early polling, lease-fenced rescheduling, immutable receipt/due timestamps, and evaluation when authoritative eligibility is reached.
 
 **Disposition:** F-07 policy approval remains valid; the retry-budget contract is an additional open design blocker. No implementation, migration, role/grant change, worker, scheduler, or activation was performed. PR #163 remains Draft/Open/Unmerged and Release remains HOLD.
+
+
+## 20. Outbox retry-state redesign — audit finding (2026-12-09)
+
+The current retry state machine is incompatible with the approved F-07 policy unless normal policy deferrals are separated from execution failures. Migration 046 increments `attempt_count` when a pending job is claimed, and the claim path refuses further work at `max_attempts`. Expired-lease recovery moves exhausted jobs to `dead_letter`. Because the authoritative settlement cutoff can be later than 12 evaluation cycles, a correctly functioning worker could exhaust its budget while merely waiting for eligibility.
+
+**Finding:** the current attempt counter conflates claim volume with execution failure. This is a design blocker for F-07 implementation, not a present exploit; the worker is not provisioned or active.
+
+**Required redesign:**
+1. Claims and lease renewals must not consume the execution-failure budget.
+2. A successful policy deferral must atomically release the current lease, persist a database-derived next evaluation time, and return the job to pending without incrementing execution failures.
+3. Actual transient worker failures must increment a separate bounded failure counter exactly once and use database-derived backoff.
+4. Expired leases must be treated as execution failures unless a policy deferral was already durably committed.
+5. Only the atomic process-one-job transaction may complete a job; generic lease transition must reject `complete`.
+6. Keep receipt identity and original `due_at` immutable; enforce tenant, worker and lease-token fencing on every transition.
+7. Add operator-visible handling for disputed/open statements and exhausted execution failures; do not silently drop work.
+
+**Required PostgreSQL evidence:** more than 12 policy deferrals without dead-letter; repeated genuine failures reaching the configured failure ceiling; claims/renewals not increasing failure count; no early claim before next_attempt_at; stale lease rejection; immutable receipt/due time; idempotent lease recovery; and successful evaluation when the authoritative cutoff is reached.
+
+The manual route's current rule remains authoritative: relevant disputed or open statements block automatic suspension. Whether these cases should be automatically rechecked, sent to manual review, or terminally cancelled remains a Founder/product policy question; this audit does not select an outcome.
+
+**Disposition:** design specification only. No migration or runtime code changed. F-05/F-06 remain open; the F-07 retry-budget compatibility gap is now specified but not implemented. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
