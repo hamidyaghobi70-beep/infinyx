@@ -116,3 +116,16 @@ The new contracts are design artifacts, not passing tests. At this revision:
 A suite is PASS only when its reproducible result, environment, database migration and role context, exact commit SHA, artifacts and reviewer are recorded. Design coverage, test-source presence, earlier CI runs and successful browser E2E do not substitute for exact-HEAD financial acceptance.
 
 **Disposition:** FINANCIAL RELEASE HOLD. This addendum authorizes no implementation, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment.
+
+
+## Financial implementation blueprint traceability (R0.3.0)
+
+The dependency-ordered implementation design is registered at `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BLUEPRINT-001.md` (ID: `RINOVYX-FIN-IMPLEMENTATION-BLUEPRINT-001`, R0.1.0).
+
+The blueprint is a design artifact, not implementation evidence. It defines domain ownership, canonical money, transaction/idempotency boundaries, logical API permissions, migration rollout phases, recovery, security tests and separate authorization gates.
+
+Acceptance must verify the blueprint against the exact candidate SHA. The sequence begins with baseline inventory and shared money/tenant/security foundations, then order decomposition and commission-basis alignment, followed by Subscription and AI Usage/Provider Cost, recovery/reporting, exact-HEAD tests and written Iran legal/accounting review.
+
+No new runtime capability is claimed by registering this blueprint. Existing acceptance gaps remain unchanged: order component decomposition, operational subscription billing, AI usage/cost ledgers, commission rate provisioning, full RLS/grant and restore evidence, dormant workers, legal/accounting sign-off and exact-current-HEAD integrated acceptance.
+
+**Disposition:** FINANCIAL RELEASE HOLD. This addendum authorizes no implementation, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment.
