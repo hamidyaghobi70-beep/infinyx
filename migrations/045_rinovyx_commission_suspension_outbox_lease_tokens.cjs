@@ -116,7 +116,7 @@ exports.up = pgm => {
     AS $function$
     DECLARE changed_count integer;
     BEGIN
-      IF current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
+      IF p_tenant_id IS NULL OR current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
         RAISE EXCEPTION 'Outbox lease tenant context mismatch'
           USING ERRCODE = '42501';
       END IF;
@@ -152,7 +152,7 @@ exports.up = pgm => {
              END,
              locked_by = CASE WHEN p_action = 'renew' THEN locked_by ELSE NULL END,
              locked_until = CASE
-               WHEN p_action = 'renew' THEN clock_timestamp() + make_interval(secs => p_lease_seconds)
+               WHEN p_action = 'renew' THEN clock_timestamp() + make_interval(secs => p_lease_seconds::double precision)
                ELSE NULL
              END,
              lease_token = CASE WHEN p_action = 'renew' THEN lease_token ELSE NULL END,
