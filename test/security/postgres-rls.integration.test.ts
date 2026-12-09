@@ -75,6 +75,60 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }]);
   });
 
+  it("keeps suspension outbox lifecycle functions non-executable by PUBLIC and the app role", async () => {
+    const result = await adminPool.query<{
+      proname: string;
+      app_can_execute: boolean;
+      public_can_execute: boolean;
+    }>(
+      `SELECT
+         procedure.proname,
+         has_function_privilege('infinyx_app', procedure.oid, 'EXECUTE') AS app_can_execute,
+         EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(
+               procedure.proacl,
+               acldefault('f', procedure.proowner)
+             )) AS privilege
+            WHERE privilege.grantee = 0
+              AND privilege.privilege_type = 'EXECUTE'
+         ) AS public_can_execute
+       FROM pg_proc AS procedure
+       JOIN pg_namespace AS namespace
+         ON namespace.oid = procedure.pronamespace
+       WHERE namespace.nspname = 'public'
+         AND (
+           (procedure.proname = 'claim_rinovyx_commission_suspension_outbox'
+             AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_worker_id text, p_batch_size integer, p_lease_seconds integer')
+           OR
+           (procedure.proname = 'recover_expired_rinovyx_commission_suspension_outbox'
+             AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_batch_size integer')
+           OR
+           (procedure.proname = 'transition_rinovyx_commission_suspension_outbox_lease'
+             AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_job_id uuid, p_worker_id text, p_lease_token uuid, p_action text, p_lease_seconds integer, p_retry_at timestamp with time zone, p_error_code text')
+         )
+       ORDER BY procedure.proname`
+    );
+
+    expect(result.rows).toEqual([
+      {
+        proname: "claim_rinovyx_commission_suspension_outbox",
+        app_can_execute: false,
+        public_can_execute: false
+      },
+      {
+        proname: "recover_expired_rinovyx_commission_suspension_outbox",
+        app_can_execute: false,
+        public_can_execute: false
+      },
+      {
+        proname: "transition_rinovyx_commission_suspension_outbox_lease",
+        app_can_execute: false,
+        public_can_execute: false
+      }
+    ]);
+  });
+
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
     roleName = `infinyx_test_${randomUUID().replaceAll("-", "")}`;
