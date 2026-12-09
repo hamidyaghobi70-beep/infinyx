@@ -163,3 +163,28 @@ The proposal preserves legacy order columns while adding a separate immutable fi
 This is design coverage only. No migration or runtime behavior has been added. Required exact-HEAD acceptance includes atomic confirmation, arithmetic and discount-allocation invariants, snapshot immutability, receipt/full-payable validation, commission/net-merchandise validation, tenant isolation, concurrency, and legacy/backfill classification.
 
 **Disposition:** FINANCIAL RELEASE HOLD. No implementation, migration, backfill, receipt or commission runtime change, provider, worker, billing, financial operation, publication, merge, release or deployment is authorized.
+
+
+## Order financial migration plan traceability (R0.6.0)
+
+The ordered, design-only migration plan is registered at `docs/architecture/RINOVYX-ORDER-FINANCIAL-MIGRATION-PLAN-001.md` (ID: `RINOVYX-ORDER-FIN-MIGRATION-PLAN-001`, R0.1.0).
+
+Acceptance is now explicitly phased:
+1. exact-head migration and schema inventory;
+2. additive snapshot/line/discount/charge expansion;
+3. arithmetic, immutability, audit and tenant-security controls;
+4. evidence-backed historical backfill dry run and explicit legacy classification;
+5. side-effect-free shadow calculations;
+6. separately authorized full-customer-payable receipt cutover;
+7. separately authorized net-merchandise commission cutover;
+8. compatibility retirement only after restore, legal, security and exact-head acceptance.
+
+The plan preserves historical order, receipt, assessment and ledger evidence. It prohibits fabricating missing historical discount/tax/shipping values and requires LEGACY_UNRECONSTRUCTABLE classification where source evidence is insufficient. It also requires complete migration syntax-check coverage, including both prefix-030 files, and revalidation of the pinned runner, applied migration history and schema at the exact candidate SHA.
+
+Required PostgreSQL evidence includes atomic confirmation/audit, arithmetic and deterministic allocation, completeness, immutability, full-payable receipt, net-merchandise commission, idempotency/concurrency, actual-role RLS/grants, pooled-connection tenant isolation, legacy preservation and backup/restore. Shadow mode must produce no financial postings. Receipt and commission cutovers remain independent.
+
+**Baseline:** branch `feature/rinovyx-hybrid-revenue-architecture`, HEAD `0e9d363239c9015041f3314069f66ca4e6e0fa79` before this documentation sequence. The candidate HEAD must be refreshed before implementation or acceptance claims.
+
+**Evidence status:** this plan is a design artifact only. No migration SQL, backfill, code, PostgreSQL test, RLS/grant change, receipt/commission runtime change or production operation has been performed by registering it. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
+
+**Disposition:** No implementation, database migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Open/Draft/Not Merged.
