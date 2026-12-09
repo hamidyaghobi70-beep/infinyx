@@ -121,6 +121,14 @@ describe("subscription payment reconciliation", () => {
     })).toEqual({ kind: "already_paid" });
   });
 
+  it("does not classify a mismatched amount as an already-paid duplicate", () => {
+    expect(reconcileSubscriptionPayment({
+      authenticatedTenantId: "tenant-a",
+      event: { ...event, amountMinorUnits: "1" },
+      invoice: { ...invoice, status: "paid" }
+    })).toEqual({ kind: "rejected", reason: "amount_mismatch" });
+  });
+
   it("rejects void and uncollectible invoices", () => {
     for (const status of ["void", "uncollectible", "refunded"] as const) {
       expect(reconcileSubscriptionPayment({
