@@ -407,3 +407,20 @@ cancellation scheduling, expiry boundaries, and suspension separation.
 
 **Implementation state:** domain transition foundation only; no persistence
 or live billing. Release remains HOLD.
+
+
+## Subscription lifecycle correction — cancellation intent preservation (R0.1.2)
+
+A lifecycle review identified that transitioning a subscription from
+`cancel_scheduled` to `past_due` previously cleared
+`cancelAtPeriodEnd`. That silently discarded a previously recorded customer
+cancellation intent when renewal payment became overdue.
+
+The transition now changes the payment state to `past_due` while preserving
+the independent `cancelAtPeriodEnd` flag. The paid-through boundary remains
+unchanged, and the existing expiry transition remains responsible for ending
+access at or after that boundary. A regression test covers this sequence.
+
+This correction does not decide cancellation fees, refunds, grace periods,
+or whether a later verified payment should reinstate a cancelled plan; those
+remain explicit product/legal decisions.
