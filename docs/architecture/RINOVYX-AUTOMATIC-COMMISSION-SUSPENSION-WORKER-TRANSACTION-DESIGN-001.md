@@ -756,3 +756,34 @@ At each retry, the future processor must re-read settlement statements, dispute 
 The processor may complete the job only after a valid authoritative evaluation has established and atomically recorded its final business outcome (for example, an eligible suspension transaction). A no-eligibility result is retryable, not a final completion. Retry exhaustion follows the bounded dead-letter and separately approved alert path; it must not silently drop the obligation.
 
 **Approval scope:** Founder approval resolves this F-07 product-policy choice only. It does not authorize Migration 047, role/owner/grant/credential provisioning, function-security changes, worker implementation or activation, scheduler activation, provider connection, merge, deployment, or release. F-05 and F-06 remain independent blockers.
+
+## 14.18 F-05 closure specification — standalone completion must be impossible (2026-12-09)
+
+**Independent source verification:** Migration 045 still accepts `complete` in the `p_action` allow-list. With a matching tenant context, job ID, worker ID, lease token, and unexpired lease, the function directly updates the outbox row to `completed`, sets `completed_at`, and clears lease fields. The update guard checks lease ownership/expiry and state shape only; it does not prove that the authoritative suspension predicate ran or that the suspension and security-audit writes occurred. The current revokes for PUBLIC and `infinyx_app` reduce present reachability, but do not make the future worker contract safe.
+
+### Required corrective behavior (implementation remains gated)
+
+1. The standalone lease-transition routine must reject `complete` at its input boundary. The expected behavior is a deterministic unsupported-action error before any row update; all existing renewal, retry, cancel, dead-letter, tenant-context and lease-token fencing must remain intact.
+2. Only a dedicated process-one-job transaction may write `completed`. It must validate the tenant/job/current unexpired lease, acquire the same tenant advisory transaction lock as manual suspension, and re-evaluate the current authoritative settlement/payment/dispute/adjustment predicate.
+3. If eligible, it inserts at most one active suspension, appends the corresponding system security-audit event, and completes/releases the outbox lease in that same transaction. If the approved F-07 retry condition applies (no eligible overdue statement), it must schedule a bounded retry and leave the job pending; it must not complete or suspend. A terminal non-suspension result may be completed only when a distinct, explicit policy outcome is defined and atomically recorded.
+4. Any error after any one of the business writes must roll back all writes in the transaction. No suspension without audit, audit without the corresponding decision, or completion without the complete decision record may survive.
+
+### Mandatory real-PostgreSQL regression matrix
+
+| Scenario | Required assertion |
+|---|---|
+| Standalone `p_action = complete` with valid lease | Rejected; SQLSTATE is the documented unsupported-action code; state, completed_at and all lease fields unchanged |
+| Wrong tenant, worker ID or lease token | No row mutation |
+| Expired lease | Standalone transition cannot complete; recovery path owns expiry handling |
+| Eligible overdue statement | Exactly one active suspension, one matching audit event, and completed Outbox row commit together |
+| No eligible overdue statement under F-07 | No suspension and no completion; row returns to pending with DB-derived bounded retry time and cleared lease |
+| Disputed/open or verified-paid statement | No suspension; fail-closed/retry outcome follows the authoritative policy and is tested explicitly |
+| Inject failure after suspension insert | Suspension, audit and completion all roll back |
+| Inject failure after audit append | Suspension, audit and completion all roll back |
+| Inject failure immediately before Outbox completion | Suspension, audit and completion all roll back |
+| Concurrent manual and automatic attempts | Shared tenant lock yields one active suspension and a consistent audit/outbox result |
+| Duplicate processor invocation/stale lease token | No duplicate suspension or audit; stale invocation cannot complete |
+
+After the corrective migration, re-audit function owner, SECURITY mode, fixed search_path, role memberships/attributes, ACLs, FORCE RLS and effective privileges. The worker must not receive direct table DML as a workaround for the current SECURITY INVOKER mismatch (F-06).
+
+**Status:** specification only. No corrective migration was created or applied, no source function changed, and no worker identity/grant/credential, scheduler or processor was provisioned or activated. Migration 047 remains HOLD pending separate explicit Founder authorization. This section supersedes any earlier statement that Founder approval for F-05 implementation was pending; no such implementation approval is granted here.
