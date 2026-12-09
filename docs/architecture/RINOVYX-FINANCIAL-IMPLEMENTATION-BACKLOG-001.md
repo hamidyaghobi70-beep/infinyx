@@ -347,3 +347,10 @@ The map records the verified migration chain for Orders, Commission, payment rec
 **Inventory issue:** two migration files share prefix 030; the explicit `db:migrate:check` script does not list the lead-conversion migration. Migration-runner duplicate-version/order semantics and applied migration history require verification before any migration work. This is a validation risk, not a claim that a live database migration has failed.
 
 **Disposition:** READ-ONLY INVENTORY AND DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No migration, code, schema, grant/RLS, provider, worker or financial activation is authorized.
+
+
+### 21.1 Migration prefix 030 — runner evidence clarification
+
+The pinned dependency is `node-pg-migrate@7.6.1`. Its exact upstream source sorts migrations by parsed numeric prefix and then by migration name when prefixes are equal. The two 030 filenames therefore have a deterministic lexical order in this pinned version; no duplicate migration-name collision or live database failure is established.
+
+The remaining verified gap is that `db:migrate:check` omits syntax-checking `030_rinovyx_lead_conversion_tracking.cjs`, while CI's migration-up command loads the migration directory. Keep filenames stable; verify the applied migration history in a controlled non-production database and add the omitted syntax check only with separate implementation authorization.
