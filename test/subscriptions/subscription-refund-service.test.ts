@@ -31,6 +31,7 @@ function fakeUnit(options: {
   reserved?: string;
   paymentTenant?: string;
   paymentState?: "verified" | "unverified";
+  failAuditWrites?: boolean;
 } = {}) {
   const requests = new Map<string, SubscriptionRefundRequest>();
   const fingerprints = new Map<string, string>();
@@ -77,6 +78,7 @@ function fakeUnit(options: {
           ? { status: "idempotent_replay" as const, request: existing }
           : { status: "idempotency_conflict" as const };
       }
+      if (options.failAuditWrites) throw new Error("simulated audit insert failure");
       requests.set(input.idempotencyKey, input.request);
       fingerprints.set(input.idempotencyKey, input.payloadFingerprint);
       audit.push(input.auditEvent);
@@ -89,6 +91,7 @@ function fakeUnit(options: {
         request.refundRequestId === input.refundRequestId
       );
       if (!idempotencyEntry) return false;
+      if (options.failAuditWrites) throw new Error("simulated audit insert failure");
       requests.set(idempotencyEntry[0], input.nextRequest);
       audit.push(input.auditEvent);
       return true;
@@ -126,6 +129,14 @@ describe("subscription refund request application service", () => {
     expect(db.audit[0]?.previousVersion).toBe(-1);
     expect(db.audit[0]?.resultingVersion).toBe(0);
     expect(db.lockCount).toBe(1);
+  });
+
+  it("does not persist a refund request when its initial audit insert fails", async () => {
+    const db = fakeUnit({ failAuditWrites: true });
+    await expect(createSubscriptionRefundRequest(db.unit, baseInput))
+      .rejects.toThrow("simulated audit insert failure");
+    expect(db.requests.size).toBe(0);
+    expect(db.audit).toHaveLength(0);
   });
 
   it("returns the original request for an identical idempotent replay", async () => {
@@ -214,6 +225,29 @@ describe("subscription refund request application service", () => {
       resultingVersion: 1,
       tenantId: "tenant-a"
     });
+  });
+
+  it("preserves the refund version and state when its transition audit insert fails", async () => {
+    const db = fakeUnit();
+    const created = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(created.status).toBe("created");
+    if (created.status !== "created") return;
+
+    db.failAuditWrites = true;
+    await expect(applySubscriptionRefundCommand(db.unit, {
+      authorize: async () => true
+    }, {
+      authenticatedTenantId: "tenant-a",
+      refundRequestId: created.request.refundRequestId,
+      actor: { actorId: "finance-001", actorType: "platform_operator" },
+      auditEventId: "audit-rollback",
+      correlationId: "corr-rollback",
+      command: { type: "approve", expectedVersion: 0, occurredAt: "2026-12-10T11:07:00.000Z" }
+    })).rejects.toThrow("simulated audit insert failure");
+
+    const persisted = db.requests.get("idem-001");
+    expect(persisted).toMatchObject({ status: "requested", version: 0 });
+    expect(db.audit).toHaveLength(1);
   });
 
   it("rejects stale refund command versions without appending audit", async () => {
