@@ -51,7 +51,11 @@ Proposed tenant-owned relations:
   commercial snapshot, amount, currency, tax breakdown, and due date.
 - `rinovyx_subscription_payment_events`: append-only normalized payment
   provider/reconciliation events with provider event ID, idempotency key,
-  verification state, amount/currency, and timestamps.
+  canonical immutable-payload fingerprint, event type, verification state,
+  amount, currency code and minor-unit exponent, provider occurrence time,
+  receipt time, and verification time. The fingerprint detects provider-event
+  identity reuse with a different normalized payload; it never replaces
+  provider signature/authenticity verification.
 - `rinovyx_subscription_audit_events`: append-only actor/action/reason,
   correlation ID, previous and resulting aggregate versions, and immutable
   references to commercial versions.
