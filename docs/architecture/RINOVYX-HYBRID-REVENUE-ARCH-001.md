@@ -549,3 +549,27 @@ These are internal targets, not audited actual margins or verified unit economic
 This addendum supersedes earlier statements in this architecture that all plan prices and billing-period options remain undecided, solely for the design-baseline decisions above.
 
 **Founder authorization boundary:** the decision does not authorize public price display, plan publication, checkout, payment collection, provider connection, financial operations, migrations, database permission changes, workers, deployment, release, or customer onboarding. Release remains HOLD.
+
+
+
+## Integrated financial architecture and Founder pricing reconciliation (R0.2.0)
+
+The Founder-approved design baseline is recorded in RINOVYX-PRICING-AND-QUOTA-POLICY-001: Basic 299,000 toman/month; Professional 699,000; Pro 1,490,000; Business from 3,900,000, contract-based. Proposed billing discounts are monthly 0%, quarterly 5%, semiannual 10%, annual 15%. These are not published prices or purchasable plan configurations.
+
+This decision supersedes earlier statements in this architecture that all prices and billing intervals remain undecided, solely for the design anchors and discount schedule. It does not resolve tax, invoice/legal treatment, final quotas, trial eligibility, proration, grace periods, retry schedule, refunds, chargebacks, provider/model costs or customer-facing commitments.
+
+The detailed financial architecture is decomposed into:
+- FIN-001 Financial Domain Architecture;
+- FIN-002 Subscription Billing Architecture;
+- FIN-003 AI Usage & Quota Architecture;
+- FIN-004 AI Cost & Reconciliation;
+- FIN-005 Commission Billing Integration;
+- FIN-006 Invoice & Payment Architecture;
+- FIN-007 Financial Ledger & Audit;
+- FIN-008 Financial Failure & Recovery;
+- FIN-009 Financial Security & Tenant Isolation;
+- FIN-010 Financial Acceptance & Verification.
+
+All FIN documents are DRAFT — DESIGN ONLY. Subscription, AI usage and commission remain separate ledgers and authorization domains. No implementation, schema/migration, database permission/RLS, provider connection, payment operation, worker activation, production enforcement, deployment, release or onboarding is authorized.
+
+The current authenticated router evidence inspected at commit fca126429bbd0cd526769e753a2cf600c10478fc did not show a Subscription Router in the authenticated route composition. This evidence must not be represented as proof of live subscription billing. Fresh repository verification is required before any later implementation claim.
