@@ -6,6 +6,10 @@ import {
   createRinovyxSalesReplySuggestion,
   type RinovyxSalesReplyContext
 } from "./rinovyx-sales-assistant.js";
+import {
+  createRinovyxAcquisitionFollowUpPlan,
+  type RinovyxAcquisitionFollowUpContext
+} from "./rinovyx-acquisition-follow-up-agent.js";
 
 export type RinovyxLocalAgentRequest =
   | { readonly agent: "marketing"; readonly context: RinovyxMarketingProductContext }
