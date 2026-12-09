@@ -31,7 +31,8 @@ export const SECURITY_AUDIT_REASON_CODES = [
   "cross_tenant_access",
   "account_inactive",
   "policy_rejected",
-  "operation_failed"
+  "operation_failed",
+  "merchant_suspended"
 ] as const;
 
 export type SecurityAuditReasonCode = (typeof SECURITY_AUDIT_REASON_CODES)[number];
