@@ -174,4 +174,98 @@ describe("PostgreSQL subscription unit of work", () => {
     expect(db.calls.at(-1)?.sql).toBe("ROLLBACK");
     expect(db.calls.some(call => call.sql.startsWith("UPDATE rinovyx_subscriptions"))).toBe(false);
   });
+
+  it("creates a pending subscription with its creation audit in one transaction", async () => {
+    const db = fakePool();
+    const unitOfWork = createPostgresSubscriptionUnitOfWork({
+      pool: db.pool,
+      principal,
+      tenantId: "tenant-a"
+    });
+    const occurredAt = "2026-12-09T12:00:00.000Z";
+    const actor = { actorId: principal.userId, actorType: "store_user" as const };
+    const auditEvent = {
+      eventId: "00000000-0000-4000-8000-000000000101",
+      tenantId: "tenant-a",
+      subscriptionId: "sub-1",
+      actor,
+      action: "create_pending" as const,
+      previousVersion: 0,
+      resultingVersion: 0,
+      occurredAt,
+      correlationId: "corr-create-1"
+    };
+
+    const result = await unitOfWork.transaction("tenant-a", tx =>
+      tx.createPending({
+        record: {
+          subscriptionId: "sub-1",
+          storeId: "tenant-a",
+          planVersionId: "basic-v1",
+          priceVersionId: "price-v1",
+          status: "pending_payment",
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+          version: 0,
+          updatedAt: occurredAt
+        },
+        actor,
+        correlationId: "corr-create-1",
+        occurredAt,
+        auditEvent
+      })
+    );
+
+    expect(result.status).toBe("written");
+    expect(db.calls.some(call => call.sql.startsWith("INSERT INTO rinovyx_subscriptions"))).toBe(true);
+    expect(db.calls.some(call => call.sql.includes("INSERT INTO rinovyx_subscription_audit_events"))).toBe(true);
+    expect(db.calls.at(-1)?.sql).toBe("COMMIT");
+  });
+
+  it("rejects pending creation when store ID differs from the authenticated tenant", async () => {
+    const db = fakePool();
+    const unitOfWork = createPostgresSubscriptionUnitOfWork({
+      pool: db.pool,
+      principal,
+      tenantId: "tenant-a"
+    });
+    const occurredAt = "2026-12-09T12:00:00.000Z";
+    const actor = { actorId: principal.userId, actorType: "store_user" as const };
+    const auditEvent = {
+      eventId: "00000000-0000-4000-8000-000000000102",
+      tenantId: "tenant-a",
+      subscriptionId: "sub-2",
+      actor,
+      action: "create_pending" as const,
+      previousVersion: 0,
+      resultingVersion: 0,
+      occurredAt,
+      correlationId: "corr-create-2"
+    };
+
+    await expect(unitOfWork.transaction("tenant-a", tx =>
+      tx.createPending({
+        record: {
+          subscriptionId: "sub-2",
+          storeId: "tenant-b",
+          planVersionId: "basic-v1",
+          priceVersionId: "price-v1",
+          status: "pending_payment",
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+          version: 0,
+          updatedAt: occurredAt
+        },
+        actor,
+        correlationId: "corr-create-2",
+        occurredAt,
+        auditEvent
+      })
+    )).rejects.toThrow("Only a new pending subscription can be created");
+
+    expect(db.calls.some(call => call.sql.startsWith("INSERT INTO rinovyx_subscriptions"))).toBe(false);
+  });
+
 });
