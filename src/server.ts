@@ -7,7 +7,7 @@ import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 import { ClamAvInstreamScanner } from "./security/clamav-instream-scanner.js";
-import type { RinovyxProductImageDependencies } from "./api/rinovyx-product-image-router.js";
+import type { RinovyxMediaDependencies } from "./storage/rinovyx-media-dependencies.js";
 import { FilesystemPrivateMediaStore } from "./storage/private-media-store.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
@@ -35,7 +35,7 @@ try {
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
 
-    let productMedia: RinovyxProductImageDependencies | undefined;
+    let productMedia: RinovyxMediaDependencies | undefined;
     if (config.RINOVYX_MEDIA_ROOT) {
       const mediaStore = await FilesystemPrivateMediaStore.create(
         config.RINOVYX_MEDIA_ROOT,
