@@ -143,3 +143,9 @@ A subsequent test change after the `24a52a55` CI run expands the verification sc
 3. These additions are committed after the successful `24a52a55` CI snapshot. They are not covered by that success result. CI must pass for the current HEAD before these new assertions can be treated as verified.
 
 F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. Database claim/recovery primitives remain dormant; no worker role/grants, scheduler, processor, provider, or runtime activation exists. Release remains HOLD. PR #163 remains OPEN / DRAFT / NOT MERGED; Founder approval remains PENDING.
+
+## Worker transaction design — draft only (2026-12-09)
+
+Added `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-WORKER-TRANSACTION-DESIGN-001.md` revision 0.1.0. It defines the intended atomic boundary for lease validation, tenant serialization, live settlement re-evaluation, suspension insertion, security audit append, and outbox completion. It also records fail-closed outcomes, concurrency/idempotency controls, future least-privilege worker-role requirements, and required failure-injection tests.
+
+This is a design artifact only. No worker code, role, grants, scheduler, credential, or runtime activation was created. The disputed-statement retry policy remains an explicit open decision. F-02 remains OPEN / NOT IMPLEMENTED as an operational capability. Release remains HOLD; PR #163 remains OPEN / DRAFT / NOT MERGED.
