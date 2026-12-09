@@ -34,3 +34,15 @@ No ledger persistence, migration, privileged role, financial write operation or 
 A commission-specific table named `rinovyx_financial_ledger` exists in the reviewed migration set, with tenant scope, reference/idempotency fields and constrained commission-related entry types. The commission assessment path writes to it. The reviewed migration set and source tree do not establish separate subscription and AI usage ledgers or a shared cross-domain ledger service.
 
 The three-ledger model in this document is therefore the target architecture. Do not report subscription/AI ledger reconstruction, cross-domain financial reconciliation or a complete financial audit trail as implemented until corresponding persistence, correction controls, readers and tests exist.
+
+## Cross-domain ledger verification — AI and subscription (R0.1.2)
+
+The evidence reviewed for FIN-003 and FIN-004 does not establish an AI usage ledger or cost ledger. Subscription domain code and payment reconciliation contracts exist, but the reviewed branch evidence does not establish an operational subscription financial ledger. The commission-specific rinovyx_financial_ledger remains the only confirmed financial ledger persistence in this audit scope.
+
+The target three-domain ledger architecture is not implemented end-to-end. In particular, no cross-domain reconciliation can currently prove that:
+- subscription invoices and payment evidence agree;
+- AI reservations, committed usage and provider costs reconcile;
+- commission obligations and settlements reconcile independently;
+- projections can be rebuilt deterministically for all three domains.
+
+Do not aggregate these domains into one mutable balance. Each needs its own immutable financial evidence and controlled read-only reporting. This addendum records source-review findings only; no ledger or database changes were made.
