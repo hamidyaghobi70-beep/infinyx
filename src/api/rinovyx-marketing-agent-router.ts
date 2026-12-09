@@ -138,6 +138,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         source_code: string;
         lead_count: string;
         customer_count: string;
+        converted_lead_count: string;
         order_count: string;
         recorded_order_value: string;
         currency_code: string | null;
@@ -151,8 +152,9 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             LIMIT 100
          ), customer_stats AS (
            SELECT campaign_id,
-                  count(*) FILTER (WHERE record_type = 'lead')::text AS lead_count,
-                  count(*) FILTER (WHERE record_type = 'customer')::text AS customer_count
+                  count(*) FILTER (WHERE record_type = 'lead' OR converted_at IS NOT NULL)::text AS lead_count,
+                  count(*) FILTER (WHERE record_type = 'customer')::text AS customer_count,
+                  count(*) FILTER (WHERE converted_at IS NOT NULL)::text AS converted_lead_count
              FROM customers
             WHERE tenant_id = $1 AND campaign_id IN (SELECT campaign_id FROM campaign_scope)
               AND archived_at IS NULL
@@ -168,6 +170,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
          SELECT c.campaign_id::text AS campaign_id, c.name, c.channel, c.status, c.source_code,
                 COALESCE(cs.lead_count, '0') AS lead_count,
                 COALESCE(cs.customer_count, '0') AS customer_count,
+                COALESCE(cs.converted_lead_count, '0') AS converted_lead_count,
                 COALESCE(os.order_count, '0') AS order_count,
                 COALESCE(os.recorded_order_value, '0') AS recorded_order_value,
                 os.currency_code, os.currency_minor_unit_exponent
@@ -180,7 +183,8 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     }).then(rows => {
       const campaigns = new Map<string, {
         campaignId: string; name: string; channel: string; status: string; sourceCode: string;
-        leads: number; customers: number; attributedOrders: number;
+        leads: number; customers: number; convertedLeads: number; conversionRatePercent: number;
+        attributedOrders: number;
         recordedOrderValuesByCurrency: Array<{
           currencyCode: string; currencyMinorUnitExponent: number; attributedOrders: number;
           recordedOrderValueMinorUnits: string;
@@ -193,6 +197,9 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
             campaignId: row.campaign_id, name: row.name, channel: row.channel,
             status: row.status, sourceCode: row.source_code,
             leads: Number(row.lead_count), customers: Number(row.customer_count),
+            convertedLeads: Number(row.converted_lead_count),
+            conversionRatePercent: Number(row.lead_count) === 0 ? 0 :
+              Math.round(1000 * Number(row.converted_lead_count) / Number(row.lead_count)) / 10,
             attributedOrders: 0, recordedOrderValuesByCurrency: []
           };
           campaigns.set(row.campaign_id, campaign);
