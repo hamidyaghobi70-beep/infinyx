@@ -34,7 +34,11 @@ exports.up = (pgm) => {
         FROM public.orders
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
        FOR UPDATE;
-      IF NOT FOUND OR order_row.status NOT IN ('confirmed', 'fulfilled') THEN
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Payment receipt order does not exist'
+          USING ERRCODE = '23503';
+      END IF;
+      IF order_row.status NOT IN ('confirmed', 'fulfilled') THEN
         RAISE EXCEPTION 'Payment receipt requires a confirmed or fulfilled order'
           USING ERRCODE = '23514';
       END IF;
