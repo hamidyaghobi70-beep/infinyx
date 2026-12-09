@@ -231,8 +231,10 @@ The schema must not be implemented until the following are decided:
 
 - Pure plan catalog and purchase guard: implemented on the feature branch.
 - Pure entitlement evaluation: implemented; tenant identity binding added.
-- Pure lifecycle transition foundation: implemented; no persistence adapter.
+- Pure lifecycle transition foundation: implemented.
+- PostgreSQL unit-of-work adapter: code added, dormant; fake-client tests added but not executed/verified against PostgreSQL.
 - Persistence schema: design only.
+- Database schema: design only; proposed DDL is maintained separately as a non-migration review artifact.
 - Database migration: not created.
 - RLS/roles/grants: unchanged.
 - Billing provider: not connected.
@@ -257,19 +259,24 @@ The following application-boundary files are now present:
   orchestration, missing aggregate, stale version, tenant mismatch, and
   lifecycle rejection without persistence.
 
-This is deliberately a port, not a PostgreSQL adapter. It cannot guarantee
-atomicity until a database adapter implements the transaction contract and
-passes integration tests against the actual RLS-enabled database role.
-The adapter must derive tenant context from the authenticated server
-principal, install it transaction-locally, and enforce tenant predicates and
-RLS together.
+The repository port is implemented and a dormant PostgreSQL unit-of-work
+adapter now exists at `src/subscriptions/postgres-subscription-unit-of-work.ts`.
+The adapter delegates authenticated membership validation and transaction-local
+tenant context to the existing `withTenantTransaction` boundary. Its SQL uses
+explicit tenant predicates and compare-and-swap version fencing; aggregate and
+audit writes share one transaction.
+
+The adapter has focused fake-client tests, but those tests have not been
+executed in this work session and do not constitute PostgreSQL integration
+evidence. The proposed tables do not yet exist. The adapter is not wired to an
+API route and must not be treated as production persistence.
 
 No migration, database role, grant, RLS policy, API route, scheduler, provider,
 or production billing operation was changed or enabled.
 
-**Implementation state:** application orchestration and repository contract
-implemented; database adapter and PostgreSQL integration tests remain
-unimplemented. Release remains HOLD.
+**Implementation state:** application service, repository contract, dormant
+PostgreSQL adapter, and fake-client test source are present; real database
+schema and integration verification remain pending. Release remains HOLD.
 
 
 ### Identity model clarification
