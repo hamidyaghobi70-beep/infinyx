@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.6
+- Revision: 0.1.7
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
@@ -182,7 +182,7 @@ Until all gates pass, the system remains manual-suspension only. No background w
 
 **DRAFT — NOT APPROVED.**
 
-The payment-receipt event boundary (migration 041), its owner-authorized API, and the durable dormant outbox (migration 042) are implemented on the RINOVYX product branch. Migrations 043–044 add database-enforced immutable job identity, bounded attempt counts, due-time monotonicity, legal lifecycle transitions, and rejection of premature claims. The outbox deadline is derived directly in PostgreSQL from the persisted receipt timestamp, preserving database timestamp precision. The ordinary application role retains INSERT-only access; no worker role, claim operation, scheduler, processor, or automatic suspension is enabled.
+The payment-receipt event boundary (migration 041), its owner-authorized API, and the durable dormant outbox (migration 042) are implemented on the RINOVYX product branch. Migrations 043–045 add database-enforced immutable job identity, bounded attempt counts, due-time monotonicity, legal lifecycle transitions, rejection of premature claims, a per-claim lease token, and a tenant-scoped compare-and-set transition function for renewal/retry/completion/cancellation/dead-letter. The outbox deadline is derived directly in PostgreSQL from the persisted receipt timestamp, preserving database timestamp precision. The ordinary application role retains INSERT-only access; no worker role, claim operation, scheduler, processor, or automatic suspension is enabled.
 
 The remaining implementation work is the separately reviewed worker/service boundary, including safe claim/lease recovery, retry/backoff policy, eligibility re-evaluation, audit atomicity, and broader PostgreSQL concurrency/recovery tests. Migration 043's guard behavior is covered by new integration assertions, but those assertions await the current CI run. The current manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline. All activation gates in Section 10 remain pending, and this revision grants no runtime activation permission.
 
@@ -243,4 +243,14 @@ The eventual worker must re-read all policy inputs under the tenant transaction 
 12. The application role remains unable to read, claim, renew, recover, or complete outbox jobs.
 
 This section is an architecture contract only. It does not add a migration, grant a worker role, implement a worker, enable a scheduler, or authorize runtime activation.
+
+## 13. Lease-token fencing boundary — implemented schema/function, dormant (revision 0.1.7)
+
+Migration 045 adds nullable `lease_token` and a validated table constraint requiring all three lease fields (`locked_by`, `locked_until`, and `lease_token`) exactly while a job is in `processing`. It replaces the update guard so a claim requires a fresh token and finite future lease; renewal must preserve the owner and token, extend the existing unexpired lease, and leave the attempt count unchanged; and transitions out of processing must release all lease fields while the prior lease is still valid.
+
+The migration adds `transition_rinovyx_commission_suspension_outbox_lease`, a SECURITY INVOKER database function. It checks the active `app.tenant_id` context and matches tenant, job, worker ID, lease token, processing state, and unexpired lease in one conditional update. It supports bounded renewal and retry, completion, cancellation, and dead-letter transitions. Stale or replaced tokens match no row and return false. Retry does not increment attempts a second time; the claim already consumed that attempt. Error codes are constrained to sanitized identifiers.
+
+The transition function is revoked from PUBLIC and `infinyx_app`; no worker role is created and no worker permission is granted. The ordinary application role remains INSERT-only on the outbox. There is still no claim function, lease-recovery function, worker process, scheduler, or runtime activation. In particular, expired processing jobs are **not yet automatically recovered**. A future migration must add a restricted claim/recovery boundary with atomic expired-lease compare-and-set behavior and tests for exhausted attempts and concurrent recovery.
+
+The PostgreSQL integration test now exercises a valid token claim, successful renewal, stale-token rejection, and retry without a second attempt increment. These assertions are pending CI on the current branch head and are not yet verified test evidence. This revision is architecture/implementation work only and grants no activation permission.
 
