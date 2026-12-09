@@ -170,7 +170,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(date.status).toBe(400);
     expect(invalidCalendarDate.status).toBe(400);
     expect(invalidLeapDay.status).toBe(400);
-    expect(validLeapDay.status).toBe(500);
+    expect(validLeapDay.status).toBe(503);
     expect(extra.status).toBe(400);
     expect(patch.status).toBe(400);
   });
