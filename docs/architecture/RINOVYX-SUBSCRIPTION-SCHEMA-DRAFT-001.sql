@@ -136,6 +136,7 @@ CREATE TABLE rinovyx_subscription_invoices (
   period_end timestamptz NOT NULL CHECK (period_end > period_start),
   issued_at timestamptz,
   due_at timestamptz,
+  paid_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id, invoice_id),
   UNIQUE (tenant_id, invoice_number),
