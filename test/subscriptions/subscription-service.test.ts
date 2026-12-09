@@ -47,7 +47,8 @@ function unitOfWorkFor(
 }
 
 const baseInput = {
-  authenticatedTenantId: "store-1",
+  authenticatedTenantId: "tenant-1",
+  authenticatedStoreId: "store-1",
   subscriptionId: "sub-1",
   actor: { actorId: "user-1", actorType: "store_user" as const },
   correlationId: "corr-1",
@@ -67,12 +68,12 @@ describe("RINOVYX subscription application service", () => {
     const result = await applySubscriptionCommand(uow, baseInput);
 
     expect(result.status).toBe("updated");
-    expect(uow.transaction).toHaveBeenCalledWith("store-1", expect.any(Function));
+    expect(uow.transaction).toHaveBeenCalledWith("tenant-1", expect.any(Function));
     expect(onWrite).toHaveBeenCalledWith(expect.objectContaining({
-      key: { tenantId: "store-1", subscriptionId: "sub-1" },
+      key: { tenantId: "tenant-1", subscriptionId: "sub-1" },
       expectedVersion: 0,
       auditEvent: expect.objectContaining({
-        tenantId: "store-1",
+        tenantId: "tenant-1",
         previousVersion: 0,
         resultingVersion: 1,
         action: "confirm_initial_payment"
@@ -103,11 +104,11 @@ describe("RINOVYX subscription application service", () => {
     expect(onWrite).not.toHaveBeenCalled();
   });
 
-  it("fails closed when the persisted subscription belongs to another tenant", async () => {
+  it("fails closed when the persisted subscription belongs to another store", async () => {
     const uow = unitOfWorkFor({ ...initial, storeId: "store-2" });
 
     await expect(applySubscriptionCommand(uow, baseInput))
-      .rejects.toThrow("Persisted subscription tenant mismatch");
+      .rejects.toThrow("Persisted subscription store mismatch");
   });
 
   it("does not persist when lifecycle validation rejects the command", async () => {
