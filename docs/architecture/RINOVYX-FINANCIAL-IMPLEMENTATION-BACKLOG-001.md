@@ -29,7 +29,7 @@ These decisions block final implementation contracts. Record each decision and i
 | DEC-FIN-04 | **FOUNDER APPROVED (2026-12-10):** per-store versioned commission agreement; authorized approval, new version and store acceptance for changes; no retroactive change; fail closed without valid rate. | Numeric rate remains undecided; implementation separately gated | Rate provisioning and assessment |
 | DEC-FIN-05 | **FOUNDER APPROVED (2026-12-10) — POLICY SCOPE:** 7-day trial; renewal with explicit store consent; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preserve store data and restrict paid features only; no automatic trial-to-paid conversion; UNKNOWN_OUTCOME held until resolved; retain access through paid-through date after cancellation. | Exact retry cadence, trial eligibility/card requirement, proration and detailed refund rules remain unresolved. Policy/design only; legal review before publication. | Billing lifecycle and customer terms |
 | DEC-FIN-06 | Confirm plan price anchors and discount schedule for eventual publication | Design baseline only: Basic 299k, Professional 699k, Pro 1.49m, Business from 3.9m toman; quarterly 5%, semiannual 10%, annual 15% | Catalog publication and invoice snapshots |
-| DEC-FIN-07 | AI quota units, included credits, overage policy and plan entitlements | Quotas provisional; provider cost benchmarks absent | Reservation and entitlement enforcement |
+| DEC-FIN-07 | **FOUNDER APPROVED (2026-12-10) — POLICY ONLY:** finite monthly plan-specific AI Credits; model-aware versioned conversion; atomic pre-handoff reservation; exactly-once usage settlement; hold UNKNOWN_OUTCOME; no carryover, automatic overage or automatic top-up in V0.1. Numeric quotas, request/concurrency limits and additional-credit pricing remain pending benchmarks. | Approved policy/design; numeric values and provider-cost evidence absent; no provider or paid benchmark authorization | AI quota policy and future metering contracts |
 | DEC-FIN-08 | AI unknown-outcome and customer-visible retry/refund policy | Provider billing outcome may remain ambiguous | Usage settlement and support runbooks |
 | DEC-FIN-09 | Automatic 24-hour suspension or manual review? Define grace, notice, appeal and reinstatement | Outbox event is durable but worker is dormant | Suspension worker and operational runbook |
 | DEC-FIN-10 | Legal entity, tax/invoice requirements, currency presentation and merchant agreement language | Requires jurisdiction-specific legal/accounting review | Customer billing and publication |
@@ -38,7 +38,7 @@ These decisions block final implementation contracts. Record each decision and i
 
 ## 2.1 Founder decision record — 2026-12-10
 
-DEC-FIN-01 through DEC-FIN-05 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03 and DEC-FIN-04 were approved by Founder on 2026-12-10. Numeric commission rates remain unapproved; implementation remains gated by separate authorization.
+DEC-FIN-01 through DEC-FIN-05 and DEC-FIN-07 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03 and DEC-FIN-04 were approved by Founder on 2026-12-10. Numeric commission rates remain unapproved; implementation remains gated by separate authorization.
 
 ## 3. Work packages and dependency order
 
@@ -196,3 +196,10 @@ The current subscription implementation is a dormant domain foundation, not an o
 Founder approved the stated subscription-lifecycle policy scope: 7-day trial; explicit store consent for renewal; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preservation of store data after expiry with paid-feature restriction only; no automatic trial-to-paid conversion; hold UNKNOWN_OUTCOME until resolved; and continued access through the paid-through date after cancellation.
 
 This is policy/design approval only. Exact retry timestamps, trial eligibility/card requirement, proration and detailed refund rules remain unresolved. No implementation, migration, provider connection, collection, refund execution, worker/scheduler activation, financial activation, publication, merge, release or deployment is authorized.
+
+
+## 2.4 Founder decision record — DEC-FIN-07 (2026-12-10)
+
+Founder approved the V0.1 AI quota policy: finite plan-specific monthly AI Credits; model-aware, versioned conversion based on measured processing cost; atomic reservation before provider handoff; exactly-once usage settlement; UNKNOWN_OUTCOME reservations held until reconciled; stop new billable AI work at exhaustion while preserving non-AI features and store data; no carryover, automatic overage or automatic top-up; and separate subscription, AI usage and provider-cost records.
+
+Numeric plan quotas, per-request/concurrency limits and any additional-credit price remain pending cost benchmarks. This approval is policy/design only and does not authorize provider connection, paid benchmarking, code changes, migrations, quota enforcement, financial activation, publication, merge, release or deployment.
