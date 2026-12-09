@@ -472,7 +472,7 @@ Statement state is material to the manual predicate:
 - Platform verification accepts only the full remaining undisputed amount and changes the statement to settled when verified payments cover amount_due_minor_units - disputed_amount_minor_units. Settled statements are excluded from the manual suspension query.
 - A submitted payment is not verified payment and does not change the payable state.
 - Partial payment submission is not supported by the current tenant API.
-- A submitted/approved dispute is a blocking hold under the existing dispute model; the legacy state=disputed case also blocks suspension.
+- A line-level submitted/approved dispute increases disputed_amount_minor_units and excludes that disputed portion; it does not necessarily block suspension of a positive undisputed remainder. Only the legacy whole-statement state=disputed case blocks the entire manual suspension operation.
 - Approval of a financial adjustment does not change the ledger. Only a posted adjustment appends the adjustment ledger entry.
 - A posted adjustment is a future-statement credit under the current implementation; it must not be subtracted from an already closed statement unless the existing adjustment-posting path has explicitly changed that statement's disputed amount/state.
 
@@ -521,3 +521,21 @@ The following items remain blocking:
 No code, function, migration, role, grant, credential, scheduler, processor or activation is authorized by this source-alignment section. Founder approval remains PENDING, PR #163 remains Draft and unmerged, and release remains HOLD.
 
 Status: SOURCE-ALIGNED DESIGN CORRECTION / DRAFT — NOT APPROVED.
+
+
+### 14.8 Existing test evidence and unproven worker behavior
+
+Direct inspection of the current test files establishes this coverage boundary:
+- test/api/rinovyx-suspension-router.test.ts is an API-boundary suite using an intentionally unavailable database. It proves authentication, empty-body validation, rejection of caller-controlled dates/fields, and fail-closed database errors; it does not execute the suspension SQL lifecycle.
+- test/security/postgres-rls.integration.test.ts contains a real-PostgreSQL end-to-end manual suspension/payment/reactivation scenario. It verifies a historical statement cutoff, minimum 24-hour duration, idempotent repeated manual start, blocked marketing mutation, preserved dashboard/statement/payment access, platform-only payment verification, and reactivation after verified payment.
+- The same PostgreSQL integration suite checks that the ordinary infinyx_app role has forced-RLS outbox INSERT-only access. It does not call the outbox claim, lease-transition or expired-recovery functions.
+- No current test in the inspected security/integration suites invokes claim_rinovyx_commission_suspension_outbox, transition_rinovyx_commission_suspension_outbox_lease, recover_expired_rinovyx_commission_suspension_outbox, or the proposed process function. Therefore migration-function execution, stale-token fencing, concurrent recovery and atomic suspension/audit/outbox completion remain unproven by the current test suite.
+
+Required before worker implementation:
+1. Add real-PostgreSQL tests for the three existing lease functions under the actual intended caller role and forced RLS.
+2. Add manual-predicate parity tests for open statements, legacy whole-statement disputes, line-level disputed amounts, verified full payment, no remaining undisputed balance, and multiple currencies/dates.
+3. Add concurrent manual-start versus worker-processing and payment-verification versus worker-processing tests, asserting one active suspension and no deadlock.
+4. Add transaction failure injection for suspension insert, audit insert, and final outbox completion; each failure must leave all three effects absent.
+5. Keep the current manual-path integration test as the reference oracle; worker tests must assert equivalent outcomes for identical persisted fixtures.
+
+This test inventory is a source inspection, not a claim that the full CI suite was executed on the current branch head.
