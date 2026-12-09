@@ -466,3 +466,64 @@ This remains a bounded lexical/source scan, not a formal proof that dynamically 
 
 No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section is DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
 
+## 23. Stable operation identity and unknown-outcome reconciliation — cross-owner review
+
+This section records a source-level review of the operation identities and retry/reconciliation boundaries for the direct transaction owners already identified. It does not authorize implementation or establish that a caller may retry after an unknown COMMIT.
+
+### 23.1 Platform finance mutations
+
+The platform-finance routes address a payment submission by its stable UUID path parameter and invoke the database functions `platform_verify_payment` and `platform_reject_payment` using that same resource identity. The API response also distinguishes already-verified/already-rejected outcomes when those are returned by the database function.
+
+This gives the operation a stable domain resource reference, but the route inspection alone does not prove that the database functions are idempotent under every concurrent/replayed request, that their full side effects are deduplicated, or that an unknown COMMIT can be safely reconciled. The function definitions and PostgreSQL concurrency/fault-injection tests must be inspected before approving retry behavior. The reject route additionally accepts a reason; a replay with a different reason must not silently rewrite the original decision or audit evidence.
+
+Required closure:
+- inspect the exact SQL function bodies and constraints for both mutations;
+- prove repeated and concurrent calls against one payment-submission UUID return one stable terminal outcome and do not duplicate ledger, statement, or audit effects;
+- define how the caller retrieves the authoritative result after an unknown COMMIT without replaying the mutation blindly;
+- test applied-but-unacknowledged and not-applied COMMIT outcomes against disposable PostgreSQL.
+
+### 23.2 Tenant onboarding
+
+The POST `/tenant` route generates a fresh `tenantId` and `correlationId` on every request. It inserts the tenant, owner membership, and security audit event atomically, but the request contract has no caller-supplied idempotency identity and the inspected test covers only the successful transaction path.
+
+Consequently, a retry after an unknown COMMIT can create a second tenant with a new UUID. A tenant name, owner user ID, or correlation ID generated inside the handler is not a safe substitute for a stable client operation identity. The existing unique tenant ID does not deduplicate two requests because each request creates a different ID.
+
+Required closure:
+- define a bounded, authenticated onboarding idempotency key and request fingerprint;
+- persist the key, resulting tenant ID, and final outcome atomically with onboarding;
+- on replay, return the original tenant result only when the request fingerprint matches; reject key reuse with different input;
+- reconcile by the stable key after unknown COMMIT before considering a new create operation;
+- add duplicate, concurrent, key-mismatch, and lost-COMMIT-ack PostgreSQL tests.
+
+### 23.3 Web session creation
+
+The OIDC callback creates a new opaque random session ID before calling `PostgresWebSessionStore.create`; the database stores only its hash as the primary key. On a create error, the OIDC callback makes a best-effort local revoke using that same session ID and returns an error. This is a useful cleanup attempt, but it is not a durable reconciliation protocol: if COMMIT succeeded and its acknowledgement was lost, then revoke can itself be unavailable or fail, leaving an unannounced active session row. A later login callback generates a different random session ID and cannot discover the earlier result by operation identity.
+
+The session ID is a stable identity within one callback attempt, but it is not a caller-replay key shared across retries. The create test inspected covers rollback-failure disposal; no focused BEGIN failure, COMMIT failure with successful-looking ROLLBACK, or read-back reconciliation test was found. The session schema's hashed session identifier primary key prevents duplicate rows for the same secret, but does not by itself reconcile an unknown callback outcome.
+
+Required closure:
+- classify BEGIN failure and uncertain COMMIT separately and unconditionally discard an uncertain pooled client;
+- decide whether the callback can safely read back by the same session hash after an unknown COMMIT, without exposing/logging the raw session secret;
+- make cleanup/reconciliation outcome explicit rather than relying only on best-effort revoke;
+- add tests for lost COMMIT acknowledgement, failed cleanup, and assurance that no cookie is issued before durable creation is confirmed.
+
+### 23.4 SQLite versioned memory
+
+`SQLiteVersionedMemoryStore` uses the composite logical address `(namespace, key)` as its primary key and exposes version-based compare-and-swap through `writeIf` and `deleteIf`. Those operations protect against stale concurrent updates; legacy `write` and `delete` intentionally operate on the current version. The transaction closure performs only synchronous local SQLite reads/writes and does not invoke a provider or other external side effect.
+
+The inspected tests cover rollback after an injected mutation failure, CAS contention, tombstones, and persistence after reopening. They do not inject a failure at the COMMIT boundary or prove whether a COMMIT-stage exception can be reconciled. The address plus expected version is useful for state inspection, but it is not a unique operation ID: an equal value may have been written by another operation, and legacy writes do not carry a caller idempotency key.
+
+Required closure:
+- document the exact Node SQLite/SQLite engine behavior when synchronous COMMIT throws, including whether the transaction remains active;
+- add a commit-stage fault-injection test and read-back from a newly opened connection where feasible;
+- if callers need exactly-once operation outcomes, add an operation identity/result record in the same local transaction rather than inferring completion solely from value equality;
+- keep this local SQLite failure model separate from PostgreSQL pooled-connection disposal semantics.
+
+### 23.5 Test and evidence disposition
+
+At the reviewed PR head, the inspected tests for platform finance, tenant onboarding, web session creation, and SQLite memory cover selected success, validation, rollback, authorization, and concurrency cases. They do not close the specific BEGIN/COMMIT unknown-outcome gaps described above. No test suite was executed during this review; these are source and test-file inspection findings, not runtime verification.
+
+The next review pass should inspect the exact SQL definitions and constraints behind platform finance mutations, then close the PostgreSQL lost-ack scenarios for onboarding and sessions and the local SQLite COMMIT fault model. No transparent retries should be added while these identities and reconciliation paths remain unresolved.
+
+No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
+
