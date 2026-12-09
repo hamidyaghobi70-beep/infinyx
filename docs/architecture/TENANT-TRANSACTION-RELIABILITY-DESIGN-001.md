@@ -527,3 +527,41 @@ The next review pass should inspect the exact SQL definitions and constraints be
 
 No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
 
+## 24. Platform finance SQL mutation idempotency — definition-level verification
+
+The exact function bodies in `migrations/039_platform_staff_authorization.cjs` and the relevant table constraints in migrations 030 and 031 were inspected after section 23.
+
+### 24.1 Payment verification
+
+`public.platform_verify_payment(actor, payment_submission_id)`:
+- resolves the payment submission and its statement;
+- acquires a transaction-scoped advisory lock keyed by tenant and settlement date;
+- re-reads and locks both the payment submission and statement with `FOR UPDATE`;
+- returns `already_verified` before writing any additional state, ledger, or audit event when the payment is already verified;
+- otherwise accepts only the submitted state and the expected actor/statement/currency/remaining-balance conditions;
+- changes the payment to verified, updates the statement, inserts one ledger entry, and inserts one security audit event in the caller's transaction.
+
+The ledger uses the deterministic key `settlement-verified:<statement_id>:<payment_submission_id>`; migration 030 enforces `UNIQUE (tenant_id, idempotency_key)`. The payment submission itself has a stable UUID primary key. Migration 031 also enforces a unique `(tenant_id, idempotency_key)` for submission creation.
+
+This supports same-resource replay semantics: after an applied-but-unacknowledged COMMIT, a retry using the same payment-submission UUID should observe `already_verified` and must not create a second ledger or audit effect. If the first transaction did not commit, the same UUID can still be processed from its persisted submitted state. The advisory and row locks serialize competing decisions for the settlement.
+
+### 24.2 Payment rejection
+
+`public.platform_reject_payment(actor, payment_submission_id, reason)`:
+- validates the actor, permission, and reason;
+- acquires the same tenant/settlement advisory lock and locks the payment row;
+- returns `already_rejected` before another write or audit event when the submission is already rejected;
+- only transitions a submitted payment to rejected, storing the trimmed reason and one audit event in the same transaction.
+
+A replay with a different reason does not overwrite the original reason because the already-rejected branch returns before mutation. However, it also does not report a payload-fingerprint mismatch; the API currently reports the same already-rejected result. A future contract may return a distinct conflict when a replay changes the reason, without rewriting the original decision.
+
+### 24.3 Conclusion and remaining boundary
+
+The database function bodies and uniqueness constraints provide meaningful domain-level deduplication for repeated verify/reject commands when the same payment-submission UUID is reused. This closes the specific uncertainty raised in section 23.1 about whether the SQL functions had been inspected; it does not close the connection lifecycle defect in `withPlatformTransaction`.
+
+An uncertain COMMIT must still cause unconditional pooled-client disposal. The caller may then safely reconcile by reissuing the same domain command against the same payment-submission UUID and interpreting `already_verified` / `already_rejected` as the persisted terminal outcome. A new payment-submission UUID must not be generated for a retry of the same business operation.
+
+The SQL function inspection is static evidence. No PostgreSQL integration or fault-injection test was executed in this review. Existing route tests inspected do not prove applied-but-unacknowledged COMMIT behavior. The next verification requirement remains a disposable-PostgreSQL test that drops the COMMIT acknowledgement, retries the same payment-submission UUID, and confirms one state transition, one ledger entry, and one audit event.
+
+No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
+
