@@ -47,3 +47,22 @@ Test source files exist for subscription lifecycle/services/payment processing, 
 At reviewed documentation HEAD `7c5f4c1be46fe98afafbc2e29b18415a13d4cbbe`, RINOVYX Browser E2E run #1260 completed successfully. CI run #5011 was still queued at the last status check. Earlier green runs on a previous code/document baseline do not replace exact-HEAD evidence.
 
 The acceptance report must separately track: source presence, test presence, exact-commit execution result, database migration/RLS verification, operational worker status, provider integration status and Founder release approval. A green browser E2E result alone is not financial acceptance.
+
+
+## Subscription lifecycle acceptance gaps (R0.1.2)
+
+The deep subscription audit confirms test source for lifecycle, plan catalog, entitlement evaluation, payment reconciliation/processing, PostgreSQL adapters and refund workflow/service. The code foundation includes optimistic version fencing, tenant-bound transaction contracts, payment event idempotency and atomic audit contracts.
+
+However, the branch has no subscription-specific migration, the PostgreSQL adapters are not wired to an API/provider, the plan catalog is draft-only, and no invoice issuance/renewal scheduler or refund provider handoff was identified. These are blocking acceptance gaps, not optional polish.
+
+Required evidence before subscription billing can pass acceptance:
+- approved versioned price and entitlement catalog with exact IRR/toman snapshots;
+- migrations, constraints, indexes, RLS and role/grant review for subscriptions, invoices, payment events, audit and refunds;
+- tenant-authenticated API wiring and negative cross-tenant tests;
+- trusted provider signature/account verification and idempotent webhook ingestion;
+- invoice issuance and immutable line-item/discount/tax snapshots;
+- renewal, dunning/retry, expiry, grace and cancellation workers with lease/recovery behavior;
+- refund approval, provider handoff, UNKNOWN_OUTCOME reconciliation and cumulative-refund concurrency tests;
+- exact-commit CI and integration tests against PostgreSQL, including rollback when audit append fails.
+
+Until these are demonstrated, subscription billing must remain unavailable to customers and no paid entitlements should be granted from the draft catalog.
