@@ -208,6 +208,25 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [tenantId, orderId]
     )).rejects.toThrow(/immutable/u);
+
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET attempt_count = max_attempts + 1
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/attempt count/u);
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET next_attempt_at = due_at - interval '1 second'
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/cannot precede/u);
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET due_at = due_at + interval '1 second'
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/identity is immutable/u);
   });
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
