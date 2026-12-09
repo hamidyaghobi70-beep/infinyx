@@ -39,6 +39,8 @@ exports.up = pgm => {
       TO infinyx_platform_finance_executor;
     GRANT UPDATE (payment_status, updated_at) ON public.rinovyx_buyer_checkouts
       TO infinyx_platform_finance_executor;
+    GRANT INSERT ON public.rinovyx_buyer_payment_review_events
+      TO infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_list_buyer_payment_receipts(p_actor_user_id uuid)
     RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
