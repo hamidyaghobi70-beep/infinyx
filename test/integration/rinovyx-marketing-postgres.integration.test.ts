@@ -9,6 +9,7 @@ import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketi
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { createRinovyxSuspensionRouter } from "../../src/api/rinovyx-suspension-router.js";
+import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -88,6 +89,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
     app.use(createRinovyxSuspensionRouter(appPool));
+    app.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -287,7 +289,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
          (statement_id, tenant_id, settlement_date, currency_code,
           currency_minor_unit_exponent, gross_commission_minor_units,
           amount_due_minor_units, state, closed_at)
-       VALUES ($1::uuid, $2, CURRENT_DATE - 2, 'IRR', 0, 5000, 5000, 'overdue', now())`,
+       VALUES ($1::uuid, $2, CURRENT_DATE - 2, 'IRR', 0, 5000, 5000, 'closed', now())`,
       [statementId, tenantId]
     );
     await adminPool.query(
@@ -303,6 +305,19 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .send({ recordType: "customer", name: "Suspended Write Must Fail", source: "manual" });
     expect(blocked.status).toBe(423);
     expect(blocked.body).toEqual({ error: "merchant_suspended" });
+
+    const payment = await request(app)
+      .post(`/commission/statements/${statementId}/payment-submissions`)
+      .query({ tenantId })
+      .send({
+        amountMinorUnits: "5000",
+        currencyCode: "IRR",
+        paymentReference: "SUSPENSION-TEST-PAYMENT",
+        idempotencyKey: `suspension-test-${suspensionId}`
+      });
+    expect(payment.status).toBe(201);
+    expect(payment.body.submission.state).toBe("submitted");
+    expect(payment.body.verificationRequired).toBe(true);
 
     const deniedAudit = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM security_audit_events
