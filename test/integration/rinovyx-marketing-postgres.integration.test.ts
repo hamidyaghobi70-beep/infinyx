@@ -247,15 +247,21 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(jobId).toBeTruthy();
     const workerId = `lease-test-${randomUUID()}`;
     const leaseToken = randomUUID();
+
+    // Insert a processing fixture directly: the source receipt is intentionally
+    // less than 24 hours old, so a real pending-to-processing claim must be refused.
     await adminPool.query(
-      `UPDATE rinovyx_commission_suspension_outbox
-          SET state = 'processing',
-              attempt_count = attempt_count + 1,
-              locked_by = $3,
-              locked_until = clock_timestamp() + interval '30 seconds',
-              lease_token = $4::uuid
+      `DELETE FROM rinovyx_commission_suspension_outbox
         WHERE tenant_id = $1 AND job_id = $2::uuid`,
-      [tenantId, jobId, workerId, leaseToken]
+      [tenantId, jobId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at, state,
+         attempt_count, max_attempts, locked_by, locked_until, lease_token)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
+               'processing', 1, 12, $5, clock_timestamp() + interval '30 seconds', $6::uuid)`,
+      [jobId, tenantId, first.body.receipt.receiptId, first.body.receipt.dueAt, workerId, leaseToken]
     );
 
     const leaseClient = await adminPool.connect();
@@ -284,11 +290,17 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         [tenantId, jobId, workerId, leaseToken, new Date(Date.now() + 5000)]
       );
       expect(retried.rows[0]?.transitioned).toBe(true);
+
+      const prematureClaim = await leaseClient.query(
+        `SELECT * FROM public.claim_rinovyx_commission_suspension_outbox($1, $2, 1, 30)`,
+        [tenantId, workerId]
+      );
+      expect(prematureClaim.rows).toHaveLength(0);
     } finally {
       leaseClient.release();
     }
 
-    const recovered = await adminPool.query<{
+    const retriedRow = await adminPool.query<{
       state: string; attempt_count: number; locked_by: string | null; lease_token: string | null;
     }>(
       `SELECT state, attempt_count, locked_by, lease_token::text
@@ -296,11 +308,90 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         WHERE tenant_id = $1 AND job_id = $2::uuid`,
       [tenantId, jobId]
     );
-    expect(recovered.rows[0]).toMatchObject({
+    expect(retriedRow.rows[0]).toMatchObject({
       state: "pending",
       attempt_count: 1,
       locked_by: null,
       lease_token: null
+    });
+
+    // Exercise expired-lease recovery and its retry ceiling without waiting
+    // for the 24-hour payment deadline.
+    await adminPool.query(
+      `DELETE FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at, state,
+         attempt_count, max_attempts, locked_by, locked_until, lease_token)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
+               'processing', 2, 12, $5, clock_timestamp() - interval '1 second', $6::uuid)`,
+      [jobId, tenantId, first.body.receipt.receiptId, first.body.receipt.dueAt, workerId, randomUUID()]
+    );
+
+    const recoveryClients = await Promise.all([adminPool.connect(), adminPool.connect()]);
+    try {
+      await Promise.all(recoveryClients.map(client =>
+        client.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId])
+      ));
+      const recoveries = await Promise.all(recoveryClients.map(client =>
+        client.query<{ recovered: number }>(
+          `SELECT public.recover_expired_rinovyx_commission_suspension_outbox($1, 10) AS recovered`,
+          [tenantId]
+        )
+      ));
+      expect(recoveries.reduce((sum, result) => sum + Number(result.rows[0]?.recovered ?? 0), 0)).toBe(1);
+    } finally {
+      recoveryClients.forEach(client => client.release());
+    }
+
+    const recovered = await adminPool.query<{
+      state: string; attempt_count: number; locked_by: string | null;
+      lease_token: string | null; last_error_code: string | null;
+    }>(
+      `SELECT state, attempt_count, locked_by, lease_token::text, last_error_code
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    expect(recovered.rows[0]).toMatchObject({
+      state: "pending",
+      attempt_count: 2,
+      locked_by: null,
+      lease_token: null,
+      last_error_code: "lease_expired"
+    });
+
+    await adminPool.query(
+      `DELETE FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at, state,
+         attempt_count, max_attempts, locked_by, locked_until, lease_token)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
+               'processing', 1, 1, $5, clock_timestamp() - interval '1 second', $6::uuid)`,
+      [jobId, tenantId, first.body.receipt.receiptId, first.body.receipt.dueAt, workerId, randomUUID()]
+    );
+    const exhausted = await adminPool.query<{ recovered: number }>(
+      `SELECT public.recover_expired_rinovyx_commission_suspension_outbox($1, 10) AS recovered`,
+      [tenantId]
+    );
+    expect(exhausted.rows[0]?.recovered).toBe(1);
+    const deadLetter = await adminPool.query<{ state: string; attempt_count: number; last_error_code: string | null }>(
+      `SELECT state, attempt_count, last_error_code
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    expect(deadLetter.rows[0]).toMatchObject({
+      state: "dead_letter",
+      attempt_count: 1,
+      last_error_code: "lease_expired_attempts_exhausted"
     });
   });
 
