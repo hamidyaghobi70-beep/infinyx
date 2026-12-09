@@ -100,8 +100,8 @@ function fingerprint(event: TrustedSubscriptionPaymentEvent): string {
     amountMinorUnits: event.amountMinorUnits,
     currencyCode: event.currencyCode,
     currencyMinorUnitExponent: event.currencyMinorUnitExponent,
-    providerOccurredAt: event.providerOccurredAt,
-    verifiedAt: event.verifiedAt
+    providerOccurredAt: event.providerOccurredAt
+    // verifiedAt is local verification metadata, not immutable provider payload.
   });
   return createHash("sha256").update(canonical, "utf8").digest("hex");
 }
