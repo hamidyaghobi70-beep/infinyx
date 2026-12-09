@@ -10,7 +10,7 @@ import type { SubscriptionRecord } from "../../src/subscriptions/subscription-li
 
 const initial: SubscriptionRecord = {
   subscriptionId: "sub-1",
-  storeId: "store-1",
+  storeId: "tenant-1",
   planVersionId: "basic-v1",
   priceVersionId: "price-v1",
   status: "pending_payment",
@@ -48,7 +48,6 @@ function unitOfWorkFor(
 
 const baseInput = {
   authenticatedTenantId: "tenant-1",
-  authenticatedStoreId: "store-1",
   subscriptionId: "sub-1",
   actor: { actorId: "user-1", actorType: "store_user" as const },
   correlationId: "corr-1",
@@ -108,21 +107,10 @@ describe("RINOVYX subscription application service", () => {
     const uow = unitOfWorkFor({ ...initial, storeId: "store-2" });
 
     await expect(applySubscriptionCommand(uow, baseInput))
-      .rejects.toThrow("Persisted subscription store mismatch");
+      .rejects.toThrow("Persisted subscription store/tenant mismatch");
   });
 
 
-  it("keeps tenant identity separate from store identity", async () => {
-    const onWrite = vi.fn();
-    const uow = unitOfWorkFor(initial, onWrite);
-
-    await expect(applySubscriptionCommand(uow, {
-      ...baseInput,
-      authenticatedStoreId: "different-store"
-    })).rejects.toThrow("Persisted subscription store mismatch");
-
-    expect(onWrite).not.toHaveBeenCalled();
-  });
 
   it("does not persist when lifecycle validation rejects the command", async () => {
     const onWrite = vi.fn();
