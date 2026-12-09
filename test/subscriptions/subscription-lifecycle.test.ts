@@ -31,7 +31,7 @@ describe("RINOVYX subscription lifecycle", () => {
     expect(() => transitionSubscription(BASE, {
       type: "confirm_initial_payment",
       expectedVersion: 0,
-      payment: { ...PAYMENT, verificationSource: "client_callback" as "trusted_billing_boundary" }
+      payment: { ...PAYMENT, verificationSource: "client_callback" as unknown as "trusted_billing_boundary" }
     })).toThrow(SubscriptionTransitionError);
   });
 
