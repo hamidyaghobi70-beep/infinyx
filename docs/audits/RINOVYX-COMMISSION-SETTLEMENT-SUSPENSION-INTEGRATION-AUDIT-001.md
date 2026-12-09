@@ -323,3 +323,13 @@ At retry, a future processor must re-evaluate current settlement statements, dis
 - Re-audit function owner, SECURITY mode, safe search_path, ACLs, role attributes/memberships, FORCE RLS and effective privileges. Do not solve F-06 by granting direct worker table DML.
 
 **Current disposition:** F-05 remains OPEN / BLOCKER. This is an evidence-backed corrective specification only; no migration or code change is made. Migration 047, role/owner/grant/credential provisioning, worker/processor and scheduler activation remain unauthorized. F-06 remains open. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
+
+## 18. F-06 independent source re-check — 2026-12-09
+
+Migration 046 was inspected directly at the current PR branch. The claim and expired-lease recovery functions are both `SECURITY INVOKER`; each performs direct SELECT/UPDATE against the outbox table. Migration 045's lease-transition helper is likewise SECURITY INVOKER and directly updates the outbox. EXECUTE is revoked from PUBLIC and `infinyx_app`. The existing PostgreSQL catalog test confirms those revocations and INVOKER mode, but does not provision a worker login or test a worker's effective privileges.
+
+This confirms F-06: a future worker granted EXECUTE only cannot use the current INVOKER routines without underlying table privileges. Granting direct outbox SELECT/UPDATE to make them work would violate the intended EXECUTE-only boundary. Current state remains dormant; no worker identity or grant exists, so this is a future-provisioning blocker rather than a demonstrated present exploit.
+
+**Required closure:** adopt and test a least-privilege boundary before provisioning. Preferred proposal: dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS routine owner subject to FORCE RLS; narrowly scoped SECURITY DEFINER claim/recover/process entry points with fixed safe search_path, schema-qualified references and explicit tenant predicates; separate worker LOGIN with EXECUTE only and no owner membership or direct tenant-table/outbox DML. Real-PostgreSQL tests must inspect owner attributes, memberships, function security mode, ACLs, default ACLs, effective privileges, direct table denial, mismatched tenant context, cross-tenant token/job denial, and successful bounded lifecycle behavior through the approved entry points.
+
+No migration, role, grant, credential, function security mode, scheduler, processor or runtime activation was changed. F-06 remains OPEN / BLOCKER; Migration 047 remains HOLD.
