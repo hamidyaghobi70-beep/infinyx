@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.5
+- Revision: 0.1.6
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -556,3 +556,40 @@ Required correction before any worker EXECUTE grant:
 5. Re-inspect function ownership, RLS and ACL after the corrective migration. Do not grant EXECUTE to any worker principal until all tests pass.
 
 This is a source-level security finding from migration 045, not evidence of an observed production exploit. No migration or runtime change is made by this revision. Worker role creation, grants, credentials, scheduler and activation remain NOT AUTHORIZED.
+
+
+### 14.10 Corrective database boundary — proposed migration 047 (design only)
+
+The safe correction is not merely to remove the string `complete` from the accepted action list while leaving table UPDATE privileges available. The entire completion transition must be reachable only through the future atomic processing entry point.
+
+Proposed migration boundary:
+1. Replace `transition_rinovyx_commission_suspension_outbox_lease` so its public action vocabulary is limited to `renew`, `retry`, `cancel`, and `dead_letter`. Reject `complete` with SQLSTATE `22023` before any UPDATE.
+2. Preserve the current exact tenant-context check, job/tenant match, worker ID, lease-token equality, unexpired lease condition, retry ceiling, sanitized error-code validation, and lease-field clearing rules.
+3. Do not grant the future worker direct UPDATE on the outbox table. Claim/recovery/lease helper functions and the dedicated processor must have a reviewed owner/privilege model; SECURITY DEFINER is not automatic approval and requires a fixed safe search_path, explicit tenant binding, RLS analysis, and non-login owner.
+4. The dedicated processor is the only path allowed to transition a processing job to completed. In one database transaction it must lock and fence the exact job, acquire the shared tenant service advisory lock, re-read receipt and settlement state, apply the exact manual suspension predicate, insert a suspension only when eligible, append the matching audit row, and set the outbox job completed. A no-suspension outcome may complete only after a persisted, explicit, audited or otherwise durably classified decision; the outcome contract must be specified before implementation.
+5. Keep retry/recovery separate from completion. A retry may release the lease and schedule a bounded next attempt, but must never set completed_at. Recovery must continue to compare expired leases under row lock and must not consume another attempt.
+
+The processor's return contract must distinguish at least: `suspended`, `already_suspended`, `no_eligible_balance`, `blocked_open_statement`, `blocked_dispute_review`, `cutoff_not_reached`, and `stale_lease`. Only explicitly terminal, policy-approved outcomes may complete the job. Transient database/audit failures must raise and roll back the whole transaction so recovery can retry.
+
+### 14.11 Required regression matrix for the completion boundary
+
+| Case | Expected result |
+|---|---|
+| Standalone transition action = complete | Rejected; row remains processing with original lease tuple |
+| Renew with correct unexpired lease | Lease extended; token and owner unchanged |
+| Retry with correct unexpired lease and attempts remaining | Pending; lease cleared; next attempt is bounded and not before due_at |
+| Retry at attempt ceiling | Rejected/no row change |
+| Wrong tenant context, worker ID or token | No row change |
+| Expired lease | No standalone transition; recovery owns the state change |
+| Eligible overdue statement | Suspension + audit + completed outbox commit together |
+| Injected suspension insert failure | No suspension, audit or completion committed |
+| Injected audit insert failure | No suspension or completion committed |
+| Injected outbox completion failure | No suspension or audit committed |
+| Existing active suspension | No duplicate suspension/audit; terminal result follows explicit idempotency policy |
+| No eligible undisputed balance | No suspension; terminal classification is explicit and durable |
+| Manual route races processor | One active suspension; no inconsistent audit/outbox state |
+| Payment verification races processor | Result matches serial execution under the shared tenant lock |
+
+The standalone-completion rejection test must run against real PostgreSQL after the corrective migration, using a test-only fixture that has a valid processing state and lease. It must assert both the raised SQLSTATE and that state, completed_at, locked_by, locked_until and lease_token are unchanged.
+
+This revision records a proposed corrective design only. Migration 047 is not created or applied; no database function, table privilege, role, grant, credential, scheduler, processor or runtime behavior is changed. Founder approval remains PENDING; PR #163 remains Draft and unmerged; release remains HOLD.
