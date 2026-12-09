@@ -472,11 +472,12 @@ Transitions are version-fenced. Provider results are accepted only after a
 trusted internal provider boundary supplies the evidence; the TypeScript
 source marker is not cryptographic verification.
 
-The tenant-scoped persistence contract is now defined in
-`src/subscriptions/subscription-refund-repository.ts`. It requires locking the
-original verified payment, reserving cumulative partial-refund amounts,
-checking tenant-scoped idempotency, atomically inserting the request and audit,
-and version-fencing later changes. The detailed transaction sequence is in
+The tenant-scoped persistence contract is defined in
+`src/subscriptions/subscription-refund-repository.ts`. The request-creation
+application service in `src/subscriptions/subscription-refund-service.ts`
+uses it to validate original verified payment linkage, idempotency, and
+cumulative reservations before creating a version-zero request and initial
+audit record. The detailed transaction sequence is in
 `RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001.md`.
 
 Safety boundaries:
@@ -499,7 +500,7 @@ Safety boundaries:
   implemented by this domain module. Each requires separate policy and
   persistence design approval.
 
-**Implementation state:** pure refund-request transition logic, unit tests,
-and a tenant-scoped persistence port exist. No refund application service,
-PostgreSQL adapter, schema, migration, provider handoff, API route, worker,
-or real financial operation exists. Release HOLD.
+**Implementation state:** pure refund-request transitions, unit tests,
+tenant-scoped persistence port, request-creation service, and fake-unit tests
+exist. No PostgreSQL adapter, schema, migration, approval policy, provider
+handoff, API route, worker, or real financial operation exists. Release HOLD.
