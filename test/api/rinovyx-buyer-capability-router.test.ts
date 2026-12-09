@@ -83,7 +83,9 @@ describe("RINOVYX buyer capability boundary", () => {
       connect: vi.fn(), query: vi.fn()
     } as unknown as Pool));
 
-    const response = await request(app).post("/api/rinovyx/buyer/checkouts/receipt");
+    const response = await request(app)
+      .post("/api/rinovyx/buyer/checkouts/receipt")
+      .set("Authorization", "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.body.error).toBe("receipt_upload_unavailable");
