@@ -236,7 +236,7 @@ The schema must not be implemented until the following are decided:
 - Pure plan catalog and purchase guard: implemented on the feature branch.
 - Pure entitlement evaluation: implemented; tenant identity binding added.
 - Pure lifecycle transition foundation: implemented.
-- PostgreSQL unit-of-work adapter: code added, dormant; fake-client tests added but not executed/verified against PostgreSQL.
+- Subscription PostgreSQL unit-of-work adapter: code added, dormant; fake-client tests added but not executed/verified against PostgreSQL.\n- Subscription payment PostgreSQL unit-of-work adapter: code added, dormant; fake-client tests added but not executed/verified against PostgreSQL. It uses a canonical SHA-256 fingerprint to detect provider-event identity reuse with changed normalized payload, and writes invoice paid_at inside the same tenant transaction.
 - Persistence schema: design only.
 - Database schema: design only; proposed DDL is maintained separately as a non-migration review artifact.
 - Database migration: not created.
