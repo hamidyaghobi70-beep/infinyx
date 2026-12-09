@@ -39,12 +39,13 @@ The recursive Git tree at the baseline commit exposed the following relevant pat
 
 Other identity/security migrations 001–022 establish tenant, membership, user/session, audit and authorization foundations. Their exact role/grant behavior must be tested under the actual runtime DB role before any new financial schema is approved.
 
-### 2.1 Migration inventory anomaly
+### 2.1 Migration inventory and ordering verification
 
-Two files share the numeric prefix `030`: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`. The current `package.json` script `db:migrate:check` explicitly syntax-checks the settlement migration but does not list the lead-conversion migration. This is a verified consistency gap in the explicit check script. The migration runner's actual ordering and duplicate-version behavior have not been established from a live database or runner execution in this read-only review.
+Two files share numeric prefix `030`: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`. The repository pins `node-pg-migrate@7.6.1` in `package.json` and `package-lock.json`. The exact upstream v7.6.1 source was inspected: `getTimestamp` parses the numeric prefix; the runner sorts by timestamp and, when equal, by `name.localeCompare`. Thus these two distinct migration names have a deterministic lexical tie-break in the pinned version: daily-settlement precedes lead-conversion. Current evidence does **not** establish a duplicate migration-name collision or prove that an applied database is broken.
 
-**Required pre-migration gate:** inspect the exact node-pg-migrate version's filename/version semantics, compare the complete migration directory with `db:migrate:check`, inspect the applied migration ledger in a controlled non-production database, and produce an explicit deterministic order. Do not rename an already-applied migration or alter migration history casually. If correction is required, use a separately reviewed forward-only migration/check-script correction.
+A separate validation omission is confirmed: `package.json` script `db:migrate:check` explicitly syntax-checks `030_rinovyx_daily_settlement_ledger.cjs` but omits `030_rinovyx_lead_conversion_tracking.cjs`. The CI workflow also invokes `npm run db:migrate:up`, which loads the migration directory, so the omission is in the explicit syntax-check list, not evidence that CI deliberately excludes the file from migration execution.
 
+**Required pre-migration gate:** keep existing filenames stable; add the omitted file to the syntax-check inventory only under separate implementation authorization; inspect the applied migration ledger in a controlled non-production database and compare recorded names/order with the pinned runner's deterministic order. Do not rename an already-applied migration or alter migration history casually.
 ## 3. Order and commission schema findings
 
 ### 3.1 Migration 026 — current order model
@@ -162,7 +163,7 @@ No shared balance with Subscription or Commission.
 |---|---|---|
 | Order total is constrained equal to subtotal; no discount/tax/shipping component model | Critical for commission correctness | P1 order contract/schema redesign before commission cutover |
 | Assessment currently reads gross `total_minor_units` as merchandise basis | Critical for DEC-FIN-02 | Shadow calculation and controlled cutover after P1 |
-| Two migration files use prefix 030 | Migration integrity risk | Verify runner semantics and applied history before further migrations |
+| Two migration files use prefix 030; pinned v7.6.1 tie-break is lexical | Ordering is deterministic in pinned runner; still verify applied history | Keep filenames stable; reconcile history in controlled non-production DB |
 | `db:migrate:check` omits the second 030 file | Validation gap | Update check inventory only after explicit implementation authorization |
 | Subscription schema exists as draft, no executable migration | Billing not operational | P5 after design/adapter/security review |
 | No AI usage/provider-cost migrations | Metering not operational | P6 after contract and adapter design |
