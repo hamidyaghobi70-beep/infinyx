@@ -261,6 +261,15 @@ The PostgreSQL integration test seeds processing rows as controlled fixtures bec
 
 F-02 therefore remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. This section records database primitives only and grants no worker, scheduler, provider, or runtime activation permission.
 
+## 15. Claim-path integration and privilege assertions — added, CI pending (revision 0.1.9)
+
+The PostgreSQL integration test now also creates a disposable confirmed order and a payment-receipt fixture whose database `received_at` is 25 hours old. It derives the outbox deadline from the persisted receipt row, then calls the real claim function concurrently from two independent database connections. The test expects exactly one total claim, one incremented attempt, and a persisted processing lease/token. This supplements the earlier seeded-state tests: it exercises the positive due-job claim path without waiting 24 hours or modifying production data.
+
+The test also asserts the application role can INSERT outbox rows but cannot SELECT/UPDATE/DELETE them and cannot EXECUTE the claim, recovery, or lease-transition functions. These assertions are pending CI for the current branch HEAD. Until that run completes, they are test intent rather than verified evidence.
+
+No worker role or grants have been provisioned. The claim/recovery primitives remain dormant and callable only by a separately authorized database principal. F-02 remains OPEN / NOT IMPLEMENTED as an operational capability; release remains HOLD and no activation permission is implied.
+
+
 ## 15. Verification record — PR #163 HEAD 24a52a55 (2026-12-09)
 
 The CI and Browser E2E workflows for the stated HEAD completed successfully. All nine CI jobs passed: PostgreSQL RLS Integration; Dependency Security Audit; Ubuntu Node 22 and 24; Windows Node 22 and 24; macOS Node 22 and 24; and Keycloak OIDC/PostgreSQL BFF Interoperability. RINOVYX RTL Browser E2E passed separately.
