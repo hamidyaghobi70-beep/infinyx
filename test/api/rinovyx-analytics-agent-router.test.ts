@@ -19,7 +19,7 @@ function createAnalyticsPool(role: "owner" | "manager" | "viewer" = "manager", a
           role, generation: 1, version: "1"
         }] : [], rowCount: allowed ? 1 : 0 };
       }
-      if (sql.includes("SELECT currency_code FROM tenants")) {
+      if (sql.includes("SELECT currency_code, currency_minor_unit_exponent FROM tenants")) {
         return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0 }], rowCount: 1 };
       }
       if (sql.includes("FROM customers") && sql.includes("converted_at")) {
