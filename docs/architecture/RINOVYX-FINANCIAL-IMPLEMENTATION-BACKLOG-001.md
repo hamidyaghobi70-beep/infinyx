@@ -323,3 +323,16 @@ Current acceptance disposition remains:
 - Exact-current-HEAD financial acceptance: NOT RUN / NOT ESTABLISHED.
 
 Design completion must not be reported as runtime readiness. Release remains on HOLD.
+
+
+## 20. Financial implementation blueprint — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BLUEPRINT-001.md` (ID: `RINOVYX-FIN-IMPLEMENTATION-BLUEPRINT-001`).
+
+The blueprint defines bounded-context ownership for Order, Subscription, AI Usage, AI Provider Cost and Commission; shared tenant/money/audit foundations; dependency graph; logical persistence responsibilities; transaction/idempotency and UNKNOWN_OUTCOME rules; API/permission surface; additive migration/backfill/shadow-read/cutover strategy; rollback and recovery; security and exact-HEAD verification matrix; legal/commercial gates.
+
+**Implementation sequence:** baseline inventory → canonical money and tenant/security → order financial decomposition → commission-basis alignment → shared audit/event envelope → subscription → AI usage → provider-cost reconciliation → operational recovery/read models → exact-HEAD acceptance/legal review → separately authorized activation.
+
+**Current blockers remain:** order component decomposition; subscription end-to-end persistence/API/invoice/provider/worker; AI usage ledger/reservation and provider-cost reconciliation; numeric commission rate; full RLS/grant and restore evidence; dormant workers; written Iran legal/accounting sign-off; exact-current-HEAD acceptance.
+
+**Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No code, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Draft/Open/Not Merged.
