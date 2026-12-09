@@ -25,14 +25,14 @@ function activeSnapshot(
 }
 
 describe("RINOVYX entitlement evaluation", () => {
-  it("allows a feature only when an active trusted snapshot grants it", () => {
+  it("allows a feature only when an active trusted snapshot belongs to the authenticated store", () => {
     expect(evaluateFeatureEntitlement(activeSnapshot(), "store-1", "products.manage", NOW)).toEqual({
       allowed: true
     });
   });
 
   it("denies when there is no subscription or the subscription is inactive", () => {
-    expect(evaluateFeatureEntitlement(null, "products.manage", NOW)).toEqual({
+    expect(evaluateFeatureEntitlement(null, "store-1", "products.manage", NOW)).toEqual({
       allowed: false,
       reason: "no_subscription"
     });
@@ -60,8 +60,7 @@ describe("RINOVYX entitlement evaluation", () => {
     });
   });
 
-
-  it("denies a trusted snapshot belonging to a different authenticated store", () => {
+  it("denies a snapshot belonging to another authenticated store", () => {
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ storeId: "store-2" }),
       "store-1",
@@ -88,18 +87,19 @@ describe("RINOVYX entitlement evaluation", () => {
   });
 
   it("enforces the effective time window", () => {
-    const snapshot = activeSnapshot({
+    const futureSnapshot = activeSnapshot({
       effectiveFrom: "2026-12-10T00:00:00.000Z",
       effectiveUntil: "2027-01-01T00:00:00.000Z"
     });
 
-    expect(evaluateFeatureEntitlement(snapshot, "products.manage", NOW)).toEqual({
+    expect(evaluateFeatureEntitlement(futureSnapshot, "store-1", "products.manage", NOW)).toEqual({
       allowed: false,
       reason: "not_yet_effective"
     });
 
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ effectiveUntil: "2026-12-09T12:00:00.000Z" }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -122,6 +122,16 @@ describe("RINOVYX entitlement evaluation", () => {
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ storeId: " " }),
       "store-1",
+      "products.manage",
+      NOW
+    )).toEqual({
+      allowed: false,
+      reason: "invalid_snapshot"
+    });
+
+    expect(evaluateFeatureEntitlement(
+      activeSnapshot(),
+      " ",
       "products.manage",
       NOW
     )).toEqual({
