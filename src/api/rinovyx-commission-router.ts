@@ -170,8 +170,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const paymentReceipts = await tx.query<{ receipt_id: string }>(
           `SELECT receipt_id::text AS receipt_id
              FROM rinovyx_order_payment_receipts
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            FOR SHARE`, [tenantId, orderId]
+            WHERE tenant_id = $1 AND order_id = $2::uuid`, [tenantId, orderId]
         );
         if (!paymentReceipts[0]) return { kind: "payment_receipt_required" as const };
 
