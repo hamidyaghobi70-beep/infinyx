@@ -1599,3 +1599,84 @@ Acceptance requires no silent deletion or rewriting of financial history, no dup
 Founder/finance/legal decisions remain OPEN for cancellation timing, reversal window, refund eligibility and formula, partial refund rules, tax and fee treatment, invoice void/credit-note rules, chargeback handling, outstanding balance collection, paid-through access, post-cancellation read/export capabilities, tenant closure, retention/deletion, financial closure criteria, notification obligations and jurisdictional compliance.
 
 This section is architecture-only. It does not authorize cancellation execution, refund initiation, credit issuance, provider connection, payment operation, ledger posting, schema/migration, worker activation, tenant closure, data deletion, customer notification, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 38. Subscription Financial Reconciliation and Exception Management
+
+### 38.1 Reconciliation is an independent control plane
+
+Reconciliation compares independently persisted business obligations, internal payment attempts, provider transactions/settlements and immutable subscription journal entries. It is not a substitute for provider authentication, payment processing or accounting controls. A successful webhook alone does not prove settlement into the merchant's bank account; a bank settlement line alone does not identify the correct invoice without reliable correlation.
+
+Maintain separate reconciliation dimensions:
+- invoice-to-payment allocation;
+- payment-attempt-to-provider transaction;
+- provider transaction-to-settlement/payout;
+- refund intent-to-provider refund and settlement;
+- subscription state-to-financial facts;
+- journal source command-to-balanced journal batch;
+- internal receivable/payable balances-to-approved external statements.
+
+### 38.2 Stable identities and source evidence
+
+Each reconciliation item must retain source namespace, merchant account, environment, currency, provider object ID, internal invoice/payment/refund ID, event identity, source timestamp, ingestion timestamp, amount, status and canonical source fingerprint. Preserve raw provider payload only where legally and operationally necessary, encrypted and access-controlled; otherwise retain a minimized normalized record plus cryptographic digest and retrieval reference.
+
+Never match records solely by amount and approximate timestamp when a stable provider or internal reference exists. Ambiguous matches must be classified as exceptions for review, not silently auto-assigned. Reconciliation must be tenant-safe and merchant-account scoped; provider IDs may not be globally unique across accounts or environments.
+
+### 38.3 Matching and variance classification
+
+Define deterministic matching rules for exact identity first, then explicitly approved fallback keys. Classify at least:
+- exact match;
+- internal payment with no provider evidence;
+- provider capture with no internal payment;
+- amount or currency mismatch;
+- duplicate provider transaction;
+- missing or duplicate invoice allocation;
+- refund amount/status mismatch;
+- settlement fee or net/gross difference;
+- timing/pending settlement;
+- reversal, chargeback or dispute;
+- journal missing, duplicated or unbalanced;
+- stale or conflicting lifecycle state;
+- unknown outcome requiring provider query or manual evidence.
+
+A variance must retain its original evidence, classification, first-seen time, latest-seen time, assigned owner/queue, severity, status, resolution command and full audit history. Re-running reconciliation must be idempotent and must not create new financial postings merely because the same mismatch is observed again.
+
+### 38.4 Reconciliation run and snapshot semantics
+
+Each run has a stable run ID, scope, merchant account, period/window, source watermark, policy version, start/end times and completion status. Persist a reproducible snapshot of inputs or immutable references to the exact source records and fingerprints. Late-arriving events must create a subsequent run or controlled delta, never rewrite the historical evidence of a completed run.
+
+Use bounded pagination and provider rate limits. Track incomplete source retrieval explicitly; a partial provider API response must never be labeled a complete reconciliation. Reconciliation workers require durable leases, fencing, bounded retries and observable checkpoints. A stale worker cannot finalize or resolve exceptions owned by a newer lease.
+
+### 38.5 Resolution and journal safeguards
+
+Reconciliation findings do not directly mutate invoices, subscriptions, payment attempts or journals. A resolution is a separate authorized command with stable idempotency identity, canonical fingerprint, actor, evidence, reason and policy version. It may:
+- link previously unallocated evidence to an existing transaction;
+- correct a non-financial projection from authoritative facts;
+- create an approved compensating journal;
+- move an item to dispute/manual review;
+- record a documented write-off or adjustment only under separately approved accounting authority.
+
+Never edit or delete prior journal lines. Never auto-write-off a difference solely because it is old, small or below a threshold unless an explicit approved policy defines the authority, threshold, account, currency and audit requirements. A journal correction must be balanced and linked to the original source and variance.
+
+### 38.6 Operational queues and escalation
+
+Define severity and response ownership for unresolved captures, unexplained settlement differences, duplicate charges, missing refunds, amount/currency mismatches, invalid provider signatures, unbalanced journals and aged UNKNOWN_OUTCOME cases. Queue states should distinguish new, investigating, waiting-provider, waiting-customer, resolved and escalated. Every manual action is attributable and auditable.
+
+Alerting thresholds, service-level objectives, staffing, support hours and escalation routes are OPEN operational decisions. Avoid exposing sensitive payment details in alerts; use internal references and least-privilege access. A dashboard is a projection, not the authoritative financial record.
+
+### 38.7 Access control, privacy and audit
+
+Only designated finance/reconciliation roles may view sensitive financial evidence or issue resolution commands. Separate read, annotate, resolve, approve and execute permissions; high-risk journal adjustments and write-offs require maker-checker approval where policy mandates. Tenant-facing support access must be constrained to authorized tenant scope and minimized data.
+
+Record who accessed or changed exception status, what evidence was considered, the prior and resulting values, approval chain and command identity. Protect provider credentials and personal/payment data; do not store PAN/CVV or raw authentication secrets. Retention and deletion must follow approved legal policy without erasing required immutable financial/audit evidence.
+
+### 38.8 Required verification scenarios
+
+Before implementation, test incomplete provider pagination; repeated identical runs; late-arriving capture/refund/chargeback; duplicate provider object IDs across merchant accounts; exact and ambiguous matching; amount/currency mismatch; source outage; stale watermark; provider rate limiting; worker lease expiry and stale fencing; concurrent exception resolution; replayed resolution command; same key changed fingerprint; manual write-off approval; balanced compensating journal; no journal mutation from observation alone; tenant isolation; access-role separation; and reproducibility of historical runs.
+
+Acceptance requires complete-source status to be explicit, deterministic matching, no silent auto-resolution of ambiguous evidence, no financial mutation from reconciliation observation, balanced audited corrections, and reproducible exception history.
+
+### 38.9 Decisions and authorization boundary
+
+Founder/finance/legal/provider decisions remain OPEN for reconciliation frequency, source-of-truth precedence, match fallback rules, materiality thresholds, exception aging, write-off authority, maker-checker thresholds, alert severity, operational ownership, data retention and regulatory reporting.
+
+This section is architecture-only. It does not authorize provider access, bank connectivity, financial reconciliation execution, write-offs, journal postings, schema/migration, roles/grants/RLS changes, worker activation, customer communication, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
