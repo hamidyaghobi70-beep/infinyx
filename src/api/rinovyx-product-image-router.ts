@@ -78,11 +78,6 @@ export function createRinovyxProductImageRouter(
     if (typeof productId !== "string" || !UUID.test(productId)) {
       response.status(400).json({ error: "invalid_product_id" }); return;
     }
-    if (!dependencies) {
-      response.status(503).set("Cache-Control", "no-store, private")
-        .json({ error: "product_image_storage_unavailable" });
-      return;
-    }
     const mediaType = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
     if (!mediaType || !["application/octet-stream", "image/jpeg", "image/png", "image/webp"].includes(mediaType)) {
       response.status(415).json({ error: "unsupported_image_content_type" }); return;
@@ -90,6 +85,12 @@ export function createRinovyxProductImageRouter(
     const declaredLength = request.headers["content-length"];
     if (declaredLength && (!/^[0-9]+$/u.test(declaredLength) || Number(declaredLength) > MAX_IMAGE_BYTES)) {
       response.status(413).json({ error: "image_too_large", maxBytes: MAX_IMAGE_BYTES }); return;
+    }
+
+    if (!dependencies) {
+      response.status(503).set("Cache-Control", "no-store, private")
+        .json({ error: "product_image_storage_unavailable" });
+      return;
     }
 
     const correlationId = randomUUID();
