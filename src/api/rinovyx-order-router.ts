@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
-import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
@@ -92,7 +92,8 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
