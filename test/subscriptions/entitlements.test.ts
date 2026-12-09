@@ -26,7 +26,7 @@ function activeSnapshot(
 
 describe("RINOVYX entitlement evaluation", () => {
   it("allows a feature only when an active trusted snapshot grants it", () => {
-    expect(evaluateFeatureEntitlement(activeSnapshot(), "products.manage", NOW)).toEqual({
+    expect(evaluateFeatureEntitlement(activeSnapshot(), "store-1", "products.manage", NOW)).toEqual({
       allowed: true
     });
   });
@@ -39,6 +39,7 @@ describe("RINOVYX entitlement evaluation", () => {
 
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ subscriptionStatus: "inactive" }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -50,6 +51,7 @@ describe("RINOVYX entitlement evaluation", () => {
   it("fails closed when the entitlement set is missing", () => {
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ entitlementSetVersionId: null }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -58,15 +60,28 @@ describe("RINOVYX entitlement evaluation", () => {
     });
   });
 
+
+  it("denies a trusted snapshot belonging to a different authenticated store", () => {
+    expect(evaluateFeatureEntitlement(
+      activeSnapshot({ storeId: "store-2" }),
+      "store-1",
+      "products.manage",
+      NOW
+    )).toEqual({
+      allowed: false,
+      reason: "tenant_mismatch"
+    });
+  });
+
   it("denies features that are not in the effective snapshot", () => {
-    expect(evaluateFeatureEntitlement(activeSnapshot(), "orders.manage", NOW)).toEqual({
+    expect(evaluateFeatureEntitlement(activeSnapshot(), "store-1", "orders.manage", NOW)).toEqual({
       allowed: false,
       reason: "feature_not_included"
     });
   });
 
   it("denies unknown feature keys instead of accepting arbitrary strings", () => {
-    expect(evaluateFeatureEntitlement(activeSnapshot(), "admin.superuser", NOW)).toEqual({
+    expect(evaluateFeatureEntitlement(activeSnapshot(), "store-1", "admin.superuser", NOW)).toEqual({
       allowed: false,
       reason: "unknown_feature"
     });
@@ -96,6 +111,7 @@ describe("RINOVYX entitlement evaluation", () => {
   it("fails closed for malformed snapshot dates and identifiers", () => {
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ effectiveFrom: "not-a-date" }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -105,6 +121,7 @@ describe("RINOVYX entitlement evaluation", () => {
 
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ storeId: " " }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -116,6 +133,7 @@ describe("RINOVYX entitlement evaluation", () => {
   it("fails closed when the stored feature snapshot is malformed or contains unknown keys", () => {
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ features: null as unknown as readonly string[] }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -125,6 +143,7 @@ describe("RINOVYX entitlement evaluation", () => {
 
     expect(evaluateFeatureEntitlement(
       activeSnapshot({ features: ["products.manage", "admin.superuser"] }),
+      "store-1",
       "products.manage",
       NOW
     )).toEqual({
@@ -134,7 +153,7 @@ describe("RINOVYX entitlement evaluation", () => {
   });
 
   it("throws a typed denial when a protected operation requires a missing feature", () => {
-    expect(() => assertFeatureEntitled(activeSnapshot(), "orders.manage", NOW))
+    expect(() => assertFeatureEntitled(activeSnapshot(), "store-1", "orders.manage", NOW))
       .toThrow(FeatureNotEntitledError);
   });
 });
