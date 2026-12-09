@@ -238,6 +238,34 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [tenantId, first.body.receipt.receiptId]
     )).rejects.toThrow(/not due for claim/u);
 
+    const outboxPrivileges = await adminPool.query<{
+      insert_allowed: boolean;
+      select_allowed: boolean;
+      update_allowed: boolean;
+      delete_allowed: boolean;
+      claim_allowed: boolean;
+      recovery_allowed: boolean;
+      transition_allowed: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'INSERT') AS insert_allowed,
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'SELECT') AS select_allowed,
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'UPDATE') AS update_allowed,
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'DELETE') AS delete_allowed,
+         has_function_privilege('infinyx_app', 'public.claim_rinovyx_commission_suspension_outbox(text,text,integer,integer)', 'EXECUTE') AS claim_allowed,
+         has_function_privilege('infinyx_app', 'public.recover_expired_rinovyx_commission_suspension_outbox(text,integer)', 'EXECUTE') AS recovery_allowed,
+         has_function_privilege('infinyx_app', 'public.transition_rinovyx_commission_suspension_outbox_lease(text,uuid,text,uuid,text,integer,timestamp with time zone,text)', 'EXECUTE') AS transition_allowed`
+    );
+    expect(outboxPrivileges.rows[0]).toEqual({
+      insert_allowed: true,
+      select_allowed: false,
+      update_allowed: false,
+      delete_allowed: false,
+      claim_allowed: false,
+      recovery_allowed: false,
+      transition_allowed: false
+    });
+
     const job = await adminPool.query<{ job_id: string; due_at: string }>(
       `SELECT job_id::text, due_at::text FROM rinovyx_commission_suspension_outbox
         WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
