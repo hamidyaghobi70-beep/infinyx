@@ -51,14 +51,14 @@ describe("RINOVYX commission API boundary", () => {
     expect(response.body).toEqual({ error: "commission_rate_operation_not_available" });
   });
 
-  it("validates seller payment confirmation before database access", async () => {
+  it("requires a persisted payment receipt event rather than a caller-supplied payment flag", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
       .post("/commission/orders/00000000-0000-4000-8000-000000000010/assess")
       .query({ tenantId: "tenant-a" })
-      .send({ salePaymentConfirmed: false });
+      .send({});
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "seller_payment_confirmation_required" });
+    expect(response.body).toEqual({ error: "payment_receipt_event_required" });
   });
 
   it("rejects malformed order identifiers before database access", async () => {
