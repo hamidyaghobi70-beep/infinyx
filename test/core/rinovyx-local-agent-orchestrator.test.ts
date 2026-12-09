@@ -44,6 +44,65 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     });
   });
 
+  it("creates a seller-approved acquisition follow-up recommendation without side effects", () => {
+    const result = orchestrator.run({
+      agent: "acquisition_follow_up",
+      context: {
+        customerName: "مشتری نمونه",
+        recordType: "lead",
+        source: "instagram",
+        createdAt: "2026-12-09T08:00:00Z",
+        now: "2026-12-09T10:00:00Z",
+        openFollowUpCount: 0,
+        lastCompletedFollowUpAt: null,
+        hasOrder: false
+      }
+    });
+    expect(result).toMatchObject({
+      agent: "RINOVYX Acquisition & Follow-up Agent",
+      priority: "high",
+      sellerApprovalRequired: true,
+      taskCreated: false,
+      messageSent: false
+    });
+    expect(result.suggestedDueAt).toBe("2026-12-09T14:00:00.000Z");
+  });
+
+  it("avoids duplicate follow-up when an open task already exists", () => {
+    const result = orchestrator.run({
+      agent: "acquisition_follow_up",
+      context: {
+        customerName: "مشتری نمونه",
+        recordType: "lead",
+        source: "website",
+        createdAt: "2026-12-01T08:00:00Z",
+        now: "2026-12-09T10:00:00Z",
+        openFollowUpCount: 1,
+        lastCompletedFollowUpAt: null,
+        hasOrder: false
+      }
+    });
+    expect(result.priority).toBe("low");
+    expect(result.reason).toContain("پیگیری باز");
+    expect(result.taskCreated).toBe(false);
+  });
+
+  it("rejects inconsistent acquisition timestamps", () => {
+    expect(() => orchestrator.run({
+      agent: "acquisition_follow_up",
+      context: {
+        customerName: "مشتری نمونه",
+        recordType: "lead",
+        source: "manual",
+        createdAt: "2026-12-10T08:00:00Z",
+        now: "2026-12-09T10:00:00Z",
+        openFollowUpCount: 0,
+        lastCompletedFollowUpAt: null,
+        hasOrder: false
+      }
+    })).toThrow("Acquisition follow-up timestamps are inconsistent.");
+  });
+
   it("computes deterministic funnel metrics without floating-point money", () => {
     const result = orchestrator.run({
       agent: "analytics",
