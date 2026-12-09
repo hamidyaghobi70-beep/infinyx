@@ -432,7 +432,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
 
     const claimClients = await Promise.all([adminPool.connect(), adminPool.connect()]);
-    let claimResults;
+    let claimResults: Array<{ rows: Array<{ job_id: string; lease_token: string; locked_until: string; attempt_count: number }> }> = [];
     try {
       await Promise.all(claimClients.map(client =>
         client.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId])
