@@ -1,6 +1,6 @@
 # RINOVYX — DEC-SEC-01 Financial Security, Tenant Isolation and Data Protection
 **ID:** RINOVYX-DEC-SEC-01 | **Revision:** R0.1.0  
-**Status:** FOUNDER REVIEW REQUIRED — NOT APPROVED  
+**Status:** FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY  
 **Scope:** V0.1 policy and architecture proposal; security assurance remains unverified.
 
 > This proposal does not authorize code changes, database migrations, role/grant/RLS changes, secret provisioning, provider connection, production exposure, security testing against live customer data, worker activation, publication, merge, release or deployment.
@@ -107,4 +107,10 @@ However, current schema-readiness checks only verify required table presence; th
 **REVISE:** provide replacement policy wording.  
 **HOLD:** leave the proposal pending and block dependent security implementation decisions.
 
-**Decision status: PENDING FOUNDER APPROVAL.**
+**Decision status: APPROVED by Founder on 2026-12-10 — POLICY/ARCHITECTURE ONLY.**
+
+## 12. Founder approval record
+
+Founder approved DEC-SEC-01 on 2026-12-10. Approval confirms identity- and active-membership-based access, least privilege, tenant isolation across application/repository/database layers with negative tests, separation of Subscription/AI Usage/Commission capabilities, and auditable privileged operations and financial corrections.
+
+All production acceptance gates in this proposal remain mandatory. Approval is policy/architecture only and does not authorize code changes, migrations, RLS/grant changes, provider connections, access to live customer data, production exposure or operational activation.
