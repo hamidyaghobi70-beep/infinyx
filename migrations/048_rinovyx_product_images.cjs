@@ -94,6 +94,7 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) TO infinyx_app;
     REVOKE ALL ON TABLE rinovyx_product_images FROM PUBLIC;
+    REVOKE ALL ON TABLE rinovyx_product_images FROM infinyx_app;
     GRANT SELECT, INSERT ON TABLE rinovyx_product_images TO infinyx_app;
     GRANT UPDATE (archived_at) ON TABLE rinovyx_product_images TO infinyx_app;
   `);
