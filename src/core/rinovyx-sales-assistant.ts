@@ -27,15 +27,15 @@ function clean(value: string | null, maximum: number): string {
 function detectIntent(message: string): RinovyxSalesCustomerIntent {
   if (!message) return "none";
   const normalized = message.toLocaleLowerCase("fa-IR");
-  if (/(قیمت|چنده|چند\s*(تومان|ریال)|هزینه|ارزش)/u.test(normalized)) return "price";
-  if (/(جنس|ابعاد|اندازه|رنگ|کیفیت|مشخصات|ویژگی|مدل|سایز)/u.test(normalized)) return "product_details";
-  if (/(موجود|موجودی|دارید|تموم|تمام\s*شد|انبار)/u.test(normalized)) return "availability";
-  if (/(ارسال|پست|پیک|تحویل|چند\s*روز|زمان\s*رسیدن)/u.test(normalized)) return "shipping";
-  if (/(پرداخت|کارت\s*به\s*کارت|درگاه|بیعانه|قسط)/u.test(normalized)) return "payment";
+  // Prefer specific transaction topics over generic words such as "هزینه" and "دارید".
   if (/(مرجوع|بازگشت|تعویض|پس\s*دادن|ضمانت)/u.test(normalized)) return "returns";
+  if (/(پرداخت|کارت\s*به\s*کارت|درگاه|بیعانه|قسط)/u.test(normalized)) return "payment";
+  if (/(ارسال|پست|پیک|تحویل|چند\s*روز|زمان\s*رسیدن)/u.test(normalized)) return "shipping";
+  if (/(موجود|موجودی|دارید|تموم|تمام\s*شد|انبار)/u.test(normalized)) return "availability";
+  if (/(جنس|ابعاد|اندازه|رنگ|کیفیت|مشخصات|ویژگی|مدل|سایز)/u.test(normalized)) return "product_details";
+  if (/(قیمت|چنده|چند\s*(تومان|ریال)|هزینه|ارزش)/u.test(normalized)) return "price";
   return "general";
-}
-/** Creates a conservative, local-only reply draft from verified store data. */
+}/** Creates a conservative, local-only reply draft from verified store data. */
 export function createRinovyxSalesReplySuggestion(context: RinovyxSalesReplyContext): RinovyxSalesReplySuggestion {
   const storeName = clean(context.storeName, 160) || "فروشگاه";
   const productName = clean(context.productName, 160) || "محصول";
