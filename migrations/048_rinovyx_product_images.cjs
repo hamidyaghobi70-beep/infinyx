@@ -64,7 +64,7 @@ exports.up = pgm => {
     $function$;
 
     CREATE TRIGGER rinovyx_product_image_metadata_guard
-      BEFORE UPDATE OR DELETE ON rinovyx_product_images
+      BEFORE INSERT OR UPDATE OR DELETE ON rinovyx_product_images
       FOR EACH ROW EXECUTE FUNCTION guard_rinovyx_product_image_metadata();
 
     REVOKE ALL ON FUNCTION guard_rinovyx_product_image_metadata() FROM PUBLIC;
@@ -101,6 +101,7 @@ exports.up = pgm => {
 
 exports.down = pgm => {
   pgm.sql(`
+    DROP FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar);
     DROP TABLE rinovyx_product_images;
     DROP FUNCTION guard_rinovyx_product_image_metadata();
     ALTER TABLE products DROP CONSTRAINT products_tenant_product_unique;
