@@ -203,3 +203,12 @@ This is policy/design approval only. Exact retry timestamps, trial eligibility/c
 Founder approved the V0.1 AI quota policy: finite plan-specific monthly AI Credits; model-aware, versioned conversion based on measured processing cost; atomic reservation before provider handoff; exactly-once usage settlement; UNKNOWN_OUTCOME reservations held until reconciled; stop new billable AI work at exhaustion while preserving non-AI features and store data; no carryover, automatic overage or automatic top-up; and separate subscription, AI usage and provider-cost records.
 
 Numeric plan quotas, per-request/concurrency limits and any additional-credit price remain pending cost benchmarks. This approval is policy/design only and does not authorize provider connection, paid benchmarking, code changes, migrations, quota enforcement, financial activation, publication, merge, release or deployment.
+
+
+## 2.5 Founder decision record — DEC-FIN-08 (2026-12-10)
+
+**Status: APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approved the AI failure and recovery policy: independent traceable logical request identity; atomic credit reservation before provider handoff; preservation of UNKNOWN_OUTCOME and its reservation until evidence-based resolution; no blind re-execution; at-most-once usage settlement; retries only with proof of non-execution or a valid provider idempotency guarantee; and auditable attempts, errors, corrections and linked financial events.
+
+Implementation dependencies: provider-specific idempotency semantics, reconciliation evidence interfaces, operational thresholds and retention details must be validated before implementation planning is finalized.
+
+No provider connection, paid test, code change, migration, worker/scheduler activation, quota enforcement, financial activation, publication, merge, release or deployment is authorized by this decision.
