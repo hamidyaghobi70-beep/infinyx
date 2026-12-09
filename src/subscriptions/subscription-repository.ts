@@ -1,10 +1,9 @@
 /**
  * Tenant-scoped subscription persistence port.
  *
- * This is an application boundary, not a database adapter. Implementations
- * must enforce tenant scope, optimistic concurrency, and atomic audit writes
- * inside one database transaction. No in-memory or production persistence
- * implementation is provided here.
+ * This is the persistence contract. The PostgreSQL adapter is implemented
+ * separately but remains dormant until its proposed schema is approved,
+ * migrated, and verified against the real RLS-enabled database role.
  */
 
 import type {
