@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.4
+- Revision: 0.1.5
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -64,7 +64,7 @@ A future worker role must be a distinct non-login role or service identity with 
 - read/lock and update only the outbox lifecycle fields needed for its own claimed jobs;
 - insert suspension rows;
 - insert the corresponding security audit event;
-- execute explicitly granted claim, recovery, and transition functions.
+- execute explicitly granted claim and recovery functions; lease transition must not expose a standalone completion path that bypasses atomic business processing.
 
 It must not inherit platform-finance executor privileges, bypass RLS, modify ledger entries, edit payment receipts, change tenant membership, or access unrelated tenant data. The current migrations intentionally create no worker role and grant no worker execution privileges. `infinyx_app` remains INSERT-only on the outbox and cannot execute claim/recovery/transition functions.
 
@@ -83,6 +83,7 @@ The exact role membership, RLS policy, column-level grants, function ownership, 
 9. Worker races customer/order commercial writes: tenant advisory lock preserves the suspension enforcement boundary.
 10. Tehran date-boundary tests include DST rule changes and year/month boundaries.
 11. Current PR CI must pass on the exact final commit, including PostgreSQL integration, Keycloak/BFF, supported Node/OS matrix, security audit, and Browser E2E.
+12. A worker must be unable to mark an outbox job completed through a standalone lease-transition call without the suspension decision and audit append in the same transaction.
 
 ## 7. Explicit non-authorization
 
@@ -539,3 +540,19 @@ Required before worker implementation:
 5. Keep the current manual-path integration test as the reference oracle; worker tests must assert equivalent outcomes for identical persisted fixtures.
 
 This test inventory is a source inspection, not a claim that the full CI suite was executed on the current branch head.
+
+
+### 14.9 Lease-transition completion bypass — blocking finding
+
+Migration 045 defines `transition_rinovyx_commission_suspension_outbox_lease(..., p_action, ...)` and accepts `complete` as a valid action. For that action, the function changes the outbox state to `completed`, sets `completed_at`, clears the lease fields, and does not require or perform a suspension insert or security-audit append.
+
+This creates a path that conflicts with the required atomic transaction boundary: any future principal granted EXECUTE on this function could complete a validly leased job independently of the suspension decision and audit event. The function's lease-token fence proves ownership of the lease, not that the business operation and audit were committed.
+
+Required correction before any worker EXECUTE grant:
+1. Remove standalone `complete` from the lease-transition function's accepted actions, or otherwise make completion callable only from a database entry point that performs the eligibility decision, suspension insert (when eligible), audit append, and outbox completion in one transaction.
+2. Keep retry/renew/cancel/dead-letter semantics separately constrained and tested; do not weaken the current lease-token and expiry checks.
+3. Add a real-PostgreSQL regression test proving a lease holder cannot complete a job through the standalone transition function.
+4. Add transaction-level tests proving that the dedicated processing entry point cannot commit suspension without audit, audit without suspension, or either effect without outbox completion.
+5. Re-inspect function ownership, RLS and ACL after the corrective migration. Do not grant EXECUTE to any worker principal until all tests pass.
+
+This is a source-level security finding from migration 045, not evidence of an observed production exploit. No migration or runtime change is made by this revision. Worker role creation, grants, credentials, scheduler and activation remain NOT AUTHORIZED.
