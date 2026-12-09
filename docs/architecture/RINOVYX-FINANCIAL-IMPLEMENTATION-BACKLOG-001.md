@@ -285,3 +285,15 @@ Defines independent Subscription, AI customer-usage, AI provider-cost and Commis
 **Current repository status:** commission-specific ledger foundation exists. Separate operational Subscription and AI ledgers and complete cross-domain reconciliation are NOT IMPLEMENTED / NOT PROVEN.
 
 **Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No code, migration, database role/RLS change, provider connection, paid test, financial operation or activation is authorized.
+
+## 17. Subscription billing contract — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md` (ID: `RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001`).
+
+Defines offer/version snapshots, subscription lifecycle, seven-day trial with no auto-conversion, seven-day failed-payment grace, cancellation at paid-period end, feature-only expiry, invoice/payment trust boundary, idempotency, UNKNOWN_OUTCOME, refunds, entitlement separation, tenant security, reconciliation and exact acceptance tests.
+
+The approved DEC-FIN-05 rules are reflected; unresolved trial eligibility, retry cadence, grace feature matrix, proration, provider and legal invoice inputs remain explicit blockers.
+
+**Current repository status:** subscription domain code foundation exists, but plans remain draft; subscription persistence migrations, authenticated API wiring, invoice issuance, trusted provider adapter, refund execution and scheduled renewal/grace/expiry workers are not proven operational. Customer billing and paid entitlement activation remain NOT READY / NOT AUTHORIZED.
+
+**Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No code, migration, provider, invoice, payment, refund, worker or activation is authorized.
