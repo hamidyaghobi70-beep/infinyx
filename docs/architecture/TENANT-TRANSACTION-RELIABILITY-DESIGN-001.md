@@ -2081,3 +2081,68 @@ Provider-specific tests must prove the actual idempotency window and query/recov
 OPEN decisions include fingerprint algorithm/canonicalization version, key format, per-operation retention horizons, in-progress response semantics, provider key strategy, tombstone retention, caller key length/entropy, command ownership and exact API error mapping. Existing commission identity behavior must be preserved unless a separate approved remediation is specified.
 
 This catalogue is DRAFT — NOT APPROVED — DESIGN ONLY. It authorizes no code, API, schema, migration, role/grant/RLS, provider, payment, refund, worker, production, release or deployment change.
+
+## 44. Architecture Dependency, Decision Ownership and Approval Matrix
+
+### 44.1 Purpose
+
+This matrix converts the open items in sections 40–43 into explicit decision ownership and dependency order. It does not assign named individuals or imply that a function/role currently exists in the organization. "Owner" means the accountable decision function to be designated by the Founder.
+
+### 44.2 Decision and dependency matrix
+
+| ID | Decision / artifact | Accountable decision function | Required contributors | Blocks | Evidence required to close |
+|---|---|---|---|---|---|
+| GOV-01 | Canonical tenant, principal, membership and platform-operator authorization model | Founder / platform governance | Security, backend architecture | All tenant billing APIs, support access, workers | Approved identity map, object-level permission matrix, cross-tenant threat review |
+| FIN-01 | Subscription cardinality and billing-account ownership | Founder / product | Finance, backend architecture | Subscription creation, renewal identity, invoice ownership | Approved cardinality rule and uniqueness semantics |
+| COM-01 | Plan catalogue, price versions, currency and publication/effective dates | Founder / commercial | Finance, legal, product | Quotes, invoices, plan changes, renewal | Versioned commercial policy and approved price publication process |
+| ENT-01 | Entitlement definitions, quota values, usage windows and over-limit behavior | Founder / product | Engineering, support, security | Runtime access enforcement and packaging | Approved plan matrix, limit semantics, over-limit capability matrix |
+| INV-01 | Invoice numbering, periods, due dates, tax and legal document requirements | Finance / legal, approved by Founder | Product, backend architecture | Invoice issuance and accounts receivable | Jurisdiction-reviewed invoice specification and period policy |
+| ACC-01 | Subscription chart of accounts, journal batches, currency balancing and posting map | Finance, approved by Founder | Accounting/legal, backend architecture | Payment allocation, refund, credit, chargeback, closure | Approved account map, debit/credit rules, reconciliation invariants |
+| PAY-01 | Provider selection, merchant account model and provider contract | Founder / finance | Security, legal, engineering | Payment collection, refunds, webhook trust, settlement | Provider capability assessment, sandbox contract, idempotency and query guarantees |
+| PAY-02 | Payment authorization/capture/allocation and partial-payment policy | Finance, approved by Founder | Provider, product, backend architecture | Invoice paid state and entitlement gate | Explicit payment lifecycle and allocation policy |
+| REN-01 | Renewal anchor, retry classes/count/backoff and dunning policy | Founder / finance | Provider, support, legal | Automatic renewal and collection worker | Versioned retry/grace policy and customer notice schedule |
+| GRACE-01 | Grace duration and allowed capabilities during grace | Founder / product | Finance, support, legal, security | Subscription restriction and entitlement behavior | Capability-level access matrix and bounded grace definition |
+| CAN-01 | Cancellation timing, reversal window and paid-through behavior | Founder / product | Finance, legal, support | Cancellation execution and renewal race handling | Approved cancellation state/transition policy |
+| REF-01 | Refund, partial refund, credit, void, fee and tax policy | Finance / legal, approved by Founder | Provider, support, backend architecture | Refund operations and financial closure | Eligibility/formula/limits, provider refund behavior, journal posting map |
+| DSP-01 | Chargeback, reversal, dispute and write-off authority | Finance / legal, approved by Founder | Provider, security, support | Exception resolution and closure | Dispute state machine, evidence standard, approval matrix |
+| IDEM-01 | Canonical command/event identity and retention rules | Backend architecture | Security, provider, finance | Safe retry, duplicate prevention and recovery | Per-command contract, fingerprint spec, retention and conflict behavior |
+| TX-01 | Transaction-owner COMMIT ambiguity remediation | Backend engineering | Security, database operations | Safe persistence and financial commands | Caller inventory, source fix authorization, real PostgreSQL fault-injection tests |
+| WRK-01 | Worker identities, database privileges, lease model and kill switch | Security / platform operations | Database operations, backend engineering | Outbox, renewal, dunning, reconciliation automation | Least-privilege role model, grant review, runbook and recovery tests |
+| REC-01 | Reconciliation sources, precedence, match rules and exception SLAs | Finance / reconciliation | Provider, support, engineering | Financial closure and exception operations | Source completeness contract, deterministic matching, owner/SLA matrix |
+| PRIV-01 | Data retention, deletion, export and legal hold | Legal / privacy, approved by Founder | Security, support, finance | Tenant closure and records lifecycle | Jurisdictional retention schedule and deletion exception policy |
+| SEC-01 | Step-up authentication, rate limits, secrets and incident response | Security | Founder, engineering, provider | Sensitive billing commands and production readiness | Threat model, secret lifecycle, incident playbooks and tests |
+| OPS-01 | Support ownership, alerting, service objectives and manual approvals | Founder / operations | Finance, support, security, engineering | Any automated financial operations | Named owners, escalation paths, service targets and runbooks |
+| REL-01 | Exact implementation, sandbox, production and release authorization | Founder | Engineering, security, finance, legal | Each high-impact execution boundary | Scoped written authorization naming branch/commit/scope/environment/exclusions |
+
+### 44.3 Dependency order
+
+The safe dependency sequence is:
+
+1. GOV-01 identity and tenant authorization baseline.
+2. FIN-01 subscription/billing-account cardinality.
+3. COM-01 and ENT-01 commercial catalog and entitlement semantics.
+4. INV-01 and ACC-01 invoice/accounting model.
+5. PAY-01 and PAY-02 provider and payment lifecycle contract.
+6. IDEM-01 and TX-01 command identity and transaction recovery contracts.
+7. REN-01, GRACE-01, CAN-01, REF-01 and DSP-01 lifecycle/financial policies.
+8. WRK-01 and REC-01 worker and reconciliation operational model.
+9. PRIV-01, SEC-01 and OPS-01 privacy/security/operations readiness.
+10. REL-01 scoped implementation authorization, followed by separate verification and release approvals.
+
+This is a dependency proposal. Parallel design/review is possible, but a downstream implementation must not assume an unresolved upstream decision.
+
+### 44.4 Decision record requirements
+
+Each closed decision must have a stable decision ID, version, status, decision owner, approver, date, rationale, alternatives considered, affected sections/contracts, effective date and supersession link. A decision marked "approved" must include the exact Founder approval evidence and scope. Verbal assumptions, draft notes and implementation convenience do not close a decision.
+
+Where finance, legal, security or provider input is required, record that review separately from Founder approval. Founder approval does not replace jurisdiction-specific legal/accounting review or technical verification.
+
+### 44.5 Current blockers and approval packet
+
+The material implementation blockers are GOV-01, FIN-01, COM-01, ENT-01, INV-01, ACC-01, PAY-01, PAY-02, IDEM-01, TX-01, WRK-01 and the lifecycle policy group REN-01/GRACE-01/CAN-01/REF-01/DSP-01. Operational readiness additionally requires REC-01, PRIV-01, SEC-01 and OPS-01.
+
+No decision is marked approved in this matrix. It is a preparation artifact to make the eventual Founder review finite and traceable. The next Founder-facing request should present only decisions that are genuinely required to unblock the next authorized stage, not ask for blanket approval of the entire architecture.
+
+### 44.6 Status and authorization boundary
+
+This matrix is DRAFT — NOT APPROVED — DESIGN ONLY. It does not assign organizational roles, authorize financial policy, create access privileges, approve schema/migrations, connect providers, initiate payments/refunds, activate workers, communicate with customers, enforce production behavior, merge, release or deploy.
