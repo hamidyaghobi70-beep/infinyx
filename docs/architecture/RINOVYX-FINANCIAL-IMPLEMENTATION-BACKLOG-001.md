@@ -23,8 +23,8 @@ These decisions block final implementation contracts. Record each decision and i
 
 | Decision ID | Required Founder/business decision | Current evidence / constraint | Blocks |
 |---|---|---|---|
-| DEC-FIN-01 | Commission applies to campaign-attributed orders only, or all qualifying store sales? | Current assessment accepts campaign-attributed orders only | Commission eligibility and merchant promise |
-| DEC-FIN-02 | Commission base: gross paid amount or normalized net amount? Define tax, shipping, discounts and partial fulfillment | Current basis uses total order minor units; separate components not established | Assessment calculation and statements |
+| DEC-FIN-01 | **FOUNDER APPROVED (2026-12-10):** V0.1 commission applies only to fulfilled orders with auditable INFINYX/RINOVYX campaign attribution; unattributed/organic sales excluded. | Approved policy/design; implementation still blocked by separate authorization | Commission eligibility and merchant promise |
+| DEC-FIN-02 | **FOUNDER APPROVED (2026-12-10):** net merchandise amount actually collected; exclude separately identified tax/shipping, subtract discounts, and handle refunds/chargebacks through linked adjustments. | Current total_minor_units basis is insufficient; order components must be modeled before implementation | Assessment calculation and statements |
 | DEC-FIN-03 | Refund, cancellation, chargeback and partial-refund treatment | Must preserve posted history through linked adjustments/reversals | Ledger and dispute workflows |
 | DEC-FIN-04 | Effective commission rates, who may propose/approve them, and version/effective-date rules | No Founder-approved rate; assessment fails closed without effective rule | Rate provisioning and assessment |
 | DEC-FIN-05 | Subscription policy: trial eligibility, one-trial rule, grace, retry/dunning, cancellation, renewal, proration and refund | Trial concept discussed; several policy details unresolved | Billing lifecycle and customer terms |
@@ -35,6 +35,10 @@ These decisions block final implementation contracts. Record each decision and i
 | DEC-FIN-10 | Legal entity, tax/invoice requirements, currency presentation and merchant agreement language | Requires jurisdiction-specific legal/accounting review | Customer billing and publication |
 
 **Decision rule:** No engineering default may silently resolve a commercial decision. Where no decision exists, fail closed or keep the feature unavailable.
+
+## 2.1 Founder decision record — 2026-12-10
+
+DEC-FIN-01 and DEC-FIN-02 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03/04 remain pending and must be settled before final commission refund/rate contracts.
 
 ## 3. Work packages and dependency order
 
