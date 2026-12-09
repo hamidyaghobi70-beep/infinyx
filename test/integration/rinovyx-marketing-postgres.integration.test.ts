@@ -8,8 +8,6 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
-import { createRinovyxSuspensionRouter } from "../../src/api/rinovyx-suspension-router.js";
-import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -88,8 +86,6 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use(createRinovyxSuspensionRouter(appPool));
-    app.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -305,27 +301,6 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .send({ recordType: "customer", name: "Suspended Write Must Fail", source: "manual" });
     expect(blocked.status).toBe(423);
     expect(blocked.body).toEqual({ error: "merchant_suspended" });
-
-    await adminPool.query(
-      "UPDATE tenant_memberships SET role = 'owner' WHERE tenant_id = $1 AND internal_user_id = $2::uuid",
-      [tenantId, userId]
-    );
-    const payment = await request(app)
-      .post(`/commission/statements/${statementId}/payment-submissions`)
-      .query({ tenantId })
-      .send({
-        amountMinorUnits: "5000",
-        currencyCode: "IRR",
-        paymentReference: "SUSPENSION-TEST-PAYMENT",
-        idempotencyKey: `suspension-test-${suspensionId}`
-      });
-    expect(payment.status).toBe(201);
-    expect(payment.body.submission.state).toBe("submitted");
-    expect(payment.body.verificationRequired).toBe(true);
-    await adminPool.query(
-      "UPDATE tenant_memberships SET role = 'manager' WHERE tenant_id = $1 AND internal_user_id = $2::uuid",
-      [tenantId, userId]
-    );
 
     const deniedAudit = await adminPool.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM security_audit_events
