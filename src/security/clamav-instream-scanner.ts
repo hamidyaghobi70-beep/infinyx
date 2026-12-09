@@ -74,10 +74,8 @@ function parseResponse(raw: Buffer): MalwareScanResult {
 
 /**
  * ClamAV clamd INSTREAM adapter.
- *
  * The source is streamed in bounded chunks; the entire upload is never
- * buffered by this adapter. A clean verdict is returned only for an explicit
- * clamd "stream: OK" response. Every error and timeout fails closed.
+ * buffered by this adapter. Only an explicit "stream: OK" is clean.
  */
 export class ClamAvInstreamScanner implements MalwareScanner {
   private readonly connectTimeoutMs: number;
@@ -101,6 +99,8 @@ export class ClamAvInstreamScanner implements MalwareScanner {
     let responseResolve: ((result: MalwareScanResult) => void) | undefined;
     let responseReject: ((error: Error) => void) | undefined;
     let settled = false;
+    let scanTimer: ReturnType<typeof setTimeout> | undefined;
+    const iterator = source[Symbol.asyncIterator]();
     const responsePromise = new Promise<MalwareScanResult>((resolve, reject) => {
       responseResolve = resolve;
       responseReject = reject;
@@ -115,7 +115,6 @@ export class ClamAvInstreamScanner implements MalwareScanner {
       settled = true;
       responseReject?.(error);
     };
-
     const abort = (): void => {
       socket?.destroy();
       fail(new Error("aborted"));
@@ -129,20 +128,29 @@ export class ClamAvInstreamScanner implements MalwareScanner {
           socket?.destroy();
           reject(new Error("connect_timeout"));
         }, this.connectTimeoutMs);
-        socket!.once("connect", () => { clearTimeout(timer); resolve(); });
-        socket!.once("error", error => { clearTimeout(timer); reject(error); });
+        const onConnect = (): void => { clearTimeout(timer); cleanup(); resolve(); };
+        const onError = (error: Error): void => { clearTimeout(timer); cleanup(); reject(error); };
+        const onAbort = (): void => { clearTimeout(timer); cleanup(); socket?.destroy(); reject(new Error("aborted")); };
+        const cleanup = (): void => {
+          socket?.off("connect", onConnect);
+          socket?.off("error", onError);
+          signal?.removeEventListener("abort", onAbort);
+        };
+        socket!.once("connect", onConnect);
+        socket!.once("error", onError);
+        signal?.addEventListener("abort", onAbort, { once: true });
       });
       await connected;
-      if (signal?.aborted) return { status: "unavailable", engine: "clamav", reason: "aborted" };
+      if (signal?.aborted) throw new Error("aborted");
 
-      const scanTimer = setTimeout(() => {
+      const cleanup = (): void => {
+        if (scanTimer) clearTimeout(scanTimer);
+        signal?.removeEventListener("abort", abort);
+      };
+      scanTimer = setTimeout(() => {
         socket?.destroy();
         fail(new Error("scan_timeout"));
       }, this.scanTimeoutMs);
-      const cleanup = (): void => {
-        clearTimeout(scanTimer);
-        signal?.removeEventListener("abort", abort);
-      };
       socket.on("data", data => {
         responseBytes = Buffer.concat([responseBytes, Buffer.from(data)]);
         if (responseBytes.byteLength > MAX_RESPONSE_BYTES) {
@@ -164,20 +172,37 @@ export class ClamAvInstreamScanner implements MalwareScanner {
       });
       signal?.addEventListener("abort", abort, { once: true });
 
-      socket.write(Buffer.from("zINSTREAM\0", "ascii"));
+      socket.write(Buffer.from("zINSTREAM\\0", "ascii"));
       let totalBytes = 0;
-      for await (const input of source) {
+      while (true) {
         if (signal?.aborted) throw new Error("aborted");
+        // Race every source read against the scan result so a timeout, abort,
+        // or early daemon failure cannot leave the upload loop blocked forever.
+        const next = await Promise.race([
+          iterator.next(),
+          responsePromise.then(
+            () => { throw new Error("scan_finished_early"); },
+            error => { throw error; }
+          )
+        ]);
+        if (next.done) break;
+        const input = next.value;
         if (!(input instanceof Uint8Array)) throw new Error("invalid_chunk");
         totalBytes += input.byteLength;
         if (totalBytes > this.maxBytes) {
-          socket.destroy();
           cleanup();
+          socket.destroy();
           return { status: "too_large", engine: "clamav", maxBytes: this.maxBytes };
         }
         for (let offset = 0; offset < input.byteLength; offset += this.maxChunkBytes) {
           const chunk = input.subarray(offset, Math.min(offset + this.maxChunkBytes, input.byteLength));
-          if (!socket.write(frame(chunk))) await waitForDrain(socket);
+          if (!socket.write(frame(chunk))) await Promise.race([
+            waitForDrain(socket),
+            responsePromise.then(
+              () => { throw new Error("scan_finished_early"); },
+              error => { throw error; }
+            )
+          ]);
         }
       }
       const terminator = Buffer.alloc(4);
@@ -195,7 +220,11 @@ export class ClamAvInstreamScanner implements MalwareScanner {
             : "connect_failed";
       return { status: "unavailable", engine: "clamav", reason };
     } finally {
+      if (scanTimer) clearTimeout(scanTimer);
       signal?.removeEventListener("abort", abort);
+      // Best-effort cancellation for request/file streams when the daemon
+      // fails before consuming the complete source.
+      if (iterator.return) void Promise.resolve(iterator.return()).catch(() => undefined);
     }
   }
 }
