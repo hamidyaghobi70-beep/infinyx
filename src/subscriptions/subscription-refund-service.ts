@@ -100,6 +100,8 @@ export async function createSubscriptionRefundRequest(
         payment.currencyCode !== input.currencyCode) {
       return { status: "original_payment_mismatch" } as const;
     }
+    requireText(payment.providerNamespace, "provider namespace");
+    requireText(payment.providerAccountRef, "provider account");
     const originalAmount = amount(payment.amountMinorUnits);
     if (originalAmount === null || originalAmount === 0n) {
       throw new SubscriptionRefundRepositoryBoundaryError("Invalid original payment amount");
