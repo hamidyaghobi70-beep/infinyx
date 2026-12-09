@@ -107,6 +107,9 @@ function renderBuyerReceiptDetail(id){
 async function loadBuyerReceiptQueue(){
   status("buyer-queue-status","در حال دریافت صف رسیدها…");
   try{
+    const capabilities=await api("/capabilities");
+    canVerifyBuyerPayments=capabilities.canVerifyBuyerPayments===true;
+    canRejectBuyerPayments=capabilities.canRejectBuyerPayments===true;
     const result=await api("/buyer-payment-receipts");
     buyerQueue=Array.isArray(result.receipts)?result.receipts:[];
     renderBuyerReceiptQueue();
