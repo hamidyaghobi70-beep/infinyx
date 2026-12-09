@@ -719,3 +719,52 @@ No test was executed during this review. The source/test findings above are stat
 
 No source code, tests, schema, migrations, runtime wiring, or storage behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
 
+## 27. Transaction-owner closure matrix and remediation order
+
+This matrix consolidates the source-level transaction-owner inventory recorded in sections 15–26. It is a bounded review of the identified TypeScript transaction owners and selected tests, not a proof that no indirect, dynamically constructed, native, or non-TypeScript transaction owner exists.
+
+| Transaction owner | Current COMMIT/connection finding | Operation identity / reconciliation | Evidence status |
+|---|---|---|---|
+| src/persistence/tenant-transaction.ts — tenant and invitation helpers | Failed COMMIT may be followed by successful-looking ROLLBACK and normal pool release; failed BEGIN disposal behavior differs from the required conservative boundary. | Arbitrary callback; no transparent retry. Callback may not be replay-safe. Invitation token consumption needs separate semantic review. | Source reviewed; helper tests lack failed-COMMIT cases. |
+| src/security/postgres-security-audit-sink.ts — global audit append | COMMIT ambiguity may leave an uncertain pooled client reusable. | Global event ID is generated inside the append path; caller-level stable reconciliation identity is not exposed by the reviewed interface. | Source and unit tests reviewed; COMMIT failure case absent. |
+| src/persistence/workspace-directory.ts — workspace listing | COMMIT failure followed by successful-looking ROLLBACK can return an uncertain client. | Read-only operation; no mutation replay, but connection disposal still required. | Source and tests reviewed; COMMIT failure case absent. |
+| src/web/session-store.ts — web session create | BEGIN failure and ambiguous COMMIT paths may release the acquired client without destruction. | Same random session ID exists within one callback attempt; read-back reconciliation by session hash is not implemented. OIDC callback does not issue cookie before create resolves and attempts best-effort revoke on failure. | Source and test reviewed; rollback-failure disposal exists; BEGIN/COMMIT/read-back tests absent. |
+| src/api/tenant-router.ts — tenant onboarding | Ambiguous COMMIT can be followed by successful-looking ROLLBACK and normal release. | New tenant and correlation IDs generated per request; no client-stable onboarding idempotency key. | Source and happy-path test reviewed; idempotency and COMMIT fault tests absent. |
+| src/api/platform-finance-router.ts — platform finance transaction wrapper | BEGIN failure and ambiguous COMMIT can release uncertain client. | Verify/reject SQL functions use stable payment-submission identity and row/advisory locks; deterministic ledger key protects verification effects. This does not repair pool lifecycle. | Route, SQL definitions, constraints and unit tests reviewed; PostgreSQL lost-ack integration evidence absent. |
+| src/core/sqlite-audit-persistence.ts — local audit append | Synchronous SQLite; no PostgreSQL pool. COMMIT-stage errors trigger same-connection read-back. | Stable event ID, content comparison and the already_committed result provide a useful operation-aware pattern. | Source and injected post-COMMIT-throw test reviewed; test is SQLite simulation, not PostgreSQL evidence. |
+| src/core/sqlite-memory-store.ts — local versioned memory | COMMIT exceptions reject despite possible durable write; ROLLBACK errors are swallowed; no poisoned-instance state. | CAS version is not an operation ID; legacy write can increment twice after blind replay. | Source and unit tests reviewed; no COMMIT fault test. |
+| Subscription UoW and refund persistence | Delegate transaction ownership to the tenant transaction helper / persistence abstractions in the inspected paths. | Callback replay safety and external side effects must be assessed at each caller; no global retry is approved. | Selected sources reviewed; not every caller in the repository has been formally closed. |
+
+### 27.1 Cross-cutting acceptance criteria
+
+No PostgreSQL transaction owner is considered closed until:
+- every acquired-client failure path classifies BEGIN, statement, COMMIT, and ROLLBACK outcomes separately;
+- any ambiguous COMMIT destroys the original client irrespective of a later ROLLBACK response;
+- only authoritative server evidence may classify a COMMIT as definitively aborted;
+- no generic transaction wrapper automatically replays arbitrary callbacks;
+- mutation callers use a stable business-operation identity and have a documented reconciliation query/result;
+- PostgreSQL fault injection proves both commit-applied/ack-dropped and commit-not-applied outcomes using an independent connection;
+- audit and ledger effects are proven atomic and deduplicated under replay.
+
+No SQLite transaction owner is considered closed until:
+- COMMIT and ROLLBACK error behavior is fault-injected against the supported Node/SQLite runtime;
+- the connection is made unusable after an unresolvable transaction state;
+- operation-aware APIs reconcile by stable operation ID where exactly-once result semantics are required;
+- local SQLite tests are not presented as proof of PostgreSQL pool disposal or distributed durability.
+
+### 27.2 Remediation order
+
+Recommended order for a separately authorized implementation program:
+1. Correct and test shared PostgreSQL connection lifecycle primitives, including tenant and invitation helpers.
+2. Correct global audit, workspace directory, web session, tenant onboarding, and platform finance transaction owners so uncertain connections are always discarded.
+3. Add onboarding idempotency and session read-back reconciliation contracts before exposing retries to callers.
+4. Add PostgreSQL fault-injection coverage for the shared helper and every independent transaction owner.
+5. Add SQLite Memory poisoned-connection handling and operation-aware mutation support only after confirming actual runtime consumers and compatibility needs.
+6. Perform a second independent source/test audit, then a final integrated audit before any release approval.
+
+### 27.3 Closure status
+
+The transaction-owner inventory is substantially consolidated but is not implementation-ready as a single patch and is not release-cleared. Remaining evidence gaps include PostgreSQL fault-injection execution, SQLite Memory COMMIT/ROLLBACK fault tests, caller-level callback side-effect review, and the bounded-scan limitation described above.
+
+No code, tests, migrations, schema, roles, grants, RLS, provider, financial operation, runtime behavior, merge, release, or deployment was changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY. Founder approval and separate implementation authorization are still required.
+
