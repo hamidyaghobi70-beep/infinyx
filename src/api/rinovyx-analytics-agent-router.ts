@@ -9,7 +9,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
-interface StoreCurrencyRow { readonly currency_code: string | null; }
+interface StoreCurrencyRow { readonly currency_code: string | null; readonly currency_minor_unit_exponent: number | null; }
 interface CustomerMetricsRow { readonly leads: string; readonly customers: string; }
 interface OrderMetricsRow { readonly orders: string; readonly revenue_minor_units: string; }
 
@@ -55,7 +55,7 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const stores = await tx.query<StoreCurrencyRow>(
-          "SELECT currency_code FROM tenants WHERE id = $1",
+          "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
           [tenantId]
         );
         const store = stores[0];
@@ -109,13 +109,13 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
           tenantId,
           resourceType: "rinovyx.analytics_agent_summary"
         }, tx);
-        return { summary, currencyConfigured: Boolean(store.currency_code) };
+        return {\n          summary,\n          currencyConfigured: Boolean(store.currency_code),\n          currencyMinorUnitExponent: store.currency_minor_unit_exponent\n        };
       }
     }).then(result => {
       if (!result) { response.status(404).json({ error: "store_not_found" }); return; }
       response.status(200).json({
         windowDays: 30,
-        summary: result.summary,
+        summary: result.summary,\n        currencyMinorUnitExponent: result.currencyMinorUnitExponent,
         limitations: [
           "گزارش فقط داده‌های ثبت‌شده ۳۰ روز اخیر را بررسی می‌کند.",
           "مبلغ سفارش‌ها مبلغ ثبت‌شده سفارش‌های تأیید یا تکمیل‌شده است؛ اثبات پرداخت، درآمد شناسایی‌شده یا سود نیست.",
