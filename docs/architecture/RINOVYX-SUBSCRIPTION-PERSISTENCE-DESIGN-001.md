@@ -270,3 +270,16 @@ or production billing operation was changed or enabled.
 **Implementation state:** application orchestration and repository contract
 implemented; database adapter and PostgreSQL integration tests remain
 unimplemented. Release remains HOLD.
+
+
+### Identity boundary clarification
+
+The application service carries two distinct authenticated identifiers:
+`authenticatedTenantId` selects the tenant-scoped transaction and audit
+partition; `authenticatedStoreId` is resolved from the verified membership
+context and is compared with the subscription aggregate's `storeId`.
+They must not be assumed interchangeable. The repository adapter must still
+enforce the tenant predicate and RLS; the application-level store comparison
+is an additional fail-closed ownership check, not a replacement for database
+isolation. A regression test covers distinct tenant/store identifiers and a
+mismatched store identity.
