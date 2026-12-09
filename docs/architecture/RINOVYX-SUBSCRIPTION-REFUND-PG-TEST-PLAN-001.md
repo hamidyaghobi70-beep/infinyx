@@ -104,3 +104,7 @@ This plan does not approve or authorize:
 - Worker/scheduler activation, production exposure, deployment, release, or customer onboarding.
 
 All such work remains HOLD pending explicit Founder approval.
+
+### PG-RF-13 — Same tenant idempotency key across different original payments
+
+Concurrently submit two requests for the same tenant and idempotency key, but reference different verified original payments (and therefore do not contend on the same payment-row lock). Use independent PostgreSQL connections. Exactly one immutable payload may be committed. The losing request must resolve to the documented idempotent replay when its canonical payload fingerprint matches, or idempotency conflict when it differs. Assert one request row and one initial audit row for the key, and verify that a uniqueness race is handled without leaking another tenant's record or returning an unclassified database error. This case specifically proves that the idempotency uniqueness boundary is independent of the per-payment reservation lock.
