@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.2
+- Revision: 0.1.3
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
@@ -180,4 +180,6 @@ Until all gates pass, the system remains manual-suspension only. No background w
 
 **DRAFT — NOT APPROVED.**
 
-The durable outbox/worker design is defined at architecture level. Implementation is held at the payment-receipt timestamp boundary because the current order schema does not record the actual receipt event. The existing manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline.
+The payment-receipt event boundary (migration 041), its owner-authorized API, and the durable dormant outbox (migration 042) are implemented on the RINOVYX product branch. The outbox deadline is derived directly in PostgreSQL from the persisted receipt timestamp, preserving database timestamp precision. The ordinary application role has INSERT-only access to the outbox; no worker role, claim operation, scheduler, processor, or automatic suspension is enabled.
+
+The remaining implementation work is the separately reviewed worker/service boundary, including safe claim/lease recovery, retry policy, eligibility re-evaluation, audit atomicity, and PostgreSQL concurrency tests. The current manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline. All activation gates in Section 10 remain pending, and this revision grants no runtime activation permission.
