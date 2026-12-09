@@ -9,7 +9,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
-interface StoreCurrencyRow { readonly currency_code: string; }
+interface StoreCurrencyRow { readonly currency_code: string | null; }
 interface CustomerMetricsRow { readonly leads: string; readonly customers: string; }
 interface OrderMetricsRow { readonly orders: string; readonly revenue_minor_units: string; }
 
@@ -93,7 +93,7 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
             customers: customerMetrics.customers,
             orders: orderMetrics.orders,
             revenueMinorUnits: orderMetrics.revenue_minor_units,
-            currencyCode: store.currency_code
+            currencyCode: store.currency_code ?? "XXX"
           }
         });
         await recordSecurityAuditEvent(auditSink, {
@@ -115,7 +115,8 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
           "گزارش فقط داده‌های ثبت‌شده ۳۰ روز اخیر را بررسی می‌کند.",
           "مبلغ سفارش‌ها مبلغ ثبت‌شده سفارش‌های تأیید یا تکمیل‌شده است؛ اثبات پرداخت، درآمد شناسایی‌شده یا سود نیست.",
           "مبالغ فقط در ارز پایه فروشگاه محاسبه می‌شوند؛ سفارش‌های سایر ارزها در این جمع لحاظ نشده‌اند.",
-          "نسبت سفارش به مشتری از تعداد سفارش‌ها تقسیم بر مشتریان تبدیل‌شده به دست می‌آید؛ سفارش تکراری می‌تواند نسبت را از ۱۰۰ درصد بالاتر ببرد و این شاخص تعداد خریداران یکتا نیست."
+          "نسبت سفارش به مشتری از تعداد سفارش‌ها تقسیم بر مشتریان تبدیل‌شده به دست می‌آید؛ سفارش تکراری می‌تواند نسبت را از ۱۰۰ درصد بالاتر ببرد و این شاخص تعداد خریداران یکتا نیست.",
+          ...(store.currency_code ? [] : ["ارز پایه برای فروشگاه ثبت نشده است؛ مبلغ سفارش در این گزارش صفر/نامشخص باقی می‌ماند."])
         ]
       });
     }).catch(error => fail(response, error));
