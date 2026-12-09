@@ -134,3 +134,12 @@ This closes the pending-CI verification note for the migrations and test asserti
 
 F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. No worker role or grants, scheduler, processor, provider, or runtime activation exists. Release remains HOLD. PR #163 remains OPEN / DRAFT / NOT MERGED. Founder approval remains PENDING.
 
+## Verification scope correction — positive due-job claim and privilege boundary added (2026-12-09)
+
+A subsequent test change after the `24a52a55` CI run expands the verification scope and supersedes the earlier statement that no real due-job claim fixture existed:
+
+1. The PostgreSQL integration test now creates a disposable confirmed order and inserts a receipt with database time 25 hours in the past. The outbox due timestamp is derived from the persisted receipt. Two independent database connections concurrently invoke the actual claim function; the assertion requires exactly one total claimed row, with one attempt consumed and a lease token persisted.
+2. The same test asserts `infinyx_app` has INSERT but no SELECT/UPDATE/DELETE privilege on the outbox, and no EXECUTE privilege on the claim, recovery, or lease-transition functions.
+3. These additions are committed after the successful `24a52a55` CI snapshot. They are not covered by that success result. CI must pass for the current HEAD before these new assertions can be treated as verified.
+
+F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. Database claim/recovery primitives remain dormant; no worker role/grants, scheduler, processor, provider, or runtime activation exists. Release remains HOLD. PR #163 remains OPEN / DRAFT / NOT MERGED; Founder approval remains PENDING.
