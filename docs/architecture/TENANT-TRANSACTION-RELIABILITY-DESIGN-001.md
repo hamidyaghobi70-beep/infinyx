@@ -372,3 +372,29 @@ The current `test/security/postgres-security-audit-sink.test.ts` covers tenant-s
 It does **not** cover a global audit `COMMIT` failure. In particular, there is no assertion that the client is discarded when COMMIT throws but a subsequent ROLLBACK succeeds. The existing fake pool also does not model “server committed, acknowledgement lost”; that remains a separate proxy-backed PostgreSQL integration scenario described in section 17.3.
 
 This confirms the section 18 finding as a test gap, not merely a theoretical recommendation. No test was executed or modified during this review.
+
+## 20. Expanded raw transaction-owner inventory
+
+A source-tree scan at the reviewed PR head found three additional direct transaction owners beyond the tenant helper and global PostgreSQL security audit sink:
+
+| Component | Backend / scope | Source-level behavior | Review disposition |
+|---|---|---|---|
+| `listActiveUserWorkspaces` in `src/persistence/workspace-directory.ts` | PostgreSQL, read-only workspace directory | Owns `BEGIN READ ONLY`, sets user context, queries active memberships, then COMMIT; catch attempts ROLLBACK. A failed COMMIT is not separately classified and a successful best-effort rollback leaves `destroyClient` false. | Confirmed additional ambiguous-COMMIT client-reuse gap. |
+| `PostgresSecurityAuditSink.append` global-event path | PostgreSQL, global security audit | Owns BEGIN / empty tenant context / INSERT / COMMIT; catch attempts ROLLBACK and destroys only if rollback fails. | Confirmed gap already documented in sections 18–19. |
+| `SQLiteAuditPersistence.append` | Local SQLite audit store | Uses stable event ID, marks commit start, attempts read-back reconciliation after a COMMIT-stage exception, returns already-committed for matching durable event, and returns AUDIT_COMMIT_UNKNOWN when reconciliation cannot establish the outcome. | Positive design example; not a PostgreSQL Pool client-disposal issue. |
+
+The subscription PostgreSQL unit-of-work adapters and refund repositories inspected in this pass delegate transaction ownership to `withTenantTransaction` or perform queries through an injected transaction/repository abstraction; no additional direct BEGIN/COMMIT owner was found in those inspected files. This is a bounded source scan, not a proof that no other transaction owner exists anywhere in the repository. Future scans must include all source and test directories and raw SQL assembled indirectly.
+
+### 20.1 Workspace directory test gap
+
+`test/persistence/workspace-directory.test.ts` covers the successful read-only transaction, invalid principal rejection, query failure rollback, and rollback-failure client destruction. It does not cover COMMIT failure. Its fake client should eventually assert that a COMMIT error causes client destruction even if a follow-up ROLLBACK reports success, and that the operation is not replayed. This is a unit-test requirement only; no test was changed or executed.
+
+### 20.2 SQLite audit reconciliation — existing positive evidence
+
+Unlike the PostgreSQL sink, SQLite audit persistence already has a dedicated `test/core/sqlite-audit-commit-reconciliation.test.ts`. Its injected fault runs after SQLite has executed COMMIT and then throws to simulate a lost acknowledgement; the test asserts the same stable event ID is read back and returned as `already_committed`. The implementation also reports `AUDIT_COMMIT_UNKNOWN` if reconciliation cannot establish a matching row. This is useful evidence for stable-identity reconciliation design, but it is a deterministic SQLite adapter test, not proof of PostgreSQL network-failure behavior or process/power-loss durability.
+
+### 20.3 Revised transaction-owner closure criteria
+
+Before this workstream can be considered source-audit complete, inspect every direct transaction owner, including read-only transactions, for all of: COMMIT failure classification; unconditional disposal where connection protocol state is uncertain; stable idempotency identity and reconciliation where the operation can be retried; no automatic callback replay; and tests for COMMIT failure followed by apparently successful ROLLBACK. At minimum, current known PostgreSQL gaps include the tenant and invitation helpers, the global security audit sink, and workspace directory listing.
+
+This section is source-review evidence only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed.
