@@ -46,6 +46,11 @@ function fakeUnit(options: {
   } as const;
 
   const tx: SubscriptionRefundTransaction = {
+    async getById(input) {
+      return [...requests.values()].find(r =>
+        r.tenantId === input.tenantId && r.refundRequestId === input.refundRequestId
+      ) ?? null;
+    },
     async lockOriginalPayment(input) {
       lockCount++;
       return input.tenantId === payment.tenantId &&
@@ -78,7 +83,11 @@ function fakeUnit(options: {
     async compareAndSwapWithAudit(input) {
       const current = [...requests.values()].find(r => r.refundRequestId === input.refundRequestId);
       if (!current || current.tenantId !== input.tenantId || current.version !== input.expectedVersion) return false;
-      requests.set(input.auditEvent.correlationId, input.nextRequest);
+      const idempotencyEntry = [...requests.entries()].find(([, request]) =>
+        request.refundRequestId === input.refundRequestId
+      );
+      if (!idempotencyEntry) return false;
+      requests.set(idempotencyEntry[0], input.nextRequest);
       audit.push(input.auditEvent);
       return true;
     }
