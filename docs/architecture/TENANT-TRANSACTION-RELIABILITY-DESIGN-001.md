@@ -2885,3 +2885,109 @@ If a source-level gap is found, record the exact file and proposed correction fi
 Tenant isolation is not accepted for release until all P0 work packages have E3/E4 evidence and all P1 work packages have either E4 evidence or a Founder-approved, time-bounded residual-risk record. E5 independent review is required before final integrated security acceptance.
 
 **Section 51 disposition: PLAN DEFINED — EXECUTION NOT AUTHORIZED.** Section 50 remains REVISE REQUIRED / NOT RELEASE-READY. The subscription and commission ledgers remain separate. No migration, code, role, grant, database, provider, financial operation, worker, release or deployment action is authorized by this plan.
+
+
+---
+
+## 52. Authenticated API route-to-authorization coverage map
+
+**Revision:** R1.0.0  
+**Review basis:** static inspection of the authenticated API router modules at commit `b500bacb52cbc8f1bc76c8cf84093220c7d73d49`.  
+**Status:** DRAFT — NOT APPROVED — DESIGN ONLY.  
+**Scope limitation:** route declarations and shared authorization entry points were inspected. This is not a complete SQL/data-flow audit of every handler, nor an executed authorization test report.
+
+### 52.1 Router composition
+
+The authenticated router composes the following tenant and platform modules behind the authenticated API application:
+
+| Module | Main route family | Observed enforcement entry | Static result |
+|---|---|---|---|
+| `platform-finance-router.ts` | `/finance/*` | Dedicated platform transaction + SECURITY DEFINER authorization functions | SPECIAL PRIVILEGED PATH |
+| `tenant-router.ts` | `/tenant/*` | Bootstrap-specific transaction for tenant creation; shared authorized operation for tenant profile/membership routes | MIXED PATH |
+| `rinovyx-workspace-router.ts` | `/workspaces` | Active-user directory service with a separate directory pool path | SPECIAL DIRECTORY PATH |
+| `rinovyx-dashboard-router.ts` | dashboard routes | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-store-router.ts` | store profile and products | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-customer-router.ts` | customers and lead conversion | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-follow-up-router.ts` | follow-up list/create/update and agent suggestion | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-order-router.ts` | order read/write, lifecycle, payment receipt | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-marketing-router.ts` | campaign CRUD and draft generation | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-marketing-agent-router.ts` | marketing plan and performance | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-analytics-agent-router.ts` | analytics summary | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-sales-assistant-router.ts` | sales reply suggestion | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-commission-router.ts` | commission assessment, statements and payment submissions | `runAuthorizedTenantOperation`; selected endpoints hard-disabled | SHARED TENANT GUARD |
+| `rinovyx-suspension-router.ts` | merchant suspension start/reactivation | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-dispute-router.ts` | dispute submit/review/read | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+| `rinovyx-adjustment-router.ts` | adjustment propose/approve/post/read | `runAuthorizedTenantOperation` | SHARED TENANT GUARD |
+
+The standard tenant operation path is consistent at the router boundary: authenticated principal, tenant selector, explicit permission key, audit context, transaction wrapper, and tenant-owned SQL callback. The three special paths—platform finance, tenant bootstrap and workspace directory—must remain explicit exceptions with their own security tests. They must not be treated as automatically covered by the shared wrapper.
+
+### 52.2 Permission mapping observed in route declarations
+
+| Domain operation | Permission key observed | Role-policy implication |
+|---|---|---|
+| Tenant/store read | `tenant.read` | Owner, admin, manager, editor and viewer |
+| Tenant settings update | `tenant.settings.manage` | Owner and admin |
+| Tenant member read | `tenant.members.read` | Owner, admin, manager, editor and viewer |
+| Tenant member lifecycle | `tenant.members.manage` | Owner and admin |
+| Customer read | `customer.read` | All tenant roles |
+| Customer create/update/archive/convert | `customer.create` / `customer.update` | Owner, admin, manager and editor, subject to exact route action |
+| Follow-up read / agent suggestion | `customer.read` | All tenant roles |
+| Follow-up create/update | `customer.followup.manage` | Owner, admin and editor; manager is not included by the current map |
+| Product read | `product.read` | All tenant roles |
+| Product create/update/archive | `product.create` / `product.update` | Owner, admin, manager and editor |
+| Order read | `order.read` | All tenant roles |
+| Order create/update/cancel | `order.create` / `order.update` / `order.cancel` | Owner, admin and manager; editor has create/update but not cancel |
+| Seller payment receipt record | `order.payment.receipt.record` | Owner only under the current ADMIN filter and other role allowlists |
+| Marketing read/manage | `marketing.read` / `marketing.manage` | Read is broad; manage is owner/admin/manager/editor |
+| Sales reply suggestion | `sales.reply.suggest` | Owner, admin and manager |
+| Analytics/dashboard | `report.read` | All tenant roles |
+| Commission read | `commission.read` | All tenant roles |
+| Commission assessment, suspension and reactivation | `commission.manage` | Owner only under the current role map |
+| Dispute submit/review | `commission.dispute.submit` / `commission.dispute.review` | Owner only under the current role map |
+| Adjustment proposal/approval/post | `commission.adjustment.propose` / `commission.manage` | Owner only under the current role map |
+
+The role implications above are derived from the source permission arrays, not a Founder-approved product access policy. The manager omission for follow-up management and the owner-only financial actions require explicit product/security acceptance before launch. The owner-only restriction for seller payment receipt recording is consistent with the current ADMIN exclusion but must be confirmed against the intended merchant operating model.
+
+### 52.3 Intentionally disabled tenant endpoints
+
+The commission router returns an unavailable response for merchant commission-rate mutation. The tenant-facing commission payment-submission verification/rejection routes are also hard-disabled; verification and rejection are provided through the separate platform-finance boundary. These are fail-closed source behaviors and must not be represented as operational payment processing availability.
+
+The platform finance routes include settlement listing, payment-submission listing/detail, verification and rejection. Their authorization is not derived from tenant role permissions; it is based on platform staff roles and the dedicated privileged function boundary described in Section 50.
+
+### 52.4 Special-path controls and open questions
+
+**API authentication:** `createAuthenticatedApiApp` composes the OIDC BFF, PostgreSQL session store and session-auth middleware before mounting the authenticated router. `server.ts` activates this composition only when the authenticated API configuration flag is enabled and performs schema readiness checks before server startup. Runtime flag state and deployed secrets were not inspected.
+
+**Tenant creation:** `tenant-router.ts` uses a bootstrap-specific transaction and sets transaction-local `app.user_id` and `app.tenant_id` before inserting the new tenant and owner membership. This path requires dedicated tests proving that the user context comes only from the verified principal, the tenant identifier is server-generated, the first owner membership is atomic, and a caller cannot create membership in an existing tenant through this bootstrap route.
+
+**Workspace directory:** `rinovyx-workspace-router.ts` delegates to an active-user workspace directory service rather than the ordinary tenant transaction wrapper. The directory path must prove that the verified internal user ID is the only directory selector and that the permissive SELECT policies introduced by migration 027 cannot be used for writes or cross-user discovery.
+
+**Platform finance:** `platform-finance-router.ts` sets an empty tenant context and a verified `app.user_id` inside a dedicated transaction, then calls named platform SECURITY DEFINER functions. It must be tested with an unprivileged tenant user, inactive staff, revoked staff assignment, missing permission, self-submitted payment and a valid independent verifier/reviewer.
+
+### 52.5 Route coverage findings
+
+| ID | Finding | Classification | Required next evidence |
+|---|---|---|---|
+| ROUTE-52-01 | The majority of tenant domain routers use the shared `runAuthorizedTenantOperation` path and declare explicit permission keys. | SOURCE IMPLEMENTED | Full handler-to-SQL trace and negative route tests |
+| ROUTE-52-02 | Platform finance, tenant bootstrap and workspace directory are special paths and are not covered by the standard wrapper. | SOURCE IMPLEMENTED | Dedicated threat tests for each path |
+| ROUTE-52-03 | Current role policy makes commission mutations and merchant suspension owner-only; receipt capture is owner-only; follow-up management excludes manager. | SOURCE IMPLEMENTED; PRODUCT POLICY NOT APPROVED | Founder approval of the merchant role/permission matrix |
+| ROUTE-52-04 | Some commission mutation/verification routes are deliberately unavailable in the tenant API and must not be exposed as working features. | SOURCE IMPLEMENTED | Route contract tests and API capability documentation |
+| ROUTE-52-05 | Router composition includes all inspected modules, but route declarations alone do not prove every SQL statement is tenant-filtered or every callback avoids external side effects. | PARTIAL | Complete route/SQL/side-effect matrix and integration tests |
+| ROUTE-52-06 | The workspace directory's helper implementation and the invitation lookup ACL need separate exact-source and database privilege verification. | NOT VERIFIED / BLOCKED | SEC-51-A, SEC-51-B, SEC-51-C and SEC-51-H evidence |
+
+### 52.6 Acceptance gates
+
+- Every route has a stable permission key or a documented, independently tested privileged path.
+- Every role-to-permission mapping is approved by the Founder and tested as an exhaustive matrix.
+- Every route's tenant selector is treated as untrusted input and matched to the transaction's verified tenant.
+- Every special path has dedicated tests and a documented trust boundary.
+- Every tenant SQL statement is either tenant-scoped directly or protected by a verified RLS policy; no route relies on route-level authorization alone.
+- Every external side effect is idempotent and isolated behind the approved outbox/provider boundary.
+- Disabled endpoints remain unavailable until a separate authorization and implementation decision is approved.
+- The final report includes exact commit SHA, database schema version and test environment.
+
+**Section 52 disposition: STATIC ROUTE MAP COMPLETE — SECURITY COVERAGE PARTIAL.** The route-to-permission inventory is established at source level. Founder policy approval, complete handler-to-SQL tracing, special-path verification and adversarial tests remain open. No route, permission, source code, database, role, grant, provider, payment operation, worker, release or deployment was changed or activated.
+
+### 52.7 Authorization boundary
+
+This section is a static source review and architecture record only. Existing document status remains **DRAFT — NOT APPROVED — DESIGN ONLY**.
