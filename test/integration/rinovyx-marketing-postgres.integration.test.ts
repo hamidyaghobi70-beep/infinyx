@@ -19,8 +19,10 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   let tenantId: string;
   let foreignTenantId: string;
   let userId: string;
+  let ownerUserId: string;
   let productId: string;
   let app: express.Express;
+  let ownerApp: express.Express;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -29,6 +31,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     tenantId = `marketing-${randomUUID()}`;
     foreignTenantId = `foreign-${randomUUID()}`;
     userId = randomUUID();
+    ownerUserId = randomUUID();
     productId = randomUUID();
 
     await adminPool.query(
@@ -45,11 +48,16 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
               ($2, 'RINOVYX Foreign Store', 'USD', 2)`,
       [tenantId, foreignTenantId]
     );
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [userId]);
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [userId, ownerUserId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'manager')`,
       [tenantId, userId]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantId, ownerUserId]
     );
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, description, sku, price_minor_units)
@@ -86,6 +94,20 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+
+    const ownerPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.rinovyx.integration.test",
+      audience: "rinovyx-integration-test",
+      subject: "rinovyx-payment-owner-integration-user",
+      userId: ownerUserId
+    });
+    ownerApp = express();
+    ownerApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = ownerPrincipal;
+      next();
+    });
+    ownerApp.use(express.json());
+    ownerApp.use(createRinovyxOrderRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -97,6 +119,78 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("records seller-confirmed full payment with database time, 24-hour due time and immutable idempotency", async () => {
+    const created = await request(ownerApp)
+      .post("/store/orders")
+      .query({ tenantId })
+      .send({ items: [{ productId, quantity: 1 }] });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const orderId = created.body.orderId as string;
+
+    const confirmed = await request(ownerApp)
+      .post(`/store/orders/${orderId}/confirm`)
+      .query({ tenantId })
+      .send({});
+    expect(confirmed.status).toBe(200);
+
+    const idempotencyKey = `receipt-${randomUUID()}`;
+    const first = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey });
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    expect(first.body.receipt).toMatchObject({
+      orderId,
+      amountMinorUnits: "125000",
+      currencyCode: "IRR",
+      assertionType: "seller_full_payment"
+    });
+    expect(new Date(first.body.receipt.dueAt).getTime() - new Date(first.body.receipt.receivedAt).getTime())
+      .toBe(24 * 60 * 60 * 1000);
+
+    const replay = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey });
+    expect(replay.status).toBe(200);
+    expect(replay.body.replayed).toBe(true);
+    expect(replay.body.receipt.receiptId).toBe(first.body.receipt.receiptId);
+    expect(replay.body.receipt.receivedAt).toBe(first.body.receipt.receivedAt);
+    expect(replay.body.receipt.dueAt).toBe(first.body.receipt.dueAt);
+
+    const conflictingKey = `receipt-${randomUUID()}`;
+    const conflict = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: conflictingKey });
+    expect(conflict.status).toBe(409);
+
+    const managerDenied = await request(app)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: `receipt-${randomUUID()}` });
+    expect(managerDenied.status).toBe(403);
+
+    const stored = await adminPool.query<{
+      recorded_by_user_id: string; amount_minor_units: string;
+    }>(
+      `SELECT recorded_by_user_id::text, amount_minor_units::text
+         FROM rinovyx_order_payment_receipts
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0]).toMatchObject({
+      recorded_by_user_id: ownerUserId,
+      amount_minor_units: "125000"
+    });
+    await expect(adminPool.query(
+      `UPDATE rinovyx_order_payment_receipts SET amount_minor_units = 1
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    )).rejects.toThrow(/immutable/u);
   });
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
