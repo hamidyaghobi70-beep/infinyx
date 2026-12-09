@@ -127,11 +127,7 @@ export function reconcileSubscriptionPayment(input: {
     return { kind: "rejected", reason: "tenant_mismatch" };
   }
 
-  if (invoice.invoiceId !== event.invoiceId) {\n    return { kind: "rejected", reason: "invalid_invoice" };\n  }\n\n  if (invoice.status === "paid") {
-    return { kind: "already_paid" };
-  }
-
-  if (invoice.status !== "issued") {
+  if (invoice.invoiceId !== event.invoiceId) {\n    return { kind: "rejected", reason: "invalid_invoice" };\n  }\n\n  if (invoice.status !== "issued" && invoice.status !== "paid") {
     return { kind: "rejected", reason: "invoice_not_payable" };
   }
 
@@ -166,6 +162,12 @@ export function reconcileSubscriptionPayment(input: {
       Date.parse(invoice.periodEnd) <= Date.parse(invoice.periodStart) ||
       Date.parse(event.verifiedAt) < Date.parse(event.providerOccurredAt)) {
     return { kind: "rejected", reason: "invalid_timestamp" };
+  }
+
+  // Even an already-paid invoice must pass exact amount/currency/event checks;
+  // otherwise a forged or mismatched event could be mislabeled as verified.
+  if (invoice.status === "paid") {
+    return { kind: "already_paid" };
   }
 
   return {
