@@ -1516,3 +1516,86 @@ Acceptance requires at most one invoice obligation per subscription period, no d
 Founder/business/finance/legal/provider decisions remain OPEN for: billing interval and renewal anchor; invoice due date; grace duration and permitted features; retry classes/count/backoff/horizon; payment method storage and provider tokenization; provider idempotency guarantees; payment-attempt expiry; dunning notices and channels; taxes/fees/partial payments; manual review thresholds; suspension scope and reactivation policy; settlement reconciliation cadence; data retention; operational alerting and support ownership.
 
 This section is architecture-only. It does not authorize provider selection/connection, payment collection, retry execution, refund, schema/migration, roles/grants/RLS changes, worker/scheduler activation, customer notification, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 37. Subscription Cancellation, Refund and Financial Closure Architecture
+
+### 37.1 Separate customer intent from financial and access outcomes
+
+Cancellation is a versioned domain command, not a direct deletion or an immediate assumption that all obligations are settled. Persist separately:
+- cancellation request and its actor, reason category, timestamp and idempotency identity;
+- cancellation effective time and whether it is immediate or period-end;
+- subscription lifecycle outcome;
+- invoice and outstanding-balance state;
+- payment/refund/credit state;
+- entitlement and restriction state;
+- audit and customer-notification obligations.
+
+A cancellation request may be accepted while access remains active through a paid-through date, or may take effect immediately under an approved policy. These outcomes must not be conflated. A pending cancellation must not silently erase an outstanding invoice, commission debt, dispute, or refund obligation.
+
+### 37.2 Cancellation command and race control
+
+The command must carry a stable tenant-scoped idempotency key and canonical payload fingerprint. Same key and same fingerprint returns the original command result; same key with changed reason, effective date or target conflicts. Use subscription version fencing and a row/aggregate lock to serialize cancellation against renewal, plan change, payment success, refund and reactivation.
+
+Define explicit precedence for races:
+- cancellation accepted before renewal invoice creation may suppress that renewal only if policy and invoice state permit;
+- if an invoice has already been issued, cancellation does not erase it; void/credit treatment requires a separate authorized accounting transition;
+- if payment succeeds concurrently, reconcile the payment against the immutable invoice before deciding any refund or credit;
+- a late provider success after cancellation must still be recorded and reconciled, not discarded;
+- duplicate cancellation commands must not create duplicate refunds, credits, journal postings or notifications.
+
+Every transition must append audit evidence and emit a durable outbox event in the same transaction as its authoritative state change. External provider calls and notifications remain outside the transaction.
+
+### 37.3 Cancellation timing and access policy
+
+The following policy choices remain OPEN: immediate cancellation versus end-of-period cancellation; whether cancellation is reversible before its effective time; treatment of trial periods; renewal cutoff; treatment of unpaid invoices; and whether any unused time produces a credit or refund.
+
+Access must be derived from effective subscription facts and independently evaluated holds. Cancellation scheduled for period end does not itself mean access is already revoked. Effective cancellation must not remove tenant data or prevent lawful export, invoice retrieval, dispute handling or support access where policy requires those capabilities. Any read-only or export window requires explicit product, legal and security approval. No default retention or grace duration is implied here.
+
+### 37.4 Refund, credit and void are different operations
+
+Model distinct financial commands:
+- **Void**: cancel an eligible unfinalized invoice/payment authorization according to accounting and provider rules; never rewrite an issued financial record silently.
+- **Credit note / account credit**: record a non-cash liability or customer credit under an approved policy; it is not a cash refund.
+- **Refund**: initiate a separate provider-side return of captured funds, with its own request identity, provider handoff, result reconciliation and journal postings.
+- **Charge reversal / chargeback**: record provider or bank-originated reversal evidence and route it through a dedicated dispute/reconciliation policy; do not treat it as an ordinary customer refund.
+
+Refund eligibility, calculation, deadlines, partial-refund support, fees, tax treatment, original payment allocation and residual balance are OPEN decisions. Do not infer that cancellation automatically entitles a customer to a refund. Never refund more than the reconciled refundable captured amount less prior successful refunds and other approved deductions.
+
+### 37.5 Refund request and provider handoff
+
+A refund request must reference the original settled payment and invoice, tenant, currency, amount, reason category, actor, policy version and stable idempotency identity. Enforce cumulative refund limits while locking the original payment allocation or using an equivalent serializable reservation. Multiple partial refunds must be serialized so concurrent requests cannot exceed the refundable balance.
+
+Persist a refund intent and outbox event atomically before calling a provider. The external call occurs outside the transaction. Use provider idempotency where supported and persist the provider key before handoff. A timeout after possible provider acceptance becomes UNKNOWN_OUTCOME; do not issue another refund request with a new identity. Reconcile the original provider refund intent by its existing key/reference, then record success, definitive failure or manual review.
+
+A refund request is not proof that money was returned. Only authenticated, correlated provider evidence and subsequent reconciliation may move it to a confirmed state. If the provider cannot reliably query refund status, unresolved cases require a documented manual reconciliation path.
+
+### 37.6 Immutable subscription journal treatment
+
+Cancellation, invoice void, credit note, refund, chargeback and payment-fee adjustments must produce explicit balanced journal batches under the approved chart of accounts. Never edit or delete prior journal lines. Correct mistakes with compensating entries linked to the original journal and command. Every batch must balance independently per currency and have a unique source-command identity.
+
+The commission ledger remains separate. Subscription refunds or credits must not reverse commission assessments, commission settlements or customer-order receipts. Conversely, commission adjustments must not alter subscription invoices or subscription refund balances. Any cross-domain consequence must be an explicit, separately authorized policy command with its own identity, audit and accounting treatment.
+
+### 37.7 Financial account closure and tenant data lifecycle
+
+Closing a subscription is not the same as closing a financial account, deleting a tenant or erasing legally retained records. Define separate states and commands for:
+- subscription cancellation/expiry;
+- tenant operational closure;
+- financial account closure after reconciliation;
+- data export and retention/legal hold;
+- eventual deletion or anonymization where lawful.
+
+Financial closure must verify that all invoices, payments, refunds, credits, chargebacks, disputes and provider events are reconciled; no unresolved UNKNOWN_OUTCOME remains; journal batches balance; and any outstanding receivable/payable is explicitly resolved, transferred or recorded under an approved policy. A zero balance alone is insufficient if provider settlement or dispute evidence remains unresolved.
+
+Do not delete immutable audit/journal evidence to achieve account closure. Retention periods, privacy erasure exceptions, legal holds, tax records and archival access require legal and jurisdiction-specific decisions.
+
+### 37.8 Required verification scenarios
+
+Before implementation, test idempotent cancellation and changed-payload conflict; cancellation/renewal race in both orderings; payment success racing cancellation; late success after cancellation; duplicate refund commands; concurrent partial refunds; cumulative refund cap; refund timeout after provider acceptance; provider duplicate/conflicting refund events; invalid signatures and merchant-account mismatch; credit note versus cash refund accounting; void eligibility; chargeback versus refund separation; compensating journal correctness; per-currency journal balancing; unknown outcome preventing closure; unresolved dispute preventing financial closure; cross-tenant isolation; lost database COMMIT acknowledgement; stale worker fencing; and preservation of commission-ledger independence.
+
+Acceptance requires no silent deletion or rewriting of financial history, no duplicate refund, no refund above the reconciled refundable amount, no financial closure with unresolved outcomes, no access change from an unverified event, and no accidental coupling between subscription billing and commission accounting.
+
+### 37.9 Founder and legal decision register
+
+Founder/finance/legal decisions remain OPEN for cancellation timing, reversal window, refund eligibility and formula, partial refund rules, tax and fee treatment, invoice void/credit-note rules, chargeback handling, outstanding balance collection, paid-through access, post-cancellation read/export capabilities, tenant closure, retention/deletion, financial closure criteria, notification obligations and jurisdictional compliance.
+
+This section is architecture-only. It does not authorize cancellation execution, refund initiation, credit issuance, provider connection, payment operation, ledger posting, schema/migration, worker activation, tenant closure, data deletion, customer notification, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
