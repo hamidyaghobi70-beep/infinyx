@@ -202,7 +202,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
       if (input.tenantId !== tenantId) throw new SubscriptionRepositoryBoundaryError("Payment invoice update tenant mismatch");
       const rows = await tx.query<{ invoice_id: string }>(
         `UPDATE rinovyx_subscription_invoices
-            SET status = 'paid', issued_at = issued_at
+            SET status = 'paid', paid_at = $5::timestamptz
           WHERE tenant_id = $1 AND invoice_id = $2 AND status = $3
             AND EXISTS (
               SELECT 1 FROM rinovyx_subscription_payment_events p
@@ -210,7 +210,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
                  AND p.invoice_id = $2 AND p.verification_state = 'received'
             )
           RETURNING invoice_id`,
-        [tenantId, input.invoiceId, input.expectedStatus, input.paymentEventId]
+        [tenantId, input.invoiceId, input.expectedStatus, input.paymentEventId, input.paidAt]
       );
       return rows.length === 1;
     },
