@@ -700,3 +700,48 @@ The preferred design must be selected before Migration 047 or any worker provisi
 ### Non-authorization
 
 F-06 is recorded as a source/design finding only. No function security mode, owner, role, grant, migration, credential, scheduler, or runtime state was changed. Migration 047 and worker activation remain on HOLD pending explicit Founder authorization.
+
+
+## 14.16 Recommended least-privilege processor boundary — design proposal only
+
+The recommended target is a small set of database entry points owned by a dedicated routine-owner role, with the worker login receiving EXECUTE only. This is a proposal for Founder review, not an approved privilege decision or migration specification.
+
+### Identity and function boundary
+
+- Routine owner: NOLOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE; not owned by the migration superuser and not a member of broad application roles.
+- Worker login: LOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE; no membership in the routine owner; no ownership or direct SELECT/INSERT/UPDATE/DELETE on tenant tables or the outbox.
+- Worker-facing entry points should be narrowly scoped SECURITY DEFINER routines owned by that routine owner: claim due work, process one claimed job atomically, and recover expired leases. The worker receives EXECUTE only on these explicitly approved entry points.
+- Existing lifecycle helpers may remain SECURITY INVOKER and be callable by the routine owner from inside the SECURITY DEFINER boundary; their direct EXECUTE must remain unavailable to PUBLIC, infinyx_app, and the worker unless individually justified. Do not grant direct table DML to make the existing INVOKER routines work.
+- Every SECURITY DEFINER function must set a fixed safe search_path, schema-qualify objects, validate all inputs, use explicit tenant predicates, and be tested with FORCE RLS active. The owner must not be superuser, BYPASSRLS, table owner with RLS bypass, or member of a privileged role.
+
+### Atomic processing transaction
+
+A process-one-job entry point should, in one database transaction:
+1. Validate the worker invocation and tenant/job/lease identity; acquire the same tenant advisory transaction lock used by the manual suspension path (rinovyx-service:<tenant_id>), then lock and re-check the outbox row and unexpired lease token.
+2. Set transaction-local app.tenant_id only after deriving/validating the tenant scope; retain explicit tenant_id predicates on every read/write. The transaction must end before a pooled connection is reused.
+3. Re-evaluate the authoritative financial eligibility from current settlement statements and payment verification rows. A due queue item is only a trigger to evaluate, never proof that suspension is due.
+4. If the policy says suspend, insert at most one active suspension with a database-derived timestamp and the authoritative statement/cutoff/minimum-until values. Preserve idempotency under concurrent/manual suspension.
+5. Append the system-originated security audit event in the same transaction (actor_user_id may be NULL under the existing schema); then complete the outbox row with a database timestamp and release the lease. A verified no-suspension result may complete only after the authoritative evaluation and its outcome are recorded.
+6. If any step fails, let the entire transaction roll back: no suspension, audit event, or completion may survive independently. Retry/dead-letter state transitions remain separate non-business lifecycle operations and must retain lease fencing.
+
+The processor must not call the existing standalone p_action='complete' path. The corrective migration must reject that action, and only the atomic processor may write completed after its decision is established.
+
+### Policy-clock conflict — Founder decision required
+
+The current source has two different time references:
+- Migration 042 sets outbox due_at to payment receipt received_at + 24 hours.
+- src/api/rinovyx-suspension-router.ts evaluates manual suspension using the latest overdue settlement statement, getRinovyxSettlementCutoff(settlement_date), the statement state/dispute checks, and the 24-hour minimum suspension period from that cutoff.
+
+These are not interchangeable. The worker must not treat due_at as an automatic suspension timestamp. Product/Founder policy must decide what happens when the receipt-based evaluation becomes due but no eligible overdue statement exists yet: complete as a final no-op, retain/retry until the settlement cutoff, or use a separately defined policy. The current evidence does not authorize choosing among these outcomes. The processor design must also preserve the existing fail-closed behavior for disputed or open statements and must not invent a new payment-verification source.
+
+### Required PostgreSQL verification before implementation approval
+
+- Worker login has EXECUTE only on the approved entry points and no direct tenant-table/outbox DML; no role membership or SET ROLE path to the routine owner.
+- Routine owner attributes, ownership, memberships, function prosecdef, fixed proconfig/search_path, ACLs and effective privileges match a strict allow-list.
+- FORCE RLS remains active on outbox, settlement, suspension and security-audit tables; cross-tenant IDs and mismatched tenant context cannot read or mutate another tenant's rows.
+- Concurrent manual and automatic suspension attempts produce one active suspension and one authoritative audit record.
+- Valid-lease standalone completion is rejected with no state change.
+- Failure injection after suspension insert, after audit insert, and before outbox completion proves all three writes roll back together.
+- Duplicate processing, expired lease, stale token, retry exhaustion, disputed/open statement, already-paid statement, cutoff-not-reached and no-eligible-balance outcomes are tested.
+
+Status: design proposal only. No migration, role, grant, function, credential, scheduler, processor, or runtime change is authorized or made. Founder policy decision is required for the receipt-clock versus settlement-cutoff behavior.
