@@ -443,3 +443,75 @@ original successful payment evidence.
 
 **Current status:** pure domain and unit-test foundation only; no financial
 operation is enabled. Release HOLD.
+
+
+## 19. Refund-request persistence contract (R0.1.6)
+
+A provider-neutral persistence port is now defined at
+`src/subscriptions/subscription-refund-repository.ts`. It is a contract only;
+there is no PostgreSQL implementation, schema, route, or provider adapter.
+
+### Transaction sequence
+
+A future request-creation application service must perform the following in
+one authenticated tenant transaction:
+
+1. Validate the authenticated tenant and request identifiers before access.
+2. Lock the original verified subscription payment row using the exact
+   tenant, invoice, and payment-event identifiers. The lock must be held until
+   commit/rollback and is the serialization point for all partial refunds
+   against that payment.
+3. Verify that the payment is verified and its invoice, tenant, provider
+   namespace/account, amount, and currency match the request context.
+4. Check the tenant-scoped idempotency key. An identical immutable request
+   payload returns the existing request; reuse with a different payload is a
+   conflict and must not create another request.
+5. Under the same original-payment lock, calculate reserved refunds in minor
+   units. Count `requested`, `approved`, `handoff_started`,
+   `unknown_outcome`, and `succeeded`; do not count `rejected`,
+   `failed`, or `cancelled`. Reject if existing reservations plus the new
+   amount exceed the original verified payment amount.
+6. Insert the request, idempotency identity, and initial append-only audit
+   event atomically.
+
+This conservative reservation rule prevents two concurrent partial-refund
+requests from each passing a check against the same remaining balance. A
+reservation is released only after a trusted terminal outcome of failed,
+rejected, or cancelled; an ambiguous `unknown_outcome` continues to reserve
+the amount until reconciled.
+
+### Subsequent state changes
+
+Every state transition must load the tenant-owned request, validate the
+expected version, apply the pure transition function, compare-and-swap the
+aggregate, and append the matching audit event in the same transaction.
+Provider reconciliation must be idempotent and linked to the original
+payment and request. A provider timeout is not a failure result; it remains
+`unknown_outcome` and must not trigger an automatic second handoff.
+
+### Persistence guarantees required of a future adapter
+
+- Tenant predicates on every read and write, plus the existing authenticated
+  tenant transaction context and RLS.
+- Unique idempotency identity scoped to the tenant and immutable payload
+  fingerprint comparison.
+- Payment-row serialization for cumulative refund reservations.
+- Exact integer minor-unit arithmetic; no floating-point currency math.
+- Atomic request + audit + idempotency insertion.
+- Version-fenced request updates with append-only audit in the same transaction.
+- No mutation of the original successful payment event or invoice paid record.
+- No direct writes to subscription entitlements or commission ledger.
+
+### Explicitly unresolved policy
+
+This port does not decide who may request, approve, reject, or reconcile a
+refund; whether approval requires dual control; time limits; partial-refund
+count limits; provider idempotency format; refund fees; invoice credit-note
+or tax correction; subscription access/proration; or commission adjustments.
+Those decisions require separate Founder/product/legal approval before a
+provider-facing workflow is designed.
+
+**Implementation state:** refund domain transitions and persistence port
+exist. No refund application service, database adapter, SQL schema, migration,
+API, worker, provider handoff, or real financial operation exists. Release
+HOLD.
