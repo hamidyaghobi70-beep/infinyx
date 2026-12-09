@@ -1,0 +1,37 @@
+# FIN-002 — Subscription Billing Architecture
+**ID:** RINOVYX-FIN-002 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
+
+## Purpose
+Define plan selection, invoicing, payment confirmation, activation, renewal, plan change, expiry and cancellation boundaries.
+
+## Commercial design baseline
+Founder-approved design anchors: Basic 299,000 toman/month; Professional 699,000; Pro 1,490,000; Business from 3,900,000, contract-based. Design discounts: monthly 0%, quarterly 5%, semiannual 10%, annual 15%. These are not published or purchasable offers.
+
+## Lifecycle
+Proposed states: PENDING_PAYMENT, ACTIVE, PAST_DUE, CANCEL_SCHEDULED, CANCELLED, EXPIRED and SUSPENDED. Transitions require expected aggregate version, trusted evidence where applicable and append-only audit.
+
+A pending subscription is not active. Activation requires authenticated and reconciled payment evidence matching invoice, store, amount, currency and idempotency identity. Unknown provider outcomes are neither success nor failure.
+
+## Billing rules
+- Invoice snapshots preserve plan, price, period, discount, currency, tax presentation and policy versions.
+- Upgrade proration is unresolved and cannot be activated before separate approval.
+- Downgrade is designed for the next period.
+- Trial is a proposed 7 days; eligibility, payment-card and abuse controls remain open.
+- Failed-renewal retry and grace period remain open.
+- Expiry does not delete store data or historical records.
+- Refunds, reversals and chargebacks use separate linked workflows.
+
+## Logical records
+Plan versions, price versions, subscriptions, periods, invoices, changes, payment events and audit events. These are conceptual entities, not current database assertions or migrations.
+
+## Security and consistency
+Tenant scope derives from authenticated membership. Billing integrations receive narrow event-ingestion authority. Duplicate events are idempotent. Activation and entitlement snapshot creation must be atomic or durably coordinated through an outbox.
+
+## Acceptance
+No unpaid/unknown invoice activates entitlement; duplicate events cannot duplicate activation; historical snapshots remain immutable; concurrent changes are serialized; refund/reversal observations are quarantined; subscription cannot write commission ledger.
+
+## Open decisions
+Proration, trial rules, grace period, retries, cancellation cutoff, refunds, chargebacks, tax, invoice/legal requirements and jurisdiction require review and Founder approval.
+
+## Non-authorization
+No checkout, provider connection, collection, refund, migration, production route, worker, deployment or release is authorized.
