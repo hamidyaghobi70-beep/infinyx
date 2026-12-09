@@ -17,11 +17,14 @@ import {
   type SubscriptionRecord,
   type SubscriptionStatus
 } from "./subscription-lifecycle.js";
-import type {
-  SubscriptionAggregateKey,
-  SubscriptionTransaction,
-  SubscriptionUnitOfWork,
-  SubscriptionWriteResult
+import {
+  SubscriptionRepositoryBoundaryError,
+  type SubscriptionAggregateKey,
+  type SubscriptionAuditEvent,
+  type SubscriptionCreateInput,
+  type SubscriptionTransaction,
+  type SubscriptionUnitOfWork,
+  type SubscriptionWriteResult
 } from "./subscription-repository.js";
 
 interface SubscriptionRow {
@@ -191,6 +194,9 @@ function createTransactionAdapter(
     async compareAndSwapWithAudit(input): Promise<SubscriptionWriteResult> {
       if (input.key.tenantId !== tenantId) {
         throw new SubscriptionRepositoryBoundaryError("Subscription write tenant mismatch");
+      }
+      if (input.nextRecord.version !== input.expectedVersion + 1) {
+        throw new SubscriptionRepositoryBoundaryError("Invalid subscription version increment");
       }
       assertAuditMatches(
         tenantId,
