@@ -1356,3 +1356,82 @@ Before implementation, test plan-version immutability; effective-date boundaries
 Founder/product/security/accounting decisions remain OPEN for: exact entitlement keys and feature availability; numeric limits and units per plan; reset periods and timezone semantics; whether over-limit requests are blocked, queued or charged; treatment of failed/rejected attempts; seat and resource counting rules; add-on packaging; trial/pre-payment access; grace and downgrade behavior when existing usage exceeds a new limit; override authority and duration; usage retention and export; billable metering and its pricing; and any relationship (if any) between plan tier and commission terms.
 
 This section is architecture-only. It does not authorize code changes, migrations, database roles/grants/RLS changes, provider connections, worker/scheduler activation, pricing publication, financial operations, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 35. Plan Change, Upgrade/Downgrade and Price-Difference Architecture
+
+### 35.1 Core invariants
+
+A plan change is a versioned commercial command, not an in-place edit to the current subscription. Preserve the historical plan version, price version, billing period, invoice, payment allocation, entitlement decision and audit history. A change creates a new effective-dated subscription phase or plan assignment and never rewrites a previously issued invoice or posted journal.
+
+Separate four outcomes:
+- requested change: the customer has submitted an instruction;
+- accepted/scheduled change: policy and eligibility checks passed and an effective time is recorded;
+- financially settled change: any required payment, credit or invoice adjustment is confirmed and reconciled;
+- effective access change: the entitlement resolver applies the new plan version at its approved effective boundary.
+
+These outcomes may occur at different times. A request being accepted does not prove payment, and a payment event does not by itself prove that the requested plan change is eligible or effective.
+
+### 35.2 Change command and immutable quote
+
+Every plan-change request must carry a stable idempotency key scoped to tenant, subscription and command type, plus a canonical request fingerprint. The command records the requested target plan/version, requested effective mode, current subscription version, actor, timestamp and policy version. Same key and same fingerprint returns the original outcome; same key with changed target or terms returns a stable conflict. Concurrent changes must serialize or fail on a subscription-version mismatch; do not silently let the last request win.
+
+Before accepting a change that has financial consequences, create an immutable quote containing:
+- current subscription and plan-version identity;
+- target plan and immutable target price-version identity;
+- current billing period boundaries and currency;
+- calculation policy/version and effective-time basis;
+- line-level charge, credit, tax and rounding components where applicable;
+- quote creation/expiry time and a fingerprint of all inputs;
+- resulting amount due or credit, clearly distinguished from a settled amount.
+
+A quote is an estimate/offer, not a journal posting, invoice payment, provider capture or entitlement grant. If any pricing input or relevant subscription state changes before confirmation, expire the quote and require a newly calculated quote rather than mutating it.
+
+### 35.3 Upgrade timing models
+
+Support the architecture for two policy choices without selecting one:
+1. Immediate upgrade: a new plan phase may become effective only after eligibility checks and any required financial confirmation. If the policy requires a charge, paid entitlements must not widen before the required payment is authoritatively confirmed and reconciled.
+2. Period-boundary upgrade: record the accepted target plan/version to take effect at the next approved billing boundary; current entitlements remain tied to the current phase until then.
+
+If immediate access is allowed before collection, that is a credit-risk/business policy and requires explicit approval, limits and audit. It must not emerge accidentally from UI behavior or an optimistic provider response. A timeout after possible capture is UNKNOWN_OUTCOME: do not issue a second charge or activate paid access until reconciliation by the same payment/command identity resolves the result.
+
+### 35.4 Downgrade timing and over-limit state
+
+A downgrade should normally be scheduled at a defined future boundary unless an explicitly approved policy states otherwise. Until the effective timestamp, current plan entitlements remain authoritative. At the boundary, recompute access using the target plan version and current usage.
+
+If existing usage exceeds the new plan's capacity, do not delete customer data or silently choose which resources to disable. Apply an explicitly approved over-limit policy, such as block creation of additional resources while preserving existing data, guided customer remediation, or a separately approved grandfathering window. The selected policy must define which operations remain available, how the customer is notified, and how restoration occurs after usage falls within limits. The default architecture recommendation is fail closed for new over-limit consumption while preserving read/export and remediation capabilities only if explicitly approved.
+
+### 35.5 Proration, credits and billing documents
+
+Proration is a policy-controlled calculation, not a universal formula. The system must support a versioned calculation strategy but must not hard-code whether it uses remaining seconds, days, billing-cycle fractions, unused prepaid value, or another basis. Define rounding at currency minor-unit precision and persist the exact inputs and calculation output for audit/reproduction.
+
+Potential financial outcomes include:
+- incremental charge for an upgrade;
+- credit balance or credit note for a downgrade;
+- no immediate financial adjustment with a future-period change;
+- tax adjustment where legally required.
+
+Which outcome applies, whether credit is refundable or non-refundable, whether taxes are recalculated, and how partial periods are treated remain OPEN. A credit note is not a cash refund. A refund is a separate approved workflow with provider outcome reconciliation and compensating journal entries. Never delete or edit an issued invoice to represent a plan change; issue a linked adjustment/credit document according to approved accounting policy.
+
+### 35.6 Atomicity and ledger choreography
+
+A confirmed plan change should atomically persist the domain transition, immutable audit record, quote/confirmation reference, invoice or credit-document reference when applicable, balanced subscription journal posting when financially due, and durable outbox event. If payment collection is external, persist the payment intent/outbox first, perform provider I/O outside the database transaction, then reconcile the verified provider outcome in a separate idempotent command. Do not hold a database transaction open across provider network calls.
+
+For an unknown database COMMIT outcome, destroy the uncertain connection and reconcile by the same stable command identity on a fresh connection. For an unknown provider outcome, reconcile by the same provider payment identity; never generate a second payment intent merely because the first response timed out. Commission assessment, commission settlement and commission ledger entries remain entirely outside this choreography.
+
+### 35.7 Entitlement transition and concurrency
+
+The entitlement snapshot must identify the subscription phase and plan version from which it was derived. Publish a new snapshot only after the corresponding change is effective under policy. Use monotonically increasing subscription/entitlement versions and reject stale outbox deliveries or cache writes. A delayed downgrade event must not overwrite a later upgrade; a delayed upgrade event must not restore access after a newer suspension or security restriction.
+
+At the effective boundary, evaluate subscription state, payment status, all independent active holds and current policy under a concurrency-safe tenant-scoped operation. Effective access is the intersection of plan entitlements and all applicable restrictions. Resolving a subscription payment hold cannot clear a commission/security/legal hold.
+
+### 35.8 Required verification scenarios
+
+Before implementation, test: duplicate same-key requests; same key with changed target; concurrent upgrade and downgrade; stale subscription version; quote expiry; price-version change after quote; immediate upgrade with confirmed, failed and unknown payment; scheduled change at exact period boundary; cancellation racing with upgrade; downgrade with usage above new limits; proration rounding at minor-unit boundaries; credit note versus cash refund; duplicate/out-of-order provider events; unknown COMMIT reconciliation; stale entitlement projection; simultaneous commission and subscription holds; tenant isolation; and audit/journal atomicity.
+
+Acceptance requires immutable historical pricing and invoices, deterministic idempotent command outcomes, no paid entitlement before its approved financial gate, no duplicate charge or journal, no cross-domain financial netting, version-fenced entitlement updates and a reproducible quote calculation.
+
+### 35.9 Decisions requiring Founder and finance/legal approval
+
+OPEN decisions include immediate versus period-boundary upgrades; downgrade effective time; whether mid-cycle changes are permitted; proration basis and rounding; refundability and expiry of credits; tax and credit-note treatment; payment due timing; treatment of failed/unknown collection; whether any access is granted before payment; downgrade-over-limit behavior; cancellation interaction; price grandfathering; and applicable invoice/legal requirements. These decisions must be recorded as versioned policy before implementation.
+
+This section is architecture-only. It does not authorize code changes, migrations, provider connections, payment collection, refunds, journal postings, worker/scheduler activation, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
