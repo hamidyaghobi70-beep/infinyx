@@ -15,10 +15,10 @@
 | DEC-FIN-04 — Commission rate governance | Per-store, agreement-versioned rate; Founder approval for rate schedule and authorized platform finance provisioning; effective-dated, immutable snapshots; no retroactive rate change. | Prevents silent rate changes and supports auditable seller contracts. | **FOUNDER APPROVED** |
 | DEC-FIN-05 — Subscription lifecycle | 7-day trial; renewal only with store consent; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preserve store data; no automatic trial-to-paid conversion; UNKNOWN_OUTCOME held pending reconciliation; paid-through access retained after cancellation. | Founder approved the stated policy/design scope. Fine-grained retry cadence, trial eligibility/card requirement, proration and refund details remain unresolved. | **FOUNDER APPROVED — POLICY SCOPE** |
 | DEC-FIN-06 — Plan pricing/discounts | Retain approved design anchors: Basic 299,000; Professional 699,000; Pro 1,490,000; Business from 3,900,000 toman/month contract-based. Proposed prepay discounts: quarterly 5%, semiannual 10%, annual 15%. Do not publish yet. | Keeps the current design baseline stable while economics, taxes and terms are validated. | DESIGN BASELINE APPROVED; PUBLICATION PENDING |
-| DEC-FIN-07 — AI quota | Use plan-included monthly credits with explicit usage units, hard tenant-level reservation limits and separately disclosed top-up/overage only after provider cost benchmarking. No unlimited AI usage. | Protects margin and prevents concurrent requests exceeding quota. Quota numbers remain unapproved until measured. | PENDING |
-| DEC-FIN-08 — AI unknown outcome | If provider handoff outcome or billable usage is ambiguous, mark UNKNOWN_OUTCOME, reserve the disputed amount/credit, reconcile against provider evidence, and do not auto-retry or double-charge. | Prevents duplicate model execution and disputed usage charges. | PENDING |
-| DEC-FIN-09 — 24-hour commission payment enforcement | Keep due timestamp at seller-confirmed customer payment + 24 hours, but use notice + manual finance review initially. No automatic store suspension in V0.1 until worker, appeal, recovery and explicit activation approval pass. | Avoids wrongful suspension from timing, dispute or worker failures while retaining the contractual due-time concept. | PENDING |
-| DEC-FIN-10 — Legal/tax/currency | Use IRR as canonical currency code, toman as display denomination with exact 10:1 conversion; obtain Iran-specific legal/accounting review of invoices, tax, merchant agreement, commission and refund language before publication. | Avoids nonstandard currency codes and unreviewed legal commitments. | PENDING |
+| DEC-FIN-07 — AI quota | Use plan-included monthly credits with explicit usage units, hard tenant-level reservation limits and separately disclosed top-up/overage only after provider cost benchmarking. No unlimited AI usage. | Protects margin and prevents concurrent requests exceeding quota. Quota numbers remain unapproved until measured. | **FOUNDER APPROVED — POLICY ONLY** |
+| DEC-FIN-08 — AI unknown outcome | If provider handoff outcome or billable usage is ambiguous, mark UNKNOWN_OUTCOME, reserve the disputed amount/credit, reconcile against provider evidence, and do not auto-retry or double-charge. | Prevents duplicate model execution and disputed usage charges. | **FOUNDER APPROVED — POLICY ONLY** |
+| DEC-FIN-09 — 24-hour commission payment enforcement | Keep due timestamp at seller-confirmed customer payment + 24 hours, but use notice + manual finance review initially. No automatic store suspension in V0.1 until worker, appeal, recovery and explicit activation approval pass. | Avoids wrongful suspension from timing, dispute or worker failures while retaining the contractual due-time concept. | **FOUNDER APPROVED — POLICY ONLY** |
+| DEC-FIN-10 — Legal/tax/currency | Use IRR as canonical currency code, toman as display denomination with exact 10:1 conversion; obtain Iran-specific legal/accounting review of invoices, tax, merchant agreement, commission and refund language before publication. | Avoids nonstandard currency codes and unreviewed legal commitments. | **FOUNDER APPROVED — POLICY ONLY; LEGAL REVIEW OPEN** |
 
 ## 2. Recorded Founder decision — 2026-12-10
 
@@ -109,9 +109,9 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 
 ## 5. Current gate
 
-**DEC-FIN-01 through DEC-FIN-05 are APPROVED as policy/design decisions.** DEC-FIN-07, DEC-FIN-08, DEC-FIN-09 and DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
+**DEC-FIN-01 through DEC-FIN-10 are APPROVED within their recorded policy/design scopes.** DEC-SEC-01 is also APPROVED as policy/architecture only. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated. Numeric commission rates, AI quotas and provider-specific thresholds remain open business/benchmark inputs, not implied approvals.
 
-**Next required Founder decision:** DEC-FIN-07 (AI quota policy). Numeric commission rates remain unapproved and require a separate commercial decision.
+**Current non-Founder gates:** written Iranian legal/accounting sign-off; technical implementation and acceptance evidence; numeric commission agreement per store; measured AI/provider cost benchmarks; and separate operational authorization for any billing, provider, worker or enforcement activation.
 
 
 ## 3.2 Decision preparation — DEC-FIN-05 Subscription lifecycle (APPROVED POLICY SCOPE; DETAILS OPEN)
@@ -202,7 +202,7 @@ Founder approved the V0.1 financial security and tenant-isolation policy:
 
 ## Recorded Founder decision brief — DEC-FIN-09 (2026-12-10)
 
-**Status: PENDING FOUNDER APPROVAL.** Recommended V0.1 policy: 24-hour commission due clock from database-owned seller customer-payment receipt timestamp; overdue manual finance review only; no automatic store suspension; disputes pause enforcement for the disputed amount; ambiguous payment outcomes remain unresolved and are not treated as settled or unpaid; only trusted finance verification settles payment; any future restriction requires a separate Founder decision and operational authorization with notice, appeal and reinstatement safeguards.
+**Status: FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approved the V0.1 policy: 24-hour due clock from the database-owned seller customer-payment receipt timestamp; overdue manual finance review only; no automatic store suspension; disputes pause enforcement for the disputed amount; ambiguous payment outcomes remain unresolved; only trusted finance verification settles payment; any future restriction requires a separate Founder decision and operational authorization with notice, appeal and reinstatement safeguards.
 
 No automatic suspension, worker activation, payment-provider connection, money movement, code change, migration, publication or deployment is authorized by this proposal.
 
@@ -216,7 +216,7 @@ No automatic suspension, worker activation, payment-provider connection, money m
 
 ## 2.9 DEC-FIN-10 proposal — legal, tax, invoices and merchant contracts (2026-12-10)
 
-**Status: PENDING FOUNDER DECISION.** Proposal: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`.
+**Status: FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY; WRITTEN LEGAL/ACCOUNTING REVIEW REQUIRED.** Policy: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`.
 
 Recommended defaults: RINOVYX is a software/service provider; each store remains seller of record for its own goods/services unless a separately reviewed lawful model establishes otherwise; subscription invoices, RINOVYX commission invoices and store-to-customer sales invoices remain separate and are issued by the legally responsible supplier; no statutory tax invoice is issued on behalf of a store without a legally reviewed and separately authorized delegated-invoicing model; no custody, escrow, split settlement or payout of store sale proceeds in V0.1; legal/tax sign-off is mandatory before commercial publication or financial activation. Invoice/tax records and corrections must be immutable, versioned and auditable. Retention periods and statutory obligations must be set by qualified Iranian counsel/tax adviser, not assumed.
 
