@@ -21,6 +21,8 @@ import {
 
 export interface ApplySubscriptionCommandInput {
   readonly authenticatedTenantId: string;
+  /** Store identity resolved from the authenticated membership context. */
+  readonly authenticatedStoreId: string;
   readonly subscriptionId: string;
   readonly actor: SubscriptionActor;
   readonly correlationId: string;
@@ -44,6 +46,7 @@ export async function applySubscriptionCommand(
   input: ApplySubscriptionCommandInput
 ): Promise<ApplySubscriptionCommandResult> {
   requireIdentifier(input.authenticatedTenantId);
+  requireIdentifier(input.authenticatedStoreId);
   requireIdentifier(input.subscriptionId);
   requireIdentifier(input.actor.actorId);
   requireIdentifier(input.correlationId);
@@ -63,8 +66,8 @@ export async function applySubscriptionCommand(
       return { status: "not_found" } as const;
     }
 
-    if (current.storeId !== input.authenticatedTenantId) {
-      throw new SubscriptionRepositoryBoundaryError("Persisted subscription tenant mismatch");
+    if (current.storeId !== input.authenticatedStoreId) {
+      throw new SubscriptionRepositoryBoundaryError("Persisted subscription store mismatch");
     }
 
     if (current.version !== input.command.expectedVersion) {
