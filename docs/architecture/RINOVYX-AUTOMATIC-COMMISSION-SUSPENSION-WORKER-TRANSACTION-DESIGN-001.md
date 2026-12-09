@@ -255,3 +255,44 @@ No worker role or grant is authorized by this document. The next implementation 
 5. Confirm the deterministic job-to-correlation UUID mapping and idempotency uniqueness for the automated suspension audit event.
 
 Status: DESIGN CONTRACT ONLY / NOT APPROVED FOR ROLE OR GRANT IMPLEMENTATION.
+
+
+## 12. Privilege-boundary decision proposal — revision 0.1.5
+
+### 12.1 Finding from migrations 042–046
+
+The current migrations intentionally grant `infinyx_app` INSERT only on the outbox and revoke its direct UPDATE/DELETE/TRUNCATE privileges. The claim, recovery and lease-transition functions are `SECURITY INVOKER`; their execution is revoked from PUBLIC and `infinyx_app`. No worker role or grant exists.
+
+Consequently, the current database state is safely dormant, but it is not yet an executable worker privilege model. A future worker cannot invoke these functions until an explicit grant is designed, and an INVOKER function requires its caller to hold the underlying table privileges. Granting broad direct UPDATE to the worker merely to make these functions work would undermine the intended function-only boundary.
+
+### 12.2 Recommended direction for review
+
+Prefer a narrow database capability API rather than granting the runtime worker general table mutation:
+
+1. Keep the runtime worker role separate, `NOINHERIT`, non-owner, non-superuser and `NOBYPASSRLS`; it receives no direct outbox UPDATE/DELETE/TRUNCATE and no direct financial-table writes.
+2. Introduce a dedicated `NOLOGIN` function-owner role, also non-owner of the protected tables and `NOBYPASSRLS`. It receives only the minimum object/column privileges needed by the reviewed functions. It must not be granted to the runtime role and must not be usable with `SET ROLE` by the application role.
+3. Expose only narrowly scoped `SECURITY DEFINER` entry points to the worker: claim a bounded batch, recover expired leases, renew/release a lease, read the minimum claimed-job facts, and process one job atomically. Each entry point must use a fixed safe `search_path`, fully qualified object names, strict argument validation, tenant/job binding, and lease-token fencing.
+4. Keep the existing SECURITY INVOKER functions private implementation details if they remain useful. A SECURITY DEFINER wrapper may call them only after the function-owner role's exact privileges and RLS behavior have been proven. Do not convert a generic function to DEFINER merely to bypass permission errors.
+5. The final processing entry point must re-read all authoritative settlement/payment/dispute/adjustment/suspension facts, acquire the existing tenant advisory lock, and atomically perform eligible suspension insert + dedicated system audit append + lease-fenced outbox completion. It must not accept caller-supplied debt amounts or arbitrary audit payloads.
+6. The worker receives EXECUTE only on the approved entry points. It must not receive general SELECT across tenant tables; any required job data should be returned through a narrow, tenant- and lease-bound result contract.
+
+### 12.3 Required PostgreSQL proof before migration approval
+
+Use a disposable PostgreSQL instance and assert all of the following from catalogs and actual sessions:
+
+- Runtime role cannot SELECT/UPDATE the outbox directly and cannot write suspension, audit, payment, statement, ledger, dispute or adjustment tables.
+- Runtime role cannot SET ROLE to the function owner, application role, migration owner or administrator.
+- Function owner is NOLOGIN, not table owner, not superuser and not BYPASSRLS; its grants are limited to the exact functions' requirements.
+- PUBLIC and `infinyx_app` cannot execute worker entry points; runtime worker can execute only the allowlisted signatures.
+- Tenant context absent, null, mismatched, or changed to another tenant cannot disclose or mutate another tenant's data through an entry point.
+- Wrong worker ID, wrong job ID, stale/expired lease token, replayed token and cross-tenant job/token pairs fail closed.
+- Direct SQL attempts by the runtime role fail even when it knows valid UUIDs and lease tokens.
+- Concurrent claims/recovery have one winner; duplicate delivery cannot create duplicate suspension or audit effects.
+- Injected audit failure rolls back suspension and outbox completion together; injected suspension failure leaves no success audit or completed job.
+- Default privileges, PUBLIC grants, inherited role memberships and schema CREATE privileges are checked, not assumed.
+
+### 12.4 Explicit non-decisions
+
+This proposal does not authorize creating either role, changing migrations, granting EXECUTE, changing function security modes, provisioning credentials, connecting a worker, enabling a scheduler, or activating processing. Those require a separate migration review and explicit Founder authorization.
+
+Status: PROPOSED SECURITY DESIGN / DRAFT — NOT APPROVED.
