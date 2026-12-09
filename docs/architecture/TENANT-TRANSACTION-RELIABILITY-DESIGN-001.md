@@ -565,3 +565,79 @@ The SQL function inspection is static evidence. No PostgreSQL integration or fau
 
 No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
 
+## 25. Onboarding and web-session recovery contracts
+
+This section converts the source findings from sections 23 and 24 into explicit design requirements. It is a design proposal only; it does not authorize endpoint, schema, migration, test, or runtime changes.
+
+### 25.1 Tenant onboarding — durable idempotency contract
+
+The current `POST /tenant` handler accepts only `name`, `timezone`, and `currencyCode`, generates a new tenant UUID and correlation UUID for every request, and commits tenant, owner membership, and audit event together. It has no caller-stable operation key. Therefore, a retry after an unknown COMMIT can create a second store.
+
+Proposed request contract:
+- accept an `Idempotency-Key` header for this create operation only; require a bounded, high-entropy opaque value and reject malformed or oversized values before database acquisition;
+- scope uniqueness to the authenticated owner identity and operation type; never trust an owner identifier supplied by the body;
+- normalize the accepted request fields first, then compute a canonical request fingerprint from the normalized name, timezone, and currency code;
+- persist only a cryptographic hash of the idempotency key and the request fingerprint; do not log the raw key;
+- persist the resulting tenant ID and completed response identity in the same database transaction as the tenant, owner membership, and success audit event.
+
+Proposed transaction flow:
+1. Begin a transaction and establish the authenticated actor context.
+2. Acquire a transaction-scoped advisory lock derived from actor identity and key hash. A database uniqueness constraint remains the final correctness guard; the advisory lock only serializes same-key attempts.
+3. Look up the existing operation record. If present and its fingerprint matches, return the previously committed tenant ID and role without creating anything. If the fingerprint differs, return a stable idempotency-key conflict and do not mutate the original result.
+4. If absent, create the tenant, owner membership, success audit event, and idempotency result row atomically.
+5. On a COMMIT transport/protocol/timeout error, destroy the acquired client unconditionally. Reconcile using a fresh connection and the same actor/key hash. If the record is found with the same fingerprint, return the original tenant result. If the key is still contended, wait/retry the lookup within a bounded deadline. If the result remains unprovable, return an explicit retryable/unknown outcome and require the caller to reuse the same key; never silently mint a new key or tenant ID.
+
+The operation record should be immutable after completion. A key reused with different normalized input must never be treated as a second create request. Retention and expiry must exceed the maximum client retry/reconciliation window and be explicitly designed before implementation; no retention duration is assumed here.
+
+### 25.2 Tenant onboarding — connection lifecycle
+
+The current route correctly marks a failed BEGIN for disposal through its catch path, but on COMMIT failure it attempts ROLLBACK and can leave `destroyClient` false if that rollback appears successful. That is not sufficient evidence that the server did not commit.
+
+Required behavior:
+- BEGIN failure: discard the acquired client unless the driver explicitly guarantees a clean reusable state for that failure class;
+- COMMIT failure: classify as definitive server abort only when structured driver/server evidence proves it; otherwise treat as unknown outcome and discard the client regardless of ROLLBACK's apparent success;
+- ROLLBACK failure: discard the client and preserve the original transaction failure classification;
+- no automatic creation retry with a newly generated tenant ID.
+
+### 25.3 Web session creation — same-attempt reconciliation
+
+The OIDC callback generates one opaque session ID, passes it to `PostgresWebSessionStore.create`, and sends the session cookie only after create resolves successfully. If create throws, the callback performs best-effort revocation using that same ID and sends no session cookie. This is fail-closed at the browser boundary, but cleanup is not a durable COMMIT reconciliation protocol.
+
+The session table's primary key is `session_id_hash`, so the same opaque session ID already supplies a stable identity within one callback attempt. Proposed recovery:
+- calculate the session hash once and use that same hash for insertion and any read-back; never log or expose the raw session ID;
+- on COMMIT acknowledgement loss, dispose the transaction client and use a fresh connection to read by the same session hash;
+- treat the create as successful only if the row exists and all immutable expected fields match the attempted session: user, issuer, subject, CSRF hash, encrypted token bundle, lifecycle version, security generation, and expiry bounds;
+- if no row is visible or the read-back is unavailable/ambiguous, do not issue the cookie. Attempt revocation by the same hash/opaque ID as cleanup, but retain an explicit unknown result if cleanup cannot be confirmed;
+- never generate a second session ID to retry the same callback operation.
+
+The encrypted token bundle should be compared as stored bytes or by a deliberately defined integrity-safe representation; do not decrypt and log token contents for reconciliation. Read-back must also verify the session remains unrevoked and within its validity window before the callback issues the cookie.
+
+### 25.4 Web session creation — connection lifecycle correction
+
+In `PostgresWebSessionStore.create`, `transactionStarted` becomes true only after BEGIN succeeds. If BEGIN fails, the catch path currently releases the acquired client without a release error. If COMMIT fails and the subsequent ROLLBACK appears successful, the catch path also leaves the release error unset. Both paths need explicit lifecycle classification.
+
+Required behavior:
+- failed BEGIN after acquisition: destroy the client unless a documented driver guarantee establishes a clean state;
+- any COMMIT failure without authoritative proof of abort: destroy the client immediately, irrespective of a later ROLLBACK response;
+- a successful ROLLBACK after a known pre-COMMIT statement failure may permit normal release only when the connection is known healthy;
+- keep session reconciliation separate from pool disposal: confirming the row from a new connection does not make the original connection reusable.
+
+### 25.5 OIDC login transaction semantics
+
+The login transaction store uses a one-time state hash and browser-binding hash. Its `create` is a single autocommit INSERT; an acknowledgement loss can leave an unreachable pending row because the browser-binding cookie and redirect are sent only after create resolves. This is an availability/cleanup issue, bounded by the row expiry and purge behavior, not a reason to replay or expose the original state.
+
+Its `consume` is a single conditional UPDATE that atomically sets `consumed_at` and returns the encrypted payload. If the acknowledgement is lost after the UPDATE commits, the callback must fail closed; a second consume must not make the one-time state reusable. The user can start a fresh login. Do not add replay semantics to OIDC state consumption.
+
+### 25.6 Verification requirements and evidence status
+
+Required tests before implementation approval:
+- onboarding: same key/same payload returns one tenant; same key/different payload conflicts; concurrent same-key requests create one tenant; lost COMMIT acknowledgement reconciles to the original tenant; a proven rollback allows the same key to create exactly one tenant;
+- onboarding pool lifecycle: BEGIN failure disposal; COMMIT failure disposal even when ROLLBACK appears successful; rollback failure disposal;
+- sessions: BEGIN failure disposal; COMMIT failure disposal even when ROLLBACK appears successful; applied-but-unacknowledged COMMIT read-back confirms the same session; nonmatching or unavailable read-back never issues a cookie; failed cleanup leaves no cookie and reports an unknown/failed outcome;
+- PostgreSQL fault injection: independently verify durable state from a new connection for both commit-applied/ack-dropped and commit-not-applied cases;
+- OIDC state: consume acknowledgement loss never permits a second consume or callback replay.
+
+Current inspected tests include the tenant onboarding happy path and session rollback-failure disposal. They do not cover the specific onboarding idempotency, BEGIN failure, COMMIT acknowledgement-loss, or session read-back cases above. No tests were executed during this review.
+
+No source code, tests, SQL, schema, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
+
