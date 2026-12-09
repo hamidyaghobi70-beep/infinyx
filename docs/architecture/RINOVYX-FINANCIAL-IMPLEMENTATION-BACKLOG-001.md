@@ -265,3 +265,13 @@ The artifact consolidates the approved currency/denomination boundary, order amo
 
 **Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. The document records repository mismatches and work packages; it does not authorize code, migrations, provider connections, paid tests, financial operations, invoice issuance, worker activation, publication, merge, release or deployment.
 
+
+## 15. Order financial data contract — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md` (ID: `RINOVYX-ORDER-FIN-DATA-001`).
+
+Scope includes immutable order financial snapshots, canonical IRR/toman representation, merchandise line decomposition, deterministic discount allocation, separately typed tax/shipping/other charges, full-payment receipt semantics for V0.1, net-merchandise commission basis, component refund/chargeback allocation, append-only correction, tenant isolation and exact acceptance tests.
+
+**Current repository mismatch:** migration 026 stores subtotal and total as equal and lacks independent discount/tax/shipping components; migration 041 accepts seller full-payment attestation equal to complete order total; commission assessment currently uses `total_minor_units`. Therefore DEC-FIN-02 compliance is NOT established in runtime.
+
+**Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. Partial customer payments remain out of V0.1 scope. No code, migration, provider, paid test, financial operation or activation is authorized.
