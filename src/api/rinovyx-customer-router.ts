@@ -276,7 +276,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         const rows = await transaction.query<{ record_type: RecordType }>(
-          `UPDATE customers SET record_type = 'customer', updated_at = now()
+          `UPDATE customers SET record_type = 'customer', converted_at = now(), updated_at = now()
             WHERE customer_id = $1::uuid AND tenant_id = $2 AND record_type = 'lead'
               AND archived_at IS NULL
             RETURNING record_type`, [id, tenantId]
