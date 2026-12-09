@@ -1,7 +1,7 @@
 # INFINYX — Tenant Transaction Reliability Design
 
 **Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
-**Revision:** R0.4.0  
+**Revision:** R0.5.0  
 **Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
@@ -2320,3 +2320,76 @@ Status vocabulary:
 ### 46.6 Authorization boundary
 
 This matrix is read-only repository evidence plus architecture analysis. It authorizes no code change, test execution, migration creation or execution, database/role/grant/RLS change, provider connection, payment/refund/settlement, worker activation, customer communication, production enforcement, merge, release or deployment. The document remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 47. Subscription Schema-to-Code Reconciliation — Constraint and Contract Findings
+
+### 47.1 Review scope
+
+Compared the non-executable SQL review artifact `docs/architecture/RINOVYX-SUBSCRIPTION-SCHEMA-DRAFT-001.sql` with:
+- `src/subscriptions/subscription-repository.ts`
+- `src/subscriptions/subscription-lifecycle.ts`
+- `src/subscriptions/postgres-subscription-unit-of-work.ts`
+- `src/subscriptions/subscription-payment-processor.ts`
+- `src/subscriptions/postgres-subscription-payment-unit-of-work.ts`
+- `src/subscriptions/plan-catalog.ts`
+- `src/subscriptions/entitlements.ts`
+- `src/subscriptions/subscription-refund-repository.ts`
+- `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PERSISTENCE-DESIGN-001.md`
+
+This is a static contract review at the PR #177 head recorded in this commit. SQL was not executed, no migration was created, no database was queried, and no test was run. Line references below refer to the SQL review artifact, not a deployed database.
+
+### 47.2 Findings requiring schema revision before any migration proposal
+
+| ID | SQL evidence | Finding | Required design closure | Severity |
+|---|---|---|---|---|
+| SCH-01 | Lines 72–83: entitlement grants reference a definition with `value_kind`, but the CHECK only enforces exactly one non-NULL value column. | A boolean definition can be paired with an integer/text value and still satisfy the constraint. The database does not enforce the declared value kind. | Add a type-consistency invariant, preferably through a normalized typed-value model or a carefully reviewed constraint/trigger strategy. Include invalid-type negative tests. | BLOCKER |
+| SCH-02 | Lines 97–110: subscription period columns may both be NULL for every status. | The schema permits an `active` subscription without a period. Lifecycle logic and entitlement effective windows require meaningful period boundaries. | Define status-dependent period invariants, including pending-payment, active, past-due, cancellation, expired and suspended states. Keep any intentional exception explicit. | BLOCKER |
+| SCH-03 | Lines 117–150: invoice status, issue/due/paid timestamps and totals are only partially constrained. | An `issued` invoice can have no `issued_at`; a `paid` invoice only requires `paid_at`; no DB transition guard protects issued commercial terms from later mutation. | Define invoice issue/finalization invariants and immutable commercial columns after issuance. Specify allowed status transitions and the authorized correction path. | BLOCKER |
+| SCH-04 | Lines 131–150: subtotal, tax and total are non-negative and arithmetically related, but tax treatment is only a nullable version string. | The model does not yet preserve a sufficiently explicit tax breakdown/rounding basis or a complete jurisdiction decision record. | Close tax jurisdiction, inclusion/exclusion, rounding, exemption and invoice correction policy before the schema is considered finance-ready. | BLOCKER — POLICY |
+| SCH-05 | Lines 153–188: payment event amount/currency/exponent are nullable independently; verified state requires only `verified_at`. | A row can be marked verified without the amount/currency evidence needed by reconciliation. Event-type and state combinations are not constrained. | Require complete immutable monetary evidence for financially meaningful verified events; define valid event-type/state combinations and reversal/refund evidence rules. | BLOCKER |
+| SCH-06 | Lines 167–180 and 244–247: payment payload fingerprint exists, but the SQL explicitly omits append-only enforcement. | The table is described as payment evidence/event history, yet UPDATE/DELETE immutability is not enforced by this artifact. State transitions are performed by UPDATE in the current adapter. | Choose and document either immutable raw-event inbox plus separate mutable processing projection, or an explicitly versioned state-history model. Do not label mutable rows append-only. | BLOCKER |
+| SCH-07 | Lines 190–205 and 244–247: audit versions only require resulting version >= previous version; append-only enforcement is absent. | Database constraints permit a no-op or multi-version jump, and do not prevent audit update/delete. | Require exactly one aggregate version increment for each transition and enforce append-only audit semantics with a reviewed database boundary. | BLOCKER |
+| SCH-08 | Lines 117–150: invoice has unique tenant invoice number but no unique subscription-period/invoice-kind identity. | Concurrent or replayed renewal issuance could create multiple invoices for the same subscription and billing period unless an application-only idempotency protocol is added elsewhere. | Define immutable invoice purpose/kind and a unique period identity, with a stable command key and explicit handling for corrections/credit notes. | BLOCKER |
+| SCH-09 | Lines 86–115 and 244–254: one-active-subscription uniqueness is deliberately absent; source identity currently equates store ID with tenant ID. | The current schema assumes one tenant is one store, while the product's future multi-store/multi-brand hierarchy remains unresolved. A uniqueness constraint cannot be safely selected until this unit is decided. | Resolve billing-account/store/workspace cardinality and ownership model first. Then define the correct partial uniqueness/exclusion rule. | FOUNDER POLICY GATE |
+| SCH-10 | Lines 17–70: global plan/price/entitlement catalog has no publication-overlap or immutable-version enforcement; catalog RLS/admin boundary is deliberately absent. | Version rows can theoretically overlap effective windows or be mutated unless separate privileged code/database controls are added. | Define publication transaction, non-overlap rule, immutability enforcement, platform admin principal and read-only tenant access. | BLOCKER |
+| SCH-11 | Lines 217–242: tenant RLS is drafted for tenant-owned relations, while platform catalog access is not specified. | The draft does not yet state a complete role/grant model or prove that the real application role is subject to FORCE RLS. | Map policies to the actual runtime database roles and transaction-local tenant context; define grants/revokes and test under the effective non-owner role. | BLOCKER |
+| SCH-12 | Payment-event uniqueness at lines 182–186 is provider/account/event scoped globally, while adapter duplicate handling performs a tenant-filtered lookup. | The code intentionally treats an identity collision that is invisible under RLS as a generic conflict. The global uniqueness key and tenant privacy behavior must be tested against actual PostgreSQL RLS and conflict semantics. | Preserve non-disclosure while verifying real PostgreSQL behavior for same-tenant replay, cross-tenant identity collision and changed-payload collision. | BLOCKER — DB VERIFICATION |
+| SCH-13 | Lines 244–254 and refund design sections 30–65: refund relations are absent from the subscription schema. | The refund repository port has no corresponding persistence schema in the current artifact. | Reconcile refund request, idempotency, payment reservation, audit and provider-result references in a separate schema proposal. | DESIGN GAP |
+| SCH-14 | Schema contains invoices and payment events but no subscription journal/account/line tables. | Invoice status and provider-event evidence are not a balanced accounting ledger and cannot alone support trial balance, allocations, credits and reversals. | Design the subscription billing journal and posting rules independently from the commission ledger. | DESIGN GAP |
+| SCH-15 | Candidate indexes at lines 207–215 are not backed by query-plan evidence. | Index coverage and write amplification have not been validated against real query patterns or realistic data volume. | Produce query inventory and EXPLAIN/ANALYZE evidence in a controlled database review before migration approval. | VERIFICATION GATE |
+
+### 47.3 Source-to-schema alignment
+
+1. **Subscription aggregate:** the repository and payment adapters read/write `tenant_id`, `subscription_id`, `store_id`, plan/price version, lifecycle status, period boundaries, cancellation flag, version and update time. These columns are represented in the draft. Both adapters explicitly describe themselves as dormant/not wired.
+2. **Identity assumption:** the draft enforces `store_id = tenant_id`. This matches the stated current identity assumption, but it is not a future multi-store model. Do not remove this check or introduce a new store table without a separately reviewed identity decision.
+3. **Payment processor:** the processor expects an authenticated/verified normalized event, an issued invoice, a verified tenant, amount/currency/period reconciliation, provider identity and fingerprint replay protection. The SQL represents many of these fields but does not by itself authenticate the provider or enforce complete verified-event evidence.
+4. **Payment adapter behavior:** the adapter claims a provider event with `ON CONFLICT`, compares its fingerprint under tenant scope, marks the invoice paid, changes payment event state, CAS-updates the subscription and appends audit in a tenant transaction. This code depends on the draft table names/columns and therefore remains blocked on schema review and real PostgreSQL/RLS verification.
+5. **Plan catalog:** the runtime catalogue keeps all four plans in draft with null price and entitlement references. This correctly prevents purchase today; the SQL draft's ability to represent published rows does not mean any plan is approved or published.
+6. **Entitlements:** the pure evaluator consumes a trusted server-side snapshot and denies missing, inactive, tenant-mismatched or invalid snapshots. No repository-backed snapshot loader or API enforcement integration was established in this review. The SQL grant type-consistency gap (SCH-01) must be resolved before snapshots can be treated as authoritative.
+7. **Refunds:** the current code exposes a refund persistence port, not a PostgreSQL adapter. The separate refund design proposes request and audit relations, but those relations are not in the subscription schema artifact. No refund provider handoff is established.
+8. **Commission separation:** nothing in this reconciliation authorizes subscription payment, refund, credit or journal activity to offset or mutate the commission ledger. Commission and subscription accounting remain separate domains.
+
+### 47.4 Migration-readiness decision
+
+- Schema artifact quality: **REVISE REQUIRED**.
+- Source-contract alignment: **PARTIAL** — core subscription and payment adapter columns are represented, but critical invariants are absent or weaker than the application contract.
+- PostgreSQL/RLS correctness: **NOT VERIFIED**.
+- Financial accounting completeness: **NOT READY** — no subscription journal, refund persistence or settled tax model.
+- Production wiring: **NOT READY** — subscription/payment adapters remain dormant and no billing API/provider path was found in the reviewed composition.
+- Migration 047: **NOT AUTHORIZED and MUST NOT BE CREATED OR EXECUTED**.
+
+### 47.5 Recommended order of closure
+
+1. Resolve the billing-account/store cardinality and identity model (SCH-09).
+2. Close plan/price publication and immutable catalog administration (SCH-10).
+3. Correct entitlement type integrity and subscription period invariants (SCH-01, SCH-02).
+4. Close invoice issuance, period idempotency, immutability and tax policy (SCH-03, SCH-04, SCH-08).
+5. Separate raw provider event evidence from mutable processing state, and close verified-event invariants (SCH-05, SCH-06, SCH-12).
+6. Close aggregate audit append-only/version invariants (SCH-07).
+7. Define actual runtime roles, grants and tenant RLS verification (SCH-11).
+8. Add the separate subscription journal and refund persistence design (SCH-13, SCH-14).
+9. Validate indexes and all constraints against a disposable PostgreSQL test environment only after separate test authorization (SCH-15).
+
+### 47.6 Authorization boundary
+
+This section is static architecture/schema analysis only. It does not amend the SQL schema artifact, create a migration, execute SQL, run tests, alter database objects/roles/grants/RLS, connect a provider, initiate a payment/refund, activate a worker, or authorize production use. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
