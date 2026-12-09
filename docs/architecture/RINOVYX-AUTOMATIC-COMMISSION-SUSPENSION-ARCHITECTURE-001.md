@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.7
+- Revision: 0.1.8
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
@@ -184,7 +184,7 @@ Until all gates pass, the system remains manual-suspension only. No background w
 
 The payment-receipt event boundary (migration 041), its owner-authorized API, and the durable dormant outbox (migration 042) are implemented on the RINOVYX product branch. Migrations 043–045 add database-enforced immutable job identity, bounded attempt counts, due-time monotonicity, legal lifecycle transitions, rejection of premature claims, a per-claim lease token, and a tenant-scoped compare-and-set transition function for renewal/retry/completion/cancellation/dead-letter. The outbox deadline is derived directly in PostgreSQL from the persisted receipt timestamp, preserving database timestamp precision. The ordinary application role retains INSERT-only access; no worker role, claim operation, scheduler, processor, or automatic suspension is enabled.
 
-The remaining implementation work is the separately reviewed worker/service boundary, including safe claim/lease recovery, retry/backoff policy, eligibility re-evaluation, audit atomicity, and broader PostgreSQL concurrency/recovery tests. Migration 043's guard behavior is covered by new integration assertions, but those assertions await the current CI run. The current manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline. All activation gates in Section 10 remain pending, and this revision grants no runtime activation permission.
+Migrations 045–046 now provide a lease-token fencing boundary, a bounded `FOR UPDATE SKIP LOCKED` claim function, and an atomic expired-lease recovery function with bounded backoff and dead-letter handling at the attempt ceiling. The functions are SECURITY INVOKER and revoked from PUBLIC and `infinyx_app`; no worker role or grant exists. PostgreSQL integration assertions seed processing fixtures to exercise renewal, stale-token rejection, retry, one-winner concurrent recovery, and exhausted-attempt dead-letter behavior. They do not yet prove a real 24-hour-due job can be claimed end-to-end. The actual worker/service process, its narrowly scoped role and grants, eligibility re-evaluation, atomic suspension+audit+completion transaction, crash drill, and operational runbook remain unimplemented. The current manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline. All activation gates in Section 10 remain pending, and this revision grants no runtime activation permission.
 
 ## 12. Lease ownership and crash-recovery contract — design only (revision 0.1.6)
 
@@ -252,5 +252,18 @@ The migration adds `transition_rinovyx_commission_suspension_outbox_lease`, a SE
 
 The transition function is revoked from PUBLIC and `infinyx_app`; no worker role is created and no worker permission is granted. The ordinary application role remains INSERT-only on the outbox. There is still no claim function, lease-recovery function, worker process, scheduler, or runtime activation. In particular, expired processing jobs are **not yet automatically recovered**. A future migration must add a restricted claim/recovery boundary with atomic expired-lease compare-and-set behavior and tests for exhausted attempts and concurrent recovery.
 
-The PostgreSQL integration test now exercises a valid token claim, successful renewal, stale-token rejection, and retry without a second attempt increment. These assertions are pending CI on the current branch head and are not yet verified test evidence. This revision is architecture/implementation work only and grants no activation permission.
+The PostgreSQL integration test seeds a processing fixture (the real receipt is not yet 24 hours old), then exercises successful renewal, stale-token rejection, and retry without a second attempt increment. This is not evidence of a real due-job claim. These assertions were pending CI at revision 0.1.7 and are not verified test evidence. This revision is architecture/implementation work only and grants no activation permission.
+
+## 14. Atomic claim and expired-lease recovery functions — implemented, dormant (revision 0.1.8)
+
+Migration 046 adds two SECURITY INVOKER functions:
+
+- `claim_rinovyx_commission_suspension_outbox` checks the tenant session context, validates the worker identifier, batch size (1–100), and lease duration (5–3600 seconds), then claims only due pending rows with attempts remaining. It uses `FOR UPDATE SKIP LOCKED`, increments the attempt count once, and assigns a fresh database-generated UUID token and finite lease.
+- `recover_expired_rinovyx_commission_suspension_outbox` checks tenant context and a bounded batch size, selects only processing rows whose database lease has expired, and uses row locks plus compare-and-set predicates so concurrent recovery attempts have one winner. Jobs with attempts remaining return to pending with database-derived exponential backoff capped at one hour; exhausted jobs move to dead_letter with a sanitized fixed error code. Recovery does not increment attempts again.
+
+The update guard permits an expired processing row to be recovered only through the defined pending/dead-letter shape, with all lease fields cleared, a database-future retry time, and the exact recovery error code. A stale worker cannot renew or complete after expiry. The claim and recovery functions are revoked from PUBLIC and `infinyx_app`. No worker role is created, no function grant is issued, and no scheduler or runtime process is activated. The ordinary application role remains INSERT-only.
+
+The PostgreSQL integration test seeds processing rows as controlled fixtures because the normal payment receipt deadline is 24 hours and must not be bypassed in production. It checks renewal, stale-token rejection, retry without double-counting, concurrent recovery with one total winner, retryable recovery, exhausted-attempt dead-letter, and refusal to claim a not-yet-due job. These are test assertions pending current-HEAD CI; they are not yet verified results. A real due-job claim through the production worker identity and the end-to-end suspension transaction remain future work.
+
+F-02 therefore remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. This section records database primitives only and grants no worker, scheduler, provider, or runtime activation permission.
 
