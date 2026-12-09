@@ -855,3 +855,16 @@ Real PostgreSQL tests must prove: more than 12 normal policy deferrals do not de
 The existing manual route rejects suspension when relevant statements are disputed or still open. This document preserves that rule. Whether disputed/open cases should be rechecked automatically, held for manual review, or cancelled as a terminal no-op remains an explicit product-policy decision; no automatic suspension may occur while the manual-route blockers apply.
 
 Status: PROPOSED DESIGN ONLY. No schema, migration, code, role, grant, credential, worker, scheduler, or runtime change is authorized or performed by this section.
+
+
+## 21. Authoritative clock and eligibility consistency — design requirement (2026-12-09)
+
+Source review of `src/api/rinovyx-suspension-router.ts` shows that manual suspension and reactivation capture `new Date()` in the application process and use that value for settlement-cutoff and minimum-suspension decisions. The same route persists `suspended_at` from a separate application-process `new Date()`. In contrast, the receipt/outbox schedule and lease lifecycle are database-timestamp driven (`received_at`, `due_at`, `clock_timestamp()`). The suspension table has no database default for `suspended_at` or `minimum_until`.
+
+This creates a clock-authority boundary: application-host clock skew or divergent runtime timezone data can make the manual and future worker decisions disagree with database-generated receipt and lease timestamps. A fast application clock can evaluate the cutoff as reached early; a slow clock can defer a valid suspension/reactivation. Capturing `now` before acquiring the tenant advisory lock also means the decision timestamp can be stale by the time the locked evaluation runs (fail-closed delay, not early authorization).
+
+**Required design before implementation:** define one authoritative instant source for all financial eligibility decisions, preferably transaction-scoped PostgreSQL `clock_timestamp()` obtained after the tenant advisory lock. Keep Tehran calendar-date/cutoff conversion deterministic and tested against the deployed timezone-data version. Persist `suspended_at` from that same database instant, and derive minimum-until from the authoritative cutoff under the approved policy. The worker and manual route must call the same policy contract and use the same instant source. Do not mix app `Date.now()` with DB timestamps for eligibility.
+
+**Required tests:** inject application clock skew in both directions and prove it cannot change eligibility; prove decision time is sampled after acquiring the tenant lock; verify cutoff boundaries in Asia/Tehran including date rollover; verify `suspended_at` and `minimum_until` satisfy DB constraints and policy; verify manual and worker paths produce identical outcomes for identical persisted facts and database time.
+
+Status: design finding only. No implementation or migration is authorized by this section.
