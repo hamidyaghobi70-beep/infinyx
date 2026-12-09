@@ -121,6 +121,12 @@ function requireId(value: string): void {
   }
 }
 
+function requireUuid(value: string): void {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value)) {
+    throw new TypeError("Subscription payment and audit event IDs must be UUIDs");
+  }
+}
+
 /**
  * Claim, reconcile, mark invoice paid, and transition the subscription in one
  * tenant transaction. A duplicate provider event never repeats side effects.
@@ -132,6 +138,8 @@ export async function processSubscriptionPayment(
   requireId(input.authenticatedTenantId);
   requireId(input.paymentEventId);
   requireId(input.auditEventId);
+  requireUuid(input.paymentEventId);
+  requireUuid(input.auditEventId);
   requireId(input.correlationId);
   requireId(input.actor.actorId);
 
