@@ -332,11 +332,18 @@ export function createPlatformFinanceRouter(
       pool, request, response, "platform.finance.payment.read",
       async client => {
         const principal = getAuthenticatedPrincipal(request)!;
-        const [verify, reject] = await Promise.all([
+        const [verify, reject, verifyBuyer, rejectBuyer] = await Promise.all([
           authorizePlatformPermission(client, principal, "platform.finance.payment.verify"),
-          authorizePlatformPermission(client, principal, "platform.finance.payment.reject")
+          authorizePlatformPermission(client, principal, "platform.finance.payment.reject"),
+          authorizePlatformPermission(client, principal, "platform.finance.buyer.payment.verify"),
+          authorizePlatformPermission(client, principal, "platform.finance.buyer.payment.reject")
         ]);
-        return { canVerify: verify.allowed, canReject: reject.allowed };
+        return {
+          canVerify: verify.allowed,
+          canReject: reject.allowed,
+          canVerifyBuyerPayments: verifyBuyer.allowed,
+          canRejectBuyerPayments: rejectBuyer.allowed
+        };
       }
     ).then(capabilities => {
       if (capabilities !== null) response.status(200).json(capabilities);
