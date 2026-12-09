@@ -7,6 +7,7 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 
 type FollowUpStatus = "open" | "completed" | "cancelled";
 interface FollowUpRow {
@@ -80,7 +81,73 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
   }
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
-  const auditSink = new PostgresSecurityAuditSink(pool);
+  const auditSink = new PostgresSecurityAuditSink(pool);\n  const orchestrator = new RinovyxLocalAgentOrchestrator();
+
+  router.post("/store/follow-ups/agent/suggest", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 1 ||
+        typeof body.customerId !== "string" || !UUID_PATTERN.test(body.customerId)) {
+      response.status(400).json({ error: "invalid_acquisition_agent_request" });
+      return;
+    }
+    const customerId = body.customerId;
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "customer.read", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          name: string; record_type: "lead" | "customer"; source: "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
+          created_at: Date | string; open_follow_up_count: number; last_completed_follow_up_at: Date | string | null;
+          has_order: boolean;
+        }>(
+          `SELECT c.name, c.record_type, c.source, c.created_at,
+                  (SELECT count(*)::int FROM customer_follow_ups f
+                    WHERE f.tenant_id = c.tenant_id AND f.customer_id = c.customer_id AND f.status = 'open')
+                    AS open_follow_up_count,
+                  (SELECT max(f.completed_at) FROM customer_follow_ups f
+                    WHERE f.tenant_id = c.tenant_id AND f.customer_id = c.customer_id AND f.status = 'completed')
+                    AS last_completed_follow_up_at,
+                  EXISTS (SELECT 1 FROM orders o
+                    WHERE o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
+                      AND o.status IN ('confirmed', 'fulfilled')) AS has_order
+             FROM customers c
+            WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid AND c.archived_at IS NULL`,
+          [tenantId, customerId]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        const plan = orchestrator.run({
+          agent: "acquisition_follow_up",
+          context: {
+            customerName: row.name,
+            recordType: row.record_type,
+            source: row.source,
+            createdAt: iso(row.created_at),
+            now: new Date().toISOString(),
+            openFollowUpCount: row.open_follow_up_count,
+            lastCompletedFollowUpAt: row.last_completed_follow_up_at === null
+              ? null : iso(row.last_completed_follow_up_at),
+            hasOrder: row.has_order
+          }
+        });
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "rinovyx.acquisition_follow_up_suggestion", resourceId: customerId
+        }, transaction);
+        return plan;
+      }
+    }).then(plan => plan
+      ? response.status(200).json({ suggestion: plan })
+      : response.status(404).json({ error: "active_customer_not_found" }))
+      .catch(error => fail(response, error));
+  });
 
   router.get("/store/follow-ups", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
