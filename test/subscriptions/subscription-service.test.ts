@@ -111,6 +111,19 @@ describe("RINOVYX subscription application service", () => {
       .rejects.toThrow("Persisted subscription store mismatch");
   });
 
+
+  it("keeps tenant identity separate from store identity", async () => {
+    const onWrite = vi.fn();
+    const uow = unitOfWorkFor(initial, onWrite);
+
+    await expect(applySubscriptionCommand(uow, {
+      ...baseInput,
+      authenticatedStoreId: "different-store"
+    })).rejects.toThrow("Persisted subscription store mismatch");
+
+    expect(onWrite).not.toHaveBeenCalled();
+  });
+
   it("does not persist when lifecycle validation rejects the command", async () => {
     const onWrite = vi.fn();
     const uow = unitOfWorkFor(initial, onWrite);
