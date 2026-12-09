@@ -136,6 +136,26 @@
           <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value" id="metric-followups">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
         </div>
       </section>
+      <section id="acquisition-performance" aria-labelledby="acquisition-title">
+        <div class="section-head"><h2 id="acquisition-title">عملکرد جذب و تبدیل</h2><span>هم‌گروه سرنخ‌های ایجادشده در ۳۰ روز اخیر</span></div>
+        <div class="columns">
+          <article class="panel">
+            <h3>نرخ تبدیل سرنخ به مشتری</h3>
+            <div class="panel-sub">نسبت سرنخ‌های ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
+            <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px">
+              <div class="stat"><div class="stat-label">سرنخ ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
+              <div class="stat"><div class="stat-label">تبدیل‌شده</div><div class="stat-value" id="acquisition-converted">—</div></div>
+              <div class="stat"><div class="stat-label">نرخ تبدیل</div><div class="stat-value" id="acquisition-rate">—</div></div>
+            </div>
+            <div class="footnote">این نرخ بر اساس زمان ایجاد سرنخ محاسبه می‌شود؛ تبدیل‌های ثبت‌شده پیش از افزودن زمان‌سنجی جدید در این شاخص قابل بازسازی نیستند.</div>
+          </article>
+          <article class="panel">
+            <h3>عملکرد کمپین‌ها</h3>
+            <div class="panel-sub">فقط سرنخ‌های دارای کد منبع معتبر و تبدیل ثبت‌شده</div>
+            <div class="mvp-list" id="campaign-funnel-list"><div class="empty">در انتظار داده‌های کمپین</div></div>
+          </article>
+        </div>
+      </section>
       <section id="orders" aria-labelledby="orders-title">
         <div class="section-head"><h2 id="orders-title">وضعیت سفارش‌ها</h2><span>چرخه سفارش فروشگاه</span></div>
         <div class="columns">
@@ -770,7 +790,8 @@
       if (!response.ok) throw new Error("invalid");
       const data = await response.json();
       if (generation !== requestGeneration || !data || !data.store || !data.customers ||
-          !data.products || !data.orders || !data.followUps ||
+          !data.products || !data.orders || !data.followUps || !data.acquisition ||
+          !Array.isArray(data.acquisition.campaigns) ||
           !Array.isArray(data.orders.recordedTotals) ||
           !Array.isArray(data.followUps.upcoming) || !Array.isArray(data.recentOrders) ||
           typeof data.store.timezone !== "string") throw new Error("invalid");
@@ -778,6 +799,21 @@
       $("metric-customers").textContent = String(data.customers.activeCustomers);
       $("metric-products").textContent = String(data.products.activeProducts);
       $("metric-followups").textContent = String(data.followUps.open);
+      $("acquisition-leads").textContent = String(data.acquisition.leadsCreated);
+      $("acquisition-converted").textContent = String(data.acquisition.convertedFromCohort);
+      $("acquisition-rate").textContent = String(data.acquisition.conversionRatePercent) + "%";
+      const campaignList = $("campaign-funnel-list"); campaignList.textContent = "";
+      if (!data.acquisition.campaigns.length) {
+        showEmpty(campaignList, "داده منتسبی برای کمپین‌ها ثبت نشده است", "با ثبت سرنخ از کد منبع کمپین، عملکرد این بخش نمایش داده می‌شود.");
+      } else data.acquisition.campaigns.forEach(campaign => {
+        const row = document.createElement("div"); row.className = "mvp-row";
+        const main = document.createElement("div"); main.className = "mvp-row-main";
+        const name = document.createElement("b"); name.textContent = campaign.name;
+        const detail = document.createElement("span");
+        detail.textContent = campaign.channel + " · " + campaign.attributedLeads + " سرنخ · " +
+          campaign.converted + " تبدیل · نرخ " + campaign.conversionRatePercent + "%";
+        main.append(name, detail); row.append(main); campaignList.append(row);
+      });
       Object.keys(labels).forEach(key => $("order-"+key).textContent = String(data.orders[key]));
       $("follow-open").textContent = String(data.followUps.open);
       $("follow-overdue").textContent = String(data.followUps.overdue);
