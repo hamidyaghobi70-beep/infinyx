@@ -5,6 +5,7 @@ import {
 } from "../../src/security/tenant-authorization.js";
 import {
   withTenantTransaction,
+  MerchantSuspendedError,
   type SqlQueryResult,
   type TenantSqlClient,
   type TenantSqlPool
@@ -18,13 +19,17 @@ const correlationId = "20000000-0000-4000-8000-000000000001";
 function membershipPool(
   role: string | null,
   statements: string[] = [],
-  onRelease: () => void = () => {}
+  onRelease: () => void = () => {},
+  suspended = false
 ): TenantSqlPool {
   const client: TenantSqlClient = {
     async query<Row = Record<string, unknown>>(
       sql: string
     ): Promise<SqlQueryResult<Row>> {
       statements.push(sql);
+      if (sql.includes("FROM rinovyx_merchant_service_suspensions") && suspended) {
+        return { rows: [{ suspension_id: "00000000-0000-4000-8000-000000000099" } as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM tenant_memberships") && role !== null) {
         return {
           rows: [{
@@ -179,6 +184,53 @@ describe("tenant permission guard", () => {
     })).rejects.toThrow("Tenant authorization failed.");
     expect(execute).not.toHaveBeenCalled();
     expect(append).toHaveBeenCalledOnce();
+  });
+
+  it("blocks commercial writes for suspended tenants and commits a denial audit", async () => {
+    const identity = await principal();
+    const statements: string[] = [];
+    const append = vi.fn(async (_event: Parameters<SecurityAuditSink["append"]>[0], _transaction?: Parameters<SecurityAuditSink["append"]>[1]) => undefined);
+    const sink = { append } as unknown as SecurityAuditSink;
+    const execute = vi.fn(async () => "must-not-run");
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("manager", statements, () => {}, true),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "order.create",
+      audit: { sink, correlationId },
+      execute
+    })).rejects.toBeInstanceOf(MerchantSuspendedError);
+    expect(execute).not.toHaveBeenCalled();
+    expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(true);
+    expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(true);
+    expect(statements.at(-1)).toBe("COMMIT");
+    expect(append).toHaveBeenCalledOnce();
+    expect(append.mock.calls[0]?.[0]).toMatchObject({
+      type: "tenant.access.denied",
+      outcome: "denied",
+      tenantId,
+      resourceType: "rinovyx.merchant_suspension",
+      reasonCode: "merchant_suspended"
+    });
+  });
+
+  it("keeps debt-resolution permissions available while a tenant is suspended", async () => {
+    const identity = await principal();
+    const statements: string[] = [];
+    const execute = vi.fn(async () => "payment-submitted");
+    const sink = { append: vi.fn(async () => undefined) } as unknown as SecurityAuditSink;
+    await expect(runAuthorizedTenantOperation({
+      pool: membershipPool("owner", statements, () => {}, true),
+      principal: identity,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "commission.manage",
+      audit: { sink, correlationId },
+      execute
+    })).resolves.toBe("payment-submitted");
+    expect(execute).toHaveBeenCalledOnce();
+    expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(false);
   });
 
   it("runs protected work only after transaction, membership and permission checks", async () => {
