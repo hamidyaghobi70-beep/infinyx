@@ -799,3 +799,20 @@ Migration 046 source was re-checked. Both `claim_rinovyx_commission_suspension_o
 **Required real-PostgreSQL tests:** actual worker login has only the allowlisted EXECUTE grants; cannot SELECT/INSERT/UPDATE/DELETE tenant tables or outbox directly; cannot SET ROLE or inherit the routine owner; function owner is not privileged and is subject to RLS; mismatched tenant GUC and cross-tenant job/token pairs fail closed; claim/recovery/process operations work only through narrow entry points; default ACLs do not broaden privileges; stale lease and retry-ceiling behavior remain correct.
 
 No role, grant, function security mode, migration, credential, scheduler, or worker was changed. F-06 remains OPEN / BLOCKER; Migration 047 and worker provisioning remain HOLD.
+
+## 19. F-07 retry-budget compatibility gap — independent source review (2026-12-09)
+
+A further compatibility gap was identified between the Founder-approved F-07 policy and the current persisted outbox retry model:
+
+- Migration 042 sets `max_attempts` to 12 by default (allowed range 1–50).
+- Migration 046 increments `attempt_count` on every pending-to-processing claim and refuses a claim when `attempt_count >= max_attempts`.
+- The existing recovery path dead-letters an expired processing lease when the attempt ceiling is reached.
+- The approved F-07 policy requires a due job with no authoritative eligible overdue statement to remain retryable until the next authoritative eligibility point. The exact time until that point is not guaranteed to fit within 12 processing claims.
+
+Therefore, repeatedly claiming and evaluating a time-not-yet-eligible job can exhaust its current attempt budget and move it to `dead_letter` before the authoritative settlement cutoff. That would contradict the approved F-07 behavior if ordinary policy deferrals consume the same finite attempt budget as failed executions.
+
+**Design requirement (not implementation):** distinguish a successful policy deferral (`cutoff_not_reached` / no eligible statement yet) from a failed processing attempt. A policy deferral must persist a database-derived next evaluation time without treating it as a worker crash or consuming the bounded execution-failure budget. The design must still bound actual execution failures, preserve lease fencing, prevent hot polling, retain the immutable receipt/`due_at`, and ensure a future eligible job cannot be stranded. The existing state machine has no separately defined policy-deferral counter or state, so the exact representation must be specified before implementation.
+
+Required tests: a job must survive more than 12 time-based policy deferrals without premature dead-letter; a genuine repeated worker failure must still reach the configured failure ceiling; no retry may occur before the persisted next evaluation time; and a newly eligible statement must be evaluated at the next scheduled eligibility point.
+
+**Disposition:** F-07 product policy remains approved. Its retry-budget implementation contract is incomplete. No migration, schema, code, role, grant, worker, scheduler, or runtime change is made by this finding. This remains part of the F-05/F-06/F-07 worker-approval blocker set.
