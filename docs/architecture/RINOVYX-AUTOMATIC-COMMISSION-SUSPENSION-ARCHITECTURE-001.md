@@ -275,3 +275,14 @@ No worker role or grants have been provisioned. The claim/recovery primitives re
 The CI and Browser E2E workflows for the stated HEAD completed successfully. All nine CI jobs passed: PostgreSQL RLS Integration; Dependency Security Audit; Ubuntu Node 22 and 24; Windows Node 22 and 24; macOS Node 22 and 24; and Keycloak OIDC/PostgreSQL BFF Interoperability. RINOVYX RTL Browser E2E passed separately.
 
 This verification record is limited to the workflow checks and fixtures actually executed. It does not establish a running worker, worker-role grants, live scheduler, provider activation, real 24-hour-due claim under a worker identity, or end-to-end merchant suspension. F-02 remains OPEN / NOT IMPLEMENTED operationally. Founder approval remains PENDING and runtime activation remains PROHIBITED.
+
+
+## 16. Founder policy decision — receipt deadline before settlement eligibility (2026-12-09)
+
+**FOUNDER-APPROVED PRODUCT POLICY — F-07.**
+
+When the receipt-based Outbox evaluation becomes due (database receipt timestamp plus 24 hours) but no authoritative overdue settlement statement is yet eligible for suspension, the job MUST NOT be completed as a final no-op and MUST NOT suspend the merchant. It remains retryable/pending and is scheduled for re-evaluation at the next authoritative settlement eligibility point. The processor must re-read current settlement statements, dispute state, verified payments, posted adjustments, and active suspension state under the tenant service lock. Only the existing authoritative suspension predicate may authorize suspension.
+
+The 24-hour receipt deadline is an evaluation trigger, not a suspension authorization timestamp. The settlement cutoff and minimum suspension duration remain separate controls. Retry scheduling must be database-derived, bounded, and lease-fenced; it must not change the original receipt timestamp or due_at. If no eligible statement exists, the processor records/retries the no-eligibility outcome rather than completing the job. Retry exhaustion must follow the approved dead-letter/alert path and must never silently discard the obligation.
+
+This approval resolves the product-policy choice only. It does **not** approve implementation of Migration 047, any role/owner/grant/credential provisioning, worker or processor activation, scheduler activation, provider connection, merge, deployment, or release. Those remain separately gated.
