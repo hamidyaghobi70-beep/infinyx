@@ -1435,3 +1435,84 @@ Acceptance requires immutable historical pricing and invoices, deterministic ide
 OPEN decisions include immediate versus period-boundary upgrades; downgrade effective time; whether mid-cycle changes are permitted; proration basis and rounding; refundability and expiry of credits; tax and credit-note treatment; payment due timing; treatment of failed/unknown collection; whether any access is granted before payment; downgrade-over-limit behavior; cancellation interaction; price grandfathering; and applicable invoice/legal requirements. These decisions must be recorded as versioned policy before implementation.
 
 This section is architecture-only. It does not authorize code changes, migrations, provider connections, payment collection, refunds, journal postings, worker/scheduler activation, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 36. Subscription Renewal, Dunning and Payment Recovery Architecture
+
+### 36.1 Independent lifecycle dimensions
+
+Do not compress renewal into a single boolean or infer subscription status from the latest provider response. Maintain distinct, auditable state dimensions:
+- subscription lifecycle: active, cancellation-scheduled, cancelled, expired or other explicitly defined domain states;
+- invoice lifecycle: draft, issued, due, partially-paid, paid, voided or disputed, subject to approved accounting policy;
+- payment attempt lifecycle: created, submitted, pending, succeeded, failed, cancelled or unknown-outcome;
+- collection policy lifecycle: not-due, due, retry-scheduled, grace, exhausted or manual-review;
+- entitlement state: derived from subscription, invoice/payment facts and independent holds.
+
+Exact state names and transitions require domain review. An invoice being due does not itself prove a payment failed; a timeout does not prove a charge failed; a provider success response does not activate access until authenticated, correlated and reconciled.
+
+### 36.2 Renewal schedule and immutable billing obligation
+
+A renewal obligation must be derived from the subscription's persisted plan/price version and approved billing period. Persist the period start/end, currency, amount, tax components where applicable, invoice identity, policy version and deterministic renewal command identity. Do not recompute a historical invoice from the current catalog price. Price changes apply only according to an approved effective-date/grandfathering policy.
+
+Renewal scheduling must be idempotent. A unique domain key for tenant, subscription, period and renewal type prevents duplicate invoice obligations. The scheduler/worker must claim due work using a durable lease or equivalent concurrency-safe mechanism, with bounded lease duration, fencing token, attempt count and recoverable expiry. No worker is implied to exist by this design.
+
+### 36.3 Payment attempt identity and duplicate-charge prevention
+
+Separate the invoice/renewal obligation from each payment attempt. A payment attempt must have a stable internal ID and immutable reference to invoice, tenant, provider namespace, merchant account, amount, currency and idempotency identity. Retries after a definitive decline may create a new attempt only under approved policy; they must not create a new invoice obligation for the same billing period.
+
+Use provider idempotency keys where supported, derived from a stable internal attempt identity and persisted before external handoff. Reuse the same provider key for retries of the same logical attempt when the provider contract guarantees idempotency. Do not assume every provider offers durable idempotency or identical retention windows; record provider-specific guarantees and limitations. Never create a second logical attempt while the first attempt is pending or UNKNOWN_OUTCOME until reconciliation has established whether the first could have charged.
+
+Provider calls occur outside database transactions. Persist intent and outbox atomically first; then perform the provider handoff. Record request correlation and a privacy-safe response summary. Do not log card data, credentials, access tokens or unnecessary personal data.
+
+### 36.4 Provider event authentication and reconciliation
+
+A provider event is trusted only after cryptographic signature verification (or the provider's documented equivalent), timestamp/replay-window checks, merchant-account binding, environment validation and correlation to the expected internal payment attempt. A typed object or callback parameter is not proof of authenticity.
+
+Persist the provider event inbox identity and canonical payload fingerprint. Same provider namespace/account/event ID with the same fingerprint is a duplicate and must be idempotent. Same identity with changed payload is a security/consistency conflict requiring quarantine and review. Validate tenant, invoice, attempt, amount, currency and expected state before accepting a financial transition.
+
+Out-of-order events must not regress state. A late failure event cannot overwrite a verified success; a late success after a terminal local timeout must enter reconciliation rather than being discarded. Provider query/reconciliation APIs, signed webhooks and settlement reports are distinct evidence sources; their precedence and conflict handling require a provider-specific policy.
+
+### 36.5 Failure classification and retry policy
+
+Classify outcomes before retry:
+- definitive decline or provider-confirmed non-capture: may be eligible for a new attempt under approved retry policy;
+- transient transport failure before handoff is proven: retry the same persisted attempt only if provider idempotency contract makes this safe;
+- timeout/network loss after possible handoff: UNKNOWN_OUTCOME; reconcile using the same attempt/provider key and do not issue a second charge;
+- authentication/signature/account/amount/currency mismatch: fail closed, quarantine and alert; no automatic retry;
+- provider pending/processing: preserve pending state and poll or await authenticated events under bounded schedule;
+- database COMMIT ambiguity: destroy uncertain connection and reconcile durable state using the same command/event identity on a fresh connection.
+
+Retry policy must define eligible error classes, maximum attempts, exponential backoff with jitter, minimum/maximum intervals, total retry horizon, provider rate limits, quiet hours if relevant, and terminal escalation. These values are OPEN; do not invent them. Manual retry must be an audited command and must not bypass UNKNOWN_OUTCOME reconciliation.
+
+### 36.6 Grace, access and restriction policy
+
+Grace is a business policy, not an automatic consequence of a failed payment. Define its start event, duration, eligible failure classes, permitted capabilities, customer notices and terminal outcome. Do not extend grace on every duplicate webhook or retry. Persist a single authoritative grace window per invoice/subscription period with policy version and immutable start/end.
+
+During grace, entitlement behavior must be explicit and capability-specific. If policy permits continued operation, represent it as a bounded grace entitlement state; do not mark the invoice paid or subscription financially settled. At grace expiry, apply only the subscription-billing restriction scope approved by Founder. Commission, security, legal and manual-review holds remain independent. A successful reconciled subscription payment may lift only the matching subscription hold; recompute effective access against all other holds and current subscription facts.
+
+### 36.7 Renewal transaction choreography
+
+A safe future renewal flow is:
+1. Identify due subscription period from authoritative database time and immutable subscription/price version.
+2. Claim renewal obligation with a lease/fencing token and verify no active unresolved payment attempt.
+3. Create or retrieve the unique invoice and payment intent using stable identities.
+4. Commit invoice/attempt/outbox intent and audit atomically.
+5. Call provider outside the transaction with the persisted provider idempotency key.
+6. Store the handoff outcome; if ambiguous, mark UNKNOWN_OUTCOME and reconcile without a new charge.
+7. On authenticated, correlated success, atomically allocate payment to invoice, post balanced subscription journal, transition invoice/payment/subscription as policy allows, append audit and outbox.
+8. On definitive failure, schedule the next eligible attempt or grace transition under policy; do not post a payment journal.
+9. Update entitlement projection through version-fenced, idempotent outbox consumer.
+10. Reconcile invoices, attempts, provider events, journal postings and provider settlement reports; surface unresolved differences for manual review.
+
+Every step must be resumable after process crash. The worker must never infer that a provider call did not occur merely because its local response record is missing.
+
+### 36.8 Required verification scenarios
+
+Before implementation, test duplicate scheduler claims; lease expiry and stale worker fencing; concurrent renewals for the same period; price change after invoice issuance; provider idempotency key reuse; provider timeout before/after possible capture; duplicate and conflicting webhook identities; invalid signature, replay, wrong merchant account, wrong amount/currency/tenant; out-of-order success/failure events; pending-to-success and pending-to-failure transitions; late success after grace/hold; database COMMIT acknowledgement loss; worker crash after provider handoff; retry budget exhaustion; manual retry while outcome unknown; partial payment if supported; invoice allocation uniqueness; journal balance and uniqueness; and independent commission/security restrictions.
+
+Acceptance requires at most one invoice obligation per subscription period, no duplicate charge from retry, no paid state from untrusted evidence, no blind retry of unknown outcomes, balanced and unique journal postings, deterministic event replay, bounded dunning, recoverable worker leases and auditable manual intervention.
+
+### 36.9 Decisions and activation gates
+
+Founder/business/finance/legal/provider decisions remain OPEN for: billing interval and renewal anchor; invoice due date; grace duration and permitted features; retry classes/count/backoff/horizon; payment method storage and provider tokenization; provider idempotency guarantees; payment-attempt expiry; dunning notices and channels; taxes/fees/partial payments; manual review thresholds; suspension scope and reactivation policy; settlement reconciliation cadence; data retention; operational alerting and support ownership.
+
+This section is architecture-only. It does not authorize provider selection/connection, payment collection, retry execution, refund, schema/migration, roles/grants/RLS changes, worker/scheduler activation, customer notification, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
