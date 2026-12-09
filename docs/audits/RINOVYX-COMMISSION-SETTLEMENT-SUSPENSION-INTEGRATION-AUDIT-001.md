@@ -184,3 +184,31 @@ This is a design proposal only. No role, grant, credential, code path, scheduler
 The architecture draft now defines a least-privilege role contract and real-PostgreSQL verification matrix. Required properties include non-owner/non-superuser/non-`BYPASSRLS`, no membership in `infinyx_app` or privileged roles, object-by-object grants, tenant-scoped read-only access to financial source records, no ability to mutate payments/ledger/statements or lift suspensions, and no arbitrary outbox/audit writes. Exact function grants and the feasibility of a narrowly scoped audit INSERT path remain open design decisions.
 
 The test plan requires catalog-level positive and negative privilege assertions, RLS cross-tenant denial, wrong/expired lease rejection, default-privilege inspection, and disposable CI-only roles. No database role, grant, credential or production access was created. Role/grant implementation remains NOT APPROVED; scheduler and worker activation remain prohibited.
+
+
+## Integrated re-audit addendum — 2026-12-09, HEAD a5e60c316d677e87aeacb6a068a5ea9fe385db9d
+
+- Review basis: refreshed PR #163 metadata, exact branch HEAD, migrations 045–046, worker transaction design revision 0.1.9, PostgreSQL RLS integration test source, and workflow run/job records.
+- PR #163 remains OPEN / DRAFT / NOT MERGED. Its current base is `feature/security-foundation-v1-integrated` at `8e94176ef9070f5dc2eca4197abf4da37dafd1ce`.
+- Current HEAD workflow snapshot: PostgreSQL RLS Integration SUCCESS; Dependency Security Audit SUCCESS; Keycloak OIDC/PostgreSQL BFF interoperability SUCCESS; Ubuntu Node 22 SUCCESS; Windows Node 22 SUCCESS; macOS Node 22 SUCCESS; Windows Node 24 SUCCESS; Ubuntu Node 24 SUCCESS; RINOVYX RTL Browser E2E SUCCESS; macOS Node 24 QUEUED. Overall CI is therefore INCOMPLETE, not fully green.
+- The current PostgreSQL RLS job ran migrations and the existing real PostgreSQL RLS/session integration suite successfully. This does not prove the dormant worker lifecycle because no worker role is provisioned and claim/recovery/lease functions are not executed by that suite.
+- The latest test commit adds a catalog assertion for the forced tenant policy on `rinovyx_commission_suspension_outbox`. This verifies policy structure, not runtime cross-tenant behavior for a future worker.
+- Android PR #176 is a separate local-only shell track. Its exact head `17eb290de8a63bd5c11e584d3b672fe9451243c9` has a successful Debug APK workflow, including JavaScript/HTML validation and APK artifact upload. This is not device QA, release signing, backend integration, or production readiness.
+
+### F-05 — Standalone outbox completion bypass remains in Migration 045
+**Severity: BLOCKER for automatic worker approval**
+
+Migration 045 defines `transition_rinovyx_commission_suspension_outbox_lease(...)` with an accepted `complete` action. For a current unexpired lease, that action changes the outbox row to `completed`, sets `completed_at`, and releases lease fields. It does not require a suspension decision, suspension insert, or security-audit append in the same transaction. Although PUBLIC and `infinyx_app` execution are revoked and no worker role/grant currently exists, the function contract itself exposes a bypass to any future principal that receives EXECUTE.
+
+Required closure:
+1. Remove `complete` from the standalone lease-transition function, or otherwise make completion possible only through a single atomic processing entry point.
+2. The atomic entry point must re-check eligibility, write the suspension if appropriate, append the audit event, and complete the outbox row in one transaction.
+3. Add PostgreSQL tests proving the lease-transition function cannot independently complete a job and that injected failures in suspension/audit/outbox writes roll back the entire transaction.
+4. Re-audit function owner, SECURITY mode, RLS, role attributes, memberships, table/column privileges and function ACLs after the corrective migration.
+5. Keep Migration 047, role/grant/credential provisioning, scheduler, processor, and runtime activation on HOLD until separate Founder authorization and security review.
+
+### Updated release and approval decision
+
+**HOLD — NOT READY FOR RELEASE OR AUTOMATIC WORKER APPROVAL.**
+
+F-01 central suspension enforcement has a recorded implementation and PostgreSQL test path, but current-HEAD CI remains incomplete until macOS Node 24 finishes. F-02 automatic worker activation remains unimplemented and unauthorized. F-05 is an additional source-level security blocker. The current evidence does not authorize production migration, worker privileges, scheduler activation, merge, or release.
