@@ -95,6 +95,10 @@ function analytics(metrics: Extract<RinovyxLocalAgentRequest, { agent: "analytic
  * It has no model provider, network client, external side effects, or store-wide authority.
  */
 export class RinovyxLocalAgentOrchestrator {
+  run(request: Extract<RinovyxLocalAgentRequest, { agent: "marketing" }>): ReturnType<typeof createRinovyxMarketingPlan>;
+  run(request: Extract<RinovyxLocalAgentRequest, { agent: "sales" }>): ReturnType<typeof createRinovyxSalesReplySuggestion>;
+  run(request: Extract<RinovyxLocalAgentRequest, { agent: "analytics" }>): RinovyxAnalyticsResult;
+  run(request: RinovyxLocalAgentRequest): RinovyxLocalAgentResult;
   run(request: RinovyxLocalAgentRequest): RinovyxLocalAgentResult {
     if (!request || typeof request !== "object") throw new TypeError("Agent request is required.");
     switch (request.agent) {
