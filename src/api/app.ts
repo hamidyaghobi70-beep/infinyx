@@ -7,7 +7,9 @@ export interface ApiAppOptions {
   readonly securityBff?: RequestHandler;
   /** Optional shared store; omit only for single-process private development. */
   readonly rateLimitStore?: Store;
-  /** Optional protected API mount. Its middleware runs before its router/body parsers. */
+  /** Public buyer capability API; still protected by the global rate limit and its own token boundary. */
+  readonly publicApi?: Router;
+  /** Protected API mount. Authentication and CSRF checks run before its body parser. */
   readonly authenticatedApi?: {
     readonly middleware: RequestHandler;
     readonly router: Router;
@@ -31,6 +33,17 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   // The BFF owns its raw request boundary and must reject unexpected bodies
   // before the general-purpose JSON parser can consume them.
   if (options.securityBff) application.use(options.securityBff);
+
+  // Buyer capabilities are deliberately separate from cookie-authenticated
+  // seller/platform APIs. Their router accepts only a scoped bearer capability.
+  if (options.publicApi) {
+    application.use(
+      "/api/rinovyx/buyer",
+      express.json({ limit: "16kb" }),
+      options.publicApi
+    );
+  }
+
   // Authenticate and enforce CSRF before the app-owned API parser consumes bodies.
   if (options.authenticatedApi) {
     application.use(

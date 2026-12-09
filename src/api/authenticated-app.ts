@@ -1,6 +1,7 @@
 import type { Express, Router } from "express";
 import type { Pool } from "pg";
 import { createApiApp } from "./app.js";
+import { createRinovyxBuyerCapabilityRouter } from "./rinovyx-buyer-capability-router.js";
 import { createSecurityBffMiddleware } from "../web/security-bff.js";
 import { createWebSessionAuthMiddleware } from "../web/session-auth.js";
 import { PostgresWebSessionStore } from "../web/session-store.js";
@@ -64,6 +65,7 @@ export async function createAuthenticatedApiApp(
   return createApiApp({
     rateLimitStore,
     securityBff,
+    publicApi: createRinovyxBuyerCapabilityRouter(options.pool),
     authenticatedApi: {
       middleware: sessionAuth,
       router: options.router

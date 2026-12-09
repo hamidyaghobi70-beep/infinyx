@@ -55,7 +55,9 @@ async function withPlatformTransaction<T>(
       return null;
     }
     if ((permission === "platform.finance.payment.verify" ||
-         permission === "platform.finance.payment.reject") &&
+         permission === "platform.finance.payment.reject" ||
+         permission === "platform.finance.buyer.payment.verify" ||
+         permission === "platform.finance.buyer.payment.reject") &&
         !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
       await client.query("ROLLBACK");
       open = false;
@@ -118,6 +120,77 @@ export function createPlatformFinanceRouter(
   }
   if (mfaPolicy !== undefined) validatePlatformFinanceMfaPolicy(mfaPolicy);
   const router = Router();
+
+  router.get("/finance/buyer-payment-instructions", (request: Request, response: Response): void => {
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.buyer.payment.read",
+      async client => {
+        const result = await client.query<{ result: unknown }>(
+          "SELECT public.platform_list_seller_payment_instructions($1::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId]
+        );
+        return result.rows[0]?.result ?? [];
+      }, mfaPolicy, now
+    ).then(instructions => {
+      if (instructions !== null) response.status(200).json({ instructions });
+    });
+  });
+
+  router.post("/finance/buyer-payment-instructions/:paymentInstructionId/verify", (request: Request, response: Response): void => {
+    const id = request.params.paymentInstructionId;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      response.status(400).json({ error: "invalid_payment_instruction_id" }); return;
+    }
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "verification_body_must_be_empty" }); return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.buyer.payment.verify",
+      async client => {
+        const result = await client.query<{ result: { kind: string; status?: string } }>(
+          "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'verify', NULL) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      }, mfaPolicy, now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "payment_instruction_not_found" });
+      else if (result.kind === "not_pending") response.status(409).json({ error: "payment_instruction_not_pending", status: result.status });
+      else if (result.kind === "actor_conflict") response.status(409).json({ error: "independent_reviewer_required" });
+      else response.status(200).json({ status: "verified" });
+    });
+  });
+
+  router.post("/finance/buyer-payment-instructions/:paymentInstructionId/reject", (request: Request, response: Response): void => {
+    const id = request.params.paymentInstructionId;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      response.status(400).json({ error: "invalid_payment_instruction_id" }); return;
+    }
+    const body = bodyObject(request);
+    const reason = body?.reason;
+    if (!body || Object.keys(body).length !== 1 || typeof reason !== "string" ||
+        reason.trim().length < 3 || reason.trim().length > 500 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(reason)) {
+      response.status(400).json({ error: "invalid_rejection_reason" }); return;
+    }
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.buyer.payment.reject",
+      async client => {
+        const result = await client.query<{ result: { kind: string; status?: string } }>(
+          "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'reject', $3) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, reason.trim()]
+        );
+        return result.rows[0]?.result ?? { kind: "not_found" };
+      }, mfaPolicy, now
+    ).then(result => {
+      if (result === null) return;
+      if (result.kind === "not_found") response.status(404).json({ error: "payment_instruction_not_found" });
+      else if (result.kind === "not_pending") response.status(409).json({ error: "payment_instruction_not_pending", status: result.status });
+      else if (result.kind === "actor_conflict") response.status(409).json({ error: "independent_reviewer_required" });
+      else response.status(200).json({ status: "rejected" });
+    });
+  });
 
   router.get("/finance/settlements", (request: Request, response: Response): void => {
     void withPlatformTransaction(
