@@ -6,12 +6,12 @@
  * drafts until approved commercial configuration is published.
  */
 
-export const RINOVYX_PLAN_CODES = [
+export const RINOVYX_PLAN_CODES = Object.freeze([
   "basic",
   "professional",
   "pro",
   "business"
-] as const;
+] as const);
 
 export type RinovyxPlanCode = (typeof RINOVYX_PLAN_CODES)[number];
 
