@@ -2680,3 +2680,113 @@ Before any physical schema is proposed:
 ### 49.7 Authorization boundary
 
 Logical ERD and aggregate design only. No physical schema, SQL, migration, API, database, role, grant, provider, financial operation, worker, test, release or deployment was created or activated. DRAFT — NOT APPROVED — DESIGN ONLY.
+
+
+---
+
+## 50. Tenant isolation, RLS and authorization threat matrix
+
+**Revision:** R0.8.0  
+**Review basis:** read-only source inspection at commit `a115c94f12c601b3d63696e92235d995f1ee6e09`.  
+**Scope:** tenant identity, authenticated principal, membership, role-to-permission policy, transaction-local context, PostgreSQL RLS, privileged platform finance access, audit evidence, and worker boundaries.  
+**Status:** architecture/security review only. This section does not certify a live database or production deployment.
+
+### 50.1 Executive assessment
+
+The repository contains a meaningful application-layer tenant authorization boundary: trusted principals are created from verified identity/session objects; the tenant transaction resolves and locks active membership; the caller-supplied tenant identifier is treated as a selector rather than proof of access; role permissions are default-deny; and selected tenant-owned tables use ENABLE plus FORCE ROW LEVEL SECURITY with transaction-local `app.tenant_id`.
+
+That is **implemented source evidence**, not proof of effective isolation. The review did not connect to a database, inspect effective runtime role membership, inspect deployed grants/owners, execute cross-tenant adversarial queries, or validate every table and every migration against the live schema. RLS policy presence in migration files must not be reported as production isolation proof.
+
+**Overall classification: PARTIAL — source-level tenant authorization exists; database-role and runtime isolation remain unverified.** No production-readiness conclusion is made.
+
+### 50.2 Evidence inventory
+
+| Control surface | Source evidence reviewed | Source classification |
+|---|---|---|
+| Trusted principal | `src/core/authenticated-principal.ts`; `src/api/authenticated-app.ts`; `src/api/rinovyx-app.ts` | SOURCE IMPLEMENTED |
+| Authenticated API composition | `src/api/rinovyx-authenticated-router.ts`; `src/server.ts` | SOURCE IMPLEMENTED; runtime activation depends on configuration |
+| Tenant transaction | `src/persistence/tenant-transaction.ts` | SOURCE IMPLEMENTED |
+| Membership snapshot | `src/persistence/tenant-membership.ts` | SOURCE IMPLEMENTED |
+| Role/permission map | `src/security/tenant-authorization.ts` | SOURCE IMPLEMENTED |
+| Authorized operation wrapper | `src/security/authorized-tenant-operation.ts` | SOURCE IMPLEMENTED |
+| Tenant-scoped audit | `src/security/postgres-security-audit-sink.ts`; migrations 020 and 021 | SOURCE IMPLEMENTED |
+| Tenant RLS policies | migrations 001, 003, 027, 028, 030, 041, 042 and 039 (platform staff relations) | PARTIAL — migration evidence only |
+| Platform finance privileged boundary | migration 039 | SOURCE IMPLEMENTED; effective grants/role ownership require database verification |
+| Runtime DB identity / role membership | `src/persistence/postgres-pool-config.ts` | NOT VERIFIED — connection string is supplied externally; effective role is not asserted by the inspected pool code |
+| Live RLS behavior / bypass testing | No database session or test evidence was available in this review | NOT VERIFIED |
+| Worker/service database identity | Outbox migrations 042–046 reviewed by name; no live worker-role execution evidence in this bounded review | NOT VERIFIED |
+
+### 50.3 Threat matrix
+
+| ID | Threat / failure mode | Existing control and evidence | Classification | Required closure evidence |
+|---|---|---|---|---|
+| TIS-01 | Client supplies another tenant ID and gains access | `withTenantTransaction` treats tenant ID as a selector, establishes the transaction context, and reads active membership for the verified internal user under `FOR SHARE`. `authorizeTenantPermission` compares the locked membership tenant with the resource tenant. | SOURCE IMPLEMENTED | Cross-tenant API tests using two real tenants and two principals; verify non-disclosing response behavior. |
+| TIS-02 | Forged request object impersonates an authenticated user | `isAuthenticatedPrincipal` accepts only objects carrying a module-private WeakSet marker. Web-session principal creation requires a verified session object; authenticated app composition installs session authentication before the RINOVYX router. | SOURCE IMPLEMENTED | End-to-end session/OIDC tests and deployed cookie, origin, CSRF and audience configuration review. |
+| TIS-03 | Stale or inactive membership remains authorized | Membership is selected with status active and locked `FOR SHARE`; generation, version, role and membership ID are captured in the transaction context. Lifecycle migrations enforce versioned status transitions and audit evidence. | SOURCE IMPLEMENTED | Concurrent membership-revocation tests under the deployed isolation and connection configuration. |
+| TIS-04 | Unknown permission or role silently grants access | `evaluateTenantPermission` rejects unknown permission keys and returns false when a role map has no matching grant. The authorization wrapper checks membership, tenant equality and permission before domain execution. | SOURCE IMPLEMENTED | Exhaustive permission-matrix tests, including unknown role/permission inputs and every route-to-permission mapping. |
+| TIS-05 | A role receives broader rights than intended | Owner/admin/manager/editor/viewer mappings are explicit. Admin excludes security audit read, commission mutations, integration management and receipt recording; manager/editor/viewer receive narrower allowlists. | SOURCE IMPLEMENTED; policy semantics need Founder review | Approve a permission-to-role matrix for the commercial operating model and test every route. |
+| TIS-06 | Tenant transaction context leaks through a pooled connection | Tenant ID is set with `set_config(..., true)` after BEGIN, so the value is transaction-local. The transaction facade is invalidated and removed from its WeakMap context before client release. | SOURCE IMPLEMENTED | Pool-reuse tests: tenant A then tenant B then no-context query on the same physical connection; prove no residual setting or facade use. |
+| TIS-07 | Tenant RLS is disabled, not forced, or missing from a tenant-owned table | Several migrations explicitly enable and force RLS and bind tenant rows to `current_setting('app.tenant_id', true)`. The review did not enumerate every table and every effective policy in a live database. | PARTIAL | Automated schema inventory comparing every tenant-owned table to ENABLE/FORCE, policies, grants, ownership and tenant-aware foreign keys; run against every supported environment. |
+| TIS-08 | Application role bypasses RLS | Migration 039 defines `infinyx_app` as NOLOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE and NOREPLICATION, and rejects an existing role with unsafe attributes. | SOURCE IMPLEMENTED at migration level | Query `pg_roles`, role memberships, `current_user`, `session_user`, `current_setting('role')`, table owners and effective privileges in the deployed database. Confirm the actual DATABASE_URL principal cannot inherit or SET ROLE to a bypass role. |
+| TIS-09 | RLS custom setting is treated as a secret or unforgeable identity | The application sets `app.tenant_id` transaction-locally, but a PostgreSQL custom GUC is not itself an authenticated identity token. A database principal able to issue arbitrary SQL may set a different value. | DESIGN RISK / NOT CLOSED | Treat RLS as defense in depth, not protection against arbitrary SQL execution under the application credential. Restrict SQL construction, eliminate injection paths, minimize DB privileges, and separately test the threat model for a compromised application credential. Consider a database-enforced context mechanism whose setter cannot be freely invoked by the application role, if the threat model requires that stronger boundary. |
+| TIS-10 | Privileged platform finance access becomes a tenant bypass | Migration 039 isolates a NOLOGIN platform finance executor with BYPASSRLS and transfers ownership of narrowly named SECURITY DEFINER functions to it. Functions check `app.user_id`, active staff/account state and permission assignments; PUBLIC execution is revoked and the application group role receives explicit function EXECUTE grants. | SOURCE IMPLEMENTED; high-impact privileged boundary | Verify function owner, SECURITY DEFINER search_path, EXECUTE grants, role memberships, session user context, function behavior and audit output in a real database. Prove no direct table grants let `infinyx_app` bypass the functions. |
+| TIS-11 | Tenant data is exposed through platform-wide reads | Platform finance functions intentionally query cross-tenant settlement data behind distinct platform permissions and SECURITY DEFINER checks. This is a privileged platform function, not a tenant API capability. | SOURCE IMPLEMENTED; policy-sensitive | Founder-approved platform-finance access matrix, separation-of-duties tests and audit review. Confirm tenant roles cannot call or infer these functions. |
+| TIS-12 | Security denial audit is rolled back with the rejected operation | Permission denials are recorded in the tenant transaction and returned as a denial outcome; the wrapper rejects after the transaction commits. Membership bootstrap denial is recorded globally only after the tenant transaction is rolled back and its client released. | SOURCE IMPLEMENTED | Fault-injection tests for audit insert failure, transaction commit failure, pool size one and denial persistence. |
+| TIS-13 | Tenant audit or financial evidence is altered after creation | Migrations 020/021 provide append-only audit triggers; migration 030 protects the commission ledger; migration 041 protects payment receipt evidence. | SOURCE IMPLEMENTED for reviewed relations | Verify ownership and grants prevent TRUNCATE/trigger disable/owner-level mutation; extend the inventory to every audit and financial evidence table. |
+| TIS-14 | Cross-tenant references are created by mixing identifiers | Several reviewed tables use composite tenant-aware foreign keys, including commission assessment/order/campaign and settlement item/statement/assessment relations. | PARTIAL | Full relational inventory; every tenant-owned FK must include tenant identity or prove a deliberate global reference. |
+| TIS-15 | Invitation-token lookup crosses tenant RLS without a controlled privileged boundary | Migration 003 defines a SECURITY DEFINER token-hash lookup, fixes search_path and revokes PUBLIC execution; invitation acceptance calls the function before setting tenant-local context. The complete effective EXECUTE grant and function-owner path must be verified. | BLOCKED pending privilege-path verification | Inspect all later grants and the live function ACL/owner; prove only the intended application role can execute it and that token hash lookup returns no tenant data beyond the minimum tenant selector. |
+| TIS-16 | App code or a background worker uses an overprivileged database role | The inspected pool factory accepts externally supplied DATABASE_URL and does not itself assert the effective database role. Outbox tables have RLS and restricted write grants in reviewed migrations, but no worker runtime role was established here. | NOT VERIFIED | Identify every API, migration, worker and operator credential; verify login attributes, memberships, grants, ownership and role separation. Worker activation remains separately gated. |
+| TIS-17 | Platform or tenant permission changes are not attributable | Membership and platform staff lifecycle migrations add audit constraints/triggers; authorization denials have a security audit sink. | SOURCE IMPLEMENTED; end-to-end coverage unknown | Verify all role assignment, permission catalog and owner-transfer paths produce immutable, correlated audit records. |
+| TIS-18 | A route bypasses the shared authorization wrapper | The authenticated router composes many child routers and documents their independent enforcement. This bounded review inspected commission and order entry points but not every child route and every database query. | PARTIAL | Route inventory mapping every endpoint to principal source, tenant transaction, permission, suspension rule, audit and SQL tenant predicate. |
+
+### 50.4 Material findings requiring closure
+
+**F-50-01 — RLS context is a transaction-scoped application assertion, not an unforgeable database identity.**  
+The current pattern is useful and materially reduces accidental cross-tenant access. It does not, by itself, prevent arbitrary SQL executed under the application database credential from changing a custom GUC. SQL injection or a compromised application credential can therefore undermine the RLS selector. The threat model must explicitly state this limitation; do not describe the GUC as cryptographic or caller-proof isolation.
+
+**F-50-02 — Effective database principal is externally configured and not attested by the pool.**  
+Migration 039 creates or validates a safe NOLOGIN `infinyx_app` group role, but `DATABASE_URL` supplies the connection identity and the inspected pool code does not assert the connected role or prove its memberships. Migration success does not prove the deployed login role inherits only the intended application privileges. This is a release-blocking verification item.
+
+**F-50-03 — BYPASSRLS finance executor is a high-impact privileged boundary.**  
+The executor is NOLOGIN and its privileges are mediated by narrowly named SECURITY DEFINER functions with actor/permission checks. This is a defensible pattern only if ownership, function ACLs, search_path, role memberships, and all underlying table grants are verified in the deployed database. A single unsafe function or inherited role can expose all tenant finance records.
+
+**F-50-04 — Invitation token lookup needs a complete function ACL proof.**  
+The migration revokes PUBLIC access to the SECURITY DEFINER lookup, while application code calls it before tenant context is established. The intended application EXECUTE grant and effective function owner must be traced across all migrations and confirmed in the live database. Until then, classify the privileged entry path as blocked for release verification, not as proven available or proven exploitable.
+
+**F-50-05 — Source inspection is not a substitute for live adversarial isolation tests.**  
+The review has not run PostgreSQL with the actual application login, a tenant-A/tenant-B dataset, an empty tenant context, a reused pooled connection, a worker identity, or a platform finance identity. No RLS, grants, or tenant isolation test is marked PASS.
+
+### 50.5 Required verification protocol before release
+
+The following is a test plan, not permission to execute it against production:
+
+1. **Role inventory:** capture `pg_roles`, `pg_auth_members`, `session_user`, `current_user`, role settings, table owners, function owners and effective table/function ACLs for every runtime credential.
+2. **RLS inventory:** for every tenant-owned table, capture `relrowsecurity`, `relforcerowsecurity`, policies, owner, grants and tenant-aware foreign keys. Include views, partitions, SECURITY DEFINER functions and triggers.
+3. **Cross-tenant matrix:** with two real tenants, prove tenant A cannot read, update, delete, insert into or reference tenant B data through every API and direct application-role query.
+4. **Context lifecycle:** prove transaction-local tenant and user settings do not survive commit, rollback, failed BEGIN, failed COMMIT, connection destruction or pool reuse.
+5. **Role escalation:** prove the app login cannot SET ROLE, inherit, assume, or obtain the platform executor or any owner/BYPASSRLS role.
+6. **Privileged function review:** enumerate all SECURITY DEFINER functions; validate fixed search_path, minimal owner privileges, PUBLIC revocation, explicit EXECUTE grants, actor binding and denial audit.
+7. **Worker separation:** prove each outbox worker has only the minimum claim/complete permissions and cannot invoke tenant-facing or platform-finance privileged functions.
+8. **Failure injection:** audit sink failure, membership revocation race, stale membership generation, transaction rollback failure, ambiguous COMMIT, and unauthorized function execution must fail closed.
+9. **Evidence retention:** preserve SQL output, test version, schema migration version, role identity and commit SHA in a security verification report. Redact secrets and personal data.
+
+### 50.6 Acceptance gates
+
+| Gate | Required outcome | Current state |
+|---|---|---|
+| G-50-A Principal provenance | Only verified session/OIDC identity can create a trusted principal | SOURCE IMPLEMENTED; end-to-end verification pending |
+| G-50-B Membership and permission | Active tenant membership and explicit permission required for every tenant operation | SOURCE IMPLEMENTED; complete route matrix pending |
+| G-50-C RLS schema coverage | Every tenant-owned table has correct ENABLE/FORCE and policy | NOT VERIFIED |
+| G-50-D Runtime role | API login is non-superuser, non-owner, non-BYPASSRLS and least-privileged | NOT VERIFIED |
+| G-50-E GUC threat model | Custom GUC limitation is documented and mitigated in the SQL-injection/credential-compromise threat model | OPEN |
+| G-50-F Platform finance boundary | Executor/function ownership, ACLs and actor checks are proven in database | NOT VERIFIED |
+| G-50-G Invitation lookup | Function owner and exact EXECUTE grants are proven | BLOCKED |
+| G-50-H Adversarial tests | Cross-tenant and pooled-connection tests pass against the real application role | NOT RUN |
+| G-50-I Worker identity | Worker credentials and outbox permissions are isolated and proven | NOT VERIFIED |
+| G-50-J Audit durability | Denial and privileged action evidence survives expected failure paths | SOURCE IMPLEMENTED; failure-injection tests pending |
+
+**Section 50 disposition: REVISE REQUIRED / NOT RELEASE-READY.** Application-level authorization controls are present in source, but the effective database security boundary has not been proven. G-50-C through G-50-J remain open. No finding in this section authorizes a migration, database role/grant change, provider action, payment action, worker activation, merge or deployment.
+
+### 50.7 Authorization boundary
+
+This is a static read-only review and architecture record only. No source code, SQL migration, database schema, role, grant, provider, financial operation, worker, test execution, release or deployment was changed or activated. Existing document status remains **DRAFT — NOT APPROVED — DESIGN ONLY**.
