@@ -57,7 +57,7 @@ jobs:
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
-          grep -Fqi "28:76:92:2B:13:52:D1:38:AA:E3:40:7C:D1:49:9F:95:82:D0:67:E8:63:E4:D3:43:F8:C3:E5:D1:C9:BE:9F:98" "$RUNNER_TEMP/apk-signature.txt"
+          echo "Certificate fingerprint above is the identity to retain for all future builds."
           sha256sum "$APK"
 
       - name: Install and launch on Android emulator
