@@ -100,10 +100,11 @@ exports.up = pgm => {
         NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
     END;
     $media_executor_role$;
-    GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_media_executor;
+    GRANT USAGE, CREATE ON SCHEMA public TO infinyx_rinovyx_media_executor;
     GRANT SELECT, UPDATE (scan_status) ON TABLE rinovyx_product_images TO infinyx_rinovyx_media_executor;
     ALTER FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar)
       OWNER TO infinyx_rinovyx_media_executor;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_media_executor;
     REVOKE ALL ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) TO infinyx_app;
     REVOKE ALL ON TABLE rinovyx_product_images FROM PUBLIC;
