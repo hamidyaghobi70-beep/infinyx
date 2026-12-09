@@ -112,3 +112,38 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 **DEC-FIN-01 through DEC-FIN-04 are APPROVED as policy/design decisions.** DEC-FIN-05, DEC-FIN-07, DEC-FIN-08, DEC-FIN-09 and DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
 
 **Next required Founder decisions:** DEC-FIN-05 (subscription lifecycle), followed by DEC-FIN-07 (AI quota policy). Numeric commission rates remain unapproved and require a separate commercial decision.
+
+
+## 3.2 Decision preparation — DEC-FIN-05 Subscription lifecycle (PENDING)
+
+**Status:** Recommendation for Founder disposition only. The existing FIN-002 domain design and code audit are evidence; they do not prove operational billing. No implementation or activation is authorized.
+
+### Repository evidence and constraints
+- Subscription lifecycle transition logic, tenant-scoped application-service contracts, plan publication guards, payment reconciliation contracts and refund workflow source exist.
+- All four plan catalog entries remain draft with null price/entitlement version references.
+- Subscription persistence adapters are not wired to authenticated API routes; the reviewed branch has no subscription-specific migrations.
+- No completed invoice-issuance/renewal scheduler, trusted provider webhook adapter, refund provider handoff or active expiry/grace worker was established.
+- Consequently trial, renewal, dunning, grace, expiry and refund rules must remain policy/design until the complete operational chain is independently verified.
+
+### Recommended policy for Founder review
+
+1. **Trial duration and eligibility:** retain a 7-calendar-day trial, once per verified store/business identity. Do not require a payment card for trial entry in V0.1. Apply identity, phone/email verification, device/risk signals and abuse controls; do not let deletion/recreation trivially reset eligibility. Trial access is limited to the selected plan's expressly stated trial entitlements and a capped AI allowance.
+2. **No silent paid conversion:** trial does not automatically become a paid subscription. Before paid activation, the store must select a plan, see the amount and billing period, accept terms and complete a separately verified payment. Send reminders before trial expiry; after expiry, move to an expired/restricted state without charging.
+3. **Renewal and consent:** subscription renews only where the store has explicitly accepted recurring renewal terms and the applicable payment method/collection mandate. Show next renewal date, amount, period and cancellation route before purchase; send advance renewal notice and a payment receipt/renewal result.
+4. **Failed payment:** on a verified failed renewal, move ACTIVE to PAST_DUE; notify the store and preserve recovery access. Recommended retry schedule: initial failure, then retries after 1, 3 and 5 days, subject to provider retry guidance and idempotency. Do not retry an UNKNOWN_OUTCOME until provider reconciliation resolves it.
+5. **Grace period:** recommend 7 calendar days from the first confirmed failed renewal. During grace, preserve paid features where technically safe, show persistent payment warnings and block new plan upgrades/paid add-ons. At grace end, restrict paid-only features; preserve login, billing recovery, data export and read access to store records. No data deletion or commission-ledger alteration.
+6. **Cancellation:** store may cancel renewal at any time. Cancellation stops the next renewal but retains paid entitlements until the already-paid period ends, unless a separately disclosed legal/safety exception applies. Cancellation confirmation must state the effective date. No retroactive plan/rate mutation.
+7. **Expiry and reinstatement:** at paid-through expiry without successful renewal, change entitlement state deterministically to EXPIRED/restricted. Preserve store, customer, product, order and financial history. Successful later payment creates a new/renewed paid period and restores eligible features; it must not rewrite prior periods.
+8. **Upgrade/downgrade:** downgrade takes effect at the next period boundary. Upgrade takes effect only after explicit confirmation and verified payment. Proration is not yet settled: recommend no automatic prorated credit/debit in V0.1; use a clearly disclosed next-period change unless Founder approves a precise proration formula.
+9. **Subscription refunds:** keep subscription refunds separate from commission reversals and AI usage credits. Recommend case-based, auditable refunds for duplicate payment, material service non-delivery or legal requirement; voluntary cancellation alone stops renewal and does not silently trigger a refund of the already-started period. Any refund must be linked to the original invoice/payment and reconciled; never edit posted financial history.
+10. **Customer notices and audit:** record immutable plan/price/period/terms snapshots, consent evidence, actor, timestamps, invoice/payment identities, retry attempts, state transitions and notification delivery outcomes. Notices must state amounts in toman display while preserving canonical IRR accounting representation.
+
+### Exact Founder choices still required
+- Approve cardless 7-day trial and one-trial-per-verified-store rule.
+- Approve no automatic trial-to-paid conversion; explicit plan selection, terms acceptance and payment required.
+- Approve 7-day grace and retry schedule at days 0/1/3/5, with UNKNOWN_OUTCOME held for reconciliation.
+- Approve cancellation at any time with access through paid-through date; renewal stops.
+- Approve no automatic proration in V0.1; downgrade next period and upgrade after payment.
+- Approve the subscription refund direction above, subject to mandatory consumer-law rights and legal/accounting review.
+
+**No numerical or legal promise should be published before the relevant legal/accounting review.** Founder approval of this decision remains policy/design only; implementation, schema migration, provider connection, collection, scheduler/worker activation, customer billing, publication, merge and release require separate authorization.
