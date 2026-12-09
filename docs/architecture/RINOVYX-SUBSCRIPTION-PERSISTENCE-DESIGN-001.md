@@ -272,17 +272,21 @@ implemented; database adapter and PostgreSQL integration tests remain
 unimplemented. Release remains HOLD.
 
 
-### Identity boundary clarification
+### Identity model clarification
 
-The application service carries two distinct authenticated identifiers:
-`authenticatedTenantId` selects the tenant-scoped transaction and audit
-partition; `authenticatedStoreId` is resolved from the verified membership
-context and is compared with the subscription aggregate's `storeId`.
-They must not be assumed interchangeable. The repository adapter must still
-enforce the tenant predicate and RLS; the application-level store comparison
-is an additional fail-closed ownership check, not a replacement for database
-isolation. A regression test covers distinct tenant/store identifiers and a
-mismatched store identity.
+Repository inspection confirms that the current application models each
+store workspace as a `tenants` row: store profile routes read and update
+`tenants.id`, and products are keyed by `tenant_id`. There is no separately
+modeled store entity or independently authenticated store ID in the current
+membership context.
+
+Accordingly, the subscription application service treats the authenticated
+tenant ID as the canonical store-workspace ID and rejects a persisted
+subscription whose `store_id` differs from it. The proposed persistence
+schema retains the explicit `store_id` field as a consistency assertion,
+not as a second identity source. A future separate store entity would require
+an explicit, verified membership-to-store mapping and a reviewed schema
+change before this contract changes.
 
 
 ## 14. PostgreSQL adapter implementation (R0.1.3)
