@@ -301,3 +301,12 @@ Recommended privilege boundary (design proposal only): dedicated NOLOGIN/NOSUPER
 Atomicity requirement: the process-one-job entry point must verify the current lease, acquire the same tenant advisory lock as the manual suspension route, re-evaluate authoritative statement/payment/dispute state, insert at most one active suspension if eligible, append the system audit event, and complete the outbox row in one transaction. Any failure must roll back all business writes. Standalone p_action='complete' remains prohibited.
 
 Status: F-05, F-06 and F-07 remain open. No code, migration, role, grant, credential, scheduler, processor or runtime activation was changed. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
+
+
+## 16. Founder decision recorded — F-07 retry-until-authoritative-eligibility policy (2026-12-09)
+
+Founder explicitly approved the proposed policy: when the receipt-based Outbox deadline (receipt time + 24 hours) is due but no authoritative overdue settlement statement is eligible, the job must remain retryable and be scheduled for re-evaluation at the next authoritative settlement eligibility point. It must not be marked completed as a final no-op, and it must not trigger an early suspension.
+
+At retry, a future processor must re-evaluate current settlement statements, dispute state, verified payments, posted adjustments, and active suspension under the same tenant advisory lock as the manual suspension path. The receipt-based due_at is an evaluation trigger only. It cannot replace the settlement cutoff or the existing minimum-suspension-duration rule. Retry scheduling must be database-derived, bounded, and lease-fenced; the original receipt timestamp and due_at remain immutable. No-eligibility is a retryable outcome; only a valid authoritative decision may be committed as a final completion outcome. Exhausted retries must use the bounded dead-letter/approved-alert path, never silent drop.
+
+**Scope boundary:** this is approval of the product policy only. It does not authorize Migration 047, database role/owner/grant/credential changes, SECURITY mode changes, worker/processor implementation or activation, scheduler activation, provider connection, merge, deployment, or release. F-05 and F-06 remain open blockers; PR #163 remains Draft/Open/Unmerged and Release remains HOLD.
