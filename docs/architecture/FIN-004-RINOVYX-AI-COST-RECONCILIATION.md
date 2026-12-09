@@ -31,3 +31,7 @@ Provider, model portfolio, actual pricing, FX source, tax treatment and provider
 
 ## Non-authorization
 No provider account, credential, connection, paid benchmark or financial operation is authorized.
+
+## Repository cost-evidence status (R0.1.1)
+
+The reviewed source tree contains agent/model execution abstractions but no dedicated AI usage ledger, provider-cost repository, usage reconciliation worker or provider billing adapter was identified. No provider/model pricing schedule, measured token-cost sample, or production cost dataset was established by this review. Consequently, the 8% direct AI-cost target, 25% total variable-cost ceiling and 75% contribution-margin target remain unvalidated planning thresholds. The quota budget figures must not be presented as demonstrated unit economics until real provider/model benchmark evidence and infrastructure allocation are collected.
