@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.3
+- Revision: 0.1.4
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
@@ -101,6 +101,8 @@ A database trigger rejects an outbox row whose due time does not exactly match i
 
 The table has forced tenant RLS. The ordinary application role can INSERT only; it cannot SELECT, UPDATE, DELETE, truncate, claim, or complete work. No worker role or worker grant is provisioned in this revision. The row remains `pending` and inert until a separately reviewed worker boundary is implemented and explicitly activated. This is a durable outbox record, not a running queue consumer.
 
+Migration 043 adds a `BEFORE UPDATE` guard for the future worker boundary. It makes job identity, source receipt, job type, original due time, maximum attempts, and creation time immutable; enforces `0 <= attempt_count <= max_attempts`; prevents `next_attempt_at` from preceding `due_at`; and constrains state transitions. A pending-to-processing claim must increment the attempt count exactly once and cannot claim an exhausted job. Processing jobs may be renewed, retried to pending, completed, cancelled, or dead-lettered without changing the attempt count. Pending jobs may be cancelled, and may be dead-lettered only after exhausting attempts. These are database guards only: no worker role or runtime claim capability is granted.
+
 ## 7. Worker algorithm — design only
 
 When separately authorized and activated, a worker should:
@@ -180,6 +182,6 @@ Until all gates pass, the system remains manual-suspension only. No background w
 
 **DRAFT — NOT APPROVED.**
 
-The payment-receipt event boundary (migration 041), its owner-authorized API, and the durable dormant outbox (migration 042) are implemented on the RINOVYX product branch. The outbox deadline is derived directly in PostgreSQL from the persisted receipt timestamp, preserving database timestamp precision. The ordinary application role has INSERT-only access to the outbox; no worker role, claim operation, scheduler, processor, or automatic suspension is enabled.
+The payment-receipt event boundary (migration 041), its owner-authorized API, and the durable dormant outbox (migration 042) are implemented on the RINOVYX product branch. Migration 043 adds database-enforced immutable job identity, bounded attempt counts, due-time monotonicity, and legal lifecycle transitions. The outbox deadline is derived directly in PostgreSQL from the persisted receipt timestamp, preserving database timestamp precision. The ordinary application role retains INSERT-only access; no worker role, claim operation, scheduler, processor, or automatic suspension is enabled.
 
-The remaining implementation work is the separately reviewed worker/service boundary, including safe claim/lease recovery, retry policy, eligibility re-evaluation, audit atomicity, and PostgreSQL concurrency tests. The current manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline. All activation gates in Section 10 remain pending, and this revision grants no runtime activation permission.
+The remaining implementation work is the separately reviewed worker/service boundary, including safe claim/lease recovery, retry/backoff policy, eligibility re-evaluation, audit atomicity, and broader PostgreSQL concurrency/recovery tests. Migration 043's guard behavior is covered by new integration assertions, but those assertions await the current CI run. The current manual suspension cutoff is not silently reinterpreted as the Founder-defined 24-hour payment deadline. All activation gates in Section 10 remain pending, and this revision grants no runtime activation permission.
