@@ -94,10 +94,21 @@ function fakeUnit(options: {
       return true;
     }
   };
+  // The fake serializes transaction callbacks to model the repository's
+  // required payment-row lock. This is a contract test, not PostgreSQL proof.
+  let transactionTail: Promise<void> = Promise.resolve();
   const unit: SubscriptionRefundUnitOfWork = {
     async transaction(tenantId, work) {
       if (tenantId !== "tenant-a") throw new Error("tenant mismatch");
-      return work(tx);
+      const previous = transactionTail;
+      let release!: () => void;
+      transactionTail = new Promise<void>(resolve => { release = resolve; });
+      await previous;
+      try {
+        return await work(tx);
+      } finally {
+        release();
+      }
     }
   };
   return { unit, requests, audit, get lockCount() { return lockCount; } };
@@ -202,6 +213,67 @@ describe("subscription refund request application service", () => {
     expect(db.audit).toHaveLength(1);
   });
 
+
+  it("serializes concurrent partial-refund reservations and prevents over-refund", async () => {
+    const db = fakeUnit();
+    const firstInput: CreateSubscriptionRefundRequestInput = {
+      ...baseInput,
+      refundRequestId: "refund-concurrent-001",
+      auditEventId: "audit-concurrent-001",
+      idempotencyKey: "idem-concurrent-001"
+    };
+    const secondInput: CreateSubscriptionRefundRequestInput = {
+      ...baseInput,
+      refundRequestId: "refund-concurrent-002",
+      auditEventId: "audit-concurrent-002",
+      idempotencyKey: "idem-concurrent-002"
+    };
+
+    const results = await Promise.all([
+      createSubscriptionRefundRequest(db.unit, firstInput),
+      createSubscriptionRefundRequest(db.unit, secondInput)
+    ]);
+
+    expect(results.map(result => result.status).sort()).toEqual([
+      "created",
+      "refund_limit_exceeded"
+    ]);
+    expect(db.requests.size).toBe(1);
+    expect(db.audit).toHaveLength(1);
+    const reserved = [...db.requests.values()].reduce(
+      (sum, request) => sum + BigInt(request.amountMinorUnits),
+      0n
+    );
+    expect(reserved).toBeLessThanOrEqual(10000n);
+  });
+
+  it("returns one persisted request for concurrent identical idempotency keys", async () => {
+    const db = fakeUnit();
+    const firstInput: CreateSubscriptionRefundRequestInput = {
+      ...baseInput,
+      refundRequestId: "refund-concurrent-replay-001",
+      auditEventId: "audit-concurrent-replay-001",
+      idempotencyKey: "idem-concurrent-replay"
+    };
+    const secondInput: CreateSubscriptionRefundRequestInput = {
+      ...baseInput,
+      refundRequestId: "refund-concurrent-replay-002",
+      auditEventId: "audit-concurrent-replay-002",
+      idempotencyKey: "idem-concurrent-replay"
+    };
+
+    const results = await Promise.all([
+      createSubscriptionRefundRequest(db.unit, firstInput),
+      createSubscriptionRefundRequest(db.unit, secondInput)
+    ]);
+
+    expect(results.map(result => result.status).sort()).toEqual([
+      "created",
+      "idempotent_replay"
+    ]);
+    expect(db.requests.size).toBe(1);
+    expect(db.audit).toHaveLength(1);
+  });
 
   it("denies a refund command before persistence when authorization fails", async () => {
     const db = fakeUnit();
