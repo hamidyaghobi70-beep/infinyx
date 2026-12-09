@@ -22,7 +22,7 @@ const principal = await createTestPrincipal({
 
 const initialRow = {
   subscription_id: "sub-1",
-  store_id: "store-a",
+  store_id: "tenant-a",
   plan_version_id: "basic-v1",
   price_version_id: "price-v1",
   status: "pending_payment",
@@ -80,7 +80,6 @@ function fakePool(options: { failAudit?: boolean; storeId?: string } = {}) {
 
 const commandInput = {
   authenticatedTenantId: "tenant-a",
-  authenticatedStoreId: "store-a",
   subscriptionId: "sub-1",
   actor: { actorId: principal.userId, actorType: "store_user" as const },
   correlationId: "corr-sub-1",
@@ -158,7 +157,7 @@ describe("PostgreSQL subscription unit of work", () => {
     expect(db.calls).toHaveLength(0);
   });
 
-  it("fails closed when the persisted store does not match the authenticated store", async () => {
+  it("fails closed when the persisted store identity differs from the tenant workspace", async () => {
     const db = fakePool({ storeId: "store-b" });
     const unitOfWork = createPostgresSubscriptionUnitOfWork({
       pool: db.pool,
@@ -167,7 +166,7 @@ describe("PostgreSQL subscription unit of work", () => {
     });
 
     await expect(applySubscriptionCommand(unitOfWork, commandInput))
-      .rejects.toThrow("Persisted subscription store mismatch");
+      .rejects.toThrow("Persisted subscription store/tenant mismatch");
 
     expect(db.calls.at(-1)?.sql).toBe("ROLLBACK");
     expect(db.calls.some(call => call.sql.startsWith("UPDATE rinovyx_subscriptions"))).toBe(false);
