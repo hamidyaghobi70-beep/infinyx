@@ -7,6 +7,7 @@ import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
 import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
 import { createRinovyxMarketingAgentRouter } from "./rinovyx-marketing-agent-router.js";
+import { createRinovyxAnalyticsAgentRouter } from "./rinovyx-analytics-agent-router.js";
 import { createRinovyxSalesAssistantRouter } from "./rinovyx-sales-assistant-router.js";
 import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
 import { createRinovyxSuspensionRouter } from "./rinovyx-suspension-router.js";
@@ -41,6 +42,7 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: Plat
   router.use(createRinovyxOrderRouter(pool));
   router.use(createRinovyxMarketingRouter(pool));
   router.use(createRinovyxMarketingAgentRouter(pool));
+  router.use(createRinovyxAnalyticsAgentRouter(pool));
   router.use(createRinovyxSalesAssistantRouter(pool));
   router.use(createRinovyxCommissionRouter(pool));
   router.use(createRinovyxSuspensionRouter(pool));
