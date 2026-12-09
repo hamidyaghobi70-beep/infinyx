@@ -456,3 +456,41 @@ successful-payment activation path or silently treated as completed refunds.
 **Implementation state:** refund/reversal/chargeback processing is NOT
 IMPLEMENTED. Provider integration and production financial operations remain
 disabled. Release HOLD.
+
+
+## 18. Subscription refund-request workflow (R0.1.5)
+
+A refund request is a distinct, tenant-scoped workflow linked to the original
+subscription invoice and successful payment event. It is not a payment event,
+invoice mutation, subscription transition, or commission-ledger adjustment.
+
+The pure domain foundation in
+`src/subscriptions/subscription-refund-workflow.ts` defines these states:
+`requested`, `approved`, `rejected`, `handoff_started`,
+`unknown_outcome`, `succeeded`, `failed`, and `cancelled`.
+Transitions are version-fenced. Provider results are accepted only after a
+trusted internal provider boundary supplies the evidence; the TypeScript
+source marker is not cryptographic verification.
+
+Safety boundaries:
+- Approval records an internal decision only. It does not contact a provider.
+- `handoff_started` is a workflow marker, not proof that a provider received
+  or completed the request. A timeout or ambiguous response must become
+  `unknown_outcome`; do not retry blindly.
+- A later trusted reconciliation may resolve `unknown_outcome` to
+  `succeeded` or `failed`.
+- Provider result amount and currency must exactly match the refund request.
+  The request amount cannot exceed the original payment amount.
+- Concurrent and cumulative partial refunds require a tenant-scoped database
+  lock/serializable invariant against the original payment; the pure domain
+  check alone is insufficient.
+- Successful refund evidence must be append-only and linked to the original
+  payment and invoice. Do not rewrite the original successful payment event.
+- No automatic invoice credit note, entitlement revocation/proration,
+  commission adjustment, settlement change, or customer-facing promise is
+  implemented by this domain module. Each requires separate policy and
+  persistence design approval.
+
+**Implementation state:** pure refund-request transition logic and unit tests
+only. No refund persistence adapter, provider handoff, migration, API route,
+worker, or real financial operation exists. Release HOLD.
