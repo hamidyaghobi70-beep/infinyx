@@ -52,3 +52,12 @@ The inspected assessment implementation currently accepts only orders that are b
 The current order schema has no separate tax/shipping fields, and the assessment path uses the order's `total_minor_units` as the eligible merchandise basis for this release. The stored field is named `eligible_net_minor_units`, but the reviewed path does not independently subtract tax, shipping, discounts or returns. Do not describe this as a fully normalized net-sales basis until those components and adjustment rules are modeled.
 
 The rate lookup requires an effective tenant rate rule. Merchant self-service rate mutation is disabled, and no rate-provisioning route was identified in the inspected platform finance router. The code comments state that no commission rate is Founder-approved and assessment fails closed when no effective rule exists. Rate governance/provisioning therefore remains a prerequisite, not a completed customer-facing workflow.
+
+
+## DEC-FIN-09 policy proposal addendum (R0.1.2)
+
+Detailed due/overdue, notice, dispute, UNKNOWN_OUTCOME, manual review, restriction and reinstatement policy is proposed in `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`.
+
+The recommended V0.1 policy keeps the existing database-owned receipt timestamp + 24-hour due calculation, but changes enforcement posture to overdue manual review only; no automatic suspension. Disputed amounts and unresolved payment outcomes are protected from enforcement until resolved. Payment submission is not settlement; trusted finance verification is required.
+
+Repository evidence still indicates the outbox path is dormant and no active worker was established in the reviewed source/scripts inventory. This addendum does not authorize activation or implementation.
