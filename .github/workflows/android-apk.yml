@@ -1,4 +1,4 @@
-name: RINOVYX Android Release APK
+name: RINOVYX Android APK
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build-release-apk:
+  build-android-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -22,17 +22,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify signing secrets and restore keystore
+      - name: Detect signing configuration
+        id: signing
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          test -n "$ANDROID_KEYSTORE_PASSWORD"
-          test -n "$ANDROID_KEY_ALIAS"
-          test -n "$ANDROID_KEY_PASSWORD"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
-          test -s "$ANDROID_KEYSTORE_FILE"
-          chmod 600 "$ANDROID_KEYSTORE_FILE"
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+            test -s "$ANDROID_KEYSTORE_FILE"
+            chmod 600 "$ANDROID_KEYSTORE_FILE"
+            echo "variant=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "variant=debug" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets are not configured; building an installable debug-signed beta APK."
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -47,20 +50,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build signed release APK
+      - name: Build APK
         working-directory: android
-        run: gradle assembleRelease
-
-      - name: Verify APK signature
+        shell: bash
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-release.apk"
+          if [[ "${{ steps.signing.outputs.variant }}" == "release" ]]; then
+            gradle assembleRelease
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.signing.outputs.variant }}" == "release" ]]; then
+            APK="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rinovyx-android-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: rinovyx-android-${{ steps.signing.outputs.variant }}-beta
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
