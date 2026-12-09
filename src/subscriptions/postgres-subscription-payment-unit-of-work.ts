@@ -118,7 +118,7 @@ async function appendAudit(tx: TenantTransaction, event: SubscriptionAuditEvent)
 }
 function createTransaction(tx: TenantTransaction, tenantId: string): SubscriptionPaymentTransaction {
   return Object.freeze({
-    async claimProviderEvent(input): Promise<{ claimed: true } | { claimed: false; existing: PaymentEventClaim }> {
+    async claimProviderEvent(input: Parameters<SubscriptionPaymentTransaction["claimProviderEvent"]>[0]): Promise<{ claimed: true } | { claimed: false; existing: PaymentEventClaim }> {
       if (input.tenantId !== tenantId || input.event.tenantId !== tenantId) {
         throw new SubscriptionRepositoryBoundaryError("Payment event tenant mismatch");
       }
@@ -164,7 +164,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
         }
       };
     },
-    async getInvoice(requestTenantId, invoiceId): Promise<IssuedSubscriptionInvoiceSnapshot | null> {
+    async getInvoice(requestTenantId: string, invoiceId: string): Promise<IssuedSubscriptionInvoiceSnapshot | null> {
       if (requestTenantId !== tenantId) throw new SubscriptionRepositoryBoundaryError("Payment invoice tenant mismatch");
       const rows = await tx.query<InvoiceRow>(
         `SELECT tenant_id, invoice_id, subscription_id, status, total_minor_units::text,
@@ -186,7 +186,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
         periodStart, periodEnd
       });
     },
-    async getSubscription(requestTenantId, subscriptionId): Promise<SubscriptionRecord | null> {
+    async getSubscription(requestTenantId: string, subscriptionId: string): Promise<SubscriptionRecord | null> {
       if (requestTenantId !== tenantId) throw new SubscriptionRepositoryBoundaryError("Payment subscription tenant mismatch");
       const rows = await tx.query<SubscriptionRow>(
         `SELECT subscription_id, store_id, plan_version_id, price_version_id,
@@ -198,7 +198,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
       );
       return rows[0] ? mapSubscription(rows[0]) : null;
     },
-    async markInvoicePaid(input): Promise<boolean> {
+    async markInvoicePaid(input: Parameters<SubscriptionPaymentTransaction["markInvoicePaid"]>[0]): Promise<boolean> {
       if (input.tenantId !== tenantId) throw new SubscriptionRepositoryBoundaryError("Payment invoice update tenant mismatch");
       const rows = await tx.query<{ invoice_id: string }>(
         `UPDATE rinovyx_subscription_invoices
@@ -214,7 +214,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
       );
       return rows.length === 1;
     },
-    async setPaymentEventState(input): Promise<void> {
+    async setPaymentEventState(input: Parameters<SubscriptionPaymentTransaction["setPaymentEventState"]>[0]): Promise<void> {
       if (input.tenantId !== tenantId) throw new SubscriptionRepositoryBoundaryError("Payment event state tenant mismatch");
       const rows = await tx.query<{ payment_event_id: string }>(
         `UPDATE rinovyx_subscription_payment_events
@@ -226,7 +226,7 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
       );
       if (rows.length !== 1) throw new SubscriptionRepositoryBoundaryError("Payment event state transition conflict");
     },
-    async compareAndSwapSubscriptionWithAudit(input): Promise<boolean> {
+    async compareAndSwapSubscriptionWithAudit(input: Parameters<SubscriptionPaymentTransaction["compareAndSwapSubscriptionWithAudit"]>[0]): Promise<boolean> {
       if (input.tenantId !== tenantId || input.auditEvent.tenantId !== tenantId ||
           input.auditEvent.subscriptionId !== input.nextRecord.subscriptionId ||
           input.nextRecord.version !== input.expectedVersion + 1) {
