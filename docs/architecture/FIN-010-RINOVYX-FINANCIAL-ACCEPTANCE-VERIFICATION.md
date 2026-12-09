@@ -188,3 +188,27 @@ Required PostgreSQL evidence includes atomic confirmation/audit, arithmetic and 
 **Evidence status:** this plan is a design artifact only. No migration SQL, backfill, code, PostgreSQL test, RLS/grant change, receipt/commission runtime change or production operation has been performed by registering it. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
 
 **Disposition:** No implementation, database migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Order financial PostgreSQL test specification traceability (R0.7.0)
+
+Detailed PostgreSQL test design registered at `docs/architecture/RINOVYX-ORDER-FINANCIAL-POSTGRESQL-TEST-SPEC-001.md` (ID: `RINOVYX-ORDER-FIN-PG-TEST-SPEC-001`, R0.1.0).
+
+The specification defines explicit test identifiers and expected outcomes for:
+- migration directory integrity, runner order, full syntax-check coverage and schema catalog;
+- atomic order confirmation, immutable snapshots, line/discount/charge arithmetic and deterministic rounding;
+- legacy evidence classification and dry-run repeatability;
+- full customer-payable receipt validation and idempotency;
+- commission eligibility and net-merchandise basis;
+- actual-role RLS/grants, cross-tenant denial and pooled-connection context cleanup;
+- concurrent transactions, UNKNOWN_OUTCOME, crash/replay and backup/restore.
+
+A suite is PASS only with reproducible evidence tied to the exact candidate SHA, migration manifest, PostgreSQL/runner versions, applied schema state and actual runtime role. Mock-only tests, source-file presence, skipped critical cases or CI from another SHA do not pass database acceptance.
+
+Synthetic fixtures only. Shadow calculation must have no financial side effects. Receipt and commission consumer tests/cutovers remain separately authorized. The specification itself is not test execution evidence.
+
+**Baseline:** PR #177 head `5dc9c9b5aa88cf618e71a3c614bbd183c96a7666` before this documentation sequence. Refresh the exact candidate SHA before implementation or acceptance.
+
+**Evidence status:** test specification registered; tests NOT RUN; PostgreSQL/RLS/grant acceptance NOT ESTABLISHED; financial release remains HOLD.
+
+**Disposition:** No test code, migration, backfill, database/security change, receipt/commission runtime change, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Open/Draft/Not Merged.
