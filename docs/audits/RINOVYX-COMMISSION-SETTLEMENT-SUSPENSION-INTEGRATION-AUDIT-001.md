@@ -266,3 +266,14 @@ This section supersedes earlier queued/running CI snapshots above for the exact 
 - Cloudflare preview for the Android PR reported Failed / Not deployed. No deployment occurred.
 
 **Decision:** Both PRs remain Draft/Open/Unmerged. Release remains HOLD. The only pending CI item on PR #163 is macOS Node 22; F-05 and the previously listed production, policy, finance, MFA, hosting, worker, and Android readiness gates remain open.
+
+
+## 13. CI completion for audit-report commit — 2026-12-09
+
+- PR #163 remains Open / Draft / Not Merged at HEAD `3358ec24c4b5c82ef4b8fe9f766913c2c13adef7`.
+- CI run `48383110234` is now completed with all nine of nine jobs successful: PostgreSQL RLS Integration, Keycloak OIDC/PostgreSQL BFF Interoperability, Dependency Security Audit, Ubuntu Node 22/24, Windows Node 22/24, and macOS Node 22/24.
+- Separate Browser E2E run `48383110235` completed successfully.
+- This closes the CI-completion item for this exact audit-report commit. It does not close F-05, does not exercise an enabled outbox worker, and does not establish production deployment or release readiness.
+- PR #176 remains Open / Draft / Not Merged. Its Debug APK success is evidenced by run `48381638698` on prior source HEAD `b2571ee4254c597a4e2670e8866d3ab987ad7c10`. The QA report was subsequently updated on Android branch HEAD `abcd84195f3c6f53207a73ca96b794875ad53129`; no new Android build result is claimed for that documentation-only commit.
+
+**Current decision:** CI for PR #163 is green on the exact HEAD above; Release remains HOLD. F-05 and the worker/security, finance, production OIDC/MFA, hosting, policy, and Android device/release integration gates remain open. No Migration 047, worker role/grant/credential, processor, scheduler, merge, deployment, or release was performed.
