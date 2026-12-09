@@ -1742,3 +1742,90 @@ Acceptance requires server-derived tenant scope, deny-by-default authorization, 
 Founder/security/legal/provider decisions remain OPEN for canonical role mapping, step-up authentication, refund approval thresholds, rate limits, webhook replay window, secret-management provider, token retention, incident severity and notification obligations, log retention, worker identity and database grant design.
 
 This section is architecture-only. It does not authorize credential creation/rotation, provider connection, payment operations, role/grant/RLS changes, migration, worker activation, security policy deployment, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 40. Billing Architecture Readiness, Release Gates and Founder Decision Register
+
+### 40.1 Readiness is evidence-based, not document-count based
+
+Completing architecture sections does not establish implementation readiness, operational readiness, financial correctness or permission to launch. Readiness must be assessed against traceable evidence: approved policies, reviewed designs, implemented controls, reproducible tests, operational ownership, provider certification and production safeguards. A checklist item without evidence remains NOT VERIFIED.
+
+Maintain separate statuses for architecture drafted, architecture reviewed, Founder-approved policy, implementation authorized, implementation complete, security reviewed, finance/legal reviewed, test evidence accepted, operationally ready and production release approved. No status automatically implies the next.
+
+### 40.2 Required architecture baselines
+
+Before implementation authorization, consolidate and resolve:
+- canonical tenant/principal/membership authorization model;
+- subscription cardinality and lifecycle state machine;
+- published plan/price versioning and effective-date policy;
+- entitlement catalogue, limits, metering and over-limit behavior;
+- invoice identity, numbering, period and tax policy;
+- subscription journal chart of accounts and balancing rules;
+- payment provider trust boundary, event inbox and idempotency guarantees;
+- renewal, dunning, grace and cancellation policies;
+- refund, credit, chargeback and dispute treatment;
+- commission/subscription financial separation and any explicit cross-domain rules;
+- worker/outbox identities, leases, privileges and recovery;
+- reconciliation, exception ownership and closure criteria;
+- retention, privacy, legal invoice and customer notification requirements.
+
+Conflicts between sections or existing repository contracts must be resolved in a versioned decision record before implementation. Do not silently choose a policy merely to make a workflow executable.
+
+### 40.3 Implementation authorization packet
+
+Any request to implement must identify exact repository, branch, base commit, scope, files/modules, migration range, API surface, provider/environment, test plan, rollback plan and explicit exclusions. It must also state whether authorization covers code only or separately includes schema/migrations, role/grant/RLS changes, provider sandbox access, live provider access, worker activation, financial operations, customer communications, deployment or release.
+
+A broad statement such as "start implementation" must not be interpreted as authorization for live payments, refunds, provider credentials, production workers or deployment. Each high-impact capability requires explicit permission at its boundary.
+
+### 40.4 Minimum verification and review gates
+
+Before any production consideration, require:
+1. Static/source review against approved architecture and threat model.
+2. Unit and property-based tests for state transitions, money arithmetic, idempotency and journal balance.
+3. Real database integration tests for transaction isolation, RLS, locking, uniqueness, lost COMMIT acknowledgement and worker lease fencing.
+4. Provider sandbox contract tests for authentication, idempotency, timeout, duplicate/out-of-order events, refunds and reconciliation.
+5. Cross-tenant and privilege-boundary security tests.
+6. Failure-injection tests for process crash before/after handoff, database outage, queue duplication and provider unavailability.
+7. Migration forward/rollback or safe-recovery review with data-volume and lock assessment.
+8. Observability, alerting, runbooks, support ownership and incident response evidence.
+9. Finance/legal review of invoice, tax, refund, retention and jurisdiction-specific obligations.
+10. Independent final integrated audit with exact commit, test-run IDs, migration state, workflow evidence and unresolved findings.
+
+A green CI result alone is insufficient. A successful sandbox payment alone is insufficient. A source-level design or mock test alone is insufficient.
+
+### 40.5 Rollout and containment strategy
+
+If separately authorized after all gates, use a staged rollout: isolated development, provider sandbox, internal controlled test tenant, limited non-production pilot, then explicitly approved production cohort. Each stage requires entry/exit criteria, data isolation, monitoring, rollback/containment and a named owner. Do not activate automated renewals, retries, refunds or suspension globally by default.
+
+Feature flags must default off for unapproved financial automation. A kill switch must stop new handoffs without deleting pending intents or suppressing reconciliation. In-flight unknown outcomes must remain visible and recoverable. Rollback must not reverse immutable journal history or create duplicate provider operations.
+
+### 40.6 Operational ownership and service objectives
+
+Assign accountable owners for billing policy, provider integration, finance reconciliation, security incidents, worker operations, customer support and legal/privacy obligations. Define service objectives for renewal processing, webhook ingestion, unknown-outcome resolution, reconciliation completion, exception aging and customer response. Targets, staffing and support hours are OPEN and require explicit approval.
+
+Operational dashboards are derived views. The authoritative record remains the immutable domain, event, invoice and journal data. Every manual intervention must be attributable, reasoned, idempotent where applicable and independently auditable.
+
+### 40.7 Consolidated Founder decision register
+
+The following remain unresolved and require explicit Founder direction, with finance/legal/security/provider input where appropriate:
+- subscription count/cardinality per tenant and billing account ownership;
+- plan names, price, currency, billing interval, tax and grandfathering;
+- trial, prepayment and access-before-payment rules;
+- quotas, usage metering, reset windows and over-limit behavior;
+- upgrade/downgrade timing and proration;
+- renewal anchor, invoice due date, retries and grace duration;
+- payment provider, merchant account, idempotency and settlement evidence;
+- cancellation timing, unused value, refund/credit/void rules;
+- chargeback, dispute, write-off and outstanding balance handling;
+- entitlement behavior under each independent hold;
+- customer notifications, data retention, export and deletion;
+- worker privileges, operational ownership, alerting and escalation;
+- legal jurisdiction, tax invoices and regulatory obligations;
+- exact implementation scope and separately authorized operational capabilities.
+
+No financial values, timelines, retries, access exceptions or legal conclusions are invented by this design.
+
+### 40.8 Current disposition
+
+Sections 26–40 are architecture proposals and repository observations with explicitly bounded evidence. They do not collectively constitute Founder approval, implementation authorization, provider selection, payment authorization, migration approval, role/grant/RLS approval, worker activation, customer onboarding, production enforcement, release or deployment. All unresolved policies remain OPEN; this document remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+The next action requiring Founder input is to review and decide the policy items in section 40.7. Until then, architecture work may continue only where it does not presuppose those decisions; implementation and operational activation remain blocked.
