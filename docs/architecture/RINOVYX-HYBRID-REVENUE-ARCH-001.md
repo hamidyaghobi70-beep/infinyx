@@ -1,8 +1,8 @@
 # RINOVYX — Hybrid Revenue & Subscription Architecture
 
 **Document ID:** RINOVYX-HYBRID-REVENUE-ARCH-001  
-**Revision:** R0.1.0  
-**Status:** DRAFT — NOT APPROVED  
+**Revision:** R0.2.0  
+**Status:** DRAFT — FOUNDER DESIGN BASELINE APPROVED — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Scope:** Subscription packaging, entitlement control, subscription billing boundaries, and coexistence with sales commission  
 **Release status:** HOLD
@@ -504,3 +504,48 @@ Safety boundaries:
 tenant-scoped persistence port, request-creation service, and fake-unit tests
 exist. No PostgreSQL adapter, schema, migration, approval policy, provider
 handoff, API route, worker, or real financial operation exists. Release HOLD.
+
+
+## 19. Founder-approved pricing design baseline (R0.2.0)
+
+The Founder approved the proposed four-plan monthly price anchors for architecture and product-design use only:
+
+| Plan | Monthly design price |
+|---|---:|
+| Basic | 299,000 toman |
+| Professional | 699,000 toman |
+| Pro | 1,490,000 toman |
+| Business | From 3,900,000 toman; contract-based |
+
+The approved-for-design billing discount schedule is monthly 0%, quarterly 5%, semiannual 10%, and annual 15%. The detailed calculations, preliminary quota envelope, AI credit semantics, unit-economics targets, and cost-validation requirements are specified in `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`.
+
+### 19.1 Economic design guardrails
+
+- Direct AI-provider cost target: <= 8% of net subscription revenue after discounts.
+- Total variable service-cost target: <= 25% of net subscription revenue.
+- Contribution-margin target: >= 75% before fixed overhead, tax, marketing, and general operating costs.
+- AI usage is metered through normalized credits; no unlimited AI promise or unapproved automatic overage.
+- Preliminary store, seat, product, customer/lead, and AI-credit quotas are planning assumptions only and require pilot/provider cost validation.
+
+These are internal targets, not audited actual margins or verified unit economics.
+
+### 19.2 Decisions resolved for design
+
+1. Four monthly price anchors are approved as the design baseline.
+2. The proposed monthly/quarterly/semiannual/annual discount schedule is approved for design baseline.
+3. Subscription revenue remains separate from commission revenue and settlement.
+4. Plan labels and price values do not themselves grant runtime access.
+
+### 19.3 Decisions still open
+
+- Provider selection, model mix, actual AI cost coefficients, and infrastructure cost baseline.
+- Final customer-facing quota commitments and usage-metering coefficients.
+- Trial eligibility and abuse controls.
+- Proration, failed-renewal retry schedule, grace period, cancellation timing, and refund/chargeback policy.
+- Tax, invoice, legal seller, jurisdiction, and consumer/business terms.
+- Business capacity, service commitments, and exact feature readiness.
+- Publication, purchasability, and production activation.
+
+This addendum supersedes earlier statements in this architecture that all plan prices and billing-period options remain undecided, solely for the design-baseline decisions above.
+
+**Founder authorization boundary:** the decision does not authorize public price display, plan publication, checkout, payment collection, provider connection, financial operations, migrations, database permission changes, workers, deployment, release, or customer onboarding. Release remains HOLD.
