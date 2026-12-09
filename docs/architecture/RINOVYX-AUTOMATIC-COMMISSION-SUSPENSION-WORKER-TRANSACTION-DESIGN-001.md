@@ -1,0 +1,89 @@
+# RINOVYX Automatic Commission Suspension — Worker Transaction Design
+
+- Document ID: RINOVYX-WORKER-TX-DESIGN-001
+- Revision: 0.1.0
+- Status: DRAFT — NOT APPROVED
+- Founder Approval: PENDING
+- Runtime Activation: NOT AUTHORIZED
+- Related PR: #163
+- Scope: design only; no worker role, grant, scheduler, processor, or provider is created or activated.
+
+## 1. Purpose and boundary
+
+Define the atomic processing boundary for an already-claimed `evaluate_commission_suspension` outbox job. The worker must re-evaluate current settlement facts; a 24-hour-old customer-payment receipt is only the durable trigger to evaluate, not proof that a commission balance is unpaid or eligible for suspension.
+
+The existing manual suspension route remains the behavioral reference. The worker must not weaken dispute handling, settlement cutoff rules, tenant isolation, or the active-suspension uniqueness invariant.
+
+## 2. Required transaction boundary
+
+One job is processed in one PostgreSQL transaction using a separately provisioned, least-privilege worker principal (not `infinyx_app`):
+
+1. `BEGIN`; set transaction-local `app.tenant_id` from the tenant attached to the claimed job. Never accept tenant identity from an external message without matching it to the persisted outbox row.
+2. Acquire the same tenant advisory transaction lock used by commercial writes and manual suspension: `pg_advisory_xact_lock(hashtextextended('rinovyx-service:' || tenant_id, 0))`.
+3. Select the outbox row by both tenant and job ID `FOR UPDATE`. Require `state='processing'`, matching `locked_by`, matching lease token, and `locked_until > clock_timestamp()`. A stale, expired, or mismatched lease must produce no business mutation.
+4. Verify the referenced immutable payment receipt and that the database-derived `due_at` has elapsed. Re-read current settlement state; never rely on values captured at claim time.
+5. Lock all relevant settlement statements in deterministic `settlement_date, currency_code, statement_id` order, using the same eligibility predicate as the manual route:
+   - states considered: `open`, `closed`, `overdue`, `disputed`;
+   - a disputed statement blocks automatic suspension;
+   - an open statement prevents suspension until it is closed;
+   - only closed/overdue statements with positive undisputed balance are candidates.
+6. Check for an existing active suspension under the same tenant lock. If one exists, do not create another.
+7. Evaluate the newest unpaid eligible statement's Tehran settlement cutoff. Compute the instant for midnight after the settlement date using the IANA zone `Asia/Tehran` (equivalent PostgreSQL expression: `((settlement_date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')`). The minimum suspension end is cutoff plus an elapsed 24 hours.
+8. If suspension is eligible, insert exactly one `rinovyx_merchant_service_suspensions` row with `cutoff_at`, `suspended_at`, and `minimum_until`; append one `privileged.action / succeeded` security audit event with resource type `rinovyx.merchant_suspension` and the new suspension ID; mark the outbox job `completed` and set `completed_at`. These three writes must commit or roll back together.
+9. Commit. Any failure to append the audit event must roll back the suspension and outbox completion. No best-effort or out-of-transaction audit write is acceptable.
+
+## 3. Non-suspension outcomes
+
+The implementation must use explicit, tested outcomes rather than treating every evaluation as a suspension:
+
+| Condition | Required behavior |
+|---|---|
+| Active suspension already exists | Complete the job idempotently; do not insert another suspension or duplicate audit event. |
+| No positive undisputed closed/overdue balance | Complete with no suspension. |
+| A statement is still open | Do not suspend; retry after a bounded delay while attempts remain, otherwise dead-letter for operator review. |
+| Any relevant statement is disputed | Do not suspend; retry only under a separately approved dispute-recheck policy, otherwise leave for manual review. This policy choice remains OPEN. |
+| Newest unpaid statement cutoff is in the future | Retry no earlier than the exact cutoff instant. |
+| Lease token/owner mismatch or lease expired | No business writes; return a fenced/no-op result so a stale worker cannot act. |
+| Database/audit failure | Roll back all business writes; allow lease recovery/retry to handle the job. |
+
+Retries must preserve the existing bounded attempt policy and database-derived backoff. They must not increment `attempt_count` a second time; only a successful pending-to-processing claim consumes an attempt. Exhausted jobs become `dead_letter` with a fixed sanitized reason code.
+
+## 4. Concurrency and idempotency
+
+- The tenant advisory lock serializes this transaction against manual suspension/reactivation and suspension-blocked commercial operations.
+- The outbox row lock plus lease-token compare-and-set fences concurrent or stale workers.
+- The active-suspension partial unique index remains the final duplicate-prevention boundary.
+- Lock settlement statements in stable order to reduce deadlock risk.
+- The suspension insert, security audit insert, and outbox completion update are one transaction. A crash before commit leaves none of them committed; a crash after commit is recognized as completed on the next read.
+- Do not use an external provider or network call inside this transaction.
+
+## 5. Database privilege design — future work only
+
+A future worker role must be a distinct non-login role or service identity with only the privileges required to:
+- read the payment receipt and relevant settlement rows within tenant RLS;
+- read/lock and update only the outbox lifecycle fields needed for its own claimed jobs;
+- insert suspension rows;
+- insert the corresponding security audit event;
+- execute explicitly granted claim, recovery, and transition functions.
+
+It must not inherit platform-finance executor privileges, bypass RLS, modify ledger entries, edit payment receipts, change tenant membership, or access unrelated tenant data. The current migrations intentionally create no worker role and grant no worker execution privileges. `infinyx_app` remains INSERT-only on the outbox and cannot execute claim/recovery/transition functions.
+
+The exact role membership, RLS policy, column-level grants, function ownership, and connection-secret delivery require a separate security review before any role is created.
+
+## 6. Required verification before approval
+
+1. Due receipt with positive undisputed overdue balance: suspension, audit event, and outbox completion commit atomically.
+2. Injected audit insert failure: no suspension and no completed outbox state remain.
+3. Injected suspension insert failure: no audit event and no completed outbox state remain.
+4. Duplicate delivery after successful commit: no duplicate suspension or audit event.
+5. Two workers processing the same tenant/job: one valid lease holder; one committed outcome.
+6. Stale token, expired lease, wrong worker ID, wrong tenant context: no business mutation.
+7. Open statement, disputed statement, zero balance, no statements, and future cutoff: no premature suspension; expected retry/terminal outcome.
+8. Manual suspension races worker: exactly one active suspension and consistent audit evidence.
+9. Worker races customer/order commercial writes: tenant advisory lock preserves the suspension enforcement boundary.
+10. Tehran date-boundary tests include DST rule changes and year/month boundaries.
+11. Current PR CI must pass on the exact final commit, including PostgreSQL integration, Keycloak/BFF, supported Node/OS matrix, security audit, and Browser E2E.
+
+## 7. Explicit non-authorization
+
+This document is a draft design only. It does not authorize implementation of a live worker, creation of credentials/roles/grants, scheduler activation, deployment, release, or automatic merchant suspension. Founder approval is required before the worker boundary is implemented or activated. PR #163 remains open and Draft; release remains HOLD.
