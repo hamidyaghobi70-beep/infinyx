@@ -171,7 +171,11 @@ describe("subscription refund request application service", () => {
     if (created.status !== "created") return;
 
     const updated = await applySubscriptionRefundCommand(db.unit, {
-      authorize: async () => true
+      authorize: async ({ tenantId, transaction }) => {
+        expect(tenantId).toBe("tenant-a");
+        expect(transaction).toBeDefined();
+        return true;
+      }
     }, {
       authenticatedTenantId: "tenant-a",
       refundRequestId: created.request.refundRequestId,
