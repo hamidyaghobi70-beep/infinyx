@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.6
+- Revision: 0.1.7
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -593,3 +593,24 @@ The processor's return contract must distinguish at least: `suspended`, `already
 The standalone-completion rejection test must run against real PostgreSQL after the corrective migration, using a test-only fixture that has a valid processing state and lease. It must assert both the raised SQLSTATE and that state, completed_at, locked_by, locked_until and lease_token are unchanged.
 
 This revision records a proposed corrective design only. Migration 047 is not created or applied; no database function, table privilege, role, grant, credential, scheduler, processor or runtime behavior is changed. Founder approval remains PENDING; PR #163 remains Draft and unmerged; release remains HOLD.
+
+
+### 14.12 Database object ownership and RLS execution boundary
+
+Source inspection of migrations 041–046 and the PostgreSQL CI provisioning sequence establishes:
+- The receipt and outbox tables are created without an explicit OWNER assignment. Their owner is therefore the role executing migrations.
+- The trigger and lifecycle functions are likewise created without explicit OWNER assignment. Their owner is inherited from the migration execution role.
+- The CI provisions `infinyx_app` as `NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE` before applying migrations. This proves the application role is not a superuser or RLS-bypass role in that integration environment; it does not establish a dedicated worker/function owner.
+- Receipt/outbox tables use ENABLE ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY with tenant policies. This is useful defense in depth for ordinary roles, but PostgreSQL superusers and roles with BYPASSRLS remain outside row-security enforcement.
+- The claim, recovery and lease-transition functions are SECURITY INVOKER and EXECUTE is revoked from PUBLIC and `infinyx_app`. No worker principal or grant is present.
+- The CI PostgreSQL integration job verifies the ordinary app role's intended helper grants and runs the existing RLS suite; it does not exercise the outbox lifecycle functions under a dedicated worker role.
+
+Blocking ownership decision before a processor migration:
+1. Do not make the processor SECURITY DEFINER under the migration superuser or a BYPASSRLS owner. That would defeat the tenant isolation boundary even though the table is FORCE ROW LEVEL SECURITY.
+2. Define a dedicated non-login owner role for narrowly scoped database routines, with NOSUPERUSER, NOBYPASSRLS, NOCREATEDB and NOCREATEROLE. Its ownership and schema/table/function privileges must be explicitly provisioned and asserted by migration-time tests.
+3. Keep the runtime worker login role separate from the routine owner. Grant it EXECUTE only on the approved entry points; do not grant direct outbox UPDATE or broad schema privileges.
+4. If SECURITY DEFINER is selected for the processor, use a fixed safe search_path, schema-qualified object references, explicit tenant context validation, explicit row predicates, and an owner subject to RLS. Verify the effective role and row-security behavior in PostgreSQL rather than assuming FORCE RLS is sufficient.
+5. Add migration assertions that inspect `pg_class.relowner`, `pg_proc.proowner`, `pg_roles.rolsuper`, `pg_roles.rolbypassrls`, function `prosecdef`, ACLs and table privileges. Assert that no worker login is owner, superuser, or BYPASSRLS, and that PUBLIC/`infinyx_app` cannot execute worker entry points.
+6. Run cross-tenant negative tests under the actual worker login and the function's effective owner. Include a deliberately mismatched `app.tenant_id` and verify no row is read or changed.
+
+The current migrations' unqualified ownership is a deployment-role dependency, not proof of a production privilege escalation. The proposed dedicated owner and processor boundary are design requirements only. No role, ownership, grant, migration, credential or runtime change is made by this revision.
