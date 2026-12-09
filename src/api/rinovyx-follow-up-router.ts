@@ -45,7 +45,19 @@ function text(value: unknown, max: number): string | null | undefined {
   return !result || result.length > max || CONTROL_CHARACTERS.test(result) ? undefined : result;
 }
 function dateTime(value: unknown): string | undefined {
-  if (typeof value !== "string" || !OFFSET_DATE_TIME.test(value)) return undefined;
+  if (typeof value !== "string") return undefined;
+  const match = OFFSET_DATE_TIME.exec(value);
+  if (!match) return undefined;
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const hour = Number(value.slice(11, 13));
+  const minute = Number(value.slice(14, 16));
+  const second = Number(value.slice(17, 19));
+  const daysInMonth = month >= 1 && month <= 12
+    ? new Date(Date.UTC(year, month, 0)).getUTCDate()
+    : 0;
+  if (day < 1 || day > daysInMonth || hour > 23 || minute > 59 || second > 59) return undefined;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
