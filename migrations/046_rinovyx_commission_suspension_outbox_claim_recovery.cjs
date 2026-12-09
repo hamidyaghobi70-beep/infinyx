@@ -51,7 +51,7 @@ exports.up = pgm => {
            OR NEW.locked_by IS NOT NULL
            OR NEW.locked_until IS NOT NULL
            OR NEW.lease_token IS NOT NULL
-           OR NEW.next_attempt_at < clock_timestamp()
+           OR (NEW.state = 'pending' AND NEW.next_attempt_at < clock_timestamp())
            OR (NEW.state = 'pending' AND OLD.attempt_count >= OLD.max_attempts)
            OR (NEW.state = 'dead_letter' AND OLD.attempt_count < OLD.max_attempts)
            OR (NEW.state = 'pending' AND NEW.last_error_code IS DISTINCT FROM 'lease_expired')
