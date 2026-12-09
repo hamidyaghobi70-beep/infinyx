@@ -487,8 +487,12 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         await tx.query(
           `INSERT INTO rinovyx_commission_suspension_outbox
              (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
-           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz)`,
-          [randomUUID(), tenantId, receipt.receipt_id, receipt.due_at]
+           SELECT $1::uuid, receipt.tenant_id, receipt.receipt_id,
+                  receipt.received_at + interval '24 hours',
+                  receipt.received_at + interval '24 hours'
+             FROM rinovyx_order_payment_receipts AS receipt
+            WHERE receipt.tenant_id = $2 AND receipt.receipt_id = $3::uuid`,
+          [randomUUID(), tenantId, receipt.receipt_id]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
