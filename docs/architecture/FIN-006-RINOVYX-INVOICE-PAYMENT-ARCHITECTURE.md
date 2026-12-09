@@ -36,3 +36,8 @@ No provider connection, credentials, checkout, collection, refund, payout or pro
 The reviewed code exposes platform finance endpoints to list settlement/payment submissions and verify or reject a seller-submitted payment. Verification and rejection are guarded by platform permissions and fresh MFA. The commission router intentionally disables tenant-facing verification/rejection.
 
 This is a manual evidence-review workflow for commission settlement, not a generic payment gateway, checkout, provider webhook integration or cross-domain payment service. The subscription payment processor/reconciliation source is a separate dormant contract and is not wired to a provider or API. No general invoice/payment abstraction shared by subscription, AI and commission was identified as operational in this review.
+
+
+## Iran currency representation decision gate (R0.1.2)
+
+The existing money utility accepts ISO 4217 currency codes and derives minor-unit exponent from runtime currency metadata. Toman is the customer-facing denomination in the approved price baseline, not an ISO 4217 code. Before any catalog or invoice implementation, define one canonical persisted currency representation (recommended: IRR), preserve the exact conversion rule of 1 toman = 10 rials, and convert the approved toman price anchors to canonical integer minor units without floating-point arithmetic. Keep the original toman display amount and currency/denomination label in the immutable price snapshot so the customer-facing amount is not ambiguous. Do not invent or persist a non-standard currency code such as IRT as though it were ISO 4217. This is a design requirement, not a live currency configuration.
