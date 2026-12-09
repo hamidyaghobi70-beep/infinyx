@@ -56,6 +56,9 @@ function fakePool(options: { failAudit?: boolean; storeId?: string } = {}) {
           version: "1"
         } as Row], rowCount: 1 };
       }
+      if (sql.startsWith("INSERT INTO rinovyx_subscriptions")) {
+        return { rows: [initialRow as Row], rowCount: 1 };
+      }
       if (sql.includes("FROM rinovyx_subscriptions")) {
         return { rows: [{
           ...initialRow,
