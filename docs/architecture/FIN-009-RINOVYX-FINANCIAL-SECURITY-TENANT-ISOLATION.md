@@ -31,3 +31,9 @@ Role matrix, RLS policy, secret manager, threat model, retention, data residency
 
 ## Non-authorization
 No role/grant/RLS change, secret provisioning, provider connection, schema change or production exposure is authorized.
+
+## Repository implementation status (R0.1.1)
+
+Existing tenant operations use an authenticated principal, active membership lookup, transaction-scoped tenant context and tenant-scoped queries. The commission route delegates through the authorized tenant-operation boundary. The payment-receipt migration enables and forces RLS and makes receipt events immutable. Platform finance is deliberately separate from tenant context, uses narrow platform permissions and requires fresh MFA for payment verification/rejection.
+
+The schema-readiness guard only checks required table presence. Its own source comment states that it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness. Consequently, source-level tenant controls are positive evidence, but database-role/RLS correctness and live deployment configuration still require separate verification and negative cross-tenant tests.
