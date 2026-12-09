@@ -48,6 +48,48 @@ Founder explicitly approved the recommended defaults for DEC-FIN-01 and DEC-FIN-
 - Provider price schedules and usage records must be versioned and reconcilable.
 - AI usage, AI cost and subscription payments remain distinct from commission obligations.
 
+## 3.1 Decision preparation — DEC-FIN-03 and DEC-FIN-04 (not approved)
+
+This section prepares the next Founder decisions from the current design and repository evidence. It is not a decision record and does not authorize implementation.
+
+### DEC-FIN-03 — Refunds, cancellations, partial refunds and chargebacks
+
+**Repository evidence:** The commission domain already has dispute and adjustment concepts/routes, and the financial ledger is intended to preserve posted history. The source-review baseline does not prove a complete end-to-end refund-to-order-to-commission workflow or a payment-provider refund integration. The approved DEC-FIN-02 basis requires the order to expose merchandise, discount, tax and shipping components independently; without these components, proportional net-merchandise adjustments cannot be calculated reliably.
+
+**Recommended policy for Founder review:**
+1. Cancelled or unfulfilled orders: no final commission assessment. If a provisional assessment exists, reverse it with a linked, auditable event; never delete or edit the original entry.
+2. Full customer refund: reverse the full commission attributable to the refunded merchandise amount, using a linked adjustment against the original assessment.
+3. Partial customer refund: adjust commission proportionally to the refunded eligible merchandise amount, bounded by the original eligible basis and the applicable agreement snapshot. Tax/shipping refunds do not independently alter commission because those components were excluded from the basis.
+4. Chargeback or payment reversal: mark the affected amount disputed/held; do not treat the claim itself as a final refund. When evidence establishes the outcome, post a linked reversal or release the hold through an auditable resolution.
+5. Duplicate, out-of-order or ambiguous refund events: enforce idempotency by source event and original assessment; preserve UNKNOWN_OUTCOME/dispute state until reconciled. Never retry a financial side effect blindly.
+6. If the seller has already paid the commission: record a seller credit/receivable offset or separately approved repayment workflow; do not silently debit a future payout or mutate a settled ledger entry.
+
+**Important boundary:** Approval of this policy would settle the accounting rules only. Provider refund execution, collection, automatic netting, suspension and worker activation remain separate authorization gates.
+
+### DEC-FIN-04 — Commission rate governance
+
+**Repository evidence:** Assessment requires an effective tenant-specific rate rule and fails closed when none exists. Merchant self-service rate mutation is disabled. The reviewed platform finance router did not establish a complete Founder-approved rate-provisioning workflow. No numeric default rate is approved by this brief.
+
+**Recommended policy for Founder review:**
+1. Each store has a written, accepted Commission Agreement with an explicit rate, eligible attribution scope, basis, effective-from timestamp, currency, version and acceptance evidence.
+2. Rate changes create a new immutable agreement version. No retroactive rate changes.
+3. The assessment snapshots the exact agreement version and rate used; later agreement changes never rewrite an existing assessment.
+4. A rate becomes effective only after authorized platform finance provisioning and required Founder approval under a documented approval matrix. Store users cannot change their own rate.
+5. A change requires advance notice and explicit store acceptance before the effective date. If acceptance is absent, the previous agreement remains effective or new commission assessments are blocked according to the contract; no silent rate substitution.
+6. Missing, expired, conflicting or not-yet-effective rate agreement: fail closed; do not infer a default rate.
+7. Numeric rate schedules, negotiation bands, grandfathering, and any plan-based commission discounts remain unresolved and require separate commercial approval.
+
+**Decision dependency:** DEC-FIN-01 and DEC-FIN-02 are approved. DEC-FIN-04 must not weaken the approved campaign-attribution boundary or net-merchandise basis.
+
+### Cross-decision acceptance conditions
+
+- One source of truth for order merchandise subtotal, discounts, tax, shipping, refund and chargeback amounts, with currency and immutable event references.
+- Exact deterministic commission recomputation against the original agreement version and original eligible basis.
+- Append-only linked reversal/adjustment records, idempotent event processing and full audit actor/reason/evidence.
+- Explicit distinction between disputed, refunded, reversed, credited, paid and outstanding states.
+- No seller self-approval of rate changes or verification of their own commission settlement.
+- Contract language and operational notices reviewed for the applicable jurisdiction before customer publication.
+
 ## 4. Founder response protocol
 
 For each decision, Founder may record:
@@ -61,4 +103,4 @@ Approval of a policy/design is not implementation permission. Any code, migratio
 
 **DEC-FIN-01 and DEC-FIN-02 are APPROVED as policy/design decisions.** DEC-FIN-03 through DEC-FIN-05 and DEC-FIN-07 through DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
 
-**Next required Founder decisions:** DEC-FIN-03 and DEC-FIN-04, covering refunds/chargebacks and commission-rate governance.
+**Next required Founder decisions:** DEC-FIN-03 and DEC-FIN-04, covering refunds/chargebacks and commission-rate governance. The decision-preparation section above records recommended defaults and implementation constraints only; both decisions remain PENDING.
