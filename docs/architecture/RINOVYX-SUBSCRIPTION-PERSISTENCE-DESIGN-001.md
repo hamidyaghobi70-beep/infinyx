@@ -401,13 +401,14 @@ an already-paid invoice is surfaced for review rather than activating again.
 An identical provider event is idempotently ignored; reuse of the same
 provider identity with a different immutable payload is a conflict.
 
-**Critical implementation boundary:** this is an application port and
-orchestration contract only. No concrete persistence adapter for payment
-events or invoices exists yet. The existing subscription PostgreSQL adapter
-does not implement this new port, and the proposed tables are not deployed.
-The service is not mounted on an API route and cannot process real payments.
-The trusted adapter must also verify provider signature/authenticity,
-merchant account, and event freshness before this service is called.
+**Critical implementation boundary:** a concrete PostgreSQL payment
+unit-of-work adapter now exists at
+`src/subscriptions/postgres-subscription-payment-unit-of-work.ts`. It is
+dormant, uses the existing authenticated tenant transaction boundary, and
+has fake-client tests only. The proposed tables are not deployed; the adapter
+is not mounted on an API route and cannot process real payments. The trusted
+provider adapter must still verify signature/authenticity, merchant account,
+and event freshness before this service is called.
 
 Focused tests cover successful processing, duplicate delivery, identity
 conflict, rejected amount, blocked activation with retained payment evidence,
