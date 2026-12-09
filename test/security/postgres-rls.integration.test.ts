@@ -1766,11 +1766,16 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
+    const paymentReceipt = await request(app)
+      .post(`/api/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId: rateTenant })
+      .send({ idempotencyKey: `rate-fixture-receipt-${randomUUID()}` });
+    expect(paymentReceipt.status, JSON.stringify(paymentReceipt.body)).toBe(201);
 
     const unconfigured = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
       .query({ tenantId: rateTenant })
-      .send({ salePaymentConfirmed: true });
+      .send({});
     expect(unconfigured.status).toBe(409);
     expect(unconfigured.body).toEqual({ error: "commission_rate_not_configured" });
 
@@ -2472,6 +2477,12 @@ const fixtureClient = await adminPool.connect();
       "UPDATE orders SET fulfilled_at = $3 WHERE tenant_id = $1 AND order_id = $2::uuid",
       [tenantA, orderId, fulfilledAt]
     );
+
+    const paymentReceipt = await request(app)
+      .post(`/api/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId: tenantA })
+      .send({ idempotencyKey: `revenue-fixture-receipt-${randomUUID()}` });
+    expect(paymentReceipt.status, JSON.stringify(paymentReceipt.body)).toBe(201);
 
     // Synthetic integration fixture only; no production commission rate is approved.
     await adminPool.query(
