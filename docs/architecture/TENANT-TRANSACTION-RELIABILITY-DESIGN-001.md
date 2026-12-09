@@ -1,0 +1,194 @@
+# INFINYX — Tenant Transaction Reliability Design
+
+**Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
+**Revision:** R0.1.0  
+**Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
+**Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
+**Release status:** HOLD
+
+## 1. Purpose
+
+Define a safe evolution path for the shared tenant transaction boundary in `src/persistence/tenant-transaction.ts`. The design addresses typed internal database failure classification, explicit transaction isolation, bounded whole-transaction retries, and ambiguous commit outcomes.
+
+This is a design artifact only. It does not authorize code changes, schema or role changes, migration creation/execution, database connection, provider calls, deployment, or release.
+
+## 2. Existing implementation facts
+
+Source inspection at the current branch head confirms:
+
+- `withTenantTransaction` obtains one client, issues plain `BEGIN`, sets transaction-local `app.tenant_id`, validates active membership, invokes the callback, commits or rolls back, and releases the client.
+- Application query failures are caught and replaced with `TenantPersistenceError`; the original PostgreSQL error and SQLSTATE are not retained in the exposed error.
+- Control-query failures are also normalized. The current helper does not expose an isolation-level option or a retry policy.
+- The helper's callback is arbitrary application code. A retry would invoke that callback more than once unless its contract explicitly forbids external side effects.
+- A failure while awaiting `COMMIT` is not equivalent to a known rollback. The server may have committed even if the client did not receive confirmation.
+
+These observations come from source inspection, not a live PostgreSQL integration run.
+
+## 3. Design principles
+
+1. Preserve the public, sanitized persistence error boundary. Raw SQL, constraint names, database messages, and connection details must not leak to API responses.
+2. Retain only a minimal, allowlisted internal failure classification needed for safe control flow.
+3. Never infer retryability from message text.
+4. Retry only a complete transaction, on a fresh transaction attempt, after a definitive server response that the transaction was aborted for an allowlisted transient reason.
+5. Never automatically retry an ambiguous commit outcome.
+6. A retryable callback must be database-only and replay-safe. Provider calls, email, queue publication, filesystem writes, and other external side effects must remain outside the retried callback or use a separately designed transactional outbox.
+7. Keep tenant binding, membership validation, RLS context setup, rollback, and connection lifecycle inside the shared boundary.
+8. Do not let callers provide arbitrary SQL fragments or arbitrary isolation strings.
+
+## 4. Internal failure classification
+
+The shared persistence layer may introduce a non-exported or narrowly exported internal error type carrying a small classification, for example:
+
+- `serialization_failure` — SQLSTATE `40001`
+- `deadlock_detected` — SQLSTATE `40P01`
+- `connection_failure` — recognized connection/protocol failure; not automatically retryable by default
+- `constraint_violation` — non-retryable by default; expected unique conflicts must be handled explicitly by the repository operation
+- `unknown_database_failure` — fail closed
+
+The raw driver error may be inspected only inside the persistence boundary. The resulting error should expose no SQL text, parameter values, schema names, constraint names, or raw driver message. Existing callers that only need a generic `TenantPersistenceError` should continue to receive a sanitized compatibility surface.
+
+The allowlist must be explicit and tested. Do not classify every class-23 error, every class-08 error, or every `TenantPersistenceError` as retryable.
+
+## 5. Isolation configuration
+
+The current plain `BEGIN` uses the database/session default; the helper does not establish a documented isolation contract.
+
+For the refund reservation flow, the existing design assumes READ COMMITTED semantics: after acquiring the original payment row lock, the reservation aggregate is read in a subsequent statement so it observes rows committed by a transaction that was ahead in the lock queue.
+
+Proposed direction, subject to security and compatibility review:
+
+- Add a closed TypeScript union of supported isolation levels, not a free-form string.
+- Keep the default explicit and documented for existing call sites; do not silently change existing behavior without an impact review.
+- Permit the refund path to request READ COMMITTED only after confirming that this matches the database's intended default and RLS/application-role behavior.
+- Apply the selected isolation level as part of transaction startup using a fixed, validated SQL form before tenant-scoped application queries.
+- Reject unsupported values before acquiring a connection.
+
+No isolation change is approved by this document.
+
+## 6. Retry ownership and semantics
+
+If retries are approved, the shared transaction runner should own them so each attempt gets a fresh connection and repeats the entire sequence:
+
+1. Acquire a client.
+2. Begin a new transaction with the approved isolation level.
+3. Establish tenant-local RLS context.
+4. Revalidate membership.
+5. Run the complete database-only callback.
+6. Commit.
+7. Release the client.
+
+Initial candidate allowlist: `40001` and `40P01` only, and only when the failure is known to have occurred before a successful commit. A small finite attempt limit and bounded backoff with jitter may be considered; exact values require load and latency review. Exhaustion must return a sanitized retry-exhausted failure.
+
+Do not retry:
+- validation, authentication, or authorization failures;
+- CAS/version conflicts or domain rejections;
+- arbitrary unique/check/foreign-key violations;
+- unclassified persistence errors;
+- connection loss or timeout during COMMIT where commit status is unknown.
+
+The callback contract must state that it can run more than once when retry mode is enabled. Any application callback that cannot meet this requirement must use the no-retry transaction mode.
+
+## 7. Commit outcome and connection disposal
+
+The transaction runner must distinguish:
+
+- **Known commit success:** return the callback result.
+- **Known transaction abort before commit:** rollback if appropriate; retry only if the exact internal classification is allowlisted and retry budget remains.
+- **Commit outcome unknown:** do not retry. Mark the client for destruction, return a sanitized outcome-unknown error, and require the caller to resolve the business operation using a stable idempotency identity or a fresh read.
+- **Rollback failure / broken protocol state:** destroy the client rather than returning it to the pool.
+
+A failed COMMIT response must not be treated as proof that the transaction rolled back. A subsequent read/reconciliation must use a new connection and the domain's idempotency key.
+
+## 8. Tenant and authorization invariants
+
+Every attempt must independently:
+- validate the authenticated principal;
+- validate the tenant identifier;
+- begin a fresh transaction;
+- set transaction-local `app.tenant_id`;
+- validate active membership and capture its current generation/version;
+- create a new transaction facade and context binding;
+- invalidate the facade/context after completion;
+- rollback on failure and release or destroy the client safely.
+
+No retry may reuse a previous transaction object, tenant context, client, or membership result.
+
+## 9. API shape for later implementation review
+
+Illustrative shape only; not an approved API:
+
+```ts
+type TenantIsolationLevel =
+  | "read committed"
+  | "repeatable read"
+  | "serializable";
+
+interface TenantTransactionOptions {
+  readonly isolationLevel?: TenantIsolationLevel;
+  readonly retry?: {
+    readonly maxAttempts: number;
+    readonly retryOn: readonly ("serialization_failure" | "deadlock_detected")[];
+  };
+}
+```
+
+The eventual API should prefer named, policy-controlled presets over caller-supplied retry codes or unbounded numeric settings. The shared helper should validate options before opening a connection. The exact public signature remains open.
+
+## 10. Required tests before implementation acceptance
+
+Unit/fake-client tests:
+- SQLSTATE allowlist maps only recognized codes to internal classifications.
+- Raw database messages and SQL are not exposed through sanitized errors.
+- Retry creates a new client and reruns BEGIN, tenant binding, membership validation, callback, and commit.
+- Each attempt gets a distinct transaction facade/context; old facades fail after attempt completion.
+- Retry budget is bounded.
+- Authentication, membership denial, CAS conflict, and arbitrary constraint errors are not retried.
+- Callback invocation count proves the documented at-least-once callback behavior under retries.
+- Commit failure with unknown outcome is never retried and destroys the client.
+- Rollback failure destroys the client.
+- Failed BEGIN or broken connection is not returned to the pool.
+
+PostgreSQL integration tests using disposable PostgreSQL and the actual non-owner application role:
+- deterministic serialization failure and deadlock classification;
+- isolation-level behavior for payment-row locking and subsequent aggregate reads;
+- tenant RLS context is re-established on every retry;
+- membership revocation/version behavior across attempts;
+- commit-ambiguity recovery through domain idempotency, without replaying provider I/O;
+- rollback and connection disposal behavior.
+
+Fake query clients are not evidence of PostgreSQL isolation, RLS, locking, or commit semantics.
+
+## 11. Compatibility and rollout
+
+Before any implementation:
+1. Inventory all callers of `withTenantTransaction` and `withInvitationTenantTransaction`.
+2. Determine whether any callback currently performs external side effects or assumes exactly-once invocation.
+3. Preserve existing call-site behavior by default; enable retry only for explicitly opted-in database-only workflows.
+4. Review whether invitation transactions need the same isolation/error behavior or should remain on a separate policy.
+5. Review observability requirements without logging sensitive SQL, parameters, or tenant data.
+6. Run the full existing test suite and the new focused unit/integration tests.
+7. Perform an independent review of pool disposal, transaction state, and error normalization.
+
+## 12. Open decisions
+
+- Exact allowlisted SQLSTATE set and driver error extraction strategy.
+- Whether a typed internal error can be introduced without breaking callers.
+- Default isolation level and whether any existing caller relies on session configuration.
+- Whether retry policy belongs in a shared runner or a narrower specialized transaction wrapper.
+- Retry attempt count/backoff limits.
+- Treatment of ambiguous COMMIT failures and the exact domain reconciliation interface.
+- Whether invitation transaction handling should share the same policy.
+- Test database provisioning and CI integration strategy.
+
+## 13. Explicit non-authorization
+
+This document does not authorize:
+- editing `src/persistence/tenant-transaction.ts` or any caller;
+- changing transaction isolation, database roles, ownership, grants, RLS, or SECURITY DEFINER/INVOKER;
+- creating or executing migrations, schema objects, indexes, or constraints;
+- provisioning or connecting a persistent database;
+- implementing the subscription refund PostgreSQL adapter;
+- connecting providers or performing refunds, payouts, collections, or other financial operations;
+- activating workers/schedulers, endpoints, deployments, releases, or customer onboarding.
+
+All implementation and operational actions remain HOLD pending explicit Founder approval.
