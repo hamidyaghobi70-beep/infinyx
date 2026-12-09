@@ -13,7 +13,7 @@ const unavailablePool = {
   query: async () => { throw new Error("Database intentionally unavailable."); }
 };
 
-function createPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
+function createPool(role: "owner" | "manager" | "editor" | "viewer" = "manager", allowedTenantId = tenantId) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
@@ -123,7 +123,7 @@ describe("RINOVYX sales assistant API boundary", () => {
   });
 
   it("does not grant sales suggestions to an editor with marketing management", async () => {
-    const { pool, statements } = createPool("editor" as "manager");
+    const { pool, statements } = createPool("editor");
     const app = await createApp(pool);
     const response = await request(app).post("/sales/assistant/reply-suggestion")
       .query({ tenantId }).send({ productId });
