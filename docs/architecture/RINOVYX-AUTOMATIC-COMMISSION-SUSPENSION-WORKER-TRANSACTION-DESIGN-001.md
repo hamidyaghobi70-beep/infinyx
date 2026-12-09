@@ -674,3 +674,29 @@ The existing ACL revokes execution from PUBLIC and `infinyx_app`, and no worker 
 ### Non-authorization
 
 This revision records a source-level finding and corrective requirements only. It does not authorize Migration 047, role/grant/credential creation, processor implementation, scheduler activation, or runtime execution. The worker remains dormant; Founder approval remains PENDING.
+
+
+## 14.15 Independent source review finding F-06 — worker privilege-model mismatch
+
+**Status: BLOCKER — the current SECURITY INVOKER routines do not satisfy the documented least-privilege worker contract.**
+
+Source evidence:
+- Migration 045 defines `transition_rinovyx_commission_suspension_outbox_lease(...)` as `SECURITY INVOKER`.
+- Migration 046 defines both `claim_rinovyx_commission_suspension_outbox(...)` and `recover_expired_rinovyx_commission_suspension_outbox(...)` as `SECURITY INVOKER`.
+- The routines perform SELECT/UPDATE operations on `public.rinovyx_commission_suspension_outbox`.
+- The documented worker contract in this design requires EXECUTE on approved entry points but denies the worker direct table UPDATE/DELETE. The current integration assertions confirm that `infinyx_app` has no SELECT/UPDATE/DELETE and cannot EXECUTE these routines; no worker principal exists.
+
+A future worker granted only EXECUTE cannot successfully run these SECURITY INVOKER routines unless it also receives the underlying table privileges required by the statements. Granting broad table UPDATE to the worker would contradict the stated direct-mutation boundary and expose additional columns/valid transitions to direct SQL. This is a design/privilege mismatch, not evidence of current exploitability: the routines remain unexecutable by PUBLIC and `infinyx_app`, and no worker is provisioned.
+
+### Required decision before any worker grant
+
+Choose and independently review exactly one privilege model:
+
+1. **Narrow SECURITY DEFINER entry points:** a dedicated NOLOGIN, NOSUPERUSER, NOBYPASSRLS routine-owner role owns only the narrowly scoped routines; the worker gets EXECUTE only. Prove the owner remains subject to forced RLS, use a fixed safe search_path and schema-qualified references, explicitly validate tenant context, and test cross-tenant denial under the actual worker login and effective routine owner. Do not use a migration superuser/BYPASSRLS owner.
+2. **SECURITY INVOKER with table privileges:** explicitly document the unavoidable direct table privileges, narrow them to the minimum possible, prove trigger and RLS controls prevent every unauthorized direct mutation, and revise the worker contract because EXECUTE-only access is not achievable under this model.
+
+The preferred design must be selected before Migration 047 or any worker provisioning. Add real-PostgreSQL tests for function execution under the selected identity, direct table access, mismatched tenant context, role membership, function owner, ACLs, and rollback behavior. The test must inspect the effective role during routine execution; catalog assertions alone are insufficient.
+
+### Non-authorization
+
+F-06 is recorded as a source/design finding only. No function security mode, owner, role, grant, migration, credential, scheduler, or runtime state was changed. Migration 047 and worker activation remain on HOLD pending explicit Founder authorization.
