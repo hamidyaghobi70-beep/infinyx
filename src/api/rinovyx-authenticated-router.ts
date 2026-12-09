@@ -38,7 +38,7 @@ export function createRinovyxAuthenticatedApiRouter(
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
-  router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
+  router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy, undefined, productMedia));
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
