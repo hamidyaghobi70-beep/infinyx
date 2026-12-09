@@ -50,13 +50,14 @@ The recorded event is the merchant's assertion, not independent bank/payment-pro
 
 The event schema and endpoint described in Section 3 are implemented. The nominal deadline is database-derived. No second event or mutable order-level timestamp should be introduced. The event fields are:
 
-- `payment_receipt_event_id` UUID primary key;
+- `receipt_id` UUID primary key;
 - `tenant_id`, `order_id`;
+- `amount_minor_units`, `currency_code`, and `currency_minor_unit_exponent` copied from the full order total;
 - `received_at` set by the database, never accepted from the client;
 - `recorded_by_user_id`;
-- `source` constrained to the approved V0.1 source (initially authenticated merchant assertion);
+- `assertion_type` constrained to `seller_full_payment`;
 - `idempotency_key` unique within tenant;
-- immutable creation metadata.
+- immutable `created_at` metadata.
 
 Only the owner-authorized seller action can record receipt. Client-supplied timestamps are rejected. A matching idempotent retry returns the original event; a second conflicting receipt for the same order is rejected. Commission assessment checks the persisted event rather than trusting a request-body assertion.
 
@@ -64,7 +65,7 @@ Only the owner-authorized seller action can record receipt. Client-supplied time
 
 The nominal commission deadline is:
 
-`commission_due_at = payment_receipt_event.received_at + INTERVAL '24 hours'`
+`commission_due_at = rinovyx_order_payment_receipts.received_at + INTERVAL '24 hours'`
 
 The deadline is not reset by retries, fulfillment, settlement close, reminder delivery, or repeated API calls.
 
