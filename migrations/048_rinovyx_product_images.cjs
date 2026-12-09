@@ -39,6 +39,9 @@ exports.up = pgm => {
     CREATE FUNCTION guard_rinovyx_product_image_metadata()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
+      IF TG_OP = 'INSERT' AND NEW.scan_status <> 'quarantined' THEN
+        RAISE EXCEPTION 'Product images must enter quarantine before scanning';
+      END IF;
       IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'Product image metadata is retained; archive the image instead';
       END IF;
@@ -65,6 +68,34 @@ exports.up = pgm => {
       FOR EACH ROW EXECUTE FUNCTION guard_rinovyx_product_image_metadata();
 
     REVOKE ALL ON FUNCTION guard_rinovyx_product_image_metadata() FROM PUBLIC;
+
+    CREATE FUNCTION rinovyx_transition_product_image_scan(
+      p_tenant_id text, p_image_id uuid, p_scan_status varchar
+    ) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
+        RAISE EXCEPTION 'Product image scan transition requires matching tenant context';
+      END IF;
+      IF p_scan_status NOT IN ('clean','rejected') THEN
+        RAISE EXCEPTION 'Invalid product image scan result';
+      END IF;
+      UPDATE public.rinovyx_product_images
+         SET scan_status = p_scan_status
+       WHERE tenant_id = p_tenant_id
+         AND image_id = p_image_id
+         AND scan_status = 'quarantined';
+      RETURN FOUND;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) TO infinyx_app;
+    REVOKE ALL ON TABLE rinovyx_product_images FROM PUBLIC;
+    GRANT SELECT, INSERT ON TABLE rinovyx_product_images TO infinyx_app;
+    GRANT UPDATE (archived_at) ON TABLE rinovyx_product_images TO infinyx_app;
   `);
 };
 
