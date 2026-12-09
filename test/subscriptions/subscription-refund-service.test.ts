@@ -3,6 +3,7 @@ import {
   createSubscriptionRefundRequest,
   type CreateSubscriptionRefundRequestInput
 } from "../../src/subscriptions/subscription-refund-service.js";
+import { applySubscriptionRefundCommand } from "../../src/subscriptions/subscription-refund-command-service.js";
 import type {
   SubscriptionRefundUnitOfWork,
   SubscriptionRefundTransaction,
@@ -150,4 +151,50 @@ describe("subscription refund request application service", () => {
     expect(result.status).toBe("original_payment_not_found");
     expect(db.requests.size).toBe(0);
   });
+
+  it("applies a version-fenced refund decision and appends its audit event", async () => {
+    const db = fakeUnit();
+    const created = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(created.status).toBe("created");
+    if (created.status !== "created") return;
+
+    const updated = await applySubscriptionRefundCommand(db.unit, {
+      authenticatedTenantId: "tenant-a",
+      refundRequestId: created.request.refundRequestId,
+      actor: { actorId: "finance-001", actorType: "platform_operator" },
+      auditEventId: "audit-approve-001",
+      correlationId: "corr-approve-001",
+      command: { type: "approve", expectedVersion: 0, occurredAt: "2026-12-10T11:05:00.000Z" }
+    });
+    expect(updated.status).toBe("updated");
+    if (updated.status === "updated") {
+      expect(updated.request.status).toBe("approved");
+      expect(updated.request.version).toBe(1);
+    }
+    expect(db.audit).toHaveLength(2);
+    expect(db.audit[1]).toMatchObject({
+      action: "approve",
+      previousVersion: 0,
+      resultingVersion: 1,
+      tenantId: "tenant-a"
+    });
+  });
+
+  it("rejects stale refund command versions without appending audit", async () => {
+    const db = fakeUnit();
+    const created = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(created.status).toBe("created");
+    if (created.status !== "created") return;
+    const result = await applySubscriptionRefundCommand(db.unit, {
+      authenticatedTenantId: "tenant-a",
+      refundRequestId: created.request.refundRequestId,
+      actor: { actorId: "finance-001", actorType: "platform_operator" },
+      auditEventId: "audit-stale",
+      correlationId: "corr-stale",
+      command: { type: "approve", expectedVersion: 9, occurredAt: "2026-12-10T11:05:00.000Z" }
+    });
+    expect(result).toEqual({ status: "version_conflict" });
+    expect(db.audit).toHaveLength(1);
+  });
+
 });
