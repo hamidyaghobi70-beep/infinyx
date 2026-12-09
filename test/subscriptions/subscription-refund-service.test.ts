@@ -142,6 +142,24 @@ describe("subscription refund request application service", () => {
     expect(db.audit).toHaveLength(1);
   });
 
+  it("rejects reuse of an idempotency key with a changed immutable payload", async () => {
+    const db = fakeUnit();
+    const first = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(first.status).toBe("created");
+
+    const changed = await createSubscriptionRefundRequest(db.unit, {
+      ...baseInput,
+      refundRequestId: "refund-changed-payload",
+      auditEventId: "audit-changed-payload",
+      amountMinorUnits: "6000"
+    });
+
+    expect(changed.status).toBe("idempotency_conflict");
+    expect(db.requests.size).toBe(1);
+    expect(db.audit).toHaveLength(1);
+    expect(db.lockCount).toBe(1);
+  });
+
   it("rejects cumulative reservations above the original payment", async () => {
     const db = fakeUnit({ reserved: "4000" });
     const result = await createSubscriptionRefundRequest(db.unit, baseInput);
