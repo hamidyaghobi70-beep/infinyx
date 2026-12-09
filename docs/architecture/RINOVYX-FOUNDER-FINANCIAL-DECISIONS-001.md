@@ -212,3 +212,12 @@ No automatic suspension, worker activation, payment-provider connection, money m
 **APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approves the 24-hour commission due clock from the immutable, database-owned seller customer-payment receipt timestamp; notice and manual finance review after expiry; no automatic suspension in V0.1; dispute protection for the disputed amount; partial settlement only to the verified amount; and preservation of UNKNOWN_OUTCOME until reliable evidence resolves it. Future restriction requires a separate Founder decision and operational authorization, valid notice, appeal, human review and reinstatement safeguards. Store data and records must never be deleted due to debt.
 
 **Authorization boundary:** No worker activation, automatic suspension, provider connection, money movement, code changes, migrations, publication, merge, release or deployment is authorized.
+
+
+## 2.9 DEC-FIN-10 proposal — legal, tax, invoices and merchant contracts (2026-12-10)
+
+**Status: PENDING FOUNDER DECISION.** Proposal: `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`.
+
+Recommended defaults: RINOVYX is a software/service provider; each store remains seller of record for its own goods/services unless a separately reviewed lawful model establishes otherwise; subscription invoices, RINOVYX commission invoices and store-to-customer sales invoices remain separate and are issued by the legally responsible supplier; no statutory tax invoice is issued on behalf of a store without a legally reviewed and separately authorized delegated-invoicing model; no custody, escrow, split settlement or payout of store sale proceeds in V0.1; legal/tax sign-off is mandatory before commercial publication or financial activation. Invoice/tax records and corrections must be immutable, versioned and auditable. Retention periods and statutory obligations must be set by qualified Iranian counsel/tax adviser, not assumed.
+
+Iran-specific legal/tax applicability is NOT VERIFIED. Founder approval, if granted, will be policy/design only and will not certify compliance or authorize code, migration, tax-system/provider connection, payment collection, money movement, invoice issuance, publication, merge, release or deployment.
