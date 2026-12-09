@@ -2,11 +2,11 @@ import type { Express } from "express";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
-import type { RinovyxProductImageDependencies } from "./rinovyx-product-image-router.js";
+import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
 export interface RinovyxAuthenticatedApiAppOptions extends Omit<AuthenticatedApiAppOptions, "router"> {
   /** Omit until a durable private volume and healthy malware scanner are configured. */
-  readonly productMedia?: RinovyxProductImageDependencies;
+  readonly productMedia?: RinovyxMediaDependencies;
 }
 
 /**
