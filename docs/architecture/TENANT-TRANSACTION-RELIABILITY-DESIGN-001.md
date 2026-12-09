@@ -238,3 +238,33 @@ The invitation transaction helper has a separate callback signature and does not
 The consumer audit rejects a transparent, global retry retrofit. The safe future direction is a separate, explicit retry policy/entry point for narrowly reviewed database-only workflows, with the existing no-retry helper behavior preserved for all other callers. No code changes are authorized by this finding.
 
 This section records source-level compatibility findings only; it is not proof of runtime sink behavior, PostgreSQL behavior, or test execution.
+
+## 15. Existing test and implementation gap — COMMIT failure
+
+### 15.1 Evidence reviewed
+
+- `test/security/tenant-transaction.test.ts` covers normal commit ordering, callback failure and rollback, query-error sanitization, swallowed query failures, rollback failure client disposal, tenant-context setup failure, and invitation token lookup/denial.
+- The test file does not currently exercise a failure returned by `COMMIT` for either transaction helper.
+- `src/persistence/tenant-transaction.ts` uses a shared `controlQuery` helper. It marks a transaction failed when `COMMIT` fails, but only marks the client for destruction when `BEGIN` fails. The catch path then attempts `ROLLBACK`; if that rollback succeeds, the client can be released without the destroy flag.
+- The invitation helper follows the same essential pattern: a failed `COMMIT` triggers a rollback attempt, but does not itself mark the client for destruction.
+- `src/persistence/postgres-pool-adapter.ts` supports destruction through `client.release(error)` when the helper passes the destroy flag.
+
+### 15.2 Risk
+
+A failed COMMIT response can represent an unknown outcome: the database may have committed even though the client did not receive confirmation. Treating this as an ordinary pre-commit failure, attempting rollback, and returning the connection to the pool does not establish whether the transaction committed and may return a connection with uncertain protocol/transaction state.
+
+This is distinct from a definitive SQLSTATE indicating that PostgreSQL aborted the transaction before commit. The current helper also sanitizes database errors and does not preserve SQLSTATE, so callers cannot safely infer the outcome from the public error.
+
+### 15.3 Required behavior for a future implementation
+
+1. Distinguish the COMMIT control statement from BEGIN and ordinary query failures.
+2. On any COMMIT failure whose outcome is not authoritatively known, mark the client for destruction unconditionally; do not return it to the pool as healthy.
+3. Surface a sanitized, distinct unknown-commit-outcome result so callers know not to retry the operation blindly.
+4. Do not automatically retry the transaction or replay its callback after an ambiguous COMMIT.
+5. Reconcile through a fresh tenant-scoped read using the operation's idempotency key or another domain-level durable identity.
+6. Add tests for COMMIT failure with successful rollback attempt, COMMIT failure with rollback failure, and both ordinary and invitation transaction helpers. Assert that the client is destroyed in every ambiguous-COMMIT case and that callback execution is never repeated.
+7. Add PostgreSQL integration coverage for a dropped/failed client response around COMMIT where feasible; fake-client tests alone cannot prove server commit outcome semantics.
+
+### 15.4 Scope and authorization
+
+This is a source-level finding and a required remediation specification only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. Implementation remains unauthorized pending explicit Founder approval.
