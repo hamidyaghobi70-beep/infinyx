@@ -25,3 +25,18 @@
 - انقضای Artifact اعلام‌شده توسط GitHub: 2027-03-09
 
 این تأیید فقط ساخت APK نوع Debug در CI است. نصب و اجرای واقعی روی دستگاه، آزمون چرخه عمر WebView، بررسی پایداری ذخیره‌سازی محلی، سازگاری با نسخه نصب‌شده، امضای Release و اتصال امن به Backend انجام‌شده محسوب نمی‌شوند. برنامه همچنان local-only و beta است.
+
+
+## آخرین تأیید ساخت Android — 2026-12-09
+
+این بخش وضعیت جدیدتر را ثبت می‌کند و جایگزین ادعای قبلیِ «ساخت APK هنوز تأیید نشده» در ابتدای گزارش است.
+
+- Branch: `feat/rinovyx-android-shell-v0.2.1`.
+- Commit مبنا: `b2571ee4254c597a4e2670e8866d3ab987ad7c10`.
+- GitHub Actions run: `48381638698`.
+- Job ساخت Android Debug: `completed / success`.
+- Artifact: `RINOVYX-Android-0.2.1-debug`، حجم 827,987 بایت.
+- Artifact download API: `https://api.github.com/repos/hamidyaghobi70-beep/infinyx/actions/artifacts/16324252385/zip`.
+- Workflow run: `https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48381638698`.
+
+این نتیجه ساخت Debug در CI را تأیید می‌کند، نه نصب روی دستگاه واقعی، چرخه عمر WebView، امضای Release، حفظ سازگاری با APK قبلی یا اتصال به Backend. Manifest همچنان فاقد مجوز INTERNET است و نسخه همچنان local-only است. وضعیت Release برابر HOLD باقی می‌ماند.
