@@ -18,7 +18,6 @@ import {
 import type { SubscriptionActor } from "./subscription-repository.js";
 
 export interface SubscriptionRefundAuthorizationPolicy {
-  /** Must consult trusted server-side permissions; never infer access from request data. */
   /**
    * Authorization must use this tenant-scoped transaction when permission
    * state is persisted, so the decision and refund mutation share one
