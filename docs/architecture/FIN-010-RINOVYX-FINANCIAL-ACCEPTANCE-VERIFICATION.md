@@ -147,3 +147,8 @@ Verified baseline findings:
 These findings add a migration-integrity validation gate; they do not assert that a live database migration has failed. The next safe work is a migration-runner/version and migration-history evidence review, followed by an order financial data migration design. No migration SQL is authorized or created by this addendum.
 
 **Disposition:** FINANCIAL RELEASE HOLD. No implementation, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized.
+
+
+### Migration prefix 030 — pinned runner clarification
+
+The exact upstream `node-pg-migrate@7.6.1` source confirms deterministic tie-breaking by migration name when numeric prefixes are equal. Therefore the two 030 files do not, by themselves, prove a migration collision or a failed database state. The verified check gap is that `db:migrate:check` omits syntax-checking the lead-conversion file; CI separately runs the full migration-up command. Preserve filenames, inspect the applied migration ledger in a controlled non-production environment, and close the syntax-check omission under separate implementation authorization.
