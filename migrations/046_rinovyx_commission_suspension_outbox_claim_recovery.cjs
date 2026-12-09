@@ -54,8 +54,8 @@ exports.up = pgm => {
            OR NEW.next_attempt_at < clock_timestamp()
            OR (NEW.state = 'pending' AND OLD.attempt_count >= OLD.max_attempts)
            OR (NEW.state = 'dead_letter' AND OLD.attempt_count < OLD.max_attempts)
-           OR (NEW.state = 'pending' AND NEW.last_error_code <> 'lease_expired')
-           OR (NEW.state = 'dead_letter' AND NEW.last_error_code <> 'lease_expired_attempts_exhausted') THEN
+           OR (NEW.state = 'pending' AND NEW.last_error_code IS DISTINCT FROM 'lease_expired')
+           OR (NEW.state = 'dead_letter' AND NEW.last_error_code IS DISTINCT FROM 'lease_expired_attempts_exhausted') THEN
           RAISE EXCEPTION 'Expired outbox lease recovery violates retry or exhaustion policy'
             USING ERRCODE = '23514';
         END IF;
@@ -103,7 +103,7 @@ exports.up = pgm => {
     SET search_path = pg_catalog, public
     AS $function$
     BEGIN
-      IF current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
+      IF p_tenant_id IS NULL OR current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
         RAISE EXCEPTION 'Outbox claim tenant context mismatch'
           USING ERRCODE = '42501';
       END IF;
@@ -130,8 +130,8 @@ exports.up = pgm => {
            AND o.next_attempt_at <= clock_timestamp()
            AND o.attempt_count < o.max_attempts
          ORDER BY o.next_attempt_at, o.due_at, o.created_at
-         FOR UPDATE SKIP LOCKED
          LIMIT p_batch_size
+         FOR UPDATE SKIP LOCKED
       ),
       claimed AS (
         UPDATE public.rinovyx_commission_suspension_outbox AS o
