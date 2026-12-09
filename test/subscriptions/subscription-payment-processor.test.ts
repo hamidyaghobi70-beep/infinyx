@@ -135,6 +135,43 @@ describe("atomic subscription payment processor", () => {
     });
   });
 
+  it("quarantines an authenticated reversal without mutating invoice or subscription", async () => {
+    const { tx, unitOfWork } = fixture();
+    const reversal = { ...event, eventType: "payment_reversed" as const };
+    const result = await processSubscriptionPayment(unitOfWork, { ...input, event: reversal });
+
+    expect(result).toEqual({
+      status: "financial_event_review_required",
+      eventType: "payment_reversed"
+    });
+    expect(tx.setPaymentEventState).toHaveBeenCalledWith({
+      tenantId: "tenant-a",
+      paymentEventId: input.paymentEventId,
+      state: "review_required",
+      verifiedAt: reversal.verifiedAt
+    });
+    expect(tx.getInvoice).not.toHaveBeenCalled();
+    expect(tx.markInvoicePaid).not.toHaveBeenCalled();
+    expect(tx.getSubscription).not.toHaveBeenCalled();
+    expect(tx.compareAndSwapSubscriptionWithAudit).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unauthenticated refund without treating it as verified financial evidence", async () => {
+    const { tx, unitOfWork } = fixture();
+    const refund = { ...event, eventType: "payment_refunded" as const, authenticity: "unverified" as const };
+    const result = await processSubscriptionPayment(unitOfWork, { ...input, event: refund });
+
+    expect(result).toEqual({ status: "rejected", reason: "event_not_authenticated" });
+    expect(tx.setPaymentEventState).toHaveBeenCalledWith({
+      tenantId: "tenant-a",
+      paymentEventId: input.paymentEventId,
+      state: "rejected",
+      verifiedAt: null
+    });
+    expect(tx.markInvoicePaid).not.toHaveBeenCalled();
+    expect(tx.compareAndSwapSubscriptionWithAudit).not.toHaveBeenCalled();
+  });
+
   it("records a mismatched payment as rejected without paying the invoice", async () => {
     const { tx, unitOfWork } = fixture();
     const result = await processSubscriptionPayment(unitOfWork, {
