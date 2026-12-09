@@ -21,6 +21,9 @@ exports.up = pgm => {
     CREATE UNIQUE INDEX rinovyx_buyer_receipt_checkout_digest_unique
       ON public.rinovyx_buyer_payment_receipts(tenant_id, checkout_id, sha256)
       WHERE upload_state = 'clean';
+    CREATE UNIQUE INDEX rinovyx_one_active_buyer_receipt_per_checkout
+      ON public.rinovyx_buyer_payment_receipts(tenant_id, checkout_id)
+      WHERE review_state IN ('submitted','under_review','verified','disputed','reversed');
 
     ALTER FUNCTION public.rinovyx_buyer_checkout_status(bytea)
       OWNER TO infinyx_rinovyx_buyer_executor;
@@ -39,6 +42,7 @@ exports.up = pgm => {
     AS $function$
     DECLARE checkout_row record;
       existing_receipt uuid;
+      existing_sha256 char(64);
       inserted_receipt uuid;
     BEGIN
       IF p_token_hash IS NULL OR octet_length(p_token_hash) <> 32
@@ -58,19 +62,30 @@ exports.up = pgm => {
          AND c.buyer_access_revoked_at IS NULL
          AND c.buyer_access_expires_at > clock_timestamp()
        FOR UPDATE;
-      IF NOT FOUND OR checkout_row.payment_status NOT IN ('awaiting_payment','receipt_submitted') THEN
+      IF NOT FOUND THEN
+        RETURN jsonb_build_object('kind','not_found');
+      END IF;
+      IF checkout_row.payment_status = 'rejected' THEN
+        UPDATE public.rinovyx_buyer_checkouts
+           SET payment_status = 'awaiting_payment', updated_at = clock_timestamp()
+         WHERE checkout_id = checkout_row.checkout_id;
+        checkout_row.payment_status := 'awaiting_payment';
+      END IF;
+      IF checkout_row.payment_status NOT IN ('awaiting_payment','receipt_submitted') THEN
         RETURN jsonb_build_object('kind','not_found');
       END IF;
 
-      SELECT receipt_id INTO existing_receipt
+      SELECT receipt_id, sha256 INTO existing_receipt, existing_sha256
         FROM public.rinovyx_buyer_payment_receipts
        WHERE tenant_id = checkout_row.tenant_id
          AND checkout_id = checkout_row.checkout_id
-         AND sha256 = p_sha256
-         AND upload_state = 'clean'
+         AND review_state IN ('submitted','under_review','verified','disputed','reversed')
        LIMIT 1;
       IF FOUND THEN
-        RETURN jsonb_build_object('kind','duplicate','receiptId',existing_receipt);
+        IF existing_sha256 = p_sha256 THEN
+          RETURN jsonb_build_object('kind','duplicate','receiptId',existing_receipt);
+        END IF;
+        RETURN jsonb_build_object('kind','already_submitted','receiptId',existing_receipt);
       END IF;
 
       INSERT INTO public.rinovyx_buyer_payment_receipts
