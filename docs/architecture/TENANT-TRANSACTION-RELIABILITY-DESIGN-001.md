@@ -1,7 +1,7 @@
 # INFINYX — Tenant Transaction Reliability Design
 
 **Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
-**Revision:** R0.3.0  
+**Revision:** R0.4.0  
 **Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
@@ -2242,3 +2242,81 @@ A partial approval must be recorded as partial. Silence, "continue", approval of
 All proposals in this packet are PROPOSED — PENDING FOUNDER DECISION. No price, currency, billing interval, retry/grace duration, tax, refund rule or access exception is configured or approved by this section.
 
 This packet authorizes no source-code implementation, schema or migration, role/grant/RLS change, provider connection, payment/refund/settlement, worker activation, customer communication, production enforcement, merge, release or deployment. Document status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 46. Repository Evidence Matrix — Implemented, Dormant, Design-Only and Missing
+
+### 46.1 Review basis and confidence
+
+This matrix is based on read-only inspection of the PR #177 head `c777626947f67c80e1d5c7285d0b1d42128bfa0d`, its recursive Git tree, the source and migration files listed below, and the authenticated router/server composition. It is a bounded repository inspection, not a live database inspection, migration-history query, deployment inspection or exhaustive proof that no code exists outside the inspected tree.
+
+Status vocabulary:
+- **SOURCE IMPLEMENTED:** executable source or migration exists in the reviewed tree. This does not prove deployment, runtime activation or production correctness.
+- **DORMANT / NOT WIRED:** domain/service/adapter code exists, but no production route/provider/worker wiring was found in the reviewed composition.
+- **DESIGN ONLY:** documented contract or proposed schema exists, but no executable migration/runtime implementation was found.
+- **NOT FOUND IN BOUNDED SCAN:** no matching runtime component was found in the inspected repository tree/composition. This is not a claim about external systems.
+- **TEST FILE EXISTS — NOT RUN HERE:** a test file exists; this review did not execute it or infer a passing result.
+
+### 46.2 Evidence matrix
+
+| Domain/capability | Repository evidence at reviewed head | Classification | Current conclusion |
+|---|---|---|---|
+| Plan identities | `src/subscriptions/plan-catalog.ts` defines Basic, Professional, Pro and Business. All four entries are draft; price version, entitlement version and effective dates are null. | SOURCE IMPLEMENTED | Plan names exist, but no plan is purchasable. |
+| Plan pricing/catalog persistence | `docs/architecture/RINOVYX-SUBSCRIPTION-SCHEMA-DRAFT-001.sql` proposes plan and price version tables; it explicitly says REVIEW ARTIFACT ONLY and NOT A MIGRATION. No subscription migration exists in the reviewed `migrations/` tree through 046. | DESIGN ONLY | No deployed price catalogue or published price evidence established. |
+| Entitlement evaluation | `src/subscriptions/entitlements.ts` contains a server-side pure evaluator that denies missing, inactive, mismatched or invalid snapshots. | SOURCE IMPLEMENTED / DORMANT | Evaluator exists; a trusted persisted snapshot loader and enforcement at product API boundaries were not found in the reviewed router composition. |
+| Subscription lifecycle | `src/subscriptions/subscription-lifecycle.ts` defines pure transitions for pending payment, active, past due, cancellation scheduled, cancelled, expired and suspended. | SOURCE IMPLEMENTED / DORMANT | Domain transitions exist; this is not a live subscription service or automatic billing lifecycle. |
+| Subscription command service and repository port | `subscription-service.ts` and `subscription-repository.ts` define tenant-scoped command orchestration and persistence contracts. | SOURCE IMPLEMENTED / DORMANT | A service contract exists, but route/production caller was not found in the authenticated API composition. |
+| PostgreSQL subscription adapter | `postgres-subscription-unit-of-work.ts` implements tenant-bound SQL and CAS/audit operations; its header says the adapter is not wired to an API route and requires proposed tables. | DORMANT / NOT WIRED | It cannot establish active subscription persistence in the current deployment. |
+| Subscription invoice issuance | Draft SQL defines invoice records and frozen amounts/periods. No invoice issuance route/service or subscription invoice migration was found in the bounded tree. | DESIGN ONLY | No evidence of live invoice generation, numbering or collection. |
+| Renewal scheduling and invoice creation | Lifecycle can accept a trusted renewal payment, but no renewal scheduler, renewal invoice creator or dunning worker was found in the inspected tree. | NOT FOUND IN BOUNDED SCAN | Automatic renewal is not implemented by the reviewed repository evidence. |
+| Subscription payment reconciliation | `subscription-payment-reconciliation.ts` validates a normalized trusted event against invoice tenant, status, amount, currency, exponent and timestamps. It explicitly does not authenticate provider signatures. | SOURCE IMPLEMENTED / DORMANT | Pure reconciliation logic exists; trusted provider authentication must precede it. |
+| Subscription payment processor | `subscription-payment-processor.ts` claims provider-event identity, reconciles the invoice, marks it paid, updates event state and CAS-transitions the subscription with audit. | SOURCE IMPLEMENTED / DORMANT | Application orchestration exists; it is not a provider integration or proof of cash settlement. |
+| PostgreSQL payment UoW | `postgres-subscription-payment-unit-of-work.ts` contains tenant-scoped persistence, provider event uniqueness/fingerprint handling and invoice/subscription/audit writes. Its header states it is dormant and not wired to API/provider. | DORMANT / NOT WIRED | Fake-client tests exist, but no deployed schema, route or provider boundary is established. |
+| Subscription journal / double-entry ledger | The schema draft reviewed defines invoices, payment events and subscription audit events, but no balanced subscription journal/account/line model. Commission migration 030 creates a separate signed append-only commission ledger. | DESIGN GAP | Subscription invoice/payment state is not a subscription accounting ledger. Commission ledger must not be repurposed. |
+| Refund workflow and request creation | `subscription-refund-workflow.ts`, `subscription-refund-service.ts`, `subscription-refund-command-service.ts` and a persistence port exist. The service reserves amounts and records intent; it does not contact a provider or move funds. | SOURCE IMPLEMENTED / DORMANT | Internal refund-request logic exists, not an executable refund operation. |
+| Refund persistence adapter | `subscription-refund-repository.ts` defines a port; no PostgreSQL refund adapter or refund tables/migration were found. The refund persistence design explicitly says no adapter/schema/API/provider handoff exists. | DESIGN ONLY | Refund requests are not established as durably persisted in PostgreSQL. |
+| Subscription billing API | `src/api/rinovyx-authenticated-router.ts` mounts tenant, store, customer, order, marketing, commission, suspension, dispute, adjustment and platform-finance routers. No subscription, invoice, payment or refund router is mounted there. | NOT FOUND IN BOUNDED SCAN | Subscription billing services are not exposed through the reviewed authenticated API router. |
+| Tenant authorization | `src/security/tenant-authorization.ts` implements default-deny permissions and owner/admin/manager/editor/viewer mappings. Commission mutation permissions are owner-only for non-read operations; no subscription billing permission set is defined there. | SOURCE IMPLEMENTED | Existing tenant roles are real repository contracts; proposed billing capabilities still need explicit mapping to them. |
+| Seller payment receipt | Migration 041 creates immutable, tenant-scoped seller payment receipt evidence with RLS and uniqueness by tenant/order and tenant/idempotency key. The order router contains the receipt endpoint and the authenticated router mounts the order router. | SOURCE IMPLEMENTED | This is seller attestation of customer payment, not bank/provider verification or proof the seller paid INFINYX. |
+| Commission assessment and ledger | Migration 030 defines commission assessments, daily statements and an append-only signed commission ledger; the commission router creates assessment and ledger entry in one tenant operation. | SOURCE IMPLEMENTED | Commission ledger is append-only but is not a complete double-entry subscription ledger. |
+| Commission adjustment workflow | Migration 033 defines immutable adjustment terms and proposed → approved → posted controls, with distinct proposer/approver/poster constraints and settlement allocations. | SOURCE IMPLEMENTED | This belongs to commission accounting and does not implement subscription refunds/credits. |
+| Commission 24-hour suspension outbox | Migrations 042–046 define receipt-relative 24-hour due time, tenant RLS, immutable job identity, bounded attempts, claim/recovery functions and lease-token fencing. | SOURCE IMPLEMENTED | Durable queue schema/contracts exist; they do not prove a worker consumes the queue. |
+| Commission suspension worker | The reviewed tree has the outbox migrations and a manual suspension router, but no matching worker/scheduler runtime file or worker startup registration was found. Migrations 045–046 revoke transition/claim/recovery functions from PUBLIC and `infinyx_app`; no dedicated worker-role provisioning/grants were found in the bounded migration scan. | NOT FOUND IN BOUNDED SCAN | Automatic suspension is not established as active. The mounted router exposes manual owner-authorized suspension/re-activation commands. |
+| Subscription vs commission separation | Commission ledger and manual suspension paths are implemented separately; subscription billing is currently draft/dormant. | SOURCE / DESIGN BOUNDARY | No cross-ledger netting path was found in the reviewed subscription services. Preserve the separation. |
+| Tests | Focused test files exist for plan catalog, entitlements, lifecycle, subscription UoW, payment processor/UoW, refund workflow/service and commission routes. | TEST FILE EXISTS — NOT RUN HERE | Test-file presence is not passing evidence. No test command was executed for this review. |
+
+### 46.3 Material gaps and contradictions to resolve
+
+1. **No live subscription billing path:** the plan catalogue, entitlement evaluator, lifecycle, payment processor and refund services are source artifacts, but the authenticated router does not mount a subscription billing route and the relevant PostgreSQL adapters are explicitly dormant.
+2. **No subscription schema migration:** the proposed SQL file is explicitly not a migration. The migration tree reviewed ends at commission suspension migrations 042–046; no subscription schema migration was found.
+3. **No invoice/renewal engine:** payment reconciliation assumes an issued invoice already exists. No invoice issuance or renewal scheduling mechanism was found.
+4. **No subscription accounting journal:** marking an invoice paid and recording a provider event/audit does not create a balanced accounting journal. This must be designed before subscription billing can be financially reconciled.
+5. **No trusted provider integration:** the normalized event type and `authenticity: "verified"` value are application inputs, not cryptographic proof. No webhook signature verification or provider adapter was found in the subscription module or mounted router.
+6. **Refund boundary incomplete:** refund request creation and transitions exist, but no PostgreSQL adapter, migration, approval policy implementation, API route or provider handoff was found.
+7. **Entitlement enforcement incomplete:** pure feature evaluation exists, but no verified snapshot loading/projection and enforcement wiring was found in the reviewed product routes. A plan code alone does not grant access.
+8. **Commission worker boundary incomplete:** migrations define secure queue transitions, but no dedicated worker identity/role grant or runtime consumer was found. Do not equate durable outbox with automated suspension.
+9. **Authorization mapping incomplete:** canonical tenant permissions include commission capabilities but not subscription billing/refund/price administration permissions. Proposed role labels in section 39 are not current approved roles.
+10. **COMMIT ambiguity remains a cross-cutting gate:** the presence of transaction helpers and unit tests does not establish end-to-end recovery after a real PostgreSQL COMMIT acknowledgement loss for subscription, payment, refund or commission callers.
+
+### 46.4 Readiness classification
+
+- **Commission foundation:** SOURCE IMPLEMENTED for seller-attested receipt, commission assessment/statement/ledger, adjustment controls and durable suspension outbox schema. Automatic suspension worker remains NOT FOUND IN BOUNDED SCAN; manual suspension endpoints exist.
+- **Subscription commercial catalog:** SOURCE IMPLEMENTED as draft identifiers only; purchasability is blocked because every plan is draft and price/entitlement/effective versions are absent.
+- **Subscription lifecycle and payment domain:** SOURCE IMPLEMENTED as pure logic and dormant persistence/application components; NOT WIRED to the authenticated API/provider; subscription schema remains DESIGN ONLY.
+- **Refund domain:** SOURCE IMPLEMENTED as pure workflow/request orchestration and persistence interface; PostgreSQL persistence/provider handoff are DESIGN ONLY or NOT FOUND IN BOUNDED SCAN.
+- **Subscription production readiness:** NOT READY.
+- **Commission automation readiness:** NOT READY for automatic worker execution.
+- **Tests and deployment readiness:** NOT VERIFIED by this review.
+
+### 46.5 Required next safe work
+
+1. Reconcile the subscription schema draft with actual source contracts and produce a normalized, non-executable schema review; do not create a migration.
+2. Design the missing subscription journal and invoice/renewal issuance contracts, including balanced postings and provider settlement evidence.
+3. Map subscription/refund permissions onto the canonical identity/membership model without changing roles or grants.
+4. Define the trusted provider boundary and exact verification contract without connecting a provider.
+5. Produce an entitlement enforcement map showing each protected API operation, required entitlement and authoritative snapshot source.
+6. Produce a worker deployment/privilege design for commission outbox processing without provisioning roles or starting a worker.
+7. Prepare a test evidence plan distinguishing pure unit, fake-adapter, real PostgreSQL/RLS, provider sandbox and fault-injection evidence.
+
+### 46.6 Authorization boundary
+
+This matrix is read-only repository evidence plus architecture analysis. It authorizes no code change, test execution, migration creation or execution, database/role/grant/RLS change, provider connection, payment/refund/settlement, worker activation, customer communication, production enforcement, merge, release or deployment. The document remains DRAFT — NOT APPROVED — DESIGN ONLY.
