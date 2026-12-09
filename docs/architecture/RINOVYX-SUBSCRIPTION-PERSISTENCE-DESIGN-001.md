@@ -332,3 +332,35 @@ authorized migration plus real-role integration test is completed.
 
 **Implementation state:** adapter code and focused fake-client tests added;
 database schema and real PostgreSQL verification remain pending. Release HOLD.
+
+## 15. Pure invoice payment reconciliation foundation (R0.1.2)
+
+A provider-neutral domain module now exists at
+`src/subscriptions/subscription-payment-reconciliation.ts`. It accepts a
+normalized event only after a trusted adapter has authenticated the provider
+event and merchant account. It matches the event against the exact tenant-owned
+issued invoice snapshot and rejects cross-tenant references, unsuccessful or
+reversed/refunded events, amount mismatches, currency/exponent mismatches,
+invalid invoice states, and invalid timestamps.
+
+Only an exact successful match produces a
+`VerifiedSubscriptionPaymentEvidence` value for the existing lifecycle
+transition boundary. The paid-through date is taken from the frozen invoice
+period, not from a client or provider-supplied extension. An already-paid
+invoice is reported as already paid and does not produce fresh activation
+evidence.
+
+This module is pure domain logic. It does not verify cryptographic signatures,
+authenticate a merchant account, persist provider events, enforce database
+uniqueness, or activate a subscription. Provider/account/event uniqueness and
+idempotency must be enforced transactionally by the future persistence
+adapter. The module is not exposed through an API route.
+
+Focused tests cover exact-match success, tenant mismatch, unsuccessful and
+reversed/refunded events, amount/currency mismatch, already-paid and
+non-payable invoices, malformed monetary values, and timestamp ordering.
+These tests must pass in CI before this work is considered verified.
+
+No provider, webhook, checkout, payment credential, migration, database
+role/grant/RLS change, subscription activation route, or production billing
+operation was added or enabled. Release remains HOLD.
