@@ -296,7 +296,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(persisted.rows).toEqual([{
       customer_campaign_id: campaignId,
       order_campaign_id: campaignId,
-      order_status: "confirmed",
+      order_status: "fulfilled",
       order_total: "250000"
     }]);
 
