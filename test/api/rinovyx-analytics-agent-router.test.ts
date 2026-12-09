@@ -20,7 +20,7 @@ function createAnalyticsPool(role: "owner" | "manager" | "viewer" = "manager", a
         }] : [], rowCount: allowed ? 1 : 0 };
       }
       if (sql.includes("SELECT currency_code FROM tenants")) {
-        return { rows: [{ currency_code: "IRR" }], rowCount: 1 };
+        return { rows: [{ currency_code: "IRR", currency_minor_unit_exponent: 0 }], rowCount: 1 };
       }
       if (sql.includes("FROM customers") && sql.includes("converted_at")) {
         return { rows: [{ leads: "12", customers: "3" }], rowCount: 1 };
@@ -77,6 +77,7 @@ describe("RINOVYX analytics agent API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.windowDays).toBe(30);
+    expect(response.body.currencyMinorUnitExponent).toBe(0);
     expect(response.body.summary).toMatchObject({
       agent: "RINOVYX Analytics Agent",
       mode: "local_rules_no_external_ai",
