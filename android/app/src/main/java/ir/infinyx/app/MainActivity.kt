@@ -80,7 +80,6 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
   Text("محیط محلی آزمایشی • بدون اتصال سرور یا پرداخت واقعی",color=Muted,style=MaterialTheme.typography.labelSmall,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp))
  }
  }}}
-}
 @Composable private fun PanelBox(mod:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){Surface(color=Panel,shape=RoundedCornerShape(15.dp),modifier=mod.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)}}
 @Composable private fun Metric(label:String,value:String,color:Color,mod:Modifier=Modifier){PanelBox(mod){Text(label,color=Muted,style=MaterialTheme.typography.labelSmall);Text(value,color=color,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
 @Composable private fun Dashboard(store:String,products:List<Product>,orders:List<DemoOrder>,go:(String)->Unit){
