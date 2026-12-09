@@ -90,3 +90,14 @@ This addendum supersedes earlier implementation observations only where explicit
 3. **F-03 PostgreSQL lifecycle coverage:** improved with a PostgreSQL test for owner-asserted full payment receipt, database-generated `received_at`, exact 24-hour `dueAt`, idempotent replay, conflicting receipt rejection, non-owner denial, and append-only enforcement. A further integration assertion now verifies commission assessment is rejected without the persisted receipt and advances to the commission-rate fail-closed gate after receipt. Latest CI is pending at this addendum's commit.
 4. **Payment receipt semantics:** migration 041 persists the store owner's assertion of full customer payment; it is not independent bank/provider verification. Partial customer payments are not supported. The API rejects the legacy request-only `salePaymentConfirmed` flag for new commission assessments.
 5. **Release decision:** HOLD. Founder approval of the architecture, an approved commission rate, complete latest-HEAD CI, operational review, and separate explicit activation authorization remain outstanding. PR #163 remains OPEN / DRAFT / NOT MERGED.
+
+
+## Branch follow-up — Outbox lifecycle hardening (2026-12-09)
+
+This is an implementation addendum only; it does not close F-02 or grant release/activation approval.
+
+1. Migration 042's durable outbox remains dormant. Receipt and outbox insertion share the same transaction; the application role remains INSERT-only and no worker role or scheduler is provisioned.
+2. Migration 043 adds update-time database guards for immutable job identity/deadline, bounded attempt count, `next_attempt_at >= due_at`, and permitted state transitions. A claim from pending to processing must increment attempts exactly once and cannot claim an exhausted job.
+3. PostgreSQL integration assertions were added for attempts above the maximum, an attempt time earlier than the due time, and mutation of the immutable due time. `db:migrate:check` now includes migration 043.
+4. These new assertions are awaiting the CI run for the current PR head. They are implementation evidence, not yet verified test evidence.
+5. F-02 remains OPEN / NOT IMPLEMENTED: no worker, scheduler, processor, or automatic suspension is active. Release remains HOLD; PR #163 remains OPEN / DRAFT / NOT MERGED.
