@@ -47,6 +47,7 @@ export type RinovyxAnalyticsResult = {
 export type RinovyxLocalAgentResult =
   | ReturnType<typeof createRinovyxMarketingPlan>
   | ReturnType<typeof createRinovyxSalesReplySuggestion>
+  | ReturnType<typeof createRinovyxAcquisitionFollowUpPlan>
   | RinovyxAnalyticsResult;
 
 const COUNT = /^(0|[1-9][0-9]{0,17})$/u;
@@ -112,6 +113,8 @@ export class RinovyxLocalAgentOrchestrator {
         return createRinovyxMarketingPlan(request.context);
       case "sales":
         return createRinovyxSalesReplySuggestion(request.context);
+      case "acquisition_follow_up":
+        return createRinovyxAcquisitionFollowUpPlan(request.context);
       case "analytics":
         return analytics(request.metrics);
       default:
