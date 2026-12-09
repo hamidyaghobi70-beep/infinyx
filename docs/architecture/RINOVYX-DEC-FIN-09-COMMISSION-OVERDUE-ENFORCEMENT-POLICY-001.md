@@ -1,6 +1,6 @@
 # RINOVYX — DEC-FIN-09 Commission Due, Overdue Review and Store Restriction Policy
 **ID:** RINOVYX-DEC-FIN-09 | **Revision:** R0.1.0  
-**Status:** FOUNDER REVIEW REQUIRED — NOT APPROVED  
+**Status:** FOUNDER APPROVED — POLICY ONLY — IMPLEMENTATION NOT AUTHORIZED  
 **Scope:** V0.1 commercial policy and operational architecture proposal.
 
 > This proposal does not authorize code changes, database migrations, payment-provider/bank connection, money movement, worker/scheduler activation, automatic store suspension, customer billing, publication, merge, release or deployment.
@@ -97,4 +97,10 @@ Commission statements, disputes, adjustments, payment submissions and platform-o
 **REVISE:** provide replacement clock, notice, dispute, grace or enforcement policy.  
 **HOLD:** leave DEC-FIN-09 unresolved and block enforcement implementation design.
 
-**Decision status: PENDING FOUNDER APPROVAL.**
+**Decision status: FOUNDER APPROVED (2026-12-10) — POLICY/ARCHITECTURE ONLY.**
+
+## Founder approval record — 2026-12-10
+
+**DEC-FIN-09: APPROVED.** Founder approved the 24-hour commission due clock based on the immutable, database-owned customer-payment receipt timestamp; overdue manual finance review and notice; no automatic store suspension in V0.1; dispute protection for the disputed amount; partial settlement only to the verified amount; and preservation of UNKNOWN_OUTCOME until reliable evidence resolves it. Future access restriction requires a separate Founder decision and operational authorization, valid notice, appeal, human review and reinstatement safeguards. Store data and records must never be deleted due to debt.
+
+**Authorization boundary:** This is policy/architecture approval only. It does not authorize worker activation, automatic suspension, provider connection, money movement, code changes, migrations, publication, merge, release or deployment.
