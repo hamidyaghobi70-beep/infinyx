@@ -275,3 +275,13 @@ Scope includes immutable order financial snapshots, canonical IRR/toman represen
 **Current repository mismatch:** migration 026 stores subtotal and total as equal and lacks independent discount/tax/shipping components; migration 041 accepts seller full-payment attestation equal to complete order total; commission assessment currently uses `total_minor_units`. Therefore DEC-FIN-02 compliance is NOT established in runtime.
 
 **Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. Partial customer payments remain out of V0.1 scope. No code, migration, provider, paid test, financial operation or activation is authorized.
+
+## 16. Financial ledger domain contract — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md` (ID: `RINOVYX-FIN-LEDGER-CONTRACT-001`).
+
+Defines independent Subscription, AI customer-usage, AI provider-cost and Commission ledger ownership; common immutable event envelope; posting/idempotency and reconstruction invariants; UNKNOWN_OUTCOME handling; reconciliation matrix; append-only corrections; tenant isolation; exact-HEAD acceptance evidence; and safe implementation dependencies.
+
+**Current repository status:** commission-specific ledger foundation exists. Separate operational Subscription and AI ledgers and complete cross-domain reconciliation are NOT IMPLEMENTED / NOT PROVEN.
+
+**Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No code, migration, database role/RLS change, provider connection, paid test, financial operation or activation is authorized.
