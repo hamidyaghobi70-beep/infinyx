@@ -46,3 +46,19 @@ The target three-domain ledger architecture is not implemented end-to-end. In pa
 - projections can be rebuilt deterministically for all three domains.
 
 Do not aggregate these domains into one mutable balance. Each needs its own immutable financial evidence and controlled read-only reporting. This addendum records source-review findings only; no ledger or database changes were made.
+
+
+## Financial ledger domain contract addendum (R0.2.0)
+
+The target three-domain model is further specified in `docs/architecture/RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md`:
+- Subscription obligation/payment/refund ledger;
+- AI customer credit reservation/usage ledger;
+- AI provider-cost evidence/reconciliation ledger;
+- Commission assessment/receivable/settlement ledger;
+- immutable event envelope, idempotency, UNKNOWN_OUTCOME, linked corrections, read-only cross-domain reporting, tenant isolation and exact acceptance evidence.
+
+This is a logical target contract, not evidence that the additional ledgers have been implemented. The reviewed repository establishes only the commission-specific ledger foundation. Subscription and AI operational ledgers and complete cross-domain reconciliation remain NOT IMPLEMENTED / NOT PROVEN.
+
+The prior "open decisions" list must be read together with approved DEC-FIN-03, DEC-FIN-07, DEC-FIN-08, DEC-FIN-10 and DEC-SEC-01 policy scopes. Retention, chart of accounts, statutory audit requirements, dual-control thresholds and privacy/erasure reconciliation remain open for legal/accounting/security review.
+
+**Disposition:** DRAFT — DESIGN ONLY — RELEASE HOLD. No implementation or operational activation is authorized.
