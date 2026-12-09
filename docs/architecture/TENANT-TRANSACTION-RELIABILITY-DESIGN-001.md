@@ -398,3 +398,32 @@ Unlike the PostgreSQL sink, SQLite audit persistence already has a dedicated `te
 Before this workstream can be considered source-audit complete, inspect every direct transaction owner, including read-only transactions, for all of: COMMIT failure classification; unconditional disposal where connection protocol state is uncertain; stable idempotency identity and reconciliation where the operation can be retried; no automatic callback replay; and tests for COMMIT failure followed by apparently successful ROLLBACK. At minimum, current known PostgreSQL gaps include the tenant and invitation helpers, the global security audit sink, and workspace directory listing.
 
 This section is source-review evidence only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed.
+
+## 21. Expanded transaction-owner findings — session creation and tenant onboarding
+
+The follow-up source scan found two further PostgreSQL transaction owners and clarified a BEGIN-failure gap in one previously reviewed owner.
+
+| Component | BEGIN failure | COMMIT failure + apparently successful ROLLBACK | Existing focused test coverage |
+|---|---|---|---|
+| `PostgresWebSessionStore.create` in `src/web/session-store.ts` | `transactionStarted` remains false, so `releaseError` remains undefined and the acquired client is released without disposal. | `transactionStarted` remains true; rollback success leaves `releaseError` undefined, so the client may return to the pool despite unknown commit outcome. | `test/security/session-store.test.ts` covers rollback failure disposal, but not BEGIN or COMMIT failure disposal. |
+| `createTenantRouter` POST `/tenant` in `src/api/tenant-router.ts` | Catch enters the `transactionOpen === false` branch and sets `destroyClient` true. | `transactionOpen` remains true; if rollback succeeds, `destroyClient` remains false. | `test/api/tenant-router.test.ts` covers the successful path and transaction query order; no BEGIN/COMMIT failure disposal test was found in the inspected file. |
+| `PostgresSecurityAuditSink.append` global path | If BEGIN fails, `transactionOpen` remains false and catch does not set `destroyClient`; the acquired client is released without disposal. | If COMMIT fails and rollback succeeds, `destroyClient` remains false. | Existing test covers rollback failure, not BEGIN or COMMIT failure disposal. |
+| `listActiveUserWorkspaces` | BEGIN failure explicitly sets `destroyClient` true. | COMMIT failure followed by successful rollback leaves `destroyClient` false. | Existing test covers rollback failure, not BEGIN or COMMIT failure disposal. |
+
+### 21.1 Session creation risk boundary
+
+Session creation inserts a durable session row and stores encrypted provider token material within the transaction. An unknown COMMIT result must not be treated as a definite failure followed by blind re-execution: doing so can create duplicate logical sessions or return an error while a usable session has already been persisted. A future recovery design must define stable session identity/idempotency semantics and a safe read-after-unknown-commit path. The session identifier is hashed for storage, so reconciliation must use the same derived hash without logging or exposing the raw session secret.
+
+### 21.2 Tenant onboarding risk boundary
+
+Tenant onboarding writes the tenant, initial owner membership, and privileged security audit event in one transaction. The response is sent only after COMMIT returns, which is correct for the success path. When COMMIT outcome is unknown, returning 503 does not prove that onboarding failed. A client retry may create a second tenant because the route currently generates a new tenant UUID per request. A future design needs a stable onboarding idempotency identity and tenant-scoped reconciliation before retry; do not assume tenant name or user ID alone is a unique request identity.
+
+### 21.3 SQLite memory store
+
+`SQLiteVersionedMemoryStore.#transaction` uses synchronous SQLite BEGIN IMMEDIATE / work / COMMIT and attempts ROLLBACK on any exception. It has no explicit commit-stage classification or durable read-back reconciliation comparable to `SQLiteAuditPersistence`. Unlike PostgreSQL pooled clients, there is no client-release-to-pool issue here, but a commit-stage exception can still leave the caller uncertain whether the write became durable. This needs a separate local-SQLite failure model and fault-injection review; do not automatically reuse PostgreSQL network semantics or assume the SQLite audit adapter's reconciliation contract applies to memory-store operations.
+
+### 21.4 Current source-audit list
+
+The confirmed PostgreSQL transaction owners with commit or begin cleanup concerns now include: tenant transaction helper (including invitation helper), global security audit sink, workspace directory, web session creation, and tenant onboarding. Subscription unit-of-work adapters delegate to the tenant helper. SQLite audit persistence has stable event-ID reconciliation tests. SQLite memory persistence has a separate unresolved commit-stage classification/reconciliation question. This is a source-level inventory at the reviewed PR head, not a claim that every possible indirect transaction owner in the repository has been exhaustively ruled out.
+
+No code, tests, SQL, migrations, roles, grants, RLS, providers, or runtime behavior were changed. This audit does not authorize implementation.
