@@ -114,7 +114,13 @@ function fakeUnit(options: {
       }
     }
   };
-  return { unit, requests, audit, get lockCount() { return lockCount; } };
+  return {
+    unit,
+    requests,
+    audit,
+    set failAuditWrites(value: boolean) { options.failAuditWrites = value; },
+    get lockCount() { return lockCount; }
+  };
 }
 
 describe("subscription refund request application service", () => {
