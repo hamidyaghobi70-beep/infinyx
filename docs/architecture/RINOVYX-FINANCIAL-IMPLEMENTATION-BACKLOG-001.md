@@ -38,7 +38,7 @@ These decisions block final implementation contracts. Record each decision and i
 
 ## 2.1 Founder decision record — 2026-12-10
 
-DEC-FIN-01 and DEC-FIN-02 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03/04 remain pending and must be settled before final commission refund/rate contracts.
+DEC-FIN-01 through DEC-FIN-04 are approved as policy/design decisions. This does not authorize implementation. No code, database, provider, paid test, worker, billing activation, automatic suspension, merge, release or deployment permission is granted. DEC-FIN-03 and DEC-FIN-04 were approved by Founder on 2026-12-10. Numeric commission rates remain unapproved; implementation remains gated by separate authorization.
 
 ## 3. Work packages and dependency order
 
