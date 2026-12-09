@@ -43,6 +43,13 @@ The schema-readiness guard only checks required table presence. Its own source c
 
 A separate Founder-review proposal is registered at `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`. It expands the security baseline into mandatory controls for server-derived tenant scope, least-privilege service capabilities, database RLS/grants, pooled-connection isolation, platform-finance elevation, callback authenticity/replay protection, secret handling, data minimization, incident response and production acceptance gates.
 
-**Status:** Founder review required; not approved. Existing source evidence is not production security certification. Table-by-table RLS/grant verification, negative cross-tenant tests, connection-pool isolation tests, backup/restore verification and independent security review remain open.
+**Status:** FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY. Production security assurance remains pending mandatory acceptance evidence. Existing source evidence is not production security certification. Table-by-table RLS/grant verification, negative cross-tenant tests, connection-pool isolation tests, backup/restore verification and independent security review remain open.
 
 No role/grant/RLS change, secret provisioning, provider connection, schema change, production exposure or implementation is authorized.
+
+
+## Founder decision record — DEC-SEC-01 (2026-12-10)
+
+Founder approved the V0.1 financial security and tenant-isolation policy: identity and active-membership-based authorization, least privilege, tenant isolation at application/repository/database layers proven by negative tests, separate access and financial-operation boundaries for Subscription/AI Usage/Commission, and auditable privileged operations and financial corrections.
+
+Approval is policy/architecture only. Code changes, migrations, RLS/grant changes, provider connections, access to live data, publication and operational activation remain unauthorized. Approval does not certify production security; all acceptance gates remain open until independently evidenced.
