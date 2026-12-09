@@ -26,7 +26,7 @@ This document authorizes design only. It does not authorize a scheduler, worker 
 
 ## 3. Payment-receipt event — implemented boundary
 
-Migration 041 and `POST /store/orders/:orderId/payment-receipt` now record the authenticated store owner's assertion that the **full order total** has been received. The database sets `received_at` using `clock_timestamp()`; the client cannot supply an amount, currency, actor, or timestamp. The event stores the order total/currency snapshot, user ID, `seller_full_payment` assertion type and tenant-scoped idempotency key.
+Migration 041 and `POST /store/orders/:orderId/payment-receipt` now record the authenticated store owner's assertion that the **full order total** has been received. The database sets `received_at` using `clock_timestamp()`; the client cannot supply an amount, currency, actor, or timestamp. The event stores the order total/currency snapshot, user ID, `seller_full_payment` assertion type and tenant-scoped idempotency key. The API derives `dueAt` from the database timestamp as `received_at + 24 hours`; it is informational timing data only, not a scheduled job or suspension trigger.
 
 The table is protected by forced tenant RLS, a unique receipt per order and tenant/idempotency key, a database trigger that validates order status and exact total/currency, and an append-only update/delete guard. The API requires the owner-only `order.payment.receipt.record` permission and writes its security audit event in the same transaction. A matching retry returns the original receipt; a conflicting receipt is rejected.
 
