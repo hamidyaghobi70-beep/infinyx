@@ -61,3 +61,10 @@ Detailed due/overdue, notice, dispute, UNKNOWN_OUTCOME, manual review, restricti
 The recommended V0.1 policy keeps the existing database-owned receipt timestamp + 24-hour due calculation, but changes enforcement posture to overdue manual review only; no automatic suspension. Disputed amounts and unresolved payment outcomes are protected from enforcement until resolved. Payment submission is not settlement; trusted finance verification is required.
 
 Repository evidence still indicates the outbox path is dormant and no active worker was established in the reviewed source/scripts inventory. This addendum does not authorize activation or implementation.
+
+
+## DEC-FIN-09 Founder approval addendum (R0.1.3)
+
+Founder approved DEC-FIN-09 on 2026-12-10: the 24-hour clock is based on immutable database-owned seller customer-payment receipt time; after expiry the obligation enters notice and manual finance review; V0.1 does not permit automatic store suspension. A dispute pauses enforcement for the disputed amount; partial payment reduces the balance only by the verified amount; UNKNOWN_OUTCOME remains unresolved until reliable evidence is available. Any future restriction requires separate Founder decision and operational authorization with notice, appeal, human review and reinstatement safeguards. Store data and records are never deleted because of debt.
+
+This approval is policy/architecture only. The outbox remains dormant unless separately implemented and authorized. No worker activation, suspension, provider connection, money movement, code change, migration, publication, merge, release or deployment is authorized.
