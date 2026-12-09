@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.9
+- Revision: 0.2.0
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
@@ -652,3 +652,25 @@ The real-PostgreSQL integration test now extends the existing dormant ACL assert
 - The existing outbox table assertion continues to verify forced RLS and INSERT-only app access.
 
 This test verifies the current dormant baseline only. It does not establish the safety of a future dedicated worker identity or processor, and it does not execute claim, recovery, lease transition or completion. Those remain gated by a reviewed corrective migration and explicit Founder approval.
+
+
+## 8. Independent source review finding — revision 0.2.0
+
+**Status: BLOCKER — design requirement is not yet enforced by Migration 045.**
+
+The current implementation of `transition_rinovyx_commission_suspension_outbox_lease(...)` accepts `p_action = 'complete'`. With a valid tenant context, worker ID, lease token, and unexpired lease, it directly updates the outbox row to `completed`, sets `completed_at`, and clears the lease. It does not prove that the business decision was evaluated, that a suspension row was inserted when eligible, or that a security-audit event was appended.
+
+The existing ACL revokes execution from PUBLIC and `infinyx_app`, and no worker principal/grant is provisioned. This limits present reachability but does not make the function contract safe for a future worker grant. The required control in Section 5 and verification item 12 are therefore not satisfied by the current source.
+
+### Required corrective design
+
+- The lease-transition function must accept only non-business lifecycle actions such as renewal, retry, cancellation, and dead-lettering, with each action retaining its existing fencing and state-transition checks.
+- Standalone `complete` must be rejected at the function boundary.
+- A future processing entry point must own the full transaction: verify tenant/job/lease, acquire the tenant advisory lock, re-evaluate settlement eligibility, apply the explicit non-suspension outcome or insert the suspension, append the audit event where required, and complete the outbox row atomically.
+- A no-suspension outcome may complete only after the same authoritative eligibility evaluation has committed. It must not be represented as an unverified generic completion.
+- PostgreSQL integration tests must attempt standalone completion using a valid lease and assert rejection/no state change. Failure-injection tests must prove no partial suspension, audit, or completion survives.
+- Function ownership, SECURITY INVOKER/DEFINER decision, fixed search path, RLS behavior, role attributes, memberships, and ACLs require independent review after implementation.
+
+### Non-authorization
+
+This revision records a source-level finding and corrective requirements only. It does not authorize Migration 047, role/grant/credential creation, processor implementation, scheduler activation, or runtime execution. The worker remains dormant; Founder approval remains PENDING.
