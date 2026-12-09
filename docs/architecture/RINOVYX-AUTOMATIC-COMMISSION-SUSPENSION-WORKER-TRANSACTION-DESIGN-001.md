@@ -745,3 +745,14 @@ These are not interchangeable. The worker must not treat due_at as an automatic 
 - Duplicate processing, expired lease, stale token, retry exhaustion, disputed/open statement, already-paid statement, cutoff-not-reached and no-eligible-balance outcomes are tested.
 
 Status: design proposal only. No migration, role, grant, function, credential, scheduler, processor, or runtime change is authorized or made. Founder policy decision is required for the receipt-clock versus settlement-cutoff behavior.
+
+
+## 14.17 Founder-approved F-07 retry policy — policy only (2026-12-09)
+
+Founder has approved the following behavior: when a receipt-based Outbox item reaches its nominal 24-hour due time but there is no authoritative overdue settlement statement eligible for suspension, the processor must not perform a final no-op completion and must not suspend the merchant. The job remains retryable and is scheduled for re-evaluation at the next authoritative settlement eligibility point.
+
+At each retry, the future processor must re-read settlement statements, dispute status, verified payments, posted adjustments, and active suspension state under the same tenant advisory lock used by the manual suspension route. due_at is only an evaluation trigger. It is not sufficient authorization to suspend. The existing authoritative settlement predicate and minimum-suspension-duration rule remain controlling and distinct from the receipt-based 24-hour deadline. Retry times must be database-derived, bounded, and lease-fenced; the original receipt timestamp and original due_at are immutable.
+
+The processor may complete the job only after a valid authoritative evaluation has established and atomically recorded its final business outcome (for example, an eligible suspension transaction). A no-eligibility result is retryable, not a final completion. Retry exhaustion follows the bounded dead-letter and separately approved alert path; it must not silently drop the obligation.
+
+**Approval scope:** Founder approval resolves this F-07 product-policy choice only. It does not authorize Migration 047, role/owner/grant/credential provisioning, function-security changes, worker implementation or activation, scheduler activation, provider connection, merge, deployment, or release. F-05 and F-06 remain independent blockers.
