@@ -32,7 +32,7 @@ export interface IssuedSubscriptionInvoiceSnapshot {
   readonly tenantId: string;
   readonly invoiceId: string;
   readonly subscriptionId: string;
-  readonly status: "issued" | "paid" | "void" | "uncollectible" | "refunded";
+  readonly status: "draft" | "issued" | "paid" | "void" | "uncollectible" | "refunded";
   readonly totalMinorUnits: string;
   readonly currencyCode: string;
   readonly currencyMinorUnitExponent: number;
