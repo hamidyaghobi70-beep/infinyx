@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension Architecture 001
 
 - Document ID: RINOVYX-AUTO-SUSPENSION-ARCH-001
-- Revision: 0.1.0
+- Revision: 0.1.1
 - Status: DRAFT — NOT APPROVED
 - Founder approval: PENDING
 - Runtime activation: PROHIBITED / NOT INCLUDED
@@ -16,15 +16,23 @@ This document authorizes design only. It does not authorize a scheduler, worker 
 
 ## 2. Existing implementation facts
 
-1. Orders currently expose `confirmed_at` and `fulfilled_at`; the order schema has no authoritative `customer_payment_received_at` field or payment-receipt event.
-2. Commission assessment currently requires a fulfilled, campaign-attributed order and a seller assertion `salePaymentConfirmed: true`. That assertion is not stored as a payment-receipt timestamp.
+1. Orders expose `confirmed_at` and `fulfilled_at`. Migration 041 adds `rinovyx_order_payment_receipts`, an immutable tenant-scoped event table for seller assertions of full customer payment.
+2. Commission assessment currently requires a fulfilled, campaign-attributed order and a seller assertion `salePaymentConfirmed: true`. This assessment flag remains separate from the new payment-receipt event.
 3. Daily settlement statements are grouped by Tehran calendar date and currency.
 4. Manual suspension currently evaluates closed/overdue statements and anchors its cutoff to the statement settlement date. The current minimum suspension is 24 hours after that cutoff.
 5. A central tenant-operation guard blocks configured commercial write permissions while a suspension is active. Commission read, payment submission, dispute handling and reactivation paths are intentionally kept available.
 6. Payment submission is not payment verification. Only the separate platform-finance boundary can verify receipt and post the settlement ledger entry.
 7. Existing suspension creation is idempotent per tenant through a partial unique index allowing one active suspension.
 
-## 3. Critical policy gap — payment timestamp
+## 3. Payment-receipt event — implemented boundary
+
+Migration 041 and `POST /store/orders/:orderId/payment-receipt` now record the authenticated store owner's assertion that the **full order total** has been received. The database sets `received_at` using `clock_timestamp()`; the client cannot supply an amount, currency, actor, or timestamp. The event stores the order total/currency snapshot, user ID, `seller_full_payment` assertion type and tenant-scoped idempotency key.
+
+The table is protected by forced tenant RLS, a unique receipt per order and tenant/idempotency key, a database trigger that validates order status and exact total/currency, and an append-only update/delete guard. The API requires the owner-only `order.payment.receipt.record` permission and writes its security audit event in the same transaction. A matching retry returns the original receipt; a conflicting receipt is rejected.
+
+This V0.1 boundary records full-payment assertions only; partial customer payments are not supported by this endpoint. It is not bank verification. It does not assess commission, calculate or schedule a due job, suspend a merchant, or activate a worker.
+
+## 4. Remaining policy gap — automatic suspension timing
 
 The Founder policy is 24 hours from the store's receipt of customer payment. The current order lifecycle does not persist that event. Neither `fulfilled_at`, assessment creation time, nor the daily settlement cutoff is a safe substitute:
 
@@ -36,9 +44,9 @@ Therefore automatic suspension MUST NOT be implemented by simply scheduling from
 
 A future implementation requires a durable, tenant-scoped payment-receipt assertion/event on the order, recorded with a database timestamp and authenticated actor, idempotently and with an immutable audit trail. This event records the merchant's assertion, not independent bank/payment-provider proof. If stronger proof is required, a separately approved provider integration and verification boundary will be needed.
 
-## 4. Proposed state and timing model
+## 5. Proposed state and timing model
 
-### 4.1 Payment receipt event
+### 5.1 Payment receipt event
 
 Proposed order event fields:
 
@@ -52,7 +60,7 @@ Proposed order event fields:
 
 Only an authorized seller action can record receipt. Client-supplied timestamps are rejected. Repeated requests with the same idempotency key and identical payload return the original event; reuse with different order or payload is rejected. A second conflicting receipt event for the same order is not silently accepted.
 
-### 4.2 Commission eligibility and due time
+### 5.2 Commission eligibility and due time
 
 The nominal commission deadline is:
 
@@ -73,7 +81,7 @@ If the 24-hour deadline passes before an eligible assessment is included in a cl
 
 The current manual suspension cutoff/minimum-duration policy must be reconciled with this payment-receipt deadline before implementation. In particular, the minimum 24-hour suspension duration is a separate control from the 24-hour payment deadline and must not be conflated with it.
 
-## 5. Durable work queue / outbox
+## 6. Durable work queue / outbox
 
 A future migration should add a tenant-scoped durable work table, conceptually:
 
@@ -97,7 +105,7 @@ Suggested indexes:
 
 RLS must be enabled and forced with tenant policies. Worker access must use a separately reviewed least-privilege database role and an explicit service boundary; ordinary merchant sessions must not claim or mutate global work.
 
-## 6. Worker algorithm — design only
+## 7. Worker algorithm — design only
 
 When separately authorized and activated, a worker should:
 
@@ -116,7 +124,7 @@ When separately authorized and activated, a worker should:
 
 No worker may use `setInterval` as its source of truth. The database queue is authoritative; polling cadence is merely an operational trigger and may be introduced only after explicit activation approval.
 
-## 7. Race and idempotency controls
+## 8. Race and idempotency controls
 
 - Payment event and job creation: one transaction.
 - Duplicate API request: unique tenant idempotency key.
@@ -128,7 +136,7 @@ No worker may use `setInterval` as its source of truth. The database queue is au
 - Reactivation remains gated by the minimum suspension duration and all undisputed statements being verified paid.
 - All state transitions must be auditable and tenant-scoped.
 
-## 8. Failure handling and operational safety
+## 9. Failure handling and operational safety
 
 - Database unavailable: do not suspend; retry later.
 - Missing/invalid payment event: do not infer a deadline; quarantine for review.
