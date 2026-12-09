@@ -1,7 +1,7 @@
 # RINOVYX Automatic Commission Suspension — Worker Transaction Design
 
 - Document ID: RINOVYX-WORKER-TX-DESIGN-001
-- Revision: 0.1.3
+- Revision: 0.1.4
 - Status: DRAFT — NOT APPROVED
 - Founder Approval: PENDING
 - Runtime Activation: NOT AUTHORIZED
