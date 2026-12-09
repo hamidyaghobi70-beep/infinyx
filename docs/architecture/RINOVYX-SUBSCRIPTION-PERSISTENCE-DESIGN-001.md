@@ -515,3 +515,38 @@ provider-facing workflow is designed.
 exist. No refund application service, database adapter, SQL schema, migration,
 API, worker, provider handoff, or real financial operation exists. Release
 HOLD.
+
+
+## 20. Refund request creation service (R0.1.7)
+
+A provider-neutral application service now exists at
+`src/subscriptions/subscription-refund-service.ts`. It uses the refund
+persistence port and performs request creation within one tenant transaction.
+It checks the authenticated tenant, idempotency fingerprint, original
+verified payment linkage, exact currency, and cumulative reserved amount
+using integer minor units.
+
+The service checks idempotency before and after acquiring the original-payment
+lock. The second check handles same-payment concurrency; the persistence
+adapter must still enforce a unique tenant/idempotency constraint for requests
+that race across different payment locks. The adapter's create operation must
+compare the immutable fingerprint on uniqueness conflict.
+
+The initial audit event uses `previousVersion = -1` and
+`resultingVersion = 0` to represent creation of version zero. This convention
+must be preserved consistently by the eventual schema and audit verifier.
+
+The service returns explicit outcomes for created, identical replay,
+idempotency conflict, missing original payment, payment mismatch, and
+cumulative refund-limit exceeded. It does not approve a request, hand it to a
+provider, or change any financial or entitlement record.
+
+Focused fake-unit tests cover creation with initial audit, identical replay,
+cumulative limit enforcement, unverified payment rejection, and cross-tenant
+non-disclosure. These are application-contract tests, not database concurrency
+or PostgreSQL RLS evidence.
+
+**Implementation state:** pure state transitions, tenant-scoped persistence
+port, refund-request creation service, and fake-unit tests exist. No PostgreSQL
+adapter, schema, migration, API, approval policy, provider handoff, or actual
+refund operation exists. Release HOLD.
