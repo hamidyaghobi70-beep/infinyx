@@ -1,7 +1,7 @@
 # INFINYX — Tenant Transaction Reliability Design
 
 **Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
-**Revision:** R0.2.0  
+**Revision:** R0.3.0  
 **Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
@@ -2146,3 +2146,99 @@ No decision is marked approved in this matrix. It is a preparation artifact to m
 ### 44.6 Status and authorization boundary
 
 This matrix is DRAFT — NOT APPROVED — DESIGN ONLY. It does not assign organizational roles, authorize financial policy, create access privileges, approve schema/migrations, connect providers, initiate payments/refunds, activate workers, communicate with customers, enforce production behavior, merge, release or deploy.
+
+## 45. Founder Decision Packet — Prioritized Policy Proposals
+
+### 45.1 Purpose and decision discipline
+
+This packet turns the open items in sections 40–44 into a small, ordered set of decisions. It is a recommendation for review, not an approval record. No proposal below is treated as selected until the Founder explicitly confirms it and the decision is registered with scope and version.
+
+To avoid coupling commercial choices to unsafe implementation assumptions, separate product packaging, accounting policy, provider mechanics, access enforcement and operational activation. A decision in one group does not approve another group.
+
+### 45.2 Priority 0 — decisions required before billing implementation design is frozen
+
+**P0-A — Subscription cardinality and billing owner**
+- Proposed default: one active paid subscription per tenant billing account; permit multiple users/memberships under that tenant without separate subscriptions.
+- Keep billing account identity distinct from user identity and tenant membership.
+- If multi-store or multi-brand billing is needed, model it as an explicit billing-account hierarchy rather than silently allowing duplicate subscriptions.
+- Decision required: confirm whether the tenant is the billing unit for V0.1 or whether one tenant can own multiple separately billed stores.
+
+**P0-B — Commercial catalog and immutable price versions**
+- Proposed default: Basic, Professional, Pro and Business are packaging names only until each has an approved versioned price, currency, billing interval, tax treatment and entitlement matrix.
+- Publish immutable price versions with effective dates; existing subscriptions retain their agreed price version unless an explicit migration/renewal policy is approved.
+- No client-supplied amount is authoritative.
+- Decision required: approve the catalog structure and whether V0.1 starts with one currency and one billing interval.
+
+**P0-C — Payment and activation gate**
+- Proposed default: no paid entitlement activation until the required payment evidence is authenticated and correlated to the issued invoice; do not treat a client callback or unverified webhook as payment.
+- If a provider cannot guarantee idempotent collection or queryable payment-intent status, do not enable automatic retry for ambiguous outcomes.
+- Decision required: choose the acceptable payment evidence and whether any trial/manual comp/credit path is permitted.
+
+**P0-D — Commission/subscription separation**
+- Proposed default: keep subscription invoices/journal and commission receivable/ledger independent; do not offset one against the other.
+- A subscription payment cannot clear commission debt; a commission settlement cannot pay a subscription invoice.
+- Decision required: confirm this as a permanent accounting boundary for V0.1.
+
+### 45.3 Priority 1 — lifecycle policy decisions
+
+**P1-A — Renewal and collection**
+- Proposed default: create one renewal invoice per subscription-period-price-version identity; keep the original period boundaries stable and never derive a new period by repeatedly adding a fixed number of days.
+- Use bounded retries only for definitive failures that are safe to retry; timeout or lost response becomes UNKNOWN_OUTCOME and is reconciled using the same provider identity.
+- Decision required: renewal anchor, invoice due date, retry count/backoff, notification schedule and grace duration.
+
+**P1-B — Grace and access**
+- Proposed default: define a finite grace period explicitly; during grace, preserve data and essential read/export/billing-recovery functions while blocking new paid-capacity consumption only if the product and legal policy approve that behavior.
+- Security, legal, manual and commission holds remain independent.
+- Decision required: exact duration and capability matrix; no implicit grace is assumed.
+
+**P1-C — Upgrade, downgrade and cancellation**
+- Proposed default: upgrade becomes effective only after required financial settlement; downgrade and ordinary cancellation take effect at the next period boundary unless law or a separately approved customer-protection rule requires otherwise.
+- Do not rewrite issued invoices or delete customer data when reducing entitlements.
+- Decision required: immediate versus scheduled changes, proration, cancellation timing, unused-value treatment and grandfathering.
+
+**P1-D — Refund, credit and dispute**
+- Proposed default: separate cash refund, account credit, invoice void and chargeback/reversal; require explicit authority and a compensating journal entry for each posted financial effect.
+- Decision required: eligibility, partial refund rules, fees/tax treatment, approval thresholds, dispute/write-off authority and provider capabilities.
+
+### 45.4 Priority 2 — technical and operational policy decisions
+
+**P2-A — Identity and privilege model**
+- Proposed default: derive tenant scope from authenticated principal and canonical membership; support machine workers with dedicated least-privilege identities; prohibit ID-only authorization.
+- Decision required: confirm canonical owner/admin/finance/support/platform capabilities against the existing repository identity model.
+
+**P2-B — Idempotency and retention**
+- Proposed default: stable command identity plus versioned canonical payload fingerprint; changed payload under the same key is a conflict; preserve tombstones while related financial obligations can recur.
+- Decision required: key scope, retention horizons, exact replay response and provider-specific idempotency guarantees.
+
+**P2-C — Reconciliation and operations**
+- Proposed default: reconcile provider events, invoices, allocations, journal entries and payout evidence; unresolved mismatches enter owned exception queues and never self-correct by silently changing money.
+- Decision required: source precedence, exception owners, service targets, manual approval and escalation rules.
+
+**P2-D — Privacy, security and jurisdiction**
+- Proposed default: store only tokenized provider references and minimum required billing metadata; define retention and legal holds before production; keep secrets out of application logs and tenant-visible data.
+- Decision required: operating jurisdiction, legal invoice/tax obligations, retention schedule, incident notification and provider compliance constraints.
+
+### 45.5 Recommended order of Founder review
+
+The first review should resolve only four decisions: P0-A subscription billing unit; P0-B initial catalog/currency/interval model; P0-C activation evidence; and P0-D permanent separation of subscription and commission accounting. These decisions define the minimum commercial and financial boundary without requiring a provider or production commitment.
+
+After P0 decisions, proceed to P1 lifecycle policy, then P2 technical/operational policy. Provider selection and production authorization remain separate decisions and must not be inferred from acceptance of these proposals.
+
+### 45.6 Decision recording format
+
+For every decision, record:
+- decision ID and version;
+- exact approved option and any exclusions;
+- approving authority and approval evidence;
+- finance/legal/security review status where required;
+- effective date and applicable release;
+- impacted sections, APIs, data contracts and tests;
+- superseded decision reference, if any.
+
+A partial approval must be recorded as partial. Silence, "continue", approval of architecture documentation or approval of a product concept does not approve financial policy or implementation.
+
+### 45.7 Current status and authorization boundary
+
+All proposals in this packet are PROPOSED — PENDING FOUNDER DECISION. No price, currency, billing interval, retry/grace duration, tax, refund rule or access exception is configured or approved by this section.
+
+This packet authorizes no source-code implementation, schema or migration, role/grant/RLS change, provider connection, payment/refund/settlement, worker activation, customer communication, production enforcement, merge, release or deployment. Document status remains DRAFT — NOT APPROVED — DESIGN ONLY.
