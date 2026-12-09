@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxSuspensionRouter } from "../../src/api/rinovyx-suspension-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -86,6 +87,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxSuspensionRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -274,4 +276,60 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
     expect(rlsHidden.rows[0]?.count).toBe("0");
   });
+
+  it("blocks real tenant writes during suspension and restores them only after lift", async () => {
+    const statementId = randomUUID();
+    const suspensionId = randomUUID();
+    const now = new Date();
+    const minimumUntil = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, CURRENT_DATE - 2, 'IRR', 0, 5000, 5000, 'overdue', now())`,
+      [statementId, tenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_merchant_service_suspensions
+         (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz, $5::timestamptz)`,
+      [suspensionId, tenantId, statementId, now.toISOString(), minimumUntil.toISOString()]
+    );
+
+    const blocked = await request(app)
+      .post("/store/customers")
+      .query({ tenantId })
+      .send({ recordType: "customer", name: "Suspended Write Must Fail", source: "manual" });
+    expect(blocked.status).toBe(423);
+    expect(blocked.body).toEqual({ error: "merchant_suspended" });
+
+    const deniedAudit = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM security_audit_events
+        WHERE tenant_id = $1 AND resource_type = 'rinovyx.merchant_suspension'
+          AND resource_id = $2 AND reason_code = 'merchant_suspended'`,
+      [tenantId, suspensionId]
+    );
+    expect(deniedAudit.rows[0]?.count).toBe("1");
+
+    await adminPool.query(
+      `UPDATE rinovyx_merchant_service_suspensions
+          SET lifted_at = now(), lift_reason = 'integration_test'
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantId, suspensionId]
+    );
+    const restored = await request(app)
+      .post("/store/customers")
+      .query({ tenantId })
+      .send({ recordType: "customer", name: "Write After Suspension Lift", source: "manual" });
+    expect(restored.status).toBe(201);
+
+    const persisted = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM customers
+        WHERE tenant_id = $1 AND name = 'Suspended Write Must Fail'`,
+      [tenantId]
+    );
+    expect(persisted.rows[0]?.count).toBe("0");
+  });
+
 });
