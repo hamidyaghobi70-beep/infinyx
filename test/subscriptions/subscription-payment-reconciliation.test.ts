@@ -64,6 +64,14 @@ describe("subscription payment reconciliation", () => {
     })).toEqual({ kind: "rejected", reason: "tenant_mismatch" });
   });
 
+  it("rejects provider events that have not passed trusted authentication", () => {
+    expect(reconcileSubscriptionPayment({
+      authenticatedTenantId: "tenant-a",
+      event: { ...event, authenticity: "unverified" },
+      invoice
+    })).toEqual({ kind: "rejected", reason: "event_not_authenticated" });
+  });
+
   it("rejects failed, reversed, and refunded events without activation evidence", () => {
     for (const eventType of ["payment_failed", "payment_reversed", "payment_refunded"] as const) {
       expect(reconcileSubscriptionPayment({
