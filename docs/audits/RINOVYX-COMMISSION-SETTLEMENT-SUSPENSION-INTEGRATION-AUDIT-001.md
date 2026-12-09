@@ -167,3 +167,14 @@ Worker design revision 0.1.2 records a blocking compatibility issue: `PostgresSe
 A dedicated, narrowly scoped system tenant transaction context and audit-sink acceptance policy must be designed and security-reviewed before worker implementation. It must preserve tenant RLS, force null human actor, restrict event/resource types, and share the same database transaction as suspension and outbox completion. No system identity, role, grant, worker, or activation has been created.
 
 Status: BLOCKING / DESIGN DECISION REQUIRED. F-02 remains OPEN / NOT IMPLEMENTED. Release HOLD.
+
+### System transaction boundary — expanded review finding (2026-12-09)
+
+Source review of `security-audit.ts`, `postgres-security-audit-sink.ts`, `tenant-transaction.ts`, `authorized-tenant-operation.ts`, and migrations 042–046 confirms two independent gaps before a background worker can safely create an auditable suspension:
+
+1. The audit sink accepts tenant events only with a registered transaction context created by the human membership transaction path. A null `actor_user_id` does not establish a system identity or satisfy this context requirement.
+2. The current audit event type allowlist does not include a dedicated automated merchant-suspension event. The generic `privileged.action` event must not be used as an unrestricted system escape hatch.
+
+The worker transaction design now proposes a distinct internal system transaction context, lease-tuple validation at transaction entry and final completion, a separately approved least-privilege non-owner/non-BYPASSRLS worker role, and a narrow system audit allowlist with null human actor and job-derived correlation ID. Suspension insert, audit append and outbox completion must share one transaction and one tenant RLS context.
+
+This is a design proposal only. No role, grant, credential, code path, scheduler or worker was created. F-02 remains OPEN / NOT IMPLEMENTED. Release HOLD.
