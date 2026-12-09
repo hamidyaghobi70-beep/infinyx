@@ -79,3 +79,14 @@ The tenant payment-submission route requires the submitted amount to equal the e
 F-01 must be closed before claiming that merchant suspension is enforced. F-02 requires a Founder decision on automatic versus manual enforcement. F-03 requires real PostgreSQL lifecycle coverage before financial correctness can be considered fully verified. PR #163 must remain OPEN and DRAFT pending these items and Founder approval.
 
 No merge, release, deployment, external payment action, provider activation, or financial operation was performed.
+
+
+## Branch follow-up — 2026-12-09 (not a release re-approval)
+
+This addendum supersedes earlier implementation observations only where explicitly stated. The original audit snapshot and its findings remain historical evidence; this is not a fresh integrated release audit.
+
+1. **F-01 central suspension enforcement:** implementation is now present in `runAuthorizedTenantOperation` for the configured commercial write permissions. PostgreSQL integration coverage exercises a real suspended tenant, a blocked write (HTTP 423), an audit denial record, and successful restoration after lift. The run that last verified this path passed its PostgreSQL RLS Integration job; the current PR head must still complete CI before this addendum is treated as verified for the latest code.
+2. **F-02 automatic 24-hour suspension:** remains OPEN / NOT IMPLEMENTED. No scheduler, worker, outbox processor, or automatic suspension activation is included.
+3. **F-03 PostgreSQL lifecycle coverage:** improved with a PostgreSQL test for owner-asserted full payment receipt, database-generated `received_at`, exact 24-hour `dueAt`, idempotent replay, conflicting receipt rejection, non-owner denial, and append-only enforcement. A further integration assertion now verifies commission assessment is rejected without the persisted receipt and advances to the commission-rate fail-closed gate after receipt. Latest CI is pending at this addendum's commit.
+4. **Payment receipt semantics:** migration 041 persists the store owner's assertion of full customer payment; it is not independent bank/provider verification. Partial customer payments are not supported. The API rejects the legacy request-only `salePaymentConfirmed` flag for new commission assessments.
+5. **Release decision:** HOLD. Founder approval of the architecture, an approved commission rate, complete latest-HEAD CI, operational review, and separate explicit activation authorization remain outstanding. PR #163 remains OPEN / DRAFT / NOT MERGED.
