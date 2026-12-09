@@ -111,6 +111,17 @@ describe("RINOVYX sales assistant API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
+  it("does not treat marketing permission as the sales suggestion permission", async () => {
+    const { pool, statements } = createPool("viewer");
+    const app = await createApp(pool);
+    const response = await request(app).post("/sales/assistant/reply-suggestion")
+      .query({ tenantId }).send({ productId });
+
+    expect(response.status).toBe(404);
+    expect(statements.some(sql => sql.includes("JOIN products p ON p.tenant_id = t.id"))).toBe(false);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
   it("denies a viewer and does not read product data", async () => {
     const { pool, statements } = createPool("viewer");
     const app = await createApp(pool);
