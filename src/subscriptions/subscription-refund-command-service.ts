@@ -16,6 +16,15 @@ import {
 } from "./subscription-refund-repository.js";
 import type { SubscriptionActor } from "./subscription-repository.js";
 
+export interface SubscriptionRefundAuthorizationPolicy {
+  /** Must consult trusted server-side permissions; never infer access from request data. */
+  authorize(input: {
+    readonly tenantId: string;
+    readonly actor: SubscriptionActor;
+    readonly action: SubscriptionRefundCommand["type"];
+  }): Promise<boolean>;
+}
+
 export interface ApplySubscriptionRefundCommandInput {
   readonly authenticatedTenantId: string;
   readonly refundRequestId: string;
@@ -38,6 +47,7 @@ function requireIdentifier(value: string, field: string): void {
 
 export async function applySubscriptionRefundCommand(
   unitOfWork: SubscriptionRefundUnitOfWork,
+  authorization: SubscriptionRefundAuthorizationPolicy,
   input: ApplySubscriptionRefundCommandInput
 ) {
   requireIdentifier(input.authenticatedTenantId, "tenant");
@@ -45,6 +55,15 @@ export async function applySubscriptionRefundCommand(
   requireIdentifier(input.actor.actorId, "actor ID");
   requireIdentifier(input.auditEventId, "audit event ID");
   requireIdentifier(input.correlationId, "correlation ID");
+
+  const authorized = await authorization.authorize({
+    tenantId: input.authenticatedTenantId,
+    actor: input.actor,
+    action: input.command.type
+  });
+  if (!authorized) {
+    throw new SubscriptionRefundRepositoryBoundaryError("Refund command is not authorized");
+  }
 
   return unitOfWork.transaction(input.authenticatedTenantId, async tx => {
     const current = await tx.getById({
