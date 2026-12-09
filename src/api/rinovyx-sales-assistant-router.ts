@@ -93,7 +93,7 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
       principal,
       tenantId,
       resourceTenantId: tenantId,
-      permission: "marketing.manage",
+      permission: "sales.reply.suggest",
       audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const rows = await tx.query<SalesContextRow>(
