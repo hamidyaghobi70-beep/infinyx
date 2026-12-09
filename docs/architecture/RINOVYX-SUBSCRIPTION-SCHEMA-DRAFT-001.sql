@@ -146,7 +146,8 @@ CREATE TABLE rinovyx_subscription_invoices (
   FOREIGN KEY (price_version_id, plan_version_id)
     REFERENCES rinovyx_price_versions(price_version_id, plan_version_id)
     ON DELETE RESTRICT,
-  CHECK (total_minor_units = subtotal_minor_units + tax_minor_units)
+  CHECK (total_minor_units = subtotal_minor_units + tax_minor_units),
+  CHECK (status <> 'paid' OR paid_at IS NOT NULL)
 );
 
 CREATE TABLE rinovyx_subscription_payment_events (
