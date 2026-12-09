@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
+import { assertRinovyxSchemaReady } from "../../src/persistence/rinovyx-schema-readiness.js";
 import { createTenantSqlPool } from "../../src/persistence/postgres-pool-adapter.js";
 import {
+  MerchantSuspendedError,
   TenantAuthorizationError,
   withTenantTransaction
 } from "../../src/persistence/tenant-transaction.js";
@@ -44,6 +46,133 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let adminUserId: string;
   let targetUserId: string;
   let targetMembershipId: string;
+
+
+  it("keeps the commission suspension outbox tenant-forced and dormant for the app role", async () => {
+    const result = await adminPool.query<{
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_insert: boolean;
+      can_select: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT relation.relrowsecurity AS rls_enabled,
+              relation.relforcerowsecurity AS rls_forced,
+              has_table_privilege('infinyx_app', relation.oid, 'INSERT') AS can_insert,
+              has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS can_select,
+              has_table_privilege('infinyx_app', relation.oid, 'UPDATE') AS can_update,
+              has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete
+         FROM pg_class relation
+        WHERE relation.oid = 'public.rinovyx_commission_suspension_outbox'::regclass`
+    );
+    expect(result.rows).toEqual([{
+      rls_enabled: true,
+      rls_forced: true,
+      can_insert: true,
+      can_select: false,
+      can_update: false,
+      can_delete: false
+    }]);
+  });
+
+  it("binds commission suspension outbox row security to the active tenant context", async () => {
+    const result = await adminPool.query<{
+      policy_name: string;
+      command: string;
+      using_expression: string | null;
+      check_expression: string | null;
+    }>(
+      `SELECT
+         policyname AS policy_name,
+         cmd AS command,
+         qual AS using_expression,
+         with_check AS check_expression
+       FROM pg_policies
+       WHERE schemaname = 'public'
+         AND tablename = 'rinovyx_commission_suspension_outbox'
+         AND policyname = 'rinovyx_commission_suspension_outbox_tenant_scope'`
+    );
+
+    expect(result.rows).toHaveLength(1);
+    const [policy] = result.rows;
+    expect(policy.command).toBe("ALL");
+    expect(policy.using_expression).toContain("tenant_id");
+    expect(policy.using_expression).toContain("current_setting");
+    expect(policy.using_expression).toContain("app.tenant_id");
+    expect(policy.check_expression).toContain("tenant_id");
+    expect(policy.check_expression).toContain("current_setting");
+    expect(policy.check_expression).toContain("app.tenant_id");
+  });
+
+  it("keeps suspension outbox lifecycle functions invoker-only and non-executable by PUBLIC or the app role", async () => {
+    const result = await adminPool.query<{
+      proname: string;
+      owner_name: string;
+      app_is_owner: boolean;
+      app_is_owner_member: boolean;
+      security_definer: boolean;
+      app_can_execute: boolean;
+      public_can_execute: boolean;
+      app_is_superuser: boolean;
+      app_bypasses_rls: boolean;
+    }>(
+      `SELECT
+         procedure.proname,
+         owner_role.rolname AS owner_name,
+         procedure.proowner = app_role.oid AS app_is_owner,
+         pg_has_role(app_role.oid, procedure.proowner, 'MEMBER') AS app_is_owner_member,
+         procedure.prosecdef AS security_definer,
+         has_function_privilege(app_role.oid, procedure.oid, 'EXECUTE') AS app_can_execute,
+         EXISTS (
+           SELECT 1
+             FROM aclexplode(COALESCE(
+               procedure.proacl,
+               acldefault('f', procedure.proowner)
+             )) AS privilege
+            WHERE privilege.grantee = 0
+              AND privilege.privilege_type = 'EXECUTE'
+         ) AS public_can_execute,
+         app_role.rolsuper AS app_is_superuser,
+         app_role.rolbypassrls AS app_bypasses_rls
+       FROM pg_proc AS procedure
+       JOIN pg_namespace AS namespace
+         ON namespace.oid = procedure.pronamespace
+       JOIN pg_roles AS owner_role
+         ON owner_role.oid = procedure.proowner
+       CROSS JOIN pg_roles AS app_role
+       WHERE namespace.nspname = 'public'
+         AND app_role.rolname = 'infinyx_app'
+         AND (
+           (procedure.proname = 'claim_rinovyx_commission_suspension_outbox'
+             AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_worker_id text, p_batch_size integer, p_lease_seconds integer')
+           OR
+           (procedure.proname = 'recover_expired_rinovyx_commission_suspension_outbox'
+             AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_batch_size integer')
+           OR
+           (procedure.proname = 'transition_rinovyx_commission_suspension_outbox_lease'
+             AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_job_id uuid, p_worker_id text, p_lease_token uuid, p_action text, p_lease_seconds integer, p_retry_at timestamp with time zone, p_error_code text')
+         )
+       ORDER BY procedure.proname`
+    );
+
+    expect(result.rows).toHaveLength(3);
+    for (const row of result.rows) {
+      expect(row.app_is_owner).toBe(false);
+      expect(row.app_is_owner_member).toBe(false);
+      expect(row.security_definer).toBe(false);
+      expect(row.app_can_execute).toBe(false);
+      expect(row.public_can_execute).toBe(false);
+      expect(row.app_is_superuser).toBe(false);
+      expect(row.app_bypasses_rls).toBe(false);
+      expect(row.owner_name).not.toBe("infinyx_app");
+    }
+    expect(result.rows.map(row => row.proname)).toEqual([
+      "claim_rinovyx_commission_suspension_outbox",
+      "recover_expired_rinovyx_commission_suspension_outbox",
+      "transition_rinovyx_commission_suspension_outbox_lease"
+    ]);
+  });
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -159,6 +288,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("confirms all required private-pilot tables exist after migrations", async () => {
+    await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
@@ -1215,7 +1348,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA })
       .send({ name: "Suspended campaign", objective: "Test suspension enforcement", channel: "instagram" });
     expect(blockedCampaign.status).toBe(423);
-    expect(blockedCampaign.body).toEqual({ error: "merchant_services_suspended" });
+    expect(blockedCampaign.body).toEqual({ error: "merchant_suspended" });
 
     const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(dashboard.status).toBe(200);
@@ -1679,14 +1812,14 @@ const fixtureClient = await adminPool.connect();
     expect(suspensions.rows[0]!.count).toBe(0);
   });
 
-  it("applies a versioned store commission rate to an assessment and its ledger metadata", async () => {
+  it("fails closed without a configured commission rate and applies an explicit rate to the ledger", async () => {
     const rateTenant = `rate-assessment-${randomUUID()}`;
     const campaignId = randomUUID();
     const orderId = randomUUID();
     const rateProductId = randomUUID();
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
-      [rateTenant, "Versioned Rate Assessment Tenant"]
+      [rateTenant, "Fixed Pilot Rate Assessment Tenant"]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
@@ -1761,22 +1894,47 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
-    const configured = await request(app)
-      .post("/api/commission/rates")
+    const paymentReceipt = await request(app)
+      .post(`/api/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId: rateTenant })
-      .send({ rateBps: 750, reason: "Founder-approved store rate test" });
-    expect(configured.status).toBe(201);
-    expect(configured.body.rule).toMatchObject({ rate_bps: 750, version: 1 });
+      .send({ idempotencyKey: `rate-fixture-receipt-${randomUUID()}` });
+    expect(paymentReceipt.status, JSON.stringify(paymentReceipt.body)).toBe(201);
+
+    const unconfigured = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: rateTenant })
+      .send({});
+    expect(unconfigured.status).toBe(409);
+    expect(unconfigured.body).toEqual({ error: "commission_rate_not_configured" });
+
+    const noAssessment = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [rateTenant, orderId]
+    );
+    expect(noAssessment.rows[0]!.count).toBe(0);
+    const noCommissionLedger = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_financial_ledger WHERE tenant_id = $1 AND entry_type = 'commission_assessed'",
+      [rateTenant]
+    );
+    expect(noCommissionLedger.rows[0]!.count).toBe(0);
+
+    // Synthetic integration fixture only; production rates remain a Founder-approved policy decision.
+    await adminPool.query(
+      `INSERT INTO rinovyx_store_commission_rate_rules
+         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
+       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic integration fixture')`,
+      [randomUUID(), rateTenant, adminUserId]
+    );
 
     const assessed = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
       .query({ tenantId: rateTenant })
-      .send({ salePaymentConfirmed: true });
+      .send({});
     expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
     expect(assessed.body.assessment).toMatchObject({
-      rate_bps: 750,
+      rate_bps: 500,
       eligible_net_minor_units: "10000",
-      commission_minor_units: "750"
+      commission_minor_units: "500"
     });
 
     const persisted = await adminPool.query<{
@@ -1793,9 +1951,9 @@ const fixtureClient = await adminPool.connect();
       [rateTenant, orderId]
     );
     expect(persisted.rows).toEqual([{
-      rate_bps: 750,
-      commission_minor_units: "750",
-      ledger_rate_bps: "750"
+      rate_bps: 500,
+      commission_minor_units: "500",
+      ledger_rate_bps: "500"
     }]);
   });
 
@@ -2448,9 +2606,23 @@ const fixtureClient = await adminPool.connect();
       [tenantA, orderId, fulfilledAt]
     );
 
+    const paymentReceipt = await request(app)
+      .post(`/api/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId: tenantA })
+      .send({ idempotencyKey: `revenue-fixture-receipt-${randomUUID()}` });
+    expect(paymentReceipt.status, JSON.stringify(paymentReceipt.body)).toBe(201);
+
+    // Synthetic integration fixture only; no production commission rate is approved.
+    await adminPool.query(
+      `INSERT INTO rinovyx_store_commission_rate_rules
+         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
+       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic revenue-flow fixture')`,
+      [randomUUID(), tenantA, adminUserId]
+    );
+
     const assessmentResponse = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
-      .send({ salePaymentConfirmed: true });
+      .send({});
     expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(201);
     const assessment = assessmentResponse.body.assessment as {
       assessment_id: string; commission_minor_units: string; settlement_date: string; state: string;
@@ -2708,4 +2880,97 @@ const fixtureClient = await adminPool.connect();
     expect(new Date(persisted.rows[0]!.minimum_until).getTime())
       .toBe(expectedCutoff.getTime() + 24 * 60 * 60 * 1000);
   });
+
+  it("blocks every configured commercial-write permission for a suspended tenant under real PostgreSQL RLS", async () => {
+    const suspensionTenant = `tenant-suspension-matrix-${randomUUID()}`;
+    const statementId = randomUUID();
+    const suspensionId = randomUUID();
+    const now = new Date();
+    const minimumUntil = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    await adminPool.query(
+      `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Suspension Permission Matrix', 'USD', 2)`,
+      [suspensionTenant]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [suspensionTenant, adminUserId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, '2099-01-01', 'USD', 2, 100, 100, 'closed', now())`,
+      [statementId, suspensionTenant]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_merchant_service_suspensions
+         (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz, $5::timestamptz)`,
+      [suspensionId, suspensionTenant, statementId, now.toISOString(), minimumUntil.toISOString()]
+    );
+
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-suspension-permission-matrix",
+      userId: adminUserId
+    });
+    const tenantPool = createTenantSqlPool(appPool);
+    const auditSink = new PostgresSecurityAuditSink(appPool);
+    const blockedPermissions = [
+      "customer.create",
+      "customer.update",
+      "customer.delete",
+      "customer.followup.manage",
+      "product.create",
+      "product.update",
+      "product.delete",
+      "order.create",
+      "order.update",
+      "order.cancel",
+      "marketing.manage",
+      "sales.reply.suggest"
+    ] as const;
+
+    for (const permission of blockedPermissions) {
+      const execute = vi.fn(async () => "must-not-run");
+      await expect(runAuthorizedTenantOperation({
+        pool: tenantPool,
+        principal,
+        tenantId: suspensionTenant,
+        resourceTenantId: suspensionTenant,
+        permission,
+        audit: { sink: auditSink, correlationId: randomUUID() },
+        execute
+      })).rejects.toBeInstanceOf(MerchantSuspendedError);
+      expect(execute).not.toHaveBeenCalled();
+    }
+
+    const debtResolution = await runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId: suspensionTenant,
+      resourceTenantId: suspensionTenant,
+      permission: "commission.manage",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async () => "debt-resolution-available"
+    });
+    expect(debtResolution).toBe("debt-resolution-available");
+
+    const denialCount = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM security_audit_events
+        WHERE tenant_id = $1
+          AND resource_type = 'rinovyx.merchant_suspension'
+          AND resource_id = $2
+          AND reason_code = 'merchant_suspended'`,
+      [suspensionTenant, suspensionId]
+    );
+    expect(Number(denialCount.rows[0]?.count)).toBe(blockedPermissions.length);
+  });
+
 });

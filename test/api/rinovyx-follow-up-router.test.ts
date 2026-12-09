@@ -26,6 +26,44 @@ async function authenticatedApp() {
   return app;
 }
 
+const tenantId = "00000000-0000-4000-8000-000000000010";
+const customerId = "00000000-0000-4000-8000-000000000021";
+
+function createSuggestionPool(allowedTenantId = tenantId) {
+  const statements: string[] = [];
+  const client = {
+    query: async (sql: string, values?: readonly unknown[]) => {
+      statements.push(sql);
+      if (sql.includes("FROM tenant_memberships")) {
+        const allowed = values?.[0] === allowedTenantId;
+        return { rows: allowed ? [{
+          membership_id: "00000000-0000-4000-8000-000000000020",
+          role: "manager", generation: 1, version: "1"
+        }] : [], rowCount: allowed ? 1 : 0 };
+      }
+      if (sql.includes("FROM customers c")) {
+        return { rows: [{
+          name: "مشتری آزمایشی", record_type: "lead", source: "instagram",
+          created_at: new Date("2026-12-09T08:00:00.000Z"),
+          open_follow_up_count: 0, last_completed_follow_up_at: null, has_order: false
+        }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: {
+      connect: async () => client,
+      query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
+    },
+    statements
+  };
+}
+
 describe("RINOVYX internal Follow-up API boundary", () => {
   it("rejects unauthenticated reads and writes", async () => {
     const app = express();
@@ -38,6 +76,77 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(created.status).toBe(401);
   });
 
+  it("rejects unauthenticated acquisition-agent suggestions", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(unusedPool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002" });
+    expect(response.status).toBe(401);
+  });
+
+  it("validates acquisition-agent input before database access", async () => {
+    const app = await authenticatedApp();
+    const invalidId = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" }).send({ customerId: "bad-id" });
+    const unexpected = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002", sendMessage: true });
+    expect(invalidId.status).toBe(400);
+    expect(invalidId.body).toEqual({ error: "invalid_acquisition_agent_request" });
+    expect(unexpected.status).toBe(400);
+  });
+
+  it("returns an audited tenant-scoped suggestion without creating tasks or sending messages", async () => {
+    const { pool, statements } = createSuggestionPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-follow-up-success", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId }).send({ customerId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.suggestion).toMatchObject({
+      agent: "RINOVYX Acquisition & Follow-up Agent",
+      sellerApprovalRequired: true, taskCreated: false, messageSent: false
+    });
+    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.some(sql => /INSERT INTO customer_follow_ups|UPDATE customer_follow_ups|INSERT INTO orders/i.test(sql))).toBe(false);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("does not read customer data for a tenant without active membership", async () => {
+    const { pool, statements } = createSuggestionPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-follow-up-foreign-tenant", userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000099" }).send({ customerId });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "tenant_not_found" });
+    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(false);
+    expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
+  });
+
   it("validates tenant, filters, identifiers, dates, status and unexpected fields before DB access", async () => {
     const app = await authenticatedApp();
     const tenant = await request(app).get("/store/follow-ups").query({ tenantId: " " });
@@ -46,6 +155,12 @@ describe("RINOVYX internal Follow-up API boundary", () => {
       .send({ customerId: "bad-id", title: "Call back", dueAt: "2026-12-06T10:00:00Z" });
     const date = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
       .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "tomorrow" });
+    const invalidCalendarDate = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "2026-02-31T10:00:00Z" });
+    const invalidLeapDay = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "2025-02-29T10:00:00Z" });
+    const validLeapDay = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "2028-02-29T10:00:00Z" });
     const extra = await request(app).post("/store/follow-ups").query({ tenantId: "tenant-a" })
       .send({ customerId: "00000000-0000-4000-8000-000000000002", title: "Call back", dueAt: "2026-12-06T10:00:00Z", sendEmail: true });
     const patch = await request(app).patch("/store/follow-ups/bad-id").query({ tenantId: "tenant-a" }).send({ status: "sent" });
@@ -53,6 +168,9 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(filter.status).toBe(400);
     expect(customer.status).toBe(400);
     expect(date.status).toBe(400);
+    expect(invalidCalendarDate.status).toBe(400);
+    expect(invalidLeapDay.status).toBe(400);
+    expect(validLeapDay.status).toBe(503);
     expect(extra.status).toBe(400);
     expect(patch.status).toBe(400);
   });

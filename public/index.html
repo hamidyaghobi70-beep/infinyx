@@ -94,6 +94,8 @@
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی</a>
+        <a href="#sales-assistant"><span class="nav-icon">✧</span>پیشنهاد پاسخ مشتری</a>
+        <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -132,6 +134,26 @@
           <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value" id="metric-customers">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
           <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value" id="metric-products">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value" id="metric-followups">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
+        </div>
+      </section>
+      <section id="acquisition-performance" aria-labelledby="acquisition-title">
+        <div class="section-head"><h2 id="acquisition-title">عملکرد جذب و تبدیل</h2><span>هم‌گروه سرنخ‌های ایجادشده در ۳۰ روز اخیر</span></div>
+        <div class="columns">
+          <article class="panel">
+            <h3>نرخ تبدیل سرنخ به مشتری</h3>
+            <div class="panel-sub">نسبت سرنخ‌های ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
+            <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px">
+              <div class="stat"><div class="stat-label">سرنخ ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
+              <div class="stat"><div class="stat-label">تبدیل‌شده</div><div class="stat-value" id="acquisition-converted">—</div></div>
+              <div class="stat"><div class="stat-label">نرخ تبدیل</div><div class="stat-value" id="acquisition-rate">—</div></div>
+            </div>
+            <div class="footnote">این نرخ بر اساس زمان ایجاد سرنخ محاسبه می‌شود؛ تبدیل‌های ثبت‌شده پیش از افزودن زمان‌سنجی جدید در این شاخص قابل بازسازی نیستند.</div>
+          </article>
+          <article class="panel">
+            <h3>عملکرد کمپین‌ها</h3>
+            <div class="panel-sub">فقط سرنخ‌های دارای کد منبع معتبر و تبدیل ثبت‌شده</div>
+            <div class="mvp-list" id="campaign-funnel-list"><div class="empty">در انتظار داده‌های کمپین</div></div>
+          </article>
         </div>
       </section>
       <section id="orders" aria-labelledby="orders-title">
@@ -186,14 +208,14 @@
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
         <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>ثبت مشتری یا سرنخ</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
-          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">سرنخ</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
-        </article><article class="panel"><h3>فهرست مشتریان و سرنخ‌ها</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت فرصت خرید و فروش یا مشتری</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
+          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">فرصت خرید و فروش</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>فهرست فرصت‌های خرید و فروش و مشتریان</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
       </section>
       <section id="followup-workflow" aria-labelledby="followup-workflow-title">
         <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span></div>
         <div class="mvp-grid"><article class="panel"><h3>زمان‌بندی پیگیری</h3><div class="panel-sub">زمان باید همراه با offset معتبر وارد شود.</div>
-          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / سرنخ<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
+          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / فرصت خرید و فروش<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
         </article><article class="panel"><h3>پیگیری‌های باز</h3><div class="panel-sub">پس از تکمیل، از فهرست کارهای باز خارج می‌شوند.</div><div class="mvp-list" id="followup-list"></div></article></div>
       </section>
       <section id="order-workflow" aria-labelledby="order-workflow-title">
@@ -201,6 +223,24 @@
         <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
           <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
         </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
+      </section>
+      <section id="commission-workflow" aria-labelledby="commission-workflow-title">
+        <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
+        <article class="panel">
+          <div class="panel-sub">صورتحساب‌ها بر اساس ارز جداگانه نمایش داده می‌شوند. ثبت سفارش یا مبلغ پورسانت به معنی دریافت وجه نیست.</div>
+          <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
+          <p class="form-status" id="commission-statement-status" role="status"></p>
+          <div id="commission-payment-form-container" hidden>
+            <h3>ثبت درخواست بررسی واریز</h3>
+            <p class="panel-sub" id="commission-payment-summary"></p>
+            <form class="mvp-form" id="commission-payment-form">
+              <label class="wide">شناسه پیگیری بانکی (اختیاری)<input name="paymentReference" maxlength="160" autocomplete="off"></label>
+              <label class="wide">توضیح یا اطلاعات تکمیلی (اختیاری)<textarea name="evidenceNote" maxlength="1000"></textarea></label>
+              <div class="wide"><button class="action-button" id="commission-payment-submit" type="submit">ثبت درخواست بررسی واریز</button><button class="retry-button" id="commission-payment-cancel" type="button">انصراف</button><p class="form-status" id="commission-payment-status" role="status"></p></div>
+            </form>
+          </div>
+          <p class="mvp-hint">این فرم فقط درخواست بررسی واریز را ثبت می‌کند. انتقال بانکی باید خارج از RINOVYX انجام شده باشد؛ تأیید نهایی فقط با مسئول مالی مستقل RINOVYX است.</p>
+        </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
         <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
@@ -225,11 +265,32 @@
         <div class="footnote">ذخیره کمپین فقط یک پیش‌نویس با کد منبع قابل رهگیری ایجاد می‌کند. انتشار محتوا، ارسال پیام و هزینه تبلیغات از این بخش انجام نمی‌شود.</div>
         <article class="panel" style="margin-top:14px">
           <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
-          <div class="panel-sub">سرنخ‌ها، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
+          <div class="panel-sub">فرصت‌های خرید و فروش، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
           <div class="mvp-list" id="marketing-performance-list"><div class="empty"><strong>گزارش هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="marketing-performance-status" role="status"></p>
           <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
         </article>
+      </section>
+      <section id="sales-assistant" aria-labelledby="sales-assistant-title">
+        <div class="section-head"><h2 id="sales-assistant-title">عامل بازاریابی — پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
+        <div class="mvp-grid">
+          <article class="panel">
+            <h3>تهیه پیش‌نویس پاسخ</h3>
+            <div class="panel-sub">پاسخ فقط از اطلاعات ثبت‌شده محصول ساخته می‌شود؛ اطلاعات ناموجود حدس زده نمی‌شوند.</div>
+            <form class="mvp-form" id="sales-assistant-form">
+              <label class="wide">محصول<select name="productId" id="sales-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
+              <label>لحن پاسخ<select name="tone"><option value="professional">رسمی</option><option value="friendly">دوستانه</option><option value="concise">کوتاه</option></select></label>
+              <label class="wide">پیام مشتری (اختیاری)<textarea name="customerMessage" maxlength="1200" placeholder="متن پیام را برای درنظرگرفتن زمینه وارد کنید؛ این متن ذخیره نمی‌شود."></textarea></label>
+              <div class="wide"><button class="action-button" id="sales-suggest-button" type="submit" disabled>تهیه پیشنهاد پاسخ</button><p class="form-status" id="sales-assistant-status" role="status"></p></div>
+            </form>
+          </article>
+          <article class="panel">
+            <h3>پیش‌نویس پیشنهادی عامل بازاریابی</h3>
+            <div class="panel-sub">پیش از استفاده، متن و شرایط واقعی فروش را بررسی کنید.</div>
+            <div id="sales-reply-output" class="mvp-list"><div class="empty"><strong>هنوز پاسخی تولید نشده است</strong><span>یک محصول انتخاب و درخواست پیشنهاد پاسخ را ثبت کنید.</span></div></div>
+          </article>
+        </div>
+        <div class="footnote">این قابلیت صرفاً پیش‌نویس تولید می‌کند. هیچ پیامی برای مشتری ارسال نمی‌شود و هیچ سرویس هوش مصنوعی خارجی فراخوانی نمی‌شود.</div>
       </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
@@ -255,6 +316,7 @@
   let followUps = [];
   let orders = [];
   let currentMarketingPlan = null;
+  let activeCommissionSubmission = null;
 
   async function api(path, method = "GET", body) {
     const headers = { "Accept": "application/json" };
@@ -306,12 +368,99 @@
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
       renderMvpData();
+      void loadCommissionStatements(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=[];customers=[];followUps=[];orders=[];renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
+  function formatCommissionMinorUnits(value, exponent) {
+    try {
+      const amount=BigInt(value);
+      const digits=Math.max(0,Math.min(3,Number(exponent)||0));
+      const scale=10n**BigInt(digits);
+      const whole=amount/scale;
+      if(!digits)return whole.toString();
+      const fraction=(amount%scale).toString().padStart(digits,"0").replace(/0+$/u,"");
+      return fraction?whole.toString()+"."+fraction:whole.toString();
+    } catch { return "—"; }
+  }
+  async function loadCommissionStatements(tenantId,generation) {
+    const list=$("commission-statement-list");
+    try {
+      const result=await api("/commission/statements?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const statements=Array.isArray(result.statements)?result.statements:[];
+      list.textContent="";
+      if(!statements.length)showEmpty(list,"صورتحسابی ثبت نشده است","پس از بسته‌شدن دوره تسویه و ایجاد صورتحساب، اطلاعات اینجا نمایش داده می‌شود.");
+      const labels={open:"در حال محاسبه",closed:"بسته‌شده و در انتظار تسویه",settled:"تسویه‌شده",disputed:"دارای اختلاف",partially_settled:"تسویه بخشی"};
+      statements.forEach(item=>{
+        const exponent=Number(item.currency_minor_unit_exponent)||0;
+        const payable=formatCommissionMinorUnits(item.payable_amount_minor_units,exponent);
+        const payableMinor=String(item.payable_amount_minor_units??"0");
+        const gross=formatCommissionMinorUnits(item.gross_commission_minor_units,exponent);
+        const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
+        const stateLabel=item.has_pending_payment_submission===true?"در انتظار بررسی مسئول مالی":(labels[item.state]||item.state||"نامشخص");
+        const actions=[];
+        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^[0-9]+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&selectedWorkspaceRole==="owner"){
+          actions.push({label:"ثبت درخواست بررسی واریز",run:()=>{
+            activeCommissionSubmission={statementId:String(item.statement_id),amountMinorUnits:payableMinor,currencyCode:String(item.currency_code||""),idempotencyKey:crypto.randomUUID()};
+            $("commission-payment-summary").textContent="مبلغ دقیق قابل پرداخت: "+payable+" "+String(item.currency_code||"")+" · دوره "+String(item.settlement_date||"—")+". پس از انتقال بانکی، شناسه پیگیری را در صورت وجود وارد کنید.";
+            $("commission-payment-form-container").hidden=false;
+            $("commission-payment-form").reset();
+            setFormStatus("commission-payment-status","");
+          }});
+        }
+        makeRow(list,stateLabel,
+          "دوره "+String(item.settlement_date||"—")+" · پورسانت "+gross+" "+String(item.currency_code||"")+
+          " · مانده قابل پرداخت "+payable+" "+String(item.currency_code||"")+
+          " · مبلغ صورتحساب "+due+" "+String(item.currency_code||""),actions);
+      });
+      setFormStatus("commission-statement-status","اطلاعات صورتحساب از سرویس احراز هویت‌شده دریافت شد. تأیید واریز مستقل است.","success");
+    } catch(error) {
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      list.textContent="";
+      showEmpty(list,"صورتحساب در دسترس نیست","اطلاعات تسویه هنوز بارگذاری نشده یا سرویس مربوطه در دسترس نیست.");
+      setFormStatus("commission-statement-status","بارگذاری صورتحساب انجام نشد؛ پس از تکمیل زیرساخت پایگاه داده دوباره بررسی می‌شود.","error");
+    }
+  }
+  $("commission-payment-cancel").addEventListener("click",()=>{
+    activeCommissionSubmission=null;
+    $("commission-payment-form-container").hidden=true;
+    $("commission-payment-form").reset();
+    setFormStatus("commission-payment-status","");
+  });
+  $("commission-payment-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!activeCommissionSubmission||selectedWorkspaceRole!=="owner")return;
+    const button=$("commission-payment-submit");
+    const data=new FormData($("commission-payment-form"));
+    button.disabled=true;
+    setFormStatus("commission-payment-status","در حال ثبت درخواست برای بررسی مستقل…");
+    try{
+      const submission=activeCommissionSubmission;
+      const result=await api("/commission/statements/"+encodeURIComponent(submission.statementId)+"/payment-submissions?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+        amountMinorUnits:submission.amountMinorUnits,
+        currencyCode:submission.currencyCode,
+        paymentReference:String(data.get("paymentReference")||"").trim()||undefined,
+        evidenceNote:String(data.get("evidenceNote")||"").trim()||undefined,
+        idempotencyKey:submission.idempotencyKey
+      });
+      if(!result.submission||result.submission.state!=="submitted"||result.verificationRequired!==true)throw new Error("invalid_submission_response");
+      activeCommissionSubmission=null;
+      $("commission-payment-form-container").hidden=true;
+      $("commission-payment-form").reset();
+      await loadCommissionStatements(selectedTenantId,requestGeneration);
+      setFormStatus("commission-statement-status","درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const message=reason==="payment_submission_already_pending"?"برای این صورتحساب درخواست بررسیِ در انتظار وجود دارد."
+        :reason==="statement_amount_or_currency_mismatch"?"مانده صورتحساب تغییر کرده است؛ فهرست را دوباره بارگذاری کنید."
+        :"ثبت درخواست انجام نشد؛ اطلاعات و دسترسی را بررسی کنید.";
+      setFormStatus("commission-payment-status",message,"error");
+    }finally{button.disabled=false;}
+  });
   function renderMvpData() {
     const canManageBusiness=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
@@ -323,23 +472,24 @@
         catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }}] : [])));
     const customerList=$("customer-list");customerList.textContent="";
-    if(!customers.length)showEmpty(customerList,"مشتری یا سرنخی ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
+    if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
       const actions=[];
       if(canManageBusiness && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/convert?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
-        catch{setFormStatus("customer-status","تبدیل سرنخ انجام نشد.","error");}
+        catch{setFormStatus("customer-status","تبدیل فرصت به مشتری انجام نشد.","error");}
       }});
       if(canManageBusiness)actions.push({label:"بایگانی",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","بایگانی رکورد انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }});
-      makeRow(customerList,item.name,[(item.recordType==="lead"?"سرنخ":"مشتری"),item.source,item.email||item.phone||"بدون راه تماس"].join(" · "),actions);
+      makeRow(customerList,item.name,[(item.recordType==="lead"?"فرصت خرید و فروش":"مشتری"),item.source,item.email||item.phone||"بدون راه تماس"].join(" · "),actions);
     });
     setOptions($("followup-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک مشتری انتخاب کنید":"ابتدا مشتری ثبت کنید",x=>x.name);
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
     setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+    setOptions($("sales-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     const followList=$("followup-list");followList.textContent="";
     if(!followUps.length)showEmpty(followList,"پیگیری بازی وجود ندارد","پیگیری جدید از فرم ثبت می‌شود.");
     followUps.forEach(item=>{const customer=customers.find(x=>x.customerId===item.customerId);
@@ -378,6 +528,7 @@
     $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageFollowUps||customers.length===0;
     $("order-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
+    $("sales-suggest-button").disabled=!selectedTenantId||!canManageBusiness||products.length===0;
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
   async function bindCreateForm(formId,statusId,path,buildBody) {
@@ -435,6 +586,54 @@
       button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
     }
   });
+  $("sales-assistant-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!products.length)return;
+    const button=$("sales-suggest-button");
+    const form=$("sales-assistant-form");
+    const data=new FormData(form);
+    button.disabled=true;
+    $("sales-reply-output").textContent="";
+    setFormStatus("sales-assistant-status","در حال تهیه پیش‌نویس پاسخ…");
+    try{
+      const result=await api("/sales/assistant/reply-suggestion?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+        productId:String(data.get("productId")||""),
+        customerMessage:String(data.get("customerMessage")||"").trim()||null,
+        tone:String(data.get("tone")||"professional")
+      });
+      if(!result.suggestion||typeof result.suggestion.draftReply!=="string")throw new Error("invalid_suggestion");
+      const suggestion=result.suggestion;
+      const output=$("sales-reply-output");
+      const draft=document.createElement("div");draft.className="mvp-row";
+      const main=document.createElement("div");main.className="mvp-row-main";
+      const heading=document.createElement("b");heading.textContent="متن پیشنهادی";
+      const body=document.createElement("span");body.textContent=suggestion.draftReply;
+      main.append(heading,body);draft.append(main);output.append(draft);
+      const facts=document.createElement("div");facts.className="mvp-row";
+      const factMain=document.createElement("div");factMain.className="mvp-row-main";
+      const factHeading=document.createElement("b");factHeading.textContent="اطلاعات استفاده‌شده";
+      const factBody=document.createElement("span");factBody.textContent=(suggestion.contextUsed||[]).join(" · ")||"—";
+      factMain.append(factHeading,factBody);facts.append(factMain);output.append(facts);
+      if(Array.isArray(suggestion.missingDetails)&&suggestion.missingDetails.length){
+        const missing=document.createElement("div");missing.className="mvp-row";
+        const missingMain=document.createElement("div");missingMain.className="mvp-row-main";
+        const missingHeading=document.createElement("b");missingHeading.textContent="اطلاعات تکمیلی موردنیاز";
+        const missingBody=document.createElement("span");missingBody.textContent=suggestion.missingDetails.join("، ");
+        missingMain.append(missingHeading,missingBody);missing.append(missingMain);output.append(missing);
+      }
+      setFormStatus("sales-assistant-status","پیش‌نویس آماده شد؛ بررسی و تأیید فروشنده الزامی است. هیچ پیامی ارسال نشده است.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      setFormStatus("sales-assistant-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تهیه پیشنهاد انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
+    }finally{
+      button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+    }
+  });
+  $("sales-product-select").addEventListener("change",()=>{
+    $("sales-reply-output").textContent="";
+    showEmpty($("sales-reply-output"),"هنوز پاسخی تولید نشده است","برای محصول انتخاب‌شده، پیشنهاد پاسخ جدید بسازید.");
+    setFormStatus("sales-assistant-status","");
+  });
   const resetMarketingPlan=()=>{
     currentMarketingPlan=null;
     $("marketing-save-draft").hidden=true;
@@ -487,7 +686,7 @@
       if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
       const list=$("marketing-performance-list");list.textContent="";
       if(!Array.isArray(result.campaigns)||!result.campaigns.length){
-        showEmpty(list,"هنوز کمپینی ثبت نشده است","پس از ذخیره پیش‌نویس و ثبت سرنخ یا سفارش منتسب، نتایج اینجا ظاهر می‌شوند.");
+        showEmpty(list,"هنوز کمپینی ثبت نشده است","پس از ذخیره پیش‌نویس و ثبت فرصت یا سفارش منتسب، نتایج اینجا ظاهر می‌شوند.");
       }else result.campaigns.forEach(item=>{
         const currencyTotals=Array.isArray(item.recordedOrderValuesByCurrency)?item.recordedOrderValuesByCurrency:[];
         const value=currencyTotals.length
@@ -506,7 +705,9 @@
           }});
         }
         makeRow(list,item.name,
-          "کد "+item.sourceCode+" · "+item.status+" · سرنخ "+item.leads+" · مشتری "+item.customers+
+          "کد "+item.sourceCode+" · "+item.status+" · سرنخ منتسب "+item.leads+
+          " · تبدیل‌شده "+(Number.isSafeInteger(item.convertedLeads)?item.convertedLeads:0)+
+          " · نرخ تبدیل "+(Number.isFinite(item.conversionRatePercent)?item.conversionRatePercent:0)+"%"+
           " · سفارش منتسب "+item.attributedOrders+" · مبلغ ثبت‌شده "+value,actions);
       });
       setFormStatus("marketing-performance-status","گزارش از داده‌های ثبت‌شده همین فروشگاه دریافت شد.","success");
@@ -551,6 +752,9 @@
     showEmpty($("marketing-performance-list"),"گزارش هنوز بارگذاری نشده است","پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.");
     setFormStatus("marketing-performance-status","");
     $("marketing-performance-refresh").disabled=true;
+    $("sales-reply-output").textContent="";
+    showEmpty($("sales-reply-output"),"هنوز پاسخی تولید نشده است","یک محصول انتخاب و درخواست پیشنهاد پاسخ را ثبت کنید.");
+    setFormStatus("sales-assistant-status","");
   };
   const dateLabel = (instant, timezone) => {
     const date = new Date(instant);
@@ -588,7 +792,8 @@
       if (!response.ok) throw new Error("invalid");
       const data = await response.json();
       if (generation !== requestGeneration || !data || !data.store || !data.customers ||
-          !data.products || !data.orders || !data.followUps ||
+          !data.products || !data.orders || !data.followUps || !data.acquisition ||
+          !Array.isArray(data.acquisition.campaigns) ||
           !Array.isArray(data.orders.recordedTotals) ||
           !Array.isArray(data.followUps.upcoming) || !Array.isArray(data.recentOrders) ||
           typeof data.store.timezone !== "string") throw new Error("invalid");
@@ -596,6 +801,21 @@
       $("metric-customers").textContent = String(data.customers.activeCustomers);
       $("metric-products").textContent = String(data.products.activeProducts);
       $("metric-followups").textContent = String(data.followUps.open);
+      $("acquisition-leads").textContent = String(data.acquisition.leadsCreated);
+      $("acquisition-converted").textContent = String(data.acquisition.convertedFromCohort);
+      $("acquisition-rate").textContent = String(data.acquisition.conversionRatePercent) + "%";
+      const campaignList = $("campaign-funnel-list"); campaignList.textContent = "";
+      if (!data.acquisition.campaigns.length) {
+        showEmpty(campaignList, "داده منتسبی برای کمپین‌ها ثبت نشده است", "با ثبت سرنخ از کد منبع کمپین، عملکرد این بخش نمایش داده می‌شود.");
+      } else data.acquisition.campaigns.forEach(campaign => {
+        const row = document.createElement("div"); row.className = "mvp-row";
+        const main = document.createElement("div"); main.className = "mvp-row-main";
+        const name = document.createElement("b"); name.textContent = campaign.name;
+        const detail = document.createElement("span");
+        detail.textContent = campaign.channel + " · " + campaign.attributedLeads + " سرنخ · " +
+          campaign.converted + " تبدیل · نرخ " + campaign.conversionRatePercent + "%";
+        main.append(name, detail); row.append(main); campaignList.append(row);
+      });
       Object.keys(labels).forEach(key => $("order-"+key).textContent = String(data.orders[key]));
       $("follow-open").textContent = String(data.followUps.open);
       $("follow-overdue").textContent = String(data.followUps.overdue);

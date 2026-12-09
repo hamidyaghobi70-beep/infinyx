@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -19,8 +20,10 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
   let tenantId: string;
   let foreignTenantId: string;
   let userId: string;
+  let ownerUserId: string;
   let productId: string;
   let app: express.Express;
+  let ownerApp: express.Express;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -29,6 +32,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     tenantId = `marketing-${randomUUID()}`;
     foreignTenantId = `foreign-${randomUUID()}`;
     userId = randomUUID();
+    ownerUserId = randomUUID();
     productId = randomUUID();
 
     await adminPool.query(
@@ -45,11 +49,16 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
               ($2, 'RINOVYX Foreign Store', 'USD', 2)`,
       [tenantId, foreignTenantId]
     );
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [userId]);
+    await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [userId, ownerUserId]);
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'manager')`,
       [tenantId, userId]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantId, ownerUserId]
     );
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, description, sku, price_minor_units)
@@ -86,6 +95,21 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+
+    const ownerPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.rinovyx.integration.test",
+      audience: "rinovyx-integration-test",
+      subject: "rinovyx-payment-owner-integration-user",
+      userId: ownerUserId
+    });
+    ownerApp = express();
+    ownerApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = ownerPrincipal;
+      next();
+    });
+    ownerApp.use(express.json());
+    ownerApp.use(createRinovyxOrderRouter(appPool));
+    ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -97,6 +121,383 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("records seller-confirmed full payment with database time, 24-hour due time and immutable idempotency", async () => {
+    const created = await request(ownerApp)
+      .post("/store/orders")
+      .query({ tenantId })
+      .send({ items: [{ productId, quantity: 1 }] });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const orderId = created.body.orderId as string;
+
+    const confirmed = await request(ownerApp)
+      .post(`/store/orders/${orderId}/confirm`)
+      .query({ tenantId })
+      .send({});
+    expect(confirmed.status).toBe(200);
+
+    const idempotencyKey = `receipt-${randomUUID()}`;
+    const first = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey });
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    expect(first.body.receipt).toMatchObject({
+      orderId,
+      amountMinorUnits: "125000",
+      currencyCode: "IRR",
+      assertionType: "seller_full_payment"
+    });
+    expect(new Date(first.body.receipt.dueAt).getTime() - new Date(first.body.receipt.receivedAt).getTime())
+      .toBe(24 * 60 * 60 * 1000);
+
+    const replay = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey });
+    expect(replay.status).toBe(200);
+    expect(replay.body.replayed).toBe(true);
+    expect(replay.body.receipt.receiptId).toBe(first.body.receipt.receiptId);
+    expect(replay.body.receipt.receivedAt).toBe(first.body.receipt.receivedAt);
+    expect(replay.body.receipt.dueAt).toBe(first.body.receipt.dueAt);
+
+    const conflictingKey = `receipt-${randomUUID()}`;
+    const conflict = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: conflictingKey });
+    expect(conflict.status).toBe(409);
+
+    const managerDenied = await request(app)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: `receipt-${randomUUID()}` });
+    expect(managerDenied.status).toBe(404);
+
+    const stored = await adminPool.query<{
+      recorded_by_user_id: string; amount_minor_units: string;
+    }>(
+      `SELECT recorded_by_user_id::text, amount_minor_units::text
+         FROM rinovyx_order_payment_receipts
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0]).toMatchObject({
+      recorded_by_user_id: ownerUserId,
+      amount_minor_units: "125000"
+    });
+    const outbox = await adminPool.query<{
+      state: string; due_at: Date | string; next_attempt_at: Date | string; attempt_count: number;
+    }>(
+      `SELECT state, due_at, next_attempt_at, attempt_count
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    );
+    expect(outbox.rows).toHaveLength(1);
+    expect(outbox.rows[0].state).toBe("pending");
+    expect(outbox.rows[0].attempt_count).toBe(0);
+    expect(new Date(outbox.rows[0].due_at).getTime())
+      .toBe(new Date(first.body.receipt.dueAt).getTime());
+    expect(new Date(outbox.rows[0].next_attempt_at).getTime())
+      .toBe(new Date(first.body.receipt.dueAt).getTime());
+    await expect(adminPool.query(
+      `UPDATE rinovyx_order_payment_receipts SET amount_minor_units = 1
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, orderId]
+    )).rejects.toThrow(/immutable/u);
+
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET attempt_count = max_attempts + 1
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/attempt count/u);
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET next_attempt_at = due_at - interval '1 second'
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/cannot precede/u);
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET due_at = due_at + interval '1 second'
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/identity is immutable/u);
+
+    await expect(adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET state = 'processing',
+              attempt_count = attempt_count + 1,
+              locked_by = 'premature-test-worker',
+              locked_until = now() + interval '1 minute'
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    )).rejects.toThrow(/not due for claim/u);
+
+    const outboxPrivileges = await adminPool.query<{
+      insert_allowed: boolean;
+      select_allowed: boolean;
+      update_allowed: boolean;
+      delete_allowed: boolean;
+      claim_allowed: boolean;
+      recovery_allowed: boolean;
+      transition_allowed: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'INSERT') AS insert_allowed,
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'SELECT') AS select_allowed,
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'UPDATE') AS update_allowed,
+         has_table_privilege('infinyx_app', 'public.rinovyx_commission_suspension_outbox', 'DELETE') AS delete_allowed,
+         has_function_privilege('infinyx_app', 'public.claim_rinovyx_commission_suspension_outbox(text,text,integer,integer)', 'EXECUTE') AS claim_allowed,
+         has_function_privilege('infinyx_app', 'public.recover_expired_rinovyx_commission_suspension_outbox(text,integer)', 'EXECUTE') AS recovery_allowed,
+         has_function_privilege('infinyx_app', 'public.transition_rinovyx_commission_suspension_outbox_lease(text,uuid,text,uuid,text,integer,timestamp with time zone,text)', 'EXECUTE') AS transition_allowed`
+    );
+    expect(outboxPrivileges.rows[0]).toEqual({
+      insert_allowed: true,
+      select_allowed: false,
+      update_allowed: false,
+      delete_allowed: false,
+      claim_allowed: false,
+      recovery_allowed: false,
+      transition_allowed: false
+    });
+
+    const job = await adminPool.query<{ job_id: string; due_at: string }>(
+      `SELECT job_id::text, due_at::text FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    );
+    const jobId = job.rows[0]?.job_id;
+    const exactDueAt = job.rows[0]?.due_at;
+    expect(jobId).toBeTruthy();
+    expect(exactDueAt).toBeTruthy();
+    const workerId = `lease-test-${randomUUID()}`;
+    const leaseToken = randomUUID();
+
+    // Insert a processing fixture directly: the source receipt is intentionally
+    // less than 24 hours old, so a real pending-to-processing claim must be refused.
+    await adminPool.query(
+      `DELETE FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at, state,
+         attempt_count, max_attempts, locked_by, locked_until, lease_token)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
+               'processing', 1, 12, $5, clock_timestamp() + interval '30 seconds', $6::uuid)`,
+      [jobId, tenantId, first.body.receipt.receiptId, exactDueAt, workerId, leaseToken]
+    );
+
+    const leaseClient = await adminPool.connect();
+    try {
+      await leaseClient.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId]);
+      const renewed = await leaseClient.query<{ transitioned: boolean }>(
+        `SELECT public.transition_rinovyx_commission_suspension_outbox_lease(
+          $1::text, $2::uuid, $3::text, $4::uuid, 'renew', 60, NULL, NULL
+        ) AS transitioned`,
+        [tenantId, jobId, workerId, leaseToken]
+      );
+      expect(renewed.rows[0]?.transitioned).toBe(true);
+
+      const staleToken = await leaseClient.query<{ transitioned: boolean }>(
+        `SELECT public.transition_rinovyx_commission_suspension_outbox_lease(
+          $1::text, $2::uuid, $3::text, $4::uuid, 'renew', 60, NULL, NULL
+        ) AS transitioned`,
+        [tenantId, jobId, workerId, randomUUID()]
+      );
+      expect(staleToken.rows[0]?.transitioned).toBe(false);
+
+      const retried = await leaseClient.query<{ transitioned: boolean }>(
+        `SELECT public.transition_rinovyx_commission_suspension_outbox_lease(
+          $1::text, $2::uuid, $3::text, $4::uuid, 'retry', NULL, $5::timestamptz, 'transient_test'
+        ) AS transitioned`,
+        [tenantId, jobId, workerId, leaseToken, new Date(Date.now() + 5000)]
+      );
+      expect(retried.rows[0]?.transitioned).toBe(true);
+
+      const prematureClaim = await leaseClient.query(
+        `SELECT * FROM public.claim_rinovyx_commission_suspension_outbox($1, $2, 1, 30)`,
+        [tenantId, workerId]
+      );
+      expect(prematureClaim.rows).toHaveLength(0);
+    } finally {
+      leaseClient.release();
+    }
+
+    const retriedRow = await adminPool.query<{
+      state: string; attempt_count: number; locked_by: string | null; lease_token: string | null;
+    }>(
+      `SELECT state, attempt_count, locked_by, lease_token::text
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    expect(retriedRow.rows[0]).toMatchObject({
+      state: "pending",
+      attempt_count: 1,
+      locked_by: null,
+      lease_token: null
+    });
+
+    // Exercise expired-lease recovery and its retry ceiling without waiting
+    // for the 24-hour payment deadline.
+    await adminPool.query(
+      `DELETE FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at, state,
+         attempt_count, max_attempts, locked_by, locked_until, lease_token)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
+               'processing', 2, 12, $5, clock_timestamp() - interval '1 second', $6::uuid)`,
+      [jobId, tenantId, first.body.receipt.receiptId, exactDueAt, workerId, randomUUID()]
+    );
+
+    const recoveryClients = await Promise.all([adminPool.connect(), adminPool.connect()]);
+    try {
+      await Promise.all(recoveryClients.map(client =>
+        client.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId])
+      ));
+      const recoveries = await Promise.all(recoveryClients.map(client =>
+        client.query<{ recovered: number }>(
+          `SELECT public.recover_expired_rinovyx_commission_suspension_outbox($1, 10) AS recovered`,
+          [tenantId]
+        )
+      ));
+      expect(recoveries.reduce((sum, result) => sum + Number(result.rows[0]?.recovered ?? 0), 0)).toBe(1);
+    } finally {
+      recoveryClients.forEach(client => client.release());
+    }
+
+    const recovered = await adminPool.query<{
+      state: string; attempt_count: number; locked_by: string | null;
+      lease_token: string | null; last_error_code: string | null;
+    }>(
+      `SELECT state, attempt_count, locked_by, lease_token::text, last_error_code
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    expect(recovered.rows[0]).toMatchObject({
+      state: "pending",
+      attempt_count: 2,
+      locked_by: null,
+      lease_token: null,
+      last_error_code: "lease_expired"
+    });
+
+    await adminPool.query(
+      `DELETE FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at, state,
+         attempt_count, max_attempts, locked_by, locked_until, lease_token)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz,
+               'processing', 1, 1, $5, clock_timestamp() - interval '1 second', $6::uuid)`,
+      [jobId, tenantId, first.body.receipt.receiptId, exactDueAt, workerId, randomUUID()]
+    );
+    const exhausted = await adminPool.query<{ recovered: number }>(
+      `SELECT public.recover_expired_rinovyx_commission_suspension_outbox($1, 10) AS recovered`,
+      [tenantId]
+    );
+    expect(exhausted.rows[0]?.recovered).toBe(1);
+    const deadLetter = await adminPool.query<{ state: string; attempt_count: number; last_error_code: string | null }>(
+      `SELECT state, attempt_count, last_error_code
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    expect(deadLetter.rows[0]).toMatchObject({
+      state: "dead_letter",
+      attempt_count: 1,
+      last_error_code: "lease_expired_attempts_exhausted"
+    });
+
+    // Positive claim-path fixture: create a valid confirmed order and a
+    // database receipt older than 24 hours, without altering production rows.
+    const dueOrder = await request(ownerApp)
+      .post("/store/orders")
+      .query({ tenantId })
+      .send({ items: [{ productId, quantity: 1 }] });
+    expect(dueOrder.status, JSON.stringify(dueOrder.body)).toBe(201);
+    const dueOrderId = dueOrder.body.orderId as string;
+    const dueOrderConfirmed = await request(ownerApp)
+      .post(`/store/orders/${dueOrderId}/confirm`)
+      .query({ tenantId })
+      .send({});
+    expect(dueOrderConfirmed.status).toBe(200);
+
+    const dueReceiptId = randomUUID();
+    const dueJobId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO rinovyx_order_payment_receipts
+         (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+          currency_minor_unit_exponent, received_at, recorded_by_user_id, idempotency_key)
+       VALUES ($1::uuid, $2, $3::uuid, 125000, 'IRR', 0,
+               clock_timestamp() - interval '25 hours', $4::uuid, $5)`,
+      [dueReceiptId, tenantId, dueOrderId, ownerUserId, `due-claim-${randomUUID()}`]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+         (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
+       SELECT $1::uuid, $2, receipt_id,
+              received_at + interval '24 hours',
+              received_at + interval '24 hours'
+         FROM rinovyx_order_payment_receipts
+        WHERE tenant_id = $2 AND receipt_id = $3::uuid`,
+      [dueJobId, tenantId, dueReceiptId]
+    );
+
+    const claimClients = await Promise.all([adminPool.connect(), adminPool.connect()]);
+    let claimResults: Array<{ rows: Array<{ job_id: string; lease_token: string; locked_until: string; attempt_count: number }> }> = [];
+    try {
+      await Promise.all(claimClients.map(client =>
+        client.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId])
+      ));
+      claimResults = await Promise.all(claimClients.map(client =>
+        client.query<{
+          job_id: string; lease_token: string; locked_until: string; attempt_count: number;
+        }>(
+          `SELECT job_id::text, lease_token::text, locked_until::text, attempt_count
+             FROM public.claim_rinovyx_commission_suspension_outbox($1, $2, 1, 30)`,
+          [tenantId, `claim-test-${randomUUID()}`]
+        )
+      ));
+    } finally {
+      claimClients.forEach(client => client.release());
+    }
+    const claimedRows = claimResults.flatMap(result => result.rows);
+    expect(claimedRows).toHaveLength(1);
+    expect(claimedRows[0]).toMatchObject({
+      job_id: dueJobId,
+      attempt_count: 1
+    });
+    expect(claimedRows[0]?.lease_token).toBeTruthy();
+
+    const claimedState = await adminPool.query<{
+      state: string; attempt_count: number; locked_by: string | null; lease_token: string | null;
+    }>(
+      `SELECT state, attempt_count, locked_by, lease_token::text
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, dueJobId]
+    );
+    expect(claimedState.rows[0]).toMatchObject({
+      state: "processing",
+      attempt_count: 1,
+      lease_token: claimedRows[0]?.lease_token
+    });
   });
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
@@ -154,6 +555,34 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .send({});
     expect(confirmed.status).toBe(200);
 
+    const fulfilled = await request(ownerApp)
+      .post(`/store/orders/${orderId}/fulfill`)
+      .query({ tenantId })
+      .send({});
+    expect(fulfilled.status).toBe(200);
+
+    const assessmentWithoutReceipt = await request(ownerApp)
+      .post(`/commission/orders/${orderId}/assess`)
+      .query({ tenantId })
+      .send({});
+    expect(assessmentWithoutReceipt.status).toBe(409);
+    expect(assessmentWithoutReceipt.body).toEqual({ error: "payment_receipt_required" });
+
+    const receipt = await request(ownerApp)
+      .post(`/store/orders/${orderId}/payment-receipt`)
+      .query({ tenantId })
+      .send({ idempotencyKey: `commission-receipt-${randomUUID()}` });
+    expect(receipt.status).toBe(201);
+
+    const assessmentAfterReceipt = await request(ownerApp)
+      .post(`/commission/orders/${orderId}/assess`)
+      .query({ tenantId })
+      .send({});
+    // Receipt validation has passed; the next fail-closed gate is the
+    // intentionally unconfigured Founder-approved commission rate.
+    expect(assessmentAfterReceipt.status).toBe(409);
+    expect(assessmentAfterReceipt.body).toEqual({ error: "commission_rate_not_configured" });
+
     const persisted = await adminPool.query<{
       customer_campaign_id: string | null;
       order_campaign_id: string | null;
@@ -172,7 +601,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(persisted.rows).toEqual([{
       customer_campaign_id: campaignId,
       order_campaign_id: campaignId,
-      order_status: "confirmed",
+      order_status: "fulfilled",
       order_total: "250000"
     }]);
 
@@ -274,4 +703,60 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
     expect(rlsHidden.rows[0]?.count).toBe("0");
   });
+
+  it("blocks real tenant writes during suspension and restores them only after lift", async () => {
+    const statementId = randomUUID();
+    const suspensionId = randomUUID();
+    const now = new Date();
+    const minimumUntil = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    await adminPool.query(
+      `INSERT INTO rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, gross_commission_minor_units,
+          amount_due_minor_units, state, closed_at)
+       VALUES ($1::uuid, $2, CURRENT_DATE - 2, 'IRR', 0, 5000, 5000, 'closed', now())`,
+      [statementId, tenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_merchant_service_suspensions
+         (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz, $5::timestamptz)`,
+      [suspensionId, tenantId, statementId, now.toISOString(), minimumUntil.toISOString()]
+    );
+
+    const blocked = await request(app)
+      .post("/store/customers")
+      .query({ tenantId })
+      .send({ recordType: "customer", name: "Suspended Write Must Fail", source: "manual" });
+    expect(blocked.status).toBe(423);
+    expect(blocked.body).toEqual({ error: "merchant_suspended" });
+
+    const deniedAudit = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM security_audit_events
+        WHERE tenant_id = $1 AND resource_type = 'rinovyx.merchant_suspension'
+          AND resource_id = $2 AND reason_code = 'merchant_suspended'`,
+      [tenantId, suspensionId]
+    );
+    expect(deniedAudit.rows[0]?.count).toBe("1");
+
+    await adminPool.query(
+      `UPDATE rinovyx_merchant_service_suspensions
+          SET lifted_at = now(), lift_reason = 'integration_test'
+        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
+      [tenantId, suspensionId]
+    );
+    const restored = await request(app)
+      .post("/store/customers")
+      .query({ tenantId })
+      .send({ recordType: "customer", name: "Write After Suspension Lift", source: "manual" });
+    expect(restored.status).toBe(201);
+
+    const persisted = await adminPool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM customers
+        WHERE tenant_id = $1 AND name = 'Suspended Write Must Fail'`,
+      [tenantId]
+    );
+    expect(persisted.rows[0]?.count).toBe("0");
+  });
+
 });

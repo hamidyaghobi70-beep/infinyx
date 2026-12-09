@@ -33,8 +33,10 @@ export const TENANT_PERMISSIONS = [
   "order.create",
   "order.update",
   "order.cancel",
+  "order.payment.receipt.record",
   "marketing.read",
   "marketing.manage",
+  "sales.reply.suggest",
   "commission.read",
   "commission.manage",
   "commission.dispute.submit",
@@ -67,7 +69,8 @@ const ADMIN_PERMISSIONS: readonly TenantPermission[] = [
     permission !== "security.audit.read" &&
     // Every financial mutation is owner-only; non-owner roles may read only.
     (!permission.startsWith("commission.") || permission === "commission.read") &&
-    permission !== "integration.manage"
+    permission !== "integration.manage" &&
+    permission !== "order.payment.receipt.record"
   )
 ];
 
@@ -81,6 +84,7 @@ const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
   "order.update",
   "order.cancel",
   "marketing.manage",
+  "sales.reply.suggest",
   "commission.read",
   "report.read"
 ];

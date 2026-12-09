@@ -3,7 +3,7 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
-import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
@@ -76,7 +76,8 @@ function serialize(row: CustomerRow) {
 }
 
 function handleError(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
@@ -276,7 +277,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         const rows = await transaction.query<{ record_type: RecordType }>(
-          `UPDATE customers SET record_type = 'customer', updated_at = now()
+          `UPDATE customers SET record_type = 'customer', converted_at = now(), updated_at = now()
             WHERE customer_id = $1::uuid AND tenant_id = $2 AND record_type = 'lead'
               AND archived_at IS NULL
             RETURNING record_type`, [id, tenantId]

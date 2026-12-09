@@ -85,6 +85,8 @@ describe("RINOVYX Order API boundary", () => {
       .send({ items: [{ productId, quantity: 1 }, { productId, quantity: 2 }] });
     const extra = await request(app).post("/store/orders").query({ tenantId: "tenant-a" })
       .send({ items: [{ productId, quantity: 1 }], paymentMethod: "card" });
+    const forgedCampaign = await request(app).post("/store/orders").query({ tenantId: "tenant-a" })
+      .send({ customerId, campaignId: "00000000-0000-4000-8000-000000000099", items: [{ productId, quantity: 1 }] });
     const malformed = await request(app).patch("/store/orders/not-a-uuid").query({ tenantId: "tenant-a" }).send({ notes: "x" });
     expect(tenant.status).toBe(400);
     expect(status.status).toBe(400);
@@ -92,6 +94,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(fractional.status).toBe(400);
     expect(duplicate.status).toBe(400);
     expect(extra.status).toBe(400);
+    expect(forgedCampaign.status).toBe(400);
+    expect(forgedCampaign.body).toEqual({ error: "invalid_order_fields" });
     expect(malformed.status).toBe(400);
   });
 

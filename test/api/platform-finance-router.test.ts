@@ -85,6 +85,19 @@ describe("platform finance API boundary", () => {
     );
   });
 
+  it("rejects unauthenticated finance capability reads before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+
+    const response = await request(app).get("/finance/capabilities");
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed payment identifiers before acquiring a database connection", async () => {
     const pool = {
       connect: vi.fn(),

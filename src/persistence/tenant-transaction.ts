@@ -79,6 +79,13 @@ export function createTenantMemoryScope(
   });
 }
 
+export class MerchantSuspendedError extends Error {
+  constructor() {
+    super("Merchant operations are blocked while the tenant is suspended.");
+    this.name = "MerchantSuspendedError";
+  }
+}
+
 export class TenantPersistenceError extends Error {
   constructor() {
     super("Tenant persistence operation failed.");

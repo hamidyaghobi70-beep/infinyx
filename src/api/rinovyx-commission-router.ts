@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { calculateRinovyxCommissionMinorUnits, DEFAULT_RINOVYX_COMMISSION_RATE_BPS } from "../core/rinovyx-commission-policy.js";
+import { calculateRinovyxCommissionMinorUnits } from "../core/rinovyx-commission-policy.js";
 import { getRinovyxSettlementDate } from "../core/rinovyx-daily-settlement-policy.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -78,52 +78,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  router.post("/commission/rates", (request: Request, response: Response): void => {
-    const principal = getAuthenticatedPrincipal(request);
-    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
-    const tenantId = tenantIdFrom(request, response);
-    if (!tenantId) return;
-    const body = bodyObject(request);
-    const rateBps = body?.rateBps;
-    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-    if (!body || Object.keys(body).some(key => key !== "rateBps" && key !== "reason") ||
-        !Number.isSafeInteger(rateBps) || (rateBps as number) < 0 || (rateBps as number) > 10000 ||
-        reason.length < 5 || reason.length > 500 || CONTROL.test(reason)) {
-      response.status(400).json({ error: "invalid_commission_rate_rule" }); return;
-    }
-    const correlationId = randomUUID();
-    void runAuthorizedTenantOperation({
-      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "commission.manage", audit: { sink: auditSink, correlationId },
-      execute: async tx => {
-        await tx.query(
-          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-          ["rinovyx-commission-rate:" + tenantId]
-        );
-        const versions = await tx.query<{ next_version: number }>(
-          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
-             FROM rinovyx_store_commission_rate_rules
-            WHERE tenant_id = $1`, [tenantId]
-        );
-        const version = versions[0]?.next_version;
-        if (!version || !Number.isSafeInteger(version)) throw new Error("Unable to allocate commission rate version.");
-        const rateRuleId = randomUUID();
-        const inserted = await tx.query<{ version: number; rate_bps: number; effective_at: Date | string }>(
-          `INSERT INTO rinovyx_store_commission_rate_rules
-             (rate_rule_id, tenant_id, version, rate_bps, created_by_user_id, reason)
-           VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6)
-           RETURNING version, rate_bps, effective_at`,
-          [rateRuleId, tenantId, version, rateBps, principal.userId, reason]
-        );
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "rinovyx.commission_rate_rule", resourceId: rateRuleId
-        }, tx);
-        return inserted[0];
-      }
-    }).then(rule => response.status(201).json({ rule }))
-      .catch(error => fail(response, error));
+  // Merchant self-service rate changes are disabled. No commission rate is
+  // Founder-approved yet; assessment fails closed until an approved, versioned
+  // rule is provisioned through a separately controlled platform workflow.
+  router.post("/commission/rates", (_request: Request, response: Response): void => {
+    response.status(404).json({ error: "commission_rate_operation_not_available" });
   });
 
   router.get("/commission/statements", (request: Request, response: Response): void => {
@@ -148,6 +107,12 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                       AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
                       AND p.state = 'verified'
                  ), 0))::text AS payable_amount_minor_units,
+                EXISTS(
+                  SELECT 1 FROM rinovyx_settlement_payment_submissions p
+                   WHERE p.tenant_id = rinovyx_daily_settlement_statements.tenant_id
+                     AND p.statement_id = rinovyx_daily_settlement_statements.statement_id
+                     AND p.state = 'submitted'
+                ) AS has_pending_payment_submission,
                 state, closed_at, settled_at
            FROM rinovyx_daily_settlement_statements
           WHERE tenant_id = $1
@@ -168,8 +133,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_order_id" }); return;
     }
     const body = bodyObject(request);
-    if (!body || Object.keys(body).length !== 1 || body.salePaymentConfirmed !== true) {
-      response.status(400).json({ error: "seller_payment_confirmation_required" }); return;
+    if (!body || Object.keys(body).length !== 0) {
+      response.status(400).json({ error: "payment_receipt_event_required" }); return;
     }
 
     const correlationId = randomUUID();
@@ -202,6 +167,13 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
 
+        const paymentReceipts = await tx.query<{ receipt_id: string }>(
+          `SELECT receipt_id::text AS receipt_id
+             FROM rinovyx_order_payment_receipts
+            WHERE tenant_id = $1 AND order_id = $2::uuid`, [tenantId, orderId]
+        );
+        if (!paymentReceipts[0]) return { kind: "payment_receipt_required" as const };
+
         const rateRows = await tx.query<{ rate_bps: number }>(
           `SELECT rate_bps
              FROM rinovyx_store_commission_rate_rules
@@ -209,7 +181,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             ORDER BY version DESC
             LIMIT 1`, [tenantId]
         );
-        const commissionRateBps = rateRows[0]?.rate_bps ?? DEFAULT_RINOVYX_COMMISSION_RATE_BPS;
+        const commissionRateBps = rateRows[0]?.rate_bps;
+        if (commissionRateBps === undefined) return { kind: "rate_not_configured" as const };
         const eligible = BigInt(order.total_minor_units);
         const commission = calculateRinovyxCommissionMinorUnits(eligible, commissionRateBps);
         if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
@@ -278,6 +251,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
+      if (result.kind === "payment_receipt_required") { response.status(409).json({ error: "payment_receipt_required" }); return; }
+      if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
       if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
       if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
       response.status(result.kind === "created" ? 201 : 200).json({

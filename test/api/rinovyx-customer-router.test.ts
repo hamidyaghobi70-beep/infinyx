@@ -23,6 +23,9 @@ function createCustomerPool(attributable = true) {
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
+      if (sql.includes("UPDATE customers SET record_type = 'customer'")) {
+        return { rows: [{ record_type: "customer" }], rowCount: 1 };
+      }
       if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
       }
@@ -108,6 +111,23 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     const insert = calls.find(call => call.sql.includes("INSERT INTO customers"));
     expect(insert?.values[1]).toBe(tenantId);
     expect(insert?.values[8]).toBe(campaignId);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("converts only an active lead within the selected tenant and audits the change", async () => {
+    const { pool, calls } = createCustomerPool(true);
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000099";
+    const response = await request(app).post(`/store/customers/${customerId}/convert`)
+      .query({ tenantId }).send({});
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "converted", recordType: "customer" });
+    const conversion = calls.find(call => call.sql.includes("UPDATE customers SET record_type = 'customer'"));
+    expect(conversion?.values).toEqual([customerId, tenantId]);
+    expect(conversion?.sql).toContain("record_type = 'lead'");
+    expect(conversion?.sql).toContain("converted_at = now()");
+    expect(conversion?.sql).toContain("archived_at IS NULL");
+    expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 

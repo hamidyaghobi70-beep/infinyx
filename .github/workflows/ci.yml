@@ -10,6 +10,8 @@ on:
       - fix/security-session-revocation-038-pr143-integration
       - fix/owner-only-financial-mutations
       - feature/security-foundation-v1-integrated
+      - feature/rinovyx-v0.1-product-completion
+      - fix/rinovyx-suspension-growth-guard
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
@@ -23,6 +25,7 @@ on:
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
+      - feature/rinovyx-v0.1-product-completion
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
       - feature/rinovyx-suspension-enforcement-mvp

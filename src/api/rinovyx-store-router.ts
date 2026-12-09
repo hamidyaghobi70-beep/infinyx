@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
+  MerchantSuspendedError,
   TenantAuthorizationError,
   TenantPersistenceError
 } from "../persistence/tenant-transaction.js";
@@ -58,6 +59,10 @@ function readBody(request: Request): Record<string, unknown> | null {
 }
 
 function handleOperationError(response: Response, error: unknown): void {
+  if (error instanceof MerchantSuspendedError) {
+    response.status(423).json({ error: "merchant_suspended" });
+    return;
+  }
   if (error instanceof TenantAuthorizationError) {
     response.status(404).json({ error: "tenant_not_found" });
     return;

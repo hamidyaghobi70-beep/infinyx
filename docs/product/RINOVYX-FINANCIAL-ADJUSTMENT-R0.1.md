@@ -43,4 +43,4 @@ All routes require the authenticated API mount, active tenant membership, operat
 - The proposal's reason and amount are merchant-entered data; uploaded evidence and bank refunds are not independently verified by this API.
 - A posted adjustment is a commission credit, not a transfer of money to the merchant or customer.
 - No wallet, payment provider, auto-collection, payout, scheduler, production deployment, or release is introduced.
-- The 5% commission rate and contractual refund treatment remain subject to Founder and legal/accounting approval.
+- No commission percentage has been approved by Founder. The earlier 5% figure is provisional only; commission assessment must remain disabled until an approved rate is recorded as a versioned rule. Contractual refund treatment also requires Founder and legal/accounting approval.

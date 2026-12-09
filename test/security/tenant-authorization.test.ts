@@ -10,6 +10,14 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("owner", "commission.payment.verify")).toBe(false);
   });
 
+  it("restricts customer payment receipt declarations to the store owner", () => {
+    expect(TENANT_PERMISSIONS).toContain("order.payment.receipt.record");
+    expect(evaluateTenantPermission("owner", "order.payment.receipt.record")).toBe(true);
+    for (const role of ["admin", "manager", "editor", "viewer"] as const) {
+      expect(evaluateTenantPermission(role, "order.payment.receipt.record")).toBe(false);
+    }
+  });
+
   it("keeps administrator access broad but separates security audit access", () => {
     expect(evaluateTenantPermission("admin", "tenant.members.manage")).toBe(true);
     expect(evaluateTenantPermission("admin", "security.audit.read")).toBe(false);
@@ -24,6 +32,8 @@ describe("central tenant permission policy", () => {
 
   it("limits managers to operational permissions", () => {
     expect(evaluateTenantPermission("manager", "order.cancel")).toBe(true);
+    expect(evaluateTenantPermission("manager", "sales.reply.suggest")).toBe(true);
+    expect(evaluateTenantPermission("manager", "marketing.manage")).toBe(true);
     expect(evaluateTenantPermission("manager", "tenant.members.manage")).toBe(false);
     expect(evaluateTenantPermission("manager", "integration.manage")).toBe(false);
     expect(evaluateTenantPermission("manager", "commission.payment.verify")).toBe(false);
@@ -35,6 +45,8 @@ describe("central tenant permission policy", () => {
 
   it("limits editors to business editing without tenant administration", () => {
     expect(evaluateTenantPermission("editor", "product.update")).toBe(true);
+    expect(evaluateTenantPermission("editor", "marketing.manage")).toBe(true);
+    expect(evaluateTenantPermission("editor", "sales.reply.suggest")).toBe(false);
     expect(evaluateTenantPermission("editor", "order.cancel")).toBe(false);
     expect(evaluateTenantPermission("editor", "tenant.settings.manage")).toBe(false);
     expect(evaluateTenantPermission("editor", "commission.payment.verify")).toBe(false);
@@ -69,8 +81,18 @@ describe("central tenant permission policy", () => {
     }
   });
 
+  it("keeps sales reply suggestions independent from marketing management", () => {
+    expect(TENANT_PERMISSIONS).toContain("sales.reply.suggest");
+    expect(evaluateTenantPermission("manager", "sales.reply.suggest")).toBe(true);
+    expect(evaluateTenantPermission("viewer", "sales.reply.suggest")).toBe(false);
+    expect(evaluateTenantPermission("manager", "marketing.manage")).toBe(true);
+    expect(evaluateTenantPermission("viewer", "marketing.manage")).toBe(false);
+  });
+
   it("keeps viewers read-only and denies unknown permissions by default", () => {
     expect(evaluateTenantPermission("viewer", "customer.read")).toBe(true);
+    expect(evaluateTenantPermission("viewer", "sales.reply.suggest")).toBe(false);
+    expect(evaluateTenantPermission("viewer", "marketing.manage")).toBe(false);
     expect(evaluateTenantPermission("viewer", "customer.update")).toBe(false);
     expect(evaluateTenantPermission("viewer", "commission.payment.verify")).toBe(false);
     expect(evaluateTenantPermission("viewer", "commission.dispute.submit")).toBe(false);

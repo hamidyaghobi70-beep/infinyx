@@ -16,6 +16,7 @@ describe("RINOVYX authenticated API router", () => {
 
     expect(routes).toEqual([
       { path: "/finance/settlements", methods: ["get"] },
+      { path: "/finance/capabilities", methods: ["get"] },
       { path: "/finance/payment-submissions", methods: ["get"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId", methods: ["get"] },
       { path: "/finance/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
@@ -38,6 +39,7 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/customers/:customerId", methods: ["patch"] },
       { path: "/store/customers/:customerId/convert", methods: ["post"] },
       { path: "/store/customers/:customerId/archive", methods: ["patch"] },
+      { path: "/store/follow-ups/agent/suggest", methods: ["post"] },
       { path: "/store/follow-ups", methods: ["get"] },
       { path: "/store/follow-ups", methods: ["post"] },
       { path: "/store/follow-ups/:followUpId", methods: ["patch"] },
@@ -45,6 +47,7 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/orders", methods: ["get"] },
       { path: "/store/orders", methods: ["post"] },
       { path: "/store/orders/:orderId", methods: ["patch"] },
+      { path: "/store/orders/:orderId/payment-receipt", methods: ["post"] },
       { path: "/store/orders/:orderId/confirm", methods: ["post"] },
       { path: "/store/orders/:orderId/fulfill", methods: ["post"] },
       { path: "/store/orders/:orderId/cancel", methods: ["post"] },
@@ -54,6 +57,8 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
       { path: "/marketing/agent/plan", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
+      { path: "/analytics/agent/summary", methods: ["get"] },
+      { path: "/sales/assistant/reply-suggestion", methods: ["post"] },
       { path: "/commission/rates", methods: ["post"] },
       { path: "/commission/statements", methods: ["get"] },
       { path: "/commission/orders/:orderId/assess", methods: ["post"] },

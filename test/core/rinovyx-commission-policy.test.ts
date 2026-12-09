@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  calculateRinovyxCommissionMinorUnits,
-  DEFAULT_RINOVYX_COMMISSION_RATE_BPS
-} from "../../src/core/rinovyx-commission-policy.js";
+import { calculateRinovyxCommissionMinorUnits } from "../../src/core/rinovyx-commission-policy.js";
 
 describe("RINOVYX commission policy", () => {
-  it("uses a 5% default rate", () => {
-    expect(DEFAULT_RINOVYX_COMMISSION_RATE_BPS).toBe(500);
-  });
-
-  it("calculates 5% from an eligible net merchandise amount in minor units", () => {
-    expect(calculateRinovyxCommissionMinorUnits(1_000_000n)).toBe(50_000n);
+  it("requires the caller to supply the approved rate explicitly", () => {
+    expect(calculateRinovyxCommissionMinorUnits(1_000_000n, 500)).toBe(50_000n);
+    expect(() => calculateRinovyxCommissionMinorUnits(1_000_000n, undefined as unknown as number)).toThrow(RangeError);
   });
 
   it("supports a contract-specific flat rate without introducing tiers", () => {
@@ -23,7 +17,7 @@ describe("RINOVYX commission policy", () => {
   });
 
   it("rejects negative bases and invalid rates", () => {
-    expect(() => calculateRinovyxCommissionMinorUnits(-1n)).toThrow(RangeError);
+    expect(() => calculateRinovyxCommissionMinorUnits(-1n, 500)).toThrow(RangeError);
     expect(() => calculateRinovyxCommissionMinorUnits(100n, -1)).toThrow(RangeError);
     expect(() => calculateRinovyxCommissionMinorUnits(100n, 10_001)).toThrow(RangeError);
     expect(() => calculateRinovyxCommissionMinorUnits(100n, 5.5)).toThrow(RangeError);

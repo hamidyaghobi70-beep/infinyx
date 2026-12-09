@@ -8,7 +8,7 @@
 
 All endpoints are mounted beneath the existing authenticated RINOVYX API router. The host must mount that router through the authenticated API app so session authentication and CSRF checks run first. Each operation independently resolves the authenticated principal, verifies active tenant membership, checks the `commission.read` or `commission.manage` permission, establishes transaction-scoped PostgreSQL RLS, and writes security audit events.
 
-The current permission matrix reserves `commission.manage` for the tenant owner. Payment verification uses the separate `commission.payment.verify` permission, granted to owners and tenant administrators. The submitter and verifier must be different users; legacy submissions without a recorded submitter fail closed and must be resubmitted before verification.
+Tenant `commission.manage` is reserved for the store owner. Tenant roles do not receive platform finance permissions. Payment verification and rejection are platform-only operations: `platform_finance_verifier` may verify and `platform_finance_reviewer` may reject; each mutation requires fresh provider-verified MFA. The submitter and verifier/reviewer must be different users. Legacy tenant verification/rejection endpoints return a non-disclosing 404 and cannot mutate financial records.
 
 ## Endpoints
 
@@ -18,8 +18,13 @@ The current permission matrix reserves `commission.manage` for the tenant owner.
 | `POST /commission/orders/:orderId/assess?tenantId=...` | `commission.manage` | Assess commission for a fulfilled, campaign-attributed order |
 | `POST /commission/settlements/close?tenantId=...` | `commission.manage` | Close a past Tehran calendar day |
 | `POST /commission/statements/:statementId/payment-submissions?tenantId=...` | `commission.manage` | Submit a manual bank-transfer claim |
-| `POST /commission/payment-submissions/:paymentSubmissionId/verify?tenantId=...` | `commission.payment.verify` | Independently verify payment and settle the statement |
-| `POST /commission/payment-submissions/:paymentSubmissionId/reject?tenantId=...` | `commission.manage` | Reject an invalid or unverifiable payment claim |
+| `POST /commission/payment-submissions/:paymentSubmissionId/verify?tenantId=...` | Disabled (404) | Legacy tenant verification; no financial mutation |
+| `POST /commission/payment-submissions/:paymentSubmissionId/reject?tenantId=...` | Disabled (404) | Legacy tenant rejection; no financial mutation |
+| `GET /platform/finance/settlements` | `platform.finance.settlement.read` | Read platform-wide settlement records |
+| `GET /platform/finance/payment-submissions` | `platform.finance.payment.read` | Read the pending reconciliation queue |
+| `GET /platform/finance/payment-submissions/:paymentSubmissionId` | `platform.finance.payment.read` | Read one payment submission |
+| `POST /platform/finance/payment-submissions/:paymentSubmissionId/verify` | `platform.finance.payment.verify` + fresh MFA | Independently verify a bank transfer |
+| `POST /platform/finance/payment-submissions/:paymentSubmissionId/reject` | `platform.finance.payment.reject` + fresh MFA | Reject an invalid or unverifiable claim |
 
 ### Commission assessment
 
@@ -29,7 +34,7 @@ Request body:
 { "salePaymentConfirmed": true }
 ```
 
-The request represents a seller attestation that the customer's payment was received. It is not independent bank confirmation. Only fulfilled orders attributed to a campaign are eligible. The pilot uses the configured 5% default rate, integer minor units, and the order fulfillment instant's `Asia/Tehran` calendar date.
+The request represents a seller attestation that the customer's payment was received. It is not independent bank confirmation. Only fulfilled orders attributed to a campaign are eligible. The runtime requires an active, versioned commission-rate rule and uses integer minor units and the order fulfillment instant's `Asia/Tehran` calendar date. If no approved rate rule exists, the API returns `409 commission_rate_not_configured` and creates neither an assessment nor a ledger entry. No commission percentage has been approved by Founder; the earlier 5% figure is not an authoritative runtime default.
 
 The assessment row and append-only `commission_assessed` ledger entry are written in the same tenant transaction. Existing assessments are returned idempotently. An order cannot be newly assessed after its daily statement has been closed.
 
@@ -60,12 +65,15 @@ Payment submission body:
 
 The submitted amount and currency must exactly match the closed statement's full amount due. Only one pending submission is accepted for a statement at a time. A submission is a claim, not proof of payment; this endpoint does not accept or interpret a receipt image.
 
-The verification endpoint accepts an empty JSON object. The rejection endpoint requires a non-empty `reason` (maximum 500 characters); a rejected claim leaves the statement unpaid and permits a new submission. Both actions are owner-authorized and must only be called after a human independently checks the bank transaction. In one tenant transaction it marks the submission verified, marks the statement settled, and appends a negative `settlement_verified` ledger entry. Repeated verification of an already-settled statement is idempotent.
+The store-facing submission endpoint accepts the merchant's claim and evidence note only; it cannot verify receipt. The platform verification endpoint accepts an empty JSON object. The platform rejection endpoint requires a non-empty `reason` (maximum 500 characters); a rejected claim leaves the statement unpaid and permits a new submission. These actions are restricted to independent platform finance staff, checked against the submitter identity, and require fresh MFA. A human must independently reconcile the bank transaction before verification. In one PostgreSQL transaction the platform operation marks the submission verified, updates the statement, and appends the ledger and global audit entries. Repeated verification is idempotent.
 
 ## Financial and product limitations
 
 - The current order schema does not expose separate tax, shipping, or delivery components. The current order total is therefore used as the eligible merchandise basis. This must be changed before those charges are introduced.
-- The 5% rate remains a pilot default and requires final contractual/legal approval.
+- No commission percentage is Founder-approved. A rate must be explicitly approved and recorded as an active, versioned rule before any assessment can be created. The earlier 5% figure is provisional documentation/test data only.
+- The current implementation reads `orders.total_minor_units` as its calculation input. This is provisional code behavior, not an approved commission basis. Do not provision a rate rule until Founder approves the basis; if the approved basis differs, update the calculation and tests before enabling assessments.
+- No merchant-facing or platform HTTP workflow currently provisions commission-rate rules. Do not insert a production rule manually without explicit Founder approval and a documented signed merchant agreement.
+- Merchant owners cannot change commission rates through the tenant API. The self-service rate endpoint is intentionally unavailable. A merchant-specific flat rate requires a signed agreement and a separately approved platform-controlled workflow. Until a Founder-approved rate rule is recorded, commission assessment fails closed.
 - The API does not hold customer funds, initiate transfers, integrate a payment provider, or operate a wallet.
 - Refund/return financial adjustments are implemented in separate Draft PR #152, stacked on the dispute workflow. They remain unmerged and are not production-enabled. Payment rejection and service suspension/reactivation are implemented in separate runtime routes. Reminder delivery and a scheduled daily close remain unimplemented.
 - A statement can be paid only by exact full amount in this MVP. Partial payments and overpayments are rejected.

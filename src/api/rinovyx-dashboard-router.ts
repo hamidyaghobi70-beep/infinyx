@@ -21,6 +21,18 @@ interface RecentOrder {
   total_minor_units: string;
   created_at: Date | string;
 }
+interface CampaignFunnel {
+  campaign_id: string;
+  name: string;
+  channel: string;
+  lead_count: number;
+  converted_count: number;
+  conversion_rate_percent: number;
+}
+interface LeadCohort {
+  leads_created_last_30_days: number;
+  converted_from_last_30_days: number;
+}
 interface DueFollowUp {
   follow_up_id: string;
   customer_id: string;
@@ -77,7 +89,7 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "report.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
-        const [storeRows, customerRows, productRows, orderRows, currencyRows, followUpRows, recentOrderRows, dueRows] =
+        const [storeRows, customerRows, productRows, orderRows, currencyRows, followUpRows, recentOrderRows, dueRows, leadCohortRows, campaignFunnelRows] =
           await Promise.all([
             tx.query<{ timezone: string; currency_code: string | null; currency_minor_unit_exponent: number | null }>(
               "SELECT timezone, currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
@@ -137,6 +149,41 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
                 WHERE f.tenant_id = $1 AND f.status = 'open'
                 ORDER BY f.due_at ASC, f.follow_up_id ASC LIMIT 8`,
               [tenantId]
+            ),
+            tx.query<LeadCohort>(
+              `SELECT
+                 count(*) FILTER (WHERE created_at >= now() - interval '30 days'
+                   AND (record_type = 'lead' OR converted_at IS NOT NULL))::int AS leads_created_last_30_days,
+                 count(*) FILTER (WHERE created_at >= now() - interval '30 days'
+                   AND converted_at IS NOT NULL)::int AS converted_from_last_30_days
+               FROM customers
+              WHERE tenant_id = $1 AND archived_at IS NULL`,
+              [tenantId]
+            ),
+            tx.query<CampaignFunnel>(
+              `SELECT mc.campaign_id::text AS campaign_id, mc.name, mc.channel,
+                      count(c.customer_id) FILTER (
+                        WHERE c.record_type = 'lead' OR c.converted_at IS NOT NULL
+                      )::int AS lead_count,
+                      count(c.customer_id) FILTER (WHERE c.converted_at IS NOT NULL)::int AS converted_count,
+                      CASE WHEN count(c.customer_id) FILTER (
+                        WHERE c.record_type = 'lead' OR c.converted_at IS NOT NULL
+                      ) = 0 THEN 0
+                      ELSE round(
+                        100.0 * count(c.customer_id) FILTER (WHERE c.converted_at IS NOT NULL) /
+                        count(c.customer_id) FILTER (
+                          WHERE c.record_type = 'lead' OR c.converted_at IS NOT NULL
+                        ), 1
+                      )::numeric END AS conversion_rate_percent
+                 FROM marketing_campaigns mc
+                 LEFT JOIN customers c
+                   ON c.tenant_id = mc.tenant_id AND c.campaign_id = mc.campaign_id
+                  AND c.archived_at IS NULL
+                WHERE mc.tenant_id = $1
+                GROUP BY mc.campaign_id, mc.name, mc.channel, mc.created_at
+                ORDER BY mc.created_at DESC, mc.campaign_id DESC
+                LIMIT 20`,
+              [tenantId]
             )
           ]);
         return {
@@ -147,7 +194,9 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
           currencyTotals: currencyRows,
           followUps: followUpRows[0] ?? { open_follow_ups: 0, overdue_follow_ups: 0, due_next_7_days: 0 },
           recentOrders: recentOrderRows,
-          dueFollowUps: dueRows
+          dueFollowUps: dueRows,
+          leadCohort: leadCohortRows[0] ?? { leads_created_last_30_days: 0, converted_from_last_30_days: 0 },
+          campaignFunnel: campaignFunnelRows
         };
       }
     }).then(data => {
@@ -158,6 +207,18 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
           currencyMinorUnitExponent: data.store.currency_minor_unit_exponent },
         customers: { activeLeads: data.customers.active_leads, activeCustomers: data.customers.active_customers,
           newRecordsLast30Days: data.customers.new_records_30d },
+        acquisition: {
+          cohortWindowDays: 30,
+          leadsCreated: data.leadCohort.leads_created_last_30_days,
+          convertedFromCohort: data.leadCohort.converted_from_last_30_days,
+          conversionRatePercent: data.leadCohort.leads_created_last_30_days === 0 ? 0 :
+            Math.round(1000 * data.leadCohort.converted_from_last_30_days / data.leadCohort.leads_created_last_30_days) / 10,
+          campaigns: data.campaignFunnel.map(row => ({
+            campaignId: row.campaign_id, name: row.name, channel: row.channel,
+            attributedLeads: row.lead_count, converted: row.converted_count,
+            conversionRatePercent: Number(row.conversion_rate_percent)
+          }))
+        },
         products: { activeProducts: data.products.active_products },
         orders: { draft: data.orders.draft_orders, confirmed: data.orders.confirmed_orders,
           fulfilled: data.orders.fulfilled_orders, cancelled: data.orders.cancelled_orders,

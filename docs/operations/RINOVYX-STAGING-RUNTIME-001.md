@@ -5,6 +5,7 @@
 - Approval boundary: code and test changes only
 - Runtime environment: `RINOVYX_DEPLOYMENT_ENV=private-staging`
 - Node environment: `NODE_ENV=staging`
+- Hosting provider, region and acceptable cost: PENDING FOUNDER DECISION; no provider is selected
 
 ## 1. Purpose
 
@@ -28,11 +29,11 @@ Required settings:
 - `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.
 - `PORT` may be supplied by Railway; otherwise the runtime default is 3000.
 
-The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder.
+The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder. Before the listener opens, startup also checks the presence of the complete identity, seller, marketing, settlement, suspension, dispute, adjustment and platform-finance table inventory. This is a presence check only; it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness.
 
-## 3. Railway service settings (not provisioned)
+## 3. Illustrative Railway settings only — provider not selected
 
-For a new Railway service, configure the service in the Railway dashboard or use Railway Infrastructure as Code. Railway's legacy `railway.toml` / `railway.json` Config-as-Code mechanism is deprecated and cannot be used to configure new services; see [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code/reference).
+Railway is mentioned here only as an earlier technical example. It has not been selected, approved, purchased or provisioned. Render, Railway and other managed providers remain unevaluated alternatives; do not create an account, project, service, volume or paid resource from this example. After Founder selects a provider, replace this section with that provider's verified deployment configuration. For reference only, Railway's legacy `railway.toml` / `railway.json` Config-as-Code mechanism is deprecated; see [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code/reference).
 
 Required service settings:
 
@@ -80,7 +81,7 @@ No migration is run by this code change. The database migration remains a separa
 - STG-05: PostgreSQL TLS requires a CA and explicit DNS server identity.
 - STG-06: OIDC issuer, public origin, and callback remain HTTPS and same-origin.
 - STG-07: session, transaction, and rate-limit keys remain distinct 32-byte values.
-- STG-08: PostgreSQL connectivity is checked before HTTP traffic is accepted.
+- STG-08: PostgreSQL connectivity and required schema-table presence are checked before HTTP traffic is accepted.
 - STG-09: migrations remain a separate manual operation.
 - STG-10: shutdown drains HTTP before Core-owned PostgreSQL/SQLite resources close.
 
