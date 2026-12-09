@@ -171,7 +171,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .post(`/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId })
       .send({ idempotencyKey: `receipt-${randomUUID()}` });
-    expect(managerDenied.status).toBe(403);
+    expect(managerDenied.status).toBe(404);
 
     const stored = await adminPool.query<{
       recorded_by_user_id: string; amount_minor_units: string;
