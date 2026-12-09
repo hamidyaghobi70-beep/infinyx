@@ -75,6 +75,35 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }]);
   });
 
+  it("binds commission suspension outbox row security to the active tenant context", async () => {
+    const result = await adminPool.query<{
+      policy_name: string;
+      command: string;
+      using_expression: string | null;
+      check_expression: string | null;
+    }>(
+      `SELECT
+         policyname AS policy_name,
+         cmd AS command,
+         qual AS using_expression,
+         with_check AS check_expression
+       FROM pg_policies
+       WHERE schemaname = 'public'
+         AND tablename = 'rinovyx_commission_suspension_outbox'
+         AND policyname = 'rinovyx_commission_suspension_outbox_tenant_scope'`
+    );
+
+    expect(result.rows).toHaveLength(1);
+    const [policy] = result.rows;
+    expect(policy.command).toBe("ALL");
+    expect(policy.using_expression).toContain("tenant_id");
+    expect(policy.using_expression).toContain("current_setting");
+    expect(policy.using_expression).toContain("app.tenant_id");
+    expect(policy.check_expression).toContain("tenant_id");
+    expect(policy.check_expression).toContain("current_setting");
+    expect(policy.check_expression).toContain("app.tenant_id");
+  });
+
   it("keeps suspension outbox lifecycle functions invoker-only and non-executable by PUBLIC or the app role", async () => {
     const result = await adminPool.query<{
       proname: string;
