@@ -188,6 +188,21 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       recorded_by_user_id: ownerUserId,
       amount_minor_units: "125000"
     });
+    const outbox = await adminPool.query<{
+      state: string; due_at: Date | string; next_attempt_at: Date | string; attempt_count: number;
+    }>(
+      `SELECT state, due_at, next_attempt_at, attempt_count
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    );
+    expect(outbox.rows).toHaveLength(1);
+    expect(outbox.rows[0].state).toBe("pending");
+    expect(outbox.rows[0].attempt_count).toBe(0);
+    expect(new Date(outbox.rows[0].due_at).getTime())
+      .toBe(new Date(first.body.receipt.dueAt).getTime());
+    expect(new Date(outbox.rows[0].next_attempt_at).getTime())
+      .toBe(new Date(first.body.receipt.dueAt).getTime());
     await expect(adminPool.query(
       `UPDATE rinovyx_order_payment_receipts SET amount_minor_units = 1
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
