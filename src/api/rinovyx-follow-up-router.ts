@@ -56,7 +56,7 @@ function dateTime(value: unknown): string | undefined {
   const second = Number(value.slice(17, 19));
   const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const monthDays = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  const daysInMonth = month >= 1 && month <= 12 ? monthDays[month - 1] : 0;
+  const daysInMonth = month >= 1 && month <= 12 ? (monthDays[month - 1] ?? 0) : 0;
   if (day < 1 || day > daysInMonth || hour > 23 || minute > 59 || second > 59) return undefined;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
