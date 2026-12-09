@@ -48,3 +48,8 @@ However:
 - The reviewed migration inventory has no subscription-specific schema migration.
 
 Therefore this is a meaningful domain-code foundation, not an operational subscription billing system. No purchase, invoice issuance, payment collection, renewal, paid entitlement activation or expiry enforcement is proven by these files. The FIN-002 target lifecycle remains a design requirement until schema, API, trusted billing boundary, operational wiring and exact-commit tests are verified.
+
+
+## Currency integration gate (R0.1.2)
+
+The approved commercial anchors are expressed in toman, while the existing money utility validates ISO 4217 currency codes and minor-unit exponents. Subscription price versions and invoices must therefore persist a canonical ISO currency and exact integer amount, while retaining the toman display denomination and the 10:1 toman-to-rial conversion snapshot. Do not activate catalog prices until this representation is reviewed consistently across subscription, order and commission domains.
