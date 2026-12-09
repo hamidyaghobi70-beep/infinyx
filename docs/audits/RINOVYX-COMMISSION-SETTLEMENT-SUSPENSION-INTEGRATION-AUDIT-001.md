@@ -288,3 +288,16 @@ Migrations 045 and 046 define the lease-transition, claim and recovery routines 
 **Required closure:** select and verify one model before worker provisioning: (A) narrowly scoped SECURITY DEFINER routines owned by a dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS owner demonstrably subject to forced RLS, with fixed search_path and cross-tenant behavioral tests; or (B) SECURITY INVOKER with explicitly documented minimum table privileges and comprehensive proof that direct SQL cannot bypass lifecycle controls. Do not provision either model until separate Founder authorization. Add real-PostgreSQL tests under the actual worker login and effective routine identity, including mismatched tenant context, direct table access, ACLs, role membership, and rollback.
 
 **Current state:** F-05 and F-06 remain open. No migration, function security mode, owner, role, grant, credential, scheduler, processor or runtime activation was changed. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
+
+
+## 15. Automatic suspension worker — policy-clock finding F-07 and proposed boundary
+
+F-07 — BLOCKER: receipt-based Outbox due time is not the authoritative suspension eligibility timestamp. Migration 042 fixes due_at at payment receipt received_at + 24 hours. The manual suspension router instead locks and evaluates settlement statements, rejects disputed/open statements, selects the latest overdue statement, computes getRinovyxSettlementCutoff(settlement_date), and applies the minimum suspension period from that cutoff. These time references can differ. Therefore due_at may trigger an evaluation but must never, by itself, authorize suspension.
+
+The worker's no-eligibility behavior is not settled by current source evidence. Founder/product policy must choose whether a due job with no currently eligible overdue statement is final no-op, is retried until the settlement cutoff, or follows a separately specified rule. No such policy was selected or implemented in this audit.
+
+Recommended privilege boundary (design proposal only): dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS routine owner; separate non-owner worker login with EXECUTE only on narrowly scoped SECURITY DEFINER claim/process/recovery entry points; fixed safe search_path; explicit tenant predicates; FORCE RLS verification; no direct worker table DML. Existing INVOKER lifecycle helpers can only be called within the controlled definer boundary if the routine owner has the narrowly scoped privileges. This proposal requires independent PostgreSQL tests and Founder approval before any migration or grant.
+
+Atomicity requirement: the process-one-job entry point must verify the current lease, acquire the same tenant advisory lock as the manual suspension route, re-evaluate authoritative statement/payment/dispute state, insert at most one active suspension if eligible, append the system audit event, and complete the outbox row in one transaction. Any failure must roll back all business writes. Standalone p_action='complete' remains prohibited.
+
+Status: F-05, F-06 and F-07 remain open. No code, migration, role, grant, credential, scheduler, processor or runtime activation was changed. PR #163 remains Draft/Open/Unmerged; Release remains HOLD.
