@@ -768,3 +768,103 @@ The transaction-owner inventory is substantially consolidated but is not impleme
 
 No code, tests, migrations, schema, roles, grants, RLS, provider, financial operation, runtime behavior, merge, release, or deployment was changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY. Founder approval and separate implementation authorization are still required.
 
+## 28. Caller-level side-effect and replay-safety audit
+
+This section reviews selected application callers at the current PR branch revision. The objective is to distinguish database-only transaction callbacks from callbacks that cross a network/provider boundary, and to avoid treating every retryable exception as permission to replay arbitrary work.
+
+### 28.1 Tenant authorization wrapper and current route callers
+
+`runAuthorizedTenantOperation` accepts an arbitrary asynchronous `execute(transaction)` callback. The inspected callers in `src/api/tenant-router.ts` use it for:
+- tenant profile and member-list reads;
+- membership status changes, including audit inserts and a version-fenced update.
+
+These selected callbacks perform SQL through the transaction facade and do not call an external provider or publish an external message. The membership mutation and its audit record are written in the same transaction. This makes the inspected callbacks database-only in source, but does not make them safe for blind replay: correlation IDs, generated audit IDs, and response semantics may differ on a second application-level request. No generic replay is approved.
+
+The wrapper's membership-denial callback writes a global audit event after the tenant transaction has rolled back and released its connection. That is intentionally outside the tenant transaction to avoid pool starvation. It is a second database operation, not an external side effect; its own global audit transaction still has the COMMIT ambiguity already documented in section 18.
+
+### 28.2 Subscription lifecycle callers
+
+`subscription-service.ts` coordinates pure lifecycle transitions, reads, compare-and-swap updates, and audit inserts through a repository port. The service explicitly performs no provider, HTTP, database, or financial I/O itself. The PostgreSQL unit-of-work adapter delegates to `withTenantTransaction` and accepts an arbitrary callback, but its repository operations are SQL-only and append audit in the same transaction.
+
+Important limitations:
+- The inspected PostgreSQL subscription adapter is explicitly dormant and requires proposed tables; it is not wired to an API route.
+- `createPending` inserts a caller-supplied subscription ID and audit event but the reviewed contract does not define a separate stable request idempotency key. Repeating a create with a new subscription ID after an ambiguous outcome could create a second logical subscription if the eventual schema/cardinality constraints permit it.
+- CAS versioning prevents stale updates but is not a durable record of the caller's original command result. After unknown COMMIT, a retry may see version conflict without proving whether that exact command committed.
+- No caller-side provider handoff was found in the reviewed lifecycle service.
+
+### 28.3 Subscription payment processing
+
+`processSubscriptionPayment` performs event claiming, invoice reconciliation, invoice-paid transition, payment-event state change, subscription CAS, and audit append inside one tenant transaction. The reviewed PostgreSQL payment adapter performs SQL only; it does not contact a payment provider.
+
+Positive source evidence:
+- provider event identity is scoped by provider namespace, provider account, and provider event ID;
+- a canonical payload fingerprint detects reuse of the same provider event identity with different payload;
+- duplicate event claims return the existing persisted state rather than repeating invoice/subscription mutation;
+- invoice state, payment-event state, subscription state, and audit append share one database transaction.
+
+Limits:
+- the event must already have been authenticated by a trusted billing boundary; this module does not authenticate provider signatures;
+- the PostgreSQL payment adapter is explicitly dormant and depends on proposed schema, including the payload fingerprint column;
+- retryable version conflicts are thrown from inside the callback, but no generic retry loop is implemented here;
+- after ambiguous COMMIT, the same provider event identity is a potential reconciliation key, but a real PostgreSQL lost-ack integration test is still required to prove the claim and all associated writes are atomic under the actual RLS-enabled database role.
+
+### 28.4 Subscription refund workflow
+
+The refund request application service explicitly records intent and reserves amounts only. It does not contact a provider, mutate an invoice/subscription, or write the commission ledger. The refund command service also does not contact providers or move funds. The workflow is a pure state machine; provider result is accepted only as a value marked as coming from a trusted provider boundary.
+
+Positive source evidence:
+- request creation requires a tenant-scoped idempotency key and compares a canonical payload fingerprint;
+- it checks for an existing key before and after locking the original payment;
+- cumulative partial-refund reservations are serialized by locking the original payment row;
+- request, idempotency identity, and initial audit are required to be inserted atomically by the repository contract;
+- state updates use expected-version CAS and append audit in the same transaction.
+
+Limits:
+- the reviewed tree contains the repository port and application services, but no production PostgreSQL refund adapter was identified in this bounded scan;
+- no real provider handoff implementation was identified; states such as handoff_started and unknown_outcome are workflow contracts, not proof of an implemented provider boundary;
+- because the persistence port accepts an arbitrary callback, its eventual adapter must retain the no-external-I/O-inside-transaction rule;
+- request idempotency does not by itself reconcile an ambiguous COMMIT until a concrete adapter implements the unique constraint and same-key read-back behavior.
+
+### 28.5 Web session refresh — confirmed external side-effect boundary
+
+`PostgresWebSessionStore.getUsableAccessToken` is materially different from the subscription database-only callbacks:
+1. It reserves a refresh attempt in PostgreSQL and commits that reservation before making the network call.
+2. It invokes the supplied `refresh(refreshToken)` callback after the database operation, with no checked-out PostgreSQL client or open transaction.
+3. On provider failure or invalid response, it attempts to revoke the session and clear the reservation.
+4. On successful refresh, it persists the new encrypted token bundle only if the same reservation ID and prior encrypted bundle still match.
+5. If persistence is uncertain, it deliberately keeps the reservation because the provider may have rotated a single-use refresh token; it does not blindly call the provider again with the old token.
+
+This is a sound separation of database transaction and external provider I/O, and it avoids unsafe automatic replay. However, a persistence failure after provider token rotation can leave a durable refresh reservation and an outcome requiring explicit recovery. The reviewed code does not establish an automated provider-side reconciliation protocol for that state. A recovery design must use provider-specific token-rotation semantics and must never assume the old refresh token remains reusable.
+
+### 28.6 Tenant onboarding and invitation boundary
+
+The tenant onboarding route performs tenant, owner-membership, and audit inserts in one manually managed PostgreSQL transaction; no external provider call is present. However, tenant and correlation UUIDs are generated per HTTP request, and no caller idempotency key is accepted. If COMMIT applies but its acknowledgement is lost, the response is 503 and a repeated request can create a second tenant with a new ID. This is a confirmed request-level duplicate risk, separate from the uncertain-client release defect.
+
+The invitation transaction helper accepts an arbitrary callback and resolves tenant identity from the invitation token hash inside the transaction. The bounded source scan did not close the invitation consumer's token-consumption semantics or prove that every invitation callback is SQL-only. Do not retry invitation acceptance automatically until the token's one-time consume/update semantics, membership insert, audit write, and lost-ack behavior are reviewed together.
+
+### 28.7 Replay-safety classification
+
+| Caller / operation | External I/O inside DB transaction? | Stable identity / deduplication | Current replay classification |
+|---|---|---|---|
+| Tenant profile/member reads | No, SQL only | Read identity only | No need for automatic replay; reconnect and reauthorize if caller retries. |
+| Membership status update | No, SQL + audit | Membership ID and version fence; request-level idempotency not defined | Do not replay generic callback; reconcile membership state and audit. |
+| Subscription lifecycle CAS | No, SQL + audit | Aggregate ID + version; no durable command-result record | Not safe to claim exactly-once command result. |
+| Subscription payment event | No provider I/O in transaction | Provider/account/event identity + payload fingerprint | Candidate for same-event reconciliation after DB integration proof; no generic callback retry. |
+| Refund request | No provider I/O in transaction | Tenant idempotency key + payload fingerprint in port contract | Candidate for same-key replay only after a production adapter and uniqueness/reconciliation tests exist. |
+| Refund provider handoff | No implementation found | Workflow has unknown_outcome state, but no concrete provider idempotency contract found | Not authorized / not proven safe to retry. |
+| Web session refresh | Provider refresh occurs after durable DB reservation | Per-attempt reservation ID and encrypted-bundle CAS | Never retry old refresh token blindly; preserve reservation on uncertain persistence and require provider-specific recovery. |
+| Tenant onboarding | No external I/O | New random tenant ID per request; no request idempotency | Duplicate risk after ambiguous COMMIT; same caller key and request fingerprint required. |
+| Invitation acceptance | Consumer semantics not closed | Token hash is stable input; one-time consume behavior not yet evidenced end-to-end | Hold automatic retry pending consumer and SQL-function review. |
+
+### 28.8 Required next evidence
+
+Before implementation authorization:
+- inspect every invitation accept route/service and the SQL function or conditional update that consumes the invitation;
+- identify all production wiring for subscription and refund adapters and confirm whether proposed schema is still dormant;
+- define stable command/request identities for subscription create and lifecycle commands where exactly-once response semantics are required;
+- define provider-specific recovery for session refresh after a rotated token and uncertain persistence;
+- implement PostgreSQL lost-ack tests for tenant onboarding, subscription payment event claim, refund request, and tenant transaction connection disposal;
+- ensure all external provider calls remain outside database transactions and are driven by durable outbox/handoff state with provider idempotency where supported.
+
+This review is static source inspection only. No tests were executed, no provider was called, and no runtime behavior was changed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
