@@ -95,6 +95,8 @@ describe("RINOVYX analytics agent API boundary", () => {
     expect(response.body.limitations.join(" ")).toContain("اثبات پرداخت");
     expect(statements.some(sql => sql.includes("FROM customers") && sql.includes("converted_at"))).toBe(true);
     expect(statements.some(sql => sql.includes("FROM orders") && sql.includes("total_minor_units"))).toBe(true);
+    const cohortOrdersQuery = statements.find(sql => sql.includes("FROM orders") && sql.includes("total_minor_units"));
+    expect(cohortOrdersQuery).toContain("o.created_at >= c.converted_at");
     expect(statements.filter(sql => /^INSERT/i.test(sql.trim())).every(sql =>
       sql.includes("INSERT INTO security_audit_events")
     )).toBe(true);
