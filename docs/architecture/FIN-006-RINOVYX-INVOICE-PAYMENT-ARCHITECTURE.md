@@ -46,3 +46,8 @@ The existing money utility accepts ISO 4217 currency codes and derives minor-uni
 ## Legal/tax readiness gate — DEC-FIN-10 proposal (R0.1.3)
 
 The dedicated proposal is `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`. Invoice design must distinguish (a) RINOVYX subscription/service supplier invoices, (b) RINOVYX commission invoices to stores and (c) each store's invoices to end customers. Each invoice must identify the legally responsible supplier and retain immutable tax/price/contract snapshots and linked corrections. Payment evidence and tax-system invoice acknowledgement are separate records. The applicability of Iran's Taxpayer System, VAT and electronic-invoice rules must be confirmed for the actual legal entity, taxpayer status and transaction types by a qualified Iranian tax adviser. No delegated invoicing for stores, tax integration, invoice issuance or payment operation is authorized by this design note.
+
+
+## DEC-FIN-10 Founder approval record (2026-12-10) — POLICY ONLY
+
+Founder approved the separation of subscription, commission and store-to-customer invoices; the rule that the legally responsible supplier issues each invoice; no delegated statutory invoicing for stores without legal review and separate authorization; no custody/escrow/split settlement/payout of store proceeds in V0.1; and mandatory written legal/accounting sign-off before commercial publication or financial activation. Iran-specific applicability remains unverified pending adviser review. No invoice issuance, tax-system integration, payment collection or money movement is authorized.
