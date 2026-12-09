@@ -80,7 +80,7 @@ describe("RINOVYX buyer capability boundary", () => {
   it("fails closed while private receipt storage and scanning are not configured", async () => {
     const app = express();
     app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
-      connect: vi.fn()
+      connect: vi.fn(), query: vi.fn()
     } as unknown as Pool));
 
     const response = await request(app).post("/api/rinovyx/buyer/checkouts/receipt");
