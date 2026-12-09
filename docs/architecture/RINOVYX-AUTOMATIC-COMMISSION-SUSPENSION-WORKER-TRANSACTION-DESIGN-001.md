@@ -816,3 +816,42 @@ Therefore, repeatedly claiming and evaluating a time-not-yet-eligible job can ex
 Required tests: a job must survive more than 12 time-based policy deferrals without premature dead-letter; a genuine repeated worker failure must still reach the configured failure ceiling; no retry may occur before the persisted next evaluation time; and a newly eligible statement must be evaluated at the next scheduled eligibility point.
 
 **Disposition:** F-07 product policy remains approved. Its retry-budget implementation contract is incomplete. No migration, schema, code, role, grant, worker, scheduler, or runtime change is made by this finding. This remains part of the F-05/F-06/F-07 worker-approval blocker set.
+
+
+## 20. Outbox state-machine redesign contract — design only (2026-12-09)
+
+The current migrations conflate successful claims with failed execution attempts: Migration 046 increments `attempt_count` on each pending-to-processing claim, while the Founder-approved F-07 policy requires a job to survive normal time-based eligibility deferrals until the authoritative settlement cutoff. A finite claim counter can therefore dead-letter a correctly functioning job before it becomes eligible.
+
+### Required semantic separation
+
+| Event | Required effect | Consumes execution-failure budget? |
+|---|---|---|
+| Claim pending job | Acquire fenced lease; record claim metadata | No |
+| Successful policy deferral (no eligible overdue statement yet) | Release lease; persist DB-derived `next_attempt_at`; remain pending | No |
+| Transient processing failure | Release/recover lease; schedule bounded retry with sanitized error code | Yes |
+| Expired worker lease | Recover lease; classify as worker execution failure unless the worker had already committed a policy deferral | Yes |
+| Eligible atomic processing | Commit suspension + system audit + outbox completion together | No |
+| Permanent policy/manual-review outcome | Move to an explicitly approved review state; never silently discard | No |
+
+### Proposed persisted model
+
+Do not overload the existing `attempt_count` to represent both claims and failures. Introduce distinct, explicitly named counters/metadata in a future corrective schema: a bounded execution-failure counter and a policy-deferral/recheck counter (the latter may be observational/unbounded only if retention and abuse controls are specified). Claims and lease renewals must not consume the execution-failure budget. Keep immutable receipt identity and original `due_at`; store a database-derived `next_attempt_at` for each deferral. Add a documented maximum scheduling horizon and an operator-visible review/escalation path if the authoritative eligibility point cannot be determined safely.
+
+### State and transition invariants
+
+- `pending -> processing`: only a due job with `next_attempt_at <= clock_timestamp()`; claim atomically acquires a fresh token and lease. It does not count as a failure.
+- `processing -> pending` policy deferral: requires the current worker ID/token and unexpired lease; records a fixed reason such as `eligibility_not_reached`, sets next evaluation from authoritative settlement cutoff, clears lease, and does not increment execution failures.
+- `processing -> pending` transient failure: same lease fencing; increments execution-failure counter exactly once and applies bounded DB-derived backoff.
+- `processing -> dead_letter`: only after the execution-failure budget is exhausted or an explicitly approved terminal failure; policy deferral alone can never cause this transition.
+- `processing -> completed`: forbidden through the generic lease transition helper; permitted only in the atomic process-one-job transaction with authoritative decision and required audit semantics.
+- Expired lease recovery must not infer that a policy deferral occurred unless that deferral was durably committed before lease release. A crash before commit is an execution failure; a committed pending deferral is not a processing lease and cannot be recovered as an expired lease.
+
+### Verification contract
+
+Real PostgreSQL tests must prove: more than 12 normal policy deferrals do not dead-letter the job; genuine repeated worker failures do exhaust the bounded failure budget; claim and renewal do not consume failure count; no job is claimed before persisted next_attempt_at; deferral cannot be forged without a valid current lease; stale token/worker/tenant cannot reschedule; original receipt/due_at remain immutable; lease recovery is idempotent; a due eligible statement is evaluated at the next scheduled time; and standalone completion remains rejected. Migration design must preserve FORCE RLS, tenant fencing, fixed search_path, and least-privilege worker access.
+
+### Open product-policy boundary
+
+The existing manual route rejects suspension when relevant statements are disputed or still open. This document preserves that rule. Whether disputed/open cases should be rechecked automatically, held for manual review, or cancelled as a terminal no-op remains an explicit product-policy decision; no automatic suspension may occur while the manual-route blockers apply.
+
+Status: PROPOSED DESIGN ONLY. No schema, migration, code, role, grant, credential, worker, scheduler, or runtime change is authorized or performed by this section.
