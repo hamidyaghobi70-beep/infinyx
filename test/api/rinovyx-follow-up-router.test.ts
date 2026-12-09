@@ -38,6 +38,28 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(created.status).toBe(401);
   });
 
+  it("rejects unauthenticated acquisition-agent suggestions", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(unusedPool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002" });
+    expect(response.status).toBe(401);
+  });
+
+  it("validates acquisition-agent input before database access", async () => {
+    const app = await authenticatedApp();
+    const invalidId = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" }).send({ customerId: "bad-id" });
+    const unexpected = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" })
+      .send({ customerId: "00000000-0000-4000-8000-000000000002", sendMessage: true });
+    expect(invalidId.status).toBe(400);
+    expect(invalidId.body).toEqual({ error: "invalid_acquisition_agent_request" });
+    expect(unexpected.status).toBe(400);
+  });
+
   it("validates tenant, filters, identifiers, dates, status and unexpected fields before DB access", async () => {
     const app = await authenticatedApp();
     const tenant = await request(app).get("/store/follow-ups").query({ tenantId: " " });
