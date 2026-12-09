@@ -154,7 +154,7 @@ describe("PostgreSQL subscription payment unit of work", () => {
     expect(db.released).toBe(1);
   });
 
-  it("does not repeat side effects for an identical provider event", async () => {
+  it("fails closed when a provider identity is reused with a different payload", async () => {
     const db = fakePool({ duplicate: true });
     const unit = createPostgresSubscriptionPaymentUnitOfWork({
       pool: db.pool, principal, tenantId: "tenant-a"
