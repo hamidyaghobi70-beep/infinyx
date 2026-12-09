@@ -241,3 +241,32 @@ The schema must not be implemented until the following are decided:
 - Release: HOLD.
 
 **Decision state:** DRAFT — NOT APPROVED.
+
+
+## 13. Application persistence port implementation (R0.1.1)
+
+The following application-boundary files are now present:
+
+- `src/subscriptions/subscription-repository.ts`: tenant-scoped unit-of-work
+  and transaction port, aggregate read, pending creation contract, atomic
+  compare-and-swap plus audit contract, and explicit tenant-scope assertion.
+- `src/subscriptions/subscription-service.ts`: orchestrates the pure lifecycle
+  transition inside the tenant-scoped unit of work and requests the aggregate
+  update plus audit append as one atomic repository operation.
+- `test/subscriptions/subscription-service.test.ts`: covers successful
+  orchestration, missing aggregate, stale version, tenant mismatch, and
+  lifecycle rejection without persistence.
+
+This is deliberately a port, not a PostgreSQL adapter. It cannot guarantee
+atomicity until a database adapter implements the transaction contract and
+passes integration tests against the actual RLS-enabled database role.
+The adapter must derive tenant context from the authenticated server
+principal, install it transaction-locally, and enforce tenant predicates and
+RLS together.
+
+No migration, database role, grant, RLS policy, API route, scheduler, provider,
+or production billing operation was changed or enabled.
+
+**Implementation state:** application orchestration and repository contract
+implemented; database adapter and PostgreSQL integration tests remain
+unimplemented. Release remains HOLD.
