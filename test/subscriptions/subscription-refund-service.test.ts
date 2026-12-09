@@ -349,8 +349,12 @@ describe("subscription refund request application service", () => {
     expect(created.status).toBe("created");
     if (created.status !== "created") return;
 
+    let authorizationReceivedTransaction = false;
     await expect(applySubscriptionRefundCommand(db.unit, {
-      authorize: async () => false
+      authorize: async ({ tenantId, transaction }) => {
+        authorizationReceivedTransaction = tenantId === "tenant-a" && transaction !== undefined;
+        return false;
+      }
     }, {
       authenticatedTenantId: "tenant-a",
       refundRequestId: created.request.refundRequestId,
@@ -359,6 +363,7 @@ describe("subscription refund request application service", () => {
       correlationId: "corr-denied",
       command: { type: "approve", expectedVersion: 0, occurredAt: "2026-12-10T11:06:00.000Z" }
     })).rejects.toBeInstanceOf(SubscriptionRefundRepositoryBoundaryError);
+    expect(authorizationReceivedTransaction).toBe(true);
     expect(db.audit).toHaveLength(1);
   });
 
