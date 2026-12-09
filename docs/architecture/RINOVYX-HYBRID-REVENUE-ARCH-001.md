@@ -428,11 +428,13 @@ remain explicit product/legal decisions.
 
 ## 17. Refund, reversal, and chargeback boundary (R0.1.4)
 
-The current subscription payment processor accepts only
-`payment_succeeded` as positive invoice-payment evidence. Failed, reversed,
-and refunded event types are rejected by the activation reconciliation path;
-they do not reverse an invoice, alter a subscription period, create a
-commission adjustment, or post a financial correction.
+The subscription payment processor accepts only `payment_succeeded` as
+positive invoice-payment evidence. Authenticated `payment_reversed` and
+`payment_refunded` events are now persisted as `review_required` and returned
+for manual financial review before invoice or subscription reads/writes.
+Unauthenticated reversal/refund events are rejected. Neither path reverses an
+invoice, alters a subscription period, creates a commission adjustment, or
+posts a financial correction.
 
 The payment-event schema reserves event types and states for reversal/refund
 observations, but a complete lifecycle is not implemented. Before production
@@ -447,8 +449,8 @@ billing, a separately reviewed workflow must define:
 - separation from commission ledger adjustments and settlement obligations.
 
 Until those rules and a dedicated application/persistence workflow are
-approved and tested, reversal/refund events must be quarantined for review by
-the trusted provider boundary. They must never be routed through the
+approved and tested, authenticated reversal/refund events remain quarantined
+in `review_required` for review by the trusted provider boundary. They must never be routed through the
 successful-payment activation path or silently treated as completed refunds.
 
 **Implementation state:** refund/reversal/chargeback processing is NOT
