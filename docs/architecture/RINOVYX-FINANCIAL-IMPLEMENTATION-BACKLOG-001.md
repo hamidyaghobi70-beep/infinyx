@@ -365,3 +365,16 @@ The proposal introduces an immutable financial snapshot for each confirmed order
 Historical orders without sufficient source evidence are classified as LEGACY_UNRECONSTRUCTABLE, not assigned invented zero components. Backfill, shadow calculation, receipt cutover and commission cutover each have independent acceptance gates.
 
 **Disposition:** DRAFT — SCHEMA DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No SQL migration, code, backfill, RLS/grant change, provider, worker or financial activation is authorized.
+
+
+## 23. Order financial schema migration plan — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-ORDER-FINANCIAL-MIGRATION-PLAN-001.md` (ID: `RINOVYX-ORDER-FIN-MIGRATION-PLAN-001`).
+
+The plan defines logical migration units for immutable order financial snapshots, merchandise-line evidence, deterministic discount allocations, typed charge components, integrity/immutability controls and tenant security. It sequences the work through exact-HEAD inventory, additive expand, security/integrity controls, evidence-based backfill dry run, side-effect-free shadow calculation, separately authorized receipt cutover, separately authorized commission cutover and eventual legacy contract retirement.
+
+It explicitly preserves legacy order/receipt/assessment/ledger history; classifies unsupported historical rows as LEGACY_UNRECONSTRUCTABLE rather than inventing zero-valued tax/shipping/discount components; requires full migration syntax-check coverage (including both prefix-030 files), exact runner and applied-history evidence, PostgreSQL/RLS/grant/concurrency/restore tests, and exact-HEAD acceptance. Feature controls start disabled; receipt and commission cutovers have independent gates.
+
+**Baseline reviewed:** PR #177 head `0e9d363239c9015041f3314069f66ca4e6e0fa79`. Refresh and reconcile exact HEAD before any implementation use.
+
+**Disposition:** DRAFT — MIGRATION DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No SQL migration, code, backfill, database operation, role/grant/RLS change, receipt/commission runtime change, provider, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Draft/Open/Not Merged.
