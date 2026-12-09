@@ -147,7 +147,8 @@ export async function processSubscriptionPayment(
     });
 
     if (!claim.claimed) {
-      if (claim.existing.tenantId !== input.authenticatedTenantId ||\n          !claim.existing.payloadMatches) {
+      if (claim.existing.tenantId !== input.authenticatedTenantId ||
+          !claim.existing.payloadMatches) {
         return { status: "provider_event_identity_conflict" } as const;
       }
       return {
