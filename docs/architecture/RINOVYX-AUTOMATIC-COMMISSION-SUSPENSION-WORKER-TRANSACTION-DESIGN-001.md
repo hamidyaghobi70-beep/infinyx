@@ -418,3 +418,106 @@ Still OPEN and blocking implementation:
 No role, function, grant, migration, credential, scheduler, processor, worker code, runtime connection, deployment or activation is authorized by this contract. Founder approval remains PENDING; PR #163 remains Draft and unmerged; release remains HOLD.
 
 Status: PROPOSED FUNCTION CONTRACT / DRAFT — NOT APPROVED.
+
+## 14. Manual-route source alignment — revision 0.1.7
+
+This section corrects the proposed processing contract against direct inspection of:
+- src/api/rinovyx-suspension-router.ts;
+- src/core/rinovyx-daily-settlement-policy.ts;
+- src/security/authorized-tenant-operation.ts;
+- migrations 030–036 and 039–040;
+- the platform payment-verification function and adjustment lifecycle.
+
+Where Section 13 or earlier wording differs from this section, this source-alignment section takes precedence. It does not change product policy or authorize implementation.
+
+### 14.1 Exact lock order
+
+The manual suspension route and central commercial-operation guard acquire the tenant service advisory transaction lock using the key "rinovyx-service:" + tenant_id. The manual route then locks the active suspension row, followed by relevant settlement statement rows.
+
+Required worker order:
+1. Validate identifier syntax and establish transaction-local tenant RLS context inside the restricted database entry point.
+2. Lock the outbox row by (tenant_id, job_id) and verify the exact processing lease tuple: worker ID, lease token and unexpired locked_until.
+3. Acquire the same tenant service advisory transaction lock used by manual suspension and commercial writes.
+4. Lock/re-read the active suspension row (FOR UPDATE).
+5. Lock/re-read relevant settlement statements (FOR UPDATE) in the manual route's deterministic order: settlement_date ASC, currency_code ASC.
+6. Re-read receipt/deadline and any necessary dispute/adjustment/payment facts under the same tenant scope.
+7. Apply eligible suspension, append the audit event and complete the outbox row in the same transaction.
+
+The outbox row lock may precede the service lock because the inspected manual and commercial paths do not acquire or wait on an outbox row. No path may acquire a financial statement lock and then attempt to acquire the tenant service advisory lock. Any future path that does so must be reviewed for a lock-order cycle before merge.
+
+The manual route's authorization wrapper evaluates permission before taking the service lock. A worker is not a human tenant principal and must not impersonate or invoke that human wrapper; its restricted database entry point must independently enforce tenant binding and acquire the same service lock before touching shared suspension/statement state.
+
+### 14.2 Exact manual suspension eligibility predicate
+
+The manual route is authoritative for existing V0.1 suspension behavior. It selects tenant statements using the equivalent of:
+
+    state IN ('open', 'closed', 'overdue', 'disputed')
+    AND (state = 'disputed' OR amount_due_minor_units > disputed_amount_minor_units)
+
+It then applies these exact outcomes:
+- If any selected statement has state disputed, stop with dispute review required. This includes legacy whole-statement disputes.
+- If any selected statement has state open, stop because the statement is not closed.
+- From remaining selected rows, consider only closed or overdue.
+- If no such rows remain, do not suspend.
+- Select the newest unpaid statement by settlement_date ASC, currency_code ASC ordering and use the last row as the cutoff anchor.
+- Derive cutoff from that statement's Tehran settlement date with getRinovyxSettlementCutoff.
+- Do not suspend before that cutoff.
+- Set minimum_until = cutoff + 24 elapsed hours. This minimum duration is not the same as the receipt's 24-hour evaluation deadline.
+
+The worker must use this exact predicate and decision order. It must not replace it with a new balance formula or independently infer from client data whether a closed statement is paid or unpaid.
+
+### 14.3 Payment and adjustment semantics used by the predicate
+
+Statement state is material to the manual predicate:
+- Platform verification accepts only the full remaining undisputed amount and changes the statement to settled when verified payments cover amount_due_minor_units - disputed_amount_minor_units. Settled statements are excluded from the manual suspension query.
+- A submitted payment is not verified payment and does not change the payable state.
+- Partial payment submission is not supported by the current tenant API.
+- A submitted/approved dispute is a blocking hold under the existing dispute model; the legacy state=disputed case also blocks suspension.
+- Approval of a financial adjustment does not change the ledger. Only a posted adjustment appends the adjustment ledger entry.
+- A posted adjustment is a future-statement credit under the current implementation; it must not be subtracted from an already closed statement unless the existing adjustment-posting path has explicitly changed that statement's disputed amount/state.
+
+The worker must not calculate a second, divergent definition of payable balance. Its authoritative source is the current persisted statement state and exact manual predicate, with existing dispute/adjustment transitions already reflected by current database paths.
+
+### 14.4 Receipt deadline versus suspension cutoff
+
+The outbox due_at = received_at + 24 hours is the earliest time at which the worker may evaluate the job. It is not a replacement for the daily settlement policy.
+
+A suspension may occur only when BOTH are true:
+1. The receipt outbox deadline has elapsed; and
+2. Exact manual-route eligibility checks pass, including a closed/overdue statement and its Tehran cutoff having elapsed.
+
+If the receipt deadline has elapsed but the statement is still open, absent, disputed, or its cutoff has not arrived, the worker must not suspend. It must preserve the job for bounded re-evaluation or route it to manual review according to the existing attempt ceiling. The suspension cutoff_at and minimum_until remain anchored to the latest unpaid statement, not to receipt due_at.
+
+### 14.5 Existing audit contract — no invented event type
+
+The inspected manual route records suspension through the existing security-audit contract:
+- event type: privileged.action;
+- outcome: succeeded;
+- resource type: rinovyx.merchant_suspension;
+- resource ID: inserted suspension ID;
+- tenant ID: affected tenant;
+- correlation ID: UUID;
+- actor user ID: authenticated human operator.
+
+The current audit event model permits a null actor user ID, and the PostgreSQL audit sink accepts a tenant-scoped event with a null actor when passed the same transaction. A worker MUST NOT impersonate a human operator. Until a separately reviewed audit-schema change introduces an explicit system-origin field or event type, the proposed worker event must use the existing privileged.action type, succeeded outcome, same resource type, inserted suspension ID, actor_user_id = NULL, and correlation_id = job_id for durable job traceability. Do not invent a new event type or pass a fabricated service-user UUID.
+
+The audit append must use the same database transaction as the suspension insert and outbox completion. The existing application sink's transaction-context wrapper is not itself the database function API; the future restricted SQL entry point must prove its direct audit insert obeys the same schema constraints and tenant RLS. A new unique audit index is not assumed. Idempotency is enforced by outbox row locking/fencing, the one-active-suspension partial unique index, and the atomic transaction. A separate audit uniqueness migration requires its own evidence and review.
+
+### 14.6 Database clock and Tehran cutoff parity
+
+The manual helper computes the Tehran end-of-day cutoff in application code. A database-resident worker function must not accept a caller-supplied cutoff. If cutoff is calculated in PostgreSQL, it must resolve the next local midnight in Asia/Tehran using timezone-aware conversion and add 24 elapsed hours to that instant for minimum_until.
+
+Before migration approval, real-PostgreSQL tests must compare the database-derived cutoff against getRinovyxSettlementCutoff for representative dates, including timezone transitions and leap/calendar boundaries. Any mismatch blocks implementation until one authoritative timezone calculation is selected and the manual route is aligned. Receipt deadline, lease timestamps, suspension timestamp and minimum elapsed duration use the database clock in the worker path.
+
+### 14.7 Corrected implementation gate
+
+The following items remain blocking:
+1. Prove exact SQL statement-state transitions after payment verification, dispute approval/rejection and adjustment posting against the manual predicate.
+2. Prove lock order under concurrent manual start, reactivation, commercial write, payment verification, dispute review and adjustment posting.
+3. Confirm the worker's database-only audit insert with null actor and job-ID correlation under the actual proposed function-owner role and forced RLS.
+4. Prove PostgreSQL Tehran cutoff parity with the current application helper.
+5. Add failure-injection and concurrency tests against the exact manual-route predicate, not a parallel worker-only interpretation.
+
+No code, function, migration, role, grant, credential, scheduler, processor or activation is authorized by this source-alignment section. Founder approval remains PENDING, PR #163 remains Draft and unmerged, and release remains HOLD.
+
+Status: SOURCE-ALIGNED DESIGN CORRECTION / DRAFT — NOT APPROVED.
