@@ -93,4 +93,41 @@ describe("ClamAvInstreamScanner", () => {
     const result = await scanner.scan(bytes("receipt"));
     expect(result.status).toBe("unavailable");
   });
+
+  it("cancels a stalled source iterator when the scanner deadline expires", async () => {
+    const server = net.createServer(socket => { socket.on("data", () => undefined); });
+    servers.push(server);
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Test server did not bind.");
+
+    let returned = false;
+    const source: AsyncIterable<Uint8Array> = {
+      [Symbol.asyncIterator]() {
+        return {
+          next: () => new Promise<IteratorResult<Uint8Array>>(() => undefined),
+          return: async () => {
+            returned = true;
+            return { done: true, value: undefined };
+          }
+        };
+      }
+    };
+    const scanner = new ClamAvInstreamScanner({
+      host: "127.0.0.1",
+      port: address.port,
+      scanTimeoutMs: 150
+    });
+
+    await expect(scanner.scan(source)).resolves.toEqual({
+      status: "unavailable",
+      engine: "clamav",
+      reason: "timeout"
+    });
+    expect(returned).toBe(true);
+  });
+
 });
