@@ -138,7 +138,7 @@ exports.up = pgm => {
            SET state = 'processing',
                attempt_count = o.attempt_count + 1,
                locked_by = p_worker_id,
-               locked_until = clock_timestamp() + make_interval(secs => p_lease_seconds),
+               locked_until = clock_timestamp() + make_interval(secs => p_lease_seconds::double precision),
                lease_token = pg_catalog.gen_random_uuid()
           FROM candidates AS c
          WHERE o.job_id = c.job_id
@@ -196,8 +196,11 @@ exports.up = pgm => {
                      o.due_at,
                      clock_timestamp() + make_interval(
                        secs => LEAST(
-                         3600.0,
-                         15.0 * power(2.0, LEAST(GREATEST(e.attempt_count - 1, 0), 8))
+                         3600.0::double precision,
+                         15.0::double precision * power(
+                           2.0::double precision,
+                           LEAST(GREATEST(e.attempt_count - 1, 0), 8)::double precision
+                         )
                        )
                      )
                    )
