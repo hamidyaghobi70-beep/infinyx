@@ -1150,3 +1150,137 @@ Before schema/migration work or provider activation:
 
 No schema or migration was created or executed. No provider, worker, scheduler, journal posting, financial operation, or test was activated or run. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
+## 33. Subscription lifecycle and entitlement orchestration
+
+### 33.1 Independent state domains
+
+The subscription lifecycle must not collapse distinct business facts into one status field. Model and transition these state domains independently:
+1. Subscription contract state: whether a subscription agreement is pending, active, scheduled to cancel, cancelled, expired, or administratively suspended.
+2. Invoice state: whether a billing document is draft, issued, partially paid, paid, void, or uncollectible under the approved policy.
+3. Payment state: whether an attempt/event is pending, authenticated, matched, applied, rejected, disputed, reversed, or unresolved.
+4. Entitlement state: which product capabilities are currently granted, limited, scheduled, or denied for the tenant.
+5. Access restriction state: which independent enforcement holds currently prevent some or all operations (subscription non-payment, commission non-settlement, security, legal/platform action, or manual review).
+
+A payment event does not directly mutate entitlements. It is reconciled to an invoice and financial posting first; a separately validated subscription transition then causes a versioned entitlement decision. Likewise, a subscription status label alone is not proof that the required invoice/payment evidence exists.
+
+### 33.2 Proposed subscription state machine
+
+Candidate states:
+- `pending_payment`: contract/plan selection is recorded, but required initial payment has not been verified and applied. Workspace registration may exist, while paid operational capabilities remain unavailable.
+- `active`: required payment/contract conditions are satisfied and the subscription is within its effective service period.
+- `past_due`: an issued invoice remains unpaid after its due point. Whether this state starts immediately at due time or after a grace interval is an unresolved policy decision.
+- `cancel_scheduled`: cancellation is accepted for a future effective boundary; current service remains governed by the already-paid period and explicit cancellation policy.
+- `cancelled`: cancellation has become effective; historical invoices and journal entries remain unchanged.
+- `expired`: the subscription service period ended without an approved renewal.
+- `suspended`: an authorized subscription-specific enforcement decision restricts service. This state must retain its cause and must not be overloaded to represent commission or security restrictions.
+
+Candidate transitions:
+- plan selected -> `pending_payment`;
+- verified and applied initial payment -> `active`, only if the subscription is eligible and its period/plan snapshot is valid;
+- renewal invoice issued -> current active period remains unchanged; successful renewal payment extends the next period under the approved period policy;
+- invoice becomes overdue -> `past_due` only under the approved due/grace rule;
+- cancellation request -> `cancel_scheduled` or `cancelled`, depending on the approved cancellation timing;
+- service period ends without renewal -> `expired`, unless a separately approved grace/renewal policy applies;
+- subscription-specific enforcement -> `suspended`; lifting that enforcement returns to the state justified by current invoice/period facts, not automatically to `active`.
+
+Every transition must validate the expected prior state and version, record actor/reason/effective time/policy version, append an immutable audit event, and be idempotent under a stable command identity. Invalid or stale transitions return a typed conflict and do not partially change entitlement.
+
+### 33.3 Plan selection and immutable commercial snapshots
+
+The existing schema draft models versioned plan, price and entitlement-set records. Preserve that model:
+- A published plan version and price version are immutable commercial snapshots. A later price or feature change creates a new version.
+- At subscription creation or an approved plan change, persist the exact plan version, price version, entitlement-set version, market, currency, minor-unit exponent, billing interval, and effective period that govern the subscription.
+- Do not resolve historic invoices or periods against the current catalog. An invoice must retain the exact price/tax calculation snapshot used when it was issued.
+- Draft or retired plan versions cannot be newly selected unless an explicit migration/exception policy permits it. Existing subscriptions continue to reference their historical version until an authorized transition.
+- A catalog publication is not a subscription migration. It must not silently change current customers' price, commission rate, entitlements, or billing period.
+- The current Basic/Professional/Pro/Business tier names do not settle prices, quotas, feature matrices, trial terms, or billing intervals. These remain Founder/business decisions.
+
+### 33.4 Entitlement calculation and enforcement
+
+Entitlements should be calculated from a versioned, auditable decision rather than copied ad hoc into API handlers:
+- Inputs: tenant identity, subscription identity and state, effective period, immutable plan/entitlement version, verified payment/invoice facts, approved grace/cancellation policy, and all active access holds.
+- Output: a versioned entitlement snapshot with explicit capability keys, typed values/limits, effective-from/effective-until timestamps, source subscription/version, decision reason, and policy version.
+- Deny by default for unknown capability keys, missing/invalid snapshots, stale version, expired validity, tenant mismatch, or unresolved subscription state.
+- Recompute on a committed lifecycle event or policy-defined boundary; never rely only on a browser-provided plan label or cached client state.
+- Enforcement must occur server-side at each protected operation boundary. UI hiding is not authorization.
+- Define capability semantics explicitly: boolean feature, bounded integer quota, rate/usage limit, or text/config value. Units and counting windows must be part of the entitlement definition.
+- Usage counters and reservations need their own atomic, tenant-scoped idempotent controls. A plan quota check followed by an unreserved operation is vulnerable to concurrent overuse.
+- A downgrade must not retroactively delete data or silently truncate usage. Define over-limit behavior, read/export access, write restrictions, retention and recovery before activating downgrades.
+- Operational entitlement denial must be distinguishable from authentication failure, tenant membership denial, security lock, and commission enforcement.
+
+### 33.5 Upgrade, downgrade, renewal and cancellation
+
+Upgrade and downgrade timing are policy decisions, not implementation defaults. The architecture must support explicit effective boundaries:
+- Immediate upgrade: if approved, create a new plan/price/entitlement snapshot with a precisely defined proration or supplemental invoice. Do not overwrite the prior period or invoice.
+- Period-boundary upgrade: schedule a versioned plan change for the next period; current entitlements remain until that boundary.
+- Downgrade: normally schedule for a future boundary unless an explicit immediate policy exists. Preserve the historical plan snapshot and define how current usage above the new limit is handled.
+- Renewal: create a distinct invoice for a specific service period, using the price version applicable under the approved renewal-price policy. Do not mutate a previously issued invoice.
+- Cancellation: distinguish request time, scheduled effective time, and effective cancellation time. Define treatment of prepaid unused service, refund eligibility, access after cancellation, and whether renewal attempts stop immediately.
+- Failed renewal: preserve the previous paid period and apply only the approved past-due/grace/suspension sequence. A failed or timed-out attempt is not proof that no provider capture occurred.
+- Reactivation: create a new explicit lifecycle command and entitlement decision. Do not erase cancellation, suspension, invoice or journal history.
+
+Proration formula, tax treatment, trial conversion, grace length, renewal retries, cancellation refund, price grandfathering and effective-time conventions remain OPEN and require Founder/business/accounting approval.
+
+### 33.6 Separate enforcement holds and restoration
+
+Do not use one `suspended` boolean for every reason. Maintain independent, auditable restriction records with:
+- hold ID and tenant;
+- domain/reason code (subscription billing, commission settlement, security, legal/platform, manual review);
+- scope (specific capability set, write restriction, or full operational block);
+- source reference and policy version;
+- created/effective time, actor/system identity, expiry/review time if applicable;
+- status and immutable lift/release event.
+
+Effective access is the intersection of currently granted entitlements and all applicable active restrictions. Lifting one hold must not lift another. A subscription payment may resolve a subscription-billing hold only after payment reconciliation and policy evaluation; it must not clear a commission hold. Commission settlement may resolve a commission hold only through the commission domain's verified settlement flow; it must not activate an unpaid subscription.
+
+Restoration must be computed from current authoritative facts under a tenant-scoped lock or equivalent concurrency-safe mechanism. Avoid a stale worker clearing a newer hold or restoring access after a second restriction was added.
+
+### 33.7 Transaction and event choreography
+
+A future lifecycle command should follow this pattern:
+1. Authenticate actor and resolve tenant/principal; validate command scope.
+2. Require a stable command idempotency key and canonical request fingerprint.
+3. Begin a tenant-scoped transaction; lock or version-check the subscription and relevant invoice/payment/allocation records.
+4. Revalidate current state, expected version, effective period and policy version.
+5. Apply the domain transition, append immutable subscription audit, and persist an outbox event in the same transaction.
+6. For a financial event, also require the appropriate balanced subscription journal and allocation in that same atomic boundary.
+7. Commit. On ambiguous COMMIT, destroy the uncertain connection and reconcile using the same command/event identity; never mint a new identity or blindly replay an external side effect.
+8. Process downstream entitlement projection/cache invalidation from the durable outbox with idempotent, version-fenced consumers.
+9. Record consumer outcome and reconcile missed/duplicate/out-of-order events. The authoritative subscription/entitlement decision remains recoverable from durable records.
+
+Provider network calls, email, notifications, analytics and other external effects must not run inside the database transaction. They require durable outbox intent, bounded retry, dead-letter/alert handling and explicit unknown-outcome reconciliation. No worker is implied to exist merely because an outbox contract is documented.
+
+### 33.8 Required scenarios and acceptance criteria
+
+Before implementation, define and later test at least:
+- initial registration without payment: account exists, paid entitlements are not granted;
+- verified initial payment: one invoice allocation, one balanced journal, one subscription transition and one entitlement version;
+- duplicate payment webhook: no duplicate invoice allocation, journal or entitlement transition;
+- same provider event identity with changed payload: conflict and security audit, no financial mutation;
+- payment event for wrong tenant/account/currency/amount/invoice: reject or review without activation;
+- provider timeout after possible capture: unknown outcome, no blind second charge, same identity reconciliation;
+- renewal success, renewal failure, late payment and payment received after expiry;
+- cancellation before and at period boundary, duplicate cancellation command and stale-version command;
+- immediate/scheduled upgrade and downgrade, price version change, and quota already exceeded;
+- subscription restriction plus independent commission/security hold; resolving one must leave the others active;
+- concurrent entitlement recomputation, out-of-order outbox delivery and stale consumer attempting to overwrite a newer version;
+- tenant isolation, missing entitlement snapshot, expired snapshot, and unknown capability key fail closed;
+- database BEGIN/COMMIT/ROLLBACK faults, connection disposal, unknown commit reconciliation and outbox crash/replay.
+
+Acceptance requires a single authoritative transition history, no entitlement granted from untrusted payment evidence, no duplicate financial posting, no cross-domain hold clearing, deterministic same-key replay, version-fenced consumers, and recoverable reconciliation for every ambiguous external/database outcome.
+
+### 33.9 Open decisions and release gates
+
+The following require explicit Founder/business/accounting/legal decisions before implementation:
+- one active subscription per tenant vs multiple concurrent subscriptions; treatment of add-ons and separate stores;
+- whether account creation is allowed before payment and the exact restricted pre-payment capabilities;
+- plan price, market/currency, billing interval, invoice due policy, tax, invoice numbering and legal entity;
+- trial availability/conversion, grace duration, renewal schedule/retry policy, cancellation timing, refund and proration rules;
+- price grandfathering and when a published plan version applies to existing customers;
+- downgrade over-limit behavior, quotas, usage windows and data retention;
+- exact entitlement keys, values, units and API enforcement points;
+- restriction scopes, precedence, notices, manual review and restoration rules across subscription and commission domains;
+- event retention, outbox worker role, operational alerting, reconciliation ownership and support procedures.
+
+This section is architecture-only. No lifecycle implementation, entitlement enforcement, access hold, migration, provider integration, worker, scheduler, financial operation, or test execution is authorized or performed. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
