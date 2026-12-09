@@ -6,7 +6,8 @@
  */
 import {
   transitionSubscriptionRefund,
-  type SubscriptionRefundCommand
+  type SubscriptionRefundCommand,
+  type SubscriptionRefundRequest
 } from "./subscription-refund-workflow.js";
 import {
   SubscriptionRefundRepositoryBoundaryError,
@@ -25,7 +26,7 @@ export interface ApplySubscriptionRefundCommandInput {
 }
 
 export type ApplySubscriptionRefundCommandResult =
-  | { readonly status: "updated"; readonly request: Awaited<ReturnType<NonNullable<never>>> }
+  | { readonly status: "updated"; readonly request: SubscriptionRefundRequest }
   | { readonly status: "not_found" }
   | { readonly status: "version_conflict" };
 
