@@ -445,7 +445,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           amount_minor_units: string; currency_code: string;
           currency_minor_unit_exponent: number; idempotency_key: string;
         }>(
-          SELECT receipt_id::text, order_id::text, received_at,
+          `SELECT receipt_id::text, order_id::text, received_at,
                   received_at + interval '24 hours' AS due_at,
                   amount_minor_units::text, currency_code,
                   currency_minor_unit_exponent, idempotency_key
