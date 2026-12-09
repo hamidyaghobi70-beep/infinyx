@@ -1,11 +1,12 @@
 package ir.infinyx.app
-
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,147 +25,103 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Ink=Color(0xFF080B12)
-private val Panel=Color(0xFF141B29)
-private val Orange=Color(0xFFFF7A1A)
-private val Blue=Color(0xFF35B8FF)
-private val Purple=Color(0xFF9B78FF)
-private val Muted=Color(0xFF9AA8BC)
+private val Ink=Color(0xFF070A11)
+private val Panel=Color(0xFF141D2C)
+private val Orange=Color(0xFFFF781F)
+private val Blue=Color(0xFF36B9FF)
+private val Purple=Color(0xFF9A78FF)
+private val Muted=Color(0xFF9AA9BE)
+private val White=Color(0xFFF5F7FC)
+private val pages=listOf("خانه","محصولات","سفارش‌ها","فرصت‌ها","مشتریان","ویترین","تحلیل فروش","امور مالی","دستیار","استودیوی عکس","پشتیبانی","قوانین","تنظیمات")
+private data class Product(val id:Long,val name:String,val price:Long,val stock:Int,val category:String)
+private data class DemoOrder(val id:String,val item:String,val amount:Long,val status:String)
+class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{RinovyxApp()}}}
 
-data class Product(val id:Long,val name:String,val price:Long,val stock:Int,val category:String)
-data class Order(val id:String,val customer:String,val amount:Long,var status:String)
-
-class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{InfinyxApp()}}
-}
-
-@Composable
-private fun InfinyxApp(){
- val context= LocalContext.current
- val prefs= remember{context.getSharedPreferences("infinyx_local",Context.MODE_PRIVATE)}
+@Composable private fun RinovyxApp(){
+ val ctx=LocalContext.current
+ val prefs= remember{ctx.getSharedPreferences("rinovyx_store",Context.MODE_PRIVATE)}
  var products by remember{mutableStateOf(loadProducts(prefs))}
- var orders by remember{mutableStateOf(listOf(Order("RX-1042","مریم احمدی",1250000,"در انتظار تأیید"),Order("RX-1041","علی رضایی",780000,"در حال آماده‌سازی")))}
- var tab by remember{mutableIntStateOf(0)}
- var question by remember{mutableStateOf("")}
+ var page by remember{mutableStateOf("خانه")}
+ var store by remember{mutableStateOf(prefs.getString("store_name","فروشگاه من")?:"فروشگاه من")}
+ var q by remember{mutableStateOf("")}
  var answer by remember{mutableStateOf("")}
- val store=prefs.getString("store_name","فروشگاه من") ?: "فروشگاه من"
- fun save(list:List<Product>){
-  val a=JSONArray()
-  list.forEach{p->a.put(JSONObject().put("id",p.id).put("name",p.name).put("price",p.price).put("stock",p.stock).put("category",p.category))}
-  prefs.edit().putString("products",a.toString()).apply()
- }
+ var ticket by remember{mutableStateOf("")}
+ var info by remember{mutableStateOf("")}
+ val orders= remember{listOf(DemoOrder("RX-2084","کیف دست‌دوز",1250000,"رسید در انتظار بررسی"),DemoOrder("RX-2083","ست رومیزی",780000,"در حال آماده‌سازی"),DemoOrder("RX-2082","چراغ دکوراتیو",2190000,"تحویل به شرکت ارسال"),DemoOrder("RX-2081","ظرف سفالی",640000,"تحویل‌شده"))}
+ fun persist(list:List<Product>){val a=JSONArray();list.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("price",it.price).put("stock",it.stock).put("category",it.category))};prefs.edit().putString("products",a.toString()).apply()}
  MaterialTheme(colorScheme=darkColorScheme(primary=Orange,background=Ink,surface=Panel)){
-  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
-   Column(Modifier.fillMaxSize().background(Ink).padding(14.dp)){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f)){Text("INFINYX",color=Orange,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall);Text(store,color=Muted)}
-     Text("نسخه اولیه ۰.۱",color=Blue)
-    }
-    Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-     listOf("خانه","محصولات","سفارش‌ها","فرصت‌ها","دستیار").forEachIndexed{i,s->FilterChip(selected=tab==i,onClick={tab=i},label={Text(s)})}
-    }
-    Spacer(Modifier.height(12.dp))
-    when(tab){
-     0->Dashboard(products,orders,store)
-     1->ProductsScreen(products,{n,p,s,c->products=products+Product(System.currentTimeMillis(),n,p,s,c);save(products)},{id->products=products.filterNot{it.id==id};save(products)})
-     2->OrdersScreen(orders){id->orders=orders.map{if(it.id==id)it.copy(status=if(it.status=="در انتظار تأیید")"در حال آماده‌سازی" else "تحویل‌شده") else it}}
-     3->OpportunitiesScreen()
-     else->AssistantScreen(question,{question=it},answer,{answer=LocalAssistant.reply(question,products,orders,store)})
-    }
-    Spacer(Modifier.weight(1f))
-    Text("امور مالی: حالت آزمایشی؛ بدون پرداخت واقعی",color=Muted,style=MaterialTheme.typography.labelSmall)
+ CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
+ Column(Modifier.fillMaxSize().background(Ink).padding(horizontal=13.dp)){
+  Row(Modifier.fillMaxWidth().padding(top=13.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("RINOVYX",color=Orange,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall);Text("آینده همینجاست",color=Muted,style=MaterialTheme.typography.labelSmall)}
+   Surface(color=Panel,shape=RoundedCornerShape(30.dp)){Text("نسخه آزمایشی",color=Blue,modifier=Modifier.padding(10.dp),style=MaterialTheme.typography.labelSmall)}
+  }
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){pages.forEach{FilterChip(selected=page==it,onClick={page=it;info=""},label={Text(it,maxLines=1)})}}
+  if(info.isNotBlank())Text(info,color=Color(0xFF43D6A0),style=MaterialTheme.typography.labelSmall)
+  Spacer(Modifier.height(7.dp))
+  Box(Modifier.weight(1f)){
+   when(page){
+    "خانه"->Dashboard(store,products,orders){page=it}
+    "محصولات"->ProductsPage(products,{n,p,s,c->val next=products+Product(System.currentTimeMillis(),n,p,s,c);products=next;persist(next);info="محصول در حافظه همین دستگاه ذخیره شد."},{id->val next=products.filterNot{it.id==id};products=next;persist(next)})
+    "سفارش‌ها"->OrdersPage(orders)
+    "فرصت‌ها"->OpportunitiesPage()
+    "مشتریان"->CustomersPage()
+    "ویترین"->ShowcasePage(products)
+    "تحلیل فروش"->AnalyticsPage(products,orders)
+    "امور مالی"->FinancePage()
+    "دستیار"->AssistantPage(q,{q=it},answer){answer=answerLocal(q,products,orders)}
+    "استودیوی عکس"->PhotoPage()
+    "پشتیبانی"->SupportPage(ticket,{ticket=it}){info="درخواست آزمایشی ثبت شد؛ اتصال پشتیبانی فعال نیست."}
+    "قوانین"->RulesPage()
+    "تنظیمات"->SettingsPage(store,{store=it;prefs.edit().putString("store_name",it).apply();info="نام فروشگاه ذخیره شد."})
    }
   }
+  NavigationBar(containerColor=Panel){listOf("خانه","سفارش‌ها","دستیار","مشتریان","تنظیمات").forEach{n->NavigationBarItem(selected=page==n,onClick={page=n},icon={Text(when(n){"خانه"->"⌂";"سفارش‌ها"->"▤";"دستیار"->"✦";"مشتریان"->"◎";else->"⚙"},color=if(page==n)Orange else Muted)},label={Text(n,style=MaterialTheme.typography.labelSmall)})}}
+  Text("محیط محلی آزمایشی • بدون اتصال سرور یا پرداخت واقعی",color=Muted,style=MaterialTheme.typography.labelSmall,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp))
+ }
+ }}}
+}
+@Composable private fun PanelBox(mod:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){Surface(color=Panel,shape=RoundedCornerShape(15.dp),modifier=mod.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)}}
+@Composable private fun Metric(label:String,value:String,color:Color,mod:Modifier=Modifier){PanelBox(mod){Text(label,color=Muted,style=MaterialTheme.typography.labelSmall);Text(value,color=color,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
+@Composable private fun Dashboard(store:String,products:List<Product>,orders:List<DemoOrder>,go:(String)->Unit){
+ LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp),contentPadding=PaddingValues(bottom=10.dp)){
+  item{Text("سلام، "+store,color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("نمای کلی فروشگاه",color=Muted)}
+  item{Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){Metric("محصول فعال",products.size.toString()+"/20",Orange,Modifier.weight(1f));Metric("سفارش باز",orders.count{it.status!="تحویل‌شده"}.toString(),Blue,Modifier.weight(1f));Metric("موجودی کم",products.count{it.stock<5}.toString(),Purple,Modifier.weight(1f))}}
+  item{PanelBox{Text("عملکرد هفت روز اخیر",color=White,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth().height(75.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Bottom){listOf(30,48,38,64,45,72,55).forEachIndexed{i,h->Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.fillMaxWidth().height(h.dp).background(if(i==5)Orange else Color(0xFF293951),RoundedCornerShape(5.dp)));Text(listOf("ش","ی","د","س","چ","پ","ج")[i],color=Muted,style=MaterialTheme.typography.labelSmall)}}};Text("نمودار نمایشی، بدون داده فروش زنده",color=Muted,style=MaterialTheme.typography.labelSmall)}}
+  item{Text("دسترسی سریع",color=White,fontWeight=FontWeight.Bold)}
+  item{Column(verticalArrangement=Arrangement.spacedBy(5.dp)){listOf(listOf("محصولات","سفارش‌ها","فرصت‌ها"),listOf("ویترین","تحلیل فروش","امور مالی"),listOf("استودیوی عکس","پشتیبانی","قوانین")).forEach{r->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){r.forEach{OutlinedButton(onClick={go(it)},modifier=Modifier.weight(1f),contentPadding=PaddingValues(4.dp)){Text(it,style=MaterialTheme.typography.labelSmall,maxLines=1)}}}}}}
+  item{Text("آخرین سفارش‌ها",color=White,fontWeight=FontWeight.Bold)}
+  items(orders.take(3)){OrderCard(it)}
  }
 }
-
-@Composable
-private fun Dashboard(products:List<Product>,orders:List<Order>,store:String){
- LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
-  item{Text("نمای کلی فروشگاه",color=Color.White,style=MaterialTheme.typography.titleLarge)}
-  item{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   Stat("محصولات",products.size.toString(),Orange,Modifier.weight(1f))
-   Stat("سفارش‌ها",orders.size.toString(),Blue,Modifier.weight(1f))
-   Stat("موجودی کم",products.count{it.stock<5}.toString(),Purple,Modifier.weight(1f))
+@Composable private fun ProductsPage(products:List<Product>,add:(String,Long,Int,String)->Unit,remove:(Long)->Unit){
+ var name by remember{mutableStateOf("")};var price by remember{mutableStateOf("")};var stock by remember{mutableStateOf("1")};var cat by remember{mutableStateOf("عمومی")}
+ LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=12.dp)){
+  item{Text("مدیریت محصولات",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+  item{PanelBox{Text("افزودن محصول",color=Orange,fontWeight=FontWeight.Bold)
+   OutlinedTextField(name,{name=it},label={Text("نام محصول")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+   OutlinedTextField(price,{price=it.filter(Char::isDigit)},label={Text("قیمت به تومان")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth(),singleLine=true)
+   OutlinedTextField(stock,{stock=it.filter(Char::isDigit)},label={Text("موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth(),singleLine=true)
+   OutlinedTextField(cat,{cat=it},label={Text("دسته‌بندی")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+   Button(onClick={val p=price.toLongOrNull();val s=stock.toIntOrNull();if(name.isNotBlank()&&p!=null&&p>0&&s!=null&&s>=0&&products.size<20){add(name.trim(),p,s,cat);name="";price="";stock="1"}},enabled=products.size<20,modifier=Modifier.fillMaxWidth()){Text(if(products.size<20)"ثبت محصول" else "ظرفیت پلن رایگان تکمیل است")}
+   Text("پلن رایگان: ۲۰ محصول فعال هم‌زمان؛ حذف و جایگزینی در اختیار فروشگاه است.",color=Muted,style=MaterialTheme.typography.labelSmall)
   }}
-  item{CardBox{Text("فروشگاه: "+store,color=Orange);Text("مدیریت محصولات و سفارش‌ها از زبانه‌های بالا انجام می‌شود.",color=Muted)}}
-  item{Text("آخرین سفارش‌ها",color=Color.White,fontWeight=FontWeight.Bold)}
-  items(orders){OrderItem(it,{})}
+  item{Text("محصولات ("+products.size+"/20)",color=White,fontWeight=FontWeight.Bold)}
+  items(products,key={it.id}){p->PanelBox{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,color=White,fontWeight=FontWeight.Bold);Text(p.price.toString()+" تومان • موجودی "+p.stock,color=Blue);Text(p.category,color=Muted,style=MaterialTheme.typography.labelSmall)};TextButton(onClick={remove(p.id)}){Text("حذف",color=Orange)}}}}
  }
 }
-@Composable private fun Stat(title:String,value:String,accent:Color,modifier:Modifier=Modifier){
- CardBox(modifier){Text(title,color=Muted,style=MaterialTheme.typography.labelSmall);Text(value,color=accent,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)}
-}
-@Composable private fun CardBox(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
- Surface(color=Panel,shape=RoundedCornerShape(15.dp),modifier=modifier.fillMaxWidth()){Column(Modifier.padding(13.dp),content=content)}
-}
-
-@Composable
-private fun ProductsScreen(products:List<Product>,add:(String,Long,Int,String)->Unit,remove:(Long)->Unit){
- var name by remember{mutableStateOf("")};var price by remember{mutableStateOf("")};var stock by remember{mutableStateOf("1")};var category by remember{mutableStateOf("عمومی")}
- Column{
-  Text("مدیریت محصولات",color=Color.White,style=MaterialTheme.typography.titleLarge)
-  OutlinedTextField(name,{name=it},label={Text("نام محصول")},modifier=Modifier.fillMaxWidth())
-  OutlinedTextField(price,{price=it.filter(Char::isDigit)},label={Text("قیمت به تومان")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth())
-  OutlinedTextField(stock,{stock=it.filter(Char::isDigit)},label={Text("موجودی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth())
-  OutlinedTextField(category,{category=it},label={Text("دسته‌بندی")},modifier=Modifier.fillMaxWidth())
-  Button(onClick={val p=price.toLongOrNull();val s=stock.toIntOrNull();if(name.isNotBlank()&&p!=null&&s!=null){add(name,p,s,category);name="";price="";stock="1"}},modifier=Modifier.fillMaxWidth()){Text("ثبت محصول")}
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){
-   items(products){p->CardBox{Row(verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f)){Text(p.name,color=Color.White,fontWeight=FontWeight.Bold);Text(p.price.toString()+" تومان • موجودی "+p.stock+" • "+p.category,color=Muted)}
-    TextButton(onClick={remove(p.id)}){Text("حذف",color=Orange)}
-   }}}
-  }
- }
-}
-@Composable
-private fun OrdersScreen(orders:List<Order>,advance:(String)->Unit){
- Column{Text("سفارش‌ها",color=Color.White,style=MaterialTheme.typography.titleLarge);Text("وضعیت‌های زیر نمونه محلی هستند.",color=Muted)
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(orders){o->OrderItem(o){advance(o.id)}}}
- }
-}
-@Composable private fun OrderItem(o:Order,advance:()->Unit){
- CardBox{Row(verticalAlignment=Alignment.CenterVertically){
-  Column(Modifier.weight(1f)){Text(o.id+" • "+o.customer,color=Color.White,fontWeight=FontWeight.Bold);Text(o.amount.toString()+" تومان",color=Blue);Text(o.status,color=Muted)}
-  TextButton(onClick=advance){Text("تغییر وضعیت",color=Orange)}
- }}
-}
-@Composable private fun OpportunitiesScreen(){
- Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Text("فرصت‌های خرید و فروش",color=Color.White,style=MaterialTheme.typography.titleLarge)
-  CardBox{Text("درخواست تأمین محصول",color=Orange,fontWeight=FontWeight.Bold);Text("خریدار به دنبال کیف دست‌دوز در تعداد محدود است.",color=Color.White)}
-  CardBox{Text("فرصت همکاری فروش",color=Blue,fontWeight=FontWeight.Bold);Text("فروشگاهی برای معرفی محصولات مکمل اعلام آمادگی کرده است.",color=Color.White)}
-  CardBox{Text("نیازمند پیگیری",color=Purple,fontWeight=FontWeight.Bold);Text("برای سفارش‌های باز، زمان ارسال را با مشتری هماهنگ کن.",color=Color.White)}
-  Text("این فرصت‌ها داده نمونه‌اند و از بازار زنده دریافت نشده‌اند.",color=Muted,style=MaterialTheme.typography.labelSmall)
- }
-}
-@Composable
-private fun AssistantScreen(q:String,onQ:(String)->Unit,a:String,ask:()->Unit){
- Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Text("دستیار فروشگاه",color=Color.White,style=MaterialTheme.typography.titleLarge)
-  Text("پاسخ‌های پایه روی گوشی و بدون سرویس ابری تولید می‌شوند. اتصال مدل هوش مصنوعی ابری هنوز انجام نشده است.",color=Muted)
-  OutlinedTextField(q,onQ,label={Text("سؤال درباره محصولات، قیمت، موجودی یا سفارش")},modifier=Modifier.fillMaxWidth(),minLines=3)
-  Button(onClick=ask,modifier=Modifier.fillMaxWidth()){Text("دریافت پاسخ")}
-  if(a.isNotBlank())CardBox{Text(a,color=Color.White)}
-  Text("پاسخ‌ها فعلاً فقط برای فروشنده‌اند؛ پاسخ‌گویی خودکار مشتری فعال نیست.",color=Orange,style=MaterialTheme.typography.labelSmall)
- }
-}
-private object LocalAssistant{
- fun reply(q:String,products:List<Product>,orders:List<Order>,store:String):String{
-  val t=q.trim()
-  if(t.isBlank())return "ابتدا سؤال را وارد کن."
-  if(t.contains("محصول")||t.contains("قیمت")||t.contains("موجودی")||t.contains("کالا")){
-   if(products.isEmpty())return "هنوز محصولی ثبت نشده است."
-   return products.joinToString("\n"){ "• "+it.name+": "+it.price+" تومان، موجودی "+it.stock }
-  }
-  if(t.contains("سفارش")||t.contains("ارسال")||t.contains("خرید")){
-   if(orders.isEmpty())return "سفارشی ثبت نشده است."
-   return orders.joinToString("\n"){ "• "+it.id+"، "+it.customer+": "+it.status }
-  }
-  return "من دستیار محلی "+store+" هستم. برای پاسخ دقیق، درباره محصولات یا سفارش‌های ثبت‌شده سؤال کن. مدل ابری هنوز متصل نیست."
- }
-}
-private fun loadProducts(prefs:android.content.SharedPreferences):List<Product>{
- return try{val a=JSONArray(prefs.getString("products","[]"));(0 until a.length()).map{i->val o=a.getJSONObject(i);Product(o.getLong("id"),o.getString("name"),o.getLong("price"),o.getInt("stock"),o.optString("category","عمومی"))}}catch(_:Exception){emptyList()}
-}
+@Composable private fun OrdersPage(orders:List<DemoOrder>){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("سفارش‌ها",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("هویت و اطلاعات تماس خریدار برای فروشگاه نمایش داده نمی‌شود.",color=Orange)};items(orders){OrderCard(it)};item{PanelBox{Text("مراحل ثبت خرید",color=White,fontWeight=FontWeight.Bold);Text("۱. پرداخت خریدار به فروشنده\n۲. ثبت اجباری رسید توسط خریدار\n۳. بررسی وضعیت پرداخت\n۴. آماده‌سازی و ارسال\n۵. تأیید تحویل",color=Muted)}}}}
+@Composable private fun OrderCard(o:DemoOrder){PanelBox{Text(o.id,color=Orange,fontWeight=FontWeight.Bold);Text(o.item,color=White);Text(o.amount.toString()+" تومان",color=Blue);Text(o.status,color=Muted)}}
+@Composable private fun OpportunitiesPage(){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("فرصت‌های خرید و فروش",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("درخواست تأمین محصول",color=Orange,fontWeight=FontWeight.Bold);Text("تقاضای نمونه برای کیف دست‌دوز در تعداد محدود",color=White);Text("صنایع دستی • داده نمونه",color=Muted)}};item{PanelBox{Text("فرصت همکاری فروش",color=Blue,fontWeight=FontWeight.Bold);Text("پیشنهاد همکاری برای معرفی محصولات مکمل",color=White);Text("همکاری فروش • داده نمونه",color=Muted)}};item{PanelBox{Text("تقاضای فصلی",color=Purple,fontWeight=FontWeight.Bold);Text("پیشنهاد بازار برای محصولات هدیه",color=White)}}}}
+@Composable private fun CustomersPage(){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("مشتریان",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("مشتری تکرارشونده",color=Blue,fontWeight=FontWeight.Bold);Text("۳ سفارش نمونه • شناسه ناشناس C-104",color=White)}};item{PanelBox{Text("مشتری جدید",color=Purple,fontWeight=FontWeight.Bold);Text("اولین سفارش نمونه • شناسه ناشناس C-108",color=White)}};item{PanelBox{Text("حریم خصوصی",color=Orange,fontWeight=FontWeight.Bold);Text("اطلاعات هویتی و تماس خریدار به فروشگاه نمایش داده نمی‌شود. پیگیری از مسیرهای داخلی رینوویکس انجام می‌شود.",color=Muted)}}}}
+@Composable private fun ShowcasePage(products:List<Product>){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("ویترین فروشگاه",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("پیش‌نمایش ویترین",color=Orange,fontWeight=FontWeight.Bold);Text("صفحه معرفی محصول و لینک خرید در نسخه متصل فعال می‌شود.",color=Muted)}};items(products){PanelBox{Text(it.name,color=White,fontWeight=FontWeight.Bold);Text(it.price.toString()+" تومان",color=Blue);Text(it.category+" • موجودی "+it.stock,color=Muted)}}}}
+@Composable private fun AnalyticsPage(products:List<Product>,orders:List<DemoOrder>){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("تحلیل فروش",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){Metric("سفارش نمونه",orders.size.toString(),Orange,Modifier.weight(1f));Metric("جمع نمونه",orders.sumOf{it.amount}.toString(),Blue,Modifier.weight(1f))}};item{PanelBox{Text("پیشنهادهای بهبود",color=Purple,fontWeight=FontWeight.Bold);Text("• موجودی کم را بررسی کن.\n• سفارش‌های منتظر رسید را پیگیری کن.\n• محتوای ویترین را به‌روزرسانی کن.\nمحصولات ثبت‌شده: "+products.size,color=Muted)}};item{Text("آمار این صفحه آزمایشی است.",color=Muted)}}}
+@Composable private fun FinancePage(){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("امور مالی و پورسانت",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{Metric("وضعیت حساب","آزمایشی",Orange)};item{PanelBox{Text("فرایند پورسانت",color=White,fontWeight=FontWeight.Bold);Text("ثبت سفارش منتسب ← نهایی‌شدن سفارش ← محاسبه پورسانت ← درخواست تسویه فروشگاه ← بررسی مستقل مسئول مالی رینوویکس",color=Muted)}};item{PanelBox{Text("بدون تراکنش واقعی",color=Orange,fontWeight=FontWeight.Bold);Text("هیچ پرداخت، انتقال بانکی یا تسویه‌ای از این نسخه انجام نمی‌شود.",color=Muted)}}}}
+@Composable private fun AssistantPage(q:String,onQ:(String)->Unit,a:String,ask:()->Unit){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("دستیار فروشگاه",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("نسخه محلی قاعده‌محور",color=Orange,fontWeight=FontWeight.Bold);Text("مدل هوش مصنوعی ابری هنوز متصل نیست.",color=Muted)}};item{OutlinedTextField(q,onQ,label={Text("درباره محصولات یا سفارش‌ها بپرس")},modifier=Modifier.fillMaxWidth(),minLines=3)};item{Button(onClick=ask,modifier=Modifier.fillMaxWidth()){Text("دریافت پاسخ")}};if(a.isNotBlank())item{PanelBox{Text(a,color=White)}}}}
+private fun answerLocal(q:String,p:List<Product>,o:List<DemoOrder>):String{if(q.isBlank())return "ابتدا پرسش خود را وارد کن.";return when{q.contains("محصول")||q.contains("قیمت")||q.contains("موجودی")->if(p.isEmpty())"محصولی ثبت نشده است." else p.joinToString("\n"){"• "+it.name+": "+it.price+" تومان، موجودی "+it.stock};q.contains("سفارش")||q.contains("ارسال")->o.joinToString("\n"){"• "+it.id+": "+it.status};else->"درباره محصولات، قیمت، موجودی یا سفارش‌ها سؤال کن."}}
+@Composable private fun PhotoPage(){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("استودیوی عکس هوش مصنوعی",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("سه پردازش موفق رایگان",color=Orange,fontWeight=FontWeight.Bold);Text("سیاست قابلیت: سه پردازش موفق رایگان برای هر فروشگاه؛ اصل تصویر محصول باید حفظ شود.",color=Muted)}};item{PanelBox{Text("هنوز متصل نشده",color=Blue,fontWeight=FontWeight.Bold);Text("انتخاب تصویر، پردازش واقعی و اتصال سرویس تصویر در نسخه بعدی پیاده‌سازی می‌شود.",color=Muted)}}}}
+@Composable private fun SupportPage(msg:String,onMsg:(String)->Unit,submit:()->Unit){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("پشتیبانی",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("ثبت درخواست آزمایشی",color=Orange,fontWeight=FontWeight.Bold);OutlinedTextField(msg,onMsg,label={Text("شرح درخواست")},modifier=Modifier.fillMaxWidth(),minLines=4);Button(onClick=submit,modifier=Modifier.fillMaxWidth()){Text("ثبت درخواست")}}};item{Text("اتصال واقعی به سامانه پشتیبانی فعال نیست.",color=Muted)}}}
+@Composable private fun RulesPage(){LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("قوانین فروشنده",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{Rule("تعهدات فروشنده","ارائه اطلاعات دقیق کالا، حفظ موجودی، بسته‌بندی و ارسال به‌موقع بر عهده فروشنده است.")};item{Rule("پرداخت و رسید","خریدار وجه را مستقیم به فروشنده می‌پردازد و باید رسید را در رینوویکس ثبت کند. ادعای پرداخت بدون رسید، خرید تکمیل‌شده نیست.")};item{Rule("پورسانت","پورسانت طبق دسته‌بندی و قواعد مصوب محاسبه و تسویه پس از بررسی مستقل مالی انجام می‌شود.")};item{Rule("حریم خصوصی","هویت و اطلاعات تماس خریدار محرمانه است و پیگیری از مسیر رسمی پلتفرم انجام می‌شود.")};item{Rule("لغو و مرجوعی","درخواست لغو، مرجوعی و شکایت از مسیر رسمی رینوویکس پیگیری می‌شود.")}}}
+@Composable private fun Rule(title:String,body:String){PanelBox{Text(title,color=Orange,fontWeight=FontWeight.Bold);Text(body,color=Muted)}}
+@Composable private fun SettingsPage(store:String,save:(String)->Unit){var name by remember(store){mutableStateOf(store)};LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){item{Text("تنظیمات فروشگاه",color=White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)};item{PanelBox{Text("اطلاعات فروشگاه",color=Orange,fontWeight=FontWeight.Bold);OutlinedTextField(name,{name=it},label={Text("نام نمایشی فروشگاه")},modifier=Modifier.fillMaxWidth());Button(onClick={if(name.isNotBlank())save(name.trim())},modifier=Modifier.fillMaxWidth()){Text("ذخیره")}}};item{PanelBox{Text("پلن رایگان",color=Blue,fontWeight=FontWeight.Bold);Text("حداکثر ۲۰ محصول فعال هم‌زمان؛ انتخاب محصول برای حذف یا جایگزینی با فروشگاه است.",color=Muted)}};item{PanelBox{Text("امنیت حساب",color=Purple,fontWeight=FontWeight.Bold);Text("احراز هویت و مدیریت نشست‌ها هنوز به سرور متصل نشده‌اند.",color=Muted)}}}}
+private fun loadProducts(prefs:android.content.SharedPreferences):List<Product>{return try{val a=JSONArray(prefs.getString("products","[]"));(0 until a.length()).map{i->val o=a.getJSONObject(i);Product(o.getLong("id"),o.getString("name"),o.getLong("price"),o.getInt("stock"),o.optString("category","عمومی"))}}catch(_:Exception){emptyList()}}
