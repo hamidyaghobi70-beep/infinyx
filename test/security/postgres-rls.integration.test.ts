@@ -80,6 +80,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       proname: string;
       owner_name: string;
       app_is_owner: boolean;
+      app_is_owner_member: boolean;
       security_definer: boolean;
       app_can_execute: boolean;
       public_can_execute: boolean;
@@ -90,6 +91,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          procedure.proname,
          owner_role.rolname AS owner_name,
          procedure.proowner = app_role.oid AS app_is_owner,
+         pg_has_role(app_role.oid, procedure.proowner, 'MEMBER') AS app_is_owner_member,
          procedure.prosecdef AS security_definer,
          has_function_privilege(app_role.oid, procedure.oid, 'EXECUTE') AS app_can_execute,
          EXISTS (
@@ -127,6 +129,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(result.rows).toHaveLength(3);
     for (const row of result.rows) {
       expect(row.app_is_owner).toBe(false);
+      expect(row.app_is_owner_member).toBe(false);
       expect(row.security_definer).toBe(false);
       expect(row.app_can_execute).toBe(false);
       expect(row.public_can_execute).toBe(false);
