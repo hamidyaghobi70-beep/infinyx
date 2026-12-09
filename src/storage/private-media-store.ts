@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { lstat, mkdir, rename, unlink } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { lstat, mkdir, open as openFile, realpath, rename, unlink } from "node:fs/promises";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -47,6 +47,13 @@ export class FilesystemPrivateMediaStore implements PrivateMediaStore {
     const rootStat = await lstat(rootPath);
     if (rootStat.isSymbolicLink()) throw new TypeError("Private media root cannot be a symlink.");
     const root = resolve(rootPath);
+    if (await realpath(root) !== root) {
+      throw new TypeError("Private media root path cannot traverse symbolic links.");
+    }
+    const publicRoot = resolve(process.cwd(), "public");
+    if (root === publicRoot || root.startsWith(publicRoot + sep)) {
+      throw new TypeError("Private media root cannot be inside the public web directory.");
+    }
     await ensurePrivateDirectory(join(root, "quarantine"));
     await ensurePrivateDirectory(join(root, "clean"));
     return new FilesystemPrivateMediaStore(root);
@@ -76,6 +83,8 @@ export class FilesystemPrivateMediaStore implements PrivateMediaStore {
         meter,
         createWriteStream(path, { flags: "wx", mode: 0o600 })
       );
+      const file = await openFile(path, "r+");
+      try { await file.sync(); } finally { await file.close(); }
       return { objectKey, byteSize, sha256: hash.digest("hex") };
     } catch (error) {
       await unlink(path).catch(() => undefined);
