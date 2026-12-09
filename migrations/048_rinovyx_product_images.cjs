@@ -39,8 +39,11 @@ exports.up = pgm => {
     CREATE FUNCTION guard_rinovyx_product_image_metadata()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
-      IF TG_OP = 'INSERT' AND NEW.scan_status <> 'quarantined' THEN
-        RAISE EXCEPTION 'Product images must enter quarantine before scanning';
+      IF TG_OP = 'INSERT' THEN
+        IF NEW.scan_status <> 'quarantined' THEN
+          RAISE EXCEPTION 'Product images must enter quarantine before scanning';
+        END IF;
+        RETURN NEW;
       END IF;
       IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'Product image metadata is retained; archive the image instead';
