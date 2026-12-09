@@ -48,6 +48,13 @@ export type SubscriptionWriteResult =
   | { readonly status: "not_found" }
   | { readonly status: "version_conflict" };
 
+export interface SubscriptionCompareAndSwapInput {
+  readonly key: SubscriptionAggregateKey;
+  readonly expectedVersion: number;
+  readonly nextRecord: SubscriptionRecord;
+  readonly auditEvent: SubscriptionAuditEvent;
+}
+
 export interface SubscriptionTransaction {
   /**
    * Reads only within tenantId. A caller-provided tenant ID must come from
@@ -67,12 +74,7 @@ export interface SubscriptionTransaction {
    * Must update the aggregate and append the matching audit event in the
    * same transaction. A failed audit append must roll back the update.
    */
-  compareAndSwapWithAudit(input: {
-    readonly key: SubscriptionAggregateKey;
-    readonly expectedVersion: number;
-    readonly nextRecord: SubscriptionRecord;
-    readonly auditEvent: SubscriptionAuditEvent;
-  }): Promise<SubscriptionWriteResult>;
+  compareAndSwapWithAudit(input: SubscriptionCompareAndSwapInput): Promise<SubscriptionWriteResult>;
 }
 
 export interface SubscriptionUnitOfWork {
