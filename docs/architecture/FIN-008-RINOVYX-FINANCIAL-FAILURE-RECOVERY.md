@@ -29,3 +29,9 @@ Retry schedules, reservation timeout, alert thresholds, RTO/RPO, escalation owne
 
 ## Non-authorization
 No worker/scheduler activation, provider retry, live payment, production recovery or deployment is authorized.
+
+## Repository implementation status (R0.1.1)
+
+The commission suspension flow includes a durable outbox and successive migrations for due-time validation, claim guards, lease tokens and claim recovery. The seller receipt route explicitly inserts a dormant work item and does not start a worker. No active commission suspension worker/scheduler was identified in the reviewed `src` and `scripts` inventories.
+
+Subscription payment source includes idempotent provider-event identity and reconciliation contracts, but its PostgreSQL adapter is explicitly dormant and no provider integration is wired. Therefore these patterns are partial foundations, not end-to-end recovery guarantees. Unknown external outcomes, retry behavior and automated recovery must remain unclaimed until operational workers/adapters and fault-injection evidence are available.
