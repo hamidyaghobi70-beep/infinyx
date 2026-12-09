@@ -246,3 +246,23 @@ The real PostgreSQL RLS test `enforces the complete manual suspension, payment a
 Coverage limitation: this single PostgreSQL scenario does not individually exercise every permission in `SUSPENSION_BLOCKED_PERMISSIONS`, nor does it prove every route family is blocked under suspension. The permission list and route mappings were source-inspected, but a full per-permission PostgreSQL matrix remains a recommended pre-release hardening task. The current test also uses a test-authenticated principal and provisioned test finance verifier; it is not evidence that a deployed OIDC realm enforces OTP or provisions production finance staff.
 
 The seller's `order.payment.receipt.record` permission is intentionally distinct from order creation/update and is not in the current suspension-blocked set. Its availability during suspension should remain an explicit product-policy choice: it may represent recording payment on an existing confirmed/fulfilled order, but it can also create a new 24-hour evaluation outbox event. No policy change is made by this audit.
+
+
+## 12. Current verification snapshot — 2026-12-09
+
+This section supersedes earlier queued/running CI snapshots above for the exact PR #163 HEAD recorded here; historical entries are retained as historical evidence.
+
+- PR: #163, Open / Draft / Not Merged.
+- Branch: `feature/rinovyx-v0.1-product-completion`.
+- Exact HEAD checked: `488a6d2719ad8c2da51f23ba82288e7d36a2b59b`.
+- CI run: `48382227074`.
+- Eight of nine CI jobs are completed successfully: Keycloak OIDC/PostgreSQL BFF Interoperability, PostgreSQL RLS Integration, Dependency Security Audit, Ubuntu Node 22, Ubuntu Node 24, Windows Node 22, Windows Node 24, and macOS Node 24.
+- macOS Node 22 remains `queued` on the latest refresh. The CI run is therefore incomplete; no 9/9 green claim is made.
+- Separate Browser E2E run `48382227014`: completed successfully.
+- The PostgreSQL RLS Integration job is successful on this HEAD. The test source includes the real-PostgreSQL matrix for all 12 configured suspension-blocked commercial-write permissions and the permitted `commission.manage` exception. This run's success confirms the job passed; it does not close F-05.
+- F-05 remains a blocker for automatic worker approval: Migration 045 still accepts standalone `complete` and can mark an outbox row completed without the atomic business decision, suspension write, and audit append.
+- No corrective migration, worker role/grant/credential, processor, scheduler, or runtime activation is authorized or performed. Migration 047 remains on HOLD.
+- PR #176 Android Debug Build run `48381638698` completed successfully on Android branch HEAD `b2571ee4254c597a4e2670e8866d3ab987ad7c10`. This is a Debug artifact only; it does not establish backend integration, device QA, signed release readiness, or deployment.
+- Cloudflare preview for the Android PR reported Failed / Not deployed. No deployment occurred.
+
+**Decision:** Both PRs remain Draft/Open/Unmerged. Release remains HOLD. The only pending CI item on PR #163 is macOS Node 22; F-05 and the previously listed production, policy, finance, MFA, hosting, worker, and Android readiness gates remain open.
