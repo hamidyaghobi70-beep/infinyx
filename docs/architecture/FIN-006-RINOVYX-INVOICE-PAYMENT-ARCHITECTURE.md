@@ -30,3 +30,9 @@ Provider, merchant/legal entity, methods, settlement currency, tax/invoice rules
 
 ## Non-authorization
 No provider connection, credentials, checkout, collection, refund, payout or production operation is authorized.
+
+## Repository implementation status (R0.1.1)
+
+The reviewed code exposes platform finance endpoints to list settlement/payment submissions and verify or reject a seller-submitted payment. Verification and rejection are guarded by platform permissions and fresh MFA. The commission router intentionally disables tenant-facing verification/rejection.
+
+This is a manual evidence-review workflow for commission settlement, not a generic payment gateway, checkout, provider webhook integration or cross-domain payment service. The subscription payment processor/reconciliation source is a separate dormant contract and is not wired to a provider or API. No general invoice/payment abstraction shared by subscription, AI and commission was identified as operational in this review.
