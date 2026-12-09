@@ -297,3 +297,15 @@ The approved DEC-FIN-05 rules are reflected; unresolved trial eligibility, retry
 **Current repository status:** subscription domain code foundation exists, but plans remain draft; subscription persistence migrations, authenticated API wiring, invoice issuance, trusted provider adapter, refund execution and scheduled renewal/grace/expiry workers are not proven operational. Customer billing and paid entitlement activation remain NOT READY / NOT AUTHORIZED.
 
 **Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No code, migration, provider, invoice, payment, refund, worker or activation is authorized.
+
+## 18. AI usage, quota and provider-cost contract — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md`.
+
+Defines separate customer AI usage and provider-cost records; model-aware credit conversion; finite monthly allowance; atomic reservation before provider handoff; exactly-once settlement; UNKNOWN_OUTCOME retention; evidence-based release/retry; raw provider usage and immutable price snapshots; cost reconciliation; quota exhaustion; tenant isolation and acceptance tests.
+
+DEC-FIN-07/08 are policy-approved. Numeric allowances, per-request caps, concurrency ceilings, model/provider price schedules and actual unit economics remain open pending authorized benchmarks. The 8%/25%/75% economic targets are planning targets only.
+
+**Current repository status:** no dedicated AI usage ledger, atomic quota reservation repository, metering registry, provider usage/cost import, cost repository, authenticated usage API or durable reconciliation worker is proven operational.
+
+**Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No provider, paid benchmark, code, migration, quota enforcement, worker or activation is authorized.
