@@ -172,3 +172,33 @@ This document does not authorize:
 - Activating workers/schedulers, production endpoints, deployment, release, or customer onboarding.
 
 All such work remains HOLD pending explicit Founder approval.
+
+## 12. Integration audit findings against the existing tenant transaction helper
+
+Read-only inspection of `src/persistence/tenant-transaction.ts` at the current branch head found the following constraints:
+
+### 12.1 SQLSTATE is currently erased
+
+The tenant transaction wrapper catches errors from both control statements and application queries and replaces them with `TenantPersistenceError`. The original PostgreSQL error object/code (including SQLSTATE such as serialization failure or deadlock) is not preserved by the exposed `TenantTransaction.query` contract.
+
+**Consequence:** the refund adapter cannot currently classify and selectively retry recognized PostgreSQL transaction failures through this helper. Do not implement retries by parsing error messages or by treating every `TenantPersistenceError` as retryable. A separately reviewed change to the shared persistence boundary would be required to preserve a safe, typed error classification while keeping sensitive database details out of client-facing errors.
+
+### 12.2 Transaction isolation is not configurable through the current helper
+
+The helper issues a plain `BEGIN` and exposes no transaction options for isolation level, read-only mode, or bounded retry policy.
+
+**Consequence:** the refund adapter must not claim that READ COMMITTED (or another isolation level) is explicitly configured by this boundary. The database default currently applies. Before implementing the refund adapter, the intended isolation semantics and any safe transaction options must be reviewed at the shared persistence layer. Do not issue an ad hoc `SET TRANSACTION` from the refund adapter without that review.
+
+### 12.3 What is supported by the current boundary
+
+The helper does establish a single connection, starts a transaction, sets transaction-local `app.tenant_id`, validates an active tenant membership, exposes a scoped query facade, commits on success, rolls back on failure, and releases the client. These are useful foundations, but they do not by themselves prove PostgreSQL RLS policy correctness, role least privilege, serialization behavior, or database-level rollback under real PostgreSQL.
+
+### 12.4 Required gate before adapter implementation
+
+1. Review whether the shared helper may expose a typed internal database failure classification without leaking raw SQL or constraint details to callers.
+2. Decide and document the transaction isolation level for refund reservation and idempotency races.
+3. Decide whether transaction retries belong in the shared transaction runner or in a narrowly scoped outer application boundary; retries must restart the entire transaction.
+4. Add integration tests against disposable PostgreSQL using the actual non-owner app role and RLS policies.
+5. Only after separate approval may shared helper code, schema, roles, or adapter implementation be changed.
+
+These are findings from source inspection, not proof from a live PostgreSQL run.
