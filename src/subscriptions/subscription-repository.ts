@@ -17,12 +17,14 @@ export interface SubscriptionActor {
   readonly actorType: "store_user" | "platform_operator" | "system";
 }
 
+export type SubscriptionAuditAction = SubscriptionCommand["type"] | "create_pending";
+
 export interface SubscriptionAuditEvent {
   readonly eventId: string;
   readonly tenantId: string;
   readonly subscriptionId: string;
   readonly actor: SubscriptionActor;
-  readonly action: SubscriptionCommand["type"];
+  readonly action: SubscriptionAuditAction;
   readonly previousVersion: number;
   readonly resultingVersion: number;
   readonly occurredAt: string;
@@ -39,6 +41,7 @@ export interface SubscriptionCreateInput {
   readonly actor: SubscriptionActor;
   readonly correlationId: string;
   readonly occurredAt: string;
+  readonly auditEvent: SubscriptionAuditEvent;
 }
 
 export type SubscriptionWriteResult =
