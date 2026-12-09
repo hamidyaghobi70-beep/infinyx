@@ -15,7 +15,7 @@ exports.up = pgm => {
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_rinovyx_buyer_executor;
     GRANT SELECT ON public.rinovyx_buyer_checkouts,
       public.rinovyx_seller_payment_instructions TO infinyx_rinovyx_buyer_executor;
-    GRANT UPDATE (payment_status) ON public.rinovyx_buyer_checkouts TO infinyx_rinovyx_buyer_executor;
+    GRANT UPDATE (payment_status, updated_at) ON public.rinovyx_buyer_checkouts TO infinyx_rinovyx_buyer_executor;
     GRANT SELECT ON public.rinovyx_buyer_payment_receipts TO infinyx_rinovyx_buyer_executor;
     GRANT INSERT ON public.rinovyx_buyer_payment_receipts,
       public.rinovyx_buyer_payment_review_events TO infinyx_rinovyx_buyer_executor;
