@@ -157,3 +157,19 @@ Founder explicitly approved DEC-FIN-05 as a policy/design decision:
 - **Scope precision:** The approval does not independently settle details not stated in the Founder decision text, including exact retry timestamps, trial card requirement and eligibility/anti-abuse criteria, proration formula, and detailed subscription refund eligibility. These remain subject to separate policy clarification and applicable legal/accounting review.
 - **Founder authorization boundary:** Policy/architecture approval only. No implementation, code changes, database migrations, provider/payment-gateway connection, payment collection, refund execution, worker/scheduler activation, financial activation, publication, merge, release or deployment is authorized.
 
+
+
+## 2.4 Recorded Founder decision — DEC-FIN-07 (2026-12-10)
+
+Founder explicitly approved the V0.1 AI quota policy as policy/architecture only:
+
+- Each plan has a finite, separate monthly AI Credit allowance; numeric allowances and per-request/concurrency limits remain pending provider/model cost benchmarking.
+- Usage is model-aware and based on measured processing cost with versioned conversion rules; do not equate one credit to one token across models.
+- Reserve the maximum authorized allowance atomically before provider handoff; settle measured usage exactly once and release only proven unused reservation.
+- Keep reservation in UNKNOWN_OUTCOME until provider evidence resolves the outcome; no blind automatic retry or duplicate charge.
+- On exhaustion, stop new billable AI requests while preserving store data and non-AI features.
+- Included credits do not carry over. Automatic overage and automatic top-ups are disabled in V0.1.
+- Subscription, AI usage and provider-cost records remain separate.
+- Founder explicitly withheld numeric quota values, request/concurrency limits and any additional-credit price pending benchmarks.
+
+**Authorization boundary:** This is policy/design approval only. It does not authorize provider connection, paid benchmarking, code changes, database migrations, quota enforcement/activation, customer billing, publication, merge, release or deployment.
