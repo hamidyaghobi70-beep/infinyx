@@ -104,19 +104,19 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
           tenantId,
           resourceType: "rinovyx.analytics_agent_summary"
         }, tx);
-        return summary;
+        return { summary, currencyConfigured: Boolean(store.currency_code) };
       }
-    }).then(summary => {
-      if (!summary) { response.status(404).json({ error: "store_not_found" }); return; }
+    }).then(result => {
+      if (!result) { response.status(404).json({ error: "store_not_found" }); return; }
       response.status(200).json({
         windowDays: 30,
-        summary,
+        summary: result.summary,
         limitations: [
           "گزارش فقط داده‌های ثبت‌شده ۳۰ روز اخیر را بررسی می‌کند.",
           "مبلغ سفارش‌ها مبلغ ثبت‌شده سفارش‌های تأیید یا تکمیل‌شده است؛ اثبات پرداخت، درآمد شناسایی‌شده یا سود نیست.",
           "مبالغ فقط در ارز پایه فروشگاه محاسبه می‌شوند؛ سفارش‌های سایر ارزها در این جمع لحاظ نشده‌اند.",
           "نسبت سفارش به مشتری از تعداد سفارش‌ها تقسیم بر مشتریان تبدیل‌شده به دست می‌آید؛ سفارش تکراری می‌تواند نسبت را از ۱۰۰ درصد بالاتر ببرد و این شاخص تعداد خریداران یکتا نیست.",
-          ...(store.currency_code ? [] : ["ارز پایه برای فروشگاه ثبت نشده است؛ مبلغ سفارش در این گزارش صفر/نامشخص باقی می‌ماند."])
+          ...(result.currencyConfigured ? [] : ["ارز پایه برای فروشگاه ثبت نشده است؛ مبلغ سفارش در این گزارش صفر/نامشخص باقی می‌ماند."])
         ]
       });
     }).catch(error => fail(response, error));
