@@ -3,9 +3,9 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
-  createRinovyxSalesReplySuggestion,
   type RinovyxSalesReplyTone
 } from "../core/rinovyx-sales-assistant.js";
+import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -59,6 +59,7 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
+  const orchestrator = new RinovyxLocalAgentOrchestrator();
 
   router.post("/sales/assistant/reply-suggestion", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
@@ -106,7 +107,9 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
         );
         const row = rows[0];
         if (!row) return null;
-        const suggestion = createRinovyxSalesReplySuggestion({
+        const suggestion = orchestrator.run({
+          agent: "sales",
+          context: {
           storeName: row.store_name,
           productName: row.product_name,
           productDescription: row.product_description,
@@ -115,6 +118,7 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
             : formatPrice(row.price_minor_units, row.currency_minor_unit_exponent, row.currency_code),
           customerMessage: customerMessage as string | null,
           tone: tone as RinovyxSalesReplyTone
+          }
         });
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
