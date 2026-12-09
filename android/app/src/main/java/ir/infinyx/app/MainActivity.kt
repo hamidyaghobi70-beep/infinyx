@@ -53,7 +53,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
  Column(Modifier.fillMaxSize().background(Ink).padding(horizontal=13.dp)){
   Row(Modifier.fillMaxWidth().padding(top=13.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
-   Column(Modifier.weight(1f)){Text("RINOVYX",color=Orange,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall);Text("آینده همینجاست",color=Muted,style=MaterialTheme.typography.labelSmall)}
+   Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){BrandMark();Spacer(Modifier.width(10.dp));Column{Text("RINOVYX",color=Orange,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall);Text("آینده همینجاست",color=Muted,style=MaterialTheme.typography.labelSmall)}}
    Surface(color=Panel,shape=RoundedCornerShape(30.dp)){Text("نسخه آزمایشی",color=Blue,modifier=Modifier.padding(10.dp),style=MaterialTheme.typography.labelSmall)}
   }
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){pages.forEach{FilterChip(selected=page==it,onClick={page=it;info=""},label={Text(it,maxLines=1)})}}
@@ -80,6 +80,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
   Text("محیط محلی آزمایشی • بدون اتصال سرور یا پرداخت واقعی",color=Muted,style=MaterialTheme.typography.labelSmall,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp))
  }
  }}}
+@Composable private fun BrandMark(){Box(Modifier.size(42.dp).background(Panel,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Text("R",color=Orange,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineMedium);Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(7.dp).background(Blue,RoundedCornerShape(2.dp)))}}
 @Composable private fun PanelBox(mod:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){Surface(color=Panel,shape=RoundedCornerShape(15.dp),modifier=mod.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)}}
 @Composable private fun Metric(label:String,value:String,color:Color,mod:Modifier=Modifier){PanelBox(mod){Text(label,color=Muted,style=MaterialTheme.typography.labelSmall);Text(value,color=color,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}
 @Composable private fun Dashboard(store:String,products:List<Product>,orders:List<DemoOrder>,go:(String)->Unit){
