@@ -126,3 +126,11 @@ This is an implementation addendum only; it does not close F-02 or grant release
 4. PostgreSQL integration assertions use seeded processing fixtures to test lease renewal, stale-token rejection, retry attempt accounting, concurrent recovery, exhausted-attempt dead-letter, and refusal to claim a not-yet-due job. A real claim of a payment-receipt job after its 24-hour deadline is not yet exercised end-to-end.
 5. These new assertions await CI on the latest PR head. F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. Release remains HOLD; PR #163 remains OPEN / DRAFT / NOT MERGED.
 
+## Verification addendum — PR #163 HEAD 24a52a55 (2026-12-09)
+
+The latest CI workflow for PR #163 at HEAD `24a52a55ce9941e8fad50df9441cff1406cbd95e` completed successfully. All nine CI jobs passed: PostgreSQL RLS Integration, Dependency Security Audit, Ubuntu Node 22/24, Windows Node 22/24, macOS Node 22/24, and Keycloak OIDC/PostgreSQL BFF Interoperability. The separate RINOVYX RTL Browser E2E workflow also passed.
+
+This closes the pending-CI verification note for the migrations and test assertions present at that exact HEAD. It does not close F-02. The current evidence covers database primitives and seeded lease/recovery fixtures; it does not demonstrate a real 24-hour-due claim using a production worker identity or an end-to-end transaction that creates the merchant suspension and its audit event.
+
+F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. No worker role or grants, scheduler, processor, provider, or runtime activation exists. Release remains HOLD. PR #163 remains OPEN / DRAFT / NOT MERGED. Founder approval remains PENDING.
+
