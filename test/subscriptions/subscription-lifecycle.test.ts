@@ -64,6 +64,30 @@ describe("RINOVYX subscription lifecycle", () => {
     })).toThrowError(expect.objectContaining({ code: "invalid_payment_evidence" }));
   });
 
+
+  it("preserves a scheduled cancellation when a renewal becomes past due", () => {
+    const active = transitionSubscription(BASE, {
+      type: "confirm_initial_payment",
+      expectedVersion: 0,
+      payment: PAYMENT
+    });
+    const scheduled = transitionSubscription(active, {
+      type: "schedule_cancellation",
+      expectedVersion: 1,
+      occurredAt: "2026-12-10T12:00:00.000Z"
+    });
+    const pastDue = transitionSubscription(scheduled, {
+      type: "mark_past_due",
+      expectedVersion: 2,
+      occurredAt: "2027-01-10T00:00:00.000Z"
+    });
+
+    expect(pastDue.status).toBe("past_due");
+    expect(pastDue.cancelAtPeriodEnd).toBe(true);
+    expect(pastDue.currentPeriodEnd).toBe(PAYMENT.paidThrough);
+    expect(pastDue.version).toBe(3);
+  });
+
   it("supports scheduled cancellation without deleting the paid period", () => {
     const active = transitionSubscription(BASE, {
       type: "confirm_initial_payment",
