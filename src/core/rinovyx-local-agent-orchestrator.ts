@@ -9,7 +9,8 @@ import {
 
 export type RinovyxLocalAgentRequest =
   | { readonly agent: "marketing"; readonly context: RinovyxMarketingProductContext }
-  | { readonly agent: "sales"; readonly context: RinovyxSalesReplyContext }\n  | { readonly agent: "acquisition_follow_up"; readonly context: RinovyxAcquisitionFollowUpContext }
+  | { readonly agent: "sales"; readonly context: RinovyxSalesReplyContext }
+  | { readonly agent: "acquisition_follow_up"; readonly context: RinovyxAcquisitionFollowUpContext }
   | {
       readonly agent: "analytics";
       readonly metrics: {
@@ -97,7 +98,8 @@ function analytics(metrics: Extract<RinovyxLocalAgentRequest, { agent: "analytic
 export class RinovyxLocalAgentOrchestrator {
   run(request: Extract<RinovyxLocalAgentRequest, { agent: "marketing" }>): ReturnType<typeof createRinovyxMarketingPlan>;
   run(request: Extract<RinovyxLocalAgentRequest, { agent: "sales" }>): ReturnType<typeof createRinovyxSalesReplySuggestion>;
-  run(request: Extract<RinovyxLocalAgentRequest, { agent: "acquisition_follow_up" }>): ReturnType<typeof createRinovyxAcquisitionFollowUpPlan>;\n  run(request: Extract<RinovyxLocalAgentRequest, { agent: "analytics" }>): RinovyxAnalyticsResult;
+  run(request: Extract<RinovyxLocalAgentRequest, { agent: "acquisition_follow_up" }>): ReturnType<typeof createRinovyxAcquisitionFollowUpPlan>;
+  run(request: Extract<RinovyxLocalAgentRequest, { agent: "analytics" }>): RinovyxAnalyticsResult;
   run(request: RinovyxLocalAgentRequest): RinovyxLocalAgentResult;
   run(request: RinovyxLocalAgentRequest): RinovyxLocalAgentResult {
     if (!request || typeof request !== "object") throw new TypeError("Agent request is required.");
