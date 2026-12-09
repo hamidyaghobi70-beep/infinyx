@@ -162,7 +162,7 @@ exports.up = pgm => {
     AS $function$
     DECLARE recovered_count integer;
     BEGIN
-      IF current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
+      IF p_tenant_id IS NULL OR current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id THEN
         RAISE EXCEPTION 'Outbox recovery tenant context mismatch'
           USING ERRCODE = '42501';
       END IF;
@@ -178,8 +178,8 @@ exports.up = pgm => {
            AND o.state = 'processing'
            AND o.locked_until <= clock_timestamp()
          ORDER BY o.locked_until, o.created_at
-         FOR UPDATE SKIP LOCKED
          LIMIT p_batch_size
+         FOR UPDATE SKIP LOCKED
       ),
       recovered AS (
         UPDATE public.rinovyx_commission_suspension_outbox AS o
