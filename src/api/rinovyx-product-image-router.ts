@@ -156,7 +156,7 @@ export function createRinovyxProductImageRouter(
           permission: "product.update", audit: { sink: auditSink, correlationId },
           execute: async tx => {
             await tx.query(
-              "UPDATE rinovyx_product_images SET scan_status = 'rejected' WHERE tenant_id = $1 AND image_id = $2::uuid AND scan_status = 'quarantined'",
+              "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'rejected')",
               [selectedTenantId, imageId]
             );
             await recordSecurityAuditEvent(auditSink, {
@@ -181,7 +181,7 @@ export function createRinovyxProductImageRouter(
         permission: "product.update", audit: { sink: auditSink, correlationId },
         execute: async tx => {
           await tx.query(
-            "UPDATE rinovyx_product_images SET scan_status = 'clean' WHERE tenant_id = $1 AND image_id = $2::uuid AND scan_status = 'quarantined'",
+            "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'clean')",
             [selectedTenantId, imageId]
           );
           await recordSecurityAuditEvent(auditSink, {
