@@ -27,6 +27,14 @@ const dashboard = (name = "فروشگاه آزمایشی") => ({
   generatedAt: "2026-12-05T12:00:00.000Z",
   store: { timezone: "Asia/Tehran", currencyCode: "USD", currencyMinorUnitExponent: 2 },
   customers: { activeLeads: 2, activeCustomers: 5, newRecordsLast30Days: 3 },
+  acquisition: {
+    cohortWindowDays: 30, leadsCreated: 3, convertedFromCohort: 1,
+    conversionRatePercent: 33.3,
+    campaigns: [{
+      campaignId: "campaign-1", name: "کمپین آزمایشی", channel: "instagram",
+      attributedLeads: 2, converted: 1, conversionRatePercent: 50
+    }]
+  },
   products: { activeProducts: 7 },
   orders: {
     draft: 1, confirmed: 2, fulfilled: 3, cancelled: 0,
@@ -304,6 +312,10 @@ try {
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
     assert.equal(await page.locator("#metric-followups").textContent(), "4");
+    assert.equal(await page.locator("#acquisition-leads").textContent(), "3");
+    assert.equal(await page.locator("#acquisition-converted").textContent(), "1");
+    assert.equal(await page.locator("#acquisition-rate").textContent(), "33.3%");
+    assert.match(await page.locator("#campaign-funnel-list").textContent(), /کمپین آزمایشی.*2 سرنخ.*1 تبدیل/u);
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
