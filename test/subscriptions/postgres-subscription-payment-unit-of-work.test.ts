@@ -63,9 +63,15 @@ const input = {
   event
 };
 
-function fakePool(options: { failAudit?: boolean; duplicate?: boolean } = {}) {
+function fakePool(options: {
+  failAudit?: boolean;
+  duplicate?: boolean;
+  identicalDuplicate?: boolean;
+  duplicateTenantId?: string;
+} = {}) {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let released = 0;
+  let claimedFingerprint = "";
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
@@ -76,6 +82,7 @@ function fakePool(options: { failAudit?: boolean; duplicate?: boolean } = {}) {
         } as Row], rowCount: 1 };
       }
       if (sql.startsWith("INSERT INTO rinovyx_subscription_payment_events")) {
+        claimedFingerprint = String(values?.[8] ?? "");
         if (options.duplicate) return { rows: [], rowCount: 0 };
         return { rows: [{
           payment_event_id: input.paymentEventId,
@@ -87,8 +94,10 @@ function fakePool(options: { failAudit?: boolean; duplicate?: boolean } = {}) {
       if (sql.includes("SELECT payment_event_id, tenant_id, payload_fingerprint")) {
         return { rows: [{
           payment_event_id: input.paymentEventId,
-          tenant_id: "tenant-a",
-          payload_fingerprint: "a".repeat(64),
+          tenant_id: options.duplicateTenantId ?? "tenant-a",
+          payload_fingerprint: options.identicalDuplicate
+            ? claimedFingerprint
+            : "a".repeat(64),
           verification_state: "verified"
         } as Row], rowCount: 1 };
       }
@@ -152,6 +161,27 @@ describe("PostgreSQL subscription payment unit of work", () => {
     expect(db.calls.some(call => call.sql === "COMMIT")).toBe(false);
     expect(db.calls.at(-1)?.sql).toBe("ROLLBACK");
     expect(db.released).toBe(1);
+  });
+
+  it("returns duplicate for the same provider identity and identical immutable payload", async () => {
+    const db = fakePool({ duplicate: true, identicalDuplicate: true });
+    const unit = createPostgresSubscriptionPaymentUnitOfWork({
+      pool: db.pool, principal, tenantId: "tenant-a"
+    });
+    const result = await processSubscriptionPayment(unit, input);
+    expect(result).toEqual({ status: "duplicate_event", existingState: "verified" });
+    expect(db.calls.some(call => call.sql.includes("FROM rinovyx_subscription_invoices"))).toBe(false);
+    expect(db.calls.at(-1)?.sql).toBe("COMMIT");
+  });
+
+  it("does not disclose or process a provider identity owned by another tenant", async () => {
+    const db = fakePool({ duplicate: true, duplicateTenantId: "tenant-b" });
+    const unit = createPostgresSubscriptionPaymentUnitOfWork({
+      pool: db.pool, principal, tenantId: "tenant-a"
+    });
+    const result = await processSubscriptionPayment(unit, input);
+    expect(result.status).toBe("provider_event_identity_conflict");
+    expect(db.calls.some(call => call.sql.includes("FROM rinovyx_subscription_invoices"))).toBe(false);
   });
 
   it("fails closed when a provider identity is reused with a different payload", async () => {
