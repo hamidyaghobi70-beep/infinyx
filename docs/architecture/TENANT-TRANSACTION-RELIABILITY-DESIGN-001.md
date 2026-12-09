@@ -192,3 +192,49 @@ This document does not authorize:
 - activating workers/schedulers, endpoints, deployments, releases, or customer onboarding.
 
 All implementation and operational actions remain HOLD pending explicit Founder approval.
+
+## 14. Consumer compatibility audit — source review
+
+The following direct consumers were inspected at the reviewed branch head:
+
+- `src/security/authorized-tenant-operation.ts`
+- `src/persistence/tenant-membership.ts`
+- `src/security/tenant-authorization.ts`
+- `src/subscriptions/postgres-subscription-unit-of-work.ts`
+- `src/subscriptions/postgres-subscription-payment-unit-of-work.ts`
+- `src/persistence/postgres-pool-adapter.ts`
+- `src/security/security-audit.ts`
+
+### 14.1 Generic callback is not globally replay-safe
+
+`withTenantTransaction` accepts an arbitrary async callback. The authorized-operation wrapper passes its own `input.execute` callback through this boundary. The subscription unit-of-work adapters likewise accept arbitrary `work` callbacks and execute them inside the transaction.
+
+The current type contracts do not constrain callbacks to database-only work, and TypeScript cannot prove absence of external effects. Therefore, enabling retries globally or changing the default behavior would be unsafe and potentially breaking.
+
+**Required constraint:** retain no-retry behavior as the default. Any future retry-capable entry point must be opt-in and limited to a reviewed callback contract whose implementation performs only transaction-bound database operations and deterministic in-memory computation. Do not infer safety merely because a callback is passed a `TenantTransaction`.
+
+### 14.2 Security audit sink requires explicit transactional semantics
+
+`SecurityAuditSink.append(event, transaction?)` accepts an optional transaction. `runAuthorizedTenantOperation` calls audit logic from within its tenant transaction and may call the sink with that transaction; membership-bootstrap denial invokes the sink after the tenant transaction has been rolled back and the client released.
+
+The interface alone does not prove that every sink implementation is transaction-bound or replay-safe. Before any retry is enabled for this wrapper, each concrete sink implementation must be inspected and classified. A sink that writes to a separate store or performs an external side effect must not be called from a retryable callback unless a separately approved idempotent outbox design guarantees correctness.
+
+### 14.3 Subscription adapters are structurally transaction-bound but callback safety is caller-dependent
+
+Both PostgreSQL subscription unit-of-work adapters create the domain transaction facade from the authenticated tenant transaction and invoke the supplied `work` callback before the shared transaction commits. Their adapter methods issue tenant-scoped SQL and append audit rows through the same transaction facade.
+
+This is compatible with a future database-only retry mode only when the application callback is itself free of provider I/O, external audit sinks, queue publication, and other non-transactional effects. The refund service and command service inspected here use the supplied unit of work for domain reads/writes and do not call a payment provider; this source-level observation does not certify every future caller.
+
+### 14.4 Invitation transaction
+
+The invitation transaction helper has a separate callback signature and does not expose the ordinary tenant membership context. It must remain outside any new retry behavior until its call sites and token-consumption semantics are independently reviewed. Do not couple its behavior to a general tenant transaction retry change.
+
+### 14.5 Pool adapter and client disposal
+
+`src/persistence/postgres-pool-adapter.ts` maps the helper's destroy flag to the node-postgres `client.release(error)` disposal path. A future ambiguous-COMMIT or rollback-failure path should continue to destroy the client rather than return it to the pool. Integration tests must verify this behavior against the actual pool implementation.
+
+### 14.6 Compatibility decision
+
+The consumer audit rejects a transparent, global retry retrofit. The safe future direction is a separate, explicit retry policy/entry point for narrowly reviewed database-only workflows, with the existing no-retry helper behavior preserved for all other callers. No code changes are authorized by this finding.
+
+This section records source-level compatibility findings only; it is not proof of runtime sink behavior, PostgreSQL behavior, or test execution.
