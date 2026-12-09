@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "../../src/persistence/rinovyx-schema-readiness.js";
