@@ -4,6 +4,7 @@ import {
   type CreateSubscriptionRefundRequestInput
 } from "../../src/subscriptions/subscription-refund-service.js";
 import { applySubscriptionRefundCommand } from "../../src/subscriptions/subscription-refund-command-service.js";
+import { SubscriptionRefundRepositoryBoundaryError } from "../../src/subscriptions/subscription-refund-repository.js";
 import type {
   SubscriptionRefundUnitOfWork,
   SubscriptionRefundTransaction,
@@ -159,6 +160,8 @@ describe("subscription refund request application service", () => {
     if (created.status !== "created") return;
 
     const updated = await applySubscriptionRefundCommand(db.unit, {
+      authorize: async () => true
+    }, {
       authenticatedTenantId: "tenant-a",
       refundRequestId: created.request.refundRequestId,
       actor: { actorId: "finance-001", actorType: "platform_operator" },
@@ -186,6 +189,8 @@ describe("subscription refund request application service", () => {
     expect(created.status).toBe("created");
     if (created.status !== "created") return;
     const result = await applySubscriptionRefundCommand(db.unit, {
+      authorize: async () => true
+    }, {
       authenticatedTenantId: "tenant-a",
       refundRequestId: created.request.refundRequestId,
       actor: { actorId: "finance-001", actorType: "platform_operator" },
@@ -194,6 +199,26 @@ describe("subscription refund request application service", () => {
       command: { type: "approve", expectedVersion: 9, occurredAt: "2026-12-10T11:05:00.000Z" }
     });
     expect(result).toEqual({ status: "version_conflict" });
+    expect(db.audit).toHaveLength(1);
+  });
+
+
+  it("denies a refund command before persistence when authorization fails", async () => {
+    const db = fakeUnit();
+    const created = await createSubscriptionRefundRequest(db.unit, baseInput);
+    expect(created.status).toBe("created");
+    if (created.status !== "created") return;
+
+    await expect(applySubscriptionRefundCommand(db.unit, {
+      authorize: async () => false
+    }, {
+      authenticatedTenantId: "tenant-a",
+      refundRequestId: created.request.refundRequestId,
+      actor: { actorId: "store-user-001", actorType: "store_user" },
+      auditEventId: "audit-denied",
+      correlationId: "corr-denied",
+      command: { type: "approve", expectedVersion: 0, occurredAt: "2026-12-10T11:06:00.000Z" }
+    })).rejects.toBeInstanceOf(SubscriptionRefundRepositoryBoundaryError);
     expect(db.audit).toHaveLength(1);
   });
 
