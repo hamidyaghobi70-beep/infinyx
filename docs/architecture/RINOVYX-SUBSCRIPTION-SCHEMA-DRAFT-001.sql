@@ -164,10 +164,21 @@ CREATE TABLE rinovyx_subscription_payment_events (
   verification_state text NOT NULL CHECK (verification_state IN (
     'received', 'verified', 'rejected', 'reversed', 'unknown_outcome'
   )),
-  -- Canonical digest of immutable provider identity + normalized payload.
-  -- The adapter computes this after authenticating the provider message;
-  -- it is not a substitute for signature verification.
-  payload_fingerprint varchar(64) NOT NULL CHECK (payload_fingerprint ~ '^[0-9a-f]{64}
+  -- Canonical digest of immutable provider identity and normalized payload.
+  -- This detects identity reuse with changed content; it is not signature verification.
+  payload_fingerprint varchar(64) NOT NULL
+    CHECK (payload_fingerprint ~ '^[0-9a-f]{64}$'),
+  amount_minor_units bigint CHECK (amount_minor_units IS NULL OR amount_minor_units >= 0),
+  currency_code varchar(3) CHECK (currency_code IS NULL OR currency_code ~ '^[A-Z]{3}$'),
+  currency_minor_unit_exponent smallint
+    CHECK (currency_minor_unit_exponent IS NULL OR currency_minor_unit_exponent BETWEEN 0 AND 3),
+  provider_occurred_at timestamptz,
+  received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  verified_at timestamptz,
+  CHECK (
+    (verification_state = 'verified' AND verified_at IS NOT NULL)
+    OR verification_state <> 'verified'
+  ),
   PRIMARY KEY (tenant_id, payment_event_id),
   UNIQUE (provider_namespace, provider_account_ref, provider_event_id),
   UNIQUE (tenant_id, idempotency_key),
