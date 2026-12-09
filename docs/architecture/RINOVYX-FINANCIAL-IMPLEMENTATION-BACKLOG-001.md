@@ -309,3 +309,17 @@ DEC-FIN-07/08 are policy-approved. Numeric allowances, per-request caps, concurr
 **Current repository status:** no dedicated AI usage ledger, atomic quota reservation repository, metering registry, provider usage/cost import, cost repository, authenticated usage API or durable reconciliation worker is proven operational.
 
 **Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No provider, paid benchmark, code, migration, quota enforcement, worker or activation is authorized.
+
+## 19. Integrated financial acceptance traceability — FIN-010 R0.2.0
+
+Updated `docs/architecture/FIN-010-RINOVYX-FINANCIAL-ACCEPTANCE-VERIFICATION.md` with integrated invariants and exact-HEAD evidence gates across Order, Subscription, AI Usage/Cost, Commission and the four-domain ledger model.
+
+Current acceptance disposition remains:
+- Order amount decomposition / commission basis: NOT IMPLEMENTED / NOT TESTED.
+- Subscription end-to-end billing: NOT PROVEN.
+- AI quota/metering/provider-cost reconciliation: NOT IMPLEMENTED / NOT PROVEN.
+- Separate operational Subscription and AI ledgers: NOT IMPLEMENTED / NOT PROVEN.
+- Iran legal/accounting sign-off: NOT RECEIVED / NOT VERIFIED.
+- Exact-current-HEAD financial acceptance: NOT RUN / NOT ESTABLISHED.
+
+Design completion must not be reported as runtime readiness. Release remains on HOLD.
