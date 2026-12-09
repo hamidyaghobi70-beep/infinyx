@@ -395,6 +395,81 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       attempt_count: 1,
       last_error_code: "lease_expired_attempts_exhausted"
     });
+
+    // Positive claim-path fixture: create a valid confirmed order and a
+    // database receipt older than 24 hours, without altering production rows.
+    const dueOrder = await request(ownerApp)
+      .post("/store/orders")
+      .query({ tenantId })
+      .send({ items: [{ productId, quantity: 1 }] });
+    expect(dueOrder.status, JSON.stringify(dueOrder.body)).toBe(201);
+    const dueOrderId = dueOrder.body.orderId as string;
+    const dueOrderConfirmed = await request(ownerApp)
+      .post(`/store/orders/${dueOrderId}/confirm`)
+      .query({ tenantId })
+      .send({});
+    expect(dueOrderConfirmed.status).toBe(200);
+
+    const dueReceiptId = randomUUID();
+    const dueJobId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO rinovyx_order_payment_receipts
+         (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+          currency_minor_unit_exponent, received_at, recorded_by_user_id, idempotency_key)
+       VALUES ($1::uuid, $2, $3::uuid, 125000, 'IRR', 0,
+               clock_timestamp() - interval '25 hours', $4::uuid, $5)`,
+      [dueReceiptId, tenantId, dueOrderId, ownerUserId, `due-claim-${randomUUID()}`]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+         (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
+       SELECT $1::uuid, $2, receipt_id,
+              received_at + interval '24 hours',
+              received_at + interval '24 hours'
+         FROM rinovyx_order_payment_receipts
+        WHERE tenant_id = $2 AND receipt_id = $3::uuid`,
+      [dueJobId, tenantId, dueReceiptId]
+    );
+
+    const claimClients = await Promise.all([adminPool.connect(), adminPool.connect()]);
+    let claimResults;
+    try {
+      await Promise.all(claimClients.map(client =>
+        client.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId])
+      ));
+      claimResults = await Promise.all(claimClients.map(client =>
+        client.query<{
+          job_id: string; lease_token: string; locked_until: string; attempt_count: number;
+        }>(
+          `SELECT job_id::text, lease_token::text, locked_until::text, attempt_count
+             FROM public.claim_rinovyx_commission_suspension_outbox($1, $2, 1, 30)`,
+          [tenantId, `claim-test-${randomUUID()}`]
+        )
+      ));
+    } finally {
+      claimClients.forEach(client => client.release());
+    }
+    const claimedRows = claimResults.flatMap(result => result.rows);
+    expect(claimedRows).toHaveLength(1);
+    expect(claimedRows[0]).toMatchObject({
+      job_id: dueJobId,
+      attempt_count: 1
+    });
+    expect(claimedRows[0]?.lease_token).toBeTruthy();
+
+    const claimedState = await adminPool.query<{
+      state: string; attempt_count: number; locked_by: string | null; lease_token: string | null;
+    }>(
+      `SELECT state, attempt_count, locked_by, lease_token::text
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, dueJobId]
+    );
+    expect(claimedState.rows[0]).toMatchObject({
+      state: "processing",
+      attempt_count: 1,
+      lease_token: claimedRows[0]?.lease_token
+    });
   });
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
