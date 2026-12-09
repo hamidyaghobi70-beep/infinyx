@@ -1,8 +1,8 @@
 # RINOVYX — Route-to-Feature Entitlement Matrix
 
 **Document ID:** RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001  
-**Revision:** R0.1.0  
-**Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
+**Revision:** R0.2.0  
+**Status:** DRAFT — FOUNDER DESIGN BASELINE APPROVED — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
 **Parent:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Evidence baseline:** PR #177 head `3fd97adf45833a66cd4d04c3548276d29749da97`  
@@ -132,3 +132,36 @@ The following must be resolved before numeric pricing is defensible:
 This document does not authorize source-code changes, route guards, feature-key registration, entitlement publication, schema or migration changes, database roles/grants/RLS changes, provider connections, payment collection, commission changes, workers, deployment, release, or customer onboarding.
 
 **Disposition:** ROUTE-GROUP MAPPING COMPLETE AT ARCHITECTURE LEVEL; EXACT ENDPOINT MAPPING AND COMMERCIAL TIER ASSIGNMENT REMAIN OPEN. The next Founder decision package is the four-plan feature allocation followed by pricing, quotas and billing terms.
+
+
+## 10. Founder pricing decision alignment — R0.2.0
+
+The Founder has approved the proposed monthly price anchors as a design baseline only:
+- Basic: 299,000 toman/month
+- Professional: 699,000 toman/month
+- Pro: 1,490,000 toman/month
+- Business: from 3,900,000 toman/month, contract-based
+
+The proposed discount schedule is 0% monthly, 5% quarterly, 10% semiannual, and 15% annual. Preliminary quota assumptions and AI cost guardrails are documented in `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`.
+
+This decision does not assign every route to a paid tier and does not make any route commercially available. The route-to-feature mapping remains a security/product inventory; exact endpoint mapping, feature-key registration, and runtime enforcement remain unverified or incomplete.
+
+### 10.1 Corrected decision register
+
+| Item | State |
+|---|---|
+| Four plan identities | Recorded |
+| Monthly price anchors | FOUNDER APPROVED — DESIGN ONLY |
+| Billing discount schedule | APPROVED FOR DESIGN BASELINE |
+| Numeric capacity assumptions | PROPOSED; validation pending |
+| AI credit coefficients | OPEN; provider cost evidence required |
+| Exact endpoint-to-feature mapping | PARTIAL |
+| Feature keys registered in runtime catalog | NOT VERIFIED |
+| Subscription snapshot loader | NOT FOUND IN BOUNDED REVIEW |
+| Runtime entitlement checks in authenticated routes | NOT OBSERVED |
+| Plan publication / purchasability | NOT AUTHORIZED |
+| Production readiness | HOLD |
+
+Earlier statements in this document that pricing is "not set" are superseded only as to the design baseline. No production commercial configuration is implied.
+
+**Authorization boundary:** no source-code changes, route guards, feature-key registration, migrations, database permission changes, provider connections, payment collection, deployment, release, or customer onboarding are authorized.
