@@ -75,15 +75,23 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }]);
   });
 
-  it("keeps suspension outbox lifecycle functions non-executable by PUBLIC and the app role", async () => {
+  it("keeps suspension outbox lifecycle functions invoker-only and non-executable by PUBLIC or the app role", async () => {
     const result = await adminPool.query<{
       proname: string;
+      owner_name: string;
+      app_is_owner: boolean;
+      security_definer: boolean;
       app_can_execute: boolean;
       public_can_execute: boolean;
+      app_is_superuser: boolean;
+      app_bypasses_rls: boolean;
     }>(
       `SELECT
          procedure.proname,
-         has_function_privilege('infinyx_app', procedure.oid, 'EXECUTE') AS app_can_execute,
+         owner_role.rolname AS owner_name,
+         procedure.proowner = app_role.oid AS app_is_owner,
+         procedure.prosecdef AS security_definer,
+         has_function_privilege(app_role.oid, procedure.oid, 'EXECUTE') AS app_can_execute,
          EXISTS (
            SELECT 1
              FROM aclexplode(COALESCE(
@@ -92,11 +100,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
              )) AS privilege
             WHERE privilege.grantee = 0
               AND privilege.privilege_type = 'EXECUTE'
-         ) AS public_can_execute
+         ) AS public_can_execute,
+         app_role.rolsuper AS app_is_superuser,
+         app_role.rolbypassrls AS app_bypasses_rls
        FROM pg_proc AS procedure
        JOIN pg_namespace AS namespace
          ON namespace.oid = procedure.pronamespace
+       JOIN pg_roles AS owner_role
+         ON owner_role.oid = procedure.proowner
+       CROSS JOIN pg_roles AS app_role
        WHERE namespace.nspname = 'public'
+         AND app_role.rolname = 'infinyx_app'
          AND (
            (procedure.proname = 'claim_rinovyx_commission_suspension_outbox'
              AND pg_get_function_identity_arguments(procedure.oid) = 'p_tenant_id text, p_worker_id text, p_batch_size integer, p_lease_seconds integer')
@@ -110,22 +124,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        ORDER BY procedure.proname`
     );
 
-    expect(result.rows).toEqual([
-      {
-        proname: "claim_rinovyx_commission_suspension_outbox",
-        app_can_execute: false,
-        public_can_execute: false
-      },
-      {
-        proname: "recover_expired_rinovyx_commission_suspension_outbox",
-        app_can_execute: false,
-        public_can_execute: false
-      },
-      {
-        proname: "transition_rinovyx_commission_suspension_outbox_lease",
-        app_can_execute: false,
-        public_can_execute: false
-      }
+    expect(result.rows).toHaveLength(3);
+    for (const row of result.rows) {
+      expect(row.app_is_owner).toBe(false);
+      expect(row.security_definer).toBe(false);
+      expect(row.app_can_execute).toBe(false);
+      expect(row.public_can_execute).toBe(false);
+      expect(row.app_is_superuser).toBe(false);
+      expect(row.app_bypasses_rls).toBe(false);
+      expect(row.owner_name).not.toBe("infinyx_app");
+    }
+    expect(result.rows.map(row => row.proname)).toEqual([
+      "claim_rinovyx_commission_suspension_outbox",
+      "recover_expired_rinovyx_commission_suspension_outbox",
+      "transition_rinovyx_commission_suspension_outbox_lease"
     ]);
   });
 
