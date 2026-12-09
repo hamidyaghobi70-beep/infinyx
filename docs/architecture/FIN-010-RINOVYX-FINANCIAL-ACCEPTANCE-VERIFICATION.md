@@ -129,3 +129,21 @@ Acceptance must verify the blueprint against the exact candidate SHA. The sequen
 No new runtime capability is claimed by registering this blueprint. Existing acceptance gaps remain unchanged: order component decomposition, operational subscription billing, AI usage/cost ledgers, commission rate provisioning, full RLS/grant and restore evidence, dormant workers, legal/accounting sign-off and exact-current-HEAD integrated acceptance.
 
 **Disposition:** FINANCIAL RELEASE HOLD. This addendum authorizes no implementation, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment.
+
+
+## Financial migration dependency inventory traceability (R0.4.0)
+
+Read-only migration inventory and dependency map registered at `docs/architecture/RINOVYX-FINANCIAL-MIGRATION-DEPENDENCY-MAP-001.md` (ID: `RINOVYX-FIN-MIGRATION-MAP-001`, R0.1.0).
+
+Verified baseline findings:
+- Order migration 026 stores subtotal and total as equal and has no separate discount/tax/shipping components.
+- Commission migration 030 and its API use the existing total as the current merchandise basis; DEC-FIN-02 is therefore not satisfied by runtime schema.
+- Receipt migration 041 records immutable seller full-payment attestation against complete order total with database-owned `received_at`.
+- Outbox migrations 042–046 persist 24-hour evaluation work and its claim/lease/recovery guards; no worker activation is established.
+- Subscription SQL is present as a draft and PostgreSQL adapters are dormant/not API-provider wired; no executable subscription migration was found in the reviewed migration tree.
+- No AI customer-usage or provider-cost migration was found in the reviewed migration tree.
+- Two migration files share numeric prefix 030; the explicit syntax-check script omits the lead-conversion migration. Runner ordering and applied migration history remain to be verified.
+
+These findings add a migration-integrity validation gate; they do not assert that a live database migration has failed. The next safe work is a migration-runner/version and migration-history evidence review, followed by an order financial data migration design. No migration SQL is authorized or created by this addendum.
+
+**Disposition:** FINANCIAL RELEASE HOLD. No implementation, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized.
