@@ -1284,3 +1284,75 @@ The following require explicit Founder/business/accounting/legal decisions befor
 
 This section is architecture-only. No lifecycle implementation, entitlement enforcement, access hold, migration, provider integration, worker, scheduler, financial operation, or test execution is authorized or performed. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
+
+## 34. Plan Entitlement Matrix and Usage Enforcement Architecture
+
+### 34.1 Purpose and separation of concerns
+
+The four plan identities (Basic, Professional, Pro and Business) are packaging identities, not hard-coded authorization roles. A plan version describes a published commercial package; an entitlement snapshot describes the effective capabilities for one tenant and subscription period; usage records describe measured consumption. These are separate records with explicit provenance and versioning.
+
+The entitlement decision must be server-side and deny by default. UI visibility is advisory only and is never an authorization boundary. Every protected API/use case must evaluate the effective capability from an authoritative server-side decision or a short-lived, version-fenced projection whose freshness and revocation behavior are defined. Unknown capability keys, missing plan versions, missing or stale snapshots, inactive subscriptions and unresolved billing state fail closed for paid capabilities. Public/account-recovery and other explicitly approved pre-payment capabilities may be separately allow-listed; no such list is approved here.
+
+### 34.2 Entitlement taxonomy
+
+Represent entitlements as typed definitions rather than plan-name conditionals. The catalog should support at least:
+- boolean feature capability (enabled/disabled);
+- bounded quantity (integer or fixed-precision decimal with a declared unit);
+- rate limit (maximum operations per time window, with a defined window and enforcement key);
+- capacity limit (concurrent seats, connected channels, active campaigns or other named resources);
+- policy capability (an enumerated mode/version, never arbitrary client text).
+
+Each definition needs a stable key, data type, unit, scope (tenant, user, resource or integration), aggregation rule, reset/window semantics where applicable, enforcement points, default-deny behavior, and compatibility/deprecation policy. A value of zero, unlimited, not-applicable and absent must be distinct; do not overload null or zero to mean unlimited.
+
+### 34.3 Draft packaging matrix (no numeric commitments)
+
+The following is a packaging hypothesis for product review, not an approved promise that every capability is already built or release-ready. Exact keys, quotas, pricing, billing period, availability and commission relationship remain OPEN.
+
+| Capability family | Basic | Professional | Pro | Business |
+|---|---|---|---|---|
+| Core workspace and essential sales workflow | Candidate baseline | Candidate baseline | Candidate baseline | Candidate baseline |
+| AI-assisted sales and customer support | Limited package candidate | Expanded package candidate | Advanced package candidate | Highest package candidate |
+| Analytics and reporting depth | Essential | Expanded | Advanced | Advanced / multi-workspace candidate |
+| Team seats and role delegation | Minimal | Expanded | Larger team | Organization-level candidate |
+| Connected channels and integrations | Limited | Expanded | Advanced | Organization-level candidate |
+| Automation and campaign capacity | Limited | Expanded | Advanced | Highest package candidate |
+| Audit, export and administration | Essential | Expanded | Advanced | Organization-level candidate |
+| Support and service commitments | Standard policy TBD | Priority candidate | Higher priority candidate | Business service candidate |
+
+This matrix must be reconciled against the actual V0.1 roadmap and implementation inventory before publication. Do not represent candidate packaging as shipped functionality. Do not infer a commission discount, rate, waiver or settlement privilege from a subscription tier; commission agreement remains a separately versioned domain.
+
+### 34.4 Effective entitlement resolution
+
+Resolve effective access from a deterministic tuple: tenant, subscription identity, subscription state, immutable plan version, billing/payment state, effective period, approved overrides and active independent restriction records. Record the source/version of every override and its actor, reason, effective interval and audit reference. Precedence must be explicit: security/legal/platform restrictions can narrow access independently; subscription state determines paid-plan eligibility; a manual override cannot silently bypass a higher-priority restriction. No plan entitlement may clear a commission, security or legal hold.
+
+A snapshot is a projection, not the source of commercial truth. It must carry tenant ID, subscription ID, plan-version ID, entitlement-catalog version, subscription version, generated-at and effective-until timestamps, plus a deterministic fingerprint. Consumers must reject snapshots older than the authoritative version or outside the allowed freshness window. Cache invalidation and event delivery are at-least-once; consumers must be idempotent and version-fenced. For high-risk operations, re-check authoritative state inside the operation's transaction rather than relying solely on a cache.
+
+### 34.5 Usage metering and quota enforcement
+
+For each metered capability, define an authoritative usage event with stable event identity, tenant and scope, capability key, quantity, unit, occurred-at time, recorded-at time, source reference and canonical payload fingerprint. Prevent duplicate counting with a uniqueness constraint over the domain event identity. Corrections must be append-only adjustment events with reason and audit trail; never rewrite historical usage silently.
+
+Distinguish at least:
+- instantaneous capacity (for example, concurrent active resources), checked atomically against current state;
+- cumulative period usage (for example, operations per billing period), accumulated from idempotent usage events;
+- rolling-window rate limits, enforced with a concurrency-safe counter/token-bucket or equivalent mechanism;
+- billable metering, which requires a separate approved pricing and invoicing policy and must not be inferred from an entitlement quota.
+
+Quota check and resource creation must share one atomic boundary or use a reservation protocol with expiry, idempotency and reconciliation. A read-then-write check without locking/reservation is race-prone. Reservations need a unique operation identity, bounded lifetime, explicit consume/release/expire transitions and recovery for abandoned reservations. Define whether rejected attempts count toward usage; leave this OPEN until product/security approval.
+
+### 34.6 Boundary and abuse controls
+
+The server must derive tenant identity from authenticated principal/membership context, never from a client-supplied tenant ID alone. Every usage write and quota check must be tenant-scoped and covered by database isolation/RLS where applicable. Apply request-size and numeric bounds, validate units and time windows, reject negative or non-finite quantities, and avoid client clock authority for billing periods. Rate-limit keys must include the intended actor/tenant/resource scope to prevent both cross-tenant interference and quota bypass. Administrative overrides require least privilege, step-up where appropriate, reason capture, expiry and audit.
+
+### 34.7 Failure behavior and reconciliation
+
+If entitlement resolution is unavailable, stale or contradictory, fail closed for paid/high-risk capabilities while preserving only explicitly approved safe account functions. If usage metering is unavailable, do not silently grant unlimited usage. The product must choose per capability whether to reject, reserve, or enter a bounded degraded mode; this is an explicit policy decision, not a generic fallback. Reconcile usage events against source domain records, detect gaps/duplicates, and alert on drift. A replay must reuse the same event identity and fingerprint; same identity with changed content is a conflict requiring review.
+
+### 34.8 Required verification scenarios
+
+Before implementation, test plan-version immutability; effective-date boundaries; inactive, unpaid, expired and cancelled subscription states; unknown/missing entitlement; stale snapshot and out-of-order events; independent commission/security holds; concurrent requests at a quota boundary; duplicate and conflicting usage events; reservation expiry/recovery; tenant isolation; manual override expiry and audit; clock skew; cache outage; and reconciliation after database/worker failures. Include property-based or invariant tests for non-negative usage, no duplicate event counting, and no stale snapshot widening access. Real PostgreSQL integration tests are required for locking, RLS and transaction behavior; unit tests alone do not prove these properties.
+
+### 34.9 Decisions required before implementation or commercial publication
+
+Founder/product/security/accounting decisions remain OPEN for: exact entitlement keys and feature availability; numeric limits and units per plan; reset periods and timezone semantics; whether over-limit requests are blocked, queued or charged; treatment of failed/rejected attempts; seat and resource counting rules; add-on packaging; trial/pre-payment access; grace and downgrade behavior when existing usage exceeds a new limit; override authority and duration; usage retention and export; billable metering and its pricing; and any relationship (if any) between plan tier and commission terms.
+
+This section is architecture-only. It does not authorize code changes, migrations, database roles/grants/RLS changes, provider connections, worker/scheduler activation, pricing publication, financial operations, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
