@@ -312,3 +312,55 @@ Add focused tests for safe SQLSTATE extraction and sanitization, distinguishing 
 ### 16.5 Scope
 
 This taxonomy is a draft design contract only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. Implementation remains subject to explicit Founder authorization.
+
+## 17. PostgreSQL integration-test plan
+
+### 17.1 Test boundary and isolation
+
+Add a dedicated opt-in Vitest integration suite for the tenant transaction helpers, backed by a disposable PostgreSQL database or isolated schema/database created for the test run. The suite must not run against shared development, staging, or production data. It must use the real `pg` Pool adapter and actual database roles/RLS policies; fake-client tests remain unit tests only.
+
+The repository currently exposes `test:postgres`, but its configured file list does not include a tenant-transaction helper integration suite. The existing PostgreSQL RLS integration suite is a useful fixture/reference, not evidence that the helper's COMMIT-failure behavior has been tested. Any new test command must be opt-in and require an explicitly supplied disposable database connection; no migration is to be run against an existing environment as part of this design work.
+
+### 17.2 Deterministic database scenarios
+
+1. **Tenant isolation:** two tenants and two principals; verify context is transaction-local, membership is checked inside the transaction, cross-tenant rows remain inaccessible, and pooled connection reuse does not leak `app.tenant_id`.
+2. **Membership serialization:** concurrently revoke/suspend membership and start a tenant operation; verify the `FOR SHARE` lock gives the documented linearization behavior.
+3. **Definitive transaction abort:** induce a constraint violation inside the transaction and verify rollback, no partial writes, and no callback replay.
+4. **Deadlock:** use two real sessions with deliberately reversed row-lock order; assert one transaction receives SQLSTATE `40P01`, then verify the helper does not retry today. This test is characterization, not authorization to add retries.
+5. **Serialization failure:** under an explicitly selected SERIALIZABLE transaction in a test-only harness, create a reproducible write-skew conflict; assert SQLSTATE `40001` and current no-retry behavior. Do not silently change the production helper's isolation level.
+6. **Rollback failure/connection loss:** terminate the backend or sever the client while a transaction is open; verify the client is not reused and the pool replaces it.
+7. **Invitation flow:** verify token-hash lookup, tenant context binding, one-time acceptance semantics, and rollback on denial/failure using the real invitation tables/functions.
+8. **Audit atomicity:** tenant-scoped audit insert and domain write either commit together or roll back together; global denial audit occurs only after the tenant transaction releases its client.
+
+### 17.3 Ambiguous COMMIT fault injection
+
+A normal SQL error raised before COMMIT is not a substitute for a lost COMMIT acknowledgement. Use a controllable TCP proxy/fault-injection harness between the application and disposable PostgreSQL instance. It must support two independently asserted cases:
+
+- **Commit applied, acknowledgement dropped:** allow the COMMIT request to reach PostgreSQL, allow PostgreSQL to commit, then drop the server response before the client receives it. Reconcile from a fresh connection using a stable idempotency/domain key; assert the write exists exactly once, the application reports unknown outcome, the failed client is discarded, and no callback replay occurs.
+- **Commit not applied, connection dropped before request reaches server:** drop the connection before PostgreSQL receives COMMIT. Assert the application still reports unknown outcome (the client cannot prove non-application from its own transport failure), the connection is discarded, and reconciliation finds no committed row.
+
+The test harness must record which fault point was activated and independently inspect durable state from a separate connection. It must not infer commit outcome from the application's thrown error. If the selected proxy cannot prove packet direction/order, the test is not valid evidence and must be marked inconclusive.
+
+### 17.4 Pool disposal assertions
+
+After each ambiguous/failed-connection scenario, acquire a new client and prove it is a different backend session (for example, compare `pg_backend_pid()`). Verify the discarded backend is not returned to the idle pool. Assert pool counters and client lifecycle where the pg version exposes reliable metrics; do not make the test depend solely on an internal counter without a behavioral backend-session assertion.
+
+### 17.5 Acceptance criteria
+
+The integration suite is accepted only when it demonstrates: no cross-tenant context leakage; membership lock behavior; no implicit retry; explicit distinction between known abort and unknown commit outcome; client disposal after uncertain protocol state; exactly-once reconciliation using a stable idempotency identity; and atomic audit/domain writes. CI status and test results must be tied to the exact commit SHA and test database configuration. This plan itself is not proof that any scenario has been executed.
+
+## 18. Additional COMMIT ambiguity finding — global PostgreSQL security audit sink
+
+Source inspection of `src/security/postgres-security-audit-sink.ts` found a second instance of the same commit ambiguity class outside `withTenantTransaction`. For global events (`event.tenantId === null`), the sink owns a separate BEGIN / tenant-context-clear / INSERT / COMMIT transaction. If COMMIT throws while `transactionOpen` remains true, the catch block attempts ROLLBACK; `destroyClient` is set only when that rollback throws. If rollback returns successfully after a lost COMMIT acknowledgement, the sink may release the client as healthy even though the event may already have committed.
+
+This is not repaired by the tenant helper because the global audit path uses the raw `pg` pool directly. It also has a reconciliation gap: `recordSecurityAuditEvent` creates a fresh random event ID for each call, and the sink's public `append` interface does not expose a stable caller-supplied idempotency identity or a read-after-unknown-commit operation. A caller that retries the audit operation can therefore create a second event rather than confirm the first one.
+
+Required design response: classify this sink's COMMIT transport ambiguity separately; unconditionally discard the client after a COMMIT error; define stable audit event identity at the caller boundary for retry/reconciliation; and add fault-injection tests for applied-but-unacknowledged and not-applied COMMIT cases. Do not retrofit generic retries into the sink. Review all raw BEGIN/COMMIT-owning adapters for the same pattern before declaring the transaction reliability work complete.
+
+### 18.1 Global audit sink unit-test gap
+
+The source-level review also shows that the existing PostgreSQL audit sink unit test must be checked for COMMIT-failure coverage. A passing fake-client test cannot prove PostgreSQL commit ambiguity; it can only assert the sink's local release/disposal decision. The required assertions are: COMMIT failure always discards the client even if ROLLBACK appears to succeed; ROLLBACK failure also discards; the original safe error classification is preserved; and no automatic second append occurs.
+
+### 18.2 Scope
+
+Sections 17–18 are draft design and audit findings only. No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. The findings do not authorize implementation or database operations.
