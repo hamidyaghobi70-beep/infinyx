@@ -162,7 +162,7 @@ CREATE TABLE rinovyx_subscription_payment_events (
     'payment_succeeded', 'payment_failed', 'payment_reversed', 'payment_refunded'
   )),
   verification_state text NOT NULL CHECK (verification_state IN (
-    'received', 'verified', 'rejected', 'reversed', 'unknown_outcome'
+    'received', 'verified', 'rejected', 'review_required', 'reversed', 'unknown_outcome'
   )),
   -- Canonical digest of immutable provider identity and normalized payload.
   -- This detects identity reuse with changed content; it is not signature verification.
