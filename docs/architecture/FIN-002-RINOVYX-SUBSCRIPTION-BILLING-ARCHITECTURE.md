@@ -53,3 +53,26 @@ Therefore this is a meaningful domain-code foundation, not an operational subscr
 ## Currency integration gate (R0.1.2)
 
 The approved commercial anchors are expressed in toman, while the existing money utility validates ISO 4217 currency codes and minor-unit exponents. Subscription price versions and invoices must therefore persist a canonical ISO currency and exact integer amount, while retaining the toman display denomination and the 10:1 toman-to-rial conversion snapshot. Do not activate catalog prices until this representation is reviewed consistently across subscription, order and commission domains.
+
+
+## Deep lifecycle and persistence audit (R0.1.3)
+
+Read-only review of the subscription domain source confirms the following implemented code foundations:
+- Pure, version-fenced lifecycle transitions for initial payment, renewal, past-due, scheduled/immediate cancellation, expiry and suspension.
+- Tenant-scoped application service with optimistic compare-and-swap and atomic audit contract.
+- Plan publication guard that fails closed unless publication state, price version, entitlement version and effective window are configured.
+- Pure payment-to-invoice reconciliation requiring a trusted upstream adapter, exact amount/currency/exponent match, invoice period validation and authenticated successful payment evidence.
+- Payment processor contract for provider-event identity, payload conflict detection, duplicate suppression, conditional invoice-paid update and subscription/audit transition within one transaction.
+- Refund request workflow with idempotency contract, original-payment locking requirement, cumulative refund reservation checks and UNKNOWN_OUTCOME state.
+
+Critical gaps before operational billing:
+1. All four in-code plan entries remain `draft`; price and entitlement version IDs and effective windows are null. The approved toman prices and proposed discounts are not loaded into a runtime catalog.
+2. No subscription-specific migration was found in the branch migration inventory (44 migrations reviewed). The PostgreSQL adapters reference `rinovyx_subscriptions`, `rinovyx_subscription_audit_events`, invoice and payment-event tables, but these schemas are not present in this branch's migrations.
+3. The subscription PostgreSQL unit-of-work is explicitly not mounted to an API route. No authenticated subscription API was identified in the reviewed router composition.
+4. The reviewed source tree has no completed invoice issuance service/route or scheduled renewal invoice generator. The payment processor consumes an already-issued immutable invoice snapshot; it does not create the invoice or initiate collection.
+5. The payment reconciliation function explicitly does not authenticate provider signatures. It requires an upstream trusted provider/reconciliation adapter. No provider adapter, webhook endpoint or provider account mapping was identified.
+6. Refund workflow/application contracts exist, but no PostgreSQL refund adapter, provider refund handoff or refund API was identified. Therefore no refund execution is established.
+7. Renewal, expiry and past-due transitions are pure commands. No scheduled worker was identified to issue renewal invoices, process failed renewals, expire entitlements or apply grace/retry policy.
+8. Upgrade/downgrade proration and subscription plan-change orchestration are not established in the reviewed source.
+
+Conclusion: the subscription domain is a substantial but dormant code foundation. No end-to-end purchase, recurring billing, refund execution or paid entitlement enforcement is proven. The design-only Founder price baseline must not be activated by changing the plan catalog alone.
