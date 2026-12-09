@@ -19,7 +19,7 @@ export interface TrustedSubscriptionPaymentEvent {
   readonly providerAccountRef: string;
   readonly providerEventId: string;
   readonly eventType: SubscriptionPaymentEventType;
-  readonly authenticity: "verified";
+  readonly authenticity: "verified" | "unverified";
   readonly amountMinorUnits: string;
   readonly currencyCode: string;
   readonly currencyMinorUnitExponent: number;
