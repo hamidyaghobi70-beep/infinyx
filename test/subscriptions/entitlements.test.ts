@@ -113,6 +113,26 @@ describe("RINOVYX entitlement evaluation", () => {
     });
   });
 
+  it("fails closed when the stored feature snapshot is malformed or contains unknown keys", () => {
+    expect(evaluateFeatureEntitlement(
+      activeSnapshot({ features: null as unknown as readonly string[] }),
+      "products.manage",
+      NOW
+    )).toEqual({
+      allowed: false,
+      reason: "invalid_snapshot"
+    });
+
+    expect(evaluateFeatureEntitlement(
+      activeSnapshot({ features: ["products.manage", "admin.superuser"] }),
+      "products.manage",
+      NOW
+    )).toEqual({
+      allowed: false,
+      reason: "invalid_snapshot"
+    });
+  });
+
   it("throws a typed denial when a protected operation requires a missing feature", () => {
     expect(() => assertFeatureEntitled(activeSnapshot(), "orders.manage", NOW))
       .toThrow(FeatureNotEntitledError);
