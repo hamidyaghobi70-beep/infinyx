@@ -1680,3 +1680,65 @@ Acceptance requires complete-source status to be explicit, deterministic matchin
 Founder/finance/legal/provider decisions remain OPEN for reconciliation frequency, source-of-truth precedence, match fallback rules, materiality thresholds, exception aging, write-off authority, maker-checker thresholds, alert severity, operational ownership, data retention and regulatory reporting.
 
 This section is architecture-only. It does not authorize provider access, bank connectivity, financial reconciliation execution, write-offs, journal postings, schema/migration, roles/grants/RLS changes, worker activation, customer communication, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 39. Subscription Billing Security, Authorization and Abuse Controls
+
+### 39.1 Trust boundaries
+
+Treat browser/mobile clients, tenant administrators, platform operators, background workers, payment providers, webhook endpoints and internal billing services as separate trust zones. Client-supplied plan IDs, prices, amounts, tenant IDs, invoice states, payment outcomes, entitlement claims and timestamps are untrusted input. The server derives tenant scope from authenticated principal and authorized membership; it never trusts a tenant identifier supplied only in request data.
+
+Provider events are untrusted until signature verification, merchant-account/environment validation, replay checks and correlation succeed. Internal worker messages are also untrusted unless authenticated and authorized under a dedicated machine identity with bounded scope.
+
+### 39.2 Authentication and authorization
+
+Every billing command must require an authenticated principal and an explicit permission check for the target tenant and operation. Distinguish tenant owner, billing administrator, finance operator, support read-only, platform finance approver, reconciliation operator and machine worker capabilities. Exact role names and permission mapping remain OPEN and must align with the repository's canonical identity/membership model before implementation.
+
+Enforce object-level authorization for every invoice, payment, refund, subscription, event and reconciliation record. Do not infer authority from possession of an opaque ID. Cross-tenant access must fail closed and must not reveal whether another tenant's financial object exists. Platform-wide privileges require separate authorization, reason capture and audit.
+
+### 39.3 Pricing and command integrity
+
+All amounts, currency, tax components, plan entitlements and price versions are computed or validated server-side from immutable published catalog versions. Reject client attempts to override authoritative totals or downgrade an invoice amount. Use integer minor units or an explicitly defined decimal representation with currency exponent rules; floating-point arithmetic is prohibited for financial amounts.
+
+Every state-changing billing command uses a stable idempotency identity, canonical payload fingerprint, tenant scope, actor identity and policy version. Same key with changed payload is a conflict. Apply request size limits, schema validation, rate limits and replay protection. Avoid exposing internal provider keys, raw payloads or detailed security failure reasons to untrusted clients.
+
+### 39.4 Secrets and payment data
+
+Provider credentials must be stored in an approved secret-management boundary, never in source control, client bundles, ordinary logs, architecture documents or tenant-readable settings. Rotate and revoke credentials through an audited operational process. Separate credentials by environment and merchant account; test credentials must not authorize live charges.
+
+Use provider-hosted/tokenized payment collection where possible. Do not store primary account numbers, CVV/CVC, PIN data or raw payment authentication secrets. Store only provider tokens/references and minimum metadata required for reconciliation, subject to provider contract and legal review. Protect tokens as secrets and prevent them from being exposed in URLs, analytics, crash reports or support exports.
+
+### 39.5 Webhook endpoint hardening
+
+Webhook ingress must validate provider signature over the exact raw request bytes according to provider specification, enforce timestamp/replay window, merchant account and environment, and cap body size. Parse only after signature validation where required by the provider's scheme. Persist verified event identity/fingerprint before acknowledging durable acceptance. Return provider-compatible responses without leaking tenant or financial details.
+
+Do not use webhook delivery as the sole mechanism for final settlement reconciliation. Duplicate delivery must be safe; invalid signatures must not mutate financial state; same event identity with changed content must be quarantined. Key rotation and overlapping verification keys require explicit provider-specific policy.
+
+### 39.6 Least privilege for workers and data access
+
+Schedulers and workers receive dedicated machine identities and narrowly scoped database privileges. They must not inherit broad application or owner roles. Claim, renew, complete, retry, dead-letter and reconciliation transitions require lease-token fencing and explicit function/table grants. A worker must not be able to alter immutable ledger history, bypass tenant isolation or initiate arbitrary refunds.
+
+Use row-level security or equivalent tenant enforcement consistently, including background jobs and administrative paths. Security-definer functions require fixed safe search paths, minimal execute grants, explicit tenant derivation and documented ownership. Migration and role/grant design require a separate review and approval; this section creates none.
+
+### 39.7 Abuse detection and operational safeguards
+
+Apply tenant- and actor-scoped rate limits to quote generation, checkout initiation, payment-method changes, cancellation, refund requests, webhook retries where exposed, and support actions. Detect repeated failed payment attempts, idempotency-key conflicts, anomalous refund velocity, mismatched merchant accounts, signature failures and unusual privilege use.
+
+High-risk actions may require step-up authentication, cooling-off period or maker-checker approval under approved policy. Do not lock a tenant solely from an unverified payment event or noisy signal. Security restrictions remain independent from subscription and commission restrictions and must be explainable through an audited reason code.
+
+### 39.8 Security logging and incident response
+
+Log security-relevant command identity, actor, tenant scope, authorization decision, provider event reference, correlation ID, outcome and reason code. Exclude credentials, payment secrets, raw authentication headers and unnecessary personal data. Protect logs from unauthorized modification and define retention/access policy.
+
+Define incident procedures for leaked provider credentials, forged/replayed webhook, cross-tenant disclosure, duplicate charge/refund, compromised worker identity, journal tampering attempt and unauthorized plan/price change. Procedures must include containment, credential revocation, evidence preservation, reconciliation, customer/regulatory notification assessment and controlled recovery. Ownership and response targets remain OPEN.
+
+### 39.9 Required verification scenarios
+
+Before implementation, test tenant-ID spoofing; cross-tenant object enumeration; membership revocation during billing command; role downgrade during session; unauthorized refund/cancel/price publication; client amount tampering; currency exponent/overflow boundaries; idempotency fingerprint mismatch; webhook invalid signature/replay/wrong account/wrong environment; secret leakage in logs; worker over-privilege; stale lease token; RLS bypass attempts; security-definer search-path safety; rate-limit evasion; maker-checker separation; and audit completeness under database failure.
+
+Acceptance requires server-derived tenant scope, deny-by-default authorization, no client authority over financial facts, protected provider secrets, no sensitive payment data storage, authenticated webhook evidence, least-privilege workers and complete security auditability.
+
+### 39.10 Approval boundary
+
+Founder/security/legal/provider decisions remain OPEN for canonical role mapping, step-up authentication, refund approval thresholds, rate limits, webhook replay window, secret-management provider, token retention, incident severity and notification obligations, log retention, worker identity and database grant design.
+
+This section is architecture-only. It does not authorize credential creation/rotation, provider connection, payment operations, role/grant/RLS changes, migration, worker activation, security policy deployment, production enforcement, release or deployment. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
