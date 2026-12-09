@@ -39,3 +39,11 @@ Block release until domain/integration tests, tenant isolation, reconciliation, 
 
 ## Non-authorization
 No paid/live test, provider connection, migration, production operation, release or deployment is authorized.
+
+## Existing evidence versus outstanding verification (R0.1.1)
+
+Test source files exist for subscription lifecycle/services/payment processing, commission routes and commission calculation/settlement policy. Their existence does not itself prove that they passed on the current commit.
+
+At reviewed documentation HEAD `7c5f4c1be46fe98afafbc2e29b18415a13d4cbbe`, RINOVYX Browser E2E run #1260 completed successfully. CI run #5011 was still queued at the last status check. Earlier green runs on a previous code/document baseline do not replace exact-HEAD evidence.
+
+The acceptance report must separately track: source presence, test presence, exact-commit execution result, database migration/RLS verification, operational worker status, provider integration status and Founder release approval. A green browser E2E result alone is not financial acceptance.
