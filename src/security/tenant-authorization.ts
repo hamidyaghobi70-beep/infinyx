@@ -96,7 +96,6 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   "order.create",
   "order.update",
   "marketing.manage",
-  "sales.reply.suggest",
   "customer.followup.manage"
 ];
 
