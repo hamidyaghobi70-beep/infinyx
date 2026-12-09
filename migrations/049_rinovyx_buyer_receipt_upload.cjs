@@ -18,6 +18,9 @@ exports.up = pgm => {
     GRANT UPDATE (payment_status) ON public.rinovyx_buyer_checkouts TO infinyx_rinovyx_buyer_executor;
     GRANT INSERT ON public.rinovyx_buyer_payment_receipts,
       public.rinovyx_buyer_payment_review_events TO infinyx_rinovyx_buyer_executor;
+    CREATE UNIQUE INDEX rinovyx_buyer_receipt_checkout_digest_unique
+      ON public.rinovyx_buyer_payment_receipts(tenant_id, checkout_id, sha256)
+      WHERE upload_state = 'clean';
 
     ALTER FUNCTION public.rinovyx_buyer_checkout_status(bytea)
       OWNER TO infinyx_rinovyx_buyer_executor;
@@ -36,6 +39,7 @@ exports.up = pgm => {
     AS $function$
     DECLARE checkout_row record;
       existing_receipt uuid;
+      inserted_receipt uuid;
     BEGIN
       IF p_token_hash IS NULL OR octet_length(p_token_hash) <> 32
          OR p_receipt_id IS NULL
@@ -74,7 +78,19 @@ exports.up = pgm => {
          detected_mime, byte_size, upload_state, review_state)
       VALUES
         (p_receipt_id, checkout_row.tenant_id, checkout_row.checkout_id,
-         p_object_key, p_sha256, p_detected_mime, p_byte_size, 'clean', 'submitted');
+         p_object_key, p_sha256, p_detected_mime, p_byte_size, 'clean', 'submitted')
+      ON CONFLICT (tenant_id, checkout_id, sha256) WHERE upload_state = 'clean'
+      DO NOTHING
+      RETURNING receipt_id INTO inserted_receipt;
+      IF inserted_receipt IS NULL THEN
+        SELECT receipt_id INTO existing_receipt
+          FROM public.rinovyx_buyer_payment_receipts
+         WHERE tenant_id = checkout_row.tenant_id
+           AND checkout_id = checkout_row.checkout_id
+           AND sha256 = p_sha256 AND upload_state = 'clean'
+         LIMIT 1;
+        RETURN jsonb_build_object('kind','duplicate','receiptId',existing_receipt);
+      END IF;
 
       UPDATE public.rinovyx_buyer_checkouts
          SET payment_status = 'receipt_submitted', updated_at = clock_timestamp()
