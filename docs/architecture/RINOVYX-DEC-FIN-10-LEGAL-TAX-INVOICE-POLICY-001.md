@@ -1,6 +1,6 @@
 # RINOVYX DEC-FIN-10 — Legal, Tax, Invoicing and Merchant Contract Readiness
 **ID:** RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-001 | **Revision:** R0.1.0
-**Status:** PROPOSAL — FOUNDER DECISION REQUIRED — LEGAL/ACCOUNTING REVIEW REQUIRED
+**Status:** FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY — LEGAL/ACCOUNTING REVIEW REQUIRED
 **Date:** 2026-12-10
 **Parent:** RINOVYX-FOUNDER-FIN-DECISIONS-001.md
 
@@ -88,8 +88,8 @@ Approve or revise the following policy/design defaults:
 **Approval boundary:** Founder approval settles product policy/design only. It does not certify legal compliance or authorize code, migration, tax-system/provider connection, payment collection, money movement, invoice issuance, publication, merge, release or deployment.
 
 ## 11. Proposed decision state
-**DEC-FIN-10: PENDING FOUNDER DECISION.**
-**Commercial legal/tax readiness: NOT VERIFIED.**
+**DEC-FIN-10: FOUNDER APPROVED — POLICY/ARCHITECTURE ONLY.**
+**Commercial legal/tax readiness: NOT VERIFIED — WRITTEN IRAN-SPECIFIC REVIEW REQUIRED.**
 **Financial activation: NOT AUTHORIZED.**
 
 
