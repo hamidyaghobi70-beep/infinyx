@@ -1983,3 +1983,101 @@ Before implementation, convert each row into transition tests that prove allowed
 ### 42.8 Status and authorization boundary
 
 This canonical glossary and matrix are DRAFT — NOT APPROVED — DESIGN ONLY. They do not authorize enum/API/schema changes, migrations, roles/grants/RLS changes, provider integration, payment/refund operations, worker activation, customer communication, production enforcement, release or deployment.
+
+## 43. Canonical Command, Event Identity and Idempotency Catalogue
+
+### 43.1 Identity contract
+
+Every state-changing command and externally delivered event must declare an identity contract before implementation. The contract records: identity owner; namespace; tenant or merchant-account scope; stable key source; canonical payload fields; fingerprint algorithm/version; retention and uniqueness horizon; exact replay response; changed-payload conflict; concurrent-claim behavior; unknown-outcome recovery; and audit/outbox effects.
+
+An idempotency key is not a substitute for authorization, business uniqueness, optimistic concurrency, provider idempotency or financial constraints. Each control addresses a different failure mode and may be required simultaneously.
+
+### 43.2 Canonical identity categories
+
+| Operation category | Candidate stable identity scope | Canonical payload fields to bind | Required replay behavior |
+|---|---|---|---|
+| Subscription create | Tenant + caller command key | Plan/price version, billing account, requested start, actor | Same key/fingerprint returns original subscription result; changed payload conflicts. |
+| Plan change / quote acceptance | Tenant + change command key | Subscription ID/version, target plan/price version, effective timing, quote fingerprint | Exact replay returns same change; stale version or changed target conflicts. |
+| Renewal invoice creation | Tenant + subscription + immutable period + renewal kind | Subscription version, period boundaries, price version, currency, amount/tax snapshot | Unique invoice obligation; repeated scheduler execution returns same invoice. |
+| Payment attempt creation | Tenant + invoice + internal attempt ID | Amount, currency, provider namespace/account, payment method token reference, attempt policy | Same attempt returns existing handoff state; unresolved attempt blocks a second logical attempt. |
+| Provider payment request | Provider namespace + merchant account + persisted provider idempotency key | Internal attempt ID, amount, currency, invoice reference | Reuse only under documented provider guarantee; timeout is UNKNOWN_OUTCOME, not a new key. |
+| Provider event ingestion | Provider namespace + merchant account + environment + provider event ID | Canonical authenticated event payload, event type, referenced object, amount/currency | Same fingerprint is duplicate; same identity with changed fingerprint is quarantined conflict. |
+| Payment allocation | Tenant + confirmed payment identity + invoice allocation identity | Invoice ID, payment ID, amount, currency, allocation order/policy | Exact replay returns same allocation; cumulative allocation cannot exceed applicable amount. |
+| Refund request | Tenant + original payment + caller refund command key | Amount, currency, reason, original payment, policy version | Same request returns original refund; changed amount/reason conflicts; concurrent requests reserve balance atomically. |
+| Provider refund request | Provider namespace + merchant account + refund attempt key | Internal refund ID, original provider payment ID, amount, currency | Same provider request identity is reconciled; no new request while outcome unknown. |
+| Cancellation | Tenant + subscription + cancellation command key | Subscription version, reason category, requested effective time | Exact replay returns same scheduled/effective outcome; changed terms conflict. |
+| Credit/void/chargeback resolution | Tenant + source document/event + resolution command key | Source ID, action type, amount/currency if applicable, reason, approval | Each distinct authorized resolution has one immutable result and linked journal effect. |
+| Reconciliation run | Source account + period/window + run command identity | Source watermark, scope, policy version, source completeness | Repeat run is reproducible or creates a controlled delta; no duplicate financial posting. |
+| Reconciliation resolution | Tenant/merchant account + exception ID + resolution command key | Resolution type, evidence references, target records, approval | Exact replay returns same resolution; conflicting resolution requires explicit supersession workflow. |
+| Entitlement projection | Tenant + aggregate version + projection type | Subscription/hold/usage source versions, policy version | Reprocessing same source versions is a no-op; stale projection cannot overwrite newer state. |
+| Commission payment receipt | Tenant + order + seller-supplied idempotency key | Order ID, key, expected order identity | Preserve existing order/key matching rules; seller assertion remains distinct from bank verification. |
+| Commission assessment/adjustment/settlement | Existing commission domain identity and explicit command identity | Order/dispute/payment-submission identity, amount, currency, adjustment reason | Keep commission keys and journal/ledger effects separate from subscription billing keys. |
+
+This table proposes identity scopes, not new database constraints. Each row must be reconciled with existing source contracts before implementation.
+
+### 43.3 Canonical fingerprint rules
+
+A fingerprint must be calculated from a versioned canonical representation, not raw JSON serialization or client-supplied hash. The canonicalization specification must define:
+- field inclusion and exclusion;
+- normalized identifiers and enum values;
+- exact monetary representation and currency;
+- timestamp/time-zone normalization;
+- null versus omitted field semantics;
+- array ordering where order is meaningful;
+- Unicode/text normalization where text is part of identity;
+- algorithm and canonicalization version;
+- treatment of secret/token references without storing secret material.
+
+The fingerprint must bind every field whose change would alter the business meaning of the command. Server-derived fields (authenticated tenant, actor, provider account, price version and policy version) must be included where they constrain the operation. Do not include ephemeral transport metadata that may differ on a legitimate retry.
+
+### 43.4 Claim, execute and result persistence
+
+For database-backed commands, the idempotency claim, authoritative domain transition, audit record, durable result and outbox intent should commit atomically where they share a database. A concurrent request with the same identity must wait, return the committed result, or receive a bounded in-progress response; it must not execute a second business effect.
+
+For provider handoffs, persist the internal operation and provider idempotency identity before network I/O. External response persistence is a subsequent transition. If the process crashes after handoff or the response is lost, recovery queries/reuses the same provider identity under that provider's documented semantics. Never infer that the provider did nothing from the absence of a local response row.
+
+### 43.5 Retention and key reuse
+
+Idempotency retention must cover the full period in which a retry, webhook replay, reconciliation or customer dispute can legitimately recur. Exact durations remain OPEN and must consider provider retention limits, invoice/dispute lifecycle, legal record retention and data minimization.
+
+After detailed result data expires, retain a minimal tombstone or immutable identity record for as long as needed to prevent unsafe key reuse. Do not silently recycle an identity while a related invoice, payment, refund, journal or dispute remains unresolved. Provider event retention and command-result retention may differ but must be explicitly documented.
+
+### 43.6 Error/result taxonomy
+
+Every operation contract must distinguish:
+- completed success with durable result;
+- exact duplicate with original result;
+- in-progress operation with bounded retry guidance;
+- stable conflict due to changed payload;
+- stale version/domain precondition failure;
+- definitive rejection/decline;
+- definitive rollback/abort;
+- UNKNOWN_OUTCOME requiring reconciliation with the same identity;
+- terminal manual-review state;
+- retryable infrastructure failure only where the operation is proven not to have taken effect.
+
+Public API responses remain sanitized. Internal observability may use allowlisted reason codes and correlation references, never raw provider credentials, payment secrets, SQL, or unnecessary personal data.
+
+### 43.7 Cross-domain isolation
+
+Idempotency namespaces must not permit accidental collision or financial netting between:
+- customer order payment receipts;
+- commission assessment and commission settlement;
+- subscription invoice collection;
+- subscription refunds/credits/chargebacks;
+- provider event inbox;
+- entitlement projection and restriction holds.
+
+A shared infrastructure library may implement canonical fingerprinting or result persistence, but each domain owns its identity semantics and authorization. A commission key cannot satisfy a subscription invoice command, and a provider event ID cannot be used as a caller's cancellation key.
+
+### 43.8 Required verification
+
+For every catalogue row, tests must cover same-key/same-payload replay, same-key/changed-payload conflict, concurrent duplicate requests, crash before and after durable claim, crash after external handoff, lost database COMMIT acknowledgement, provider timeout after possible capture, retention/tombstone behavior, tenant/account namespace collision, stale aggregate version, duplicate/out-of-order event delivery, and audit/outbox/journal uniqueness.
+
+Provider-specific tests must prove the actual idempotency window and query/recovery semantics; mocks or generic interfaces do not establish provider guarantees. Database tests must use the actual application role and relevant constraints/RLS.
+
+### 43.9 Decisions and authorization boundary
+
+OPEN decisions include fingerprint algorithm/canonicalization version, key format, per-operation retention horizons, in-progress response semantics, provider key strategy, tombstone retention, caller key length/entropy, command ownership and exact API error mapping. Existing commission identity behavior must be preserved unless a separate approved remediation is specified.
+
+This catalogue is DRAFT — NOT APPROVED — DESIGN ONLY. It authorizes no code, API, schema, migration, role/grant/RLS, provider, payment, refund, worker, production, release or deployment change.
