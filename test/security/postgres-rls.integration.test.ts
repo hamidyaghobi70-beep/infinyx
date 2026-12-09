@@ -1801,7 +1801,7 @@ const fixtureClient = await adminPool.connect();
     const assessed = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
       .query({ tenantId: rateTenant })
-      .send({ salePaymentConfirmed: true });
+      .send({});
     expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
     expect(assessed.body.assessment).toMatchObject({
       rate_bps: 500,
@@ -2494,7 +2494,7 @@ const fixtureClient = await adminPool.connect();
 
     const assessmentResponse = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
-      .send({ salePaymentConfirmed: true });
+      .send({});
     expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(201);
     const assessment = assessmentResponse.body.assessment as {
       assessment_id: string; commission_minor_units: string; settlement_date: string; state: string;
