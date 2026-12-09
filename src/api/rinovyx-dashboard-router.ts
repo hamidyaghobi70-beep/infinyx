@@ -151,17 +151,17 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
               [tenantId]
             ),
             tx.query<LeadCohort>(
-              \`SELECT
+              `SELECT
                  count(*) FILTER (WHERE created_at >= now() - interval '30 days'
                    AND (record_type = 'lead' OR converted_at IS NOT NULL))::int AS leads_created_last_30_days,
                  count(*) FILTER (WHERE created_at >= now() - interval '30 days'
                    AND converted_at IS NOT NULL)::int AS converted_from_last_30_days
                FROM customers
-              WHERE tenant_id = $1 AND archived_at IS NULL\`,
+              WHERE tenant_id = $1 AND archived_at IS NULL`,
               [tenantId]
             ),
             tx.query<CampaignFunnel>(
-              \`SELECT mc.campaign_id::text AS campaign_id, mc.name, mc.channel,
+              `SELECT mc.campaign_id::text AS campaign_id, mc.name, mc.channel,
                       count(c.customer_id) FILTER (
                         WHERE c.record_type = 'lead' OR c.converted_at IS NOT NULL
                       )::int AS lead_count,
@@ -182,7 +182,7 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
                 WHERE mc.tenant_id = $1
                 GROUP BY mc.campaign_id, mc.name, mc.channel, mc.created_at
                 ORDER BY mc.created_at DESC, mc.campaign_id DESC
-                LIMIT 20\`,
+                LIMIT 20`,
               [tenantId]
             )
           ]);
