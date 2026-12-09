@@ -1,0 +1,180 @@
+# RINOVYX Financial Implementation Backlog
+**ID:** RINOVYX-FIN-BACKLOG-001 | **Revision:** R0.1.0
+**Status:** DRAFT — NOT APPROVED FOR IMPLEMENTATION
+**Parent:** RINOVYX-FIN-READINESS-001
+**Scope:** Dependency-ordered work packages for subscription, commission, AI usage/cost, financial ledgers, security and operational acceptance.
+
+> Governance: This backlog is an implementation-planning artifact only. It does not authorize code changes, schema migrations, provider connections, paid tests, worker/scheduler activation, customer billing, automatic suspension, merge, release or deployment. Founder approval of a design does not imply implementation permission.
+
+## 1. Delivery rules
+
+1. Resolve commercial and accounting policy decisions before encoding them in runtime behavior.
+2. Keep Subscription, AI Usage/Cost and Commission as separate financial domains and ledgers.
+3. Every financial write must be tenant-scoped, idempotent, auditable and recoverable.
+4. Preserve immutable posted history; correct it with linked reversal/adjustment records.
+5. Treat external payment/model outcomes as potentially unknown. Never retry an ambiguous handoff without reconciliation.
+6. Tests must run against the exact commit proposed for acceptance. A test file or a prior green run is not proof for a newer commit.
+7. Do not activate background workers or automatic suspension until explicit operational authorization is recorded.
+8. Keep plan prices, discounts, quotas, commission rates and provider price schedules versioned and effective-dated.
+
+## 2. Open decision register — P0
+
+These decisions block final implementation contracts. Record each decision and its effective date before dependent tasks begin.
+
+| Decision ID | Required Founder/business decision | Current evidence / constraint | Blocks |
+|---|---|---|---|
+| DEC-FIN-01 | Commission applies to campaign-attributed orders only, or all qualifying store sales? | Current assessment accepts campaign-attributed orders only | Commission eligibility and merchant promise |
+| DEC-FIN-02 | Commission base: gross paid amount or normalized net amount? Define tax, shipping, discounts and partial fulfillment | Current basis uses total order minor units; separate components not established | Assessment calculation and statements |
+| DEC-FIN-03 | Refund, cancellation, chargeback and partial-refund treatment | Must preserve posted history through linked adjustments/reversals | Ledger and dispute workflows |
+| DEC-FIN-04 | Effective commission rates, who may propose/approve them, and version/effective-date rules | No Founder-approved rate; assessment fails closed without effective rule | Rate provisioning and assessment |
+| DEC-FIN-05 | Subscription policy: trial eligibility, one-trial rule, grace, retry/dunning, cancellation, renewal, proration and refund | Trial concept discussed; several policy details unresolved | Billing lifecycle and customer terms |
+| DEC-FIN-06 | Confirm plan price anchors and discount schedule for eventual publication | Design baseline only: Basic 299k, Professional 699k, Pro 1.49m, Business from 3.9m toman; quarterly 5%, semiannual 10%, annual 15% | Catalog publication and invoice snapshots |
+| DEC-FIN-07 | AI quota units, included credits, overage policy and plan entitlements | Quotas provisional; provider cost benchmarks absent | Reservation and entitlement enforcement |
+| DEC-FIN-08 | AI unknown-outcome and customer-visible retry/refund policy | Provider billing outcome may remain ambiguous | Usage settlement and support runbooks |
+| DEC-FIN-09 | Automatic 24-hour suspension or manual review? Define grace, notice, appeal and reinstatement | Outbox event is durable but worker is dormant | Suspension worker and operational runbook |
+| DEC-FIN-10 | Legal entity, tax/invoice requirements, currency presentation and merchant agreement language | Requires jurisdiction-specific legal/accounting review | Customer billing and publication |
+
+**Decision rule:** No engineering default may silently resolve a commercial decision. Where no decision exists, fail closed or keep the feature unavailable.
+
+## 3. Work packages and dependency order
+
+### EPIC A — Financial domain contracts and invariants
+**Priority:** P0 | **Depends on:** DEC-FIN-01 through DEC-FIN-10 as applicable
+
+- A-01: Publish a domain glossary for subscription, invoice, payment attempt, payment event, AI reservation, usage event, provider cost, commission assessment, statement, settlement, dispute, adjustment and reversal.
+- A-02: Define state machines and permitted transitions for each aggregate; identify terminal, retryable and UNKNOWN_OUTCOME states.
+- A-03: Define immutable snapshot schemas and versioning for plan price, discount, entitlement, commission rate, AI model price and merchant agreement.
+- A-04: Define canonical money contract: ISO currency code, integer minor units, display denomination, conversion rate/version and rounding rules. Toman display must map exactly to canonical IRR; never encode IRT as a standard ISO code.
+- A-05: Define domain ownership and prohibit cross-domain balance netting without an explicit, audited settlement contract.
+
+**Acceptance:** Every state transition has an owner, preconditions, durable evidence, idempotency rule and recovery path. No unresolved decision is represented as a production default.
+
+### EPIC B — Shared financial persistence, audit and tenant controls
+**Priority:** P1 | **Depends on:** EPIC A
+
+- B-01: Inventory existing schema/migrations and map each required aggregate to its authoritative table and owner.
+- B-02: Design subscription/invoice/payment/refund persistence with unique idempotency keys and immutable provider event evidence.
+- B-03: Design AI reservation, usage, provider-cost and reconciliation persistence independently from subscription and commission.
+- B-04: Preserve commission ledger ownership; add only the missing linked references and reconciliation projections required by approved contracts.
+- B-05: Add transaction-scoped tenant enforcement, RLS policies, least-privilege grants and platform-only operation boundaries.
+- B-06: Define append-only audit evidence, correlation IDs, actor identity, policy version and timestamp source.
+- B-07: Define backup, restore, retention, privacy deletion/retention conflict and disaster recovery procedures.
+
+**Acceptance:** Migration review proves forward/backward safety; tenant-negative tests prove no cross-tenant access; duplicate writes are rejected or return the original result; restore/reconstruction tests preserve ledger integrity. Schema-presence checks alone are insufficient.
+
+### EPIC C — Subscription billing completion
+**Priority:** P2 | **Depends on:** EPIC A, B and DEC-FIN-05/06/10
+
+- C-01: Version and approve the four-plan catalog and entitlement sets; keep unapproved prices unpublished.
+- C-02: Complete subscription migrations, repository wiring and transaction boundaries.
+- C-03: Mount tenant-authenticated subscription APIs with explicit membership and permission checks.
+- C-04: Implement invoice issuance from immutable plan/discount/tax snapshots.
+- C-05: Define provider-neutral payment interface and verified provider event adapter; no provider selection or connection is implied here.
+- C-06: Implement idempotent webhook/event ingestion, signature verification, replay defense and event-to-invoice reconciliation.
+- C-07: Implement renewal, retry/dunning, grace, expiry, cancellation and proration state transitions.
+- C-08: Complete refund workflow from approval through provider handoff and reconciliation.
+- C-09: Ensure expiry restricts paid features without deleting store data; define read/export and reinstatement behavior.
+- C-10: Implement durable scheduler/outbox processing only after separate activation authorization.
+
+**Acceptance:** No paid entitlement without verified payment; no duplicate invoice/payment effect; expired subscriptions preserve store data; refund and renewal failure states are deterministic and recoverable; all tenant APIs enforce membership.
+
+### EPIC D — AI usage quota and cost accounting
+**Priority:** P3 | **Depends on:** EPIC A, B and DEC-FIN-07/08; provider choice and cost evidence are prerequisites
+
+- D-01: Define billable usage dimensions (provider, model, input/output units, tool calls, currency, request/tenant/store, plan and price version).
+- D-02: Implement atomic quota reservation before billable execution, with concurrency-safe limits.
+- D-03: Capture provider request identifiers and raw/normalized usage evidence without storing unnecessary sensitive content.
+- D-04: Commit usage exactly once after a determinable outcome; release reservations only when non-billable outcome is proven.
+- D-05: Preserve UNKNOWN_OUTCOME for ambiguous external handoffs; quarantine for reconciliation rather than blind retry.
+- D-06: Import provider billing/usage records through a controlled adapter and map them to internal request/tenant records.
+- D-07: Implement model/provider price schedule registry with effective dates and immutable pricing snapshots.
+- D-08: Reconcile internal usage to provider charges; report missing, duplicate, late and mismatched records.
+- D-09: Establish plan quotas and overage behavior only after measured benchmark and margin analysis.
+
+**Acceptance:** Concurrent requests cannot overspend quota; duplicate callbacks do not duplicate charges; every usage/cost row traces to tenant and request; ambiguous outcomes remain visible; reconciliation variance is measured and explainable.
+
+### EPIC E — Commission and settlement completion
+**Priority:** P4 | **Depends on:** EPIC A, B and DEC-FIN-01 through DEC-FIN-04/09
+
+- E-01: Align order eligibility and attribution with the approved merchant agreement.
+- E-02: Define normalized eligible amount and treatment of discounts, taxes, shipping, refunds and partial fulfillment.
+- E-03: Establish authorized, versioned commission-rate provisioning with effective dates and audit trail.
+- E-04: Preserve seller attestation of customer payment and database-owned receipt timestamp; prevent seller self-verification of platform settlement.
+- E-05: Verify assessment idempotency and ledger posting under concurrent/replayed order events.
+- E-06: Complete statement generation, dispute deadlines, evidence, adjustments, reversals and settlement reconciliation.
+- E-07: Define platform finance approval, MFA freshness and separation-of-duties controls.
+- E-08: Implement outbox consumer with leases, retries, dead-letter/quarantine, observability and manual recovery.
+- E-09: If automatic suspension is approved, implement notice, grace, appeal, reinstatement and audited override before activation.
+
+**Acceptance:** Assessment exactly matches approved eligibility/rate/basis snapshots; no duplicate posting; corrections are linked entries; only authorized platform finance actors can verify settlement; no automatic suspension occurs before explicit operational authorization.
+
+### EPIC F — Cross-domain reporting and financial reconciliation
+**Priority:** P5 | **Depends on:** EPICs B–E
+
+- F-01: Define read-only consolidated reporting projections without merging domain ledgers.
+- F-02: Reconcile subscription invoices/payments/refunds to subscription ledger and provider statements.
+- F-03: Reconcile AI reservations/usage/cost to provider billing.
+- F-04: Reconcile commission assessments/statements/settlements to commission ledger and payment evidence.
+- F-05: Build exception queues for unmatched, duplicate, late, disputed and UNKNOWN_OUTCOME records.
+- F-06: Define period close, correction, audit export and evidence retention procedures.
+
+**Acceptance:** Each domain can be reconstructed independently; consolidated reporting totals reconcile to authoritative ledgers; exceptions cannot be silently suppressed or manually marked resolved without evidence.
+
+### EPIC G — Security, reliability and operational readiness
+**Priority:** P5 | **Depends on:** EPICs B–F
+
+- G-01: Threat-model tenant isolation, finance roles, provider secrets, webhook endpoints and administrative actions.
+- G-02: Test RLS and grants with cross-tenant negative cases, not just schema existence.
+- G-03: Add failure injection for database outage, provider timeout, duplicate webhook, out-of-order event, worker crash and lease expiry.
+- G-04: Add operational dashboards, alert thresholds, structured audit logs and incident runbooks.
+- G-05: Validate backup restore, key rotation, secret revocation and disaster recovery.
+- G-06: Define support/finance escalation for disputed charges, unknown outcomes, quota exhaustion and suspension appeals.
+
+**Acceptance:** Security and recovery tests pass on the exact candidate commit; operational owners can detect, pause, reconcile and recover each financial workflow without editing posted ledger history.
+
+### EPIC H — Exact-head acceptance and release gate
+**Priority:** Final | **Depends on:** All prior epics
+
+- H-01: Run unit, contract, migration, PostgreSQL integration, concurrency, replay and failure-injection suites.
+- H-02: Run tenant-isolation and authorization matrix.
+- H-03: Run end-to-end subscription purchase/renewal/expiry/refund scenarios in a non-production test environment.
+- H-04: Run AI quota reservation, usage commit, provider-cost reconciliation and UNKNOWN_OUTCOME scenarios using explicitly authorized test credentials/budget.
+- H-05: Run commission receipt, assessment, dispute, adjustment, settlement and outbox scenarios.
+- H-06: Produce an exact-commit evidence manifest with workflow IDs, results, environment and artifact links.
+- H-07: Obtain legal/accounting review and independent integrated technical audit.
+- H-08: Obtain separate Founder approvals for provider connection, paid tests, worker activation, financial activation, merge, release and deployment.
+
+**Acceptance:** All release-blocking gates in RINOVYX-FIN-READINESS-001 pass, evidence is tied to the exact candidate SHA, and each required authorization is recorded independently.
+
+## 4. Suggested execution waves
+
+| Wave | Work | Exit condition |
+|---|---|---|
+| W0 | Decisions and contracts (A + decision register) | P0 decisions resolved or explicitly scoped out |
+| W1 | Persistence, tenant security, audit (B) | Migration and security design accepted |
+| W2 | Subscription completion (C) | Non-production billing lifecycle passes |
+| W3 | AI metering/cost (D) | Usage and provider reconciliation pass |
+| W4 | Commission completion (E) | Eligibility, ledger, settlement and recovery pass |
+| W5 | Cross-domain reporting + operations (F + G) | Reconciliation and operational readiness pass |
+| W6 | Exact-head acceptance (H) | All evidence and separate approvals complete |
+
+Waves may overlap only where dependencies are satisfied and domain ownership remains clear. They are not calendar estimates.
+
+## 5. Prohibited shortcuts
+
+- Do not treat an approved design price as permission to publish or charge it.
+- Do not infer all-sales commission from a campaign-only implementation.
+- Do not call gross order total “net sales” without normalized components.
+- Do not treat model execution as proof of quota reservation or cost accounting.
+- Do not grant entitlement based solely on a client redirect or unverified provider callback.
+- Do not auto-retry UNKNOWN_OUTCOME.
+- Do not activate the 24-hour suspension outbox consumer before its own approval gate.
+- Do not combine subscription, AI and commission balances into one mutable balance.
+- Do not claim readiness from tests on an older commit or from test-source presence.
+- Do not merge, publish, release or deploy based on this backlog.
+
+## 6. Immediate next work
+
+The next safe task is to turn DEC-FIN-01 through DEC-FIN-10 into a Founder decision record, starting with commission eligibility and commission basis because they directly affect merchant promises and ledger calculations. Until those decisions are recorded, the dependent implementation tasks remain blocked.
+
+**Disposition: PLANNING BASELINE ONLY — NO IMPLEMENTATION AUTHORIZATION.**
