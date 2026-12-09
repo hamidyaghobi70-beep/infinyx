@@ -237,6 +237,71 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
       [tenantId, first.body.receipt.receiptId]
     )).rejects.toThrow(/not due for claim/u);
+
+    const job = await adminPool.query<{ job_id: string }>(
+      `SELECT job_id::text FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    );
+    const jobId = job.rows[0]?.job_id;
+    expect(jobId).toBeTruthy();
+    const workerId = `lease-test-${randomUUID()}`;
+    const leaseToken = randomUUID();
+    await adminPool.query(
+      `UPDATE rinovyx_commission_suspension_outbox
+          SET state = 'processing',
+              attempt_count = attempt_count + 1,
+              locked_by = $3,
+              locked_until = clock_timestamp() + interval '30 seconds',
+              lease_token = $4::uuid
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId, workerId, leaseToken]
+    );
+
+    const leaseClient = await adminPool.connect();
+    try {
+      await leaseClient.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId]);
+      const renewed = await leaseClient.query<{ transitioned: boolean }>(
+        `SELECT public.transition_rinovyx_commission_suspension_outbox_lease(
+          $1::text, $2::uuid, $3::text, $4::uuid, 'renew', 60, NULL, NULL
+        ) AS transitioned`,
+        [tenantId, jobId, workerId, leaseToken]
+      );
+      expect(renewed.rows[0]?.transitioned).toBe(true);
+
+      const staleToken = await leaseClient.query<{ transitioned: boolean }>(
+        `SELECT public.transition_rinovyx_commission_suspension_outbox_lease(
+          $1::text, $2::uuid, $3::text, $4::uuid, 'renew', 60, NULL, NULL
+        ) AS transitioned`,
+        [tenantId, jobId, workerId, randomUUID()]
+      );
+      expect(staleToken.rows[0]?.transitioned).toBe(false);
+
+      const retried = await leaseClient.query<{ transitioned: boolean }>(
+        `SELECT public.transition_rinovyx_commission_suspension_outbox_lease(
+          $1::text, $2::uuid, $3::text, $4::uuid, 'retry', NULL, $5::timestamptz, 'transient_test'
+        ) AS transitioned`,
+        [tenantId, jobId, workerId, leaseToken, new Date(Date.now() + 5000)]
+      );
+      expect(retried.rows[0]?.transitioned).toBe(true);
+    } finally {
+      leaseClient.release();
+    }
+
+    const recovered = await adminPool.query<{
+      state: string; attempt_count: number; locked_by: string | null; lease_token: string | null;
+    }>(
+      `SELECT state, attempt_count, locked_by, lease_token::text
+         FROM rinovyx_commission_suspension_outbox
+        WHERE tenant_id = $1 AND job_id = $2::uuid`,
+      [tenantId, jobId]
+    );
+    expect(recovered.rows[0]).toMatchObject({
+      state: "pending",
+      attempt_count: 1,
+      locked_by: null,
+      lease_token: null
+    });
   });
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
