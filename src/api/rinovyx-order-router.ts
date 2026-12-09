@@ -482,6 +482,14 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         if (!receipt) {
           return { kind: "conflict" as const };
         }
+        // Durable but dormant work item: no worker, scheduler, or automatic
+        // suspension is started by inserting this row.
+        await tx.query(
+          `INSERT INTO rinovyx_commission_suspension_outbox
+             (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
+           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz)`,
+          [randomUUID(), tenantId, receipt.receipt_id, receipt.due_at]
+        );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
