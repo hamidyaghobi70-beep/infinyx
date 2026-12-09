@@ -22,6 +22,7 @@ import {
   type SubscriptionAggregateKey,
   type SubscriptionAuditEvent,
   type SubscriptionCreateInput,
+  type SubscriptionCompareAndSwapInput,
   type SubscriptionTransaction,
   type SubscriptionUnitOfWork,
   type SubscriptionWriteResult
@@ -194,7 +195,7 @@ function createTransactionAdapter(
       return { status: "written", record: mapRecord(created) };
     },
 
-    async compareAndSwapWithAudit(input): Promise<SubscriptionWriteResult> {
+    async compareAndSwapWithAudit(input: SubscriptionCompareAndSwapInput): Promise<SubscriptionWriteResult> {
       if (input.key.tenantId !== tenantId) {
         throw new SubscriptionRepositoryBoundaryError("Subscription write tenant mismatch");
       }
