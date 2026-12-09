@@ -216,6 +216,9 @@ export function createPlatformFinanceRouter(
     if (typeof id !== "string" || !UUID.test(id)) {
       response.status(400).json({ error: "invalid_buyer_receipt_id" }); return;
     }
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" }); return;
+    }
     if (!media) {
       response.status(503).set("Cache-Control", "no-store, private")
         .json({ error: "buyer_receipt_storage_unavailable" });
