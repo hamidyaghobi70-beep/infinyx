@@ -109,3 +109,12 @@ This is an implementation addendum only; it does not close F-02 or grant release
 2. The migration syntax check includes 044. A PostgreSQL integration assertion attempts an early claim and expects the database to reject it.
 3. The migration and assertion are committed but remain unverified until the CI run for the current HEAD completes. This does not activate a worker or grant claim privileges to the application role.
 4. F-02 remains OPEN / NOT IMPLEMENTED. Automatic suspension remains inactive; release remains HOLD.
+
+## Branch follow-up — Lease-token fencing implementation (2026-12-09)
+
+1. Migration 045 adds a per-claim UUID lease token and validates that token, owner, and expiry are present exactly while an outbox row is processing.
+2. The update guard now requires a fresh token and finite future lease for a claim; renewals preserve owner/token and extend an unexpired lease; processing exits release all lease fields.
+3. A SECURITY INVOKER transition function performs tenant-context and current-token compare-and-set checks for renewal, retry, completion, cancellation, and dead-letter. It is revoked from PUBLIC and `infinyx_app`. No worker role, claim privilege, scheduler, or processor is enabled.
+4. The PostgreSQL integration test now covers a valid token claim, renewal, stale-token rejection, and retry without double-incrementing the attempt count. The test has not yet been confirmed by CI for the current HEAD.
+5. Expired-lease recovery and its concurrency/exhausted-attempt behavior are still NOT IMPLEMENTED. No automatic suspension is active; F-02 remains OPEN. Release remains HOLD and PR #163 remains OPEN / DRAFT / NOT MERGED.
+
