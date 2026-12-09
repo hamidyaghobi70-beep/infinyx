@@ -220,7 +220,7 @@ No automatic suspension, worker activation, payment-provider connection, money m
 
 Recommended defaults: RINOVYX is a software/service provider; each store remains seller of record for its own goods/services unless a separately reviewed lawful model establishes otherwise; subscription invoices, RINOVYX commission invoices and store-to-customer sales invoices remain separate and are issued by the legally responsible supplier; no statutory tax invoice is issued on behalf of a store without a legally reviewed and separately authorized delegated-invoicing model; no custody, escrow, split settlement or payout of store sale proceeds in V0.1; legal/tax sign-off is mandatory before commercial publication or financial activation. Invoice/tax records and corrections must be immutable, versioned and auditable. Retention periods and statutory obligations must be set by qualified Iranian counsel/tax adviser, not assumed.
 
-Iran-specific legal/tax applicability is NOT VERIFIED. Founder approval, if granted, will be policy/design only and will not certify compliance or authorize code, migration, tax-system/provider connection, payment collection, money movement, invoice issuance, publication, merge, release or deployment.
+Iran-specific legal/tax applicability remains NOT VERIFIED pending written review for the actual operating entity, taxpayer status and transaction flows. DEC-FIN-10 is approved as policy/design only; that approval does not certify compliance or authorize code, migration, tax-system/provider connection, payment collection, money movement, invoice issuance, publication, merge, release or deployment.
 
 
 ## 2.10 Founder decision record — DEC-FIN-10 (2026-12-10)
