@@ -10,6 +10,7 @@ const event: TrustedSubscriptionPaymentEvent = {
   providerNamespace: "provider-x",
   providerAccountRef: "merchant-a",
   providerEventId: "event-001",
+  invoiceId: "invoice-001",
   eventType: "payment_succeeded",
   authenticity: "verified",
   amountMinorUnits: "125000",
@@ -62,6 +63,14 @@ describe("subscription payment reconciliation", () => {
       event,
       invoice: { ...invoice, tenantId: "tenant-b" }
     })).toEqual({ kind: "rejected", reason: "tenant_mismatch" });
+  });
+
+  it("rejects a provider event that names a different invoice", () => {
+    expect(reconcileSubscriptionPayment({
+      authenticatedTenantId: "tenant-a",
+      event: { ...event, invoiceId: "invoice-other" },
+      invoice
+    })).toEqual({ kind: "rejected", reason: "invalid_invoice" });
   });
 
   it("rejects provider events that have not passed trusted authentication", () => {
