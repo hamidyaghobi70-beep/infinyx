@@ -225,3 +225,10 @@ Existing evidence includes authenticated principal/membership checks, transactio
 **Identifier integrity:** DEC-FIN-09 is already reserved in the P0 register for the separate 24-hour commission-payment enforcement decision. This security proposal therefore uses DEC-SEC-01 and does not renumber or overwrite DEC-FIN-09.
 
 No implementation, role/grant/RLS change, secret provisioning, provider connection, production exposure, worker activation, publication, merge, release or deployment is authorized.
+
+
+## 2.7 Founder decision record — DEC-SEC-01 (2026-12-10)
+
+**Status: APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approved the V0.1 financial security, tenant isolation, access control and sensitive-data protection policy. Access must derive from authenticated identity, active membership and least privilege. Tenant isolation must be enforced at application, repository and database layers and demonstrated through negative tests. Subscription, AI Usage and Commission retain separate access and financial-operation boundaries. Privileged operations and financial corrections must be auditable.
+
+Mandatory production acceptance evidence remains outstanding. No code change, migration, RLS/grant modification, provider connection, live-data access, publication or operational activation is authorized.
