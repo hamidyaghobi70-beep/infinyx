@@ -333,3 +333,13 @@ This confirms F-06: a future worker granted EXECUTE only cannot use the current 
 **Required closure:** adopt and test a least-privilege boundary before provisioning. Preferred proposal: dedicated NOLOGIN/NOSUPERUSER/NOBYPASSRLS routine owner subject to FORCE RLS; narrowly scoped SECURITY DEFINER claim/recover/process entry points with fixed safe search_path, schema-qualified references and explicit tenant predicates; separate worker LOGIN with EXECUTE only and no owner membership or direct tenant-table/outbox DML. Real-PostgreSQL tests must inspect owner attributes, memberships, function security mode, ACLs, default ACLs, effective privileges, direct table denial, mismatched tenant context, cross-tenant token/job denial, and successful bounded lifecycle behavior through the approved entry points.
 
 No migration, role, grant, credential, function security mode, scheduler, processor or runtime activation was changed. F-06 remains OPEN / BLOCKER; Migration 047 remains HOLD.
+
+## 19. Additional F-07 retry-budget compatibility finding — 2026-12-09
+
+Independent source review found that the current bounded retry implementation may conflict with the Founder-approved F-07 policy. Migration 042 defaults `max_attempts` to 12. Migration 046 increments `attempt_count` on each successful pending-to-processing claim, refuses further claims at the ceiling, and dead-letters an expired processing lease when attempts are exhausted. F-07, however, requires a job with no authoritative eligible overdue statement to remain retryable until the next authoritative settlement eligibility point. That interval is not guaranteed to fit within 12 claims.
+
+If each normal time-based eligibility recheck consumes an attempt, the job can be dead-lettered before the authoritative cutoff, contrary to the approved policy. The design must distinguish normal policy deferral from failed execution: persist a database-derived next evaluation time, avoid consuming the worker-failure budget for a successful deferral, and still retain bounded handling for actual execution failures. The current schema/state machine does not yet define that distinction.
+
+Required verification includes more than 12 policy deferrals without premature dead-letter, genuine repeated worker failures reaching the configured failure ceiling, no early polling, lease-fenced rescheduling, immutable receipt/due timestamps, and evaluation when authoritative eligibility is reached.
+
+**Disposition:** F-07 policy approval remains valid; the retry-budget contract is an additional open design blocker. No implementation, migration, role/grant change, worker, scheduler, or activation was performed. PR #163 remains Draft/Open/Unmerged and Release remains HOLD.
