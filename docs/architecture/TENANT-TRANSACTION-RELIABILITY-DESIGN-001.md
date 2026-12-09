@@ -1,7 +1,7 @@
 # INFINYX — Tenant Transaction Reliability Design
 
 **Document ID:** TENANT-TRANSACTION-RELIABILITY-DESIGN-001  
-**Revision:** R0.5.0  
+**Revision:** R0.6.0  
 **Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
@@ -2393,3 +2393,107 @@ This is a static contract review at the PR #177 head recorded in this commit. SQ
 ### 47.6 Authorization boundary
 
 This section is static architecture/schema analysis only. It does not amend the SQL schema artifact, create a migration, execute SQL, run tests, alter database objects/roles/grants/RLS, connect a provider, initiate a payment/refund, activate a worker, or authorize production use. Status remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
+## 48. Subscription Persistence Remediation Blueprint — Target Model Before Migration
+
+### 48.1 Objective
+
+Translate the SCH-01…SCH-15 findings into a coherent target persistence model. This is a logical architecture blueprint, not executable SQL. It intentionally leaves Founder/product/finance decisions unresolved and does not authorize Migration 047.
+
+### 48.2 Proposed separation of persistence responsibilities
+
+| Persistence component | Responsibility | Mutability rule |
+|---|---|---|
+| Platform plan/price catalog | Published plan, price and entitlement-set versions | Versioned; published versions immutable; administrative publication is separately authorized |
+| Subscription aggregate | Current lifecycle projection, selected immutable commercial versions, effective period and aggregate version | Controlled state transitions with CAS and matching audit |
+| Invoice | Frozen commercial obligation, tax/period snapshot and due/issue metadata | Commercial fields immutable after issue; corrections through explicit void/credit/replacement records |
+| Provider event inbox | Original provider event identity, normalized immutable payload fingerprint and received evidence | Append-only; duplicate identity with changed payload is conflict |
+| Payment processing projection | Verification/reconciliation state and processing outcome for each inbox event | Mutable only through versioned, audited state transitions |
+| Subscription billing journal | Balanced debit/credit postings, allocations and compensating entries | Append-only; corrections use reversing/compensating journals |
+| Refund request aggregate | Internal request, reserved amount, approval and handoff state | Versioned state machine with stable idempotency identity |
+| Refund provider evidence | Authenticated provider refund event/result | Append-only; unknown outcomes remain reserved until reconciled |
+| Subscription audit history | Actor, action, reason, correlation and aggregate version transition | Append-only and transactionally coupled to state changes |
+| Entitlement projection | Effective tenant/store capabilities derived from authoritative subscription and approved grants | Rebuildable projection; never a source of commercial truth |
+
+The provider event inbox and its processing projection are deliberately separate. This avoids calling a row append-only while mutating its verification state in place.
+
+### 48.3 Constraint remediation contracts
+
+**Catalog and entitlement typing**
+- A grant must be constrained to the value type declared by its entitlement definition. The target relational contract should make the pair `(entitlement_key, value_kind)` referenceable, or use a normalized typed-value relation; a simple count-of-non-null-columns check is insufficient.
+- Published plan/price/entitlement versions must have immutable content and non-overlapping effective windows within the approved market/plan scope.
+- Catalog publication must atomically verify that the plan references a published price and a complete entitlement-set version.
+- Platform catalog writes must use a distinct privileged administrative boundary; tenant application roles remain read-only.
+
+**Subscription aggregate**
+- Keep `tenant_id` as the security boundary. Keep `store_id = tenant_id` only while the current one-tenant/one-store identity decision remains in force.
+- Active and period-bearing lifecycle states must require valid start/end boundaries. Pending-payment may have no current paid period. Other state-specific rules must be explicit rather than inferred.
+- Every successful transition increments aggregate version by exactly one and appends one matching audit event in the same transaction.
+- Subscription cardinality must be enforced only after the billing-account/store hierarchy is approved. Until then, do not invent a partial unique index.
+
+**Invoice**
+- Separate draft construction from issue/finalization. Issue must freeze plan version, price version, currency/exponent, line/tax calculation snapshot, totals, billing period and due date.
+- Issued invoice commercial fields cannot be edited. A void, credit note, replacement invoice or refund is a new linked record/command, not a rewrite of history.
+- Add an explicit invoice kind and stable period identity so only one invoice of a given kind can exist for a subscription billing period, subject to the approved correction model.
+- Enforce required timestamps for issued/paid/void/refunded states and define a legal transition graph.
+- Tax remains policy-blocked until jurisdiction, registration, rounding, exemption and invoice correction rules are approved.
+
+**Provider events and payment processing**
+- Preserve provider namespace/account/event identity uniqueness and immutable payload fingerprint.
+- Persist the received provider event before applying business effects. Authenticity verification must be performed by a trusted provider boundary over the original request bytes and configured merchant/account/environment; a caller-supplied `verified` label is not proof.
+- A verified payment result must carry complete positive/allowed amount, currency, exponent, invoice identity and verification evidence. Event type and processing state combinations must be validated.
+- Raw evidence remains immutable. Verification/reconciliation state transitions belong in a separate processing record or append-only transition history.
+- Reversals/refunds do not rewrite the original successful event. They create new evidence and explicit financial correction commands.
+- A provider event, invoice settlement, subscription transition, journal posting and audit must have a single defined atomicity/outbox boundary. Ambiguous COMMIT must reconcile by stable operation identity; it must never create a new payment attempt automatically.
+
+**Journal and refund**
+- Subscription journal entries must balance per currency within each posted journal batch. Journal lines must reference a stable source command and support immutable reversals.
+- Subscription journal accounts and posting rules are independent from the commission ledger and commission settlement.
+- Refund reservation must lock the original verified payment, calculate all active reservations under the same serialization boundary, and persist request + idempotency + audit atomically.
+- `unknown_outcome` remains reserved against the original payment until authoritative provider reconciliation resolves it.
+- Refund provider handoff occurs outside database transactions. The handoff marker is persisted first; no blind replay follows an ambiguous provider result.
+
+### 48.4 Tenant isolation and privileged access
+
+- Apply FORCE RLS to every tenant-owned relation, including invoice, subscription, provider event/projection, journal, refund and audit records.
+- Use explicit tenant predicates in every repository query in addition to RLS.
+- Use composite tenant-scoped foreign keys for all references between tenant-owned aggregates.
+- Catalog relations require a separately defined platform read/write role model; tenant application roles cannot publish or mutate catalog versions.
+- No role name, grant, revoke, ownership change, SECURITY DEFINER routine or bypass-RLS privilege is assumed by this blueprint.
+- Validate the effective runtime principal, transaction-local `app.tenant_id`, connection-pool reset behavior and cross-tenant denial using real PostgreSQL roles before any migration approval.
+
+### 48.5 Decision dependencies — do not hardcode yet
+
+| Decision | Blocks |
+|---|---|
+| FIN-01: one subscription per tenant/store vs multiple subscriptions under a billing account | Cardinality constraints, aggregate ownership and invoice uniqueness scope |
+| COM-01: market, currency, interval and approved price catalog | Price publication, invoice snapshots and tax basis |
+| ENT-01: exact entitlement keys, units, quotas and reset semantics | Typed entitlement definitions and usage persistence |
+| INV-01: invoice numbering, tax, issue and correction policy | Invoice schema and immutable lifecycle |
+| ACC-01: subscription chart of accounts and posting rules | Journal schema and payment/refund posting |
+| PAY-01/PAY-02: provider, merchant/account model and payment capture evidence | Provider inbox trust boundary and reconciliation |
+| REN-01/GRACE-01: renewal, retries, due date and access during past-due | Renewal uniqueness, invoice schedule and lifecycle transitions |
+| REF-01/DSP-01: refund, credit, void and dispute policy | Refund tables, journal corrections and evidence transitions |
+| GOV-01/SEC-01/WRK-01: identity, permissions and worker principals | RLS, grants, service authorization and background processing |
+
+No default value is silently selected for these decisions. Existing proposal options in section 45 remain pending Founder decision.
+
+### 48.6 Implementation sequencing after policy closure
+
+1. Freeze the canonical identity and billing-account model.
+2. Finalize catalog, entitlement and invoice policy contracts.
+3. Complete a logical ERD and state-transition specification, including provider event inbox/projection and subscription journal.
+4. Complete a privilege/RLS threat model against actual application and worker roles.
+5. Produce a migration candidate in a separate review artifact only after explicit implementation authorization.
+6. Independently review SQL, rollback/forward compatibility, data retention and lock/index behavior.
+7. Execute migration and integration tests only under a separately approved test authorization and isolated database.
+8. Wire API/provider/worker components only under explicit implementation and operational authorization.
+9. Require Hanieh's final integrated audit and Founder release approval before production use.
+
+### 48.7 Readiness result
+
+The target persistence model is now structurally defined at the architecture level, but it is **not implementation-ready** until the decision dependencies and constraint contracts are closed. The current SQL remains a review draft and must not be treated as migration-ready.
+
+### 48.8 Authorization boundary
+
+Documentation and architecture only. No source code, SQL artifact, migration, database, role, grant, RLS policy, provider, payment, refund, worker, test environment, production system, merge, release or deployment was changed or activated. DRAFT — NOT APPROVED — DESIGN ONLY.
