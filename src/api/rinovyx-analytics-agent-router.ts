@@ -77,11 +77,16 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
         const orders = await tx.query<OrderMetricsRow>(
           `SELECT count(*)::text AS orders,
                   COALESCE(sum(total_minor_units::numeric), 0)::text AS revenue_minor_units
-             FROM orders
-            WHERE tenant_id = $1
-              AND currency_code = $2
-              AND status IN ('confirmed', 'fulfilled')
-              AND created_at >= now() - interval '30 days'`,
+             FROM orders o
+             JOIN customers c
+               ON c.tenant_id = o.tenant_id
+              AND c.customer_id = o.customer_id
+            WHERE o.tenant_id = $1
+              AND o.currency_code = $2
+              AND o.status IN ('confirmed', 'fulfilled')
+              AND o.created_at >= now() - interval '30 days'
+              AND c.created_at >= now() - interval '30 days'
+              AND c.converted_at IS NOT NULL`,
           [tenantId, store.currency_code]
         );
         const customerMetrics = customers[0] ?? { leads: "0", customers: "0" };
