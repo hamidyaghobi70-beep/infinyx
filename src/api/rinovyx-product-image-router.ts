@@ -7,17 +7,11 @@ import { TenantAuthorizationError, TenantPersistenceError } from "../persistence
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
-import type { MalwareScanner } from "../security/clamav-instream-scanner.js";
-import type { PrivateMediaStore } from "../storage/private-media-store.js";
+import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-
-export interface RinovyxProductImageDependencies {
-  readonly store: PrivateMediaStore;
-  readonly scanner: MalwareScanner;
-}
 
 interface ProductImageRow {
   readonly image_id: string;
@@ -69,7 +63,7 @@ async function detectImageMime(store: PrivateMediaStore, key: string): Promise<s
 /** Authenticated, tenant-scoped product image upload and private retrieval. */
 export function createRinovyxProductImageRouter(
   pool: Pool,
-  dependencies?: RinovyxProductImageDependencies
+  dependencies?: RinovyxMediaDependencies
 ): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
