@@ -186,3 +186,15 @@ Founder approved the V0.1 policy for AI request failures, duplicate requests, am
 - Keep all attempts, errors, corrections and financial events auditable and linked to the original logical request.
 
 **Authorization boundary:** Policy/architecture approval only. No provider connection, paid tests, code changes, database migrations, worker/scheduler activation, quota enforcement, customer billing, financial activation, publication, merge, release or deployment is authorized. Provider-specific thresholds and operational parameters remain subject to evidence and separate review.
+
+
+## 2.6 Recorded Founder decision — DEC-SEC-01 (2026-12-10)
+
+Founder approved the V0.1 financial security and tenant-isolation policy:
+
+- Access is based on authenticated identity, active membership and least privilege.
+- Tenant isolation is enforced at application, repository and database layers and proven by negative tests.
+- Subscription, AI Usage and Commission maintain separate access and financial-operation boundaries.
+- Privileged administrative operations and financial corrections are traceable and auditable.
+
+**Authorization boundary:** Policy/architecture approval only. No code changes, migrations, RLS/grant changes, provider connections, access to live customer data, publication or operational activation is authorized. All production security acceptance gates remain mandatory and unverified until evidenced.
