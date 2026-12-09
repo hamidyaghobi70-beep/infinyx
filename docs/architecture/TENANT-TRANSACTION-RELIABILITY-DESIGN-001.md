@@ -427,3 +427,42 @@ Tenant onboarding writes the tenant, initial owner membership, and privileged se
 The confirmed PostgreSQL transaction owners with commit or begin cleanup concerns now include: tenant transaction helper (including invitation helper), global security audit sink, workspace directory, web session creation, and tenant onboarding. Subscription unit-of-work adapters delegate to the tenant helper. SQLite audit persistence has stable event-ID reconciliation tests. SQLite memory persistence has a separate unresolved commit-stage classification/reconciliation question. This is a source-level inventory at the reviewed PR head, not a claim that every possible indirect transaction owner in the repository has been exhaustively ruled out.
 
 No code, tests, SQL, migrations, roles, grants, RLS, providers, or runtime behavior were changed. This audit does not authorize implementation.
+
+## 22. Platform finance transaction owner — additional source-scan finding
+
+A broader source scan at the reviewed PR head found another direct PostgreSQL transaction owner: `withPlatformTransaction` in `src/api/platform-finance-router.ts`. Multiple platform-finance routes use this shared wrapper for privileged finance reads and mutations.
+
+### 22.1 Failure handling
+
+The wrapper acquires a pooled client, issues `BEGIN`, clears tenant context, sets the authenticated user context, authorizes the platform permission, and invokes a route-specific database operation. It then commits before returning the result or sending the success response.
+
+Two connection-lifecycle gaps are visible in the inspected implementation:
+
+- **BEGIN failure:** the local `open` flag remains false. The catch block does not mark the client for destruction, and `finally` calls `client.release(undefined)`. The acquired client can therefore return to the pool after a failed BEGIN.
+- **COMMIT failure:** the `open` flag remains true when COMMIT throws. The catch block attempts ROLLBACK; if that command appears to succeed, it sets `open = false`. The final release then does not destroy the client, even though the COMMIT outcome may be unknown.
+
+The same COMMIT ambiguity applies to the authorization-denial branch: it records the denial event and commits it before returning the concealed 404 response. A failed COMMIT followed by a successful-looking ROLLBACK still does not prove that the denial event was not committed.
+
+### 22.2 Existing test coverage
+
+The inspected `test/api/platform-finance-router.test.ts` covers unauthenticated access, rejection before connection acquisition, malformed identifiers, and the fresh-MFA step-up path. The MFA test verifies an explicit ROLLBACK on the denied step-up path. No focused assertion was found for BEGIN failure disposal, COMMIT failure disposal, or COMMIT failure followed by a successful-looking ROLLBACK.
+
+This is a source/test inspection result only. No test was executed or modified.
+
+### 22.3 Required design response
+
+1. Treat BEGIN failure as a connection-disposal condition unless the driver contract proves the connection remains safe for reuse.
+2. Treat every uncertain COMMIT failure as an unconditional client-disposal condition; a subsequent ROLLBACK must not clear that condition.
+3. Preserve the sanitized API error boundary and distinguish known abort from unknown commit outcome internally.
+4. For finance mutations, require stable domain idempotency/reconciliation identities before any caller can safely retry after an unknown outcome. Do not infer that a 503 means the financial mutation did not commit.
+5. Add unit tests for failed BEGIN, failed COMMIT with apparent ROLLBACK success, failed COMMIT with ROLLBACK failure, and exactly-once route callback execution.
+6. Add disposable-PostgreSQL fault-injection coverage for applied-but-unacknowledged and not-applied COMMIT cases, verifying durable state from a separate connection.
+
+### 22.4 Expanded source-scan disposition
+
+The reviewed `src/` TypeScript/JavaScript files were inspected in bounded batches for direct transaction-control statements and transaction-owner call patterns. In addition to the owners already listed in section 21, this pass identified `withPlatformTransaction`. The following reviewed paths either delegate transaction ownership or did not expose another direct BEGIN/COMMIT owner in the inspected source: subscription unit-of-work consumers, platform authorization helpers, API route modules other than tenant onboarding and platform finance, and the inspected web/OIDC support modules.
+
+This remains a bounded lexical/source scan, not a formal proof that dynamically assembled SQL, indirect driver wrappers, native modules, or every future code path cannot own transactions. A final closure pass must also inspect all test fixtures and any non-TypeScript database adapters.
+
+No source code, tests, SQL, roles, grants, RLS, migrations, providers, or runtime behavior were changed. This section is DRAFT — NOT APPROVED — DESIGN ONLY and does not authorize implementation.
+
