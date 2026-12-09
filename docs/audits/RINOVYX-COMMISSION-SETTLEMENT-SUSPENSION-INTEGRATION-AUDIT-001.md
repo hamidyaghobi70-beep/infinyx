@@ -118,3 +118,11 @@ This is an implementation addendum only; it does not close F-02 or grant release
 4. The PostgreSQL integration test now covers a valid token claim, renewal, stale-token rejection, and retry without double-incrementing the attempt count. The test has not yet been confirmed by CI for the current HEAD.
 5. Expired-lease recovery and its concurrency/exhausted-attempt behavior are still NOT IMPLEMENTED. No automatic suspension is active; F-02 remains OPEN. Release remains HOLD and PR #163 remains OPEN / DRAFT / NOT MERGED.
 
+## Branch follow-up — Atomic claim and expired-lease recovery (2026-12-09)
+
+1. Migration 046 adds a bounded `FOR UPDATE SKIP LOCKED` claim function that checks tenant context and due timestamps, increments attempts once, and assigns a fresh database UUID lease token.
+2. It adds an atomic expired-lease recovery function. Retryable jobs return to pending with bounded database-time exponential backoff; exhausted jobs move to dead_letter. Row locks and state/expiry predicates make concurrent recovery single-winner.
+3. The application role remains INSERT-only. Both functions are SECURITY INVOKER and revoked from PUBLIC and `infinyx_app`; no worker role, grants, scheduler, or processor have been created or activated.
+4. PostgreSQL integration assertions use seeded processing fixtures to test lease renewal, stale-token rejection, retry attempt accounting, concurrent recovery, exhausted-attempt dead-letter, and refusal to claim a not-yet-due job. A real claim of a payment-receipt job after its 24-hour deadline is not yet exercised end-to-end.
+5. These new assertions await CI on the latest PR head. F-02 remains OPEN / NOT IMPLEMENTED as an operational automatic-suspension capability. Release remains HOLD; PR #163 remains OPEN / DRAFT / NOT MERGED.
+
