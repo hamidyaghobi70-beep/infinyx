@@ -68,3 +68,28 @@ Repository evidence still indicates the outbox path is dormant and no active wor
 Founder approved DEC-FIN-09 on 2026-12-10: the 24-hour clock is based on immutable database-owned seller customer-payment receipt time; after expiry the obligation enters notice and manual finance review; V0.1 does not permit automatic store suspension. A dispute pauses enforcement for the disputed amount; partial payment reduces the balance only by the verified amount; UNKNOWN_OUTCOME remains unresolved until reliable evidence is available. Any future restriction requires separate Founder decision and operational authorization with notice, appeal, human review and reinstatement safeguards. Store data and records are never deleted because of debt.
 
 This approval is policy/architecture only. The outbox remains dormant unless separately implemented and authorized. No worker activation, suspension, provider connection, money movement, code change, migration, publication, merge, release or deployment is authorized.
+
+
+## DEC-FIN policy reconciliation and order financial contract (R0.2.0)
+
+This addendum supersedes conflicting "open decisions" language in earlier sections only to the extent that a Founder policy decision is now recorded. It does not claim implementation readiness.
+
+### Approved policy inputs
+- DEC-FIN-01: V0.1 commission eligibility is limited to fulfilled orders with auditable RINOVYX/INFINYX campaign attribution; organic/unattributed orders are excluded.
+- DEC-FIN-02: commission basis is net merchandise actually collected; separately identified tax and shipping are excluded; allocated discounts reduce the basis; refunds/chargebacks use linked adjustments.
+- DEC-FIN-03: cancellations, full/partial refunds and chargebacks use append-only linked financial corrections; no historical posting is deleted or overwritten.
+- DEC-FIN-04: each store requires its own accepted, immutable, versioned commission agreement; rate changes are prospective only; missing/ineffective agreement fails closed.
+- DEC-FIN-09: the 24-hour due clock starts at immutable database-owned seller full-payment receipt time; overdue handling is notice and manual finance review only in V0.1; no automatic suspension. Disputes protect the disputed amount; verified partial commission payment reduces only the verified balance.
+- DEC-FIN-10: RINOVYX does not custody, escrow, split-settle or pay out store customer-sale proceeds in V0.1; supplier/invoice boundaries remain subject to written Iran-specific legal/accounting review.
+
+### Still-open commercial/technical inputs
+- Numeric commission rate and the actual accepted agreement for each store remain unset. DEC-FIN-04 approves rate governance, not a universal numeric rate.
+- Provider-specific payment verification, idempotency and reconciliation evidence remain unverified.
+- The existing assessment path currently uses `total_minor_units`; it is not compliant evidence of the DEC-FIN-02 net-merchandise basis while order discount/tax/shipping components are absent.
+- Existing seller receipt represents full customer payment equal to order total. Partial customer payment is not enabled in V0.1.
+- Existing outbox remains dormant; manual review is the approved V0.1 enforcement posture.
+
+### Required technical contract
+See `docs/architecture/RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md` (R0.1.0). That document defines the target order amount decomposition, deterministic discount allocation, full-payment receipt semantics, net-merchandise commission basis, component refund allocations, append-only controls and acceptance tests.
+
+**Current status:** commission runtime foundation exists, but net-merchandise basis alignment is NOT IMPLEMENTED / NOT ACCEPTANCE-TESTED. No code, migration, rate provisioning, provider, worker, billing or financial activation is authorized by this addendum.
