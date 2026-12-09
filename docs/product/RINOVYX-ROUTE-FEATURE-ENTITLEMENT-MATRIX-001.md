@@ -165,3 +165,16 @@ This decision does not assign every route to a paid tier and does not make any r
 Earlier statements in this document that pricing is "not set" are superseded only as to the design baseline. No production commercial configuration is implied.
 
 **Authorization boundary:** no source-code changes, route guards, feature-key registration, migrations, database permission changes, provider connections, payment collection, deployment, release, or customer onboarding are authorized.
+
+
+
+## Evidence and commercial-baseline reconciliation (R0.2.1)
+
+This addendum supersedes conflicting earlier status statements in this document solely as follows:
+- Founder-approved monthly price anchors and the proposed 0/5/10/15 percent billing-period discount schedule are approved for design baseline only, as detailed in RINOVYX-PRICING-AND-QUOTA-POLICY-001.
+- Publication, purchasability, checkout, payment collection and production activation remain unauthorized.
+- Preliminary quota values are not customer promises and remain subject to provider-cost and pilot validation.
+- Plan entitlement and route registration do not prove that a feature is implemented or release-ready. The current authenticated router evidence must be interpreted separately from subscription lifecycle and financial design.
+- The authenticated route composition inspected at base evidence commit fca126429bbd0cd526769e753a2cf600c10478fc did not include a Subscription Router. This is an evidence snapshot, not a claim about later commits; any later implementation requires fresh read-only verification.
+
+Parent architecture references should be read with RINOVYX-HYBRID-REVENUE-ARCH-001 and FIN-001 through FIN-010. These architecture documents are design-only and do not authorize code or database changes.
