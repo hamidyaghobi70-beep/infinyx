@@ -137,7 +137,11 @@ function createTransaction(tx: TenantTransaction, tenantId: string): Subscriptio
         [tenantId, input.paymentEventId, input.event.invoiceId,
           input.event.providerNamespace, input.event.providerAccountRef,
           input.event.providerEventId,
-          [input.event.providerNamespace, input.event.providerAccountRef, input.event.providerEventId].join(":"),
+          createHash("sha256").update(JSON.stringify([
+            input.event.providerNamespace,
+            input.event.providerAccountRef,
+            input.event.providerEventId
+          ]), "utf8").digest("hex"),
           input.event.eventType, digest, input.event.amountMinorUnits,
           input.event.currencyCode, input.event.currencyMinorUnitExponent,
           input.event.providerOccurredAt]
