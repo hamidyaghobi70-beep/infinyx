@@ -1,66 +1,210 @@
-# FIN-005 — Commission Billing Integration
-**ID:** RINOVYX-FIN-005 | **Revision:** R0.1.0 | **Status:** DRAFT — DESIGN ONLY — RELEASE HOLD
+# RINOVYX Founder Financial Decision Brief
+**ID:** RINOVYX-FOUNDER-FIN-DECISIONS-001 | **Revision:** R0.1.0
+**Status:** DRAFT — POLICY DECISIONS RECORDED — NOT APPROVED FOR IMPLEMENTATION
+**Parent:** RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md
 
-## Purpose
-Define integration between the existing commission domain and shared payment evidence/reporting without merging commission with subscription or AI billing.
+> This document proposes defaults for Founder review. No recommendation below is an approved commercial policy unless the Founder explicitly approves the exact decision. It does not authorize implementation, provider connection, paid testing, worker activation, billing, suspension, merge, release or deployment.
 
-## Source of obligation
-Commission eligibility derives from the applicable versioned store-specific Commission Agreement and qualifying order/sale event. Seller confirmation of customer payment uses a database-owned timestamp and existing order evidence/dispute rules.
+## 1. Decisions requiring Founder disposition
 
-## Lifecycle
-SALE_RECORDED → PAYMENT_CONFIRMED → ELIGIBILITY_REVIEWED → COMMISSION_ASSESSED → INVOICED → PAYMENT_PENDING → RECONCILED.
+| ID | Recommended default | Why | Decision state |
+|---|---|---|---|
+| DEC-FIN-01 — Commission eligibility | V0.1 commission applies only to fulfilled orders with auditable INFINYX/RINOVYX campaign attribution. Unattributed/organic sales are excluded. | Aligns the fee with demonstrable incremental contribution, limits seller disputes and matches current runtime behavior. Broader all-sales commission requires a separate opt-in contract and reliable measurement. | **FOUNDER APPROVED** |
+| DEC-FIN-02 — Commission basis | Net merchandise amount actually collected: exclude separately identified tax and shipping; subtract discounts; apply refund/chargeback adjustments. Do not calculate from a single opaque order total. | Easier to explain and reconcile; avoids charging commission on pass-through tax/shipping or amounts the seller did not retain. | **FOUNDER APPROVED** |
+| DEC-FIN-03 — Refunds/cancellations | Cancelled or unfulfilled orders produce no final commission. Full refunds reverse the full related commission; partial refunds create proportional linked adjustments. Chargebacks remain disputed/held until outcome. Never edit posted entries. | Preserves append-only ledger and prevents commission on revenue ultimately returned. | **FOUNDER APPROVED** |
+| DEC-FIN-04 — Commission rate governance | Per-store, agreement-versioned rate; Founder approval for rate schedule and authorized platform finance provisioning; effective-dated, immutable snapshots; no retroactive rate change. | Prevents silent rate changes and supports auditable seller contracts. | **FOUNDER APPROVED** |
+| DEC-FIN-05 — Subscription lifecycle | 7-day trial; renewal only with store consent; failed-payment handling with 7-day grace; cancellation, plan changes and expiry; preserve store data; no automatic trial-to-paid conversion; UNKNOWN_OUTCOME held pending reconciliation; paid-through access retained after cancellation. | Founder approved the stated policy/design scope. Fine-grained retry cadence, trial eligibility/card requirement, proration and refund details remain unresolved. | **FOUNDER APPROVED — POLICY SCOPE** |
+| DEC-FIN-06 — Plan pricing/discounts | Retain approved design anchors: Basic 299,000; Professional 699,000; Pro 1,490,000; Business from 3,900,000 toman/month contract-based. Proposed prepay discounts: quarterly 5%, semiannual 10%, annual 15%. Do not publish yet. | Keeps the current design baseline stable while economics, taxes and terms are validated. | DESIGN BASELINE APPROVED; PUBLICATION PENDING |
+| DEC-FIN-07 — AI quota | Use plan-included monthly credits with explicit usage units, hard tenant-level reservation limits and separately disclosed top-up/overage only after provider cost benchmarking. No unlimited AI usage. | Protects margin and prevents concurrent requests exceeding quota. Quota numbers remain unapproved until measured. | PENDING |
+| DEC-FIN-08 — AI unknown outcome | If provider handoff outcome or billable usage is ambiguous, mark UNKNOWN_OUTCOME, reserve the disputed amount/credit, reconcile against provider evidence, and do not auto-retry or double-charge. | Prevents duplicate model execution and disputed usage charges. | PENDING |
+| DEC-FIN-09 — 24-hour commission payment enforcement | Keep due timestamp at seller-confirmed customer payment + 24 hours, but use notice + manual finance review initially. No automatic store suspension in V0.1 until worker, appeal, recovery and explicit activation approval pass. | Avoids wrongful suspension from timing, dispute or worker failures while retaining the contractual due-time concept. | PENDING |
+| DEC-FIN-10 — Legal/tax/currency | Use IRR as canonical currency code, toman as display denomination with exact 10:1 conversion; obtain Iran-specific legal/accounting review of invoices, tax, merchant agreement, commission and refund language before publication. | Avoids nonstandard currency codes and unreviewed legal commitments. | PENDING |
 
-Disputed, returned, cancelled or refunded orders use separately approved exception/adjustment policies. The previously designed 24-hour commission payment period must be verified against authoritative commission documents for trigger, clock semantics, notices and suspension enforcement before activation.
+## 2. Recorded Founder decision — 2026-12-10
 
-## Ledger invariants
-- Assessments reference order, store, agreement version, rate snapshot and eligibility evidence.
-- Assessment is idempotent per qualifying order and agreement basis.
-- Settlement follows trusted reconciliation.
-- Corrections use linked adjustments/reversals.
-- Subscription invoices and AI usage never enter commission ledger.
-- Commission payment cannot activate or extend subscription.
+Founder explicitly approved the recommended defaults for DEC-FIN-01 and DEC-FIN-02:
 
-## Integration
-Commission owns assessment, obligation and settlement state. Shared payment infrastructure may carry provider evidence; commission-specific reconciliation determines settlement. Cross-domain reporting is read-only.
+- **DEC-FIN-01 — APPROVED:** V0.1 commission eligibility is limited to fulfilled orders with auditable INFINYX/RINOVYX campaign attribution. Unattributed/organic sales are excluded from this commission policy.
+- **DEC-FIN-02 — APPROVED:** Commission basis is net merchandise amount actually collected: separately identified tax and shipping are excluded; discounts reduce the basis; refunds/chargebacks are handled through linked adjustments under the approved policy. The current opaque `total_minor_units` field alone is insufficient to implement this basis correctly.
+- **Founder note:** No implementation authorization is granted. These approvals settle policy/design only; code, schema, migrations, provider connections, paid tests, worker activation, automatic suspension, billing activation, merge, release and deployment remain separately gated.
 
-## Acceptance
-No assessment without qualifying evidence; duplicate events do not duplicate obligations; payment matches invoice/store/currency/amount; disputes remain visible; adjustments preserve evidence; domains remain isolated.
+## 2.2 Recorded Founder decision — 2026-12-10
 
-## Open decisions
-Commission basis, exclusions, returns/refunds, attribution disputes, contract variations, 24-hour clock semantics, legal enforceability, notices and suspension policy require verification and approval.
+Founder explicitly approved DEC-FIN-03 and DEC-FIN-04 as policy/design decisions:
 
-## Non-authorization
-No commission rate/agreement change, provider connection, collection, settlement, suspension enforcement, migration, worker or production activation is authorized.
+- **DEC-FIN-03 — APPROVED:** Refund, cancellation, full/partial refund and chargeback policy is approved. All corrections must be independent financial records linked to the original transaction; posted historical records must never be deleted or edited.
+- **DEC-FIN-04 — APPROVED:** Each store must have an independent, versioned commission agreement. Rate changes require authorized approval, a new recorded version and store acceptance. Retroactive rate changes are prohibited. If no valid effective rate exists, commission assessment must fail closed.
+- **Founder authorization boundary:** These approvals cover policy and architecture only. They do not authorize implementation, code changes, database migrations, provider/payment-gateway connections, financial activation, publication, merge or release.
 
-## Repository implementation status (R0.1.1)
+## 3. Technical consequences of the approved decisions
 
-The current branch has a real commission runtime foundation:
-- Seller payment-receipt endpoint records the seller's assertion of full customer payment; the database owns `received_at`, enforces amount/currency/order matching, and makes receipt evidence immutable.
-- Commission assessment requires a fulfilled, campaign-attributed order, a recorded payment receipt and an effective versioned store commission rate. Assessment is idempotent per tenant/order and posts a commission entry to `rinovyx_financial_ledger`.
-- Daily statements, disputes, adjustments, payment submissions and platform-only verification/rejection routes exist.
-- Store payment submission is not self-verification: platform finance verification/rejection requires the separate platform permission boundary and fresh MFA step-up.
+### Commission
+- Current campaign-attribution requirement remains in V0.1; do not broaden eligibility without a separate decision and implementation review.
+- The current `total_minor_units` basis is insufficient to prove net merchandise amount. Order data must expose merchandise subtotal, discounts, tax, shipping and refund components separately before the recommended basis can be implemented.
+- Effective commission rate must be resolved from a versioned agreement snapshot. No default rate is implied.
+- Seller payment receipt remains seller attestation of customer payment, with database-owned timestamp; it is not proof that the seller paid RINOVYX.
+- The 24-hour outbox remains dormant until independent operational approval.
 
-The 24-hour due timestamp is concretely derived from seller receipt time. The receipt route inserts a durable suspension-evaluation outbox item due at receipt + 24 hours. The route explicitly describes this work as dormant: insertion does not start a worker, scheduler or automatic suspension. Migrations 042–046 provide outbox validation/claim/lease/recovery safeguards, but no active worker was found in the reviewed source/scripts inventory.
+### Subscription
+- Four plans remain draft catalog entries until price and entitlement versions are explicitly published.
+- Trial, grace, renewal, dunning, proration, cancellation and refund behavior must be specified as state transitions before API/provider implementation.
+- Subscription expiry must not delete store/customer/order data.
 
-Important boundary: this is a commission obligation and seller payment-evidence flow, not custody or transfer of customer funds. The 24-hour deadline and automatic suspension must not be described as operationally enforced until a worker, monitoring, retry/dead-letter handling and recovery are implemented and verified. Commission rate self-service is disabled; assessment fails closed if no effective rate rule exists.
+### AI usage and cost
+- Plan quotas cannot be responsibly finalized without provider/model benchmarks and measured infrastructure cost.
+- Reservation must precede billable execution; usage commits exactly once.
+- Provider price schedules and usage records must be versioned and reconcilable.
+- AI usage, AI cost and subscription payments remain distinct from commission obligations.
+
+## 3.1 Decision preparation — DEC-FIN-03 and DEC-FIN-04 (not approved)
+
+This section prepares the next Founder decisions from the current design and repository evidence. It is not a decision record and does not authorize implementation.
+
+### DEC-FIN-03 — Refunds, cancellations, partial refunds and chargebacks
+
+**Repository evidence:** The commission domain already has dispute and adjustment concepts/routes, and the financial ledger is intended to preserve posted history. The source-review baseline does not prove a complete end-to-end refund-to-order-to-commission workflow or a payment-provider refund integration. The approved DEC-FIN-02 basis requires the order to expose merchandise, discount, tax and shipping components independently; without these components, proportional net-merchandise adjustments cannot be calculated reliably.
+
+**Recommended policy for Founder review:**
+1. Cancelled or unfulfilled orders: no final commission assessment. If a provisional assessment exists, reverse it with a linked, auditable event; never delete or edit the original entry.
+2. Full customer refund: reverse the full commission attributable to the refunded merchandise amount, using a linked adjustment against the original assessment.
+3. Partial customer refund: adjust commission proportionally to the refunded eligible merchandise amount, bounded by the original eligible basis and the applicable agreement snapshot. Tax/shipping refunds do not independently alter commission because those components were excluded from the basis.
+4. Chargeback or payment reversal: mark the affected amount disputed/held; do not treat the claim itself as a final refund. When evidence establishes the outcome, post a linked reversal or release the hold through an auditable resolution.
+5. Duplicate, out-of-order or ambiguous refund events: enforce idempotency by source event and original assessment; preserve UNKNOWN_OUTCOME/dispute state until reconciled. Never retry a financial side effect blindly.
+6. If the seller has already paid the commission: record a seller credit/receivable offset or separately approved repayment workflow; do not silently debit a future payout or mutate a settled ledger entry.
+
+**Important boundary:** Approval of this policy would settle the accounting rules only. Provider refund execution, collection, automatic netting, suspension and worker activation remain separate authorization gates.
+
+### DEC-FIN-04 — Commission rate governance
+
+**Repository evidence:** Assessment requires an effective tenant-specific rate rule and fails closed when none exists. Merchant self-service rate mutation is disabled. The reviewed platform finance router did not establish a complete Founder-approved rate-provisioning workflow. No numeric default rate is approved by this brief.
+
+**Recommended policy for Founder review:**
+1. Each store has a written, accepted Commission Agreement with an explicit rate, eligible attribution scope, basis, effective-from timestamp, currency, version and acceptance evidence.
+2. Rate changes create a new immutable agreement version. No retroactive rate changes.
+3. The assessment snapshots the exact agreement version and rate used; later agreement changes never rewrite an existing assessment.
+4. A rate becomes effective only after authorized platform finance provisioning and required Founder approval under a documented approval matrix. Store users cannot change their own rate.
+5. A change requires advance notice and explicit store acceptance before the effective date. If acceptance is absent, the previous agreement remains effective or new commission assessments are blocked according to the contract; no silent rate substitution.
+6. Missing, expired, conflicting or not-yet-effective rate agreement: fail closed; do not infer a default rate.
+7. Numeric rate schedules, negotiation bands, grandfathering, and any plan-based commission discounts remain unresolved and require separate commercial approval.
+
+**Decision dependency:** DEC-FIN-01 and DEC-FIN-02 are approved. DEC-FIN-04 must not weaken the approved campaign-attribution boundary or net-merchandise basis.
+
+### Cross-decision acceptance conditions
+
+- One source of truth for order merchandise subtotal, discounts, tax, shipping, refund and chargeback amounts, with currency and immutable event references.
+- Exact deterministic commission recomputation against the original agreement version and original eligible basis.
+- Append-only linked reversal/adjustment records, idempotent event processing and full audit actor/reason/evidence.
+- Explicit distinction between disputed, refunded, reversed, credited, paid and outstanding states.
+- No seller self-approval of rate changes or verification of their own commission settlement.
+- Contract language and operational notices reviewed for the applicable jurisdiction before customer publication.
+
+## 4. Founder response protocol
+
+For each decision, Founder may record:
+- **APPROVE** — approve the exact recommended default as policy/design.
+- **REVISE** — provide replacement wording/value.
+- **HOLD** — keep unresolved and block dependent work.
+
+Approval of a policy/design is not implementation permission. Any code, migration, provider, paid test, worker, automatic enforcement, financial activation, merge, release or deployment requires its own explicit authorization.
+
+## 5. Current gate
+
+**DEC-FIN-01 through DEC-FIN-05 are APPROVED as policy/design decisions.** DEC-FIN-07, DEC-FIN-08, DEC-FIN-09 and DEC-FIN-10 remain pending. DEC-FIN-06 price anchors/discounts remain approved for design only; publication and activation remain separately gated.
+
+**Next required Founder decision:** DEC-FIN-07 (AI quota policy). Numeric commission rates remain unapproved and require a separate commercial decision.
 
 
-## Commission eligibility and basis constraints (R0.1.2)
+## 3.2 Decision preparation — DEC-FIN-05 Subscription lifecycle (APPROVED POLICY SCOPE; DETAILS OPEN)
 
-The inspected assessment implementation currently accepts only orders that are both fulfilled and campaign-attributed (`campaign_id` must be present). Organic/unattributed orders are rejected as ineligible by this path. This is a material scope constraint: if the commercial agreement intends commission on all qualifying store sales, the campaign-only condition must be reconciled before implementation changes or customer commitments.
+**Status:** Founder approved the policy scope recorded in section 2.3. The detailed recommendations below are not all independently approved; see the scope-precision note. The existing FIN-002 domain design and code audit do not prove operational billing. No implementation or activation is authorized.
 
-The current order schema has no separate tax/shipping fields, and the assessment path uses the order's `total_minor_units` as the eligible merchandise basis for this release. The stored field is named `eligible_net_minor_units`, but the reviewed path does not independently subtract tax, shipping, discounts or returns. Do not describe this as a fully normalized net-sales basis until those components and adjustment rules are modeled.
+### Repository evidence and constraints
+- Subscription lifecycle transition logic, tenant-scoped application-service contracts, plan publication guards, payment reconciliation contracts and refund workflow source exist.
+- All four plan catalog entries remain draft with null price/entitlement version references.
+- Subscription persistence adapters are not wired to authenticated API routes; the reviewed branch has no subscription-specific migrations.
+- No completed invoice-issuance/renewal scheduler, trusted provider webhook adapter, refund provider handoff or active expiry/grace worker was established.
+- Consequently trial, renewal, dunning, grace, expiry and refund rules must remain policy/design until the complete operational chain is independently verified.
 
-The rate lookup requires an effective tenant rate rule. Merchant self-service rate mutation is disabled, and no rate-provisioning route was identified in the inspected platform finance router. The code comments state that no commission rate is Founder-approved and assessment fails closed when no effective rule exists. Rate governance/provisioning therefore remains a prerequisite, not a completed customer-facing workflow.
+### Recommended policy for Founder review
+
+1. **Trial duration and eligibility:** retain a 7-calendar-day trial, once per verified store/business identity. Do not require a payment card for trial entry in V0.1. Apply identity, phone/email verification, device/risk signals and abuse controls; do not let deletion/recreation trivially reset eligibility. Trial access is limited to the selected plan's expressly stated trial entitlements and a capped AI allowance.
+2. **No silent paid conversion:** trial does not automatically become a paid subscription. Before paid activation, the store must select a plan, see the amount and billing period, accept terms and complete a separately verified payment. Send reminders before trial expiry; after expiry, move to an expired/restricted state without charging.
+3. **Renewal and consent:** subscription renews only where the store has explicitly accepted recurring renewal terms and the applicable payment method/collection mandate. Show next renewal date, amount, period and cancellation route before purchase; send advance renewal notice and a payment receipt/renewal result.
+4. **Failed payment:** on a verified failed renewal, move ACTIVE to PAST_DUE; notify the store and preserve recovery access. Recommended retry schedule: initial failure, then retries after 1, 3 and 5 days, subject to provider retry guidance and idempotency. Do not retry an UNKNOWN_OUTCOME until provider reconciliation resolves it.
+5. **Grace period:** recommend 7 calendar days from the first confirmed failed renewal. During grace, preserve paid features where technically safe, show persistent payment warnings and block new plan upgrades/paid add-ons. At grace end, restrict paid-only features; preserve login, billing recovery, data export and read access to store records. No data deletion or commission-ledger alteration.
+6. **Cancellation:** store may cancel renewal at any time. Cancellation stops the next renewal but retains paid entitlements until the already-paid period ends, unless a separately disclosed legal/safety exception applies. Cancellation confirmation must state the effective date. No retroactive plan/rate mutation.
+7. **Expiry and reinstatement:** at paid-through expiry without successful renewal, change entitlement state deterministically to EXPIRED/restricted. Preserve store, customer, product, order and financial history. Successful later payment creates a new/renewed paid period and restores eligible features; it must not rewrite prior periods.
+8. **Upgrade/downgrade:** downgrade takes effect at the next period boundary. Upgrade takes effect only after explicit confirmation and verified payment. Proration is not yet settled: recommend no automatic prorated credit/debit in V0.1; use a clearly disclosed next-period change unless Founder approves a precise proration formula.
+9. **Subscription refunds:** keep subscription refunds separate from commission reversals and AI usage credits. Recommend case-based, auditable refunds for duplicate payment, material service non-delivery or legal requirement; voluntary cancellation alone stops renewal and does not silently trigger a refund of the already-started period. Any refund must be linked to the original invoice/payment and reconciled; never edit posted financial history.
+10. **Customer notices and audit:** record immutable plan/price/period/terms snapshots, consent evidence, actor, timestamps, invoice/payment identities, retry attempts, state transitions and notification delivery outcomes. Notices must state amounts in toman display while preserving canonical IRR accounting representation.
+
+### Remaining policy details requiring separate resolution
+- Approve cardless 7-day trial and one-trial-per-verified-store rule.
+- Approve no automatic trial-to-paid conversion; explicit plan selection, terms acceptance and payment required.
+- Approve 7-day grace and retry schedule at days 0/1/3/5, with UNKNOWN_OUTCOME held for reconciliation.
+- Approve cancellation at any time with access through paid-through date; renewal stops.
+- Approve no automatic proration in V0.1; downgrade next period and upgrade after payment.
+- Approve the subscription refund direction above, subject to mandatory consumer-law rights and legal/accounting review.
+
+**No numerical or legal promise should be published before the relevant legal/accounting review.** Founder approval of the stated policy scope is policy/design only; implementation, schema migration, provider connection, collection, scheduler/worker activation, customer billing, publication, merge and release require separate authorization.
 
 
-## DEC-FIN-09 policy proposal addendum (R0.1.2)
+## 2.3 Recorded Founder decision — DEC-FIN-05 (2026-12-10)
 
-Detailed due/overdue, notice, dispute, UNKNOWN_OUTCOME, manual review, restriction and reinstatement policy is proposed in `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`.
+Founder explicitly approved DEC-FIN-05 as a policy/design decision:
 
-The recommended V0.1 policy keeps the existing database-owned receipt timestamp + 24-hour due calculation, but changes enforcement posture to overdue manual review only; no automatic suspension. Disputed amounts and unresolved payment outcomes are protected from enforcement until resolved. Payment submission is not settlement; trusted finance verification is required.
+- **DEC-FIN-05 — APPROVED:** Subscription lifecycle policy covers a 7-day trial; renewal only with the store's explicit consent; failed-payment handling with a 7-day grace period; cancellation, upgrade/downgrade and expiry; preservation of store data after expiry with paid-feature restriction only; no automatic conversion of trial to paid subscription; UNKNOWN_OUTCOME payments remain on hold until resolved; cancellation does not cut off access during an already-paid period.
+- **Scope precision:** The approval does not independently settle details not stated in the Founder decision text, including exact retry timestamps, trial card requirement and eligibility/anti-abuse criteria, proration formula, and detailed subscription refund eligibility. These remain subject to separate policy clarification and applicable legal/accounting review.
+- **Founder authorization boundary:** Policy/architecture approval only. No implementation, code changes, database migrations, provider/payment-gateway connection, payment collection, refund execution, worker/scheduler activation, financial activation, publication, merge, release or deployment is authorized.
 
-Repository evidence still indicates the outbox path is dormant and no active worker was established in the reviewed source/scripts inventory. This addendum does not authorize activation or implementation.
+
+
+## 2.4 Recorded Founder decision — DEC-FIN-07 (2026-12-10)
+
+Founder explicitly approved the V0.1 AI quota policy as policy/architecture only:
+
+- Each plan has a finite, separate monthly AI Credit allowance; numeric allowances and per-request/concurrency limits remain pending provider/model cost benchmarking.
+- Usage is model-aware and based on measured processing cost with versioned conversion rules; do not equate one credit to one token across models.
+- Reserve the maximum authorized allowance atomically before provider handoff; settle measured usage exactly once and release only proven unused reservation.
+- Keep reservation in UNKNOWN_OUTCOME until provider evidence resolves the outcome; no blind automatic retry or duplicate charge.
+- On exhaustion, stop new billable AI requests while preserving store data and non-AI features.
+- Included credits do not carry over. Automatic overage and automatic top-ups are disabled in V0.1.
+- Subscription, AI usage and provider-cost records remain separate.
+- Founder explicitly withheld numeric quota values, request/concurrency limits and any additional-credit price pending benchmarks.
+
+**Authorization boundary:** This is policy/design approval only. It does not authorize provider connection, paid benchmarking, code changes, database migrations, quota enforcement/activation, customer billing, publication, merge, release or deployment.
+
+
+## 2.5 Recorded Founder decision — DEC-FIN-08 (2026-12-10)
+
+Founder approved the V0.1 policy for AI request failures, duplicate requests, ambiguous usage and recovery:
+
+- Every logical request has an independent, traceable identity; reserve credits before provider handoff.
+- Preserve UNKNOWN_OUTCOME while the result is ambiguous. Keep the reservation until reliable evidence resolves it; do not automatically release it or re-execute the request.
+- Settle usage at most once.
+- Retry only when non-execution of the previous attempt is proven or the provider supplies a valid idempotency guarantee.
+- Keep all attempts, errors, corrections and financial events auditable and linked to the original logical request.
+
+**Authorization boundary:** Policy/architecture approval only. No provider connection, paid tests, code changes, database migrations, worker/scheduler activation, quota enforcement, customer billing, financial activation, publication, merge, release or deployment is authorized. Provider-specific thresholds and operational parameters remain subject to evidence and separate review.
+
+
+## 2.6 Recorded Founder decision — DEC-SEC-01 (2026-12-10)
+
+Founder approved the V0.1 financial security and tenant-isolation policy:
+
+- Access is based on authenticated identity, active membership and least privilege.
+- Tenant isolation is enforced at application, repository and database layers and proven by negative tests.
+- Subscription, AI Usage and Commission maintain separate access and financial-operation boundaries.
+- Privileged administrative operations and financial corrections are traceable and auditable.
+
+**Authorization boundary:** Policy/architecture approval only. No code changes, migrations, RLS/grant changes, provider connections, access to live customer data, publication or operational activation is authorized. All production security acceptance gates remain mandatory and unverified until evidenced.
+
+
+## Recorded Founder decision brief — DEC-FIN-09 (2026-12-10)
+
+**Status: PENDING FOUNDER APPROVAL.** Recommended V0.1 policy: 24-hour commission due clock from database-owned seller customer-payment receipt timestamp; overdue manual finance review only; no automatic store suspension; disputes pause enforcement for the disputed amount; ambiguous payment outcomes remain unresolved and are not treated as settled or unpaid; only trusted finance verification settles payment; any future restriction requires a separate Founder decision and operational authorization with notice, appeal and reinstatement safeguards.
+
+No automatic suspension, worker activation, payment-provider connection, money movement, code change, migration, publication or deployment is authorized by this proposal.
 
 
 ## DEC-FIN-09 Founder approval — 2026-12-10
