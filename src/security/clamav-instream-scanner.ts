@@ -172,7 +172,7 @@ export class ClamAvInstreamScanner implements MalwareScanner {
       });
       signal?.addEventListener("abort", abort, { once: true });
 
-      socket.write(Buffer.from("zINSTREAM\\0", "ascii"));
+      socket.write(Buffer.from("zINSTREAM\0", "ascii"));
       let totalBytes = 0;
       while (true) {
         if (signal?.aborted) throw new Error("aborted");
