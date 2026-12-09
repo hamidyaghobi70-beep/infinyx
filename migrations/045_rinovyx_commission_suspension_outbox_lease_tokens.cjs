@@ -121,7 +121,7 @@ exports.up = pgm => {
           USING ERRCODE = '42501';
       END IF;
 
-      IF p_action NOT IN ('renew', 'retry', 'complete', 'cancel', 'dead_letter') THEN
+      IF p_action IS NULL OR p_action NOT IN ('renew', 'retry', 'complete', 'cancel', 'dead_letter') THEN
         RAISE EXCEPTION 'Unsupported outbox lease action'
           USING ERRCODE = '22023';
       END IF;
