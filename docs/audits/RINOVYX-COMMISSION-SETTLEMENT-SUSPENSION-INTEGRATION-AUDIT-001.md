@@ -229,3 +229,20 @@ The previously in-progress workflow runs for the documentation-integrated commit
 This closes the CI-completion item for commit `8e3e2c2` only. It does not close the standalone outbox completion bypass (F-05), does not execute the dormant worker lifecycle, and does not establish production deployment, live OIDC realm MFA enforcement, provisioned finance staff, an approved commission rate/basis, or Android device QA.
 
 PR #163 remains OPEN / DRAFT / NOT MERGED. Release remains HOLD.
+
+
+## Suspension enforcement evidence refinement — 2026-12-09
+
+The source and test re-read confirms the central guard is used by the customer, follow-up, marketing, sales-assistant, order, and product/store route families. The guard serializes configured blocked permissions against suspension start/reactivation with the tenant advisory lock, checks for an active suspension, writes a denial audit event, and returns HTTP 423 through the API error mapping.
+
+The real PostgreSQL RLS test `enforces the complete manual suspension, payment and reactivation path under real PostgreSQL RLS` verifies:
+- manual suspension creation and idempotent repeat;
+- a marketing campaign write is rejected with HTTP 423 while suspended;
+- dashboard read remains available;
+- commission payment submission and platform-finance verification remain available;
+- reactivation succeeds after the statement is paid and the minimum period has elapsed;
+- a campaign write succeeds after reactivation.
+
+Coverage limitation: this single PostgreSQL scenario does not individually exercise every permission in `SUSPENSION_BLOCKED_PERMISSIONS`, nor does it prove every route family is blocked under suspension. The permission list and route mappings were source-inspected, but a full per-permission PostgreSQL matrix remains a recommended pre-release hardening task. The current test also uses a test-authenticated principal and provisioned test finance verifier; it is not evidence that a deployed OIDC realm enforces OTP or provisions production finance staff.
+
+The seller's `order.payment.receipt.record` permission is intentionally distinct from order creation/update and is not in the current suspension-blocked set. Its availability during suspension should remain an explicit product-policy choice: it may represent recording payment on an existing confirmed/fulfilled order, but it can also create a new 24-hour evaluation outbox event. No policy change is made by this audit.
