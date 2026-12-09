@@ -178,3 +178,9 @@ Source review of `security-audit.ts`, `postgres-security-audit-sink.ts`, `tenant
 The worker transaction design now proposes a distinct internal system transaction context, lease-tuple validation at transaction entry and final completion, a separately approved least-privilege non-owner/non-BYPASSRLS worker role, and a narrow system audit allowlist with null human actor and job-derived correlation ID. Suspension insert, audit append and outbox completion must share one transaction and one tenant RLS context.
 
 This is a design proposal only. No role, grant, credential, code path, scheduler or worker was created. F-02 remains OPEN / NOT IMPLEMENTED. Release HOLD.
+
+### Worker role privilege contract (2026-12-09)
+
+The architecture draft now defines a least-privilege role contract and real-PostgreSQL verification matrix. Required properties include non-owner/non-superuser/non-`BYPASSRLS`, no membership in `infinyx_app` or privileged roles, object-by-object grants, tenant-scoped read-only access to financial source records, no ability to mutate payments/ledger/statements or lift suspensions, and no arbitrary outbox/audit writes. Exact function grants and the feasibility of a narrowly scoped audit INSERT path remain open design decisions.
+
+The test plan requires catalog-level positive and negative privilege assertions, RLS cross-tenant denial, wrong/expired lease rejection, default-privilege inspection, and disposable CI-only roles. No database role, grant, credential or production access was created. Role/grant implementation remains NOT APPROVED; scheduler and worker activation remain prohibited.
