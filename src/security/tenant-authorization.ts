@@ -35,6 +35,7 @@ export const TENANT_PERMISSIONS = [
   "order.cancel",
   "marketing.read",
   "marketing.manage",
+  "sales.reply.suggest",
   "commission.read",
   "commission.manage",
   "commission.dispute.submit",
@@ -81,6 +82,7 @@ const MANAGER_PERMISSIONS: readonly TenantPermission[] = [
   "order.update",
   "order.cancel",
   "marketing.manage",
+  "sales.reply.suggest",
   "commission.read",
   "report.read"
 ];
@@ -94,6 +96,7 @@ const EDITOR_PERMISSIONS: readonly TenantPermission[] = [
   "order.create",
   "order.update",
   "marketing.manage",
+  "sales.reply.suggest",
   "customer.followup.manage"
 ];
 
