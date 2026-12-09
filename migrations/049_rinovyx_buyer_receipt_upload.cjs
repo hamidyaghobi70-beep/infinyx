@@ -12,7 +12,7 @@ exports.up = pgm => {
     END;
     $buyer_executor_role$;
 
-    GRANT USAGE ON SCHEMA public TO infinyx_rinovyx_buyer_executor;
+    GRANT USAGE, CREATE ON SCHEMA public TO infinyx_rinovyx_buyer_executor;
     GRANT SELECT ON public.rinovyx_buyer_checkouts,
       public.rinovyx_seller_payment_instructions TO infinyx_rinovyx_buyer_executor;
     GRANT UPDATE (payment_status) ON public.rinovyx_buyer_checkouts TO infinyx_rinovyx_buyer_executor;
@@ -100,6 +100,7 @@ exports.up = pgm => {
 
     ALTER FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea,uuid,varchar,char,varchar,bigint,uuid)
       OWNER TO infinyx_rinovyx_buyer_executor;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_buyer_executor;
     REVOKE ALL ON FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea,uuid,varchar,char,varchar,bigint,uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea,uuid,varchar,char,varchar,bigint,uuid) TO infinyx_app;
 
