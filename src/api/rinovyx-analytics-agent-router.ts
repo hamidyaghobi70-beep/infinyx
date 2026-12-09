@@ -86,7 +86,8 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
               AND o.status IN ('confirmed', 'fulfilled')
               AND o.created_at >= now() - interval '30 days'
               AND c.created_at >= now() - interval '30 days'
-              AND c.converted_at IS NOT NULL`,
+              AND c.converted_at IS NOT NULL
+              AND o.created_at >= c.converted_at`,
           [tenantId, store.currency_code]
         );
         const customerMetrics = customers[0] ?? { leads: "0", customers: "0" };
