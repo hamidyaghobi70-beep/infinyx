@@ -16,7 +16,7 @@ interface OrderMetricsRow { readonly orders: string; readonly revenue_minor_unit
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
   if (typeof value !== "string" || !value.trim() || value.length > 256 ||
-      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value)) {
+      /[\u0000-\u001f\u007f-\u009f]/u.test(value)) {
     response.status(400).json({ error: "invalid_tenant_selector" });
     return null;
   }
