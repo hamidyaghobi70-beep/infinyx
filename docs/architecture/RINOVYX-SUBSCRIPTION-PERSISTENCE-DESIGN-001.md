@@ -1,0 +1,243 @@
+# RINOVYX — Subscription Persistence & Tenant Isolation Design
+
+**Document ID:** RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001  
+**Revision:** R0.1.0  
+**Status:** DRAFT — NOT APPROVED  
+**Parent:** RINOVYX-HYBRID-REVENUE-ARCH-001  
+**Target branch:** feature/rinovyx-hybrid-revenue-architecture  
+**Release:** HOLD
+
+## 1. Purpose and authorization boundary
+
+This document specifies a database design for subscription catalog versions,
+store subscriptions, subscription invoices, payment evidence, and immutable
+audit. It is a design artifact only. It does not create or execute a migration,
+grant database privileges, connect a payment provider, or enable billing.
+
+The existing commission domain remains separate. Subscription billing must
+not write to, offset, or mutate the commission ledger or commission settlement
+records.
+
+## 2. Persistence boundaries
+
+### 2.1 Platform-owned catalog
+
+Proposed platform-owned relations:
+
+- `rinovyx_plan_versions`: immutable version of Basic, Professional, Pro,
+  or Business plan identity and publication state.
+- `rinovyx_price_versions`: immutable price, currency, billing interval,
+  tax treatment, market, and effective window.
+- `rinovyx_entitlement_set_versions`: immutable named entitlement-set
+  version associated with a plan version.
+- `rinovyx_entitlement_definitions`: registry of known feature and quota
+  keys, units, and validation metadata.
+- `rinovyx_entitlement_grants`: immutable feature/quota values attached to
+  one entitlement-set version.
+
+Catalog rows are not tenant-writable. Draft and retired versions are never
+returned by the public plan-list query as purchasable offers. A published
+version is never edited in place; correction creates a new version.
+
+### 2.2 Tenant-owned subscription relations
+
+Proposed tenant-owned relations:
+
+- `rinovyx_subscriptions`: subscription aggregate and current lifecycle
+  projection. Every row has `tenant_id`, a stable subscription ID, plan
+  version, price version, status, period boundaries, aggregate version, and
+  timestamps.
+- `rinovyx_subscription_invoices`: immutable invoice identity and frozen
+  commercial snapshot, amount, currency, tax breakdown, and due date.
+- `rinovyx_subscription_payment_events`: append-only normalized payment
+  provider/reconciliation events with provider event ID, idempotency key,
+  verification state, amount/currency, and timestamps.
+- `rinovyx_subscription_audit_events`: append-only actor/action/reason,
+  correlation ID, previous and resulting aggregate versions, and immutable
+  references to commercial versions.
+
+A subscription invoice must freeze the plan version, price version, currency,
+amount, tax calculation version, and billing period used when it was issued.
+Later catalog changes must not rewrite it.
+
+## 3. Keys and referential integrity
+
+- Tenant-owned primary and foreign keys use composite tenant scoping wherever
+  a record references another tenant-owned record.
+- A subscription references exact immutable plan and price version IDs.
+- The plan version must reference the exact entitlement-set version that
+  will be effective for the subscription period.
+- Invoice-to-subscription and payment-event-to-invoice references are
+  tenant-scoped and use restrictive deletion semantics.
+- Financial and audit evidence is not cascade-deleted when a store account
+  is removed. Retention/anonymization policy requires legal approval.
+- Provider event IDs are unique within provider/account namespace; internal
+  idempotency keys are unique within their documented tenant and operation
+  scope.
+- Monetary values use integer minor units with explicit ISO currency and
+  exponent, consistent with the existing product and commission model.
+  Floating-point monetary storage is prohibited.
+
+## 4. Tenant isolation and database security
+
+Every tenant-owned relation must:
+
+1. Enable and FORCE row-level security.
+2. Use the established transaction-scoped tenant context
+   `app.tenant_id` and match the repository's existing tenant RLS convention.
+3. Include explicit tenant predicates in repository SQL in addition to RLS.
+4. Use composite foreign keys so a record cannot reference another tenant's
+   subscription, invoice, or payment event.
+5. Revoke broad PUBLIC access and grant only the minimum operation required
+   by the approved application principal.
+6. Preserve append-only behavior for invoices, payment evidence, and audit.
+7. Be tested under the actual effective database role, including negative
+   cross-tenant SELECT/INSERT/UPDATE/DELETE cases.
+
+Global catalog relations must have a separate platform administration boundary.
+Tenant application roles must not publish or mutate global catalog versions.
+
+No role names, grants, function owners, SECURITY DEFINER routines, or RLS
+policy changes are authorized by this design.
+
+## 5. Concurrency and lifecycle persistence
+
+The application transition function in
+`src/subscriptions/subscription-lifecycle.ts` uses an expected aggregate
+version. The database adapter must enforce the same rule atomically:
+
+- update only where `subscription_id`, `tenant_id`, and expected `version`
+  all match;
+- increment version exactly once;
+- insert the corresponding audit event in the same transaction;
+- reject a zero-row compare-and-swap as a version conflict;
+- never grant entitlement if the transaction or audit insert fails.
+
+Per-store subscription operations must be serialized or protected by a
+database constraint that prevents conflicting simultaneously effective
+subscriptions. The final cardinality policy (one subscription per store,
+or multiple products/workspaces) remains a product decision.
+
+A renewal payment event, invoice reconciliation, subscription period update,
+and audit record must commit atomically, or be processed through a durable,
+idempotent outbox with a separately reviewed atomic completion boundary.
+
+## 6. Payment evidence boundary
+
+The payment event table is not a payment gateway and does not prove payment
+merely because a row was inserted.
+
+A trusted billing adapter must authenticate the provider event, validate
+signature/authenticity, merchant account, amount, currency, invoice reference,
+event freshness, and duplicate status before creating a verified domain
+evidence object. Reconciliation must handle delayed, duplicated, reversed,
+refunded, and unknown-outcome events.
+
+Client redirects, browser callbacks, uploaded receipts, and seller assertions
+must never directly activate a subscription.
+
+Provider selection, credentials, checkout, collection, refund, chargeback,
+and production payment operations remain unapproved and disabled.
+
+## 7. Entitlement activation
+
+Entitlement resolution must load a trusted server-side snapshot using the
+authenticated principal's verified tenant ID. The snapshot's tenant ID must
+match that authenticated tenant before any feature is granted.
+
+The effective entitlement is derived from:
+- active subscription state;
+- exact plan version;
+- exact entitlement-set version;
+- trusted payment status or separately approved non-payment grant;
+- effective start/end boundaries;
+- any separately approved suspension/restriction state.
+
+A plan code, JWT claim supplied without a trusted issuer contract, request
+body, local storage value, or client-supplied feature array is never sufficient.
+
+Entitlement activation must occur only after the subscription/payment
+transaction commits. Cache invalidation must be bounded and driven by durable
+subscription version changes.
+
+## 8. Subscription and commission separation
+
+Subscription invoice, payment event, and subscription audit relations must
+not be reused as commission financial records.
+
+The following are forbidden:
+- writing subscription invoice amounts to the commission ledger;
+- using commission payments to renew subscriptions;
+- using subscription payments to offset commission balances automatically;
+- deleting commission debt on subscription cancellation;
+- deriving commission rate from plan rank without a separate versioned
+  Commission Agreement.
+
+A store can have an active subscription and an outstanding commission
+obligation at the same time. Each domain keeps its own lifecycle and recovery
+policy.
+
+## 9. Index and operational design
+
+Candidate indexes (to be finalized against query plans):
+
+- subscriptions by `(tenant_id, status, current_period_end)`;
+- one-effective-subscription uniqueness constraint after cardinality policy
+  is decided;
+- invoices by `(tenant_id, subscription_id, issued_at DESC)`;
+- payment events by provider namespace/event ID and by
+  `(tenant_id, invoice_id, received_at DESC)`;
+- audit events by `(tenant_id, subscription_id, occurred_at DESC)`;
+- catalog publication lookup by plan code, publication state, and effective
+  interval.
+
+No index should replace explicit tenant scoping or RLS.
+
+## 10. Required test plan before any migration
+
+- Cross-tenant read/write denial for every tenant-owned relation.
+- Composite FK prevents cross-tenant references.
+- Tenant application role cannot publish global catalog versions.
+- Draft/unpublished plan cannot be purchased.
+- Invoice snapshot remains unchanged after a new catalog version is published.
+- Duplicate provider event and idempotency key do not duplicate payment or
+  activation.
+- Invalid provider signature, amount, currency, invoice, or event state fails
+  closed.
+- Failed audit insert rolls back subscription state transition.
+- Concurrent transitions with the same expected version yield exactly one
+  winner.
+- Concurrent subscription creation cannot grant overlapping effective
+  subscriptions contrary to the final cardinality policy.
+- Subscription cancellation/expiry preserves invoices, payment evidence,
+  commission obligations, and audit history.
+- Entitlement cache is invalidated on committed subscription version change.
+
+## 11. Open decisions
+
+The schema must not be implemented until the following are decided:
+
+1. One current subscription per store or multiple subscriptions per workspace.
+2. Monthly, annual, or other billing intervals.
+3. Currency, tax, invoicing, and applicable legal entity.
+4. Proration and timing rules for upgrade/downgrade.
+5. Trial, grace period, failed renewal, cancellation, and refund behavior.
+6. Recovery/read-only access after expiry or non-payment.
+7. Retention, deletion, legal hold, and financial record access policy.
+8. Approved payment verification and reconciliation provider boundary.
+9. Whether business accounts need contract-specific billing or purchase orders.
+
+## 12. Implementation status
+
+- Pure plan catalog and purchase guard: implemented on the feature branch.
+- Pure entitlement evaluation: implemented; tenant identity binding added.
+- Pure lifecycle transition foundation: implemented; no persistence adapter.
+- Persistence schema: design only.
+- Database migration: not created.
+- RLS/roles/grants: unchanged.
+- Billing provider: not connected.
+- Subscription API: not enabled.
+- Production purchase/activation: disabled.
+- Release: HOLD.
+
+**Decision state:** DRAFT — NOT APPROVED.
