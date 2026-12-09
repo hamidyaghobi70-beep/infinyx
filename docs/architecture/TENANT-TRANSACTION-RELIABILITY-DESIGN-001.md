@@ -979,3 +979,59 @@ Before enabling any worker or scheduler:
 
 No worker, scheduler, role, grant, migration, provider, payment, or suspension operation was created or activated. No tests were executed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
+## 31. Commission ledger versus subscription billing ledger
+
+### 31.1 Existing commission ledger boundary
+
+Migration 030 creates `rinovyx_financial_ledger` as a tenant-scoped append-only table. It rejects UPDATE and DELETE and has a tenant-scoped unique idempotency key. Its allowed entry types are commission assessment, commission adjustment, settlement verification, and suspension lifecycle entries. The commission router writes a positive `commission_assessed` entry in the same tenant transaction as a new assessment; the deterministic key is `commission-assessed:<orderId>`. The adjustment-post route writes a negative `commission_adjusted` entry using `commission-adjustment-posted:<adjustmentId>`. The platform payment-verification path uses the stable payment-submission identity and a deterministic settlement-verification key, as documented in the earlier platform-finance review.
+
+This is useful append-only commission history, but it is not evidence of a complete double-entry accounting ledger. The inspected table stores one signed amount per entry and does not define balanced debit/credit accounts, journal batches, or a trial-balance invariant. Do not describe it as double-entry accounting.
+
+### 31.2 Commission assessment and payment-submission idempotency
+
+Commission assessment is protected by unique `(tenant_id, order_id)`; the route re-reads the existing assessment after a conflict. Assessment and its ledger entry are in one tenant transaction. A retry after an ambiguous COMMIT can therefore reconcile by the stable order identity, provided the transaction helper's uncertain-client disposal defect is corrected and the caller repeats the same order command.
+
+Store payment submissions have a stable caller idempotency key, unique within tenant. Migration 037 adds `submitted_by_user_id` and a constraint preventing a known submitter from verifying their own submission. Legacy rows with NULL submitter identity fail closed in the reviewed verification logic. The platform verification command uses the same payment-submission UUID on replay and checks its persisted state before writing another ledger entry.
+
+These guards do not replace explicit unknown-COMMIT reconciliation or safe pool-client disposal. The transaction-owner gaps from earlier sections remain applicable.
+
+### 31.3 Adjustment proposal replay does not compare request payload
+
+The adjustment-proposal route derives its idempotency key from the dispute ID and returns an existing adjustment when one is already present. It does not accept a caller-supplied idempotency key or compare a canonical fingerprint of the requested amount and reason against the existing proposal. A retry with changed amount/reason can therefore receive the existing adjustment as an idempotent result rather than a payload-conflict response.
+
+The unique dispute constraint prevents a second adjustment for the same dispute, and the proposed/approved/posted state machine plus separate approval/post actors are useful controls. However, the replay contract should distinguish an exact replay from reuse of the same dispute identity with changed terms. Before implementation changes, define whether the existing proposal is immutable and return a stable conflict when the caller's normalized amount/reason differs.
+
+### 31.4 Subscription payment event processing is dormant and is not a ledger
+
+The proposed subscription schema defines immutable provider-event identity constraints and a payload fingerprint. The PostgreSQL payment UoW claims a provider event, reconciles it against a frozen invoice amount/currency/period, conditionally marks the invoice paid, updates payment-event state, and transitions the subscription with a CAS plus audit append in one tenant transaction.
+
+The adapter comments explicitly say it is dormant, requires the proposed schema, and is not wired to an API or provider. The pure reconciliation module explicitly does not authenticate provider signatures; its input must already come from a trusted billing boundary. A type named `TrustedSubscriptionPaymentEvent` is not itself proof of provider authenticity.
+
+The subscription payment processor routes authenticated reversal/refund events to `review_required`; it does not reverse invoice status, post a refund ledger entry, or change commission ledger balances. This is fail-closed handling, not a completed refund/reversal workflow.
+
+Most importantly, the subscription schema draft does not define a separate immutable subscription financial ledger or journal. Payment events are event records; invoice status is an operational state; subscription audit events are lifecycle history. None is a substitute for a subscription billing ledger recording receivable, payment, refund, reversal, and balance movements.
+
+### 31.5 Required financial separation
+
+Keep these bounded domains independent:
+- Commission ledger: amounts owed by a store to INFINYX for eligible sales, adjustments, and verified settlement of those amounts.
+- Subscription billing ledger: plan invoices, subscription payments, refunds, reversals, credits and outstanding subscription balance.
+- Customer order/payment records: seller-asserted customer receipts and order-level sales data; not proof that the store paid INFINYX.
+- Provider event inbox: authenticated provider event identity, immutable payload fingerprint and processing outcome; not itself a financial ledger.
+
+A subscription payment must never reduce commission debt. A commission settlement must never mark a subscription invoice paid. A customer payment receipt must never be treated as either of those payments. Any cross-domain promotion, suspension, or entitlement change must be an explicit, separately authorized business rule with its own audit and idempotency identity.
+
+### 31.6 Required closure before subscription billing activation
+
+Before registering or executing subscription migrations, connecting a provider, or activating payment processing:
+- decide subscription cardinality, plan/price publication, billing intervals, invoice numbering, taxes, refunds, proration, cancellation and retention;
+- design a dedicated append-only subscription billing ledger with explicit account semantics, immutable journal identity, currency/exponent rules, and a provable balance invariant;
+- define the exact mapping from provider event to invoice and ledger postings, including duplicate, out-of-order, reversal, refund, partial refund, chargeback and unknown-outcome cases;
+- require provider signature verification, merchant-account binding and replay-window checks in a concrete trusted adapter; never accept a client-supplied authenticity flag;
+- reconcile invoice, payment event, subscription state, audit event and ledger postings atomically or through a separately designed outbox/saga with explicit unknown states;
+- give every command a stable idempotency identity and canonical payload fingerprint; changed payload under the same identity must return conflict;
+- fix PostgreSQL COMMIT ambiguity/client disposal before relying on transaction retry or claiming exactly-once effects;
+- add real PostgreSQL integration tests for duplicate/concurrent provider events, cross-tenant identity collision, lost COMMIT acknowledgement, invoice-paid race, subscription CAS race, reversal/refund review, and ledger balance invariants.
+
+No subscription ledger, migration, provider integration, financial operation, worker, or runtime activation was created. No tests were executed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
