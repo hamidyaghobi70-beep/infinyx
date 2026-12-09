@@ -159,3 +159,11 @@ Worker transaction design revised to 0.1.1 after direct comparison with the curr
 - A system worker must not impersonate a human user. The audit schema permits a null actor; correlation-ID convention for system-originated actions remains OPEN pending approval.
 
 No worker implementation or activation has occurred. F-02 remains OPEN / NOT IMPLEMENTED. Release HOLD.
+
+### Blocking system-audit transaction gap (2026-12-09)
+
+Worker design revision 0.1.2 records a blocking compatibility issue: `PostgresSecurityAuditSink` requires a registered tenant transaction context created by the authenticated user-membership transaction helper. A null `actorUserId` avoids human-actor matching but does not remove the registered-context requirement. A background worker cannot impersonate a human or fabricate this context.
+
+A dedicated, narrowly scoped system tenant transaction context and audit-sink acceptance policy must be designed and security-reviewed before worker implementation. It must preserve tenant RLS, force null human actor, restrict event/resource types, and share the same database transaction as suspension and outbox completion. No system identity, role, grant, worker, or activation has been created.
+
+Status: BLOCKING / DESIGN DECISION REQUIRED. F-02 remains OPEN / NOT IMPLEMENTED. Release HOLD.
