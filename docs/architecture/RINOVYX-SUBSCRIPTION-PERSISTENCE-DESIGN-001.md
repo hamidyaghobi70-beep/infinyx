@@ -417,3 +417,29 @@ required verification gate.
 
 No migration, RLS policy, database role/grant, provider connection, webhook,
 checkout, or production billing action was enabled. Release remains HOLD.
+
+
+## Refund-request domain boundary (R0.1.5)
+
+A pure state-transition module now exists at
+`src/subscriptions/subscription-refund-workflow.ts`, with focused unit tests.
+It models a refund request independently from payment-event ingestion:
+
+- request and internal approval/rejection;
+- cancellation before provider handoff;
+- explicit handoff-start marker;
+- `unknown_outcome` for ambiguous provider responses;
+- later trusted provider reconciliation to succeeded/failed;
+- optimistic version fencing and exact amount/currency matching.
+
+This is domain logic only. There is no refund repository, PostgreSQL adapter,
+refund table, API route, provider handoff, or worker. Before persistence work,
+the design must settle request authorization/approval roles, cumulative and
+concurrent partial-refund limits, provider idempotency keys, append-only refund
+evidence, invoice credit-note semantics, entitlement treatment, and the
+separate Commission ledger correction policy. A refund request must reference
+the original payment event and invoice; it must never mutate or replace the
+original successful payment evidence.
+
+**Current status:** pure domain and unit-test foundation only; no financial
+operation is enabled. Release HOLD.
