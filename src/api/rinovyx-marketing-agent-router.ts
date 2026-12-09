@@ -5,7 +5,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { type RinovyxMarketingChannel } from "../core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
-import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
+import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
@@ -34,7 +34,8 @@ function tenantSelector(request: Request, response: Response): string | null {
 }
 
 function fail(response: Response, error: unknown): void {
-  if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
+  if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
+  else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
   else response.status(500).json({ error: "internal_error" });
 }
