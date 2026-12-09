@@ -1,0 +1,134 @@
+# RINOVYX — Route-to-Feature Entitlement Matrix
+
+**Document ID:** RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001  
+**Revision:** R0.1.0  
+**Status:** DRAFT — NOT APPROVED — DESIGN ONLY  
+**Parent:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
+**Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
+**Evidence baseline:** PR #177 head `3fd97adf45833a66cd4d04c3548276d29749da97`  
+**Release:** HOLD
+
+## 1. Purpose and boundary
+
+This matrix maps the authenticated RINOVYX API composition to product capability groups and proposes stable feature-key boundaries for later entitlement enforcement. It is a source-grounded architecture inventory, not a declaration that all routes are complete, available to customers, or assigned to a paid tier.
+
+This document deliberately does not set prices, currencies, billing intervals, numeric quotas, trial/grace periods, tax treatment, commission concessions, or plan-to-feature assignments. Those commercial decisions remain open for Founder review.
+
+## 2. Evidence and classification
+
+The authenticated API composition in `src/api/rinovyx-authenticated-router.ts` mounts tenant, workspace, dashboard, store, customer, follow-up, order, marketing, marketing-agent, analytics-agent, sales-assistant, commission, suspension, dispute, adjustment, and platform-finance routers. It does not mount a subscription router.
+
+The current plan catalog and entitlement evaluator are source-level foundations only. The evaluator is not observed in the authenticated route composition. Accordingly, every feature key below is a proposed mapping identifier, not an active runtime gate.
+
+Classifications:
+- **TENANT CORE:** baseline store workflow; proposed availability across plans subject to product approval.
+- **PLAN CANDIDATE:** potential tier differentiation; assignment deliberately undecided.
+- **COMMISSION DOMAIN:** separately governed commission capability; never inferred from subscription tier.
+- **PLATFORM INTERNAL:** platform staff/finance operation; never a store plan entitlement.
+- **NOT A CUSTOMER ENTITLEMENT:** infrastructure or identity operation.
+- **RELEASE HOLD:** present in composition but requires separate product, legal, operational, or security acceptance before exposure.
+
+## 3. Route-group mapping
+
+| Mounted router / source | Capability group | Proposed stable feature key | Classification | Entitlement decision |
+|---|---|---|---|---|
+| `tenant-router.ts` | Tenant profile and tenant-scoped administration | `store.workspace.core` | TENANT CORE / NOT A CUSTOMER ENTITLEMENT for identity bootstrap | Do not gate membership/security primitives by paid tier; define limited account recovery separately |
+| `rinovyx-workspace-router.ts` | User's active workspace directory | `identity.workspace.access` | NOT A CUSTOMER ENTITLEMENT | Identity boundary, not a paid feature |
+| `rinovyx-dashboard-router.ts` | Operational dashboard and summary | `analytics.dashboard.basic` | TENANT CORE | Proposed baseline; exact data scope depends on underlying capabilities |
+| `rinovyx-store-router.ts` | Store profile and product catalogue | `store.profile.manage`, `catalog.products.manage` | TENANT CORE | Proposed baseline |
+| `rinovyx-customer-router.ts` | Leads and customer records | `crm.contacts.manage` | TENANT CORE | Proposed baseline |
+| `rinovyx-follow-up-router.ts` | Internal follow-up reminders | `crm.followups.manage` | TENANT CORE | Proposed baseline |
+| `rinovyx-order-router.ts` | Manual order recording and lifecycle | `sales.orders.manual` | TENANT CORE | Proposed baseline; does not imply payment processing |
+| `rinovyx-marketing-router.ts` | Seller-managed campaigns and source tracking | `marketing.campaigns.manage` | PLAN CANDIDATE | Packaging and external-channel boundaries require approval |
+| `rinovyx-marketing-agent-router.ts` | Marketing-agent assistance | `ai.marketing.assist` | PLAN CANDIDATE / RELEASE HOLD | Provider execution, unit cost, human approval and quotas unresolved |
+| `rinovyx-analytics-agent-router.ts` | AI-assisted analytics | `ai.analytics.assist` | PLAN CANDIDATE / RELEASE HOLD | Data scope, provider cost and output safety unresolved |
+| `rinovyx-sales-assistant-router.ts` | Sales-assistant / reply suggestions | `ai.sales.reply_suggest` | PLAN CANDIDATE / RELEASE HOLD | Draft-only and seller approval boundary must remain explicit |
+| `rinovyx-commission-router.ts` | Commission statements, assessment and payment attestation workflows | `commission.workspace.access` | COMMISSION DOMAIN | Governed by Commission Agreement and commission permissions, not subscription plan |
+| `rinovyx-suspension-router.ts` | Commission-debt service suspension and recovery | `commission.suspension.manage` | COMMISSION DOMAIN / RELEASE HOLD | Separate from subscription expiry or subscription suspension |
+| `rinovyx-dispute-router.ts` | Commission disputes | `commission.disputes.manage` | COMMISSION DOMAIN | Separate commission permission and workflow |
+| `rinovyx-adjustment-router.ts` | Commission adjustments | `commission.adjustments.manage` | COMMISSION DOMAIN / PLATFORM CONTROL | Separate authorization; never a plan entitlement |
+| `platform-finance-router.ts` mounted under `/platform` | Platform finance operations | No tenant plan key | PLATFORM INTERNAL | Staff permission, MFA and platform finance controls only |
+
+## 4. Product capability interpretation
+
+### 4.1 Baseline seller workflow candidates
+
+The existing MVP roadmap names store profile, products, leads/customers, draft-only AI reply suggestions, internal follow-ups, manual order recording and basic reporting as P0 workflow capabilities. The first six non-AI capabilities are mapped above as baseline candidates. This does not override implementation readiness, suspension policy, security controls, or release gates.
+
+### 4.2 Tier-differentiation candidates
+
+The existing plan packaging draft identifies CSV import/export, scoped team invitations, activity timeline, improved search/filtering/saved views, advanced reporting and higher AI allowances as possible differentiators. Their exact route/API presence and implementation readiness must be audited separately before they can be represented as purchasable entitlements. Do not create feature keys or advertise these as implemented solely because they appear in a proposed package.
+
+### 4.3 AI and provider-dependent capabilities
+
+AI feature access must be split from AI usage capacity. A future entitlement model may distinguish:
+- whether a capability is available;
+- the number/type of billable usage units;
+- the permitted model/provider class;
+- whether outputs are draft-only or can trigger an action;
+- human approval requirements;
+- rate and abuse controls.
+
+No provider call, automated customer message, ad publication, or autonomous action is authorized by this matrix.
+
+### 4.4 Commission capabilities
+
+Commission routes must not be placed into Basic/Professional/Pro/Business as if commission obligations were a paid subscription feature. Their access is controlled by tenant membership, commission-specific permissions, Commission Agreement state, and separate platform/finance authorization. A plan may not silently discount, waive, or alter commission.
+
+## 5. Enforcement contract required before implementation
+
+For each protected operation, the implementation design must identify:
+1. Exact route and domain command, including nested mutation paths.
+2. Stable feature key and whether the operation is feature access or usage metering.
+3. Tenant identity source and membership permission.
+4. Authoritative subscription and immutable entitlement-set version lookup.
+5. Fail-closed behavior when subscription or entitlement data is absent, stale, expired or inconsistent.
+6. Mutation-boundary check; UI visibility is not authorization.
+7. Cache lifetime and invalidation after renewal, cancellation, suspension, refund or plan change.
+8. Audit event, denial response and support/recovery behavior.
+9. Tests for cross-tenant access, stale snapshots, concurrent lifecycle transitions and missing feature keys.
+
+A feature gate must not replace the existing authorization permission check. Both controls are required where a paid feature is involved.
+
+## 6. Explicit exclusions
+
+The following are not included as store plan entitlements:
+- authentication, membership validation, tenant isolation, security audit, account recovery and minimum financial-record access;
+- platform finance operations, staff administration, catalog publication and privileged reconciliation;
+- commission rates, commission assessment, commission payment, disputes, adjustments and commission-debt suspension;
+- payment custody, wallet/stored value, provider checkout or payouts;
+- autonomous Instagram messaging, scraping or unreviewed external actions;
+- features that are not implemented and release-verified.
+
+## 7. Open product decisions before pricing
+
+The following must be resolved before numeric pricing is defensible:
+- final P0/P1 scope and which capabilities are genuinely release-ready;
+- which candidate capabilities are included in each of the four plans;
+- whether CSV and team features are tier inclusions or optional add-ons;
+- whether AI assistance is included in every plan, metered separately, or limited to selected tiers;
+- whether the Business tier is self-serve or contract-based;
+- the minimum recovery/read-only experience after subscription lapse;
+- the authoritative market, legal seller, tax and invoicing model;
+- whether one subscription covers one store workspace or a broader account.
+
+## 8. Acceptance state
+
+| Gate | State |
+|---|---|
+| Authenticated router inventory | SOURCE INSPECTED |
+| Route-group capability mapping | PROPOSED |
+| Exact endpoint-to-feature mapping | PARTIAL; per-router endpoint inventory still required |
+| Feature keys registered in entitlement catalog | NOT VERIFIED |
+| Subscription snapshot loader | NOT FOUND IN BOUNDED REVIEW |
+| Runtime entitlement checks | NOT OBSERVED IN AUTHENTICATED ROUTERS |
+| Tier assignments | PENDING FOUNDER DECISION |
+| Numeric quotas | NOT SET |
+| Pricing | NOT SET — NEXT DECISION PACKAGE |
+| Production readiness | HOLD |
+
+## 9. Non-authorization
+
+This document does not authorize source-code changes, route guards, feature-key registration, entitlement publication, schema or migration changes, database roles/grants/RLS changes, provider connections, payment collection, commission changes, workers, deployment, release, or customer onboarding.
+
+**Disposition:** ROUTE-GROUP MAPPING COMPLETE AT ARCHITECTURE LEVEL; EXACT ENDPOINT MAPPING AND COMMERCIAL TIER ASSIGNMENT REMAIN OPEN. The next Founder decision package is the four-plan feature allocation followed by pricing, quotas and billing terms.
