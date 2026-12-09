@@ -1035,3 +1035,118 @@ Before registering or executing subscription migrations, connecting a provider, 
 
 No subscription ledger, migration, provider integration, financial operation, worker, or runtime activation was created. No tests were executed. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
 
+## 32. Subscription billing subledger architecture
+
+### 32.1 Scope and separation
+
+This section proposes a dedicated subscription billing subledger. It is not a replacement for the existing commission ledger and does not authorize accounting, tax, pricing, provider, schema, or operational decisions.
+
+The existing schema draft already contains immutable plan/price versions, tenant-scoped subscriptions and invoices, and provider payment-event identity/fingerprint fields. It does not contain a subscription journal, chart of accounts, debit/credit lines, payment allocation records, or refund/reversal postings. Invoice status and provider-event state must not be used as the authoritative financial balance.
+
+Maintain four separate domains:
+1. Subscription billing subledger — what the store owes for platform plans and what has been collected, credited, refunded, or reversed.
+2. Commission subledger — amounts due to INFINYX from store sales and verified settlement of those amounts.
+3. Order/customer payment records — the store's customer-side sales and seller-asserted receipts.
+4. Provider event inbox — authenticated provider messages and processing/reconciliation state.
+
+No journal may post across these domains implicitly. A subscription payment cannot reduce commission debt; commission settlement cannot pay a subscription invoice; a customer receipt is neither.
+
+### 32.2 Journal model and invariants
+
+Proposed logical records:
+- Billing account: stable tenant/store billing identity, platform legal entity, billing currency policy, lifecycle state.
+- Account definition: immutable account code/version, account class, normal balance, currency policy, and permitted posting purpose.
+- Journal: immutable journal ID, tenant/billing account, source type and stable source ID, effective/recorded timestamps, currency and exponent, accounting-policy version, correlation ID, and reversal reference when applicable.
+- Journal line: immutable line ID, journal ID, account code, debit minor units, credit minor units, currency and exponent, with exactly one of debit/credit positive.
+- Posting command: stable idempotency key, canonical payload fingerprint, command type, result journal ID and durable outcome.
+- Allocation: immutable mapping from payment/refund/credit to one or more invoice balances; never infer allocation from current invoice status.
+- Reconciliation record: provider account, provider transaction/refund reference, observed amount/currency, matched internal identity, status, and reviewer evidence.
+
+Core invariants:
+- Every posted journal has at least two lines and total debits equal total credits per currency and exponent.
+- No journal mixes currencies or minor-unit exponents. FX, if ever supported, requires explicit paired currency legs and a separately approved FX policy; no implicit conversion.
+- All amounts are integer minor units within database range. No floating-point arithmetic.
+- Posted journals and lines are append-only. Corrections use linked reversal and replacement journals, never UPDATE/DELETE.
+- Unique source identity and idempotency key prevent duplicate posting. Same key plus same canonical fingerprint returns the original result; same key plus changed fingerprint returns a stable conflict.
+- Draft/unposted commands do not affect balances. Only a committed posted journal changes the subledger balance.
+- Journal, lines, source-state transition, allocation, audit event, and command result commit atomically in one database transaction, or use a specifically designed outbox/reconciliation protocol with explicit unknown outcome.
+- Balance queries derive from posted journal lines or a verifiable projection rebuilt from them. A cached balance is not the source of truth.
+- Tenant isolation applies to all tenant-owned journal, line, allocation, command, and reconciliation rows. Cross-tenant provider-event uniqueness must not disclose another tenant's data.
+
+The database must enforce balancing at the journal-post boundary (for example, a deferred constraint trigger or a single hardened posting routine). Application-only balance checks are insufficient.
+
+### 32.3 Account classes and candidate posting map
+
+The following are account classes, not approved account codes or an accounting/tax opinion:
+- Accounts receivable — issued subscription invoices not yet settled.
+- Payment processor clearing — funds reported captured by a provider but not yet reconciled to bank settlement.
+- Bank/cash — only after a separately trusted bank settlement/reconciliation source exists.
+- Contract liability/deferred subscription consideration — where applicable under the approved revenue-recognition policy.
+- Subscription revenue — only when recognition criteria and timing are approved.
+- Tax payable — where legally applicable and supported by an approved tax calculation.
+- Refund payable / customer credit liability — only for obligations actually recognized under the approved refund policy.
+- Processing fee expense and processor-fee payable/clearing — if provider fee evidence is available and separately reconciled.
+- Chargeback/dispute receivable or loss accounts — only after the relevant policy and evidence model are approved.
+
+Candidate event mapping:
+- Invoice issue: debit Accounts Receivable; credit the approved consideration account(s), with tax separately credited where applicable. Whether the credit is contract liability or recognized revenue is unresolved and must be set by accounting policy.
+- Successful verified collection: debit Processor Clearing; credit Accounts Receivable, limited to the invoice/payment allocation amount.
+- Provider payout to bank: debit Bank/Cash; credit Processor Clearing only after independently matched settlement evidence. A webhook saying “payment succeeded” is not bank settlement.
+- Refund success: debit the appropriate refund liability/contra-revenue or other policy-defined account; credit Processor Clearing. The exact debit depends on the original posting and approved accounting policy. A refund request or handoff alone creates no cash movement journal.
+- Reversal/chargeback: post a linked compensating journal based on verified provider/bank evidence and policy; never erase the original payment journal.
+- Provider fee: record separately from gross customer payment; never silently net fees against invoice principal.
+- Credit note/price correction: issue an immutable credit document and linked journal; do not rewrite the original invoice or journal.
+
+No candidate mapping is approved for production until accounting, tax, legal entity, and jurisdiction policies are decided.
+
+### 32.4 Invoice, payment, and subscription lifecycle
+
+Keep separate state machines:
+- Invoice: draft -> issued -> partially_paid / paid; or void / uncollectible, subject to immutable credit-note and collection rules.
+- Payment attempt/event: received -> authenticated -> matched -> applied, or rejected / review_required / unknown_outcome; provider capture, payout and bank settlement are distinct facts.
+- Refund: requested -> approved -> handoff_started -> succeeded / failed / unknown_outcome, with reconciliation before retry after unknown outcome.
+- Subscription: pending_payment -> active and later renewal/cancel/expiry states, driven only by the approved entitlement policy.
+
+A paid invoice does not by itself prove that a subscription transition is valid. Conversely, subscription entitlement must not be activated merely because an untrusted callback claims success. The payment application transaction must atomically record the verified payment event, allocation, journal posting, invoice balance/status update, subscription transition when eligible, and audit event. If any part fails, the transaction must roll back or enter an explicit recoverable unknown state; it must never leave a paid invoice without its required journal/allocation.
+
+Partial payments require explicit allocations and outstanding balance calculation. Overpayments must be represented as unapplied customer credit/refund liability according to approved policy, not silently discarded or treated as commission credit. Multiple invoices paid by one provider transaction require deterministic allocation rules and one provider transaction identity linked to all allocations.
+
+### 32.5 Refund, reversal, and chargeback controls
+
+- Refund requests reserve the refundable amount under a lock on the original captured payment identity. Concurrent partial refunds must not exceed the verified captured amount less prior successful refunds and other active reservations.
+- Approval and provider handoff are separate. Before external handoff, persist a stable refund command identity and outbox intent.
+- Provider I/O occurs outside the database transaction. Never hold a database transaction open during a network call.
+- After handoff, timeout/network loss is UNKNOWN_OUTCOME. Do not retry the provider request with a new identity. Query/reconcile using the same provider idempotency identity and provider refund reference.
+- Only verified provider success creates the refund journal and reduces the refundable balance. A requested/approved/handoff_started refund does not move ledger balances.
+- A reversal/refund event must reference the original payment event and original journal. Duplicate or out-of-order events are stored and reconciled without duplicating postings.
+- Chargebacks and disputes require their own states, deadlines, evidence, and accounting mapping. They must not be conflated with a merchant's commission debt or platform suspension.
+- Refunds do not automatically reverse commission assessments; any commission adjustment is a separate, explicit commission-domain decision with its own audit and idempotency identity.
+
+### 32.6 Provider trust and reconciliation
+
+The current schema's provider namespace/account/event ID and payload fingerprint are useful deduplication controls, but the fingerprint is not signature verification. The `TrustedSubscriptionPaymentEvent` type and the literal `trusted_provider_boundary` are contracts, not cryptographic evidence.
+
+A future provider adapter must verify signatures using provider-specific rules, bind events to the configured merchant account, enforce timestamp/replay policy, validate amount/currency/reference, protect secrets, and persist the raw or securely retained canonical evidence under a retention policy. Never accept provider authenticity from a browser, store client, or caller-supplied boolean/string.
+
+Maintain separate reconciliation for:
+- provider payment capture vs internal payment event and invoice allocation;
+- provider payout batch vs processor clearing balance and bank statement;
+- provider refund vs original payment and refund journal;
+- fees, chargebacks, reversals, duplicates and unmatched events.
+
+Unmatched or contradictory evidence enters review_required; it must not silently alter invoices, subscriptions, or ledger balances.
+
+### 32.7 Required implementation and approval gates
+
+Before schema/migration work or provider activation:
+- approve subscription cardinality, market/legal entity, billing currency and interval, invoice numbering, tax, price-change, cancellation, trial/grace, proration, credit-note, refund, chargeback, retention and revenue-recognition policies;
+- approve account classes, account codes, normal balances, journal source types and posting mappings with a qualified accounting owner;
+- settle whether one tenant can have multiple subscriptions and how a billing account maps to tenant/store identity;
+- define invoice/payment allocation semantics, partial/overpayment handling, and whether multiple invoices may share one provider transaction;
+- design immutable journal/line schema, balanced-posting enforcement, source uniqueness, RLS, least-privilege posting boundary, audit, retention and archival;
+- fix the previously documented PostgreSQL BEGIN/COMMIT failure disposal and unknown-COMMIT reconciliation defects before claiming exactly-once financial posting;
+- build real PostgreSQL integration tests for balanced and unbalanced journal rejection, concurrent same-key posting, payload mismatch, tenant isolation, duplicate/out-of-order provider events, partial payments, partial refunds, lost COMMIT acknowledgement, provider timeout after handoff, payout reconciliation, reversal/chargeback and journal reversal;
+- keep the subscription provider adapter, workers, scheduler, migrations, financial operations and customer-facing activation disabled until separate Founder approval.
+
+No schema or migration was created or executed. No provider, worker, scheduler, journal posting, financial operation, or test was activated or run. This section remains DRAFT — NOT APPROVED — DESIGN ONLY.
+
