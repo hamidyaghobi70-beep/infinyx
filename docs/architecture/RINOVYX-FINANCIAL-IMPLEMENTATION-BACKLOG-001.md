@@ -336,3 +336,14 @@ The blueprint defines bounded-context ownership for Order, Subscription, AI Usag
 **Current blockers remain:** order component decomposition; subscription end-to-end persistence/API/invoice/provider/worker; AI usage ledger/reservation and provider-cost reconciliation; numeric commission rate; full RLS/grant and restore evidence; dormant workers; written Iran legal/accounting sign-off; exact-current-HEAD acceptance.
 
 **Disposition:** DRAFT — TECHNICAL DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No code, migration, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Draft/Open/Not Merged.
+
+
+## 21. Financial migration dependency map — R0.1.0
+
+Registered read-only design artifact: `docs/architecture/RINOVYX-FINANCIAL-MIGRATION-DEPENDENCY-MAP-001.md` (ID: `RINOVYX-FIN-MIGRATION-MAP-001`).
+
+The map records the verified migration chain for Orders, Commission, payment receipts and dormant outbox, plus the absence of executable Subscription and AI Usage/Provider Cost migrations in the reviewed tree. It identifies the current order-total/commission-basis mismatch and maps the required migration waves.
+
+**Inventory issue:** two migration files share prefix 030; the explicit `db:migrate:check` script does not list the lead-conversion migration. Migration-runner duplicate-version/order semantics and applied migration history require verification before any migration work. This is a validation risk, not a claim that a live database migration has failed.
+
+**Disposition:** READ-ONLY INVENTORY AND DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION. No migration, code, schema, grant/RLS, provider, worker or financial activation is authorized.
