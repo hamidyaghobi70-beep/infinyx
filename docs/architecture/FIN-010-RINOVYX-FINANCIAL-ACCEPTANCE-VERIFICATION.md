@@ -66,3 +66,18 @@ Required evidence before subscription billing can pass acceptance:
 - exact-commit CI and integration tests against PostgreSQL, including rollback when audit append fails.
 
 Until these are demonstrated, subscription billing must remain unavailable to customers and no paid entitlements should be granted from the draft catalog.
+
+## AI usage and cost acceptance gaps (R0.1.2)
+
+The deep repository review found agent/model execution abstractions but did not identify dedicated AI usage-ledger persistence, atomic quota reservations, an authenticated metering API, provider billing ingestion, or cost reconciliation workers. Accordingly, FIN-TEST-02 is not demonstrated by the presence of agent runtime code or generic agent tests.
+
+Required evidence before AI usage can pass acceptance:
+- tenant-scoped, atomic reservation and concurrency-safe quota enforcement;
+- immutable plan entitlement, quota and metering policy versions;
+- request-level provider/model usage evidence with idempotent commit/release;
+- explicit UNKNOWN_OUTCOME handling and replay-safe recovery;
+- provider price schedule snapshots and measured benchmark data;
+- cost-to-usage reconciliation with variance/discrepancy workflow;
+- exact-commit integration tests covering duplicate events, concurrent requests, failures, retries and cross-tenant access.
+
+Until these exist and pass, AI quotas, credit debits, overage billing and the 8%/25%/75% economic targets must remain unverified. No provider connection, paid test, schema or runtime activation is authorized by this audit.
