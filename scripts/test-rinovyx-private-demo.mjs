@@ -58,6 +58,26 @@ try {
   await page.locator("#managerRefreshButton").click();
   assert.match(await page.locator("#managerOutput").textContent(), /هیچ اقدامی را اجرا نمی‌کند/u);
 
+  // Verify the store-facing demo workflows remain local and usable.
+  await page.locator("#salesCustomerMessage").fill("قیمت این محصول چقدر است؟");
+  await page.locator("#salesIntent").selectOption("price");
+  await page.locator("#salesAssistantForm button[type=submit]").click();
+  assert.match(await page.locator("#salesAssistantOutput").textContent(), /قیمت درج‌شده نمونه/u);
+  await page.locator("#agentObjective").selectOption("sales");
+  await page.locator("#agentFormat").selectOption("post");
+  await page.locator("#agentCampaignName").fill("کمپین آزمایشی");
+  await page.locator("#agentForm button[type=submit]").click();
+  assert.match(await page.locator("#agentOutput").textContent(), /کمپین آزمایشی/u);
+  assert.match(await page.locator("#agentOutput").textContent(), /متن پیشنهادی/u);
+  const previousOpportunities = await page.locator("#oppList .listrow").count();
+  await page.locator('#oppForm input[name="name"]').fill("مشتری آزمایشی");
+  await page.locator('#oppForm input[name="interest"]').fill("محصول نمونه");
+  await page.locator("#oppForm button[type=submit]").click();
+  assert.equal(await page.locator("#oppList .listrow").count(), previousOpportunities + 1);
+  await page.locator("#productSearch").fill("محصولی که وجود ندارد");
+  assert.match(await page.locator("#productGrid").textContent(), /محصولی مطابق|یافت نشد/u);
+  await page.locator("#productSearch").fill("");
+
   await page.locator("#language").selectOption("en");
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "Business Intelligence & Growth");
   assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "RINOVYX Intelligence & Growth Layer");
