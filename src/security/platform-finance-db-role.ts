@@ -101,7 +101,9 @@ export async function assertPlatformFinanceDatabaseRole(pool: Pick<Pool, "query"
   if (failedChecks.length > 0) {
     throw new Error(
       "Platform finance database login does not satisfy the isolated least-privilege role boundary: " +
-      failedChecks.join(", ")
+      failedChecks.join(", ") +
+      "; direct_memberships=" + identity.direct_memberships.join("|") +
+      "; privileged_pg_roles=" + identity.privileged_pg_roles.join("|")
     );
   }
 }
