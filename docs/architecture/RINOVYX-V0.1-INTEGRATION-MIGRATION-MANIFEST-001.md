@@ -147,3 +147,27 @@ These branch commits have not been merged. Their tests have not yet been confirm
 **INTEGRATION STATUS: BLOCKED — NO MERGE ORDER APPROVED.**
 
 The three isolated security/validation branches and this manifest are preparation work only. No schema has been applied, no migration has been renumbered, no financial/provider operation has been activated, and no PR has been merged.
+
+
+## 9. CI evidence after isolated-branch validation
+
+The three code-validation branches were added to the repository CI push filters so their commits receive the same GitHub Actions checks rather than relying on an external build status alone.
+
+Latest validation commits:
+- Media security branch: `93096469b415785e86cc74ee674d36581ba1c311`
+- Subscription privilege branch: `b590508a3cf6200039fb27e39ab09cea73b2b97a`
+- Migration-check coverage branch: `aee95b6480b917ad44d0fd591bc2277bc176c47c`
+
+Observed GitHub Actions results at review time:
+- All three branches: Ubuntu Node 22 and Node 24 verification jobs passed.
+- All three branches: Windows Node 22 and Node 24 verification jobs passed.
+- All three branches: PostgreSQL RLS Integration passed.
+- All three branches: Dependency Security Audit passed.
+- All three branches: Keycloak OIDC and PostgreSQL BFF Interoperability passed.
+- macOS Node 22 and Node 24 matrix jobs were still queued at the last status read; therefore the full OS matrix is not yet complete.
+
+External build check:
+- The media security branch also reported a separate failed check named `Workers Builds: infinyx`, with a Cloudflare Workers build-details target.
+- This is distinct from the GitHub Actions jobs listed above. Its build log was not available through the connected GitHub read interface, and no deployment result was established from that check. Treat the external build failure as unresolved; do not infer that a production deployment occurred or that a Cloudflare project was manually created.
+
+These checks validate the tested branch snapshots only. They do not validate a combined migration chain, production database state, actual file scanning, provider payment verification, or live deployment. Integration remains blocked pending migration reconciliation and review of the external build check.
