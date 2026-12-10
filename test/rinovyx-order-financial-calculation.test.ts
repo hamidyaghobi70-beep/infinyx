@@ -8,7 +8,9 @@ import { buildTrustedOrderCalculationInput, calculateTrustedDraftOrder } from ".
 import { mapOrderFinancialEvidenceToCalculationContext } from "../src/domain/rinovyx-order-financial-evidence-mapper.js";
 import type { OrderFinancialEvidenceMappingInput } from "../src/domain/rinovyx-order-financial-evidence-mapper.js";
 import { calculateDraftOrderFromEvidence } from "../src/domain/rinovyx-order-financial-evidence-orchestrator.js";
-import type { OrderFinancialEvidenceRepository, OrderFinancialEvidenceTransaction, OrderFinancialPolicyVersionProvider } from "../src/domain/rinovyx-order-financial-evidence-ports.js";
+import type { OrderFinancialEvidenceRepository, OrderFinancialPolicyVersionProvider } from "../src/domain/rinovyx-order-financial-evidence-ports.js";
+import { createTestPrincipal } from "./security/test-principal.js";
+import { withTenantTransaction, type TenantSqlClient, type TenantSqlPool, type TenantTransaction } from "../src/persistence/tenant-transaction.js";
 
 const component = (kind: PayableComponentInput["kind"], overrides: Partial<PayableComponentInput> = {}): PayableComponentInput => ({
   componentId: `component-${kind}`,
@@ -395,21 +397,49 @@ describe("RINOVYX OFG-02 trusted evidence mapper — MAP-001..008", () => {
   });
 });
 
-describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
-  const transaction: OrderFinancialEvidenceTransaction = {
-    transactionId: "tx-001",
-    scope: { tenantId: "tenant-a", orderId: "order-a" }
+const orchestrationPrincipal = await createTestPrincipal({
+  issuer: "https://identity.infinyx.test",
+  audience: "infinyx-api",
+  subject: "rinovyx-ofg-02-orchestrator",
+  userId: "10000000-0000-4000-8000-000000000001"
+});
+
+async function withAuthorizedOrderTransaction<Result>(
+  work: (transaction: TenantTransaction) => Promise<Result>
+): Promise<Result> {
+  const client: TenantSqlClient = {
+    async query<Row>(sql: string): Promise<{ rows: readonly Row[]; rowCount: number | null }> {
+      if (sql.includes("FROM tenant_memberships")) {
+        return {
+          rows: [{
+            membership_id: "00000000-0000-4000-8000-000000000010",
+            role: "owner",
+            generation: 1,
+            version: "1"
+          } as Row],
+          rowCount: 1
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release() {}
   };
+  const pool: TenantSqlPool = { async connect() { return client; } };
+  return withTenantTransaction(pool, orchestrationPrincipal, "tenant-a", work);
+}
+
+describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
+  const orderId = "order-a";
   const order = {
     tenantId: "tenant-a",
-    orderId: "order-a",
+    orderId,
     status: "draft" as const,
     currencyCode: "IRR",
     currencyMinorUnitExponent: 0
   };
   const items = [{
     tenantId: "tenant-a",
-    orderId: "order-a",
+    orderId,
     orderItemId: "item-a",
     quantity: 1,
     unitPriceMinorUnits: "10000",
@@ -421,9 +451,9 @@ describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
     status: "complete" as const,
     sourceVersion: "charges-source-v1",
     components: [
-      { ...component("tax"), tenantId: "tenant-a", orderId: "order-a" },
-      { ...component("shipping"), tenantId: "tenant-a", orderId: "order-a" },
-      { ...component("other"), tenantId: "tenant-a", orderId: "order-a" }
+      { ...component("tax"), tenantId: "tenant-a", orderId },
+      { ...component("shipping"), tenantId: "tenant-a", orderId },
+      { ...component("other"), tenantId: "tenant-a", orderId }
     ]
   };
   const makePorts = (
@@ -431,9 +461,9 @@ describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
     versionOverrides: Partial<OrderFinancialPolicyVersionProvider> = {}
   ) => {
     const calls: string[] = [];
-    const seenTransactions: OrderFinancialEvidenceTransaction[] = [];
+    const seenTransactions: TenantTransaction[] = [];
     const repository: OrderFinancialEvidenceRepository = {
-      async lockDraftOrder(tx) { calls.push("lock"); seenTransactions.push(tx); return order; },
+      async lockDraftOrder(tx, requestedOrderId) { calls.push("lock"); seenTransactions.push(tx); expect(requestedOrderId).toBe(orderId); return order; },
       async loadPersistedItems(tx) { calls.push("items"); seenTransactions.push(tx); return items; },
       async loadApprovedDiscountEvidence(tx) { calls.push("discounts"); seenTransactions.push(tx); return discounts; },
       async loadPayableComponentEvidence(tx) { calls.push("components"); seenTransactions.push(tx); return components; },
@@ -447,47 +477,79 @@ describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
     return { repository, versions, calls, seenTransactions };
   };
 
-  it("ORCH-001: loads evidence sequentially on the exact same transaction", async () => {
-    const ports = makePorts();
-    const result = await calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions);
-    expect(result.calculation.customerPayableMinorUnits).toBe("10000");
-    expect(ports.calls).toEqual(["lock", "items", "discounts", "components", "calculation-version", "discount-version"]);
-    expect(ports.seenTransactions.length).toBe(6);
-    expect(ports.seenTransactions.every(tx => tx === transaction)).toBe(true);
-    expect(result.provenance.componentEvidenceSourceVersion).toBe("charges-source-v1");
+  it("ORCH-001: loads evidence sequentially on the exact same authenticated transaction", async () => {
+    await withAuthorizedOrderTransaction(async transaction => {
+      const ports = makePorts();
+      const result = await calculateDraftOrderFromEvidence(
+        transaction, orchestrationPrincipal, orderId, ports.repository, ports.versions
+      );
+      expect(result.calculation.customerPayableMinorUnits).toBe("10000");
+      expect(ports.calls).toEqual(["lock", "items", "discounts", "components", "calculation-version", "discount-version"]);
+      expect(ports.seenTransactions.length).toBe(6);
+      expect(ports.seenTransactions.every(tx => tx === transaction)).toBe(true);
+      expect(result.provenance.componentEvidenceSourceVersion).toBe("charges-source-v1");
+    });
   });
 
   it("ORCH-002: stops immediately when the draft order is not found", async () => {
-    const ports = makePorts({
-      async lockDraftOrder(tx) { portsSeen.push(tx); return null; }
+    await withAuthorizedOrderTransaction(async transaction => {
+      const seen: TenantTransaction[] = [];
+      const ports = makePorts({
+        async lockDraftOrder(tx) { seen.push(tx); return null; }
+      });
+      await expect(calculateDraftOrderFromEvidence(
+        transaction, orchestrationPrincipal, orderId, ports.repository, ports.versions
+      )).rejects.toThrow(/not found/i);
+      expect(seen).toEqual([transaction]);
+      expect(ports.calls).toEqual([]);
     });
-    const portsSeen: OrderFinancialEvidenceTransaction[] = [];
-    await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/not found/i);
-    expect(portsSeen).toEqual([transaction]);
   });
 
-  it("ORCH-003: rejects an order returned outside the transaction scope", async () => {
-    const ports = makePorts();
-    ports.repository.lockDraftOrder = async tx => {
-      ports.calls.push("lock");
-      ports.seenTransactions.push(tx);
-      return { ...order, tenantId: "tenant-b" };
-    };
-    await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/scope/i);
-    expect(ports.calls).toEqual(["lock"]);
+  it("ORCH-003: rejects an order returned outside the authenticated tenant scope", async () => {
+    await withAuthorizedOrderTransaction(async transaction => {
+      const ports = makePorts({
+        async lockDraftOrder(tx) {
+          portsSeen.push(tx);
+          return { ...order, tenantId: "tenant-b" };
+        }
+      });
+      const portsSeen: TenantTransaction[] = [];
+      await expect(calculateDraftOrderFromEvidence(
+        transaction, orchestrationPrincipal, orderId, ports.repository, ports.versions
+      )).rejects.toThrow(/scope/i);
+      expect(portsSeen).toEqual([transaction]);
+      expect(ports.calls).toEqual([]);
+    });
   });
 
   it("ORCH-004: does not calculate when a discount source is unavailable", async () => {
-    const ports = makePorts({
-      async loadApprovedDiscountEvidence() { return { status: "unavailable", reasonCode: "source_timeout" }; }
+    await withAuthorizedOrderTransaction(async transaction => {
+      const ports = makePorts({
+        async loadApprovedDiscountEvidence(tx) {
+          ports.seenTransactions.push(tx);
+          ports.calls.push("discounts");
+          return { status: "unavailable", reasonCode: "source_timeout" };
+        }
+      });
+      await expect(calculateDraftOrderFromEvidence(
+        transaction, orchestrationPrincipal, orderId, ports.repository, ports.versions
+      )).rejects.toThrow(/unavailable/i);
+      expect(ports.calls).toEqual(["lock", "items", "discounts"]);
     });
-    await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/unavailable/i);
   });
 
-  it("ORCH-005: rejects an empty transaction scope before calling repositories", async () => {
+  it("ORCH-005: rejects forged transactions and invalid order selectors before calling repositories", async () => {
     const ports = makePorts();
-    const invalid = { ...transaction, scope: { tenantId: "", orderId: "order-a" } };
-    await expect(calculateDraftOrderFromEvidence(invalid, ports.repository, ports.versions)).rejects.toThrow(/transaction/i);
+    const forged = { query: async () => [] } as unknown as TenantTransaction;
+    await expect(calculateDraftOrderFromEvidence(
+      forged, orchestrationPrincipal, orderId, ports.repository, ports.versions
+    )).rejects.toThrow(/transaction/i);
     expect(ports.calls).toEqual([]);
+    await withAuthorizedOrderTransaction(async transaction => {
+      await expect(calculateDraftOrderFromEvidence(
+        transaction, orchestrationPrincipal, " ", ports.repository, ports.versions
+      )).rejects.toThrow(/transaction/i);
+      expect(ports.calls).toEqual([]);
+    });
   });
 });
