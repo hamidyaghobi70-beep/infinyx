@@ -90,12 +90,8 @@ exports.up = (pgm) => {
   `);
 };
 
-exports.down = (pgm) => {
-  pgm.sql(`
-    DO $preflight$
-    BEGIN
-      RAISE EXCEPTION 'Migration 054 is a forward-only security boundary; rolling it back would restore the account/finance lock inversion';
-    END;
-    $preflight$;
-  `);
+exports.down = () => {
+  throw new Error(
+    'Migration 054 is a forward-only security boundary; rolling it back would restore the account/finance lock inversion'
+  );
 };
