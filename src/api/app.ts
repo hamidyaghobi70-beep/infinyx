@@ -46,6 +46,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
+  application.get("/help", (_req, res) => {
+    res.sendFile("public/help.html", { root: process.cwd() });
+  });
+
   application.get("/platform/finance", (_req, res) => {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
