@@ -23,6 +23,10 @@ Any earlier financial-architecture draft that lists different plan names, prices
 
 No free trial is offered.
 
+## Seller identity decision
+
+Founder-provided intended invoice issuer for the initial Iran operation: **حمیدرضا یعقوبی (Hamidreza Yaghobi), Iran**. This records the selected natural-person name and country only. It does not assert that the individual is registered or tax-authorized to issue the intended invoice, nor does it establish a tax identifier, economic code, registered address, invoice type, VAT status, or payment-provider merchant approval. Those items remain unverified and must be confirmed with the relevant Iranian tax authority/accountant and ZarinPal before invoice issuance or live checkout.
+
 ## Activation gate
 
 All offers are intentionally marked `draft`, `purchasable: false`, and `trialDays: 0`. A catalog entry is not a published price version and does not grant a paid entitlement.
