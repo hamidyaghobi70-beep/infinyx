@@ -12,6 +12,11 @@ describe("RINOVYX public product contract", () => {
     expect(panel).toContain("فرصت‌های خرید و فروش");
     expect(panel).toContain("عامل بازاریابی هوشمند RINOVYX");
     expect(panel).toContain("دستیار پاسخ‌گویی به مشتری");
+    expect(panel).toContain("پلن رایگان: حداکثر ۳ محصول فعال هم‌زمان");
+    expect(panel).toContain("بارگذاری تصویر تا تکمیل و تأیید مستقل اسکن امنیتی و مرز اعتماد فایل غیرفعال است");
+    expect(panel).not.toContain('label:"بارگذاری تصویر"');
+    expect(panel).not.toContain("uploadProductImage");
+    expect(panel).not.toContain("۲۰ محصول فعال");
     expect(panel).not.toContain("∞");
     expect(help).not.toContain("∞");
   });
