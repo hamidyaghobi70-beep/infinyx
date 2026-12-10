@@ -162,3 +162,8 @@ Exact source review of `src/api/rinovyx-buyer-capability-router.ts` (SHA `d37009
 - Regression tests: valid syntax with nonexistent, expired and revoked token must be rejected before store/scanner mocks are called; valid capability can reserve only within its checkout; concurrent uploads cannot bypass one-active-receipt limit; scanner timeout releases or expires reservation; rate and byte ceilings apply before durable storage; raw token never appears in logs or scanner arguments.
 
 This route finding is source-level only. No route changes, DB changes or tests were executed. Keep buyer receipt uploads disabled until this ordering defect and the independent DB attestation boundary are both resolved.
+
+
+### Containment verification — PR #184
+
+The resource-exhaustion ordering defect above applies to the earlier PR #175 implementation. PR #184 branch source SHA `dcb6950b0a46214e9015a19b16212ddb0fed86bb` now makes `POST /checkouts/receipt` return 503 `receipt_capability_redesign_required` before body storage or scanning. Its product-image route also requires a separate `trustedProcessor` and fails closed when absent; it sends only an opaque image ID to that processor. Tests must preserve this fail-closed behavior. This is containment, not a working upload capability or verifier implementation.
