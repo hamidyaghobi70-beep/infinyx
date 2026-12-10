@@ -219,6 +219,12 @@ describe("Private Alpha runtime configuration", () => {
       PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
       PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: testKey
     })).toThrow();
+    expect(() => loadConfig({
+      AUDIT_DB_PATH: auditPath,
+      PLATFORM_FINANCE_DATABASE_URL: financeUrl,
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: Buffer.alloc(32, 10).toString("base64")
+    })).toThrow();
   });
 
   it("rejects an OIDC callback outside the configured HTTPS origin", () => {
