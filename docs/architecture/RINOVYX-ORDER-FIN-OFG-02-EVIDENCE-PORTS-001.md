@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Trusted Financial Evidence Repository Ports
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-EVIDENCE-PORTS-001`
-- Revision: `R0.2.0`
+- Revision: `R0.3.0`
 - Status: `PORT CONTRACT — NO DATABASE IMPLEMENTATION — NOT APPROVED FOR MIGRATION`
 - Branch: `feature/rinovyx-ofg-02-calculation-engine`
 
@@ -84,3 +84,22 @@ Before implementing concrete repositories, define a policy-evaluation result env
 The same explicit result pattern is required for tax, shipping and other component sources. Until those source contracts and business policies are approved, the OFG-02 path must remain disconnected from order confirmation.
 
 **Disposition: PORTS DEFINED ONLY — NO DATABASE OR FINANCIAL PATH ENABLED.**
+
+
+## 9. Concrete tenant-transaction binding — R0.3.0
+
+The first orchestration interface used a structural object containing caller-supplied `tenantId`, `orderId` and `transactionId`. Those fields were not a security boundary: a caller could construct a lookalike object.
+
+The OFG-02 port contract is now bound to the existing repository type `TenantTransaction` from `src/persistence/tenant-transaction.ts`:
+- The caller passes the genuine transaction created by `withTenantTransaction`.
+- The orchestrator verifies the transaction through `getTenantTransactionContext(transaction, principal)`, which checks the internal transaction-context registry and principal identity.
+- Tenant identity is derived from that verified context, not from a request selector or a structurally supplied scope object.
+- The order ID is a separate UUID-validated resource selector.
+- Every repository method receives the exact same `TenantTransaction` object and the order ID; policy-version methods receive that same transaction object.
+- A forged transaction object, forged principal, invalid order UUID, missing order or cross-tenant returned order is rejected before calculation.
+
+This is an application-layer authenticity check, not a concrete PostgreSQL evidence repository. A future repository must still use only `transaction.query`, never open a separate connection, and must be invoked inside the existing `runAuthorizedTenantOperation` permission boundary. The caller remains responsible for the relevant operation permission; transaction authenticity alone does not authorize an order mutation.
+
+Synthetic unit tests exercise the genuine transaction-context mechanism using the existing `withTenantTransaction` wrapper and a fake SQL client. This does not replace PostgreSQL/RLS integration tests.
+
+**Disposition:** genuine transaction binding implemented in the application contract; concrete DB repository, persistence and API integration remain unimplemented and gated.
