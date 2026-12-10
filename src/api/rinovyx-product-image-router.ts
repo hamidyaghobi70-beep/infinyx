@@ -150,50 +150,24 @@ export function createRinovyxProductImageRouter(
         }
       });
 
-      const scan = await dependencies.scanner.scan(dependencies.store.openQuarantined(stored.objectKey));
-      if (scan.status === "infected") {
-        await runAuthorizedTenantOperation({
-          pool: tenantPool, principal, tenantId: selectedTenantId, resourceTenantId: selectedTenantId,
-          permission: "product.update", audit: { sink: auditSink, correlationId },
-          execute: async tx => {
-            const transition = await tx.query<{ changed: boolean }>(
-              "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'rejected') AS changed",
-              [selectedTenantId, imageId]
-            );
-            if (transition[0]?.changed !== true) throw new Error("Product image scan transition was not applied.");
-            await recordSecurityAuditEvent(auditSink, {
-              type: "privileged.action", outcome: "denied", correlationId,
-              actorUserId: principal.userId, tenantId: selectedTenantId,
-              resourceType: "product_image", resourceId: imageId
-            }, tx);
-          }
-        });
+      if (!dependencies.trustedProcessor) {
+        response.status(503).set("Cache-Control", "no-store, private")
+          .json({ error: "product_image_trusted_scanner_unavailable" });
+        return;
+      }
+      const scan = await dependencies.trustedProcessor.processProductImage({
+        tenantId: selectedTenantId, imageId, objectKey: stored.objectKey,
+        sha256: stored.sha256, detectedMime, byteSize: stored.byteSize
+      });
+      if (scan.status === "rejected") {
         response.status(422).json({ error: "image_rejected_by_security_scan" });
         return;
       }
       if (scan.status !== "clean") {
         response.status(503).set("Cache-Control", "no-store, private")
-          .json({ error: "image_security_scan_unavailable", scanStatus: scan.status });
+          .json({ error: "image_security_scan_unavailable" });
         return;
       }
-
-      await dependencies.store.promoteClean(stored.objectKey);
-      await runAuthorizedTenantOperation({
-        pool: tenantPool, principal, tenantId: selectedTenantId, resourceTenantId: selectedTenantId,
-        permission: "product.update", audit: { sink: auditSink, correlationId },
-        execute: async tx => {
-          const transition = await tx.query<{ changed: boolean }>(
-            "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'clean') AS changed",
-            [selectedTenantId, imageId]
-          );
-          if (transition[0]?.changed !== true) throw new Error("Product image scan transition was not applied.");
-          await recordSecurityAuditEvent(auditSink, {
-            type: "privileged.action", outcome: "succeeded", correlationId,
-            actorUserId: principal.userId, tenantId: selectedTenantId,
-            resourceType: "product_image", resourceId: imageId
-          }, tx);
-        }
-      });
       response.status(201).set("Cache-Control", "no-store, private").json({
         image: { imageId, productId, mimeType: detectedMime, byteSize: stored.byteSize, status: "clean" }
       });
