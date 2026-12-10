@@ -8,7 +8,7 @@ exports.up = pgm => {
         RAISE EXCEPTION 'RINOVYX buyer executor role already exists; refusing to adopt unknown privileges';
       END IF;
       CREATE ROLE infinyx_rinovyx_buyer_executor
-        NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
+        NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
     END;
     $buyer_executor_role$;
 
@@ -134,7 +134,9 @@ exports.up = pgm => {
       OWNER TO infinyx_rinovyx_buyer_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_buyer_executor;
     REVOKE ALL ON FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea,uuid,varchar,char,varchar,bigint,uuid) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea,uuid,varchar,char,varchar,bigint,uuid) TO infinyx_app;
+    -- Fail closed: application callers cannot assert that receipt bytes passed an independent scan.
+    -- A dedicated verifier identity and independently checked scan attestation are not provisioned here.
+    REVOKE ALL ON FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea,uuid,varchar,char,varchar,bigint,uuid) FROM infinyx_app;
 
     REVOKE INSERT ON public.rinovyx_buyer_payment_receipts,
       public.rinovyx_buyer_payment_review_events FROM infinyx_app;
