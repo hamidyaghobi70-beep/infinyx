@@ -20,7 +20,7 @@ function makeSession() {
     userId,
     issuer,
     subject: "provider-subject-1",
-    sessionBindingDigest: Buffer.alloc(32, 11).toString("base64url"),
+    sessionBindingDigest: Buffer.alloc(32, 11).toString("hex"),
     csrfTokenHash: hashCsrfToken(csrfToken),
     csrfToken,
     tokenBundle: {
