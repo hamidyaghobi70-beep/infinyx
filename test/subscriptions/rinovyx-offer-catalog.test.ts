@@ -14,9 +14,10 @@ describe("RINOVYX Founder-approved offer catalog", () => {
     }))).toEqual([
       { code: "free", minActiveProducts: 0, maxActiveProducts: 3, monthlyPriceToman: "0" },
       { code: "base", minActiveProducts: 4, maxActiveProducts: 30, monthlyPriceToman: "448500" },
-      { code: "professional", minActiveProducts: 31, maxActiveProducts: 150, monthlyPriceToman: "1048500" },
-      { code: "commercial", minActiveProducts: 151, maxActiveProducts: 500, monthlyPriceToman: "2235000" },
-      { code: "enterprise", minActiveProducts: 501, maxActiveProducts: 2000, monthlyPriceToman: null }
+      { code: "professional", minActiveProducts: 31, maxActiveProducts: 100, monthlyPriceToman: "1048500" },
+      { code: "commercial", minActiveProducts: 101, maxActiveProducts: 300, monthlyPriceToman: "2235000" },
+      { code: "enterprise", minActiveProducts: 301, maxActiveProducts: 1000, monthlyPriceToman: null },
+      { code: "special", minActiveProducts: 1001, maxActiveProducts: Number.MAX_SAFE_INTEGER, monthlyPriceToman: null }
     ]);
   });
 
@@ -40,18 +41,21 @@ describe("RINOVYX Founder-approved offer catalog", () => {
     expect(findRinovyxOfferForProductCount(4)?.code).toBe("base");
     expect(findRinovyxOfferForProductCount(30)?.code).toBe("base");
     expect(findRinovyxOfferForProductCount(31)?.code).toBe("professional");
-    expect(findRinovyxOfferForProductCount(150)?.code).toBe("professional");
-    expect(findRinovyxOfferForProductCount(151)?.code).toBe("commercial");
-    expect(findRinovyxOfferForProductCount(500)?.code).toBe("commercial");
-    expect(findRinovyxOfferForProductCount(501)?.code).toBe("enterprise");
-    expect(findRinovyxOfferForProductCount(2000)?.code).toBe("enterprise");
+    expect(findRinovyxOfferForProductCount(100)?.code).toBe("professional");
+    expect(findRinovyxOfferForProductCount(101)?.code).toBe("commercial");
+    expect(findRinovyxOfferForProductCount(300)?.code).toBe("commercial");
+    expect(findRinovyxOfferForProductCount(301)?.code).toBe("enterprise");
+    expect(findRinovyxOfferForProductCount(1000)?.code).toBe("enterprise");
+    expect(findRinovyxOfferForProductCount(1001)?.code).toBe("special");
+    expect(findRinovyxOfferForProductCount(Number.MAX_SAFE_INTEGER)?.code).toBe("special");
   });
 
   it("fails closed for invalid counts and exposes quote-only enterprise", () => {
     expect(findRinovyxOfferForProductCount(-1)).toBeNull();
-    expect(findRinovyxOfferForProductCount(2001)).toBeNull();
+    expect(findRinovyxOfferForProductCount(Number.MAX_SAFE_INTEGER + 1)).toBeNull();
     expect(findRinovyxOfferForProductCount(1.5)).toBeNull();
     expect(getRinovyxOffer("enterprise").monthlyPriceToman).toBeNull();
     expect(getRinovyxOffer("enterprise").billingPeriod).toBe("contract");
+    expect(getRinovyxOffer("special").monthlyPriceToman).toBeNull();
   });
 });
