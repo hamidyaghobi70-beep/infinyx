@@ -348,7 +348,7 @@ PR #184 is a useful isolated containment patch, but it is based on the same stal
 ### Help-center policy mismatch — must not silently propagate
 
 - The current PR #175 `public/help.html` says Free capacity is 3 products, Professional is 31–100, Commercial 101–300, Enterprise 301–1,000 and introduces a Special tier. Those ranges do not match the latest Founder-approved plan schedule recorded for this audit: Base 4–30, Professional 31–150, Commercial 151–500, Enterprise 501–2,000 with negotiated pricing.
-- Separately, the product-upload policy recorded in the project context says 20 simultaneously active products on the free plan, while the subscription price schedule says Free up to 3. These two Founder-level policy records conflict. No capacity/help copy should be updated or merged on an assumption; obtain one explicit Founder decision on the Free cap before reconciling the customer-facing help page and plan enforcement.
+- Historical note (superseded by the Founder decision recorded below): an earlier product-upload note said 20 active Free products. Founder subsequently confirmed Free = maximum 3 simultaneously active products per store. The 20-product note is obsolete and must not be treated as a live policy. The PR help page must retain the canonical 3-product limit.
 - The PR help copy also removes the warning that only officially displayed prices/terms should be relied on. Restore an explicit “only terms and prices officially displayed in the active panel are purchasable” safeguard when the policy text is reconciled.
 - The zero buyer shipping policy and the no-external-AI draft-assistant wording are consistent with the current V0.1 constraints, but these do not cure the plan-capacity mismatch.
 
@@ -437,7 +437,7 @@ Fresh compare-endpoint results for the current branch refs:
 - PR #180's `src/subscriptions/rinovyx-offer-catalog.ts` version `2026-12-10.2` currently declares Free 0–3, Base 4–30, Professional 31–100, Commercial 101–300, Enterprise 301–1,000 and Special 1,001+.
 - Its own reconciliation document calls this catalog the approved source and supersedes earlier drafts, but the latest Founder-approved plan schedule available to this audit is different: Free up to 3; Base 4–30 at 448,500 toman; Professional 31–150 at 1,048,500; Commercial 151–500 at 2,235,000; Enterprise 501–2,000 with negotiated pricing. The Special tier is not in that latest schedule.
 - Therefore the current catalog and PR #175 help page both contain stale upper-tier bands and an unapproved Special tier. They must not be copied into customer-facing copy or a published entitlement set. The plan catalog needs a new Founder-confirmed version before billing publication.
-- A separate earlier product-upload rule recorded 20 simultaneously active products in Free, which conflicts with the Free 3 cap in the approved price schedule and the migration 042 enforcement. This remains an explicit Founder policy conflict; do not alter the migration, entitlement code or help copy until the Founder resolves the Free capacity number.
+- Historical note (superseded): an earlier product-upload rule recorded 20 simultaneously active products in Free. Founder later explicitly resolved this conflict in favor of Free = 3 active products; the 20-product note is obsolete. Migration 042's existing 3-product enforcement is consistent with the confirmed policy.
 - The catalog correctly marks every offer as draft, non-purchasable, and with zero trial days. Preserve this hard gate. The ZarinPal adapter has no mounted checkout/callback route, no live credentials, no invoice issuance, and no subscription activation path in this branch; no provider payment or live collection was performed.
 
 ### Commission taxonomy and rate enforcement
@@ -501,7 +501,7 @@ The first CI run after the commission wording correction exposed one expected-te
 - PR #175 Browser E2E on preceding help-copy head `d1abc9683d11e0a9cec1788b559248d9b1316580` passed (`48625269383`). The latest test-only head still requires its own CI result.
 
 
-## Latest exact-head CI and ancestry checkpoint — 2026-12-10 22:xx local
+## Latest exact-head CI and ancestry checkpoint — 2026-12-10
 
 This checkpoint supersedes the earlier pending-run notes above where the same branch head is concerned.
 
