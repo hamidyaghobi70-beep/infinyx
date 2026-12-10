@@ -94,6 +94,36 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     expect(result.rows[0]?.can_read_receipt_table).toBe(false);
   });
 
+  it("prevents ordinary and finance API roles from inheriting the BYPASSRLS executor", async () => {
+    const membership = await admin.query<{
+      app_inherits_executor: boolean;
+      finance_api_inherits_executor: boolean;
+      ordinary_login_inherits_executor: boolean;
+      finance_login_inherits_executor: boolean;
+    }>(`
+      SELECT
+        pg_has_role('infinyx_app', 'infinyx_platform_finance_executor', 'MEMBER') AS app_inherits_executor,
+        pg_has_role('infinyx_platform_finance_api', 'infinyx_platform_finance_executor', 'MEMBER') AS finance_api_inherits_executor,
+        pg_has_role($1::name, 'infinyx_platform_finance_executor', 'MEMBER') AS ordinary_login_inherits_executor,
+        pg_has_role($2::name, 'infinyx_platform_finance_executor', 'MEMBER') AS finance_login_inherits_executor
+    `, [ordinaryRole, financeRole]);
+    expect(membership.rows[0]).toEqual({
+      app_inherits_executor: false,
+      finance_api_inherits_executor: false,
+      ordinary_login_inherits_executor: false,
+      finance_login_inherits_executor: false
+    });
+
+    await admin.query(`GRANT infinyx_platform_finance_executor TO ${financeRole}`);
+    try {
+      await expect(assertPlatformFinanceDatabaseRole(finance))
+        .rejects.toThrow("isolated least-privilege role boundary");
+    } finally {
+      await admin.query(`REVOKE infinyx_platform_finance_executor FROM ${financeRole}`);
+    }
+    await expect(assertPlatformFinanceDatabaseRole(finance)).resolves.toBeUndefined();
+  });
+
   it("limits the finance executor to the account-state columns needed for MFA session locking", async () => {
     const result = await admin.query<{
       table_select: boolean;
