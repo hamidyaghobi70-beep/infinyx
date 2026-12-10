@@ -9,6 +9,12 @@ async function* chunks(...values: string[]): AsyncGenerator<Uint8Array> {
 }
 
 describe("FilesystemPrivateMediaStore", () => {
+  it("fails closed on Windows where POSIX private-directory permissions cannot be guaranteed", async () => {
+    if (process.platform !== "win32") return;
+    await expect(FilesystemPrivateMediaStore.create("C:\\\\rinovyx-media", true))
+      .rejects.toThrow("POSIX owner-only permission enforcement");
+  });
+
   it("requires an explicitly confirmed absolute private durable volume", async () => {
     await expect(FilesystemPrivateMediaStore.create("/tmp/rinovyx-media", false))
       .rejects.toThrow("confirmed absolute private durable-volume path");
@@ -16,7 +22,7 @@ describe("FilesystemPrivateMediaStore", () => {
       .rejects.toThrow("confirmed absolute private durable-volume path");
   });
 
-  it("streams bytes into quarantine, then promotes to a private clean object", async () => {
+  it.skipIf(process.platform === "win32")("streams bytes into quarantine, then promotes to a private clean object", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-media-"));
     try {
       const store = await FilesystemPrivateMediaStore.create(root, true);
@@ -36,7 +42,7 @@ describe("FilesystemPrivateMediaStore", () => {
     }
   });
 
-  it("removes a partial quarantine object when the streamed size limit is exceeded", async () => {
+  it.skipIf(process.platform === "win32")("removes a partial quarantine object when the streamed size limit is exceeded", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-media-"));
     try {
       const store = await FilesystemPrivateMediaStore.create(root, true);
@@ -49,7 +55,7 @@ describe("FilesystemPrivateMediaStore", () => {
     }
   });
 
-  it("rejects non-UUID object keys instead of accepting filesystem paths", async () => {
+  it.skipIf(process.platform === "win32")("rejects non-UUID object keys instead of accepting filesystem paths", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-media-"));
     try {
       const store = await FilesystemPrivateMediaStore.create(root, true);
