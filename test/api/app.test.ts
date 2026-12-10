@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Script } from "node:vm";
 import request from "supertest";
 import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
@@ -25,6 +26,11 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("نسخه نمایشی");
     expect(response.text).toContain('value="ar"');
     expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
+    expect(response.text).toContain("productNames");
+    expect(response.text).toContain("Premium refinement");
+    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
