@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.5.0`
+- Revision: `R0.6.0`
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
@@ -40,7 +40,13 @@ Critical compatibility finding: migration 047 currently compares snapshot mercha
 
 A further transaction-ordering constraint is now explicit: an immediate header trigger cannot validate child rows that have not yet been inserted. The final design must insert child evidence before the immutable header using safe deferred references, or use a deferred finalization validator. It must not make an OFG-01 snapshot mutable.
 
-## 4. Deliberately not implemented
+## 4. Trusted input adapter
+
+Added `src/domain/rinovyx-order-financial-input-adapter.ts` and `RINOVYX-ORDER-FIN-OFG-02-TRUSTED-INPUT-ADAPTER-001.md` (R0.1.0). The pure adapter accepts only tenant/order-scoped persisted order-item evidence plus separately loaded trusted discount and charge-component evidence. It rejects identity/currency mismatches and discount references to items outside the order, then maps the validated evidence to the calculation kernel. It accepts no HTTP request payload and performs no database access.
+
+The adapter is deliberately not wired to the confirmation route. The repository currently lacks approved, authoritative discount, tax, shipping and other-charge evidence sources; the current route still creates a legacy subtotal-only snapshot. Missing financial evidence must not be converted to zero. Validator evolution and persistence/RLS gates also remain open.
+
+## 5. Deliberately not implemented
 
 - No executable SQL migration or database operation.
 - No child tables created in a database.
@@ -51,15 +57,17 @@ A further transaction-ordering constraint is now explicit: an immediate header t
 
 Migration 026 and 047 remain unchanged. Existing OFG-01 snapshots remain immutable.
 
-## 5. Verification status
+## 6. Verification status
 
 No TypeScript compiler, build, unit/integration test, migration syntax check, PostgreSQL test or CI workflow was run. No correctness or release-readiness claim is made. Test execution requires separate explicit Founder authorization.
 
-## 6. Current disposition
+## 7. Current disposition
 
 - Calculation kernel: implemented, unverified; outputs net merchandise only and does not assert commission eligibility.
+- Trusted input adapter: implemented as a pure module, unverified and not integrated.
 - Persistence contract: design draft.
 - Compatibility/validator plan: R0.3.0 design update, including legacy/OFG-02 version branches and transaction-safe child-evidence validation.
+- Trusted input adapter contract: R0.1.0, design/implementation boundary recorded.
 - Database persistence and API integration: not implemented.
 - RLS/grants: unchanged; separate authorization gate.
 - Tests/build/typecheck/CI: not run; separate authorization gate.
