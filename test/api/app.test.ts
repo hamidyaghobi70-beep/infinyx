@@ -25,6 +25,9 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("حداکثر ۳ محصول");
     expect(response.text).toContain("هزینه ارسال برای خریدار در نسخه V0.1 صفر است");
     expect(response.text).toContain("فضای ذخیره‌سازی نامحدود و رایگان ارائه نمی‌شود");
+    expect(response.text).toContain("به سرویس هوش مصنوعی خارجی متصل نیست");
+    expect(response.text).toContain("مبلغ خالص کالای واقعاً دریافت‌شده پس از تخفیف");
+    expect(response.text).toContain("ناشناس‌ماندن کامل در این روش تضمین نمی‌شود");
     expect(response.text).toContain("تمام پردازش‌های هوش مصنوعی تصویر از اولین پردازش پولی‌اند");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
