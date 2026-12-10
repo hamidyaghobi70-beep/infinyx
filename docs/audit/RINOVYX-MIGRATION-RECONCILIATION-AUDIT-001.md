@@ -394,3 +394,12 @@ A follow-up read of the raw GitHub Actions run records and workflow trigger filt
 - It does **not** inspect other branches, PR bases, migration history already applied to a database, or semantic dependency ordering. It therefore cannot detect the cross-branch 047/048/049 collisions by itself.
 - Keep this script as a local/integrated-tree guard, but retain the separate branch-lineage reconciliation and applied-ledger check as mandatory pre-integration gates. A green `db:migrate:check` on any one branch is not proof that the full RINOVYX migration set is globally collision-free.
 - PR #183 currently compares as 19 commits ahead and 0 behind its image-upload base, with only documentation, the migration syntax checker and its package script in the diff. GitHub PR metadata still reports mergeable=false at this poll; no merge was attempted.
+
+
+## Runtime wiring confirmation — PR #184 fail-closed state — 2026-12-10
+
+- `src/server.ts` constructs the private filesystem store and ClamAV scanner when the media root is configured, then assigns only `{ store, scanner }` to `productMedia`.
+- It does not construct or inject `trustedProcessor`. The API dependency contract marks that field optional and says to omit it until a separately authenticated verifier is configured.
+- Consequently, even if a private volume and healthy ClamAV endpoint are configured, the product-image upload route returns HTTP 503 `product_image_trusted_scanner_unavailable` before it stores bytes. The ordinary ClamAV scanner alone cannot enable the route.
+- The buyer receipt route is unconditionally disabled with HTTP 503 until capability reservation is redesigned, irrespective of media storage or verifier injection.
+- This verifies the intended fail-closed runtime wiring in the reviewed branch; it does not mean migration 051 has been applied anywhere or that a verifier exists.
