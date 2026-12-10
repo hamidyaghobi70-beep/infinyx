@@ -247,3 +247,14 @@ The matrix defines 46 deterministic synthetic cases with expected classification
 This is design-only coverage. No tests or production data reads have been performed; no code, SQL, migration, backfill, financial posting, provider, worker, cutover or activation is authorized. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
 
 **Disposition:** FINANCIAL RELEASE HOLD. Test implementation/execution, production data access, backfill, receipt/commission cutover and financial activation remain separate approvals. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Financial reconciliation Go/No-Go framework traceability (R1.1.0)
+
+Registered governance framework: `docs/architecture/RINOVYX-FINANCIAL-RECONCILIATION-ACCEPTANCE-GO-NO-GO-FRAMEWORK-001.md` (ID: `RINOVYX-FIN-RECON-GONOGO-001`, R0.1.0).
+
+The framework establishes independent G0–G8 gates and scoped decisions for design, implementation readiness, synthetic test readiness, non-production work, read-only dry-run, backfill, receipt cutover, commission cutover and customer financial activation. It records mandatory evidence, hard-stop criteria, risk severity, decision-record fields, expiry/revalidation and current HOLD/NO-GO status for execution.
+
+The framework is design-only. No implementation, tests, production reads, migration, backfill, posting, provider, worker, cutover or activation has been authorized or performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
+
+**Disposition:** FINANCIAL RELEASE HOLD. Founder approval of this framework and every operational gate remain separate; PR #177 must remain Open/Draft/Not Merged.
