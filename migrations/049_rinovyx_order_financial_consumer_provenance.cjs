@@ -65,7 +65,7 @@ exports.up = (pgm) => {
         RETURN NEW;
       END IF;
 
-      SELECT snapshot_id, calculation_version, payable_total_minor_units,
+      SELECT snapshot_id, calculation_version, completeness, payable_total_minor_units,
              currency_code, currency_minor_unit_exponent
         INTO snapshot_row
         FROM public.rinovyx_order_financial_snapshots
@@ -77,6 +77,8 @@ exports.up = (pgm) => {
           USING ERRCODE = '23503';
       END IF;
       IF NEW.calculation_version IS DISTINCT FROM snapshot_row.calculation_version
+         OR (snapshot_row.calculation_version <> 'legacy-subtotal-only-v1'
+             AND snapshot_row.completeness IS DISTINCT FROM 'COMPLETE')
          OR NEW.amount_minor_units <> snapshot_row.payable_total_minor_units
          OR NEW.currency_code <> snapshot_row.currency_code
          OR NEW.currency_minor_unit_exponent <> snapshot_row.currency_minor_unit_exponent THEN
