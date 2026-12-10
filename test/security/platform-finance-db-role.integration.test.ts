@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
+import { assertPlatformFinanceDatabaseRole } from "../../src/security/platform-finance-db-role.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -176,6 +177,22 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
       [financeFunctions[2]]
     );
     expect(result.rows[0]?.can_execute).toBe(false);
+  });
+
+  it("validates the runtime finance login and rejects extra role or table privileges", async () => {
+    await expect(assertPlatformFinanceDatabaseRole(finance)).resolves.toBeUndefined();
+
+    await admin.query(`GRANT infinyx_app TO ${financeRole}`);
+    await expect(assertPlatformFinanceDatabaseRole(finance))
+      .rejects.toThrow("isolated least-privilege role boundary");
+    await admin.query(`REVOKE infinyx_app FROM ${financeRole}`);
+
+    await admin.query(`GRANT SELECT ON public.platform_finance_mfa_signing_keys TO ${financeRole}`);
+    await expect(assertPlatformFinanceDatabaseRole(finance))
+      .rejects.toThrow("isolated least-privilege role boundary");
+    await admin.query(`REVOKE SELECT ON public.platform_finance_mfa_signing_keys FROM ${financeRole}`);
+
+    await expect(assertPlatformFinanceDatabaseRole(finance)).resolves.toBeUndefined();
   });
 
   it("allows the finance login to check permissions but denies finance data without a signed assertion", async () => {
