@@ -292,7 +292,7 @@ exports.up = pgm => {
            AND session.idle_expires_at > clock_timestamp()
            AND session.absolute_expires_at > clock_timestamp()
            AND account.status = 'active'
-         FOR SHARE OF session
+         FOR SHARE OF session, account
       ) INTO active_session;
       IF NOT active_session THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
