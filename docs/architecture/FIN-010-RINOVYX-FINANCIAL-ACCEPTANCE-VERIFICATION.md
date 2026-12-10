@@ -280,3 +280,14 @@ The sequence decomposes WP-00..WP-12 into S00–S13 with ordered tasks, prerequi
 All stages remain planned/not executed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
 
 **Disposition:** FINANCIAL RELEASE HOLD. Founder authorization for every operational stage remains separate. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Exact-head repository reality audit traceability (R1.4.0)
+
+Registered source audit: `docs/architecture/RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001.md` (ID: `RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001`, R0.1.0), pinned to PR #177 head `909c574433696b5c9c6d8683d24bf7cb05e6483c`.
+
+The exact-head review classifies the implementation as follows: order CRUD/snapshots and seller payment receipt are present and wired, but the financial snapshot lacks separate discount/tax/shipping components; commission assessment, ledger, settlement, dispute and adjustment routes are present and wired, but current assessment uses order total as eligible net and no store-accepted agreement workflow was identified; the 24-hour outbox is durable but dormant; subscription lifecycle/payment source exists but is not connected to subscription migrations, authenticated API or a live provider; AI usage quota and provider-cost reconciliation remain design-only/not found in runtime; tenant transaction/RLS source exists but live grant/data/backup assurance requires execution evidence; generic ISO money primitives exist but Iran-specific IRR/toman conversion is not closed.
+
+Exact-head GitHub Actions CI #5098 and Browser E2E #1347 both completed successfully. A separate Cloudflare preview build comment reported Failed / Not deployed. The audit itself was read-only; no tests or migrations were run by the auditor and no production data was accessed.
+
+**Evidence status:** source inspection completed for the exact reviewed SHA. Operational financial acceptance is NOT ESTABLISHED. **Overall disposition remains NOT READY FOR CUSTOMER BILLING OR FINANCIAL ACTIVATION — RELEASE HOLD.** CI success does not close the domain gaps or authorize billing, migration, provider, worker, cutover, publication, merge, release or deployment. PR #177 must remain Open/Draft/Not Merged.
