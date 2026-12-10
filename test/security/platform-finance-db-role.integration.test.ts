@@ -72,7 +72,7 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     }
   });
 
-  it("removes all ten privileged finance entry points from infinyx_app and PUBLIC", async () => {
+  it("removes all twelve privileged finance entry points from infinyx_app and PUBLIC", async () => {
     const result = await admin.query<{
       signature: string;
       app_can_execute: boolean;
@@ -135,14 +135,20 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
 
   it("blocks a direct SQL caller using the ordinary app role even after spoofing app.user_id", async () => {
     const actor = randomUUID();
-    await ordinary.query("SELECT set_config('app.user_id', $1, false)", [actor]);
-
-    await expect(
-      ordinary.query(
-        "SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read')",
-        [actor]
-      )
-    ).rejects.toMatchObject({ code: "42501" });
+    const client = await ordinary.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [actor]);
+      await expect(
+        client.query(
+          "SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read')",
+          [actor]
+        )
+      ).rejects.toMatchObject({ code: "42501" });
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
 
     const result = await ordinary.query<{ can_execute: boolean }>(
       "SELECT has_function_privilege(current_user, $1, 'EXECUTE') AS can_execute",
