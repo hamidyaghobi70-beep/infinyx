@@ -82,6 +82,7 @@ The buyer checkout domain-foundation and capability-issuance drafts on PR #174 a
 - Removed the image-upload action from the seller panel while scanner attestation remains incomplete; the panel now states that upload is disabled.
 - Corrected help-center wording so it does not tell buyers to pay or upload receipts while public checkout is inactive.
 - Corrected plan prices/capacity in help, aligned marketing-agent and sales-assistant labels, and removed the rejected infinity mark from the three visible panels.
+- The final custom R glyph is not yet installed. Current panels use the RINOVYX wordmark only; do not replace the removed infinity mark with a generic R or an unconfirmed logo variant.
 - Added product-contract tests for the approved labels, capacity/pricing, and disabled buyer/media workflows.
 - Added this integration branch to the CI branch filters. GitHub Actions has not yet reported a run for commits made through the connected GitHub integration; tests must not be described as passing until a run is observed.
 
