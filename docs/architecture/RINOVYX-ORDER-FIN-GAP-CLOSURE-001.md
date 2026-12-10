@@ -220,3 +220,17 @@ Each activity requires its own explicit Founder authorization, exact scope, envi
 **DRAFT — IMPLEMENTATION SPECIFICATION ONLY — NOT APPROVED FOR IMPLEMENTATION.**
 
 The existing schema design, data contract, migration plan, PostgreSQL test specification and reconciliation protocol remain the governing parent documents. This artifact only translates their requirements and the exact-head source findings into a traceable task plan. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD. PR #177 must remain Open/Draft/Not Merged.
+
+
+## OFG-02 design decomposition addendum (R0.2.0)
+
+The detailed OFG-02 architecture, acceptance matrix and implementation work package are registered as:
+- `RINOVYX-ORDER-FIN-OFG-02-DESIGN-001`
+- `RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001`
+- `RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001`
+
+The detailed design specifies checked integer arithmetic, deterministic discount allocation using a proposed largest-remainder method with immutable order-item ID tie-break, explicit evidence states for tax/shipping/other components, full payable vs net-merchandise separation, and all-or-nothing order confirmation. It defines 36 synthetic acceptance cases and property-based invariants.
+
+Implementation prerequisites are not closed: migration 026's subtotal=total constraint, migration 047's legacy-only validator, canonical currency and IRR/toman denomination, discount stacking and rounding, tax legal treatment, shipping evidence and other-charge policy. These must be resolved before implementation. No code, migration, tests, database operations or financial consumer changes are authorized by this addendum.
+
+**Disposition:** DRAFT — DESIGN DECOMPOSITION ONLY — NOT APPROVED FOR IMPLEMENTATION. PR #177 remains Open/Draft/Not Merged.
