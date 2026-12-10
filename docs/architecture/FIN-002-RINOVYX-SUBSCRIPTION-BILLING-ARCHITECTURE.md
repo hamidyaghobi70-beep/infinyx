@@ -96,3 +96,18 @@ Detailed target behavior and acceptance criteria are specified in `docs/architec
 The plan catalog is draft; subscription persistence schema/migrations, authenticated API wiring, invoice issuance, trusted provider adapter, refund execution and scheduled renewal/grace/expiry workers are not proven operational. Domain source files and tests alone do not establish end-to-end billing.
 
 **Disposition:** design contract drafted; NOT READY for customer billing. No code, migration, provider connection, invoice issuance, payment collection, refund execution, worker activation, entitlement activation, publication, merge, release or deployment is authorized.
+
+## V0.1 catalog supersession addendum — 2026-12-10
+
+The older four-plan price anchors and proposed quarterly/semiannual/annual discounts recorded in this historical architecture/decision document are superseded for the current V0.1 catalog by the Founder-approved catalog version `2026-12-10.2`:
+
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
+
+The current V0.1 catalog has no free trial and no approved quarterly, semiannual or annual billing discounts. These values are approved as the design baseline only; paid plans remain draft/non-purchasable until server-side entitlements, invoice/checkout verification, legal/accounting review and separate activation approval. Historical DEC-FIN-06 entries remain in place for audit context but must not be used as the current V0.1 catalog.
