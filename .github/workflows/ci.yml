@@ -22,6 +22,9 @@ on:
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
+      - feature/rinovyx-hybrid-revenue-architecture
+      - feature/rinovyx-zarinpal-subscription-verification-adapter
+      - feature/rinovyx-zarinpal-subscription-gateway
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
