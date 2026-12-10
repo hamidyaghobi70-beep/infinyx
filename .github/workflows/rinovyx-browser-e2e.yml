@@ -8,6 +8,7 @@ on:
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
       - feat/rinovyx-product-taxonomy
+      - feat/rinovyx-buyer-checkout-payments
   pull_request:
     branches:
       - release/core-engine-b01-baseline
