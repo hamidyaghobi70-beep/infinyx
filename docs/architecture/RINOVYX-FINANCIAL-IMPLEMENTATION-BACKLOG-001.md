@@ -402,3 +402,14 @@ The protocol defines a fact-specific source-of-truth hierarchy, evidence grades 
 The protocol prohibits inferring missing zero values, applying current prices/tax/rates retroactively, relabeling legacy total as net merchandise, treating seller attestation as provider verification, rewriting posted history, or creating financial postings during reconciliation/backfill. Existing receipt and commission cutovers remain independent gates.
 
 **Disposition:** DRAFT — RECONCILIATION DESIGN ONLY — NOT APPROVED FOR EXECUTION. No production data read, dry-run, SQL, code, migration, backfill, financial posting, RLS/grant change, provider, worker, billing, receipt/commission cutover, publication, merge, release or deployment is authorized.
+
+
+## 26. Order financial reconciliation report and evidence schema — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-REPORT-SCHEMA-001.md` (ID: `RINOVYX-ORDER-FIN-RECON-REPORT-SCHEMA-001`).
+
+The report contract defines an immutable run manifest, source inventory, evidence index, one result row per in-scope order, exception register, tenant/currency summaries, global control totals, reviewer sign-offs and an integrity manifest. It requires exact commit/schema/migration/ruleset/watermark provenance, canonical serialization and deterministic hashes, explicit UNKNOWN versus KNOWN_ZERO values, currency-separated totals, minimized sensitive data and zero financial side effects.
+
+It is subordinate to the reconciliation/backfill protocol and defines no executable schema or payload. Report generation, production reads, dry-run, backfill and all financial cutovers remain separately gated.
+
+**Disposition:** DRAFT — REPORT CONTRACT DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION OR EXECUTION.
