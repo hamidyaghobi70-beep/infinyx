@@ -46,7 +46,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
-  application.get("/demo", (_req, res) => {\n    res.setHeader("Cache-Control", "no-store");\n    res.sendFile("public/demo.html", { root: process.cwd() });\n  });\n\n  application.get("/platform/finance", (_req, res) => {
+  application.get("/demo", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile("public/demo.html", { root: process.cwd() });
+  });
+
+  application.get("/platform/finance", (_req, res) => {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
