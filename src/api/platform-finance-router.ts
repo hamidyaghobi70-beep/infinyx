@@ -235,7 +235,7 @@ export function createPlatformFinanceRouter(
         if (!response.headersSent) response.status(404).json({ error: "buyer_receipt_not_found" });
         return;
       }
-      if ("unavailable" in reference) {
+      if ("unavailable" in reference || !media) {
         response.status(503).set("Cache-Control", "no-store, private")
           .json({ error: "buyer_receipt_storage_unavailable" });
         return;
