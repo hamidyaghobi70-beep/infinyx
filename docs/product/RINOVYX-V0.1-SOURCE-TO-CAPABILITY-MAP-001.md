@@ -19,7 +19,7 @@ The baseline already contains an API-connected seller application. Do not copy t
 | Manual seller orders | `src/api/rinovyx-order-router.ts` | Draft/confirm/fulfill lifecycle; recorded totals are not proof of payment |
 | Campaigns and marketing agent | `src/api/rinovyx-marketing-router.ts`, `src/api/rinovyx-marketing-agent-router.ts`, `src/core/rinovyx-marketing-agent.ts` | Deterministic local planning; no publishing, paid AI or ad spend |
 
-The current campaign schema accepts Instagram, website, referral, offline and other. The marketing-agent core accepts Instagram, website, referral and offline. Facebook is not yet a first-class campaign channel; do not silently map it to `other`. Add it only through a separately tested forward migration and matching API/UI contract.
+Migration 055 adds Facebook as a first-class campaign channel and customer-opportunity source. The local marketing agent now prepares Facebook-specific drafts alongside Instagram, website, referral and offline content. This does not connect Meta accounts, publish posts, message customers or spend on ads; those actions remain disabled pending a separately authorized Meta integration.
 | Customer reply assistant | `src/api/rinovyx-sales-assistant-router.ts`, `src/core/rinovyx-sales-assistant.ts` | Seller-reviewed draft only; no message delivery |
 | Commission and settlement | `src/api/rinovyx-commission-router.ts`, `src/core/rinovyx-commission-basis.ts` | Assessment remains fail-closed until buyer receipt, financial snapshot and store agreement evidence exist |
 | Platform finance | `src/api/platform-finance-router.ts` | Separate finance pool and MFA assertion; no fallback to tenant app pool |
@@ -81,7 +81,8 @@ The buyer checkout domain-foundation and capability-issuance drafts on PR #174 a
 - Corrected seller-panel copy to the approved 3-product Free limit and exact approved plan bands.
 - Removed the image-upload action from the seller panel while scanner attestation remains incomplete; the panel now states that upload is disabled.
 - Corrected help-center wording so it does not tell buyers to pay or upload receipts while public checkout is inactive.
-- Corrected plan prices/capacity in help, aligned marketing-agent and sales-assistant labels, and removed the rejected infinity mark from the three visible panels.
+- Corrected plan prices/capacity in help, aligned marketing-agent and sales-assistant labels, and replaced the rejected infinity mark with the R-only brand glyph across the three visible panels.
+- Added Facebook as a draft-only marketing channel and opportunity source through forward migration 055; Meta account connection, publishing and paid ads remain inactive.
 - The final custom R glyph is not yet installed. Current panels use the RINOVYX wordmark only; do not replace the removed infinity mark with a generic R or an unconfirmed logo variant.
 - Added product-contract tests for the approved labels, capacity/pricing, and disabled buyer/media workflows.
 - Added this integration branch to the CI branch filters. GitHub Actions has not yet reported a run for commits made through the connected GitHub integration; tests must not be described as passing until a run is observed.
