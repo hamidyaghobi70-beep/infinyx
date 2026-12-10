@@ -213,3 +213,18 @@ Discrepancies have explicit owner, severity, evidence, status and resolution his
 **Provider/paid test:** NOT AUTHORIZED.  
 **Invoice/payment/entitlement activation:** NOT READY / NOT AUTHORIZED.  
 **Legal/tax readiness:** NOT VERIFIED.
+
+## V0.1 catalog supersession addendum — 2026-12-10
+
+The older four-plan price anchors and proposed quarterly/semiannual/annual discounts recorded in this historical architecture/decision document are superseded for the current V0.1 catalog by the Founder-approved catalog version `2026-12-10.2`:
+
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
+
+The current V0.1 catalog has no free trial and no approved quarterly, semiannual or annual billing discounts. These values are approved as the design baseline only; paid plans remain draft/non-purchasable until server-side entitlements, invoice/checkout verification, legal/accounting review and separate activation approval. Historical DEC-FIN-06 entries remain in place for audit context but must not be used as the current V0.1 catalog.
