@@ -442,9 +442,19 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         const orders = await tx.query<{
           status: OrderStatus; total_minor_units: string;
           currency_code: string; currency_minor_unit_exponent: number;
+          financial_snapshot_id: string | null; calculation_version: string | null;
+          payable_total_minor_units: string | null;
         }>(
-          `SELECT status, total_minor_units::text, currency_code, currency_minor_unit_exponent
-             FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
+          `SELECT orders.status, orders.total_minor_units::text, orders.currency_code,
+                  orders.currency_minor_unit_exponent,
+                  snapshot.snapshot_id::text AS financial_snapshot_id,
+                  snapshot.calculation_version,
+                  snapshot.payable_total_minor_units::text AS payable_total_minor_units
+             FROM orders
+             LEFT JOIN rinovyx_order_financial_snapshots AS snapshot
+               ON snapshot.tenant_id = orders.tenant_id AND snapshot.order_id = orders.order_id
+            WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
+            FOR UPDATE OF orders`,
           [tenantId, orderId]
         );
         const order = orders[0];
@@ -481,15 +491,18 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }>(
           `INSERT INTO rinovyx_order_payment_receipts
              (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
-              currency_minor_unit_exponent, recorded_by_user_id, idempotency_key)
-           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8)
+              currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
+              financial_snapshot_id, calculation_version)
+           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8, $9::uuid, $10)
            ON CONFLICT DO NOTHING
            RETURNING receipt_id::text, order_id::text, received_at,
                      received_at + interval '24 hours' AS due_at,
                      amount_minor_units::text, currency_code,
                      currency_minor_unit_exponent, idempotency_key`,
-          [randomUUID(), tenantId, orderId, order.total_minor_units,
-           order.currency_code, order.currency_minor_unit_exponent, principal.userId, idempotencyKey]
+          [randomUUID(), tenantId, orderId,
+           order.payable_total_minor_units ?? order.total_minor_units,
+           order.currency_code, order.currency_minor_unit_exponent, principal.userId, idempotencyKey,
+           order.financial_snapshot_id, order.calculation_version]
         );
         const receipt = inserted[0];
         if (!receipt) {
