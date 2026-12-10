@@ -2,9 +2,6 @@ exports.shorthands = undefined;
 
 exports.up = pgm => {
   pgm.sql(`
-    ALTER TABLE products
-      ADD CONSTRAINT products_tenant_product_unique UNIQUE (tenant_id, product_id);
-
     CREATE TABLE rinovyx_product_images (
       image_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
