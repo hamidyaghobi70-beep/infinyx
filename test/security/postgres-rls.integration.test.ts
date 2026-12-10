@@ -1560,11 +1560,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     let suspensionCommitted = false;
     try {
       await suspendClient.query("BEGIN");
-      const lockedAccount = await suspendClient.query(
-        "SELECT 1 FROM user_account_security WHERE user_id = $1::uuid FOR UPDATE",
+      const lockedUser = await suspendClient.query(
+        "SELECT 1 FROM users WHERE id = $1::uuid FOR UPDATE",
         [verifierId]
       );
-      expect(lockedAccount.rowCount).toBe(1);
+      expect(lockedUser.rowCount).toBe(1);
 
       await accountRaceFinance.query("BEGIN");
       await accountRaceFinance.query(
@@ -1605,12 +1605,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(waitingForAccountLock).toBe(true);
 
       await suspendClient.query(
-        `UPDATE user_account_security
-            SET status = 'suspended', version = version + 1,
-                updated_at = clock_timestamp(), status_changed_by = $2::uuid,
-                status_change_reason = 'finance_mfa_race_test',
-                status_change_correlation_id = $3::uuid
-          WHERE user_id = $1::uuid`,
+        "SELECT public.transition_user_account_security($1::uuid, 'suspended', $2::uuid, 'finance_mfa_race_test', $3::uuid)",
         [verifierId, adminUserId, randomUUID()]
       );
       await suspendClient.query("COMMIT");
@@ -1627,12 +1622,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     // Restore the disposable fixture account so the independent session
     // revocation race below exercises its own lifecycle boundary.
     await adminPool.query(
-      `UPDATE user_account_security
-          SET status = 'active', version = version + 1,
-              updated_at = clock_timestamp(), status_changed_by = $2::uuid,
-              status_change_reason = 'finance_mfa_race_restore',
-              status_change_correlation_id = $3::uuid
-        WHERE user_id = $1::uuid`,
+      "SELECT public.transition_user_account_security($1::uuid, 'active', $2::uuid, 'finance_mfa_race_restore', $3::uuid)",
       [verifierId, adminUserId, randomUUID()]
     );
 
