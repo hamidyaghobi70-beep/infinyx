@@ -1,8 +1,8 @@
 # RINOVYX — Plan Entitlement Matrix
 
 **Document ID:** RINOVYX-PLAN-ENTITLEMENT-MATRIX-001  
-**Revision:** R0.2.0  
-**Status:** DRAFT — FOUNDER DESIGN BASELINE APPROVED — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
+**Revision:** R0.3.0  
+**Status:** DRAFT — CURRENT FOUNDER-APPROVED CATALOG — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
 **Parent architecture:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
 **Release:** HOLD
 
@@ -37,62 +37,43 @@ The roadmap explicitly excludes autonomous customer messaging, unreviewed Instag
 
 This matrix does not imply that every capability is already implemented or release-ready. Product readiness and entitlement are separate controls.
 
-## 3. Proposed packaging matrix
+## 3. Current catalog and feature-packaging status
 
-| Capability | Basic | Professional | Pro | Business |
-|---|---|---|---|---|
-| Store profile | Included | Included | Included | Included |
-| Products | Included | Included | Included | Included |
-| Customers and leads | Included | Included | Included | Included |
-| Manual orders | Included | Included | Included | Included |
-| Internal follow-ups | Included | Included | Included | Included |
-| Basic reporting | Included | Included | Included | Included |
-| AI reply suggestion (draft-only) | Included subject to approved usage allowance | Higher allowance | Higher allowance | Contracted allowance |
-| CSV import/export | — | Proposed | Included | Included |
-| Team invitations and scoped roles | — | — | Proposed | Included |
-| Activity timeline | — | — | Proposed | Included |
-| Improved search, filters, saved views | Basic search | Included | Included | Included |
-| Advanced reporting | — | — | Proposed | Proposed |
-| Contracted service/capacity terms | — | — | Optional | Negotiated |
+The current Founder-approved catalog is version `2026-12-10.2`:
 
-**Interpretation:** This is a proposed commercial packaging model, not a currently published entitlement set. All quotas, service levels, availability commitments, and advanced reporting scope remain undefined. No feature may be advertised as available until its implementation and release evidence exist.
+| Plan | Simultaneously active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
+
+These are design-baseline prices and active-product capacity bands only. Paid offers remain draft/non-purchasable. The current V0.1 catalog has no free trial. Quarterly/semiannual/annual discounts are not approved.
+
+Feature-to-plan assignments are **not approved**. This matrix does not imply that CSV import/export, team seats, activity timeline, advanced analytics, priority support, multiple stores or any other feature belongs to a particular tier. Feature readiness and server-side entitlement enforcement must be independently verified before publication.
 
 ## 4. Capacity dimensions
 
-Use plan-specific quotas only where a measurable product or infrastructure cost exists. Candidate dimensions:
-- active products;
-- active leads/customers;
-- orders recorded per billing period;
-- AI suggestion units per billing period;
-- team seats;
-- data/history retention window;
-- export volume;
-- support response target (contractual service level, not a software quota).
+The only approved numeric plan quota is simultaneously active products, as shown in the current catalog. The following remain unset and must not be copied from historical proposals: active customers/leads, team seats, orders per billing period, data retention, exports, storage/image quotas and support response targets.
 
-Every quota must define:
-1. exact unit and counting rule;
-2. enforcement point;
-3. reset window and timezone;
-4. behavior at limit (block, warn, or paid overage);
-5. treatment of deleted/archived records;
-6. whether the limit is shared across stores or members;
-7. audit and reporting behavior.
+AI usage credits are not included as a free allowance. Paid AI quotas and provider classes are not approved. Local deterministic drafts do not consume external AI credits. Any future AI allowance must use measured provider costs, versioned metering coefficients, durable spend controls and separate activation approval.
 
-No numeric quota or unlimited allowance is assigned in R0.1.0. Avoid artificial limits on core seller data without a clear cost, abuse, or service-capacity rationale.
+Every future quota must define its exact unit, enforcement point, reset window/timezone, at-limit behavior, treatment of archived/deleted records, shared scope, audit and reporting behavior. Do not infer numeric quotas from the old Basic/Professional/Pro/Business draft.
 
 ## 5. Plan differentiation principles
 
-### Basic
-A usable entry plan, not a crippled demo. It should support the complete basic seller workflow: products, leads, internal follow-ups, manual orders, and basic reporting. AI suggestions may have a conservative, clearly disclosed allowance once provider cost controls are approved.
+The current approved catalog differentiates plans by simultaneously active product capacity and monthly price only. No additional feature-to-plan assignments are approved.
 
-### Professional
-For active sellers who need productivity at higher volume. Differentiate through CSV operations, improved discovery/filtering, saved views, and a higher measured usage allowance.
+- **Free:** usable entry tier, up to 3 active products.
+- **Base:** 4–30 active products.
+- **Professional:** 31–100 active products.
+- **Commercial:** 101–300 active products.
+- **Enterprise:** 301–1,000 active products; custom quote.
+- **Special:** above 1,000 active products; custom quote.
 
-### Pro
-For growing shops or small teams. Differentiate through team invitations, scoped roles, activity history, and higher operational capacity, subject to completion of the underlying P1 product work.
-
-### Business
-For larger or operationally complex sellers. Differentiate through configurable capacity, team controls, reporting and support commitments, and negotiated commercial terms. Do not promise multi-store management, custom integrations, or enterprise-grade SLAs until separately designed and implemented.
+These labels and capacities do not promise team seats, multi-store support, advanced reporting, CSV operations, storage volumes, support SLAs or external AI allowances. Such features require separate product design, implementation, security testing, cost validation and Founder approval.
 
 ## 6. Commission relationship
 
@@ -116,14 +97,14 @@ Commission is not a plan entitlement.
 
 ## 8. Decisions required before publication
 
-1. Confirm the feature matrix and which features belong in each paid tier.
-2. Decide AI allowance and cost-control behavior per plan.
-3. Set quota units and numeric values from observed pilot usage and infrastructure cost.
-4. Decide whether CSV and team features are paid add-ons or tier inclusions.
-5. Define support commitments for Business without promising unstaffed SLAs.
-6. Confirm whether Business may include multi-store or multiple workspaces.
-7. Define plan change proration, upgrade timing, downgrade timing, and retained-data behavior.
-8. Define grace and read-only recovery access after subscription lapse.
+1. Approve a feature-to-plan matrix, without assuming that product capacity grants unrelated features.
+2. Set customer/lead, team-seat, storage, export and history quotas from measured pilot usage and infrastructure costs.
+3. Decide whether CSV and team features are paid add-ons or tier inclusions.
+4. Define support commitments for Commercial, Enterprise and Special without promising unstaffed SLAs.
+5. Confirm whether Enterprise/Special may include multi-store or multiple workspaces.
+6. Define plan-change proration, renewal consent, downgrade timing and retained-data behavior.
+7. Define expiry and recovery access consistent with the current financial decisions.
+8. Approve any future billing-period discount or AI allowance separately. No free trial or free AI credits are included in the current V0.1 catalog.
 
 ## 9. Explicit non-authorization
 
@@ -132,60 +113,31 @@ This matrix does not authorize pricing, quotas, paid feature activation, databas
 **Decision state:** Proposed packaging only. All plan versions remain unpublished and non-purchasable.
 
 
-## 10. Founder pricing decision addendum — R0.2.0
+## 10. Current catalog decision addendum — R0.3.0
 
-**Decision record:** Founder approved the proposed price anchors as the design baseline. Publication and activation explicitly require separate authorization.
+**Catalog version:** `2026-12-10.2`
 
-### 10.1 Monthly price anchors
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
 
-| Plan | Monthly design price |
-|---|---:|
-| Basic | 299,000 toman |
-| Professional | 699,000 toman |
-| Pro | 1,490,000 toman |
-| Business | From 3,900,000 toman; contract-based |
+- No free trial in the current V0.1 catalog.
+- No quarterly, semiannual or annual discount is approved.
+- Active products are the only approved numeric plan quota.
+- Active customer/lead quotas, team seats, storage, exports, retention, AI credits and support levels remain unapproved.
+- No free AI credits; external AI use remains disabled until cost accounting and separate activation approval.
+- All paid offers remain draft/non-purchasable until billing, server-side entitlements, legal review and separate Founder activation approval.
+- The internal 8% AI-cost, 25% variable-cost and 75% contribution-margin targets are planning assumptions, not verified margins or customer commitments.
 
-These are not published or purchasable prices.
-
-### 10.2 Billing-period discount design
-
-- Monthly: 0%
-- Quarterly: 5%
-- Semiannual: 10%
-- Annual: 15%
-
-Calculated totals and the corresponding effective monthly revenue must be taken from `RINOVYX-PRICING-AND-QUOTA-POLICY-001`. Economic validation remains required before publication.
-
-### 10.3 Preliminary capacity proposal
-
-| Dimension | Basic | Professional | Pro | Business |
-|---|---:|---:|---:|---|
-| Stores/workspaces | 1 | 1 | 1 | Contracted |
-| Concurrent seats | 1 | 3 | 10 | Contracted |
-| Active products | 100 | 500 | 2,000 | Contracted |
-| Active customers/leads | 500 | 3,000 | 15,000 | Contracted |
-| AI credits/month | 250 | 800 | 2,000 | Contracted |
-
-These are proposed planning values only. They are not configured, enforced, or promised to customers. AI credits require provider-specific cost coefficients and measured pilot validation.
-
-### 10.4 Economic guardrails
-
-Initial internal targets are AI direct cost <= 8% of net subscription revenue and total variable service cost <= 25%, with contribution margin >= 75% before fixed overhead and tax. Budgets must be calculated after discounts; annual-discount effective monthly revenue is 85% of list price. These are targets, not verified actual margins.
-
-### 10.5 Decision-state correction
-
-The following are now decided for design purposes: monthly price anchors and discount schedule. The following remain open: provider cost coefficients, final numeric quota commitments, Business scope, trial eligibility, proration, grace/retry rules, cancellation/refund policy, tax/invoice treatment, legal seller/jurisdiction, and final feature readiness.
-
-The detailed commercial baseline is maintained in `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`. This addendum supersedes earlier statements in this matrix that pricing itself remains wholly undecided.
-
-**Authorization boundary:** design approval only. No publication, purchase, collection, production configuration, deployment, or release is authorized.
-
-
+This addendum supersedes all prior four-plan names, prices, discount schedules and proposed numeric quotas.
 
 ## Commercial baseline clarification (R0.2.1)
 
-The four plan price anchors and billing-period discount proposal are approved by Founder for design use only, as recorded in RINOVYX-PRICING-AND-QUOTA-POLICY-001. This does not publish or activate plans. Preliminary numeric quotas in the pricing policy are planning assumptions only and do not replace product-readiness evidence.
-
-Earlier statements that all prices and billing intervals are wholly undecided are superseded only for the approved design anchors and discount schedule. Final quota commitments, feature availability, tax treatment, legal terms, provider costs, proration, grace period and refund rules remain open. A plan entitlement must never grant a feature that is not independently implemented, secured, tested and released.
+The six-tier catalog version `2026-12-10.2` is the current Founder-approved design baseline for monthly prices and active-product capacity only. No free trial or multi-period discount is included. Other numeric quotas and feature-to-plan assignments remain unapproved. This does not publish or activate plans. A plan entitlement must never grant a feature that is not independently implemented, secured, tested and released.
 
 The FIN-001 through FIN-010 documents define the financial domain, billing, metering, payment, ledger, security and verification boundaries. They remain DRAFT and do not authorize implementation or activation.
