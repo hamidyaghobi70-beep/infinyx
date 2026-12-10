@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { canReactivateRinovyxMerchant, getRinovyxMinimumSuspensionUntil, getRinovyxSettlementCutoff } from "../core/rinovyx-daily-settlement-policy.js";
+import { canReactivateRinovyxMerchant } from "../core/rinovyx-daily-settlement-policy.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -26,9 +26,10 @@ function fail(response: Response, error: unknown): void {
 }
 
 /**
- * Manual, owner-authorized suspension commands. No scheduler or background
- * worker is started by this router. Only undisputed payable balances can
- * trigger suspension; legacy whole-statement disputes fail closed.
+ * V0.1 does not permit tenant-initiated or automatic commission suspension.
+ * Any future restriction requires an independent platform-finance review
+ * based on verified payment-receipt time and a separately approved workflow.
+ * This router retains only the guarded reactivation path for historical records.
  */
 export function createRinovyxSuspensionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -48,87 +49,9 @@ export function createRinovyxSuspensionRouter(pool: Pool): Router {
     if (!body || Object.keys(body).length !== 0) {
       response.status(400).json({ error: "empty_body_required" }); return;
     }
-
-    const now = new Date();
-
-    const correlationId = randomUUID();
-    void runAuthorizedTenantOperation({
-      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "commission.manage", audit: { sink: auditSink, correlationId },
-      execute: async tx => {
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["rinovyx-service:" + tenantId]);
-        const active = await tx.query<{ suspension_id: string; minimum_until: Date | string }>(
-          `SELECT suspension_id::text AS suspension_id, minimum_until
-             FROM rinovyx_merchant_service_suspensions
-            WHERE tenant_id = $1 AND lifted_at IS NULL
-            FOR UPDATE`, [tenantId]
-        );
-        if (active[0]) return { kind: "already_suspended" as const, suspensionId: active[0].suspension_id };
-
-        const statements = await tx.query<{
-          statement_id: string; settlement_date: string; state: string; amount_due_minor_units: string;
-        }>(
-          `SELECT statement_id::text AS statement_id, settlement_date::text AS settlement_date, state,
-                  amount_due_minor_units::text AS amount_due_minor_units
-             FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1
-              AND state IN ('open','closed','overdue','disputed')
-               AND (state = 'disputed' OR amount_due_minor_units > disputed_amount_minor_units)
-            ORDER BY settlement_date ASC, currency_code ASC
-            FOR UPDATE`, [tenantId]
-        );
-        if (statements.some(row => row.state === "disputed")) {
-          return { kind: "dispute_review_required" as const };
-        }
-        if (statements.some(row => row.state === "open")) {
-          return { kind: "statement_not_closed" as const };
-        }
-        const overdue = statements.filter(row => row.state === "closed" || row.state === "overdue");
-        if (overdue.length === 0) return { kind: "no_undisputed_overdue_balance" as const };
-
-        // Anchor suspension to the newest unpaid statement, never to a
-        // caller-supplied date or an older statement that could shorten the
-        // required 24-hour period for a later unpaid balance.
-        const latestOverdue = overdue[overdue.length - 1]!;
-        const cutoff = getRinovyxSettlementCutoff(latestOverdue.settlement_date);
-        if (now.getTime() < cutoff.getTime()) return { kind: "cutoff_not_reached" as const };
-
-        const suspendedAt = new Date();
-        const effectiveMinimumUntil = getRinovyxMinimumSuspensionUntil(cutoff);
-        const suspensionId = randomUUID();
-        const inserted = await tx.query<{ suspension_id: string }>(
-          `INSERT INTO rinovyx_merchant_service_suspensions
-             (suspension_id, tenant_id, statement_id, suspended_at, cutoff_at, minimum_until)
-           VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $5::timestamptz, $6::timestamptz)
-           ON CONFLICT (tenant_id) WHERE lifted_at IS NULL DO NOTHING
-           RETURNING suspension_id::text AS suspension_id`,
-          [suspensionId, tenantId, latestOverdue.statement_id, suspendedAt.toISOString(), cutoff.toISOString(), effectiveMinimumUntil.toISOString()]
-        );
-        if (!inserted[0]) {
-          const current = await tx.query<{ suspension_id: string }>(
-            `SELECT suspension_id::text AS suspension_id
-               FROM rinovyx_merchant_service_suspensions
-              WHERE tenant_id = $1 AND lifted_at IS NULL`, [tenantId]
-          );
-          return { kind: "already_suspended" as const, suspensionId: current[0]?.suspension_id ?? null };
-        }
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "rinovyx.merchant_suspension",
-          resourceId: suspensionId
-        }, tx);
-        return { kind: "suspended" as const, suspensionId, suspendedAt: suspendedAt.toISOString(), minimumUntil: effectiveMinimumUntil.toISOString() };
-      }
-    }).then(result => {
-      if (result.kind === "dispute_review_required") { response.status(409).json({ error: "dispute_review_required" }); return; }
-      if (result.kind === "statement_not_closed") { response.status(409).json({ error: "statement_not_closed" }); return; }
-      if (result.kind === "no_undisputed_overdue_balance") { response.status(409).json({ error: "no_undisputed_overdue_balance" }); return; }
-      if (result.kind === "cutoff_not_reached") { response.status(409).json({ error: "settlement_cutoff_not_reached" }); return; }
-      response.status(200).json({ suspended: true, idempotent: result.kind === "already_suspended",
-        suspensionId: result.suspensionId,
-        ...(result.kind === "suspended" ? { suspendedAt: result.suspendedAt, minimumUntil: result.minimumUntil } : {}) });
-    }).catch(error => fail(response, error));
+    // DEC-FIN-09: no automatic or tenant-owner suspension in V0.1.
+    // Expiry requires notice and manual independent-finance review.
+    response.status(409).json({ error: "independent_finance_review_required" });
   });
 
   router.post("/commission/suspensions/reactivate", (request: Request, response: Response): void => {
