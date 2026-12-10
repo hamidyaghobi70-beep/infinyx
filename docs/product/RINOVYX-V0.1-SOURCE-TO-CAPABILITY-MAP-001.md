@@ -18,6 +18,8 @@ The baseline already contains an API-connected seller application. Do not copy t
 | Follow-ups | `src/api/rinovyx-follow-up-router.ts` | Internal reminders; no automatic messaging |
 | Manual seller orders | `src/api/rinovyx-order-router.ts` | Draft/confirm/fulfill lifecycle; recorded totals are not proof of payment |
 | Campaigns and marketing agent | `src/api/rinovyx-marketing-router.ts`, `src/api/rinovyx-marketing-agent-router.ts`, `src/core/rinovyx-marketing-agent.ts` | Deterministic local planning; no publishing, paid AI or ad spend |
+
+The current campaign schema accepts Instagram, website, referral, offline and other. The marketing-agent core accepts Instagram, website, referral and offline. Facebook is not yet a first-class campaign channel; do not silently map it to `other`. Add it only through a separately tested forward migration and matching API/UI contract.
 | Customer reply assistant | `src/api/rinovyx-sales-assistant-router.ts`, `src/core/rinovyx-sales-assistant.ts` | Seller-reviewed draft only; no message delivery |
 | Commission and settlement | `src/api/rinovyx-commission-router.ts`, `src/core/rinovyx-commission-basis.ts` | Assessment remains fail-closed until buyer receipt, financial snapshot and store agreement evidence exist |
 | Platform finance | `src/api/platform-finance-router.ts` | Separate finance pool and MFA assertion; no fallback to tenant app pool |
