@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.8.0`
+- Revision: `R0.9.0`
 - Status: `CALCULATION + EVIDENCE ORCHESTRATION VERIFIED — PERSISTENCE/API NOT IMPLEMENTED — NOT RELEASE-READY`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
@@ -191,3 +191,34 @@ No migration, database operation, RLS/grant change, API integration, receipt/com
 **Current verified disposition:** CALC-001..036, MAP-001..008 and ORCH-001..005 pass in non-production GitHub Actions (49/49). Calculation, mapping and orchestration are verified as pure/injected application code. Persistence, real database evidence loading, order confirmation, receipt compatibility and commission compatibility are not implemented.
 
 **Next work:** finalize the logical persistence/validator design, prove transaction ordering and idempotency, complete the full writer/reader inventory, and prepare the exact authorization package for new-table RLS/grants before any executable migration or database work.
+
+
+## 14. Authenticated transaction hardening and final synthetic CI — 2026-12-10
+
+The orchestration boundary and repository ports were hardened after read-only review found that the former structural transaction object (`tenantId`, `orderId`, `transactionId`) could be fabricated by a caller.
+
+Changes:
+- Evidence ports now accept the repository's genuine `TenantTransaction` type.
+- The orchestrator verifies `isAuthenticatedPrincipal(principal)` and calls `getTenantTransactionContext(transaction, principal)`; tenant identity is derived only from the internal transaction-context registry.
+- The order ID is separately validated as a UUID.
+- The exact same live transaction object is passed to all repository reads and policy-version methods.
+- A forged transaction, copied/forged principal, invalid order UUID, missing draft order or cross-tenant returned order is rejected before calculation.
+- Port documentation now states that the future caller must still enter through `runAuthorizedTenantOperation`; transaction authenticity alone does not grant an order permission.
+
+The first verification attempt exposed a malformed control-character regex and then fixture/assertion mistakes in the modified test suite. These were corrected. The successful final run below is the only verification result for the hardened code:
+
+- GitHub Actions run #48450986083 completed **SUCCESS** on commit `3975f1f3ae176e8d2cee7f44030807f5e47b5062`.
+- Dependency installation: PASS; zero vulnerabilities reported by npm audit in this run.
+- TypeScript typecheck: PASS.
+- Production TypeScript build/compile: PASS.
+- CALC-001..036: PASS.
+- MAP-001..008: PASS.
+- ORCH-001..005: PASS.
+- Total synthetic tests: **49/49 PASS**.
+- Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48450986083
+
+The synthetic orchestration tests use the actual `withTenantTransaction` wrapper with a fake SQL client. They verify the internal transaction-context registry and same-object propagation, but they are not PostgreSQL/RLS integration tests.
+
+No concrete PostgreSQL repository, migration, database operation, RLS/grant change, order API integration, receipt/commission consumer change, production data, payment, financial posting, merge, release or deployment was performed. PR #177 remains required to stay Open / Draft / Not Merged.
+
+**Current disposition:** calculation kernel + trusted mapper + authenticated transaction-scoped orchestration are verified as non-production application code. Persistence schema, concrete PostgreSQL evidence repository, order confirmation, RLS/grants and consumer compatibility remain gated.
