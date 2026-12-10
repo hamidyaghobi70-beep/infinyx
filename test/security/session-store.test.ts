@@ -104,7 +104,7 @@ describe("verified session binding", () => {
     const store = new PostgresWebSessionStore(fake.pool, key, () => now);
 
     const session = await store.findActive(sessionId);
-    expect(session?.sessionBindingDigest).toBe(hashOpaqueSecret(sessionId).toString("base64url"));
+    expect(session?.sessionBindingDigest).toBe(hashOpaqueSecret(sessionId).toString("hex"));
     expect(JSON.stringify(session)).not.toContain(sessionId);
   });
 });
