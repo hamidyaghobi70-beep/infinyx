@@ -93,3 +93,35 @@ No TypeScript compiler, build, unit/integration test, migration syntax check, Po
 The calculation result no longer exposes a field named `commissionEligibleMerchandiseMinorUnits`. The pure order calculation cannot establish actual customer funds received, fulfillment, or valid campaign attribution. Those are separate evidence gates under the approved commission policy. Net merchandise is a calculation output only; no commission accrual, assessment, posting or collection is implied.
 
 Comparison immediately before this progress update: 18 commits ahead and 0 behind the design baseline.
+
+
+## 9. Verification and evidence-mapping update — 2026-12-10
+
+Founder subsequently authorized non-production TypeScript typecheck, build and the scoped synthetic calculation tests, including correction of code defects on this branch. This supersedes the earlier “not authorized/not run” verification statements above for the exact later verified commit only.
+
+- GitHub Actions run #48448421802 passed on commit `58f8d70daee760da845667599c72c91b659780c0`.
+- TypeScript typecheck: PASS.
+- Build/compile: PASS.
+- Synthetic calculation and adapter cases CALC-001..036: 36/36 PASS.
+- Workflow URL: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48448421802
+
+### Trusted evidence mapper
+
+Added `src/domain/rinovyx-order-financial-evidence-mapper.ts` as a pure, non-database mapping boundary.
+
+- A successful `evaluated_none` discount result remains distinct from unavailable or conflicted evidence and retains its policy version and evidence reference.
+- A successful `evaluated_with_discounts` result is scoped to the locked order tenant/order.
+- Unavailable or conflicted discount evaluation fails closed.
+- Incomplete or conflicted tax/shipping/other component evaluation fails closed.
+- A “complete” component envelope must include explicit tax, shipping and other component states.
+- UNKNOWN component states are preserved and then rejected by the calculation kernel; they are never translated into zero.
+- Source provenance (discount evaluation version/reference and component source version) is returned separately from the calculation context.
+- The mapper does not load evidence, open a transaction, persist a snapshot, connect to the API, or establish caller authentication.
+
+Added MAP-001..008 synthetic tests and expanded the scoped GitHub Actions workflow to include the mapper source and tests. The new workflow run is pending/not yet reported in this document; no passing result is claimed until GitHub reports it.
+
+### Remaining boundaries
+
+No authoritative production discount/tax/shipping/other-charge repositories exist in this work item. No database schema/migration, RLS/grants, API/order-confirmation integration, consumer migration, production data, payment, commission posting, merge, release or deployment was performed. Migration 026 and 047 and existing OFG-01 controls remain unchanged. PR #177 remains required to stay Open / Draft / Not Merged.
+
+**Current disposition: CALCULATION KERNEL VERIFIED; EVIDENCE MAPPER IMPLEMENTED, AWAITING SCOPED CI; NO DATABASE OR ORDER-CONFIRMATION PATH ENABLED.**
