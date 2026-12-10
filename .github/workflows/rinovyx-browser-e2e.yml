@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - feature/security-foundation-v1-integrated
+      - feature/rinovyx-hybrid-revenue-architecture
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
+      - feature/rinovyx-zarinpal-subscription-verification-adapter
+      - feature/rinovyx-zarinpal-subscription-gateway
   pull_request:
     branches:
       - release/core-engine-b01-baseline
