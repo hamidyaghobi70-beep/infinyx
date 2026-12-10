@@ -38,7 +38,15 @@ Consequently, a database client operating with the ordinary application role can
 
 This is a **merge blocker for any financial activation**. Before this evidence can authorize order completion, receipt matching, or commission assessment, define and test a trust boundary that authenticates the source of each financial fact. At minimum, assess a constrained database-owned writer/verifier or an equivalent independently authenticated service identity; ordinary app-role direct INSERT should not be treated as proof of evidence authenticity. Do not implement a privilege change in this audit-only branch.
 
-## 4. DEC-OFG-03-01 compatibility
+## 4. Additional integrity gap — draft order items remain mutable after snapshot creation
+
+Migration 026's `enforce_order_item_draft_and_snapshot` trigger locks the parent order row and permits item changes whenever the order status is `draft`. OFG-01 migration 047 and OFG-02 migration 048 also lock the parent order row while validating a snapshot, so concurrent writes serialize. However, the item guard does not check whether an immutable financial snapshot already exists. The snapshot is created while the order remains draft, and the order-confirmation guard only checks that a snapshot exists; it does not re-run the item/evidence reconciliation.
+
+Therefore, after a valid snapshot has been inserted but before the order is confirmed, an ordinary permitted item update/delete/insert can change the draft order's item set while leaving the immutable snapshot and its evidence unchanged. The order may then be confirmed against stale financial evidence. This is a verified lifecycle gap, not merely an untested concurrency concern.
+
+**Required correction before financial activation:** make snapshot creation freeze the draft order's item set, or otherwise enforce a transactionally safe one-way transition that prevents any order-item mutation after a snapshot exists. The order-confirmation path must also prove that the immutable snapshot still matches the exact item set and totals being confirmed. Add negative tests for item INSERT/UPDATE/DELETE after snapshot creation and a race test that interleaves snapshot creation, item mutation and order confirmation. Do not implement the correction in this documentation-only branch.
+
+## 5. DEC-OFG-03-01 compatibility
 
 The code has a useful distinction between:
 - legacy subtotal-only snapshots, which require discount, tax, shipping and other-charge fields to remain zero and keep legacy semantics limited to subtotal; and
@@ -48,10 +56,9 @@ The charge component states distinguish `KNOWN_ZERO`, `KNOWN_NONZERO`, and `NOT_
 
 However, these controls establish structural completeness, not the truth or authority of the supplied state. The authenticity gap in section 3 means the database currently cannot distinguish a genuinely verified zero from an unsupported assertion of zero. Under DEC-OFG-03-01, unknown must remain unknown and must never be converted to zero merely to satisfy snapshot validation.
 
-## 5. Additional checks required before an integration branch can be considered
+## 6. Additional checks required before an integration branch can be considered
 
-- Verify that order items cannot be changed or deleted concurrently between item-evidence construction and snapshot insertion. The snapshot validator locks the parent order row, but this review has not established that every order-item mutation path takes a conflicting lock or is otherwise prohibited during snapshot creation.
-- Test concurrent attempts to mutate draft order items while a snapshot is being assembled; prove that the accepted evidence always describes the exact frozen item set.
+- Verify the snapshot-to-confirmation item freeze described in section 4, including all INSERT/UPDATE/DELETE paths and concurrent transactions.
 - Test the required evidence-first/header-last sequence, deferred foreign-key failure, rollback on each child insert failure, duplicate evidence, missing evidence, cross-tenant IDs, mismatched currency/exponent, arithmetic overflow/bounds, and replay attempts.
 - Verify that snapshot immutability and all child evidence immutability hold for the actual application role, table owner, migration role and any bypass roles; include negative tests for TRUNCATE and trigger/constraint bypass privileges.
 - Verify the ownership and EXECUTE grants of all SECURITY DEFINER functions after migrations 047–049. A fixed search_path is present in the reviewed functions, but ownership and role separation must be proven from the resulting database catalog, not inferred from the migration source.
@@ -59,7 +66,7 @@ However, these controls establish structural completeness, not the truth or auth
 - Verify the legacy receipt compatibility path and historical commission assessment behavior with representative pre-OFG data. The migration intentionally allows null provenance for legacy receipts/assessments, while new commission assessments require snapshot provenance.
 - Run the complete up path on a disposable database assembled from the selected canonical lineage. Do not use a connected demo or production database for this audit.
 
-## 6. Migration disposition
+## 7. Migration disposition
 
 | Migration | Current disposition | Reason |
 |---|---|---|
@@ -69,6 +76,6 @@ However, these controls establish structural completeness, not the truth or auth
 
 No migration was renamed, renumbered, edited, or executed during this review. No database was queried. No PR was merged and no service was deployed.
 
-## 7. Decision
+## 8. Decision
 
 **OFG-01/OFG-02 integration remains blocked.** The next engineering task is a design/test-only review of the evidence writer trust boundary and order-item freeze/concurrency behavior, followed by a full cross-lineage trigger/privilege reconciliation. The previous global migration sequence remains withdrawn. This document is not an execution plan or merge authorization.
