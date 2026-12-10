@@ -21,6 +21,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
   let tenantB: string;
   let orderId: string;
   let snapshotId: string;
+  let userId: string;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString: databaseUrl, ssl: false });
@@ -29,6 +30,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     tenantB = `ofg02-other-${randomUUID()}`;
     orderId = randomUUID();
     snapshotId = randomUUID();
+    userId = randomUUID();
     const productId = randomUUID();
     const orderItemId = randomUUID();
     const password = randomBytes(32).toString("hex");
@@ -39,6 +41,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
     await admin.query(`GRANT infinyx_app TO ${role}`);
 
+    await admin.query(`INSERT INTO users (id) VALUES ($1::uuid)`, [userId]);
     await admin.query(
       `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
        VALUES ($1, 'OFG02 Synthetic Tenant', 'USD', 2)`,
@@ -290,6 +293,74 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
         [randomUUID(), tenantId, orderId, snapshotId, randomUUID()]
       )).rejects.toThrow(/cannot be appended after snapshot header/i);
       await tx.query("ROLLBACK");
+    } catch (error) {
+      await tx.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      tx.release();
+    }
+  });
+
+
+  it("validates receipt payable provenance and commission net-merchandise provenance", async () => {
+    const tx = await admin.connect();
+    const receiptId = randomUUID();
+    const assessmentId = randomUUID();
+    try {
+      await tx.query("BEGIN");
+      await tx.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await tx.query(
+        `UPDATE orders SET status = 'confirmed', confirmed_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+
+      await tx.query(
+        `INSERT INTO rinovyx_order_payment_receipts
+           (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+            currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 900, 'USD', 2, $4::uuid, $5, $6::uuid,
+                 'ofg-02-deterministic-v1')`,
+        [receiptId, tenantId, orderId, userId, `receipt-${randomUUID()}`, snapshotId]
+      );
+
+      await tx.query("SAVEPOINT wrong_receipt_payable");
+      await expect(tx.query(
+        `INSERT INTO rinovyx_order_payment_receipts
+           (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+            currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 1000, 'USD', 2, $4::uuid, $5, $6::uuid,
+                 'ofg-02-deterministic-v1')`,
+        [randomUUID(), tenantId, orderId, userId, `wrong-${randomUUID()}`, snapshotId]
+      )).rejects.toThrow(/match its immutable financial snapshot payable/i);
+      await tx.query("ROLLBACK TO SAVEPOINT wrong_receipt_payable");
+
+      await tx.query(
+        `INSERT INTO rinovyx_commission_assessments
+           (assessment_id, tenant_id, order_id, campaign_id, currency_code,
+            currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+            commission_minor_units, settlement_date, state,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, NULL, 'USD', 2, 900, 0, 0,
+                 DATE '2026-12-10', 'payable', $4::uuid, 'ofg-02-deterministic-v1')`,
+        [assessmentId, tenantId, orderId, snapshotId]
+      );
+
+      await tx.query("SAVEPOINT wrong_commission_net");
+      await expect(tx.query(
+        `INSERT INTO rinovyx_commission_assessments
+           (assessment_id, tenant_id, order_id, campaign_id, currency_code,
+            currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+            commission_minor_units, settlement_date, state,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, NULL, 'USD', 2, 1000, 0, 0,
+                 DATE '2026-12-10', 'payable', $4::uuid, 'ofg-02-deterministic-v1')`,
+        [randomUUID(), tenantId, orderId, snapshotId]
+      )).rejects.toThrow(/does not reconcile to item-level net merchandise/i);
+      await tx.query("ROLLBACK TO SAVEPOINT wrong_commission_net");
+      await tx.query("COMMIT");
     } catch (error) {
       await tx.query("ROLLBACK").catch(() => undefined);
       throw error;
