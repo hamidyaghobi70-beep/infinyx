@@ -31,6 +31,13 @@ exports.up = pgm => {
       ) THEN
         RAISE EXCEPTION 'Expected platform finance API group role is missing or unsafe';
       END IF;
+
+      IF pg_catalog.pg_has_role('infinyx_app', 'infinyx_platform_finance_executor', 'MEMBER') THEN
+        RAISE EXCEPTION 'Ordinary application role must not inherit platform finance executor privileges';
+      END IF;
+      IF pg_catalog.pg_has_role('infinyx_platform_finance_api', 'infinyx_platform_finance_executor', 'MEMBER') THEN
+        RAISE EXCEPTION 'Platform finance API group must not inherit executor privileges';
+      END IF;
     END;
     $finance_mfa_preflight$;
 
