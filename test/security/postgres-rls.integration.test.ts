@@ -1436,6 +1436,49 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
 
+    // A signed assertion is one-use within its transaction and cannot be
+    // replayed in a new transaction after the original transaction rolls back.
+    const replayClient = await financePool.connect();
+    try {
+      await replayClient.query("BEGIN");
+      await replayClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      const binding = await replayClient.query<{
+        transaction_id: string;
+        backend_pid: number;
+      }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
+      const transactionBinding = binding.rows[0];
+      if (!transactionBinding) throw new Error("Missing finance transaction binding in replay test.");
+      const assertion = financeMfaAssertionIssuer.issue({
+        principal: verifierPrincipal,
+        permission: "platform.finance.payment.read",
+        operation: "platform_list_payment_submissions",
+        resourceId: null,
+        transactionId: transactionBinding.transaction_id,
+        backendPid: transactionBinding.backend_pid
+      });
+      const financeListSql =
+        "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text) AS result";
+      const financeListValues = [verifierId, assertion.payload, assertion.signature];
+      await replayClient.query(financeListSql, financeListValues);
+      await expect(replayClient.query(financeListSql, financeListValues))
+        .rejects.toMatchObject({ code: "42501" });
+      await replayClient.query("ROLLBACK");
+
+      await replayClient.query("BEGIN");
+      await replayClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      await expect(replayClient.query(financeListSql, financeListValues))
+        .rejects.toMatchObject({ code: "42501" });
+      await replayClient.query("ROLLBACK");
+    } finally {
+      replayClient.release();
+    }
+
     const repeatedPayment = await request(app)
       .post(`/api/commission/statements/${statementId}/payment-submissions`)
       .query({ tenantId: tenantA })
