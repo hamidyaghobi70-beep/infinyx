@@ -154,8 +154,9 @@ function serializeProduct(row: ProductRow) {
 /**
  * Store profile and Product routes. Mount only behind the authenticated API
  * boundary; tenant membership, permissions and forced RLS are checked per operation.
- * Currency is deliberately read-only until an authoritative ISO-4217 catalogue
- * and the Founder-approved currency-selection flow are integrated.
+ * Currency selection uses the ISO-4217 catalogue and is permitted only
+ * before the store has products or orders; database triggers enforce immutability
+ * after product/order data exists.
  */
 export function createRinovyxStoreRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
