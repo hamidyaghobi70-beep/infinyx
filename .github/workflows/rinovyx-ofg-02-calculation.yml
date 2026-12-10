@@ -49,7 +49,7 @@ jobs:
       - name: Compile production TypeScript
         run: npm run build
 
-      - name: Run OFG-02 synthetic calculation, adapter and evidence-mapper and orchestration acceptance tests
+      - name: Run OFG-02 CALC-001..036, MAP-001..008 and ORCH-001..005 acceptance tests
         run: npx vitest run test/rinovyx-order-financial-calculation.test.ts
 
       - name: Record verification scope
@@ -61,6 +61,6 @@ jobs:
             echo "- Branch: feature/rinovyx-ofg-02-calculation-engine"
             echo "- Commit: ${GITHUB_SHA}"
             echo "- Runtime: $(node --version)"
-            echo "- Scope: typecheck, build, synthetic CALC-001..036 only"
+            echo "- Scope: typecheck, build, synthetic CALC-001..036, MAP-001..008 and ORCH-001..005 only"
             echo "- No database, migration, RLS/grant, production, payment, provider, merge, release or deployment operations"
           } >> "$GITHUB_STEP_SUMMARY"
