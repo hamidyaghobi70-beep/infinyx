@@ -43,7 +43,7 @@ describe("PostgreSQL security foundation migrations", () => {
   it("serializes account status transitions using the finance verifier lock order", () => {
     const statements: string[] = [];
     accountSecurityTransitionMigration.up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("CREATE ROLE infinyx_account_security_executor");
     expect(sql).toContain("FROM public.users AS account_user");
     expect(sql).toContain("FOR UPDATE");
