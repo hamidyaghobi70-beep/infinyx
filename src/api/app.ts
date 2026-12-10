@@ -11,6 +11,8 @@ export interface ApiAppOptions {
   /** Optional protected API mount. Its middleware runs before its router/body parsers. */
   /** Private demo password; production reads RINOVYX_DEMO_ACCESS_PASSWORD and fails closed if absent. */
   readonly demoAccessPassword?: string;
+  /** Restrict every route except /health for a dedicated demo-only Render service. */
+  readonly demoOnly?: boolean;
   readonly authenticatedApi?: {
     readonly middleware: RequestHandler;
     readonly router: Router;
@@ -77,7 +79,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     next();
   };
 
-  application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-sw.js"], demoAccess);
+  const demoOnly = options.demoOnly ?? process.env.RINOVYX_DEMO_ONLY === "true";
+  if (demoOnly) {
+    application.use((req, res, next) => req.path === "/health" ? next() : demoAccess(req, res, next));
+  } else {
+    application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-sw.js"], demoAccess);
+  }
 
   application.get("/demo", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
