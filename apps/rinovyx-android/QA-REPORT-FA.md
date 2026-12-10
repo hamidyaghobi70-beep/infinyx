@@ -50,3 +50,14 @@
 - Artifact: `RINOVYX-Android-0.2.1-debug`؛ حجم 827,987 بایت؛ قابل دریافت از Artifact همان run تا زمان انقضا.
 
 این شواهد فقط build موفق Debug را ثابت می‌کنند. تست نصب و اجرا روی دستگاه واقعی، امضای Release، سازگاری update و اتصال به API انجام نشده‌اند. هیچ keystore یا secret در مخزن قرار نگرفته است.
+
+
+## تأیید نهایی‌تر ساخت پس از سخت‌سازی Workflow — 2026-12-10
+
+- Commit: `7cdd8c1e696f85e72cfa90d179532b9ba9b642ba`.
+- GitHub Actions run: `48542010802` — SUCCESS.
+- مراحل بازسازی assetها، اعتبارسنجی JavaScript/HTML، Gradle `assembleDebug` و بارگذاری Artifact موفق شدند.
+- Artifact: `RINOVYX-Android-0.2.1-debug`، حجم 827,990 بایت؛ شناسه Artifact: `16404065896`.
+- Workflow اکنون خطای واقعی sdkmanager در پذیرش مجوزها را پنهان نمی‌کند.
+
+این همچنان فقط APK نوع Debug است. نصب روی دستگاه، امضای Release، آزمون update و اتصال Backend تأیید نشده‌اند.
