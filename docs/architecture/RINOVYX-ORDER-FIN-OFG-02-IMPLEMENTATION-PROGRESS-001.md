@@ -407,9 +407,11 @@ This CI verifies migration behavior and database constraints with synthetic fixt
 Added a second PostgreSQL integration scenario creating a synthetic legacy subtotal-only order, its immutable legacy snapshot, a full-payment receipt and a commission assessment. It verifies that the legacy receipt amount and legacy net-merchandise commission basis remain equal to the subtotal, while the new provenance fields can be stored for newly recorded legacy receipts.
 
 - Test file: `test/security/rinovyx-ofg02-persistence.integration.test.ts`.
-- New exact-head workflow: #48455169535, triggered by commit `fa2d545b0905f7ab93758ec4c32f86053a21a716`.
-- At the time of this report, the run is in progress; no result is claimed for this added regression test.
+- Exact-head workflow #48455169535 completed **SUCCESS** on commit `fa2d545b0905f7ab93758ec4c32f86053a21a716`.
+- Full migration chain through 049: PASS.
+- Migration syntax, TypeScript typecheck and build: PASS.
+- PostgreSQL integration tests: **9/9 PASS** across the two targeted test files, including OFG-01 legacy snapshot compatibility, OFG-02 persistence/RLS, OFG-03 receipt/commission provenance and legacy subtotal-only receipt/commission compatibility.
+- npm audit: zero vulnerabilities reported.
+- Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48455169535
 
-The previous exact tested code commit `3115dfadb88e5d80e98cb35238376b1b0e5c43bc` passed the migration chain, typecheck/build and 8/8 PostgreSQL tests (including OFG-02 receipt payable and commission net-merchandise provenance). Workflow #48454989490: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48454989490
-
-**Disposition: OFG-03 implementation and migration are verified on the prior exact code commit; legacy regression test on the current branch tip is awaiting CI.**
+**Disposition: migration 049, consumer provenance logic and synthetic PostgreSQL regression coverage are verified on the exact current code commit. Authenticated API route E2E tests and future authoritative OFG-02 input-source activation remain separate work.**
