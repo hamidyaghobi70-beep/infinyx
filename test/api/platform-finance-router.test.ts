@@ -1,4 +1,5 @@
 import express from "express";
+import { Readable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createPlatformFinanceRouter } from "../../src/api/platform-finance-router.js";
@@ -185,6 +186,54 @@ describe("platform finance API boundary", () => {
       expect.stringContaining("platform_list_buyer_payment_receipts"),
       expect.anything()
     );
+  });
+
+  it("serves buyer receipt evidence only as a private sandboxed attachment", async () => {
+    const now = new Date("2026-12-09T10:00:00.000Z");
+    const session = markVerifiedWebSession({
+      userId: "10000000-0000-4000-8000-000000000001",
+      issuer: "https://identity.rinovyx.test",
+      subject: "finance-staff",
+      idleExpiresAt: new Date(now.getTime() + 60_000),
+      absoluteExpiresAt: new Date(now.getTime() + 300_000),
+      mfaAssurance: {
+        authTime: Math.floor(now.getTime() / 1000) - 60,
+        acr: "urn:rinovyx:loa:2",
+        amr: ["pwd", "otp"]
+      }
+    });
+    const principal = createWebSessionAuthenticatedPrincipal(session, "rinovyx-api", now);
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("platform_check_permission")) return { rows: [{ decision: "allowed" }], rowCount: 1 };
+        if (sql.includes("platform_get_buyer_receipt_content_ref")) {
+          return { rows: [{ result: { objectKey: "10000000-0000-4000-8000-000000000099", mimeType: "application/pdf", byteSize: 3 } }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client), query: vi.fn() };
+    const media = { store: { openClean: vi.fn(() => Readable.from([Buffer.from("pdf")])) } };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never, {
+      requiredAcr: "urn:rinovyx:loa:2", requiredAmr: "otp", maxAgeSeconds: 300
+    }, () => now, media as never));
+
+    const response = await request(app)
+      .get("/finance/buyer-payment-receipts/10000000-0000-4000-8000-000000000099/content");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-disposition"]).toBe("attachment");
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.headers["content-security-policy"]).toBe("sandbox; default-src 'none'");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.text).toBe("pdf");
   });
 
   it("requires fresh MFA before a buyer receipt can be verified", async () => {
