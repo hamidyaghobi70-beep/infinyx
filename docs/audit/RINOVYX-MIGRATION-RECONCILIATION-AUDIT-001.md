@@ -403,3 +403,20 @@ A follow-up read of the raw GitHub Actions run records and workflow trigger filt
 - Consequently, even if a private volume and healthy ClamAV endpoint are configured, the product-image upload route returns HTTP 503 `product_image_trusted_scanner_unavailable` before it stores bytes. The ordinary ClamAV scanner alone cannot enable the route.
 - The buyer receipt route is unconditionally disabled with HTTP 503 until capability reservation is redesigned, irrespective of media storage or verifier injection.
 - This verifies the intended fail-closed runtime wiring in the reviewed branch; it does not mean migration 051 has been applied anywhere or that a verifier exists.
+
+
+## Full stacked-PR ancestry refresh — 2026-12-10
+
+Fresh compare-endpoint results for the current branch refs:
+
+| PR | Base branch | Head branch | Ahead | Behind | Merge base |
+|---|---|---|---:|---:|---|
+| #173 | `feat/rinovyx-free-product-capacity` | `feat/rinovyx-product-taxonomy` | 75 | 8 | `e0b71b3332acb28109f99e21474330b8dbe31935` |
+| #174 | `feat/rinovyx-product-taxonomy` | `feat/rinovyx-buyer-checkout-payments` | 95 | 36 | `7d858e57b8bbc28c593476ced35dc748f3aa8e48` |
+| #175 | `feat/rinovyx-buyer-checkout-payments` | `feat/rinovyx-product-image-upload` | 133 | 44 | `0c61a57bc3510816fc2f160342d2574193685806` |
+| #180 | `feature/rinovyx-hybrid-revenue-architecture` | `feature/rinovyx-zarinpal-subscription-verification-adapter` | 30 | 10 | `20308264fb8ca147a83486da6d25277b67d607c2` |
+
+- All four feature stacks are diverged, not simple fast-forward descendants of their currently named base refs.
+- PR metadata for #173, #174, #175 and #180 currently reports `mergeable=false`; all remain open and Draft.
+- Do not merge these PRs independently, change their bases, force-push, or rebase automatically. Their changes need one deliberate integration candidate with the product/policy decisions and global migration order reconciled first.
+- PR #183 (audit-only) and PR #184 (security containment) currently compare as ahead-only from their stated image-upload base; both remain Draft and unmerged.
