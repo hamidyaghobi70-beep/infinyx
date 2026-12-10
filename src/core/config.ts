@@ -24,7 +24,12 @@ const environmentSchema = z.object({
   API_AUDIENCE: z.string().min(1).max(256).optional(),
   SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
-  RATE_LIMIT_HASH_KEY_BASE64: z.string().optional()
+  RATE_LIMIT_HASH_KEY_BASE64: z.string().optional(),
+  RINOVYX_MEDIA_ROOT: z.string().min(1).max(2048).refine(isAbsolute, "RINOVYX_MEDIA_ROOT must be an absolute path").optional(),
+  RINOVYX_MEDIA_DURABLE_VOLUME_CONFIRMED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_MEDIA_PRODUCTION_ACTIVATION_APPROVED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_CLAMAV_HOST: z.string().min(1).max(253).regex(/^[A-Za-z0-9.-]+$/u).optional(),
+  RINOVYX_CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).optional()
 }).superRefine((config, context) => {
   // Production remains loopback-only. Private Staging has its own explicit
   // deployment mode and does not weaken any Production validation.
@@ -75,6 +80,37 @@ const environmentSchema = z.object({
         path: ["DATABASE_SSL"],
         message: "Private Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
       });
+    }
+  }
+
+
+  const mediaSettingsPresent = config.RINOVYX_MEDIA_ROOT !== undefined ||
+    config.RINOVYX_CLAMAV_HOST !== undefined || config.RINOVYX_CLAMAV_PORT !== undefined ||
+    config.RINOVYX_MEDIA_DURABLE_VOLUME_CONFIRMED ||
+    config.RINOVYX_MEDIA_PRODUCTION_ACTIVATION_APPROVED;
+  if (mediaSettingsPresent) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED ||
+        (config.NODE_ENV === "production" && !config.RINOVYX_MEDIA_PRODUCTION_ACTIVATION_APPROVED) ||
+        !config.RINOVYX_MEDIA_ROOT ||
+        !config.RINOVYX_MEDIA_DURABLE_VOLUME_CONFIRMED ||
+        !config.RINOVYX_CLAMAV_HOST ||
+        config.RINOVYX_CLAMAV_PORT === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_MEDIA_ROOT"],
+        message: "Product media requires authenticated runtime, an explicitly confirmed durable private volume, a configured ClamAV endpoint, and separate production approval when NODE_ENV is production."
+      });
+    }
+    if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging" && config.RINOVYX_MEDIA_ROOT) {
+      const mediaRelativePath = posix.relative("/data", posix.resolve(config.RINOVYX_MEDIA_ROOT));
+      if (!mediaRelativePath || mediaRelativePath === "." ||
+          mediaRelativePath.startsWith("..") || isAbsolute(mediaRelativePath)) {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_MEDIA_ROOT"],
+          message: "Private Staging product media must be stored under the persistent /data mount."
+        });
+      }
     }
   }
 

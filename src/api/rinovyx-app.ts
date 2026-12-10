@@ -2,8 +2,12 @@ import type { Express } from "express";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
+import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
-export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
+export interface RinovyxAuthenticatedApiAppOptions extends Omit<AuthenticatedApiAppOptions, "router" | "media"> {
+  /** Omit until a durable private volume and healthy malware scanner are configured. */
+  readonly productMedia?: RinovyxMediaDependencies;
+}
 
 /**
  * One-step composition of the RINOVYX manual MVP API behind the OIDC BFF,
@@ -16,6 +20,10 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
 export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
-  const router = createRinovyxAuthenticatedApiRouter(options.pool, options.oidc.platformFinanceMfaPolicy);
-  return createAuthenticatedApiApp({ ...options, router });
+  const router = createRinovyxAuthenticatedApiRouter(
+    options.pool,
+    options.oidc.platformFinanceMfaPolicy,
+    options.productMedia
+  );
+  return createAuthenticatedApiApp({ ...options, router, media: options.productMedia });
 }

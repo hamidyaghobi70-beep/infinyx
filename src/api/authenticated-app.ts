@@ -8,6 +8,7 @@ import { PostgresWebSessionStore } from "../web/session-store.js";
 import type { OidcBffConfiguration } from "../web/oidc-bff.js";
 import type { SessionRefreshObserver } from "../web/session-refresh-observer.js";
 import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
+import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
 export interface AuthenticatedApiAppOptions {
   /** The host owns the pool lifecycle and database credentials. */
@@ -20,6 +21,7 @@ export interface AuthenticatedApiAppOptions {
   /** API resource audience; intentionally distinct from the OIDC web client ID. */
   readonly apiAudience: string;
   readonly router: Router;
+  readonly media?: RinovyxMediaDependencies;
   readonly now?: () => Date;
   readonly refreshObserver?: SessionRefreshObserver;
 }
@@ -65,7 +67,7 @@ export async function createAuthenticatedApiApp(
   return createApiApp({
     rateLimitStore,
     securityBff,
-    publicApi: createRinovyxBuyerCapabilityRouter(options.pool),
+    publicApi: createRinovyxBuyerCapabilityRouter(options.pool, options.media),
     authenticatedApi: {
       middleware: sessionAuth,
       router: options.router

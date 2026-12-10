@@ -13,6 +13,7 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "tenant_invitation_audit_events",
   "api_rate_limit_counters",
   "products",
+  "rinovyx_product_images",
   "customers",
   "customer_follow_ups",
   "orders",
@@ -34,36 +35,86 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "platform_staff_role_assignments"
 ] as const);
 
+const REQUIRED_RINOVYX_FUNCTIONS = Object.freeze([
+  "public.rinovyx_transition_product_image_scan(text,uuid,character varying)",
+  "public.rinovyx_buyer_checkout_status(bytea)",
+  "public.rinovyx_buyer_record_clean_receipt(bytea,uuid,character varying,character,character varying,bigint,uuid)",
+  "public.platform_list_buyer_payment_receipts(uuid)",
+  "public.platform_get_buyer_receipt_content_ref(uuid,uuid)",
+  "public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid)"
+] as const);
+
+const REQUIRED_RINOVYX_ROLES = Object.freeze([
+  "infinyx_rinovyx_media_executor",
+  "infinyx_rinovyx_buyer_executor"
+] as const);
+
 export class RinovyxSchemaReadinessError extends Error {
   readonly missingTables: readonly string[];
+  readonly missingFunctions: readonly string[];
+  readonly missingRoles: readonly string[];
 
-  constructor(missingTables: readonly string[]) {
-    super("Required RINOVYX PostgreSQL schema is incomplete: " + missingTables.join(", "));
+  constructor(
+    missingTables: readonly string[],
+    missingFunctions: readonly string[] = [],
+    missingRoles: readonly string[] = []
+  ) {
+    const missing = [
+      ...missingTables,
+      ...missingFunctions.map(name => "function:" + name),
+      ...missingRoles.map(name => "role:" + name)
+    ];
+    super("Required RINOVYX PostgreSQL schema is incomplete: " + missing.join(", "));
     this.name = "RinovyxSchemaReadinessError";
     this.missingTables = Object.freeze([...missingTables]);
+    this.missingFunctions = Object.freeze([...missingFunctions]);
+    this.missingRoles = Object.freeze([...missingRoles]);
   }
 }
 
 /**
  * Fail before opening the HTTP listener when PostgreSQL is reachable but the
- * complete private-pilot identity, seller, marketing, settlement, suspension,
- * dispute, adjustment and platform-finance schema is not migrated.
- *
- * This checks table presence only. It does not prove grants, RLS policies,
- * schema equivalence, backup readiness or production data correctness.
+ * required RINOVYX tables, private-media functions and restricted executor
+ * roles have not all been migrated. This does not prove grants, RLS policies,
+ * backup readiness or production data correctness.
  */
 export async function assertRinovyxSchemaReady(
   pool: Pick<Pool, "query">
 ): Promise<void> {
-  const result = await pool.query<{ table_name: string; present: boolean }>(
+  const tables = await pool.query<{ table_name: string; present: boolean }>(
     `SELECT required.table_name,
             to_regclass(format('%I.%I', 'public', required.table_name)) IS NOT NULL AS present
        FROM unnest($1::text[]) AS required(table_name)
       ORDER BY required.table_name`,
     [[...REQUIRED_RINOVYX_TABLES]]
   );
-  const missing = result.rows
+  const missingTables = tables.rows
     .filter(row => row.present !== true)
     .map(row => row.table_name);
-  if (missing.length > 0) throw new RinovyxSchemaReadinessError(missing);
+
+  const functions = await pool.query<{ function_signature: string; present: boolean }>(
+    `SELECT required.function_signature,
+            to_regprocedure(required.function_signature) IS NOT NULL AS present
+       FROM unnest($1::text[]) AS required(function_signature)
+      ORDER BY required.function_signature`,
+    [[...REQUIRED_RINOVYX_FUNCTIONS]]
+  );
+  const missingFunctions = functions.rows
+    .filter(row => row.present !== true)
+    .map(row => row.function_signature);
+
+  const roles = await pool.query<{ role_name: string; present: boolean }>(
+    `SELECT required.role_name,
+            EXISTS (SELECT 1 FROM pg_catalog.pg_roles role WHERE role.rolname = required.role_name) AS present
+       FROM unnest($1::text[]) AS required(role_name)
+      ORDER BY required.role_name`,
+    [[...REQUIRED_RINOVYX_ROLES]]
+  );
+  const missingRoles = roles.rows
+    .filter(row => row.present !== true)
+    .map(row => row.role_name);
+
+  if (missingTables.length || missingFunctions.length || missingRoles.length) {
+    throw new RinovyxSchemaReadinessError(missingTables, missingFunctions, missingRoles);
+  }
 }

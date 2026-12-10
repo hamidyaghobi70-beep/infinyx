@@ -6,6 +6,9 @@ import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
+import { ClamAvInstreamScanner } from "./security/clamav-instream-scanner.js";
+import type { RinovyxMediaDependencies } from "./storage/rinovyx-media-dependencies.js";
+import { FilesystemPrivateMediaStore } from "./storage/private-media-store.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
   if (typeof value !== "string" || value.length === 0) {
@@ -31,6 +34,23 @@ try {
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
+
+    let productMedia: RinovyxMediaDependencies | undefined;
+    if (config.RINOVYX_MEDIA_ROOT) {
+      const mediaStore = await FilesystemPrivateMediaStore.create(
+        config.RINOVYX_MEDIA_ROOT,
+        config.RINOVYX_MEDIA_DURABLE_VOLUME_CONFIRMED
+      );
+      const scanner = new ClamAvInstreamScanner({
+        host: requiredRuntimeValue(config.RINOVYX_CLAMAV_HOST, "RINOVYX_CLAMAV_HOST"),
+        port: config.RINOVYX_CLAMAV_PORT!
+      });
+      const scannerHealth = await scanner.scan((async function* () { /* zero-byte INSTREAM health probe */ })());
+      if (scannerHealth.status !== "clean") {
+        throw new Error("RINOVYX product media scanner is not healthy; refusing to enable uploads.");
+      }
+      productMedia = { store: mediaStore, scanner };
+    }
 
     apiApp = await createRinovyxAuthenticatedApiApp({
       pool,
@@ -58,7 +78,8 @@ try {
         requiredRuntimeValue(config.RATE_LIMIT_HASH_KEY_BASE64, "RATE_LIMIT_HASH_KEY_BASE64"),
         "base64"
       ),
-      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE")
+      apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      ...(productMedia === undefined ? {} : { productMedia })
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the

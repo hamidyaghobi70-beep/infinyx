@@ -37,6 +37,7 @@ interface ProductRow {
   readonly updated_at: Date | string;
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
+  readonly images: { readonly imageId: string; readonly mimeType: string }[];
 }
 
 const TENANT_ID_MAX_LENGTH = 256;
@@ -145,7 +146,8 @@ function serializeProduct(row: ProductRow) {
     currencyCode: row.currency_code,
     archivedAt: row.archived_at === null ? null : toIsoString(row.archived_at),
     createdAt: toIsoString(row.created_at),
-    updatedAt: toIsoString(row.updated_at)
+    updatedAt: toIsoString(row.updated_at),
+    images: row.images
   };
 }
 
@@ -381,7 +383,17 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         `SELECT p.product_id::text AS product_id, p.name, p.category_slug, c.label_fa AS category_label_fa, p.description, p.sku,
                 p.price_minor_units::text AS price_minor_units, p.archived_at,
                 p.created_at, p.updated_at, t.currency_code,
-                t.currency_minor_unit_exponent
+                t.currency_minor_unit_exponent,
+                COALESCE((
+                  SELECT jsonb_agg(jsonb_build_object('imageId', image.image_id::text,
+                                                     'mimeType', image.detected_mime)
+                                  ORDER BY image.created_at, image.image_id)
+                    FROM rinovyx_product_images image
+                   WHERE image.tenant_id = p.tenant_id
+                     AND image.product_id = p.product_id
+                     AND image.scan_status = 'clean'
+                     AND image.archived_at IS NULL
+                ), '[]'::jsonb) AS images
            FROM products p
            JOIN tenants t ON t.id = p.tenant_id
            JOIN rinovyx_product_categories c ON c.slug = p.category_slug
