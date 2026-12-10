@@ -249,3 +249,23 @@ Founder explicitly approved the persistence authorization request in chat (“م
 Explicit exclusions remain in force: no change to RLS/grants on existing tables; no edits to migrations 026, 041 or 047; no API/order-confirmation integration; no order GET/list, receipt or commission consumer changes; no tax/discount/currency policy decisions; no production data, payment, financial posting, provider activation, merge, release or deployment. PR #177 must remain Open / Draft / Not Merged.
 
 This entry records the authorization; it does not claim the migration or database tests have already been completed. Implementation must stop if exact PostgreSQL trigger/FK/RLS semantics cannot be proven without weakening legacy protections.
+
+
+## 17. OFG-02 persistence migration and PostgreSQL verification — 2026-12-10
+
+Migration 048 is implemented as a forward-only additive migration. It adds OFG-02 snapshot metadata, five immutable child-evidence tables, deferred child-to-header references, a version-aware snapshot validator, and an append-after-header guard. The legacy `legacy-subtotal-only-v1` branch preserves the migration 047 currency/order/amount checks and zero-component requirements. Migrations 026, 041 and 047 were not edited.
+
+Only the five new child tables receive ENABLE + FORCE RLS, tenant-context policies, and `infinyx_app` SELECT/INSERT privileges. PUBLIC privileges are revoked; app-role UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER are revoked. Existing snapshot-table RLS/grants are not altered.
+
+Disposable PostgreSQL 16 verification passed on commit `968a63d366d1a6ac6f5846814343a424b4bca0a6`:
+- Complete migration chain including migration 048: PASS.
+- Migration JavaScript syntax: PASS.
+- TypeScript typecheck and build: PASS.
+- PostgreSQL persistence + legacy compatibility suites: 7/7 tests PASS (5 OFG-02 persistence/RLS tests; 2 OFG-01 legacy snapshot tests).
+- Verified child-before-header insertion and header reconciliation; tenant isolation; forced RLS and SELECT/INSERT-only privileges on all five new tables; rejection of evidence appended after header creation; immutable update/delete rejection.
+
+CI run: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48453451871
+
+Verification was limited to a disposable synthetic PostgreSQL 16 service. No production database/data, real customer data, API/order-confirmation integration, receipt/commission consumer cutover, payment, financial posting, merge, release or deployment was performed. PR #177 remains Open / Draft / Not Merged.
+
+**Next gate:** source-level independent review of migration 048 and test coverage, then a separate Founder decision for any API/consumer integration. This verification does not authorize production use or financial activation.
