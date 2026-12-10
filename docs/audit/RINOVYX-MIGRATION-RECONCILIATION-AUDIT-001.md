@@ -386,3 +386,11 @@ A follow-up read of the raw GitHub Actions run records and workflow trigger filt
 - New exact-head CI pull_request run `48624270335`: queued/in progress at the latest poll; PostgreSQL RLS and dependency audit jobs have passed; Ubuntu Node 22/24 and Windows Node 24 have passed; Windows Node 22, Keycloak interoperability and both macOS jobs were still running/queued.
 - A separate CI push run `48624255401` was also queued. Do not claim full CI or Browser E2E success until the pull_request runs complete.
 - The workflow filter correction does not resolve PR #175's own stale base/trigger coverage, migration collisions, plan-capacity copy mismatch or receipt verifier blockers.
+
+
+## Migration checker scope review — 2026-12-10
+
+- PR #183's `scripts/check-migrations.mjs` correctly checks syntax for every migration file present in the current checkout and rejects duplicate three-digit prefixes within that one directory.
+- It does **not** inspect other branches, PR bases, migration history already applied to a database, or semantic dependency ordering. It therefore cannot detect the cross-branch 047/048/049 collisions by itself.
+- Keep this script as a local/integrated-tree guard, but retain the separate branch-lineage reconciliation and applied-ledger check as mandatory pre-integration gates. A green `db:migrate:check` on any one branch is not proof that the full RINOVYX migration set is globally collision-free.
+- PR #183 currently compares as 19 commits ahead and 0 behind its image-upload base, with only documentation, the migration syntax checker and its package script in the diff. GitHub PR metadata still reports mergeable=false at this poll; no merge was attempted.
