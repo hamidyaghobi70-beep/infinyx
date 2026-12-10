@@ -32,13 +32,23 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 export function createRinovyxAuthenticatedApiRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
-  productMedia?: RinovyxMediaDependencies
+  productMedia?: RinovyxMediaDependencies,
+  platformFinancePool?: Pool
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
-  router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy, undefined, productMedia));
+  if (platformFinancePool) {
+    router.use("/platform", createPlatformFinanceRouter(platformFinancePool, mfaPolicy, undefined, productMedia));
+  } else {
+    // Finance operations remain unavailable until a separately provisioned
+    // LOGIN role is supplied; never fall back to the ordinary application pool.
+    router.use("/platform", (_request, response) => {
+      response.status(503).set("Cache-Control", "no-store, private")
+        .json({ error: "platform_finance_unavailable" });
+    });
+  }
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
