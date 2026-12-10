@@ -12,6 +12,7 @@ on:
       - feat/rinovyx-product-image-upload
   pull_request:
     branches:
+      - feat/rinovyx-product-image-upload
       - release/core-engine-b01-baseline
       - feature/rinovyx-v0.1-product-completion
       - feature/security-foundation-v1-integrated
