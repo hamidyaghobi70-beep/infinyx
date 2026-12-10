@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Compatibility and Atomic Confirmation Plan
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001`
-- Revision: `R0.1.0`
+- Revision: `R0.2.0`
 - Status: `IMPLEMENTATION PLAN — NOT A DATABASE MIGRATION`
 - Branch: `feature/rinovyx-ofg-02-calculation-engine`
 
@@ -115,3 +115,26 @@ If any calculation or persistence step fails, leave the order draft and do not r
 - [ ] Founder cutover approval recorded separately.
 
 **Disposition: DESIGN PLAN ONLY. No SQL migration, database operation or cutover is included in this document.**
+
+
+## 8. Repository inspection — current integration blockers
+
+A read-only inspection of the current order API confirms the following existing behavior:
+
+- `POST /store/orders` and draft updates maintain both legacy `subtotal_minor_units` and `total_minor_units` as the same merchandise subtotal.
+- `POST /store/orders/:orderId/confirm` locks the draft order and inserts a `legacy-subtotal-only-v1` row into `rinovyx_order_financial_snapshots`, with discount, tax, shipping and other charges all set to zero.
+- Migration 047's trigger independently rejects a snapshot whose payable total or merchandise subtotal differs from the legacy order values, and rejects non-zero additional components for the legacy version.
+- Payment receipt recording subsequently reads `orders.total_minor_units`, not an OFG-02 snapshot amount.
+- Order read models already prefer the snapshot payable amount when one exists, with a legacy subtotal fallback.
+
+Consequently, simply importing the OFG-02 kernel into the current confirmation handler would be incorrect: the current API has no trusted source for versioned discount instructions or evidence-backed tax/shipping/other components, and the current database validator cannot accept a non-legacy snapshot. The receipt path would also remain tied to the legacy total. No such partial integration has been made.
+
+## 9. Required implementation sequence
+
+1. Complete the schema and validator design, including exact header/child reconciliation and an explicit, additive version branch that preserves legacy behavior.
+2. Obtain separate Founder authorization for RLS and least-privilege grants on every new OFG-02 table before preparing an executable migration that could be applied.
+3. After the authorization gate, implement the forward-only migration and the server-side trusted-input adapter.
+4. Keep the new confirmation path disabled until separately authorized synthetic tests and independent review are complete.
+5. Treat payment receipt and commission consumers as a separate compatibility/cutover workstream; do not silently redirect them to the new snapshot.
+
+This inspection is not a test run and does not verify runtime behavior. No migration was executed and no database was accessed.
