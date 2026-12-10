@@ -188,6 +188,49 @@ describe("platform finance API boundary", () => {
     );
   });
 
+  it("checks finance permission before disclosing receipt storage availability", async () => {
+    const now = new Date("2026-12-09T10:00:00.000Z");
+    const session = markVerifiedWebSession({
+      userId: "10000000-0000-4000-8000-000000000001",
+      issuer: "https://identity.rinovyx.test",
+      subject: "non-finance-staff",
+      idleExpiresAt: new Date(now.getTime() + 60_000),
+      absoluteExpiresAt: new Date(now.getTime() + 300_000),
+      mfaAssurance: {
+        authTime: Math.floor(now.getTime() / 1000) - 60,
+        acr: "urn:rinovyx:loa:2",
+        amr: ["pwd", "otp"]
+      }
+    });
+    const principal = createWebSessionAuthenticatedPrincipal(session, "rinovyx-api", now);
+    const client = {
+      query: vi.fn(async (sql: string) => sql.includes("platform_check_permission")
+        ? { rows: [{ decision: "denied" }], rowCount: 1 }
+        : { rows: [], rowCount: 0 }),
+      release: vi.fn()
+    };
+    const pool = { connect: vi.fn(async () => client), query: vi.fn() };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never, {
+      requiredAcr: "urn:rinovyx:loa:2", requiredAmr: "otp", maxAgeSeconds: 300
+    }, () => now));
+
+    const response = await request(app)
+      .get("/finance/buyer-payment-receipts/10000000-0000-4000-8000-000000000099/content");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "platform_resource_not_found" });
+    expect(client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("platform_get_buyer_receipt_content_ref"),
+      expect.anything()
+    );
+  });
+
   it("serves buyer receipt evidence only as a private sandboxed attachment", async () => {
     const now = new Date("2026-12-09T10:00:00.000Z");
     const session = markVerifiedWebSession({
