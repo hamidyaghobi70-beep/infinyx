@@ -1322,6 +1322,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
 
   it("freezes disputed commissions, restricts review to owners, and keeps approval financially inert", async () => {
+    const disputeTenantId = await createIsolatedTenant("RINOVYX Dispute Test Tenant");
     const submitterId = randomUUID();
     const disputeSubmitterOwnerId = randomUUID();
     await adminPool.query("INSERT INTO users (id) VALUES ($1), ($2)", [submitterId, disputeSubmitterOwnerId]);
@@ -1329,7 +1330,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'manager'),
               ($1, $3::text, $3::uuid, 'owner')`,
-      [tenantA, submitterId, disputeSubmitterOwnerId]
+      [disputeTenantId, submitterId, disputeSubmitterOwnerId]
     );
 
     const campaignId = randomUUID();
@@ -1337,14 +1338,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO marketing_campaigns
          (campaign_id, tenant_id, name, objective, channel, status, source_code)
        VALUES ($1::uuid, $2, 'Dispute integration fixture', 'RLS dispute test', 'other', 'draft', $3)`,
-      [campaignId, tenantA, "DSP" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
+      [campaignId, disputeTenantId, "DSP" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
     );
 
     const disputeProductId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units)
        VALUES ($1::uuid, $2, 'Dispute fixture product', $3, 600)`,
-      [disputeProductId, tenantA, "DSP" + randomUUID().replaceAll("-", "").slice(0, 10)]
+      [disputeProductId, disputeTenantId, "DSP" + randomUUID().replaceAll("-", "").slice(0, 10)]
     );
     const assessmentIds = [randomUUID(), randomUUID()];
     const statementIds = [randomUUID(), randomUUID()];
@@ -1363,7 +1364,7 @@ const fixtureClient = await adminPool.connect();
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, campaign_id)
          VALUES ($1::uuid, $2, 'draft', 'USD', 2, $4::bigint, $4::bigint, $3::uuid)`,
-        [orderId, tenantA, campaignId, String(Number(amount) * 2)]
+        [orderId, disputeTenantId, campaignId, String(Number(amount) * 2)]
       );
       await fixtureClient.query(
         `INSERT INTO order_items
@@ -1372,22 +1373,22 @@ const fixtureClient = await adminPool.connect();
             currency_code, currency_minor_unit_exponent)
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Dispute fixture product',
                  NULL, 1, $5::bigint, $5::bigint, 'USD', 2)`,
-        [randomUUID(), tenantA, orderId, disputeProductId, String(Number(amount) * 2)]
+        [randomUUID(), disputeTenantId, orderId, disputeProductId, String(Number(amount) * 2)]
       );
       await fixtureClient.query(
         `UPDATE orders SET subtotal_minor_units = $3::bigint, total_minor_units = $3::bigint
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
-        [tenantA, orderId, String(Number(amount) * 2)]
+        [disputeTenantId, orderId, String(Number(amount) * 2)]
       );
       await fixtureClient.query(
         `UPDATE orders SET status = 'confirmed', confirmed_at = now()
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
-        [tenantA, orderId]
+        [disputeTenantId, orderId]
       );
       await fixtureClient.query(
         `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
-        [tenantA, orderId]
+        [disputeTenantId, orderId]
       );
       await fixtureClient.query("COMMIT");
     } catch (error) {
@@ -1403,7 +1404,7 @@ const fixtureClient = await adminPool.connect();
             currency_minor_unit_exponent, commissionable_merchandise_minor_units, rate_bps,
             commission_minor_units, settlement_date, state)
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, $5::bigint, 500, $6::bigint, $7::date, 'payable')`,
-        [assessmentId, tenantA, orderId, campaignId, String(Number(amount) * 2), amount, settlementDate]
+        [assessmentId, disputeTenantId, orderId, campaignId, String(Number(amount) * 2), amount, settlementDate]
       );
       await adminPool.query(
         `INSERT INTO rinovyx_daily_settlement_statements
@@ -1411,13 +1412,13 @@ const fixtureClient = await adminPool.connect();
             currency_minor_unit_exponent, gross_commission_minor_units,
             amount_due_minor_units, state, closed_at)
          VALUES ($1::uuid, $2, $3::date, 'USD', 2, 1000, 1000, 'closed', now())`,
-        [statementIds[index], tenantA, settlementDate]
+        [statementIds[index], disputeTenantId, settlementDate]
       );
       await adminPool.query(
         `INSERT INTO rinovyx_daily_settlement_items
            (tenant_id, statement_id, assessment_id, amount_minor_units)
          VALUES ($1, $2::uuid, $3::uuid, $4::bigint)`,
-        [tenantA, statementIds[index], assessmentId, amount]
+        [disputeTenantId, statementIds[index], assessmentId, amount]
       );
     }
 
@@ -1452,7 +1453,7 @@ const fixtureClient = await adminPool.connect();
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
-      [tenantA, verifierId]
+      [disputeTenantId, verifierId]
     );
     const verifier = await createTestPlatformFinancePrincipal({
       issuer: "https://issuer.infinyx.test",
@@ -1471,14 +1472,14 @@ const fixtureClient = await adminPool.connect();
 
     const deniedManagerSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({ reasonCode: "order_refunded", description: "The customer returned the order and the seller issued a refund." });
     expect(deniedManagerSubmission.status).toBe(404);
 
     currentPrincipal = disputeSubmitterOwner;
     const approvedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({ reasonCode: "order_refunded", description: "The customer returned the order and the seller issued a refund." });
     expect(approvedSubmission.status).toBe(201);
     const approvedId = approvedSubmission.body.disputeId as string;
@@ -1486,14 +1487,14 @@ const fixtureClient = await adminPool.connect();
     currentPrincipal = submitter;
     const managerReview = await request(app)
       .post(`/api/commission/disputes/${approvedId}/review`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({ decision: "approve", reason: "Attempted review by the submitting manager." });
     expect(managerReview.status).toBe(404);
 
     currentPrincipal = owner;
     const approved = await request(app)
       .post(`/api/commission/disputes/${approvedId}/review`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({ decision: "approve", reason: "Refund evidence accepted; financial posting is a separate action." });
     expect(approved.status).toBe(200);
     expect(approved.body).toMatchObject({ state: "approved", financialAdjustmentPosted: false });
@@ -1507,7 +1508,7 @@ const fixtureClient = await adminPool.connect();
               (amount_due_minor_units - disputed_amount_minor_units)::text AS payable_amount_minor_units
          FROM rinovyx_daily_settlement_statements
         WHERE tenant_id = $1 AND statement_id = $2::uuid`,
-      [tenantA, statementIds[0]]
+      [disputeTenantId, statementIds[0]]
     );
     expect(approvedStatement.rows[0]).toEqual({
       amount_due_minor_units: "1000",
@@ -1518,14 +1519,14 @@ const fixtureClient = await adminPool.connect();
     currentPrincipal = disputeSubmitterOwner;
     const rejectedSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[1]}/disputes`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({ reasonCode: "incorrect_amount", description: "The assessed commission amount does not match the agreed order basis." });
     expect(rejectedSubmission.status).toBe(201);
     const rejectedId = rejectedSubmission.body.disputeId as string;
     currentPrincipal = owner;
     const partialPayment = await request(app)
       .post(`/api/commission/statements/${statementIds[1]}/payment-submissions`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({
         amountMinorUnits: "800",
         currencyCode: "USD",
@@ -1536,13 +1537,13 @@ const fixtureClient = await adminPool.connect();
     currentPrincipal = verifier;
     const partialVerification = await request(app)
       .post(`/api/platform/finance/payment-submissions/${partialPayment.body.submission.payment_submission_id}/verify`)
-      .query({ tenantId: tenantA }).send({});
+      .query({ tenantId: disputeTenantId }).send({});
     expect(partialVerification.status).toBe(200);
     currentPrincipal = owner;
 
     const rejected = await request(app)
       .post(`/api/commission/disputes/${rejectedId}/review`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({ decision: "reject", reason: "The submitted evidence does not support a commission correction." });
     expect(rejected.status).toBe(200);
     expect(rejected.body.state).toBe("rejected");
@@ -1563,7 +1564,7 @@ const fixtureClient = await adminPool.connect();
               state
          FROM rinovyx_daily_settlement_statements
         WHERE tenant_id = $1 AND statement_id = $2::uuid`,
-      [tenantA, statementIds[1]]
+      [disputeTenantId, statementIds[1]]
     );
     expect(rejectedStatement.rows[0]).toEqual({
       amount_due_minor_units: "1000",
@@ -1574,7 +1575,7 @@ const fixtureClient = await adminPool.connect();
 
     const remainderPayment = await request(app)
       .post(`/api/commission/statements/${statementIds[1]}/payment-submissions`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: disputeTenantId })
       .send({
         amountMinorUnits: "200",
         currencyCode: "USD",
@@ -1585,7 +1586,7 @@ const fixtureClient = await adminPool.connect();
     currentPrincipal = verifier;
     const remainderVerification = await request(app)
       .post(`/api/platform/finance/payment-submissions/${remainderPayment.body.submission.payment_submission_id}/verify`)
-      .query({ tenantId: tenantA }).send({});
+      .query({ tenantId: disputeTenantId }).send({});
     expect(remainderVerification.status).toBe(200);
     currentPrincipal = owner;
     const finalStatement = await adminPool.query(
@@ -1599,7 +1600,7 @@ const fixtureClient = await adminPool.connect();
               ), 0))::text AS payable_amount_minor_units
          FROM rinovyx_daily_settlement_statements
         WHERE tenant_id = $1 AND statement_id = $2::uuid`,
-      [tenantA, statementIds[1]]
+      [disputeTenantId, statementIds[1]]
     );
     expect(finalStatement.rows[0]).toEqual({
       state: "settled",
@@ -1612,7 +1613,7 @@ const fixtureClient = await adminPool.connect();
          FROM rinovyx_commission_assessments
         WHERE tenant_id = $1 AND assessment_id = ANY($2::uuid[])
         ORDER BY assessment_id`,
-      [tenantA, assessmentIds]
+      [disputeTenantId, assessmentIds]
     );
     const byId = new Map(states.rows.map(row => [row.assessment_id, row.state]));
     expect(byId.get(assessmentIds[0])).toBe("disputed");
@@ -1621,7 +1622,7 @@ const fixtureClient = await adminPool.connect();
     const financialEntries = await adminPool.query(
       `SELECT count(*)::int AS count FROM rinovyx_financial_ledger
         WHERE tenant_id = $1 AND reference_id = ANY($2::uuid[])`,
-      [tenantA, assessmentIds]
+      [disputeTenantId, assessmentIds]
     );
     expect(financialEntries.rows[0]!.count).toBe(0);
   });
