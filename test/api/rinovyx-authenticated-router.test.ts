@@ -15,6 +15,13 @@ describe("RINOVYX authenticated API router", () => {
       }));
 
     expect(routes).toEqual([
+      { path: "/finance/buyer-payment-instructions", methods: ["get"] },
+      { path: "/finance/buyer-payment-instructions/:paymentInstructionId/verify", methods: ["post"] },
+      { path: "/finance/buyer-payment-instructions/:paymentInstructionId/reject", methods: ["post"] },
+      { path: "/finance/buyer-payment-receipts", methods: ["get"] },
+      { path: "/finance/buyer-payment-receipts/:receiptId/content", methods: ["get"] },
+      { path: "/finance/buyer-payment-receipts/:receiptId/verify", methods: ["post"] },
+      { path: "/finance/buyer-payment-receipts/:receiptId/reject", methods: ["post"] },
       { path: "/finance/settlements", methods: ["get"] },
       { path: "/finance/capabilities", methods: ["get"] },
       { path: "/finance/payment-submissions", methods: ["get"] },
@@ -35,6 +42,11 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/products", methods: ["post"] },
       { path: "/store/products/:productId", methods: ["patch"] },
       { path: "/store/products/:productId/archive", methods: ["patch"] },
+      { path: "/store/products/:productId/images", methods: ["post"] },
+      { path: "/store/products/:productId/images", methods: ["get"] },
+      { path: "/store/product-images/:imageId/content", methods: ["get"] },
+      { path: "/store/payment-instructions", methods: ["get"] },
+      { path: "/store/payment-instructions", methods: ["post"] },
       { path: "/store/customers", methods: ["get"] },
       { path: "/store/customers", methods: ["post"] },
       { path: "/store/customers/:customerId", methods: ["patch"] },
