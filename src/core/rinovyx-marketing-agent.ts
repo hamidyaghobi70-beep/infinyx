@@ -1,4 +1,4 @@
-export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
+export type RinovyxMarketingChannel = "instagram" | "facebook" | "website" | "referral" | "offline";
 
 export interface RinovyxMarketingProductContext {
   readonly storeName: string;
@@ -99,6 +99,7 @@ export function createRinovyxMarketingPlan(
 
   const channelInstruction: Record<RinovyxMarketingChannel, string> = {
     instagram: "نسخه کوتاه برای کپشن و استوری آماده شود؛ تصویر یا ویدئو باید خود محصول را نشان دهد.",
+    facebook: "نسخه مناسب پست و معرفی در Facebook آماده شود؛ لینک مقصد و اطلاعات واقعی محصول بررسی شود. انتشار خودکار انجام نمی‌شود.",
     website: "متن معرفی در صفحه محصول قرار گیرد و دکمه اقدام به صفحه واقعی محصول متصل شود.",
     referral: "یک متن معرفی قابل ارسال توسط مشتریان فعلی آماده شود؛ پاداش یا تخفیف فقط در صورت تصویب فروشگاه اعلام شود.",
     offline: "نسخه کوتاه قابل استفاده در بروشور یا کارت معرفی تهیه شود."
