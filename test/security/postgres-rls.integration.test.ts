@@ -1499,7 +1499,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         await replayClient.query("RELEASE SAVEPOINT finance_mfa_negative");
       };
 
-      const validAssertion = issue("platform.finance.payment.read", "platform_list_payment_submissions");
       await expectDenied({ ...validAssertion, signature: "A".repeat(43) });
       await expectDenied({ payload: "{malformed-json", signature: "A".repeat(43) });
       await expectDenied(issue("platform.finance.settlement.read", "platform_list_payment_submissions"));
@@ -1518,6 +1517,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         auth_time: nowEpoch + 10, iat: nowEpoch + 10, exp: nowEpoch + 20
       }));
 
+      const validAssertion = issue("platform.finance.payment.read", "platform_list_payment_submissions");
       // A different backend/transaction cannot use an assertion bound to this
       // still-open transaction; the original backend can then consume it once.
       await foreignClient.query("BEGIN");
