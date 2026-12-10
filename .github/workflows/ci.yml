@@ -23,6 +23,7 @@ on:
       - feat/rinovyx-product-taxonomy
       - feat/rinovyx-product-image-upload
       - fix/rinovyx-upload-scanner-boundary-20261210
+      - security/**
       - feat/rinovyx-unified-help-center
       - feat/rinovyx-buyer-checkout-payments
       - feat/rinovyx-contextual-guidance
