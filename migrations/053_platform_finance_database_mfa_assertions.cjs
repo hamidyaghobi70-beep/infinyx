@@ -89,6 +89,7 @@ exports.up = pgm => {
     -- columns required to validate and lock the account state for MFA.
     REVOKE SELECT ON TABLE public.user_account_security
       FROM infinyx_platform_finance_executor;
+    REVOKE SELECT ON public.user_account_security FROM infinyx_platform_finance_executor;
     GRANT SELECT (user_id, status)
       ON public.user_account_security TO infinyx_platform_finance_executor;
     -- UPDATE(status) is required by PostgreSQL for FOR SHARE row locking;
