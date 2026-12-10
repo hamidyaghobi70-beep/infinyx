@@ -150,11 +150,6 @@ export function createRinovyxProductImageRouter(
         }
       });
 
-      if (!dependencies.trustedProcessor) {
-        response.status(503).set("Cache-Control", "no-store, private")
-          .json({ error: "product_image_trusted_scanner_unavailable" });
-        return;
-      }
       const scan = await dependencies.trustedProcessor.processProductImage({
         tenantId: selectedTenantId, imageId, objectKey: stored.objectKey,
         sha256: stored.sha256, detectedMime, byteSize: stored.byteSize
