@@ -1,3 +1,8 @@
+import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import {
+  getTenantTransactionContext,
+  type TenantTransaction
+} from "../persistence/tenant-transaction.js";
 import {
   calculateTrustedDraftOrder
 } from "./rinovyx-order-financial-input-adapter.js";
@@ -7,7 +12,6 @@ import {
 } from "./rinovyx-order-financial-evidence-mapper.js";
 import type {
   OrderFinancialEvidenceRepository,
-  OrderFinancialEvidenceTransaction,
   OrderFinancialPolicyVersionProvider
 } from "./rinovyx-order-financial-evidence-ports.js";
 import type {
@@ -35,46 +39,57 @@ export class OrderFinancialEvidenceOrchestrationError extends Error {
 /**
  * Reads and calculates a draft order through injected transaction-scoped ports.
  *
- * The caller owns and authorizes the live tenant transaction. The same
- * transaction object is passed to every port. Calls are intentionally
- * sequential for compatibility with single-connection transaction clients.
+ * The transaction must be the genuine TenantTransaction created by
+ * withTenantTransaction, and the principal must match its registered context.
+ * The order ID is an explicit resource selector; tenant identity is derived
+ * only from the trusted transaction context, never from the request.
  *
- * This function calculates only: it does not persist a snapshot, confirm an
- * order, mutate status, create a ledger entry, or authorize a payment.
+ * The exact same live transaction object is passed sequentially to every
+ * evidence and version port. This function calculates only: it does not
+ * persist a snapshot, confirm an order, mutate status, create a ledger entry,
+ * or authorize a payment.
  */
 export async function calculateDraftOrderFromEvidence(
-  transaction: OrderFinancialEvidenceTransaction,
+  transaction: TenantTransaction,
+  principal: AuthenticatedPrincipal,
+  orderId: string,
   repository: OrderFinancialEvidenceRepository,
   versions: OrderFinancialPolicyVersionProvider
 ): Promise<OrderFinancialEvidenceOrchestrationResult> {
-  if (!transaction || !transaction.transactionId?.trim() ||
-      !transaction.scope?.tenantId?.trim() || !transaction.scope?.orderId?.trim()) {
+  let tenantId: string;
+  try {
+    if (typeof orderId !== "string" || orderId.trim().length === 0 ||
+        orderId.length > 128 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(orderId)) {
+      throw new Error("invalid order selector");
+    }
+    tenantId = getTenantTransactionContext(transaction, principal).tenantId;
+  } catch {
     throw new OrderFinancialEvidenceOrchestrationError(
       "invalid_transaction_scope",
-      "A live tenant-scoped order transaction is required."
+      "A genuine authenticated tenant transaction and valid order ID are required."
     );
   }
 
-  const order = await repository.lockDraftOrder(transaction);
+  const order = await repository.lockDraftOrder(transaction, orderId);
   if (!order) {
     throw new OrderFinancialEvidenceOrchestrationError(
       "order_not_found",
       "The draft order was not found in the transaction tenant."
     );
   }
-  if (order.tenantId !== transaction.scope.tenantId ||
-      order.orderId !== transaction.scope.orderId ||
+  if (order.tenantId !== tenantId ||
+      order.orderId !== orderId ||
       order.status !== "draft") {
     throw new OrderFinancialEvidenceOrchestrationError(
       "order_scope_mismatch",
-      "The locked order does not match the tenant/order transaction scope."
+      "The locked order does not match the authenticated tenant/order scope."
     );
   }
 
   // Keep all evidence reads and version selection on the exact same transaction.
-  const items = await repository.loadPersistedItems(transaction);
-  const discountEvaluation = await repository.loadApprovedDiscountEvidence(transaction);
-  const componentEvaluation = await repository.loadPayableComponentEvidence(transaction);
+  const items = await repository.loadPersistedItems(transaction, orderId);
+  const discountEvaluation = await repository.loadApprovedDiscountEvidence(transaction, orderId);
+  const componentEvaluation = await repository.loadPayableComponentEvidence(transaction, orderId);
   const calculationVersion = await versions.getCalculationVersion(transaction);
   const discountStackingPolicyVersion =
     await versions.getDiscountStackingPolicyVersion(transaction);
