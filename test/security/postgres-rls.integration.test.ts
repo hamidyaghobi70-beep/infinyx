@@ -23,12 +23,21 @@ import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-ro
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
 import { getRinovyxSettlementCutoff } from "../../src/core/rinovyx-daily-settlement-policy.js";
+import { createPlatformFinanceMfaAssertionIssuer } from "../../src/security/platform-finance-mfa-assertion.js";
 
 const testPlatformFinanceMfaPolicy = {
   requiredAcr: "urn:rinovyx:loa:2",
   requiredAmr: "otp",
   maxAgeSeconds: 300
 };
+const financeMfaKeyId = "postgres-finance-mfa-" + randomUUID().replaceAll("-", "");
+const financeMfaSigningKey = randomBytes(32);
+const financeMfaAssertionIssuer = createPlatformFinanceMfaAssertionIssuer({
+  keyId: financeMfaKeyId,
+  signingKey: financeMfaSigningKey,
+  audience: "infinyx-platform-finance-db",
+  mfaPolicy: testPlatformFinanceMfaPolicy
+});
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
 
@@ -50,6 +59,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
+    await adminPool.query(
+      "INSERT INTO platform_finance_mfa_signing_keys (key_id, secret_key) VALUES ($1, $2)",
+      [financeMfaKeyId, financeMfaSigningKey]
+    );
     roleName = `infinyx_test_${randomUUID().replaceAll("-", "")}`;
     const password = randomBytes(32).toString("hex");
     tenantA = `tenant-a-${randomUUID()}`;
@@ -179,6 +192,33 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       await adminPool.end();
     }
   });
+
+  const seedFinanceSession = async (
+    userId: string,
+    issuer: string,
+    subject: string,
+    sessionBindingDigest: string
+  ): Promise<void> => {
+    const idleExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    const absoluteExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await adminPool.query(
+      `INSERT INTO web_sessions
+         (session_id_hash, user_id, issuer, subject, csrf_token_hash,
+          encrypted_token_bundle, idle_expires_at, absolute_expires_at,
+          identity_lifecycle_version, user_session_security_generation)
+       VALUES ($1::bytea, $2::uuid, $3, $4, $5::bytea, $6::bytea, $7, $8, 1, 1)`,
+      [
+        Buffer.from(sessionBindingDigest, "hex"),
+        userId,
+        issuer,
+        subject,
+        randomBytes(32),
+        randomBytes(32),
+        idleExpiresAt,
+        absoluteExpiresAt
+      ]
+    );
+  };
 
   const createIsolatedTenant = async (name: string): Promise<string> => {
     const id = `rinovyx-test-${randomUUID()}`;
@@ -1067,7 +1107,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const workspaces = await request(app).get("/api/workspaces");
     expect(workspaces.status).toBe(200);
@@ -1160,7 +1200,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
 
     const anonymousApp = express();
-    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
     const anonymous = await request(anonymousApp).get("/api/workspaces");
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toEqual({ error: "unauthorized" });
@@ -1275,7 +1315,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
@@ -1341,19 +1381,25 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, verifierId]
     );
+    const verifierSessionDigest = randomBytes(32).toString("hex");
     const verifierPrincipal = await createTestPlatformFinancePrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: "rinovyx-suspension-payment-verifier",
-      userId: verifierId
+      userId: verifierId,
+      sessionBindingDigest: verifierSessionDigest
     });
+    await seedFinanceSession(
+      verifierId, "https://issuer.infinyx.test",
+      "rinovyx-suspension-payment-verifier", verifierSessionDigest
+    );
     const verifierApp = express();
     verifierApp.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = verifierPrincipal;
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const paymentQueue = await request(verifierApp)
       .get("/api/platform/finance/payment-submissions");
@@ -1533,12 +1579,18 @@ const fixtureClient = await adminPool.connect();
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [disputeTenantId, verifierId]
     );
+    const verifierSessionDigest = randomBytes(32).toString("hex");
     const verifier = await createTestPlatformFinancePrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: "rinovyx-dispute-payment-verifier",
-      userId: verifierId
+      userId: verifierId,
+      sessionBindingDigest: verifierSessionDigest
     });
+    await seedFinanceSession(
+      verifierId, "https://issuer.infinyx.test",
+      "rinovyx-dispute-payment-verifier", verifierSessionDigest
+    );
     const app = express();
     let currentPrincipal = submitter;
     app.use((_request, response, next) => {
@@ -1546,7 +1598,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const deniedManagerSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
@@ -1733,7 +1785,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")
@@ -1825,7 +1877,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const withoutRate = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
@@ -1964,7 +2016,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const deniedManagerDispute = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
@@ -2132,7 +2184,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -2239,7 +2291,7 @@ const fixtureClient = await adminPool.connect();
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const createdCampaign = await request(app)
       .post("/api/marketing/campaigns").query({ tenantId: revenueTenantId })
@@ -2326,7 +2378,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")
