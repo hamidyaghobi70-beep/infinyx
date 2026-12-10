@@ -229,7 +229,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const index = await adminPool.query<{ indexdef: string }>(
       `SELECT indexdef FROM pg_indexes
         WHERE schemaname = 'public'
-          AND indexname = 'rinovyx_buyer_receipt_dedup_uq'`
+          AND indexname = 'rinovyx_buyer_receipt_checkout_digest_unique'`
     );
     expect(index.rows).toHaveLength(1);
     expect(index.rows[0]!.indexdef).toMatch(/CREATE UNIQUE INDEX .* ON public\.rinovyx_buyer_payment_receipts USING btree \(tenant_id, checkout_id, sha256\) WHERE \(upload_state = 'clean'\)/u);
