@@ -47,6 +47,23 @@ Do not set the confirmation flag merely to bypass the startup gate. Confirm the 
 7. Test finance queue separation, MFA step-up, reviewer/tenant conflict, rejection reason visibility and buyer resubmission.
 8. Define per-tenant storage quotas, image dimension limits, EXIF policy, retention, deletion and backup lifecycle before accepting real user uploads.
 
+## Known implementation gaps — activation remains blocked
+
+The current adapter and API are a foundation, not a complete production media pipeline:
+
+- The image/receipt MIME checks inspect only a short file signature. They do not fully decode or re-encode image data, normalize orientation, strip EXIF/metadata, or enforce width, height, total-pixel and decompression limits.
+- ClamAV clean verdicts are required, but the startup probe alone does not prove signature freshness. A monitored freshness/availability policy and an operational alert are still required.
+- Per-tenant byte/file quotas, upload rate limits, retention schedules, deletion requests, orphan reconciliation, interrupted-promotion recovery and tested restore procedures are not implemented.
+- A scanner timeout/unavailable response must never promote an object. Quarantined leftovers need a bounded, auditable cleanup/reconciliation job before activation.
+- The filesystem adapter relies on POSIX owner-only permissions and deliberately fails closed on Windows; its current supported target is a verified Linux private-volume runtime. Windows filesystem behavior is not accepted as a secure deployment target.
+- The current buyer receipt database function trusts the authenticated application route to call it only after a successful scanner verdict. Before live buyer receipts, add a verifiable scanner attestation or otherwise ensure untrusted application callers cannot manufacture a `clean` receipt record by invoking the database function directly.
+- The buyer-payment review path still needs immutable, evidence-backed `received_at` and derived `settlement_due_at = received_at + 24 hours`. Receipt review time is not a substitute for the actual verified payment-received time.
+- Migration numbers 047–050 conflict with the OFG-02 and subscription migration stacks. Do not renumber or execute them until the shared migration chain is reconciled and explicitly authorized.
+
+## Supported platform boundary
+
+The filesystem adapter is intentionally unavailable on Windows because the current implementation cannot prove owner-only ACLs there. Private staging must use a Linux host with a dedicated, durable private volume and verified permissions. This restriction is a security boundary, not a temporary test workaround.
+
 ## Explicit non-authorization
 
 This runbook does not authorize provider provisioning, migration execution, external service activation, live buyer receipts, finance operations, public image publishing, production deployment or AI Photo Studio activation. Production activation requires separate Founder approval and a separately verified hosting/security configuration.
