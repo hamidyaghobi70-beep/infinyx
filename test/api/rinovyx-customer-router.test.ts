@@ -109,6 +109,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(insert?.values[1]).toBe(tenantId);
     expect(insert?.values[8]).toBe(campaignId);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+    expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
   });
 
   it("rejects unknown or inactive campaign codes without creating a customer record", async () => {
