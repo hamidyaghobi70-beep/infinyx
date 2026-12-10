@@ -126,6 +126,13 @@ const environmentSchema = z.object({
       message: "Database-verifiable finance MFA requires both the key identifier and signing key."
     });
   }
+  if ((financeMfaKeyIdPresent || financeMfaKeyPresent) && !config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
+      message: "Finance MFA signing material requires the authenticated RINOVYX runtime."
+    });
+  }
   if ((financeMfaKeyIdPresent || financeMfaKeyPresent) && !config.PLATFORM_FINANCE_DATABASE_URL) {
     context.addIssue({
       code: "custom",
