@@ -391,3 +391,14 @@ Critical controls include explicit-zero versus missing-evidence distinction, no 
 **Baseline:** PR #177 head `5dc9c9b5aa88cf618e71a3c614bbd183c96a7666` before this test-spec documentation commit. Refresh exact HEAD before any future implementation or acceptance work.
 
 **Disposition:** DRAFT — TEST DESIGN ONLY — NOT EXECUTED / NOT APPROVED FOR IMPLEMENTATION. No test code, SQL, migration, backfill, database/security change, receipt/commission runtime change, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Draft/Open/Not Merged.
+
+
+## 25. Order financial reconciliation and backfill protocol — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-BACKFILL-PROTOCOL-001.md` (ID: `RINOVYX-ORDER-FIN-RECON-BACKFILL-001`).
+
+The protocol defines a fact-specific source-of-truth hierarchy, evidence grades and provenance envelope; deterministic per-order classifications (`RECONSTRUCTABLE_COMPLETE`, `RECONSTRUCTABLE_WITH_REVIEW`, `LEGACY_UNRECONSTRUCTABLE`, `CONFLICTED`, `NON_FINANCIAL_OR_DRAFT`, `DUPLICATE_OR_SUPERSEDED`); exact currency and financial reconciliation equations; anomaly codes; read-only dry-run lifecycle, watermark/checkpoint and repeatability controls; exception ownership; and a separately gated additive/idempotent future backfill with recovery, security and segregation-of-duties controls.
+
+The protocol prohibits inferring missing zero values, applying current prices/tax/rates retroactively, relabeling legacy total as net merchandise, treating seller attestation as provider verification, rewriting posted history, or creating financial postings during reconciliation/backfill. Existing receipt and commission cutovers remain independent gates.
+
+**Disposition:** DRAFT — RECONCILIATION DESIGN ONLY — NOT APPROVED FOR EXECUTION. No production data read, dry-run, SQL, code, migration, backfill, financial posting, RLS/grant change, provider, worker, billing, receipt/commission cutover, publication, merge, release or deployment is authorized.
