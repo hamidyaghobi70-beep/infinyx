@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright");
+const html = await readFile(new URL("../public/demo.html", import.meta.url), "utf8");
+const server = createServer((request, response) => {
+  const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  const assets = {
+    "/demo.webmanifest": JSON.stringify({ name: "RINOVYX Demo", start_url: "/demo" }),
+    "/demo-icon.svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'></svg>"
+  };
+  if (pathname === "/demo" || pathname === "/") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    response.end(html);
+  } else if (assets[pathname]) {
+    response.writeHead(200, { "content-type": pathname.endsWith(".svg") ? "image/svg+xml" : "application/manifest+json" });
+    response.end(assets[pathname]);
+  } else {
+    response.writeHead(404); response.end();
+  }
+});
+await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+const address = server.address();
+if (!address || typeof address === "string") throw new Error("Demo test server failed to bind.");
+const browser = await chromium.launch({ headless: true });
+const errors = [];
+const externalRequests = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => { if (!request.url().startsWith("http://127.0.0.1:")) externalRequests.push(request.url()); });
+  await page.goto(`http://127.0.0.1:${address.port}/demo`);
+  await page.locator('[data-target="intelligence-suite"]').click();
+  await page.locator("#intelligence-suite").waitFor();
+  assert.equal(await page.locator("#intelligence-suite").isVisible(), true);
+
+  await page.locator("#affiliateName").fill("همکار فارسی");
+  await page.locator("#affiliateRate").fill("5");
+  await page.locator("#affiliateForm button[type=submit]").click();
+  assert.match(await page.locator("#affiliateOutput").textContent(), /RINO-PARTNER-\d{3}/u);
+
+  await page.locator("#omniMessage").fill("معرفی محصول آزمایشی");
+  await page.locator("#omniChannel").selectOption("whatsapp");
+  await page.locator("#omniForm button[type=submit]").click();
+  assert.match(await page.locator("#omniOutput").textContent(), /پیش‌نویس محلی است/u);
+
+  await page.locator("#customerSegment").selectOption("inactive");
+  await page.locator("#customerInsightForm button[type=submit]").click();
+  assert.match(await page.locator("#customerInsightOutput").textContent(), /رضایت و مجوز ارتباط/u);
+
+  await page.locator("#riskReviewButton").click();
+  assert.match(await page.locator("#riskReviewOutput").textContent(), /اثبات تقلب نیست/u);
+
+  await page.locator("#managerRefreshButton").click();
+  assert.match(await page.locator("#managerOutput").textContent(), /هیچ اقدامی را اجرا نمی‌کند/u);
+
+  await page.locator("#language").selectOption("en");
+  assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "Business Intelligence & Growth");
+  await page.locator("#language").selectOption("ar");
+  assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "ذكاء الأعمال والنمو");
+  await page.locator("#language").selectOption("fa");
+  assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "هوش و رشد کسب‌وکار");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
+  assert.ok(dimensions.content <= dimensions.viewport + 1, "private demo must not create horizontal page overflow on mobile");
+  assert.deepEqual(errors, [], "browser must not report uncaught JavaScript errors");
+  assert.deepEqual(externalRequests, [], "private demo must not call external services");
+  console.log("RINOVYX private demo browser checks passed: navigation, Persian affiliate code, omnichannel draft, customer insight, trust flags, manager report, 3-language navigation, mobile width and no external requests.");
+} finally {
+  await browser.close();
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+}
