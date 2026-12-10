@@ -1,7 +1,7 @@
 # RINOVYX — ZarinPal Subscription Billing Integration Boundary
 
 **Document ID:** RINOVYX-ZARINPAL-SUBSCRIPTION-BILLING-002  
-**Revision:** R0.1.1  
+**Revision:** R0.1.2  
 **Status:** IMPLEMENTATION DESIGN — SANDBOX ONLY — RELEASE HOLD  
 **Related PR:** #179  
 **Authority:** Founder decisions recorded through 2026-12-10
@@ -36,7 +36,14 @@ Additional catalog rules:
 
 Until legal supplier identity, invoice requirements, tax treatment, and the effective catalog version are reviewed, these entries are approved product policy but remain non-purchasable in production.
 
-## 3. ZarinPal trust boundary
+## 3. Demo visibility and entitlement boundary
+
+- Private visual plan preview is maintained separately in PR #178. It displays all six Founder-approved capacity bands, the approved fixed monthly prices, and custom-quote labels for Enterprise and Special.
+- The selector in that demo is a local simulation only. It is not an entitlement grant and does not call billing or payment APIs.
+- The authenticated runtime's current free-tier guard is updated separately in PR #171 to 3 active products for all current stores while paid entitlements remain unavailable. A client-side plan selection must never bypass this guard.
+- Paid-tier capacity enforcement must be backed by persisted, tenant-scoped entitlement evidence before paid plans become purchasable. Do not infer paid capacity from UI state.
+
+## 4. ZarinPal trust boundary
 
 The browser callback is an untrusted notification, not proof of payment.
 
@@ -52,7 +59,7 @@ The browser callback is an untrusted notification, not proof of payment.
 
 The ZarinPal authority is the stable provider-side payment identity for this integration. It must be unique within the provider account namespace. Merchant credentials remain server-side secrets and must never be logged or returned to clients.
 
-## 4. Persistence required before routes
+## 5. Persistence required before routes
 
 The existing subscription payment processor and PostgreSQL unit-of-work are dormant contracts. The current schema artifact is explicitly a review-only SQL draft, not a migration. It does not yet provide a complete persisted checkout-attempt lifecycle.
 
@@ -68,7 +75,7 @@ Before mounting checkout or callback routes, implementation must provide:
 
 No invoice may be issued until the legally responsible supplier, invoice type, tax treatment, and required Iranian invoicing obligations have been reviewed. No production database migration is authorized by this document.
 
-## 5. Implementation sequence
+## 6. Implementation sequence
 
 1. Treat the Founder-approved catalog above as the current product-policy source of truth; propagate the exact capacity bands to all draft catalog/entitlement artifacts without changing the approved prices.
 2. Finalize invoice and payment-attempt schema, including tenant isolation and uniqueness.
@@ -79,7 +86,7 @@ No invoice may be issued until the legally responsible supplier, invoice type, t
 7. Add tests for first callback, duplicate callback, concurrent callbacks, provider code 101 replay, amount mismatch, wrong merchant account, unknown outcome, missing attempt, cross-tenant isolation, and failed database transaction.
 8. Run the full test suite and CI against the exact PR head. Then run sandbox end-to-end tests with a Founder-configured sandbox merchant ID.
 
-## 6. Explicit non-authorization
+## 7. Explicit non-authorization
 
 This document does not authorize production plan publication, invoice issuance, production schema application, merchant credential storage outside a secret manager, paid sandbox testing, live payment, refund execution, subscription activation in production, merge, deployment, or public release.
 
