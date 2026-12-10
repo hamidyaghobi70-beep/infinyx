@@ -153,14 +153,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
-      if (result.kind === "commission_assessment_evidence_not_ready") { response.status(409).json({ error: "commission_assessment_evidence_not_ready" }); return; }
-      if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
-      if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
-      if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
-      response.status(result.kind === "created" ? 201 : 200).json({
-        assessment: result.assessment,
-        idempotent: result.kind === "existing"
-      });
+      response.status(409).json({ error: "commission_assessment_evidence_not_ready" });
     }).catch(error => fail(response, error));
   });
 
