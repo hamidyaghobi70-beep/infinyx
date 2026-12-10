@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import type { Pool } from "pg";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
@@ -7,6 +8,8 @@ import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependen
 export interface RinovyxAuthenticatedApiAppOptions extends Omit<AuthenticatedApiAppOptions, "router" | "media"> {
   /** Omit until a durable private volume and healthy malware scanner are configured. */
   readonly productMedia?: RinovyxMediaDependencies;
+  /** Separate LOGIN pool whose session user is a member of infinyx_platform_finance_api only. */
+  readonly platformFinancePool?: Pool;
 }
 
 /**
@@ -23,7 +26,8 @@ export async function createRinovyxAuthenticatedApiApp(
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
-    options.productMedia
+    options.productMedia,
+    options.platformFinancePool
   );
   return createAuthenticatedApiApp({
     ...options,
