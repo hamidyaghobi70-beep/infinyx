@@ -38,6 +38,7 @@ interface ProductRow {
 }
 
 const TENANT_ID_MAX_LENGTH = 256;
+const FREE_ACTIVE_PRODUCT_LIMIT = 3;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
@@ -405,13 +406,21 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           currency_code: string | null;
           currency_minor_unit_exponent: number | null;
         }>(
-          "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
+          "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
           [tenantId]
         );
         const store = stores[0];
         if (!store) return { outcome: "not_found" as const };
         if (!store.currency_code || store.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
+        }
+        const activeProducts = await transaction.query<{ active_count: string }>(
+          "SELECT count(*)::text AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+          [tenantId]
+        );
+        const activeCount = Number(activeProducts[0]?.active_count ?? "0");
+        if (activeCount >= FREE_ACTIVE_PRODUCT_LIMIT) {
+          return { outcome: "capacity_reached" as const, activeCount };
         }
         const priceMinor = parseAmountToMinorUnits(body.price, store.currency_minor_unit_exponent);
         if (priceMinor === null) return { outcome: "invalid_price" as const };
@@ -436,6 +445,9 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       if (result.outcome === "not_found") response.status(404).json({ error: "tenant_not_found" });
       else if (result.outcome === "currency_required") response.status(409).json({ error: "store_currency_required" });
       else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });
+      else if (result.outcome === "capacity_reached") response.status(409).json({
+        error: "product_capacity_reached", limit: FREE_ACTIVE_PRODUCT_LIMIT, activeCount: result.activeCount
+      });
       else response.status(201).json({ productId });
     }).catch(error => handleOperationError(response, error));
   });
@@ -583,6 +595,26 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        // Serialize create/restore/archive decisions on the tenant row.
+        const tenantRows = await transaction.query<{ id: string }>(
+          "SELECT id FROM tenants WHERE id = $1 FOR UPDATE", [tenantId]
+        );
+        if (tenantRows.length !== 1) return { outcome: "not_found" as const };
+        const currentProducts = await transaction.query<{ archived_at: Date | string | null }>(
+          "SELECT archived_at FROM products WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE",
+          [tenantId, productId]
+        );
+        if (currentProducts.length !== 1) return { outcome: "not_found" as const };
+        if (!archived && currentProducts[0]!.archived_at !== null) {
+          const activeProducts = await transaction.query<{ active_count: string }>(
+            "SELECT count(*)::text AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+            [tenantId]
+          );
+          const activeCount = Number(activeProducts[0]?.active_count ?? "0");
+          if (activeCount >= FREE_ACTIVE_PRODUCT_LIMIT) {
+            return { outcome: "capacity_reached" as const, activeCount };
+          }
+        }
         const rows = await transaction.query<{ product_id: string }>(
           `UPDATE products
               SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
@@ -592,7 +624,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           RETURNING product_id::text AS product_id`,
           [archived, tenantId, productId]
         );
-        if (rows.length !== 1) return false;
+        if (rows.length !== 1) return { outcome: "not_found" as const };
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -602,10 +634,13 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           resourceType: "product",
           resourceId: productId
         }, transaction);
-        return true;
+        return { outcome: "updated" as const };
       }
-    }).then(updated => {
-      if (!updated) response.status(404).json({ error: "product_not_found" });
+    }).then(result => {
+      if (result.outcome === "not_found") response.status(404).json({ error: "product_not_found" });
+      else if (result.outcome === "capacity_reached") response.status(409).json({
+        error: "product_capacity_reached", limit: FREE_ACTIVE_PRODUCT_LIMIT, activeCount: result.activeCount
+      });
       else response.status(200).json({ status: archived ? "archived" : "restored" });
     }).catch(error => handleOperationError(response, error));
   });

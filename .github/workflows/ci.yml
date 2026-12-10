@@ -19,6 +19,8 @@ on:
       - feature/rinovyx-suspension-enforcement-mvp
       - feature/rinovyx-dispute-workflow-mvp
       - feature/rinovyx-financial-adjustment-mvp
+      - feat/rinovyx-free-product-capacity
+      - feat/rinovyx-unified-help-center
       - feat/rinovyx-contextual-guidance
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor

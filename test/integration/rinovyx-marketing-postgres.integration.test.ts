@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
@@ -86,6 +87,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxStoreRouter(appPool));
   }, 30_000);
 
   afterAll(async () => {
@@ -201,6 +203,106 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       [tenantId, campaignId, customerId, orderId]
     );
     expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(4);
+  });
+
+  it("enforces the 3-active-product free-tier limit atomically for concurrent creates and restores", async () => {
+    const capacityTenantId = `capacity-${randomUUID()}`;
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Capacity Integration Store', 'IRR', 0)",
+      [capacityTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'manager')`,
+      [capacityTenantId, userId]
+    );
+    const seededIds = Array.from({ length: 2 }, () => randomUUID());
+    for (const [index, id] of seededIds.entries()) {
+      await adminPool.query(
+        `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
+         VALUES ($1::uuid, $2, $3, 100)`,
+        [id, capacityTenantId, `Capacity Seed ${index + 1}`]
+      );
+    }
+
+    const createProduct = (name: string) => request(app)
+      .post("/store/products")
+      .query({ tenantId: capacityTenantId })
+      .send({ name, price: "1" });
+
+    const concurrent = await Promise.all([
+      createProduct("Concurrent Product A"),
+      createProduct("Concurrent Product B")
+    ]);
+    expect(concurrent.map(result => result.status).sort()).toEqual([201, 409]);
+    const rejected = concurrent.find(result => result.status === 409);
+    expect(rejected?.body).toMatchObject({
+      error: "product_capacity_reached",
+      limit: 3,
+      activeCount: 3
+    });
+
+    const archivedId = seededIds[0]!;
+    const archived = await request(app)
+      .patch(`/store/products/${archivedId}/archive`)
+      .query({ tenantId: capacityTenantId })
+      .send({ archived: true });
+    expect(archived.status).toBe(200);
+    expect(archived.body.status).toBe("archived");
+
+    const afterArchive = await createProduct("Product After Archive");
+    expect(afterArchive.status).toBe(201);
+
+    const restore = await request(app)
+      .patch(`/store/products/${archivedId}/archive`)
+      .query({ tenantId: capacityTenantId })
+      .send({ archived: false });
+    expect(restore.status).toBe(409);
+    expect(restore.body).toMatchObject({
+      error: "product_capacity_reached",
+      limit: 20,
+      activeCount: 20
+    });
+
+    await expect(
+      adminPool.query(
+        `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
+         VALUES ($1::uuid, $2, 'Direct Database Overflow', 100)`,
+        [randomUUID(), capacityTenantId]
+      )
+    ).rejects.toThrow(/at most 3 active products/u);
+
+    // An active product cannot be moved into a full tenant to bypass the API limit.
+    const sourceTenantId = `capacity-move-source-${randomUUID()}`;
+    const movingProductId = randomUUID();
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Capacity Move Source', 'IRR', 0)",
+      [sourceTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
+       VALUES ($1::uuid, $2, 'Product That Must Not Move Into Full Tenant', 100)`,
+      [movingProductId, sourceTenantId]
+    );
+    await expect(
+      adminPool.query(
+        "UPDATE products SET tenant_id = $1 WHERE product_id = $2::uuid",
+        [capacityTenantId, movingProductId]
+      )
+    ).rejects.toThrow(/at most 20 active products/u);
+
+    // Pre-archived imports do not consume capacity and remain permitted.
+    const archivedImportId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO products (product_id, tenant_id, name, price_minor_units, archived_at)
+       VALUES ($1::uuid, $2, 'Pre-archived Product Import', 100, now())`,
+      [archivedImportId, capacityTenantId]
+    );
+    const capacityAfterArchivedImport = await adminPool.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+      [capacityTenantId]
+    );
+    expect(capacityAfterArchivedImport.rows[0]?.count).toBe("3");
   });
 
   it("rolls back a customer write when its audit event cannot be persisted", async () => {
