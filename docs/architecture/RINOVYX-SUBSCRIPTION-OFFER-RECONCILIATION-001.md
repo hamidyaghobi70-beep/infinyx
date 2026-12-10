@@ -44,3 +44,8 @@ This document reconciles design references only. It does not authorize publicati
 ## Founder confirmation — 2026-12-10
 
 The Founder explicitly confirmed that the Free offer is capped at **3 simultaneously active products per store**. This supersedes the earlier conflicting note proposing 20 free active products. The approved V0.1 schedule has no separate Special tier. Catalog version `2026-12-10.3` reflects the corrected bands; all offers remain draft and non-purchasable pending the activation gate above.
+
+
+## Capacity enforcement limitation
+
+The current V0.1 API and migration 042 database trigger both enforce a fixed maximum of 3 active products for every tenant; neither currently reads a paid-plan entitlement. This is intentionally restrictive while every paid offer remains draft and non-purchasable. Before any paid offer is published or activated, both enforcement layers must use one authoritative entitlement source and the database must enforce the limit transactionally. The catalog's higher capacity bands are commercial definitions only and are not currently delivered runtime entitlements.
