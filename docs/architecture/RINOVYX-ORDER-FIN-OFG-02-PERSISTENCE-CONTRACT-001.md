@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Additive Persistence Contract
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001`
-- Revision: `R0.1.0`
+- Revision: `R0.2.0`
 - Status: `DESIGN DRAFT — NOT AN EXECUTABLE MIGRATION — NOT FOUNDER-APPROVED`
 - Workstream: OFG-02 deterministic order calculation
 - Implementation branch: `feature/rinovyx-ofg-02-calculation-engine`
@@ -186,3 +186,96 @@ These decisions must be explicit and versioned before a production financial pat
 ## 10. Disposition
 
 `DESIGN DRAFT — NOT FOUNDER-APPROVED — NOT AN EXECUTABLE MIGRATION — NOT VERIFIED — NO CUTOVER`.
+
+
+## 11. Exact transaction ordering — preferred design for review
+
+The exact-head audit confirms that the existing snapshot validator is an immediate BEFORE INSERT trigger. The preferred design to allow complete child evidence to be visible to that validator without mutating the immutable header is:
+
+1. Begin the existing authenticated tenant transaction and set tenant context through the established transaction wrapper.
+2. Lock the draft order and load its persisted order-item snapshots.
+3. Load versioned discount evaluation and complete charge evidence; reject unavailable, incomplete or conflicted results.
+4. Calculate the complete result and pre-generate the immutable `snapshot_id`.
+5. Insert item-allocation, discount-evidence, per-item discount-allocation, charge-component and calculation-audit rows using that `snapshot_id`.
+6. Their composite foreign keys to `(tenant_id, snapshot_id)` must be explicitly `DEFERRABLE INITIALLY DEFERRED`; the referenced header key itself remains a valid non-deferrable unique key. All order/order-item foreign keys must still enforce tenant and aggregate identity.
+7. Insert the immutable snapshot header last. Its version-aware BEFORE INSERT validator can now inspect all child rows already present in the same transaction and reconcile them before accepting the header.
+8. Transition the order from draft to confirmed only after the header insert succeeds.
+9. Append the security audit event and commit. Deferred foreign keys are checked at commit; any failure rolls back all child evidence, header and status transition.
+
+This ordering is a design proposal, not verified database behavior. It must be proven in a disposable PostgreSQL test against the actual schema and trigger definitions before acceptance. If PostgreSQL constraint/trigger semantics or the final FK graph do not support this ordering safely, stop and design a deferred finalization validator instead. Do not weaken immediate legacy protections or add a mutable completion update.
+
+## 12. Additional immutable evidence required for reproducibility
+
+The initial child model needs a separate representation for the discount instruction and its allocation. A single aggregate discount amount on each item-allocation row is not enough to reproduce multiple ordered discount passes.
+
+Proposed logical structures (names remain non-final):
+
+### 12.1 Discount evaluation evidence
+
+One row per evaluated discount:
+- tenant, order and snapshot identity;
+- immutable discount ID;
+- fixed amount in canonical minor units;
+- stacking position;
+- policy version;
+- source/evaluation evidence reference;
+- currency and exponent.
+
+A successful no-discount evaluation must still be represented by an explicit evaluation provenance record, or by a versioned audit record that unambiguously attests the successful evaluation and its evidence reference. Absence of discount rows alone must never mean “no discount.”
+
+### 12.2 Per-item discount allocation evidence
+
+One row per discount/order-item pair evaluated by the policy:
+- tenant, order and snapshot identity;
+- discount ID and immutable order-item ID;
+- eligibility outcome;
+- allocated minor-unit amount (zero is allowed only as an explicit allocation result);
+- deterministic allocation algorithm/version.
+
+The validator must reconcile each discount's allocations to its fixed discount amount and eligible scope, and reconcile the sum of per-discount allocations to the aggregate discount on each item-allocation row. The exact representation of ineligible items (explicit false row versus a separately frozen eligibility-set record) remains to be selected and versioned.
+
+### 12.3 Item allocation reconciliation
+
+The item-allocation structure remains one row per snapshot/order-item. It stores gross, aggregate allocated discount and net merchandise. Its unique key must prevent duplicate allocation for the same item. Exact reconciliation:
+- gross equals frozen unit price × quantity;
+- item discount equals the sum of its discount-allocation rows;
+- net equals gross minus item discount;
+- aggregate gross/discount/net exactly equals the snapshot merchandise subtotal/discount/net.
+
+### 12.4 Charge component reconciliation
+
+Persist every evaluated charge component, including explicit non-payable components and explicit NOT_APPLICABLE states. Only components classified payable contribute to the corresponding header amount. UNKNOWN/CONFLICTED and missing required component kinds reject a COMPLETE snapshot. Duplicate component IDs are rejected. Whether multiple different components of the same kind are allowed remains a policy/schema decision.
+
+### 12.5 Calculation audit evidence
+
+The audit evidence should retain algorithm/policy versions, source provenance references, canonical input/output digests, actor, correlation ID and database-owned timestamp. Digest algorithm, canonical serialization, retention of any full input payload and privacy minimization must be decided before implementation; a digest is not a substitute for the normalized immutable child evidence.
+
+## 13. Exact-head source-audit constraints
+
+The source audit in `RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md` establishes these additional hard constraints:
+
+- Migration 026's deferred order/item consistency checks require the legacy subtotal to remain equal to the gross sum of item lines, and legacy total to remain equal to subtotal. Do not write OFG-02 discounted payable into either legacy column.
+- Migration 047 currently compares both snapshot merchandise subtotal and payable to those legacy columns before its legacy-version check. A forward-only version-aware validator is mandatory; preserve all legacy-version checks unchanged.
+- Migration 041 receipt validation and the current receipt endpoint use `orders.total_minor_units`; the current commission router also uses that legacy column. Neither consumer is compatible with a divergent OFG-02 payable or net merchandise base yet.
+- The current order GET/list may expose snapshot payable when present. This creates a split-read risk if the new snapshot is introduced before the other consumers are migrated. Keep the OFG-02 confirmation path disabled until a coordinated, separately approved consumer design exists.
+- The current TypeScript orchestrator does not itself create a database transaction. A concrete repository adapter must use the same live tenant-authorized transaction for every read and write and must be verified with PostgreSQL integration tests.
+
+## 14. Open design and Founder decision register
+
+No defaults are selected by this revision:
+- canonical currency/display denomination and exact toman/IRR conversion snapshot;
+- discount stacking, eligibility, caps, precedence and the accepted discount-allocation policy;
+- tax jurisdiction, rates, exemptions, inclusive/exclusive treatment and evidence provider;
+- shipping source, charge policy and taxability;
+- allow-list and applicability of other charges;
+- multiple components per kind and ineligible discount allocation representation;
+- zero/fully-discounted/non-payable order acceptance across receipt and commission domains;
+- digest algorithm, canonical serialization and audit payload retention;
+- final header/child FK and trigger mechanism after disposable PostgreSQL proof;
+- order read, payment receipt and commission consumer compatibility and their separate cutover gates.
+
+Earlier draft documents that proposed a canonical IRR/toman conversion are not a substitute for a current explicit Founder/legal/accounting decision. The implementation must continue to reject implicit conversion.
+
+## 15. Current disposition
+
+`DESIGN DRAFT R0.2.0 — NOT FOUNDER-APPROVED — NOT AN EXECUTABLE MIGRATION — NOT DATABASE-VERIFIED — NO API INTEGRATION — NO CUTOVER`.
