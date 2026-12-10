@@ -1,4 +1,4 @@
-import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { isAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
   getTenantTransactionContext,
   type TenantTransaction
@@ -17,6 +17,8 @@ import type {
 import type {
   DeterministicOrderCalculationResult
 } from "./rinovyx-order-financial-calculation.js";
+
+const ORDER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 export interface OrderFinancialEvidenceOrchestrationResult {
   readonly calculation: DeterministicOrderCalculationResult;
@@ -58,8 +60,7 @@ export async function calculateDraftOrderFromEvidence(
 ): Promise<OrderFinancialEvidenceOrchestrationResult> {
   let tenantId: string;
   try {
-    if (typeof orderId !== "string" || orderId.trim().length === 0 ||
-        orderId.length > 128 || /[\u0000-\u001f\u007f-\u009f]/u.test(orderId)) {
+    if (!isAuthenticatedPrincipal(principal) || typeof orderId !== "string" || !ORDER_UUID.test(orderId)) {
       throw new Error("invalid order selector");
     }
     tenantId = getTenantTransactionContext(transaction, principal).tenantId;
