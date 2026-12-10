@@ -23,7 +23,7 @@ Before the final action, show a clear, readable, mobile-first purchase summary c
 - The mandatory receipt-submission and independent-verification notice.
 - A link to buyer terms, privacy notice and the relevant seller/product conditions.
 
-Do not invent shipping costs, delivery promises, return exceptions, payment deadlines or seller bank details. If a material value is missing or inconsistent, block final confirmation and request correction rather than showing a misleading checkout.
+Founder policy sets the buyer-facing shipping charge to zero in V0.1; display and record that zero explicitly with its policy source/version. Never default an unknown shipping amount to zero. Do not invent delivery promises, return exceptions, payment deadlines or seller bank details. If another material value is missing or inconsistent, block final confirmation and request correction rather than showing a misleading checkout.
 
 ### Required Persian notice
 
@@ -106,7 +106,7 @@ Notifications must not disclose bank details or receipt images to unauthorized p
 - Receipt submission is not a commission event.
 - Payment verification is a prerequisite, not by itself sufficient to assess commission.
 - Commission remains blocked until all existing completion, fulfilment and attribution conditions are satisfied.
-- Preserve the agreed commission basis: merchandise line amounts before seller-funded discounts; shipping excluded. Keep payment amount, buyer-paid amount and commission basis as distinct values.
+- Use the approved commission basis: net merchandise actually collected after discounts. Separately identified tax, shipping and other charges are excluded. A non-zero discount must fail closed until an auditable item/category allocation is approved and verified. Keep payment amount, buyer-paid amount and commission basis as distinct values.
 - Reconcile partial payments, overpayments, underpayments, multiple receipts, refunds, chargebacks and reversals through explicit states and financial adjustment records. Do not silently edit the order snapshot or historical ledger.
 - A cancelled, rejected, unverified or reversed payment must not create a normal payable commission assessment.
 - Never let receipt status alone mark an order fulfilled or delivered.
