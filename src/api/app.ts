@@ -66,7 +66,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   application.get("/demo-sw.js", (_req, res) => {
     res.type("application/javascript");
     res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Service-Worker-Allowed", "/");
+    res.setHeader("Service-Worker-Allowed", "/demo");
     res.sendFile("public/demo-sw.js", { root: process.cwd() });
   });
 
