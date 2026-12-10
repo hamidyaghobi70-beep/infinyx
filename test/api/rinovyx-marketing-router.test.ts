@@ -128,6 +128,14 @@ describe("RINOVYX marketing campaign API boundary", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
 
+    const generated = await request(app)
+      .post("/marketing/campaigns/" + created.body.campaign.campaignId + "/generate-draft")
+      .query({ tenantId })
+      .send({});
+    expect(generated.status).toBe(200);
+    expect(generated.body.generation).toBe("local-template");
+    expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
+
     const activated = await request(app)
       .patch("/marketing/campaigns/" + created.body.campaign.campaignId)
       .query({ tenantId })
