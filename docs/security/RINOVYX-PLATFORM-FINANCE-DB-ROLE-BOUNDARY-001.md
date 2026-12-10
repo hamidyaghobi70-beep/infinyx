@@ -4,7 +4,7 @@ Status: implementation candidate; private validation only.
 
 ## Purpose
 
-Migrations 039 and 050 originally granted the ordinary `infinyx_app` role direct EXECUTE on ten platform-finance SECURITY DEFINER functions. Those functions compare the supplied actor UUID with `app.user_id`, but an SQL caller using the ordinary app role can set that custom GUC itself. The API's verified-session and fresh-MFA checks do not protect a direct SQL invocation.
+Migrations 039, 046, and 050 originally granted the ordinary `infinyx_app` role direct EXECUTE on twelve platform-finance SECURITY DEFINER functions. Those functions compare the supplied actor UUID with `app.user_id`, but an SQL caller using the ordinary app role can set that custom GUC itself. The API's verified-session and fresh-MFA checks do not protect a direct SQL invocation.
 
 Migration 052 removes EXECUTE from `PUBLIC` and `infinyx_app`, creates a non-login, non-superuser, NOBYPASSRLS group role named `infinyx_platform_finance_api`, and grants the ten finance entry points only to that group role. It refuses to adopt an existing group role with unsafe attributes and verifies that `infinyx_app` is not a member.
 
@@ -26,7 +26,7 @@ The finance login is a narrowly trusted backend credential. Keep it out of brows
 1. An ordinary app login that is a member of `infinyx_app`. The test attempts to spoof `app.user_id` and confirms direct execution is denied with SQLSTATE 42501.
 2. A finance login that is a member of `infinyx_platform_finance_api` only. It confirms the intended finance function is callable and the login has neither BYPASSRLS nor app-role membership.
 
-The suite also checks effective EXECUTE privileges for all ten finance functions and confirms that the two upload clean-state transition functions remain unavailable to the ordinary app role and PUBLIC.
+The suite also checks effective EXECUTE privileges for all twelve finance functions and confirms that the two upload clean-state transition functions remain unavailable to the ordinary app role and PUBLIC.
 
 These tests use only the ephemeral PostgreSQL database created by CI. They do not connect to a user, staging, or production database.
 
