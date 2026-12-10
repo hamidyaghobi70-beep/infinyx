@@ -52,7 +52,7 @@ try {
   assert.match(await page.locator("#customerInsightOutput").textContent(), /رضایت و مجوز ارتباط/u);
 
   await page.locator("#riskReviewButton").click();
-  assert.match(await page.locator("#riskReviewOutput").textContent(), /اثبات تقلب نیست/u);
+  assert.match(await page.locator("#riskReviewOutput").textContent(), /نه اثبات تقلب/u);
 
   await page.locator("#managerRefreshButton").click();
   assert.match(await page.locator("#managerOutput").textContent(), /هیچ اقدامی را اجرا نمی‌کند/u);
