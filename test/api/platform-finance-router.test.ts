@@ -233,7 +233,7 @@ describe("platform finance API boundary", () => {
     expect(response.headers["cache-control"]).toBe("private, no-store");
     expect(response.headers["content-security-policy"]).toBe("sandbox; default-src 'none'");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
-    expect(response.text).toBe("pdf");
+    expect(Buffer.from(response.body).toString("utf8")).toBe("pdf");
   });
 
   it("requires fresh MFA before a buyer receipt can be verified", async () => {
