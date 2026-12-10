@@ -18,6 +18,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
   let app: Pool;
   let role: string;
   let tenantId: string;
+  let tenantB: string;
   let orderId: string;
   let snapshotId: string;
 
@@ -25,6 +26,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     admin = new Pool({ connectionString: databaseUrl, ssl: false });
     role = `rinovyx_ofg02_test_${randomUUID().replaceAll("-", "")}`;
     tenantId = `ofg02-${randomUUID()}`;
+    tenantB = `ofg02-other-${randomUUID()}`;
     orderId = randomUUID();
     snapshotId = randomUUID();
     const productId = randomUUID();
@@ -42,6 +44,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
        VALUES ($1, 'OFG02 Synthetic Tenant', 'USD', 2)`,
       [tenantId]
     );
+    await admin.query(`INSERT INTO tenants (id, name) VALUES ($1, 'OFG02 Other Synthetic Tenant')`, [tenantB]);
     await admin.query(
       `INSERT INTO products
          (product_id, tenant_id, name, price_minor_units)
@@ -87,6 +90,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     await app?.end();
     if (admin) {
       if (role) {
+        await admin.query(`REVOKE infinyx_app FROM ${role}`);
         await admin.query(`DROP OWNED BY ${role}`);
         await admin.query(`DROP ROLE ${role}`);
       }
@@ -119,7 +123,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
             discount_id, amount_minor_units, stacking_order, policy_version,
             evidence_ref, currency_code, currency_minor_unit_exponent)
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'evaluated_with_discounts',
-                 'DISCOUNT-A', 100, 1, 'discount-policy-v1', 'synthetic-discount-evaluation',
+                 'DISCOUNT-A', 100, 1, 'discount-stacking-v1', 'synthetic-discount-evaluation',
                  'USD', 2)`,
         [randomUUID(), tenantId, orderId, snapshotId]
       );
@@ -228,6 +232,34 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
         WHERE oid = 'public.rinovyx_order_financial_snapshots'::regclass`
     );
     expect(legacy.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+  });
+
+  it("isolates OFG-02 evidence rows across tenant contexts", async () => {
+    const tx = await app.connect();
+    try {
+      await tx.query("BEGIN");
+      await tx.query("SELECT set_config('app.tenant_id', $1, true)", [tenantB]);
+      const hidden = await tx.query(
+        "SELECT snapshot_id FROM rinovyx_order_financial_item_allocations WHERE snapshot_id = $1::uuid",
+        [snapshotId]
+      );
+      expect(hidden.rows).toHaveLength(0);
+      await expect(tx.query(
+        `INSERT INTO rinovyx_order_financial_item_allocations
+           (allocation_id, tenant_id, order_id, snapshot_id, order_item_id,
+            gross_minor_units, discount_minor_units, net_merchandise_minor_units,
+            currency_code, currency_minor_unit_exponent, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+                 1000, 0, 1000, 'USD', 2, 'ofg-02-deterministic-v1')`,
+        [randomUUID(), tenantId, orderId, snapshotId, randomUUID()]
+      )).rejects.toThrow();
+      await tx.query("ROLLBACK");
+    } catch (error) {
+      await tx.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      tx.release();
+    }
   });
 
   it("rejects mutation of immutable OFG-02 evidence", async () => {
