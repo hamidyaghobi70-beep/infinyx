@@ -375,3 +375,14 @@ A follow-up read of the raw GitHub Actions run records and workflow trigger filt
 - PR #184: exact-head CI PASS (9/9); Browser E2E on exact PR head: not demonstrated.
 - PR #175: exact-head Browser E2E PASS (push event); exact-head CI incomplete/failed due one cancelled matrix job; pull_request-event CI not demonstrated.
 - Do not use older-head CI successes or push-triggered runs as evidence that the current PR head passed the full pull-request workflow matrix.
+
+
+## PR #184 workflow coverage follow-up — 2026-12-10
+
+- Added `feat/rinovyx-product-image-upload` to the Browser E2E workflow's `pull_request.branches` filter in PR #184's branch. This is workflow-only; no application code or migration changed.
+- New PR #184 head: `df3494076f6951df60bb5ccc59e9a83ee96f51b3`.
+- PR #184 remains open and Draft; GitHub currently reports mergeable=true against base `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`.
+- New exact-head Browser E2E pull_request run `48624270404`: in progress at the latest poll.
+- New exact-head CI pull_request run `48624270335`: queued/in progress at the latest poll; PostgreSQL RLS and dependency audit jobs have passed; Ubuntu Node 22/24 and Windows Node 24 have passed; Windows Node 22, Keycloak interoperability and both macOS jobs were still running/queued.
+- A separate CI push run `48624255401` was also queued. Do not claim full CI or Browser E2E success until the pull_request runs complete.
+- The workflow filter correction does not resolve PR #175's own stale base/trigger coverage, migration collisions, plan-capacity copy mismatch or receipt verifier blockers.
