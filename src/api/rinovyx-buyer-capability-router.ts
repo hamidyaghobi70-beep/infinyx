@@ -91,7 +91,8 @@ export function createRinovyxBuyerCapabilityRouter(
       response.status(503).json({ error: "receipt_upload_unavailable" });
       return;
     }
-    if (!media.trustedProcessor) {
+    const trustedProcessor = media.trustedProcessor;
+    if (!trustedProcessor) {
       response.status(503).json({ error: "receipt_trusted_scanner_unavailable" });
       return;
     }
@@ -123,7 +124,7 @@ export function createRinovyxBuyerCapabilityRouter(
       }
       const receiptId = randomUUID();
       const correlationId = randomUUID();
-      const result = await media.trustedProcessor.processBuyerReceipt({
+      const result = await trustedProcessor.processBuyerReceipt({
         tokenHash, receiptId, objectKey, sha256: stored.sha256,
         detectedMime, byteSize: stored.byteSize, correlationId
       });
