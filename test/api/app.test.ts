@@ -37,9 +37,10 @@ describe("HTTP foundation", () => {
 
     expect(manifest.status).toBe(200);
     expect(manifest.headers["content-type"]).toContain("application/manifest+json");
-    expect(manifest.body.start_url).toBe("/demo");
-    expect(manifest.body.display).toBe("standalone");
-    expect(manifest.body.icons[0].src).toBe("/demo-icon.svg");
+    const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string }> };
+    expect(manifestData.start_url).toBe("/demo");
+    expect(manifestData.display).toBe("standalone");
+    expect(manifestData.icons[0].src).toBe("/demo-icon.svg");
 
     expect(icon.status).toBe(200);
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
