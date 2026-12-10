@@ -78,7 +78,7 @@ Persist only the nonce hash and lifecycle metadata (expiry, consumed timestamp, 
 
 ## 7. Database privilege blocker
 
-The current migration 047 grants `infinyx_app` direct financial-state UPDATE privileges beyond what a callback boundary should expose:
+The current migration 047 grants `infinyx_app` direct financial-state UPDATE privileges and direct INSERT on financial tables. The current table checks/transition triggers do not prevent all forged initial states. In particular, direct INSERT can create an `active` subscription, a `paid` invoice with `paid_at`, a `verified` payment attempt with reference/timestamp, or a `verified` payment event; direct UPDATE grants can also forge those states:
 - payment attempts: `state`, `provider_reference_id`, `verified_at`;
 - payment events: `verification_state`, `verified_at`;
 - invoices: `status`, `issued_at`, `paid_at`;
