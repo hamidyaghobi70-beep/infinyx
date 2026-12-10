@@ -1,0 +1,38 @@
+# RINOVYX Trusted Upload Boundary — Implementation Status
+
+**Date:** 2026-12-10  
+**Status:** Containment and API contract implemented on an isolated branch; trusted verifier service NOT implemented; uploads remain disabled.  
+**Base candidate:** `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`
+
+## Changes in this branch
+
+1. Product-image and buyer-receipt routes no longer call the database SECURITY DEFINER clean-transition functions through the ordinary API pool.
+2. Both upload routes require an injected `RinovyxTrustedUploadProcessor`. If it is absent, they return HTTP 503 before accepting or storing upload bytes.
+3. The processor contract accepts immutable object identity and metadata, not a caller-supplied clean verdict. The implementation must independently reopen the quarantined object, compute its digest, scan the exact bytes, record the verifier evidence using a dedicated database identity, and promote only after the trusted transition succeeds.
+4. Migration 051 revokes EXECUTE on both clean-transition functions from PUBLIC and `infinyx_app`. It intentionally grants no replacement role because no separately authenticated scanner/verifier database identity has yet been provisioned.
+5. API tests now assert the fail-closed behavior and prove that storage, scanner and ordinary DB access are not reached when the trusted processor is absent.
+
+## Important non-claim
+
+This branch does **not** deliver a working scanner/verifier service. The ClamAV adapter still returns a simple verdict and does not provide a signed attestation, scanner/signature-database freshness metadata, or a digest of the exact bytes consumed. The interface is a boundary contract only.
+
+Consequently:
+- Product-image and buyer-receipt upload remain unavailable by design.
+- Do not configure a dummy processor or wrap the existing app-level scanner in an object that returns `clean`.
+- Do not grant the ordinary API role membership in a scanner/verifier role.
+- Do not re-grant EXECUTE on the two functions to `infinyx_app`.
+- Do not promote objects based only on a ClamAV `OK` response from the ordinary API process.
+
+## Remaining implementation requirements
+
+1. Implement a separately deployed scanner/verifier worker with its own service identity and secret scope; the ordinary API process must not possess its database credential.
+2. The worker must reopen the immutable quarantined object and compute SHA-256 itself. Bind tenant, upload ID/purpose, object key, digest, MIME, size, scanner engine/version, signature database version/age, scan time, verdict and unique one-use attestation ID.
+3. Use a dedicated PostgreSQL LOGIN role for the worker, separate from the ordinary app role. The database transition must verify the authenticated database identity and validate the attestation/object binding atomically. A caller-controlled tenant setting is not verifier authentication.
+4. Rework buyer receipt registration so the function owner does not need broad BYPASSRLS; test tenant isolation under FORCE ROW LEVEL SECURITY. Do not remove BYPASSRLS from the existing buyer executor until the cross-tenant capability lookup is redesigned and tested.
+5. Add replay, stale-attestation, digest/object substitution, MIME/size mismatch, cross-tenant, concurrency, scanner outage, object-promotion failure and direct-SQL negative tests.
+6. Run all migrations from empty PostgreSQL 17 and verify effective role memberships, function ACLs, function owners, search_path, table grants, RLS and migration ledger on the exact candidate SHA.
+7. Run the full unit, integration and CI suite on the exact branch head.
+
+## Release gate
+
+This is a security containment patch, not feature completion. It may be reviewed independently, but must not be merged into a release or deployed until the trusted verifier service and PostgreSQL negative-test matrix are complete. No production database, merge, deployment or payment operation was performed by this work.
