@@ -124,6 +124,45 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     await expect(assertPlatformFinanceDatabaseRole(finance)).resolves.toBeUndefined();
   });
 
+  it("denies direct table privileges to the finance API login boundary", async () => {
+    const sensitiveTables = [
+      "public.platform_staff_accounts",
+      "public.platform_staff_role_assignments",
+      "public.platform_finance_mfa_signing_keys",
+      "public.platform_finance_mfa_assertion_uses",
+      "public.rinovyx_settlement_payment_submissions",
+      "public.rinovyx_daily_settlement_statements",
+      "public.rinovyx_seller_payment_instructions",
+      "public.rinovyx_buyer_payment_receipts"
+    ];
+    const result = await admin.query<{
+      table_name: string;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+      can_truncate: boolean;
+    }>(`
+      SELECT table_name,
+             has_table_privilege('infinyx_platform_finance_api', table_name, 'SELECT') AS can_select,
+             has_table_privilege('infinyx_platform_finance_api', table_name, 'INSERT') AS can_insert,
+             has_table_privilege('infinyx_platform_finance_api', table_name, 'UPDATE') AS can_update,
+             has_table_privilege('infinyx_platform_finance_api', table_name, 'DELETE') AS can_delete,
+             has_table_privilege('infinyx_platform_finance_api', table_name, 'TRUNCATE') AS can_truncate
+        FROM unnest($1::text[]) AS table_name
+    `, [sensitiveTables]);
+    expect(result.rows).toHaveLength(sensitiveTables.length);
+    for (const row of result.rows) {
+      expect(row, row.table_name).toMatchObject({
+        can_select: false,
+        can_insert: false,
+        can_update: false,
+        can_delete: false,
+        can_truncate: false
+      });
+    }
+  });
+
   it("limits the finance executor to the account-state columns needed for MFA session locking", async () => {
     const result = await admin.query<{
       table_select: boolean;
