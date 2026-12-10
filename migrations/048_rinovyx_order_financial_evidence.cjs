@@ -127,8 +127,8 @@ exports.up = pgm => {
       policy_version varchar(64) NOT NULL CHECK (policy_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
       CONSTRAINT rinovyx_ofg02_charge_state_amount CHECK (
         (component_state = 'NOT_APPLICABLE' AND amount_minor_units IS NULL AND payable = false)
-        OR (component_state = 'KNOWN_ZERO' AND amount_minor_units = 0)
-        OR (component_state = 'KNOWN_NONZERO' AND amount_minor_units > 0)
+        OR (component_state = 'KNOWN_ZERO' AND amount_minor_units IS NOT NULL AND amount_minor_units = 0)
+        OR (component_state = 'KNOWN_NONZERO' AND amount_minor_units IS NOT NULL AND amount_minor_units > 0)
       ),
       CONSTRAINT rinovyx_ofg02_charge_identity UNIQUE (tenant_id, snapshot_id, component_id),
       CONSTRAINT rinovyx_ofg02_charge_parent_fk
@@ -289,7 +289,7 @@ exports.up = pgm => {
          AND i.order_item_id = a.order_item_id
        WHERE a.tenant_id = NEW.tenant_id AND a.order_id = NEW.order_id
          AND a.snapshot_id = NEW.snapshot_id
-         AND (a.gross_minor_units::numeric <> i.unit_price_minor_units::numeric * i.quantity::numeric
+         AND (a.gross_minor_units::numeric <> i.line_total_minor_units::numeric
            OR a.currency_code <> i.currency_code
            OR a.currency_minor_unit_exponent <> i.currency_minor_unit_exponent
            OR a.calculation_version <> NEW.calculation_version);
@@ -309,7 +309,8 @@ exports.up = pgm => {
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
          AND snapshot_id = NEW.snapshot_id
          AND currency_code = NEW.currency_code
-         AND currency_minor_unit_exponent = NEW.currency_minor_unit_exponent;
+         AND currency_minor_unit_exponent = NEW.currency_minor_unit_exponent
+         AND policy_version = NEW.discount_stacking_policy_version;
       IF discount_eval_count = 0
          OR (discount_none_count = 1 AND discount_with_count <> 0)
          OR (discount_with_count > 0 AND discount_none_count <> 0)
@@ -408,6 +409,16 @@ exports.up = pgm => {
                          WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
                            AND snapshot_id = NEW.snapshot_id AND component_kind = 'other') THEN
         RAISE EXCEPTION 'OFG-02 requires explicit component state for tax, shipping and other'
+          USING ERRCODE = '23514';
+      END IF;
+      SELECT count(*) INTO bad_count
+        FROM public.rinovyx_order_financial_charge_components
+       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+         AND snapshot_id = NEW.snapshot_id
+         AND (currency_code <> NEW.currency_code
+           OR currency_minor_unit_exponent <> NEW.currency_minor_unit_exponent);
+      IF bad_count <> 0 THEN
+        RAISE EXCEPTION 'Charge component evidence currency does not match snapshot currency'
           USING ERRCODE = '23514';
       END IF;
       SELECT COALESCE(sum(amount_minor_units::numeric) FILTER (WHERE component_kind = 'tax' AND payable), 0),
