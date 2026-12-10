@@ -1,22 +1,29 @@
-# RINOVYX — Merchant Suspension and Daily Settlement Runtime R0.3
+# RINOVYX — Merchant Settlement Review and Suspension Policy Boundary R0.4
 
 - Document ID: RINOVYX-SUSPENSION-RUNTIME-001
-- Revision: R0.3
-- Supersedes: R0.2
-- Status: IMPLEMENTATION DRAFT — AUTOMATIC DAILY CLOSE AND SUSPENSION CODED; NOT APPROVED FOR PRODUCTION
+- Revision: R0.4
+- Supersedes: R0.3
+- Status: SUPERSEDED IMPLEMENTATION DRAFT — NOT APPROVED FOR V0.1 INTEGRATION OR EXECUTION
 - Scope: private MVP financial close and suspension automation
 - Time zone: Asia/Tehran
 
-## 1. Founder authorization and implementation boundary
+## 1. Current Founder policy — supersedes this implementation
 
-Founder authorized design and implementation of:
-1. Automatic daily settlement statement closure after the Tehran calendar day ends.
-2. Automatic merchant suspension when an eligible closed statement remains overdue after the cutoff.
-3. A one-shot worker that runs both stages in order.
+The automatic calendar-day close and automatic suspension design in R0.3 is superseded by DEC-FIN-09 and is **not approved for V0.1**.
 
-This authorization covers code, migration source, documentation and tests only. It does not approve migration execution outside disposable CI databases, worker/scheduler activation, production financial execution, provider connection, merge, release or deployment.
+- No automatic merchant suspension, restriction or sales pause is permitted in V0.1.
+- The 24-hour settlement due time is derived from the immutable database-owned payment receipt timestamp: `received_at + 24 hours`. Do not substitute Tehran midnight or a calendar-day boundary.
+- After expiry, the permitted path is a notice and manual independent-finance review. Disputes, UNKNOWN_OUTCOME and missing evidence must fail closed and must not trigger restriction.
+- Any future automatic restriction requires a new explicit Founder decision.
+- The worker and migrations 040/041 in this branch are draft artifacts only. Do not merge, execute, schedule or deploy them. They must be removed or replaced by a policy-compliant design before any V0.1 integration.
 
-## 2. Automated daily settlement close
+This revision is a policy correction, not a claim that the existing code has been changed or disabled.
+
+## 2. Legacy calendar-day close — not approved for V0.1
+
+The following R0.3 behavior is retained only to explain the superseded implementation. It must not be activated or integrated. Any future settlement-close workflow must be driven by each immutable received_at + 24-hour due timestamp and must preserve manual review; a Tehran calendar-day cutoff is not equivalent.
+
+### Superseded implementation detail
 
 - The worker discovers payable commission assessments whose settlement date is earlier than the current Asia/Tehran calendar date.
 - It processes each tenant/date pair in its own database transaction.
@@ -27,7 +34,9 @@ This authorization covers code, migration source, documentation and tests only. 
 - Existing closed, settled, overdue or disputed statements are never rewritten. A disputed statement is not silently closed or altered.
 - A day with no payable commission assessments does not create a zero-value statement.
 
-## 3. Automatic suspension after close
+## 3. Automatic suspension — prohibited in V0.1
+
+The R0.3 automatic suspension behavior is prohibited by DEC-FIN-09. No candidate scan, suspension function, automatic extension or worker action may restrict a merchant. Keep only a notice and manual independent-finance review path. The remaining R0.3 text in this section describes superseded code and is not an implementation requirement.
 
 - After the close sweep, the same worker runs the existing idempotent suspension sweep.
 - A tenant is excluded from suspension while any past payable assessment is missing its corresponding closed/overdue/settled statement. The database suspension function enforces this guard itself as well as the candidate scan, so a direct invocation cannot bypass a failed close.
@@ -37,7 +46,9 @@ This authorization covers code, migration source, documentation and tests only. 
 - If a later unpaid statement is closed while a merchant remains suspended, the worker extends the cutoff/minimum period to the later statement and writes a separate audit event; it never shortens the suspension.
 - Reactivation remains a separate owner-authorized operation requiring both the minimum suspension time to elapse and all undisputed overdue balances to be independently verified as paid.
 
-## 4. Worker execution
+## 4. Worker execution — disabled
+
+No scheduler or worker may be configured or activated from this draft. The R0.3 command and worker description below are historical only; do not execute them.
 
 Build the application once during the deployment build:
 
@@ -69,7 +80,13 @@ No scheduler has been configured or activated by this change. This worker does n
 - Security audit events are written in the same transaction as the financial close or suspension transition.
 - The migration is forward-only.
 
-## 6. Required before pilot
+## 6. Required before any future design review
+
+1. Remove or replace migrations 040/041 and the worker path so no automatic suspension or Tehran-midnight due rule can execute.
+2. Define the manual notice/review workflow around immutable received_at + 24 hours, with independent finance verification, disputes and UNKNOWN_OUTCOME handling.
+3. Keep migration, database, worker, scheduler, production and release actions behind separate Founder authorization.
+
+### Superseded R0.3 pilot checklist
 
 1. Review and execute migrations 040 and 041 through the separately approved migration process.
 2. Decide whether the policy's three daily merchant reminders remain required; if so, design and implement their idempotent scheduling/dispatch separately, with provider connection and message activation behind separate Founder authorization.
