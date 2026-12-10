@@ -75,7 +75,7 @@ try {
   await page.locator("#oppForm button[type=submit]").click();
   assert.equal(await page.locator("#oppList .listrow").count(), previousOpportunities + 1);
   await page.locator("#productSearch").fill("محصولی که وجود ندارد");
-  assert.match(await page.locator("#productGrid").textContent(), /محصولی مطابق|یافت نشد/u);
+  assert.match(await page.locator("#productGrid").textContent(), /محصولی با این مشخصات پیدا نشد/u);
   await page.locator("#productSearch").fill("");
 
   await page.locator("#language").selectOption("en");
@@ -132,6 +132,13 @@ try {
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
   });
   assert.equal(await page.locator("#imagePreview img").count(), 1);
+  await page.locator("#imagePreview button").click();
+  assert.equal(await page.locator("#imagePreview img").count(), 0);
+  await imageInput.setInputFiles({
+    name: "sample.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
+  });
+  assert.equal(await page.locator("#imagePreview img").count(), 1);
   await page.locator('#productForm input[name="name"]').fill("آزمون تصویر");
   await page.locator('#productForm input[name="price"]').fill("120000");
   await page.locator('#productForm button[type=submit]').click();
@@ -143,7 +150,7 @@ try {
   assert.ok(dimensions.content <= dimensions.viewport + 1, "private demo must not create horizontal page overflow on mobile");
   assert.deepEqual(errors, [], "browser must not report uncaught JavaScript errors");
   assert.deepEqual(externalRequests, [], "private demo must not call external services");
-  console.log("RINOVYX private demo browser checks passed: navigation, Persian affiliate code, omnichannel draft, customer insight, trust flags, manager report, 3-language navigation, mobile width and no external requests.");
+  console.log("RINOVYX private demo browser checks passed: navigation, store assistant, campaign draft, opportunities, product search/capacity, image validation/removal, affiliate, omnichannel, customer insight, trust flags, manager report, 3 languages, mobile width and no external requests.");
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
