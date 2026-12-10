@@ -162,6 +162,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  const createIsolatedTenant = async (name: string): Promise<string> => {
+    const id = `rinovyx-test-${randomUUID()}`;
+    await adminPool.query(
+      "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
+      [id, name]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [id, adminUserId]
+    );
+    return id;
+  };
+
   it("confirms all required private-pilot tables exist after migrations", async () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
@@ -958,6 +972,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
   it("RINOVYX seller journey — authenticated workspace through dashboard", async () => {
+    const journeyTenantId = await createIsolatedTenant("RINOVYX Seller Journey Tenant");
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -980,10 +995,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(workspaces.status).toBe(200);
     expect(workspaces.headers["cache-control"]).toBe("no-store");
     expect(workspaces.body.workspaces).toEqual(expect.arrayContaining([
-      expect.objectContaining({ tenantId: tenantA, name: "Tenant A Updated", role: "owner" })
+      expect.objectContaining({ tenantId: journeyTenantId, name: "RINOVYX Seller Journey Tenant", role: "owner" })
     ]));
 
-    const before = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
+    const before = await request(app).get(`/api/workspaces/${journeyTenantId}/dashboard`);
     expect(before.status).toBe(200);
     expect(before.headers["cache-control"]).toBe("no-store");
     const beforeProducts = before.body.products.activeProducts as number;
@@ -993,12 +1008,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .find(item => item.currencyCode === "USD");
     const toMinor = (value: string) => BigInt(value.replace(".", ""));
 
-    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+    const product = await request(app).post("/store/products").query({ tenantId: journeyTenantId })
       .send({ name: "E2E Sample Product", sku: `E2E-${randomUUID()}`, price: "19.95" });
     expect(product.status).toBe(201);
     const productId = product.body.productId as string;
 
-    const customer = await request(app).post("/store/customers").query({ tenantId: tenantA })
+    const customer = await request(app).post("/store/customers").query({ tenantId: journeyTenantId })
       .send({
         recordType: "customer",
         name: "E2E Sample Customer",
@@ -1011,7 +1026,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const customerId = customer.body.customerId as string;
 
     const dueAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const followUp = await request(app).post("/store/follow-ups").query({ tenantId: tenantA })
+    const followUp = await request(app).post("/store/follow-ups").query({ tenantId: journeyTenantId })
       .send({
         customerId,
         title: "E2E customer follow-up",
@@ -1021,7 +1036,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(followUp.status).toBe(201);
     expect(followUp.body.followUpId).toMatch(/^[0-9a-f-]{36}$/iu);
 
-    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+    const order = await request(app).post("/store/orders").query({ tenantId: journeyTenantId })
       .send({
         customerId,
         notes: "E2E_PRIVATE_ORDER_NOTE",
@@ -1031,10 +1046,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const orderId = order.body.orderId as string;
 
     const confirmation = await request(app).post(`/store/orders/${orderId}/confirm`)
-      .query({ tenantId: tenantA }).send({});
+      .query({ tenantId: journeyTenantId }).send({});
     expect(confirmation.status).toBe(200);
 
-    const after = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
+    const after = await request(app).get(`/api/workspaces/${journeyTenantId}/dashboard`);
     expect(after.status).toBe(200);
     expect(after.body.products.activeProducts).toBe(beforeProducts + 1);
     expect(after.body.customers.activeCustomers).toBe(beforeCustomers + 1);
@@ -1412,7 +1427,7 @@ const fixtureClient = await adminPool.connect();
       await adminPool.query(
         `INSERT INTO rinovyx_commission_assessments
            (assessment_id, tenant_id, order_id, campaign_id, currency_code,
-            currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+            currency_minor_unit_exponent, commissionable_merchandise_minor_units, rate_bps,
             commission_minor_units, settlement_date, state)
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, $5::bigint, 500, $6::bigint, $7::date, 'payable')`,
         [assessmentId, tenantA, orderId, campaignId, String(Number(amount) * 2), amount, settlementDate]
@@ -1800,7 +1815,7 @@ const fixtureClient = await adminPool.connect();
     expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
     expect(assessed.body.assessment).toMatchObject({
       rate_bps: 500,
-      eligible_net_minor_units: "10000",
+      commissionable_merchandise_minor_units: "10000",
       commission_minor_units: "500"
     });
 
@@ -1869,7 +1884,7 @@ const fixtureClient = await adminPool.connect();
     await adminPool.query(
       `INSERT INTO rinovyx_commission_assessments
          (assessment_id, tenant_id, order_id, campaign_id, currency_code,
-          currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+          currency_minor_unit_exponent, commissionable_merchandise_minor_units, rate_bps,
           commission_minor_units, settlement_date, state)
        VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 16000, 500, 800, '2026-12-03', 'payable'),
               ($5::uuid, $2, $6::uuid, $4::uuid, 'USD', 2, 10000, 500, 500, '2026-12-04', 'payable'),
@@ -2083,6 +2098,7 @@ const fixtureClient = await adminPool.connect();
   });
 
   it("propagates an active tenant campaign source from lead to order and rejects another tenant's source", async () => {
+    const attributionTenantId = await createIsolatedTenant("RINOVYX Attribution Tenant");
     const owner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -2109,7 +2125,7 @@ const fixtureClient = await adminPool.connect();
        VALUES ($1::uuid, $2, 'Attribution integration', 'Verify source to order', 'other', 'active', $3),
               ($4::uuid, $2, 'Second attribution integration', 'Verify customer reassignment', 'other', 'active', $5),
               ($6::uuid, $7, 'Foreign attribution integration', 'Reject cross-tenant source', 'other', 'active', $8)`,
-      [campaignId, tenantA, sourceCode, secondCampaignId, secondSourceCode,
+      [campaignId, attributionTenantId, sourceCode, secondCampaignId, secondSourceCode,
         foreignCampaignId, tenantB, foreignSourceCode]
     );
 
@@ -2117,19 +2133,19 @@ const fixtureClient = await adminPool.connect();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
        VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
-      [productId, tenantA]
+      [productId, attributionTenantId]
     );
 
     const lead = await request(app)
       .post("/api/store/customers")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: attributionTenantId })
       .send({ recordType: "lead", name: "Campaign attributed lead", sourceCode });
     expect(lead.status, JSON.stringify(lead.body)).toBe(201);
     const customerId = lead.body.customerId as string;
 
     const order = await request(app)
       .post("/api/store/orders")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: attributionTenantId })
       .send({ customerId, items: [{ productId, quantity: 1 }] });
     expect(order.status).toBe(201);
 
@@ -2142,7 +2158,7 @@ const fixtureClient = await adminPool.connect();
          FROM customers c
          JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
         WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
-      [tenantA, customerId]
+      [attributionTenantId, customerId]
     );
     expect(attribution.rows).toHaveLength(1);
     expect(attribution.rows[0]).toEqual({
@@ -2152,12 +2168,12 @@ const fixtureClient = await adminPool.connect();
 
     const secondLead = await request(app)
       .post("/api/store/customers")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: attributionTenantId })
       .send({ recordType: "lead", name: "Second campaign lead", sourceCode: secondSourceCode });
     expect(secondLead.status).toBe(201);
     const reassigned = await request(app)
       .patch(`/api/store/orders/${order.body.orderId}`)
-      .query({ tenantId: tenantA })
+      .query({ tenantId: attributionTenantId })
       .send({ customerId: secondLead.body.customerId });
     expect(reassigned.status).toBe(200);
     const reassignedAttribution = await adminPool.query<{
@@ -2169,7 +2185,7 @@ const fixtureClient = await adminPool.connect();
          FROM customers c
          JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
         WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
-      [tenantA, secondLead.body.customerId]
+      [attributionTenantId, secondLead.body.customerId]
     );
     expect(reassignedAttribution.rows).toHaveLength(1);
     expect(reassignedAttribution.rows[0]).toEqual({
@@ -2179,219 +2195,11 @@ const fixtureClient = await adminPool.connect();
 
     const crossTenant = await request(app)
       .post("/api/store/customers")
-      .query({ tenantId: tenantA })
+      .query({ tenantId: attributionTenantId })
       .send({ recordType: "lead", name: "Foreign source must fail", sourceCode: foreignSourceCode });
     expect(crossTenant.status).toBe(422);
     expect(crossTenant.body).toEqual({ error: "campaign_not_attributable" });
   });
-
-  it("propagates an active tenant campaign source from lead to order and rejects another tenant's source", async () => {
-    const owner = await createTestPrincipal({
-      issuer: "https://issuer.infinyx.test",
-      audience: "infinyx-test",
-      subject: "rinovyx-attribution-owner",
-      userId: adminUserId
-    });
-    const app = express();
-    app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = owner;
-      next();
-    });
-    app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
-
-    const campaignId = randomUUID();
-    const secondCampaignId = randomUUID();
-    const foreignCampaignId = randomUUID();
-    const sourceCode = "ATTR" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    const secondSourceCode = "ATTR" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    const foreignSourceCode = "FOREIGN" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    await adminPool.query(
-      `INSERT INTO marketing_campaigns
-         (campaign_id, tenant_id, name, objective, channel, status, source_code)
-       VALUES ($1::uuid, $2, 'Attribution integration', 'Verify source to order', 'other', 'active', $3),
-              ($4::uuid, $2, 'Second attribution integration', 'Verify customer reassignment', 'other', 'active', $5),
-              ($6::uuid, $7, 'Foreign attribution integration', 'Reject cross-tenant source', 'other', 'active', $8)`,
-      [campaignId, tenantA, sourceCode, secondCampaignId, secondSourceCode,
-        foreignCampaignId, tenantB, foreignSourceCode]
-    );
-
-    const productId = randomUUID();
-    await adminPool.query(
-      `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
-      [productId, tenantA]
-    );
-
-    const lead = await request(app)
-      .post("/api/store/customers")
-      .query({ tenantId: tenantA })
-      .send({ recordType: "lead", name: "Campaign attributed lead", sourceCode });
-    expect(lead.status, JSON.stringify(lead.body)).toBe(201);
-    const customerId = lead.body.customerId as string;
-
-    const order = await request(app)
-      .post("/api/store/orders")
-      .query({ tenantId: tenantA })
-      .send({ customerId, items: [{ productId, quantity: 1 }] });
-    expect(order.status).toBe(201);
-
-    const attribution = await adminPool.query<{
-      customer_campaign_id: string | null;
-      order_campaign_id: string | null;
-    }>(
-      `SELECT c.campaign_id::text AS customer_campaign_id,
-              o.campaign_id::text AS order_campaign_id
-         FROM customers c
-         JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
-        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
-      [tenantA, customerId]
-    );
-    expect(attribution.rows).toHaveLength(1);
-    expect(attribution.rows[0]).toEqual({
-      customer_campaign_id: campaignId,
-      order_campaign_id: campaignId
-    });
-
-    const secondLead = await request(app)
-      .post("/api/store/customers")
-      .query({ tenantId: tenantA })
-      .send({ recordType: "lead", name: "Second campaign lead", sourceCode: secondSourceCode });
-    expect(secondLead.status).toBe(201);
-    const reassigned = await request(app)
-      .patch(`/api/store/orders/${order.body.orderId}`)
-      .query({ tenantId: tenantA })
-      .send({ customerId: secondLead.body.customerId });
-    expect(reassigned.status).toBe(200);
-    const reassignedAttribution = await adminPool.query<{
-      customer_campaign_id: string | null;
-      order_campaign_id: string | null;
-    }>(
-      `SELECT c.campaign_id::text AS customer_campaign_id,
-              o.campaign_id::text AS order_campaign_id
-         FROM customers c
-         JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
-        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
-      [tenantA, secondLead.body.customerId]
-    );
-    expect(reassignedAttribution.rows).toHaveLength(1);
-    expect(reassignedAttribution.rows[0]).toEqual({
-      customer_campaign_id: secondCampaignId,
-      order_campaign_id: secondCampaignId
-    });
-
-    const crossTenant = await request(app)
-      .post("/api/store/customers")
-      .query({ tenantId: tenantA })
-      .send({ recordType: "lead", name: "Foreign source must fail", sourceCode: foreignSourceCode });
-    expect(crossTenant.status).toBe(422);
-    expect(crossTenant.body).toEqual({ error: "campaign_not_attributable" });
-  });
-
-  it("propagates an active tenant campaign source from lead to order and rejects another tenant's source", async () => {
-    const owner = await createTestPrincipal({
-      issuer: "https://issuer.infinyx.test",
-      audience: "infinyx-test",
-      subject: "rinovyx-attribution-owner",
-      userId: adminUserId
-    });
-    const app = express();
-    app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = owner;
-      next();
-    });
-    app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
-
-    const campaignId = randomUUID();
-    const secondCampaignId = randomUUID();
-    const foreignCampaignId = randomUUID();
-    const sourceCode = "ATTR" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    const secondSourceCode = "ATTR" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    const foreignSourceCode = "FOREIGN" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
-    await adminPool.query(
-      `INSERT INTO marketing_campaigns
-         (campaign_id, tenant_id, name, objective, channel, status, source_code)
-       VALUES ($1::uuid, $2, 'Attribution integration', 'Verify source to order', 'other', 'active', $3),
-              ($4::uuid, $2, 'Second attribution integration', 'Verify customer reassignment', 'other', 'active', $5),
-              ($6::uuid, $7, 'Foreign attribution integration', 'Reject cross-tenant source', 'other', 'active', $8)`,
-      [campaignId, tenantA, sourceCode, secondCampaignId, secondSourceCode,
-        foreignCampaignId, tenantB, foreignSourceCode]
-    );
-
-    const productId = randomUUID();
-    await adminPool.query(
-      `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
-      [productId, tenantA]
-    );
-
-    const lead = await request(app)
-      .post("/api/store/customers")
-      .query({ tenantId: tenantA })
-      .send({ recordType: "lead", name: "Campaign attributed lead", sourceCode });
-    expect(lead.status, JSON.stringify(lead.body)).toBe(201);
-    const customerId = lead.body.customerId as string;
-
-    const order = await request(app)
-      .post("/api/store/orders")
-      .query({ tenantId: tenantA })
-      .send({ customerId, items: [{ productId, quantity: 1 }] });
-    expect(order.status).toBe(201);
-
-    const attribution = await adminPool.query<{
-      customer_campaign_id: string | null;
-      order_campaign_id: string | null;
-    }>(
-      `SELECT c.campaign_id::text AS customer_campaign_id,
-              o.campaign_id::text AS order_campaign_id
-         FROM customers c
-         JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
-        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
-      [tenantA, customerId]
-    );
-    expect(attribution.rows).toHaveLength(1);
-    expect(attribution.rows[0]).toEqual({
-      customer_campaign_id: campaignId,
-      order_campaign_id: campaignId
-    });
-
-    const secondLead = await request(app)
-      .post("/api/store/customers")
-      .query({ tenantId: tenantA })
-      .send({ recordType: "lead", name: "Second campaign lead", sourceCode: secondSourceCode });
-    expect(secondLead.status).toBe(201);
-    const reassigned = await request(app)
-      .patch(`/api/store/orders/${order.body.orderId}`)
-      .query({ tenantId: tenantA })
-      .send({ customerId: secondLead.body.customerId });
-    expect(reassigned.status).toBe(200);
-    const reassignedAttribution = await adminPool.query<{
-      customer_campaign_id: string | null;
-      order_campaign_id: string | null;
-    }>(
-      `SELECT c.campaign_id::text AS customer_campaign_id,
-              o.campaign_id::text AS order_campaign_id
-         FROM customers c
-         JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
-        WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
-      [tenantA, secondLead.body.customerId]
-    );
-    expect(reassignedAttribution.rows).toHaveLength(1);
-    expect(reassignedAttribution.rows[0]).toEqual({
-      customer_campaign_id: secondCampaignId,
-      order_campaign_id: secondCampaignId
-    });
-
-    const crossTenant = await request(app)
-      .post("/api/store/customers")
-      .query({ tenantId: tenantA })
-      .send({ recordType: "lead", name: "Foreign source must fail", sourceCode: foreignSourceCode });
-    expect(crossTenant.status).toBe(422);
-    expect(crossTenant.body).toEqual({ error: "campaign_not_attributable" });
-  });
-
-
 
   it("completes the campaign-to-order-to-commission-and-manual-settlement journey under real PostgreSQL RLS", async () => {
     const principal = await createTestPrincipal({
