@@ -199,6 +199,41 @@ exports.up = pgm => {
       BEFORE UPDATE ON public.rinovyx_subscription_invoices
       FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_subscription_invoice_snapshot();
 
+    CREATE FUNCTION public.guard_rinovyx_subscription_payment_attempt()
+    RETURNS trigger LANGUAGE plpgsql
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF (OLD.tenant_id, OLD.attempt_id, OLD.invoice_id, OLD.provider_namespace,
+          OLD.provider_account_ref, OLD.idempotency_key, OLD.amount_rial,
+          OLD.currency_code, OLD.currency_minor_unit_exponent)
+         IS DISTINCT FROM
+         (NEW.tenant_id, NEW.attempt_id, NEW.invoice_id, NEW.provider_namespace,
+          NEW.provider_account_ref, NEW.idempotency_key, NEW.amount_rial,
+          NEW.currency_code, NEW.currency_minor_unit_exponent) THEN
+        RAISE EXCEPTION 'Subscription payment attempt identity and amount are immutable'
+          USING ERRCODE = '55000';
+      END IF;
+      IF OLD.authority IS NOT NULL AND OLD.authority IS DISTINCT FROM NEW.authority THEN
+        RAISE EXCEPTION 'Subscription payment authority cannot be replaced'
+          USING ERRCODE = '55000';
+      END IF;
+      IF OLD.state <> NEW.state AND NOT (
+        (OLD.state = 'creating' AND NEW.state IN ('pending', 'unknown_outcome')) OR
+        (OLD.state = 'pending' AND NEW.state IN ('verified', 'rejected', 'unknown_outcome', 'review_required')) OR
+        (OLD.state = 'unknown_outcome' AND NEW.state = 'review_required')
+      ) THEN
+        RAISE EXCEPTION 'Invalid subscription payment attempt state transition'
+          USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_subscription_payment_attempt_guard
+      BEFORE UPDATE ON public.rinovyx_subscription_payment_attempts
+      FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_subscription_payment_attempt();
+
     CREATE FUNCTION public.guard_rinovyx_subscription_payment_event()
     RETURNS trigger LANGUAGE plpgsql
     SET search_path = pg_catalog, public
@@ -271,6 +306,7 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.prevent_rinovyx_subscription_financial_history_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.guard_rinovyx_subscription_invoice_snapshot() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.guard_rinovyx_subscription_payment_event() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.guard_rinovyx_subscription_payment_attempt() FROM PUBLIC;
   `);
 };
 
