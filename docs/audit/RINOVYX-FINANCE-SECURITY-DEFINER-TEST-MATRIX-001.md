@@ -195,3 +195,16 @@ These tests complement, not replace, the current readiness existence checks. No 
 - PR #184 browser E2E run `48624270404`: completed successfully; RTL browser E2E passed.
 - These runs validate the containment branch's tested behavior only. They do not prove a production verifier service, independent scanner credentials, one-use object-bound attestation, full migration-chain execution on a disposable database with intended role fixtures, or upload readiness.
 - PR #183 exact head `f4a0a5529c8e79d2e8ab8f1e7647b2837817c93f`: no associated `pull_request` or `push` workflow runs were returned. Do not claim CI validation for the latest audit branch head until a run exists and passes.
+
+
+## Runtime wiring / fail-closed route tests
+
+Source review of the current PR #184 composition establishes the following explicit activation assertions:
+
+1. Even with a configured private media root and healthy ClamAV daemon, `src/server.ts` injects only `store` and `scanner`; it does not supply `trustedProcessor`.
+2. Product-image POST must return 503 `product_image_trusted_scanner_unavailable` before consuming the request body whenever `trustedProcessor` is absent.
+3. Buyer receipt POST must return 503 `receipt_capability_redesign_required` before body storage or scanner invocation; no configuration flag may restore the old upload flow.
+4. Add integration tests proving both routes remain fail-closed under healthy storage/scanner conditions until a separately authenticated verifier is deliberately injected.
+5. Add positive tests only after verifier implementation: exact object/digest/MIME/size binding, one-use attestation, DB transition, promotion, and crash/retry reconciliation.
+
+These are source-derived release-gate assertions; no live service or database was exercised.
