@@ -57,3 +57,112 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     expect(patch.status).toBe(400);
   });
 });
+
+
+const suggestionTenantId = "00000000-0000-4000-8000-000000000010";
+const suggestionCustomerId = "00000000-0000-4000-8000-000000000021";
+
+function createSuggestionPool(allowedTenantId = suggestionTenantId) {
+  const statements: string[] = [];
+  const client = {
+    query: async (sql: string, values?: readonly unknown[]) => {
+      statements.push(sql);
+      if (sql.includes("FROM tenant_memberships")) {
+        const allowed = values?.[0] === allowedTenantId;
+        return { rows: allowed ? [{
+          membership_id: "00000000-0000-4000-8000-000000000020",
+          role: "manager", generation: 1, version: "1"
+        }] : [], rowCount: allowed ? 1 : 0 };
+      }
+      if (sql.includes("FROM customers c")) {
+        return { rows: [{
+          name: "مشتری آزمایشی", record_type: "lead", source: "instagram",
+          created_at: new Date(Date.now() - 3 * 60 * 60 * 1000),
+          open_follow_up_count: 0, last_completed_follow_up_at: null, has_order: false
+        }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: {
+      connect: async () => client,
+      query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
+    },
+    statements
+  };
+}
+
+describe("RINOVYX acquisition follow-up agent API", () => {
+  it("rejects unauthenticated suggestions", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(unusedPool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: suggestionTenantId }).send({ customerId: suggestionCustomerId });
+    expect(response.status).toBe(401);
+  });
+
+  it("returns an audited suggestion without creating a task or contacting a customer", async () => {
+    const { pool, statements } = createSuggestionPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-acquisition-agent-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: suggestionTenantId }).send({ customerId: suggestionCustomerId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.suggestion).toMatchObject({
+      agent: "RINOVYX Acquisition & Follow-up Agent",
+      sellerApprovalRequired: true, taskCreated: false, messageSent: false
+    });
+    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(statements.some(sql => /INSERT INTO customer_follow_ups|UPDATE customer_follow_ups|INSERT INTO orders/iu.test(sql))).toBe(false);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("does not read customer data outside the authenticated tenant", async () => {
+    const { pool, statements } = createSuggestionPool();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-acquisition-agent-foreign-tenant",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxFollowUpRouter(pool as never));
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "00000000-0000-4000-8000-000000000099" })
+      .send({ customerId: suggestionCustomerId });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "tenant_not_found" });
+    expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(false);
+    expect(statements.some(sql => sql === "ROLLBACK")).toBe(true);
+  });
+
+  it("rejects malformed agent input before database access", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app).post("/store/follow-ups/agent/suggest")
+      .query({ tenantId: "tenant-a" }).send({ customerId: "bad", sendMessage: true });
+    expect(response.status).toBe(400);
+  });
+});
