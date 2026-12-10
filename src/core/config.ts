@@ -10,6 +10,7 @@ const environmentSchema = z.object({
   AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path"),
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
+  PLATFORM_FINANCE_DATABASE_URL: z.string().min(1).max(4096).optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
   DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
