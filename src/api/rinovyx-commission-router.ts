@@ -177,12 +177,26 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
 
-        const paymentReceipts = await tx.query<{ receipt_id: string }>(
-          `SELECT receipt_id::text AS receipt_id
+        const paymentReceipts = await tx.query<{
+          receipt_id: string; financial_snapshot_id: string | null; calculation_version: string | null;
+          amount_minor_units: string; currency_code: string;
+        }>(
+          `SELECT receipt_id::text AS receipt_id,
+                  financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
+                  amount_minor_units::text AS amount_minor_units, currency_code
              FROM rinovyx_order_payment_receipts
             WHERE tenant_id = $1 AND order_id = $2::uuid`, [tenantId, orderId]
         );
-        if (!paymentReceipts[0]) return { kind: "payment_receipt_required" as const };
+        const receipt = paymentReceipts[0];
+        if (!receipt) return { kind: "payment_receipt_required" as const };
+        if (order.calculation_version !== "legacy-subtotal-only-v1" &&
+            (receipt.financial_snapshot_id !== order.financial_snapshot_id ||
+             receipt.calculation_version !== order.calculation_version)) {
+          return { kind: "payment_receipt_required" as const };
+        }
+        if (receipt.amount_minor_units === "0" || receipt.currency_code !== order.currency_code) {
+          return { kind: "payment_receipt_required" as const };
+        }
 
         const rateRows = await tx.query<{ rate_bps: number }>(
           `SELECT rate_bps
