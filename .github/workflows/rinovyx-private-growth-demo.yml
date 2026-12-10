@@ -10,7 +10,7 @@ on:
       - ".github/workflows/rinovyx-private-growth-demo.yml"
   pull_request:
     branches:
-      - feature/rinovyx-growth-suite-v0-1
+      - feature/rinovyx-private-demo-panel-v0-1
     paths:
       - "public/demo.html"
       - "scripts/test-rinovyx-private-demo.mjs"
