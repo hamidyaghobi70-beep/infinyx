@@ -192,17 +192,17 @@ exports.up = pgm => {
          OR COALESCE(claims->>'acr', '') = ''
          OR jsonb_array_length(claims->'api_audience') NOT BETWEEN 1 AND 8
          OR jsonb_array_length(claims->'amr') NOT BETWEEN 1 AND 16
-         OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id THEN
+         OR NULLIF(current_setting('app.user_id', true), '') IS DISTINCT FROM p_actor_user_id::text THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
       END IF;
 
       SELECT key.secret_key
         INTO signing_key
-        FROM public.platform_finance_mfa_signing_keys AS key
-       WHERE key.key_id = claims->>'kid'
-         AND key.revoked_at IS NULL
-         AND key.not_before <= clock_timestamp()
-         AND (key.not_after IS NULL OR key.not_after > clock_timestamp());
+        FROM public.platform_finance_mfa_signing_keys AS signing_key_row
+       WHERE signing_key_row.key_id = claims->>'kid'
+         AND signing_key_row.revoked_at IS NULL
+         AND signing_key_row.not_before <= clock_timestamp()
+         AND (signing_key_row.not_after IS NULL OR signing_key_row.not_after > clock_timestamp());
       IF signing_key IS NULL THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
       END IF;
@@ -342,11 +342,11 @@ exports.up = pgm => {
       );
     END;
     $function$;
-    ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text, text)
+    ALTER FUNCTION public.platform_reject_payment(uuid, uuid, text, text, text)
       OWNER TO infinyx_platform_finance_executor;
-    REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text, text)
+    REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text, text, text)
       FROM PUBLIC, infinyx_app;
-    GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text, text)
+    GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text, text, text)
       TO infinyx_platform_finance_api;
 
     CREATE FUNCTION public.platform_list_payment_submissions(
