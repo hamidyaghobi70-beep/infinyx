@@ -279,15 +279,15 @@ describe("RINOVYX OFG-02 deterministic calculation — CALC-001..036", () => {
 
   it("CALC-035: adapter rejects cross-tenant persisted item evidence", () => {
     expect(() => buildTrustedOrderCalculationInput({
-      order: { tenantId: "tenant-a", orderId: "order-a", status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-      items: [{ tenantId: "tenant-b", orderId: "order-a", orderItemId: "item-a", quantity: 1, unitPriceMinorUnits: "100", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
+      order: { tenantId: "tenant-a", orderId, status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+      items: [{ tenantId: "tenant-b", orderId, orderItemId: "item-a", quantity: 1, unitPriceMinorUnits: "100", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
       discounts: [], components: [], calculationVersion: "calc-v1", discountStackingPolicyVersion: "discount-v1"
     })).toThrow(/tenant|identity|currency/i);
   });
 
   it("CALC-036: adapter rejects cross-order component evidence", () => {
     expect(() => buildTrustedOrderCalculationInput({
-      order: { tenantId: "tenant-a", orderId: "order-a", status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+      order: { tenantId: "tenant-a", orderId, status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
       items: [{ tenantId: "tenant-a", orderId: "order-a", orderItemId: "item-a", quantity: 1, unitPriceMinorUnits: "100", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
       discounts: [],
       components: [{ ...component("tax"), tenantId: "tenant-a", orderId: "order-b" }],
@@ -305,7 +305,7 @@ describe("RINOVYX OFG-02 trusted evidence mapper — MAP-001..008", () => {
       status: "complete",
       sourceVersion: "charges-source-v1",
       components: [
-        { ...component("tax"), tenantId: "tenant-a", orderId: "order-a" },
+        { ...component("tax"), tenantId: "tenant-a", orderId },
         { ...component("shipping"), tenantId: "tenant-a", orderId: "order-a" },
         { ...component("other"), tenantId: "tenant-a", orderId: "order-a" }
       ]
@@ -429,7 +429,7 @@ async function withAuthorizedOrderTransaction<Result>(
 }
 
 describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
-  const orderId = "order-a";
+  const orderId = "10000000-0000-4000-8000-000000000099";
   const order = {
     tenantId: "tenant-a",
     orderId,
@@ -545,9 +545,14 @@ describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
       forged, orchestrationPrincipal, orderId, ports.repository, ports.versions
     )).rejects.toThrow(/transaction/i);
     expect(ports.calls).toEqual([]);
+    const forgedPrincipal = { ...orchestrationPrincipal } as typeof orchestrationPrincipal;
     await withAuthorizedOrderTransaction(async transaction => {
       await expect(calculateDraftOrderFromEvidence(
-        transaction, orchestrationPrincipal, " ", ports.repository, ports.versions
+        transaction, forgedPrincipal, orderId, ports.repository, ports.versions
+      )).rejects.toThrow(/transaction/i);
+      expect(ports.calls).toEqual([]);
+      await expect(calculateDraftOrderFromEvidence(
+        transaction, orchestrationPrincipal, "not-a-uuid", ports.repository, ports.versions
       )).rejects.toThrow(/transaction/i);
       expect(ports.calls).toEqual([]);
     });
