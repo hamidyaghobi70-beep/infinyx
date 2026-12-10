@@ -9,7 +9,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-async function authenticatedApp() {
+async function authenticatedApp(dependencies?: Parameters<typeof createRinovyxProductImageRouter>[1]) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.rinovyx.test",
     audience: "rinovyx-test",
@@ -21,7 +21,7 @@ async function authenticatedApp() {
     response.locals.authenticatedPrincipal = principal;
     next();
   });
-  app.use(createRinovyxProductImageRouter(unusedPool as never));
+  app.use(createRinovyxProductImageRouter(unusedPool as never, dependencies));
   return app;
 }
 
@@ -73,6 +73,27 @@ describe("RINOVYX product image API", () => {
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.body).toEqual({ error: "product_image_storage_unavailable" });
+  });
+
+  it("keeps image upload disabled until the trusted verifier service is configured", async () => {
+    const store = {
+      putQuarantined: async () => { throw new Error("storage must not be touched"); },
+      openQuarantined: () => { throw new Error("storage must not be touched"); },
+      promoteClean: async () => { throw new Error("storage must not be touched"); },
+      openClean: () => { throw new Error("storage must not be touched"); },
+      delete: async () => undefined
+    };
+    const scanner = { scan: async () => { throw new Error("scanner must not be called directly"); } };
+    const app = await authenticatedApp({ store, scanner } as never);
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/images")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(Buffer.from([137,80,78,71,13,10,26,10]));
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "product_image_trusted_scanner_unavailable" });
+    expect(response.headers["cache-control"]).toContain("no-store");
   });
 
   it("rejects malformed product and image identifiers", async () => {
