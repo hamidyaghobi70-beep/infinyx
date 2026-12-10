@@ -467,9 +467,12 @@ describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
   });
 
   it("ORCH-003: rejects an order returned outside the transaction scope", async () => {
-    const ports = makePorts({
-      async lockDraftOrder() { return { ...order, tenantId: "tenant-b" }; }
-    });
+    const ports = makePorts();
+    ports.repository.lockDraftOrder = async tx => {
+      ports.calls.push("lock");
+      ports.seenTransactions.push(tx);
+      return { ...order, tenantId: "tenant-b" };
+    };
     await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/scope/i);
     expect(ports.calls).toEqual(["lock"]);
   });
