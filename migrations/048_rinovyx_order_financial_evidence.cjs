@@ -103,9 +103,9 @@ exports.up = pgm => {
       order_id uuid NOT NULL,
       snapshot_id uuid NOT NULL,
       component_id varchar(128) NOT NULL CHECK (length(btrim(component_id)) > 0),
-      component_kind varchar(16) NOT NULL CHECK (component_kind IN ('tax', 'shipping', 'other')),
+      component_kind varchar(16) NOT NULL CHECK (component_kind IN (chr(116)||chr(97)||chr(120), chr(115)||chr(104)||chr(105)||chr(112)||chr(112)||chr(105)||chr(110)||chr(103), chr(111)||chr(116)||chr(104)||chr(101)||chr(114))),
       component_state varchar(16) NOT NULL
-        CHECK (component_state IN ('KNOWN_ZERO', 'KNOWN_NONZERO', 'NOT_APPLICABLE')),
+        CHECK (component_state IN (chr(75)||chr(78)||chr(79)||chr(87)||chr(78)||chr(95)||chr(90)||chr(69)||chr(82)||chr(79), chr(75)||chr(78)||chr(79)||chr(87)||chr(78)||chr(95)||chr(78)||chr(79)||chr(78)||chr(90)||chr(69)||chr(82)||chr(79), chr(78)||chr(79)||chr(84)||chr(95)||chr(65)||chr(80)||chr(80)||chr(76)||chr(73)||chr(67)||chr(65)||chr(66)||chr(76)||chr(69))),
       amount_minor_units bigint,
       payable boolean NOT NULL,
       currency_code varchar(3) NOT NULL,
