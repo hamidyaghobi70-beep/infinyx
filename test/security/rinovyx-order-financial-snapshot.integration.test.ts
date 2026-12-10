@@ -40,6 +40,7 @@ postgresDescribe("RINOVYX order financial snapshot PostgreSQL integration", () =
     await app?.end();
     if (admin) {
       if (role) {
+        await admin.query(`REVOKE infinyx_app FROM ${role}`);
         await admin.query(`DROP OWNED BY ${role}`);
         await admin.query(`DROP ROLE ${role}`);
       }
