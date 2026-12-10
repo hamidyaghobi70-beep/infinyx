@@ -35,7 +35,9 @@ const postgresDescribe = describe.skipIf(!databaseUrl);
 postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let adminPool: Pool;
   let appPool: Pool;
+  let financePool: Pool;
   let roleName: string;
+  let financeRoleName: string;
   let tenantA: string;
   let tenantB: string;
   let tenantC: string;
@@ -147,16 +149,30 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     await expect(appPool.query("SELECT user_id FROM platform_staff_accounts"))
       .rejects.toThrow(/permission denied/i);
+
+    financeRoleName = "infinyx_finance_test_" + randomUUID().replaceAll("-", "");
+    const financePassword = randomBytes(32).toString("hex");
+    await adminPool.query("CREATE ROLE " + financeRoleName + " LOGIN PASSWORD '" + financePassword + "' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+    await adminPool.query("GRANT infinyx_platform_finance_api TO " + financeRoleName);
+    const financeUrl = new URL(databaseUrl!);
+    financeUrl.username = financeRoleName;
+    financeUrl.password = financePassword;
+    financePool = createPostgresPool({ DATABASE_URL: financeUrl.toString(), DATABASE_SSL: "disable", NODE_ENV: "test" });
   }, 30_000);
 
   afterAll(async () => {
     await appPool?.end();
+    await financePool?.end();
     if (adminPool) {
       // Tenant and governance fixtures are intentionally retained in the
       // disposable CI database; database triggers enforce append-only history.
       if (roleName) {
         await adminPool.query("DROP OWNED BY " + roleName);
         await adminPool.query("DROP ROLE " + roleName);
+      }
+      if (financeRoleName) {
+        await adminPool.query("DROP OWNED BY " + financeRoleName);
+        await adminPool.query("DROP ROLE " + financeRoleName);
       }
       await adminPool.end();
     }
@@ -1049,7 +1065,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool));
 
     const workspaces = await request(app).get("/api/workspaces");
     expect(workspaces.status).toBe(200);
