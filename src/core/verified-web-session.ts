@@ -1,6 +1,8 @@
 import type { MfaAssurance } from "../security/mfa-assurance.js";
 
 export interface VerifiedWebSessionIdentity {
+  /** SHA-256 digest of the opaque cookie ID; never the raw session secret. */
+  readonly sessionBindingDigest: string;
   readonly mfaAssurance?: MfaAssurance;
   readonly userId: string;
   readonly issuer: string;
