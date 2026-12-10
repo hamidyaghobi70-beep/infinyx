@@ -25,14 +25,15 @@ let closePostgresPool: (() => Promise<void>) | undefined;
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
     const pool = createPostgresPool();
-    const financePool = config.PLATFORM_FINANCE_DATABASE_URL
-      ? createPostgresPool({ ...process.env, DATABASE_URL: config.PLATFORM_FINANCE_DATABASE_URL })
-      : undefined;
+    let financePool: ReturnType<typeof createPostgresPool> | undefined;
     let closePromise: Promise<void> | undefined;
     closePostgresPool = () => {
       closePromise ??= Promise.all([pool.end(), ...(financePool ? [financePool.end()] : [])]).then(() => undefined);
       return closePromise;
     };
+    financePool = config.PLATFORM_FINANCE_DATABASE_URL
+      ? createPostgresPool({ ...process.env, DATABASE_URL: config.PLATFORM_FINANCE_DATABASE_URL })
+      : undefined;
 
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
