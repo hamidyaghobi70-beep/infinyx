@@ -61,16 +61,27 @@ postgresDescribe("RINOVYX order financial snapshot PostgreSQL integration", () =
 
   async function insertSnapshot(tenantId: string, orderId: string): Promise<string> {
     const snapshotId = randomUUID();
-    await admin.query(
-      `INSERT INTO rinovyx_order_financial_snapshots
-         (snapshot_id, tenant_id, order_id, currency_code,
-          currency_minor_unit_exponent, merchandise_subtotal_minor_units,
-          discount_minor_units, tax_minor_units, shipping_minor_units,
-          other_charge_minor_units, payable_total_minor_units, calculation_version)
-       VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 0, 0, 0, 0, 0, 0,
-               'legacy-subtotal-only-v1')`,
-      [snapshotId, tenantId, orderId]
-    );
+    const tx = await admin.connect();
+    try {
+      await tx.query("BEGIN");
+      await tx.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await tx.query(
+        `INSERT INTO rinovyx_order_financial_snapshots
+           (snapshot_id, tenant_id, order_id, currency_code,
+            currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+            discount_minor_units, tax_minor_units, shipping_minor_units,
+            other_charge_minor_units, payable_total_minor_units, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 0, 0, 0, 0, 0, 0,
+                 'legacy-subtotal-only-v1')`,
+        [snapshotId, tenantId, orderId]
+      );
+      await tx.query("COMMIT");
+    } catch (error) {
+      await tx.query("ROLLBACK");
+      throw error;
+    } finally {
+      tx.release();
+    }
     return snapshotId;
   }
 
