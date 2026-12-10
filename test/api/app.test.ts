@@ -63,6 +63,8 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('id="agentStartDate"');
     expect(response.text).toContain('data-i18n="calendarTitle"');
     expect(response.text).toContain("No API or social account is connected");
+    expect(response.text).toContain('const inferred=has("قیمت"');
+    expect(response.text).toContain('id="salesCustomerMessage"');
     const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
