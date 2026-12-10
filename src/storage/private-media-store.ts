@@ -39,21 +39,26 @@ export class FilesystemPrivateMediaStore implements PrivateMediaStore {
   private constructor(private readonly root: string) {}
 
   static async create(rootPath: string, durableVolumeConfirmed: boolean): Promise<FilesystemPrivateMediaStore> {
-    if (process.platform === "win32") {
-      throw new TypeError("Filesystem private media storage requires POSIX owner-only permission enforcement; Windows is unsupported.");
-    }
     if (!durableVolumeConfirmed || !isAbsolute(rootPath) || resolve(rootPath) === "/" ||
         rootPath.trim() !== rootPath) {
       throw new TypeError("A confirmed absolute private durable-volume path is required.");
     }
+    if (process.platform === "win32") {
+      throw new TypeError("Filesystem private media storage requires POSIX owner-only permission enforcement; Windows is unsupported.");
+    }
     await ensurePrivateDirectory(rootPath);
     const rootStat = await lstat(rootPath);
     if (rootStat.isSymbolicLink()) throw new TypeError("Private media root cannot be a symlink.");
-    const root = resolve(rootPath);
-    if (await realpath(root) !== root) {
-      throw new TypeError("Private media root path cannot traverse symbolic links.");
+    // Canonicalize the path instead of rejecting normal OS aliases such as
+    // macOS /var -> /private/var. The final root itself must still be a real,
+    // owner-only directory.
+    const root = await realpath(rootPath);
+    const canonicalRootStat = await lstat(root);
+    if (!canonicalRootStat.isDirectory() || canonicalRootStat.isSymbolicLink() ||
+        (canonicalRootStat.mode & 0o077) !== 0) {
+      throw new TypeError("Canonical private media root must be an owner-only directory.");
     }
-    const publicRoot = resolve(process.cwd(), "public");
+    const publicRoot = await realpath(resolve(process.cwd(), "public"));
     if (root === publicRoot || root.startsWith(publicRoot + sep)) {
       throw new TypeError("Private media root cannot be inside the public web directory.");
     }
