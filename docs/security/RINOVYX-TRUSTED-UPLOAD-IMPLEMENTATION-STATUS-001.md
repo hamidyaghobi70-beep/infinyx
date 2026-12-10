@@ -63,3 +63,14 @@ A focused review of the current buyer route found an additional blocker that mus
 - Until that redesign exists, receipt upload remains disabled even if a product-image verifier is later implemented.
 
 This is a code-review finding, not a claim that a token has been exposed outside the current in-process API boundary. No credentials or production data were accessed.
+
+## Follow-up containment — buyer capability material
+
+A further fail-closed correction removes the buyer receipt processor contract from the API entirely:
+
+- The receipt endpoint now returns HTTP 503 with `receipt_capability_redesign_required` for every syntactically valid capability, regardless of whether a media store or product-image verifier is configured.
+- The route does not store receipt bytes, invoke a scanner, call a processor, or pass the buyer token/hash to another process.
+- `RinovyxTrustedUploadProcessor` no longer exposes a buyer-receipt method. It is limited to the product-image boundary.
+- Regression coverage asserts that even an injected trusted processor cannot receive buyer capability material and that receipt storage is not touched.
+
+This is deliberate containment, not buyer receipt feature completion. Receipt uploads remain unavailable until the database-owned capability reservation/completion redesign, dedicated verifier identity, one-use attestation, RLS tests, and recovery workflow are implemented.
