@@ -534,7 +534,7 @@ describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
       await expect(calculateDraftOrderFromEvidence(
         transaction, orchestrationPrincipal, orderId, ports.repository, ports.versions
       )).rejects.toThrow(/unavailable/i);
-      expect(ports.calls).toEqual(["lock", "items", "discounts"]);
+      expect(ports.calls).toEqual(["lock", "items", "discounts", "components", "calculation-version", "discount-version"]);
     });
   });
 
