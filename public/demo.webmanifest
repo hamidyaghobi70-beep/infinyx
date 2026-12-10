@@ -6,7 +6,7 @@
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/demo",
-  "scope": "/",
+  "scope": "/demo",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#090c14",
