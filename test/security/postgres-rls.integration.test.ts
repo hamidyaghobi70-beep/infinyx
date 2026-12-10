@@ -983,6 +983,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect.objectContaining({ tenantId: tenantA, name: "Tenant A Updated", role: "owner" })
     ]));
 
+    await adminPool.query("UPDATE products SET archived_at = now() WHERE tenant_id = $1 AND archived_at IS NULL", [tenantA]);
     const before = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(before.status).toBe(200);
     expect(before.headers["cache-control"]).toBe("no-store");
@@ -1352,6 +1353,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [campaignId, tenantA, "DSP" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
     );
 
+    await adminPool.query("UPDATE products SET archived_at = now() WHERE tenant_id = $1 AND archived_at IS NULL", [tenantA]);
     const disputeProductId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units)
@@ -2113,10 +2115,11 @@ const fixtureClient = await adminPool.connect();
         foreignCampaignId, tenantB, foreignSourceCode]
     );
 
+    await adminPool.query("UPDATE products SET archived_at = now() WHERE tenant_id = $1 AND archived_at IS NULL", [tenantA]);
     const productId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
+       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`
       [productId, tenantA]
     );
 
@@ -2216,10 +2219,11 @@ const fixtureClient = await adminPool.connect();
         foreignCampaignId, tenantB, foreignSourceCode]
     );
 
+    await adminPool.query("UPDATE products SET archived_at = now() WHERE tenant_id = $1 AND archived_at IS NULL", [tenantA]);
     const productId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
+       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`
       [productId, tenantA]
     );
 
@@ -2319,10 +2323,11 @@ const fixtureClient = await adminPool.connect();
         foreignCampaignId, tenantB, foreignSourceCode]
     );
 
+    await adminPool.query("UPDATE products SET archived_at = now() WHERE tenant_id = $1 AND archived_at IS NULL", [tenantA]);
     const productId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
+       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`
       [productId, tenantA]
     );
 
@@ -2444,6 +2449,7 @@ const fixtureClient = await adminPool.connect();
       row.event_type === "privileged.action" && row.outcome === "succeeded"
     )).toBe(true);
 
+    await adminPool.query("UPDATE products SET archived_at = now() WHERE tenant_id = $1 AND archived_at IS NULL", [tenantA]);
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
       .send({ name: "Revenue flow product", sku: `REV-${randomUUID()}`, price: "100.00" });
     expect(product.status).toBe(201);
