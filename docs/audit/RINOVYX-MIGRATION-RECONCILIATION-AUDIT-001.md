@@ -452,3 +452,20 @@ Fresh compare-endpoint results for the current branch refs:
 - The ZarinPal client uses exact whole-Rial integer amounts and HTTPS callback validation; the verifier compares browser callback authority to a persisted expected authority and verifies the persisted invoice amount server-side.
 - The adapter deliberately returns an already-verified payment as reconciliation-required rather than treating it as a fresh activation. This is a good fail-closed behavior.
 - The adapter remains a library boundary only: no authenticated checkout/callback routes, invoice issuance, atomic subscription activation handoff, refund/reversal/reconciliation worker, provider credentials or live integration are implemented. Migration 047 is code-only in this branch and must not be applied before global migration numbering and legal/accounting gates are reconciled.
+
+
+## Founder decision recorded — Free capacity and canonical offer bands — 2026-12-10
+
+Founder explicitly resolved the Free-capacity conflict: **Free = maximum 3 simultaneously active products per store**. The earlier 20-active-product note is superseded and must not be used for entitlement logic, help copy or future plans. Migration 042 already enforces the 3-product Free cap; no migration change is needed for this decision.
+
+The canonical V0.1 monthly schedule is now:
+- Free: 0–3 active products, free.
+- Base: 4–30, 448,500 toman/month.
+- Professional: 31–150, 1,048,500 toman/month.
+- Commercial: 151–500, 2,235,000 toman/month.
+- Enterprise: 501–2,000, individually quoted.
+- No separate Special tier in the approved schedule.
+
+The isolated PR #180 subscription catalog and its boundary tests were updated to version `2026-12-10.3` to match these bands, removing the unapproved Special tier. PR #175 public help capacity text was updated to the same schedule and versioned 1.2. All offers remain draft/non-purchasable; this correction does not enable billing or entitlements.
+
+This resolves the Free-capacity policy conflict. It does **not** resolve the independent migration numbering/ancestry collisions or authorize merging either feature stack.
