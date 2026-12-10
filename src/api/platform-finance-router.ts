@@ -330,7 +330,7 @@ export function createPlatformFinanceRouter(
           [getAuthenticatedPrincipal(request)!.userId]
         );
         return result.rows[0]?.result ?? [];
-      }
+      }, mfaPolicy, now
     ).then(settlements => {
       if (settlements !== null) response.status(200).json({ settlements });
     });
@@ -353,7 +353,7 @@ export function createPlatformFinanceRouter(
           canVerifyBuyerPayments: verifyBuyer.allowed,
           canRejectBuyerPayments: rejectBuyer.allowed
         };
-      }
+      }, mfaPolicy, now
     ).then(capabilities => {
       if (capabilities !== null) response.status(200).json(capabilities);
     });
@@ -368,7 +368,7 @@ export function createPlatformFinanceRouter(
           [getAuthenticatedPrincipal(request)!.userId]
         );
         return result.rows[0]?.result ?? [];
-      }
+      }, mfaPolicy, now
     ).then(submissions => {
       if (submissions !== null) response.status(200).json({ submissions });
     });
@@ -385,7 +385,7 @@ export function createPlatformFinanceRouter(
           [getAuthenticatedPrincipal(request)!.userId, id]
         );
         return { submission: result.rows[0]?.result ?? null };
-      }
+      }, mfaPolicy, now
     ).then(value => {
       if (value === null) return;
       if (value.submission === null || typeof value.submission !== "object") {
