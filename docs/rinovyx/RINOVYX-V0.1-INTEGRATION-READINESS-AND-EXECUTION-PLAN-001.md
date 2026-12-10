@@ -43,15 +43,15 @@ Branch: `feature/rinovyx-private-demo-panel-v0-1`
 PR: #178  
 Base: `feature/rinovyx-ofg-02-calculation-engine`
 
-Current work includes a private multilingual dashboard, sample product catalogue, opportunity/order previews, local plan preview, local sales-reply draft, local marketing-copy draft, private session login, and a scoped PWA shell.
+Current work includes a private multilingual dashboard, sample product catalogue, opportunity/order previews, local plan preview, local sales-reply draft, local campaign planner (objective/channel/format/date), sample content calendar, deterministic caption/CTA drafts, private session login, and a scoped PWA shell.
 
 ### Verified issues and remediation
 
 1. The inline demo script previously contained literal escaped line separators between statements. The route test caught the syntax error. The separators were corrected in commit `80f85fc6100de89e6fc4845f5e6bea56b0b4812b`.
 2. The service worker previously cached the authenticated `/demo` HTML and served it as an offline fallback. This could reopen the private page without a fresh server-side session check. The worker was changed to cache only the manifest and icon, and the route test now asserts that the authenticated document is never cached. Commits: `718faccfd234804d9dd2887fc821e5a9645fc8f1` and `5973654edade4365ad60a9277eb16d720437144e`.
-3. The private demo verification workflow #39 for commit `5973654edade4365ad60a9277eb16d720437144e` reported all listed steps successful at the time of this audit; final workflow conclusion must be read before claiming completion.
+3. Private demo verification workflow #39 for commit `5973654edade4365ad60a9277eb16d720437144e` completed successfully: Node 22 install, typecheck, compile, HTTP route/security tests and full unit/API suite all passed. The later campaign-planner changes have a separate exact-head workflow run pending.
 4. Render service `rinovyx-private-demo-v01` is configured with auto-deploy off. The latest observed live deployment was commit `9ce97d30cb00e4242ded456b1f9286caa4f85e4f`; subsequent security fixes have not been transferred to Render. Keep the deployment unchanged until the consolidated staging handoff.
-5. The demo is not a real backend integration. Product, opportunity, order, plan and agent interactions remain local/sample-only.
+5. The demo is not a real backend integration. Product, opportunity, order, plan and both agent interactions remain local/sample-only. The campaign planner does not publish, send, call social APIs or invent stock/shipping/discount claims.
 
 ## 4. Dependency graph and integration blockers
 
