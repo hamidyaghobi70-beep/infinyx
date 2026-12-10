@@ -283,3 +283,40 @@ The image branch's 049 receipt upload and 050 finance-review code still need to 
 ### Candidate assembly guidance
 
 A future candidate should be rebuilt from the current buyer predecessor and carry forward the image branch's receipt/image implementation, while explicitly resolving the nine differing paths. The source comparison shows which content can be retained unchanged and which needs a deliberate merge; it does not perform that merge. Do not rebase, force-push, change PR bases, renumber migrations, merge, or deploy as part of this audit. No database migration or PostgreSQL test was executed.
+
+
+## PR #184 exact-head security containment review — 2026-12-10
+
+### Exact-head verification
+
+- PR #184 current head: `dd8b0d803a822688a9df094ee87e605e94e22116`.
+- Exact-head GitHub Actions CI run `48617356419`: completed successfully.
+- All 9 jobs passed: Dependency Security Audit; Ubuntu Node 22/24; PostgreSQL RLS Integration; Windows Node 22/24; macOS Node 22/24; Keycloak OIDC and PostgreSQL BFF Interoperability.
+- This is source/CI verification of the containment patch only. No Browser E2E run was returned for this exact head in the queried pull-request event.
+- PR #184 remains open, Draft, unmerged, and GitHub currently reports mergeable=true. It targets `feat/rinovyx-product-image-upload` at `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`.
+
+### Source-level security findings confirmed
+
+1. Migration 051 revokes EXECUTE on both SECURITY DEFINER clean-state transition functions from PUBLIC and `infinyx_app`, checks effective EXECUTE privilege, and intentionally grants no replacement verifier role.
+2. The buyer receipt HTTP route validates the capability syntax/hash path but returns HTTP 503 `receipt_capability_redesign_required`; it does not store receipt bytes, invoke a processor, or pass token/hash to a worker.
+3. The product-image route returns HTTP 503 before accepting/storing upload bytes when no trusted processor is injected. If configured, it hands the processor only the opaque `imageId`, not caller-supplied tenant/object key/digest/MIME/size.
+4. The trusted processor interface explicitly requires a separate process/database identity that resolves the immutable upload row, reopens quarantine storage, independently hashes/scans the exact bytes, persists attestation and performs the trusted transition.
+5. The implementation-status document confirms this is containment, not a deployed verifier. It prohibits dummy processors and re-granting ordinary-app EXECUTE.
+
+### Remaining security blockers are not cleared by CI
+
+- There is no scanner/verifier worker, authenticated verifier LOGIN role, signed/one-use attestation ingestion or completion implementation in this PR.
+- Migration 049's buyer executor remains NOLOGIN BYPASSRLS and owns buyer checkout status/receipt functions. Migration 051 revokes app EXECUTE but does not replace this broad function-owner model.
+- The product-image transition function still requires a dedicated authenticated verifier entry point and immutable evidence binding; revoking app EXECUTE alone leaves uploads disabled rather than completing the trust chain.
+- Receipt upload remains disabled until database-side capability reservation and verifier completion are redesigned. The raw bearer capability/hash must not reach the verifier.
+- Therefore the correct security state is **fail-closed / feature unavailable**, not “scanner ready” or “uploads secure for activation.”
+
+### Integration consequence
+
+PR #184 is a useful isolated containment patch, but it is based on the same stale image-upload tip as PR #175. Its successful CI does not validate a future candidate rebuilt on the current buyer-checkout predecessor, nor does it validate OFG-02/subscription migration reconciliation. Preserve its fail-closed changes when assembling a future candidate; do not merge it independently or activate uploads.
+
+### PR #183 audit status at this poll
+
+- PR #183 head is `fc082f18f56d1693f9dacc2023306c69961e0f52`; open and Draft.
+- GitHub currently reports mergeable=true, but no pull-request workflow run was returned for this exact head.
+- Its report branch remains documentation/checker-only. No migration execution, database change, merge, rebase, force-push or deployment was performed.
