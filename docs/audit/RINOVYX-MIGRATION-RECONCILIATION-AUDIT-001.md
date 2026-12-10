@@ -428,3 +428,27 @@ Fresh compare-endpoint results for the current branch refs:
 - Exact-head CI pull_request run `48624270335`: PostgreSQL RLS, Keycloak OIDC/BFF, dependency audit, Ubuntu Node 22/24 and Windows Node 22/24 have passed (7 jobs). macOS Node 22 and Node 24 remain queued; overall workflow remains queued with no final conclusion. Do not call CI fully green.
 - PR #184 remains open, Draft, unmerged, and currently mergeable=true. Draft status is intentional because no trusted verifier service exists and uploads remain disabled.
 - PR #183 audit branch latest head is `085ecc2f82e6f451157b7c5bba137dfb5b2050bb`; its report blob was fetched and the new ancestry section verified. PR #183 remains open and Draft.
+
+
+## Subscription offer catalog and commission-policy reconciliation — 2026-12-10
+
+### Subscription catalog is not the latest plan authority
+
+- PR #180's `src/subscriptions/rinovyx-offer-catalog.ts` version `2026-12-10.2` currently declares Free 0–3, Base 4–30, Professional 31–100, Commercial 101–300, Enterprise 301–1,000 and Special 1,001+.
+- Its own reconciliation document calls this catalog the approved source and supersedes earlier drafts, but the latest Founder-approved plan schedule available to this audit is different: Free up to 3; Base 4–30 at 448,500 toman; Professional 31–150 at 1,048,500; Commercial 151–500 at 2,235,000; Enterprise 501–2,000 with negotiated pricing. The Special tier is not in that latest schedule.
+- Therefore the current catalog and PR #175 help page both contain stale upper-tier bands and an unapproved Special tier. They must not be copied into customer-facing copy or a published entitlement set. The plan catalog needs a new Founder-confirmed version before billing publication.
+- A separate earlier product-upload rule recorded 20 simultaneously active products in Free, which conflicts with the Free 3 cap in the approved price schedule and the migration 042 enforcement. This remains an explicit Founder policy conflict; do not alter the migration, entitlement code or help copy until the Founder resolves the Free capacity number.
+- The catalog correctly marks every offer as draft, non-purchasable, and with zero trial days. Preserve this hard gate. The ZarinPal adapter has no mounted checkout/callback route, no live credentials, no invoice issuance, and no subscription activation path in this branch; no provider payment or live collection was performed.
+
+### Commission taxonomy and rate enforcement
+
+- Migration 043 defines separate taxonomy buckets including `jewelry-accessories` (label includes decorative products), `home-kitchen-decor`, `building-decoration`, and `home-appliances`.
+- Migration 044 seeds only eight explicit rates: apparel 7%; jewelry/accessories 7%; handicrafts/art 7%; beauty/personal care 6%; home/kitchen/decor 6%; toys/kids 6%; books/stationery 6%; food/grocery 5%. Other taxonomy categories intentionally have no rate and must fail closed.
+- This structure can distinguish decorative accessories (7%) from home/kitchen decor (6%), but the user-facing category wording must make that distinction explicit. `building-decoration`, `home-appliances`, tools/equipment/parts and other unpriced categories remain unpriced until separately approved.
+- The help page's displayed rates omit some subcategory wording from the approved taxonomy (including explicit cultural products) and should be reconciled from one canonical policy source rather than manually edited in multiple places.
+
+### Subscription adapter boundary
+
+- The ZarinPal client uses exact whole-Rial integer amounts and HTTPS callback validation; the verifier compares browser callback authority to a persisted expected authority and verifies the persisted invoice amount server-side.
+- The adapter deliberately returns an already-verified payment as reconciliation-required rather than treating it as a fresh activation. This is a good fail-closed behavior.
+- The adapter remains a library boundary only: no authenticated checkout/callback routes, invoice issuance, atomic subscription activation handoff, refund/reversal/reconciliation worker, provider credentials or live integration are implemented. Migration 047 is code-only in this branch and must not be applied before global migration numbering and legal/accounting gates are reconciled.
