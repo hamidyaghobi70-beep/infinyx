@@ -36,7 +36,7 @@ PR #177 contains the Order Financial / OFG-02 logical migration plan and depende
 
 Therefore the OFG-02 prefixes 048/049 referenced as future reservations in related PR discussion are not verified executable migrations in PR #177. Treat them as reserved design dependencies, not as permission to renumber the current chain. Before assigning final numbers, locate the implementation branch and inspect its exact SQL and ancestry.
 
-### 3. Migration checker coverage gap
+### 3. Migration checker maintainability (no current coverage gap found)
 
 At the audited PR #175 head, `package.json` pins `node-pg-migrate@7.6.1` and defines `db:migrate:check` as a manually enumerated chain of `node --check` commands.
 
@@ -110,3 +110,12 @@ A subsequent recursive Git tree inspection of PR #175's exact audited head SHA `
 The 047 conflict is an integration conflict between two separate PR lines: buyer capability status in the buyer-checkout lineage and subscription billing foundation in PR #180. It is not a duplicate in the PR #175 candidate tree as currently inspected. It must be resolved before those two lines are combined, not by renaming an already-existing migration in the current buyer-checkout candidate.
 
 The migration checker was tightened to reject every duplicate prefix, without a special-case exception for 030. It still has not been executed against a checked-out repository in this session; its syntax and runtime results remain pending. The exact candidate inventory was inspected through GitHub's recursive Git tree API, not by executing migrations.
+
+
+## Additional correction: existing syntax-check list coverage
+
+A direct comparison of the original `package.json` `db:migrate:check` command at candidate SHA `07dac10fc03aa8f1d5b7829e9163a1d700cc6709` against the recursive Git tree found 45 migration files, 45 explicit syntax-check entries, zero uncovered files and zero stale entries. The earlier implication that the existing command omitted a migration was incorrect. The new generated checker is retained only as a future-proof maintenance improvement and duplicate-prefix guard; its own runtime execution remains pending.
+
+## PR #180 integration status
+
+The exact PR #180 head tree contains `migrations/047_rinovyx_subscription_billing_foundation.cjs`. The buyer-checkout candidate tree contains `migrations/047_rinovyx_buyer_capability_status.cjs`. PR #180 currently targets a separate revenue-architecture base and is reported non-mergeable. This confirms a cross-branch prefix collision to resolve before stacking/combining those PR lines; it does not establish that either PR's migration is already applied in a shared database.
