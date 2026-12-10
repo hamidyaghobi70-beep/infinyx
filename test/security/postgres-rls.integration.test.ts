@@ -225,6 +225,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
   });
 
+  it("provides the partial unique index required for idempotent clean receipt recording", async () => {
+    const index = await adminPool.query<{ indexdef: string }>(
+      `SELECT indexdef FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND indexname = 'rinovyx_buyer_receipt_dedup_uq'`
+    );
+    expect(index.rows).toHaveLength(1);
+    expect(index.rows[0]!.indexdef).toMatch(/CREATE UNIQUE INDEX .* ON public\.rinovyx_buyer_payment_receipts USING btree \(tenant_id, checkout_id, sha256\) WHERE \(upload_state = 'clean'\)/u);
+  });
+
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
     const rateRuleId = randomUUID();
     const rateTenant = `rate-rule-${randomUUID()}`;
