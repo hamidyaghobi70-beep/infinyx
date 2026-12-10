@@ -8,7 +8,7 @@ import {
 
 describe("RINOVYX Founder-approved offer catalog", () => {
   it("keeps the approved version and monthly Toman price schedule", () => {
-    expect(RINOVYX_OFFER_CATALOG_VERSION).toBe("2026-12-10.1");
+    expect(RINOVYX_OFFER_CATALOG_VERSION).toBe("2026-12-10.2");
     expect(RINOVYX_OFFERS.map(({ code, minActiveProducts, maxActiveProducts, monthlyPriceToman }) => ({
       code, minActiveProducts, maxActiveProducts, monthlyPriceToman
     }))).toEqual([
