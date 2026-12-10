@@ -122,6 +122,5 @@ exports.down = pgm => {
     REVOKE USAGE ON SCHEMA public FROM infinyx_rinovyx_media_executor;
     DROP ROLE infinyx_rinovyx_media_executor;
     DROP FUNCTION guard_rinovyx_product_image_metadata();
-    ALTER TABLE products DROP CONSTRAINT products_tenant_product_unique;
   `);
 };
