@@ -320,3 +320,40 @@ PR #184 is a useful isolated containment patch, but it is based on the same stal
 - PR #183 head is `fc082f18f56d1693f9dacc2023306c69961e0f52`; open and Draft.
 - GitHub currently reports mergeable=true, but no pull-request workflow run was returned for this exact head.
 - Its report branch remains documentation/checker-only. No migration execution, database change, merge, rebase, force-push or deployment was performed.
+
+
+## PR #175 finance/API and buyer receipt SQL deep review — 2026-12-10
+
+### Finance receipt queue and evidence delivery
+
+- `platform_list_buyer_payment_receipts` requires an active platform staff account, active user account, the explicit `platform.finance.buyer.payment.read` permission, and a matching `app.user_id`. Its result is limited to receipts with `upload_state='clean'` and review state `submitted|under_review`, capped at 500, and queue reads are written to the privileged audit log.
+- `platform_get_buyer_receipt_content_ref` also restricts content references to clean receipts. The HTTP route requires fresh finance MFA, uses a private no-store attachment, `nosniff`, and a sandbox CSP. The storage read is through the private media store.
+- Verify/reject endpoints require their specific finance permissions and fresh MFA; rejection requires a bounded reason. The SQL review function rejects same-tenant reviewer conflicts and only reviews clean receipts.
+- This is a sound access-control boundary for the finance review console, but it does not repair the receipt ingestion/scan trust flaw described below.
+
+### Critical receipt-ingestion flaw confirmed in migration 049
+
+- The SECURITY DEFINER function `rinovyx_buyer_record_clean_receipt` accepts caller-supplied object key, digest, MIME and byte size, then inserts `upload_state='clean'` and `review_state='submitted'` directly (migration 049 lines 92–99).
+- In the same transaction it appends a `scan_clean` review event (lines 115–122), without a database-verifiable scanner attestation or proof that the exact immutable object was reopened and scanned.
+- The function is owned by `infinyx_rinovyx_buyer_executor`, a NOLOGIN BYPASSRLS role; migration 049 grants EXECUTE to `infinyx_app`. Migration 051 revokes that ordinary-app path, which contains the immediate API bypass, but it does not replace the privileged function or owner model.
+- Migration 050 correctly limits the finance queue and review/content access to `upload_state='clean'`; because the legacy ingestion function can forge that state, the queue's filter is not itself proof of a completed scan.
+- PR #184 deliberately disables buyer receipt uploads rather than pretending this is fixed. Preserve that fail-closed behavior. Do not restore EXECUTE, do not call the legacy function from any new worker, and do not enable finance queue records from untrusted clean-state rows.
+- Required redesign remains: capability reservation creates only a quarantined row; a separate authenticated verifier reopens and scans the exact object; one-use attestation validation and the clean transition happen atomically; the buyer executor's BYPASSRLS dependency is removed only after an RLS-safe capability/status replacement is tested.
+
+### Seller image read path
+
+- The seller store router exposes image metadata and private content only when `scan_status='clean'` and `archived_at IS NULL`, with tenant/product scoping.
+- This is an appropriate read filter but depends on the integrity of the database clean-state transition. PR #184 revokes ordinary app EXECUTE and disables image upload when the trusted processor is absent; the verifier implementation remains a hard prerequisite.
+
+### Help-center policy mismatch — must not silently propagate
+
+- The current PR #175 `public/help.html` says Free capacity is 3 products, Professional is 31–100, Commercial 101–300, Enterprise 301–1,000 and introduces a Special tier. Those ranges do not match the latest Founder-approved plan schedule recorded for this audit: Base 4–30, Professional 31–150, Commercial 151–500, Enterprise 501–2,000 with negotiated pricing.
+- Separately, the product-upload policy recorded in the project context says 20 simultaneously active products on the free plan, while the subscription price schedule says Free up to 3. These two Founder-level policy records conflict. No capacity/help copy should be updated or merged on an assumption; obtain one explicit Founder decision on the Free cap before reconciling the customer-facing help page and plan enforcement.
+- The PR help copy also removes the warning that only officially displayed prices/terms should be relied on. Restore an explicit “only terms and prices officially displayed in the active panel are purchasable” safeguard when the policy text is reconciled.
+- The zero buyer shipping policy and the no-external-AI draft-assistant wording are consistent with the current V0.1 constraints, but these do not cure the plan-capacity mismatch.
+
+### Current disposition
+
+- No runtime files or migrations were changed by this review.
+- PR #175 remains Draft and unsuitable for merge as-is due to migration collisions, stale ancestry, receipt clean-state trust flaw, and the unresolved customer-facing plan-capacity mismatch.
+- PR #184 remains the fail-closed containment line; successful CI does not authorize enabling receipt/image upload or merging either stack.
