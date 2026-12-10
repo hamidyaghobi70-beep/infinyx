@@ -584,3 +584,12 @@ No migrations were executed, no roles or secrets provisioned, no branch rebased,
 - PR #175 remains Draft and GitHub reports `mergeable=false`; no rebase or merge was attempted.
 
 This finding expands the security hold beyond upload verification: buyer finance read/review functions need a database-authenticated actor/MFA boundary before the finance workflow can be treated as release-ready. No live finance operation or production change was performed.
+
+## Integration metadata and CI follow-through — 2026-12-10
+
+- PR #180 description was corrected to remove stale offer bands (Professional 31–100, Commercial 101–300, Enterprise 301–1,000 and Special) and now reflects the Founder-approved V0.1 schedule: Free 0–3, Base 4–30, Professional 31–150, Commercial 151–500, Enterprise 501–2,000, with no Special tier. It also explicitly states that higher paid capacities are catalog definitions only while runtime entitlement enforcement remains fixed at three, and that paid offers stay non-purchasable.
+- PR #180 remains Draft/open, mergeable=false, and its head/base are still diverged. Exact-head CI run `48625428006` has 8/9 jobs successful; macOS Node 24 remains queued. No complete CI pass is claimed.
+- PR #175 exact-head CI run `48625504872` has 8/9 jobs successful; macOS Node 22 remains queued. macOS Node 24 has now completed successfully. PR #175 remains Draft/open and mergeable=false. No complete CI pass is claimed.
+- PR #175 description does not contain the obsolete Free 20 / Special / prior paid capacity bands; its latest appended design-only notes correctly keep upload disabled pending verifier and migration reconciliation.
+- PR #184 remains Draft/open. Its containment CI previously completed all 9 jobs successfully, but it is based on a historical PR #175 commit and remains unsuitable for integration without lineage reconciliation.
+- No PR was merged, rebased, retargeted or deployed. No migration or production operation was performed.
