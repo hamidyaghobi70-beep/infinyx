@@ -1,10 +1,9 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool, PoolClient } from "pg";
 import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
 const TOKEN = /^[A-Za-z0-9_-]{40,128}$/u;
-const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 
 function capabilityHash(request: Request): Buffer | null {
   const authorization = request.get("authorization");
@@ -15,35 +14,13 @@ function capabilityHash(request: Request): Buffer | null {
   return createHash("sha256").update(match[1]!, "utf8").digest();
 }
 
-async function detectReceiptMime(store: RinovyxMediaDependencies["store"], objectKey: string): Promise<string | null> {
-  const stream = store.openQuarantined(objectKey);
-  const chunks: Buffer[] = [];
-  let length = 0;
-  try {
-    for await (const chunk of stream) {
-      const bytes = Buffer.from(chunk);
-      const take = bytes.subarray(0, 8 - length);
-      chunks.push(take);
-      length += take.length;
-      if (length >= 8) break;
-    }
-  } finally {
-    stream.destroy();
-  }
-  const header = Buffer.concat(chunks);
-  if (header.length >= 5 && header.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
-  if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return "image/jpeg";
-  if (header.length >= 8 && header.equals(Buffer.from([137,80,78,71,13,10,26,10]))) return "image/png";
-  return null;
-}
-
 /**
  * Public buyer capability API. A capability grants access to exactly one
  * checkout. It is never accepted in a query string and is never logged.
  */
 export function createRinovyxBuyerCapabilityRouter(
   pool: Pool,
-  media?: RinovyxMediaDependencies
+  _media?: RinovyxMediaDependencies
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -83,82 +60,18 @@ export function createRinovyxBuyerCapabilityRouter(
     })();
   });
 
-  router.post("/checkouts/receipt", async (request: Request, response: Response): Promise<void> => {
+  router.post("/checkouts/receipt", (request: Request, response: Response): void => {
     response.set("Cache-Control", "no-store, private");
-    const tokenHash = capabilityHash(request);
-    if (!tokenHash) { response.status(404).json({ error: "checkout_not_found" }); return; }
-    if (!media) {
-      response.status(503).json({ error: "receipt_upload_unavailable" });
-      return;
-    }
-    const trustedProcessor = media.trustedProcessor;
-    if (!trustedProcessor) {
-      response.status(503).json({ error: "receipt_trusted_scanner_unavailable" });
-      return;
-    }
-    const contentType = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
-    if (!contentType || !["application/octet-stream", "image/jpeg", "image/png", "application/pdf"].includes(contentType)) {
-      response.status(415).json({ error: "unsupported_receipt_content_type" });
-      return;
-    }
-    const declaredLength = request.headers["content-length"];
-    if (declaredLength && (!/^[0-9]+$/u.test(declaredLength) || Number(declaredLength) > MAX_RECEIPT_BYTES)) {
-      response.status(413).json({ error: "receipt_too_large", maxBytes: MAX_RECEIPT_BYTES });
+    if (!capabilityHash(request)) {
+      response.status(404).json({ error: "checkout_not_found" });
       return;
     }
 
-    let objectKey: string | undefined;
-    let processorHandoffStarted = false;
-    try {
-      const stored = await media.store.putQuarantined(request, MAX_RECEIPT_BYTES);
-      objectKey = stored.objectKey;
-      if (stored.byteSize < 1) {
-        await media.store.delete(objectKey);
-        response.status(400).json({ error: "empty_receipt_file" });
-        return;
-      }
-      const detectedMime = await detectReceiptMime(media.store, objectKey);
-      if (!detectedMime) {
-        await media.store.delete(objectKey);
-        response.status(415).json({ error: "unsupported_receipt_file" });
-        return;
-      }
-      const receiptId = randomUUID();
-      const correlationId = randomUUID();
-      // Once handed to the verifier, a timeout/error has an ambiguous commit outcome.
-      // Keep the quarantined object for reconciliation instead of deleting evidence
-      // that the verifier may already have registered in PostgreSQL.
-      processorHandoffStarted = true;
-      const result = await trustedProcessor.processBuyerReceipt({
-        tokenHash, receiptId, objectKey, sha256: stored.sha256,
-        detectedMime, byteSize: stored.byteSize, correlationId
-      });
-      if (result?.kind === "duplicate") {
-        await media.store.delete(objectKey);
-        response.status(200).json({ status: "receipt_already_submitted" });
-        return;
-      }
-      if (result?.kind === "already_submitted") {
-        await media.store.delete(objectKey);
-        response.status(409).json({ error: "receipt_already_under_review" });
-        return;
-      }
-      if (result?.kind !== "recorded") {
-        await media.store.delete(objectKey);
-        response.status(404).json({ error: "checkout_not_found" });
-        return;
-      }
-      response.status(201).json({
-        receipt: { receiptId: result.receiptId ?? receiptId, status: "submitted" },
-        paymentStatus: result.paymentStatus ?? "receipt_submitted",
-        message: "رسید دریافت شد؛ تأیید پرداخت پس از بررسی مستقل واحد مالی انجام می‌شود."
-      });
-    } catch {
-      if (objectKey && !processorHandoffStarted) {
-        await media.store.delete(objectKey).catch(() => undefined);
-      }
-      if (!response.headersSent) response.status(503).json({ error: "receipt_upload_unavailable" });
-    }
+    // Receipt upload is intentionally disabled until the API performs a
+    // database-owned capability reservation and passes only its opaque ID
+    // to a separately authenticated verifier. In particular, neither the
+    // buyer bearer token nor its hash may cross the verifier boundary.
+    response.status(503).json({ error: "receipt_capability_redesign_required" });
   });
 
   return router;
