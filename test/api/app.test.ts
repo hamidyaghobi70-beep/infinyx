@@ -17,6 +17,10 @@ describe("HTTP foundation", () => {
   });
 
 
+  it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
+    expect(demoApp.get("trust proxy")).toBe(1);
+  });
+
   it("fails closed and requires credentials for every private demo asset", async () => {
     const [unconfigured, unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker, unauthorizedRoot, unauthorizedFinance, health] = await Promise.all([
       request(app).get("/demo"),
