@@ -5,7 +5,7 @@ import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
-  const demoApp = createApiApp({ demoAccessPassword: "test-secret" });
+  const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoOnly: true });
   it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
@@ -18,20 +18,24 @@ describe("HTTP foundation", () => {
 
 
   it("fails closed and requires credentials for every private demo asset", async () => {
-    const [unconfigured, unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker] = await Promise.all([
+    const [unconfigured, unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker, unauthorizedRoot, unauthorizedFinance, health] = await Promise.all([
       request(app).get("/demo"),
       request(demoApp).get("/demo"),
       request(demoApp).get("/demo.webmanifest"),
       request(demoApp).get("/demo-icon.svg"),
-      request(demoApp).get("/demo-sw.js")
+      request(demoApp).get("/demo-sw.js"),
+      request(demoApp).get("/"),
+      request(demoApp).get("/platform/finance"),
+      request(demoApp).get("/health")
     ]);
 
     expect(unconfigured.status).toBe(503);
-    for (const response of [unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker]) {
+    for (const response of [unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker, unauthorizedRoot, unauthorizedFinance]) {
       expect(response.status).toBe(401);
       expect(response.headers["www-authenticate"]).toContain("RINOVYX Private Demo");
       expect(response.headers["cache-control"]).toBe("no-store");
     }
+    expect(health.status).toBe(200);
   });
 
   it("serves the isolated multilingual RINOVYX demo without enabling live data", async () => {
