@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,6 +13,20 @@ describe("FilesystemPrivateMediaStore", () => {
     if (process.platform !== "win32") return;
     await expect(FilesystemPrivateMediaStore.create("C:\\\\rinovyx-media", true))
       .rejects.toThrow("POSIX owner-only permission enforcement");
+  });
+
+  it.skipIf(process.platform === "win32")("rejects a symlink as the private media root", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "rinovyx-media-link-"));
+    const target = join(parent, "target");
+    const alias = join(parent, "alias");
+    await mkdir(target, { mode: 0o700 });
+    await symlink(target, alias);
+    try {
+      await expect(FilesystemPrivateMediaStore.create(alias, true))
+        .rejects.toThrow("real directories with owner-only permissions");
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
   });
 
   it.skipIf(process.platform === "win32")("requires an explicitly confirmed absolute private durable volume", async () => {
