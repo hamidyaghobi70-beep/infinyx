@@ -19,6 +19,9 @@ describe("RINOVYX public product contract", () => {
     expect(panel).not.toContain('label:"بارگذاری تصویر"');
     expect(panel).not.toContain("uploadProductImage");
     expect(panel).not.toContain("۲۰ محصول فعال");
+    expect(panel).not.toContain("نمونه");
+    expect(panel).not.toContain("آزمایشی");
+    expect(panel).not.toContain("mock");
     expect(panel).not.toContain("∞");
     expect(help).not.toContain("∞");
     expect(finance).not.toContain("∞");
