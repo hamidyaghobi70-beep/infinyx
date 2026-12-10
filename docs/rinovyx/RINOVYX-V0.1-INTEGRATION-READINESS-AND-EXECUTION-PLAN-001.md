@@ -150,3 +150,7 @@ Passing CI validates only the tested draft source. It does not resolve migration
 
 ## Subscription payment security blocker — 2026-12-10
 PR #180 now has a signed return-token contract at `docs/architecture/RINOVYX-ZARINPAL-SIGNED-RETURN-TOKEN-CONTRACT-001.md`. Deep review of migration 047 found `infinyx_app` direct INSERT/UPDATE paths that can create or set active subscriptions, paid invoices, verified payment attempts and verified payment events without server-side provider proof. These privileges must be restricted to pending/draft creation and a separate signed-evidence verifier boundary. Do not mount the callback, issue invoices, activate subscriptions or connect a provider until negative PostgreSQL tests prove the application role cannot forge any paid/verified/active state.
+
+
+## Migration chain reconciliation
+The provisional unique migration sequence and dependency order are documented in `docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md`. The sequence is planning only; no migration was renumbered or executed. Founder approval is required before any persistent database action.
