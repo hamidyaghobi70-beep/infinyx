@@ -91,6 +91,10 @@ export function createRinovyxBuyerCapabilityRouter(
       response.status(503).json({ error: "receipt_upload_unavailable" });
       return;
     }
+    if (!media.trustedProcessor) {
+      response.status(503).json({ error: "receipt_trusted_scanner_unavailable" });
+      return;
+    }
     const contentType = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
     if (!contentType || !["application/octet-stream", "image/jpeg", "image/png", "application/pdf"].includes(contentType)) {
       response.status(415).json({ error: "unsupported_receipt_content_type" });
@@ -115,11 +119,6 @@ export function createRinovyxBuyerCapabilityRouter(
       if (!detectedMime) {
         await media.store.delete(objectKey);
         response.status(415).json({ error: "unsupported_receipt_file" });
-        return;
-      }
-      if (!media.trustedProcessor) {
-        await media.store.delete(objectKey);
-        response.status(503).json({ error: "receipt_trusted_scanner_unavailable" });
         return;
       }
       const receiptId = randomUUID();
