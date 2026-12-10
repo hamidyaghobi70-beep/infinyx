@@ -22,6 +22,8 @@ interface OrderAssessmentRow {
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
   readonly total_minor_units: string;
+  readonly financial_snapshot_id: string | null;
+  readonly calculation_version: string | null;
   readonly fulfilled_at: Date | string | null;
 }
 interface AssessmentRow {
@@ -29,6 +31,8 @@ interface AssessmentRow {
   readonly order_id: string;
   readonly currency_code: string;
   readonly eligible_net_minor_units: string;
+  readonly financial_snapshot_id: string | null;
+  readonly calculation_version: string | null;
   readonly rate_bps: number;
   readonly commission_minor_units: string;
   readonly settlement_date: string;
@@ -143,22 +147,28 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const orders = await tx.query<OrderAssessmentRow>(
-          `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id, status,
-                  currency_code, currency_minor_unit_exponent,
-                  total_minor_units::text AS total_minor_units, fulfilled_at
+          `SELECT orders.order_id::text AS order_id, orders.campaign_id::text AS campaign_id, orders.status,
+                  orders.currency_code, orders.currency_minor_unit_exponent,
+                  orders.total_minor_units::text AS total_minor_units,
+                  snapshot.snapshot_id::text AS financial_snapshot_id,
+                  snapshot.calculation_version, orders.fulfilled_at
              FROM orders
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            FOR UPDATE`, [tenantId, orderId]
+             LEFT JOIN rinovyx_order_financial_snapshots AS snapshot
+               ON snapshot.tenant_id = orders.tenant_id AND snapshot.order_id = orders.order_id
+            WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid
+            FOR UPDATE OF orders`, [tenantId, orderId]
         );
         const order = orders[0];
         if (!order) return { kind: "not_found" as const };
-        if (order.status !== "fulfilled" || !order.fulfilled_at || !order.campaign_id) {
+        if (order.status !== "fulfilled" || !order.fulfilled_at || !order.campaign_id ||
+            !order.financial_snapshot_id || !order.calculation_version) {
           return { kind: "not_eligible" as const };
         }
 
         const existing = await tx.query<AssessmentRow>(
           `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
                   currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
+                  financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
                   rate_bps, commission_minor_units::text AS commission_minor_units,
                   settlement_date::text AS settlement_date, state
              FROM rinovyx_commission_assessments
@@ -183,7 +193,29 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const commissionRateBps = rateRows[0]?.rate_bps;
         if (commissionRateBps === undefined) return { kind: "rate_not_configured" as const };
-        const eligible = BigInt(order.total_minor_units);
+        let eligible: bigint;
+        if (order.calculation_version === "legacy-subtotal-only-v1") {
+          eligible = BigInt(order.total_minor_units);
+        } else {
+          const allocations = await tx.query<{ item_count: string; net_minor_units: string }>(
+            `SELECT count(*)::text AS item_count,
+                    COALESCE(sum(net_merchandise_minor_units::numeric), 0)::text AS net_minor_units
+               FROM rinovyx_order_financial_item_allocations
+              WHERE tenant_id = $1 AND order_id = $2::uuid AND snapshot_id = $3::uuid
+                AND calculation_version = $4`,
+            [tenantId, orderId, order.financial_snapshot_id, order.calculation_version]
+          );
+          const itemCounts = await tx.query<{ item_count: string }>(
+            `SELECT count(*)::text AS item_count
+               FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid`,
+            [tenantId, orderId]
+          );
+          if (!allocations[0] || allocations[0].item_count !== itemCounts[0]?.item_count ||
+              BigInt(allocations[0].item_count) < 1n) {
+            return { kind: "financial_evidence_incomplete" as const };
+          }
+          eligible = BigInt(allocations[0].net_minor_units);
+        }
         const commission = calculateRinovyxCommissionMinorUnits(eligible, commissionRateBps);
         if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
         if (eligible > MAX_BIGINT || commission > MAX_BIGINT) {
@@ -209,16 +241,19 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           `INSERT INTO rinovyx_commission_assessments
              (assessment_id, tenant_id, order_id, campaign_id, currency_code,
               currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
-              commission_minor_units, settlement_date, state)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable')
+              commission_minor_units, settlement_date, state,
+              financial_snapshot_id, calculation_version)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', $11::uuid, $12)
            ON CONFLICT (tenant_id, order_id) DO NOTHING
            RETURNING assessment_id::text AS assessment_id, order_id::text AS order_id,
                      currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
+                     financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
                      rate_bps, commission_minor_units::text AS commission_minor_units,
                      settlement_date::text AS settlement_date, state`,
           [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
             order.currency_minor_unit_exponent, eligible.toString(),
-            commissionRateBps, commission.toString(), settlementDate]
+            commissionRateBps, commission.toString(), settlementDate,
+            order.financial_snapshot_id, order.calculation_version]
         );
         if (!inserted[0]) {
           const raced = await tx.query<AssessmentRow>(
@@ -252,6 +287,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
       if (result.kind === "payment_receipt_required") { response.status(409).json({ error: "payment_receipt_required" }); return; }
+      if (result.kind === "financial_evidence_incomplete") { response.status(409).json({ error: "financial_evidence_incomplete" }); return; }
       if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
       if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
       if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
