@@ -1499,7 +1499,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         await replayClient.query("RELEASE SAVEPOINT finance_mfa_negative");
       };
 
-      await expectDenied({ ...validAssertion, signature: "A".repeat(43) });
+      await expectDenied({ ...issue("platform.finance.payment.read", "platform_list_payment_submissions"), signature: "A".repeat(43) });
       await expectDenied({ payload: "{malformed-json", signature: "A".repeat(43) });
       await expectDenied(issue("platform.finance.settlement.read", "platform_list_payment_submissions"));
       await expectDenied(issue("platform.finance.payment.read", "platform_list_settlements"));
