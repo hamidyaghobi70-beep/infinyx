@@ -147,3 +147,6 @@ Continue safe documentation, local demo work, tests and non-production implement
 | #180 ZarinPal verification adapter | `3c9e597aba703456bd4452d12bab7c6e0311044b` | Browser E2E passed; exact-head CI running | Preferred ZarinPal superset; financial-state privilege and callback gates remain |
 
 Passing CI validates only the tested draft source. It does not resolve migration numbering, founder authorization, missing checkout/callback integration, legal/operational payment gates, or media provisioning. No PR is merged, no production database was changed, and no new Render deployment is authorized by this readiness snapshot.
+
+## Subscription payment security blocker — 2026-12-10
+PR #180 now has a signed return-token contract at `docs/architecture/RINOVYX-ZARINPAL-SIGNED-RETURN-TOKEN-CONTRACT-001.md`. Deep review of migration 047 found `infinyx_app` direct INSERT/UPDATE paths that can create or set active subscriptions, paid invoices, verified payment attempts and verified payment events without server-side provider proof. These privileges must be restricted to pending/draft creation and a separate signed-evidence verifier boundary. Do not mount the callback, issue invoices, activate subscriptions or connect a provider until negative PostgreSQL tests prove the application role cannot forge any paid/verified/active state.
