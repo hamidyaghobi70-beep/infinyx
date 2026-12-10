@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -1456,6 +1456,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     // A signed assertion is one-use within its transaction and cannot be
     // replayed in a new transaction after the original transaction rolls back.
     const replayClient = await financePool.connect();
+    const foreignClient = await adminPool.connect();
     try {
       await replayClient.query("BEGIN");
       await replayClient.query(
@@ -1468,20 +1469,72 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
       const transactionBinding = binding.rows[0];
       if (!transactionBinding) throw new Error("Missing finance transaction binding in replay test.");
-      const assertion = financeMfaAssertionIssuer.issue({
-        principal: verifierPrincipal,
-        permission: "platform.finance.payment.read",
-        operation: "platform_list_payment_submissions",
-        resourceId: null,
-        transactionId: transactionBinding.transaction_id,
-        backendPid: transactionBinding.backend_pid
-      });
       const financeListSql =
         "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text) AS result";
-      const financeListValues = [verifierId, assertion.payload, assertion.signature];
-      await replayClient.query(financeListSql, financeListValues);
-      await expect(replayClient.query(financeListSql, financeListValues))
-        .rejects.toMatchObject({ code: "42501" });
+      const issue = (permission: "platform.finance.payment.read" | "platform.finance.settlement.read",
+        operation: string, resourceId: string | null = null) => financeMfaAssertionIssuer.issue({
+          principal: verifierPrincipal,
+          permission,
+          operation,
+          resourceId,
+          transactionId: transactionBinding.transaction_id,
+          backendPid: transactionBinding.backend_pid
+        });
+      const signClaims = (overrides: Record<string, unknown>) => {
+        const baseClaims = JSON.parse(issue(
+          "platform.finance.payment.read", "platform_list_payment_submissions"
+        ).payload) as Record<string, unknown>;
+        const payload = JSON.stringify({ ...baseClaims, ...overrides, jti: randomUUID() });
+        return {
+          payload,
+          signature: createHmac("sha256", financeMfaSigningKey).update(payload, "utf8").digest("base64url")
+        };
+      };
+      const expectDenied = async (assertion: { payload: string; signature: string }) => {
+        await replayClient.query("SAVEPOINT finance_mfa_negative");
+        await expect(replayClient.query(financeListSql, [
+          verifierId, assertion.payload, assertion.signature
+        ])).rejects.toMatchObject({ code: "42501" });
+        await replayClient.query("ROLLBACK TO SAVEPOINT finance_mfa_negative");
+        await replayClient.query("RELEASE SAVEPOINT finance_mfa_negative");
+      };
+
+      const validAssertion = issue("platform.finance.payment.read", "platform_list_payment_submissions");
+      await expectDenied({ ...validAssertion, signature: "A".repeat(43) });
+      await expectDenied({ payload: "{malformed-json", signature: "A".repeat(43) });
+      await expectDenied(issue("platform.finance.settlement.read", "platform_list_payment_submissions"));
+      await expectDenied(issue("platform.finance.payment.read", "platform_list_settlements"));
+      await expectDenied(issue("platform.finance.payment.read", "platform_list_payment_submissions", randomUUID()));
+      await expectDenied(signClaims({ aud: "wrong-database-audience" }));
+      await expectDenied(signClaims({ user_id: randomUUID() }));
+      await expectDenied(signClaims({ oidc_issuer: "https://untrusted-issuer.invalid" }));
+      await expectDenied(signClaims({ session_binding: "ab".repeat(32) }));
+      await expectDenied(signClaims({ amr: [] }));
+      const nowEpoch = Math.floor(Date.now() / 1000);
+      await expectDenied(signClaims({
+        auth_time: nowEpoch - 20, iat: nowEpoch - 10, exp: nowEpoch - 1
+      }));
+      await expectDenied(signClaims({
+        auth_time: nowEpoch + 10, iat: nowEpoch + 10, exp: nowEpoch + 20
+      }));
+
+      // A different backend/transaction cannot use an assertion bound to this
+      // still-open transaction; the original backend can then consume it once.
+      await foreignClient.query("BEGIN");
+      await foreignClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      await expect(foreignClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ])).rejects.toMatchObject({ code: "42501" });
+      await foreignClient.query("ROLLBACK");
+      await replayClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ]);
+      await expect(replayClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ])).rejects.toMatchObject({ code: "42501" });
       await replayClient.query("ROLLBACK");
 
       await replayClient.query("BEGIN");
@@ -1489,11 +1542,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
         [verifierId]
       );
-      await expect(replayClient.query(financeListSql, financeListValues))
-        .rejects.toMatchObject({ code: "42501" });
+      await expect(replayClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ])).rejects.toMatchObject({ code: "42501" });
       await replayClient.query("ROLLBACK");
     } finally {
       replayClient.release();
+      foreignClient.release();
     }
 
     const repeatedPayment = await request(app)
