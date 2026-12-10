@@ -70,10 +70,14 @@ try {
   assert.match(await page.locator("#agentOutput").textContent(), /کمپین آزمایشی/u);
   assert.match(await page.locator("#agentOutput").textContent(), /متن پیشنهادی/u);
   const previousOpportunities = await page.locator("#oppList .listrow").count();
-  await page.locator('#oppForm input[name="name"]').fill("مشتری آزمایشی");
+  const untrustedOpportunityName = '<img src=x onerror="document.body.dataset.xss=1">';
+  await page.locator('#oppForm input[name="name"]').fill(untrustedOpportunityName);
   await page.locator('#oppForm input[name="interest"]').fill("محصول نمونه");
   await page.locator("#oppForm button[type=submit]").click();
   assert.equal(await page.locator("#oppList .listrow").count(), previousOpportunities + 1);
+  assert.equal(await page.locator("#oppList img").count(), 0);
+  assert.equal(await page.locator("body").getAttribute("data-xss"), null);
+  assert.ok((await page.locator("#oppList").textContent()).includes(untrustedOpportunityName));
   await page.locator("#productSearch").fill("محصولی که وجود ندارد");
   assert.match(await page.locator("#productGrid").textContent(), /محصولی با این مشخصات پیدا نشد/u);
   await page.locator("#productSearch").fill("");
