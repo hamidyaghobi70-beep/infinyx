@@ -53,8 +53,7 @@ exports.up = pgm => {
       tenant_id text NOT NULL,
       order_id uuid NOT NULL,
       snapshot_id uuid NOT NULL,
-      evaluation_status varchar(32) NOT NULL
-        CHECK (evaluation_status IN ('evaluated_none', 'evaluated_with_discounts')),
+      evaluation_status smallint NOT NULL CHECK (evaluation_status IN (0, 1)),
       discount_id varchar(128),
       amount_minor_units bigint NOT NULL CHECK (amount_minor_units >= 0),
       stacking_order integer,
@@ -62,10 +61,10 @@ exports.up = pgm => {
       currency_code varchar(3) NOT NULL,
       currency_minor_unit_exponent smallint NOT NULL,
       CONSTRAINT rinovyx_ofg02_discount_evaluation_shape CHECK (
-        (evaluation_status = 'evaluated_none' AND discount_id IS NULL
+        (evaluation_status = 0 AND discount_id IS NULL
           AND amount_minor_units = 0 AND stacking_order IS NULL)
         OR
-        (evaluation_status = 'evaluated_with_discounts' AND discount_id IS NOT NULL
+        (evaluation_status = 1 AND discount_id IS NOT NULL
           AND discount_id <> '' AND stacking_order IS NOT NULL AND stacking_order >= 0)
       ),
       CONSTRAINT rinovyx_ofg02_discount_evaluation_identity
@@ -78,7 +77,7 @@ exports.up = pgm => {
 
     CREATE UNIQUE INDEX rinovyx_ofg02_discount_none_once
       ON public.rinovyx_order_financial_discount_evaluations(tenant_id, snapshot_id)
-      WHERE evaluation_status = 'evaluated_none';
+      WHERE evaluation_status = 0;
 
     CREATE TABLE public.rinovyx_order_financial_discount_allocations (
       discount_allocation_id uuid PRIMARY KEY,
@@ -301,8 +300,8 @@ exports.up = pgm => {
       END IF;
 
       SELECT count(*),
-             count(*) FILTER (WHERE evaluation_status = 'evaluated_none'),
-             count(*) FILTER (WHERE evaluation_status = 'evaluated_with_discounts'),
+             count(*) FILTER (WHERE evaluation_status = 0),
+             count(*) FILTER (WHERE evaluation_status = 1),
              COALESCE(sum(amount_minor_units::numeric), 0)
         INTO discount_eval_count, discount_none_count, discount_with_count, discount_eval_total
         FROM public.rinovyx_order_financial_discount_evaluations
