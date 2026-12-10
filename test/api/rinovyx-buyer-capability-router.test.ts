@@ -1,4 +1,5 @@
 import express from "express";
+import { Readable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
@@ -124,7 +125,7 @@ describe("RINOVYX buyer capability boundary", () => {
       putQuarantined: vi.fn().mockResolvedValue({
         objectKey, byteSize: 12, sha256: "a".repeat(64)
       }),
-      openQuarantined: vi.fn(() => (await import("node:stream")).Readable.from([
+      openQuarantined: vi.fn(() => Readable.from([
         Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4])
       ])),
       promoteClean: vi.fn(),
