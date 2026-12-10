@@ -1,8 +1,8 @@
 # RINOVYX — Route-to-Feature Entitlement Matrix
 
 **Document ID:** RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001  
-**Revision:** R0.2.0  
-**Status:** DRAFT — FOUNDER DESIGN BASELINE APPROVED — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
+**Revision:** R0.3.0  
+**Status:** DRAFT — CURRENT FOUNDER-APPROVED CATALOG — NOT APPROVED FOR PUBLICATION OR ACTIVATION  
 **Parent:** RINOVYX-HYBRID-REVENUE-ARCH-001 R0.1.0  
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Evidence baseline:** PR #177 head `3fd97adf45833a66cd4d04c3548276d29749da97`  
@@ -12,7 +12,7 @@
 
 This matrix maps the authenticated RINOVYX API composition to product capability groups and proposes stable feature-key boundaries for later entitlement enforcement. It is a source-grounded architecture inventory, not a declaration that all routes are complete, available to customers, or assigned to a paid tier.
 
-This document deliberately does not set prices, currencies, billing intervals, numeric quotas, trial/grace periods, tax treatment, commission concessions, or plan-to-feature assignments. Those commercial decisions remain open for Founder review.
+The current Founder-approved catalog version `2026-12-10.2` sets six plan identities, monthly prices and active-product capacity bands. This matrix does not set feature-to-plan assignments, billing-period discounts, customer/lead or team quotas, storage limits, AI allowances, trial/grace behavior, tax treatment or commission concessions.
 
 ## 2. Evidence and classification
 
@@ -73,7 +73,7 @@ No provider call, automated customer message, ad publication, or autonomous acti
 
 ### 4.4 Commission capabilities
 
-Commission routes must not be placed into Basic/Professional/Pro/Business as if commission obligations were a paid subscription feature. Their access is controlled by tenant membership, commission-specific permissions, Commission Agreement state, and separate platform/finance authorization. A plan may not silently discount, waive, or alter commission.
+Commission routes must not be placed into subscription tiers as if commission obligations were a paid subscription feature. Their access is controlled by tenant membership, commission-specific permissions, Commission Agreement state, and separate platform/finance authorization. A plan may not silently discount, waive, or alter commission.
 
 ## 5. Enforcement contract required before implementation
 
@@ -100,17 +100,16 @@ The following are not included as store plan entitlements:
 - autonomous Instagram messaging, scraping or unreviewed external actions;
 - features that are not implemented and release-verified.
 
-## 7. Open product decisions before pricing
+## 7. Open product decisions before publication
 
-The following must be resolved before numeric pricing is defensible:
-- final P0/P1 scope and which capabilities are genuinely release-ready;
-- which candidate capabilities are included in each of the four plans;
-- whether CSV and team features are tier inclusions or optional add-ons;
-- whether AI assistance is included in every plan, metered separately, or limited to selected tiers;
-- whether the Business tier is self-serve or contract-based;
-- the minimum recovery/read-only experience after subscription lapse;
-- the authoritative market, legal seller, tax and invoicing model;
-- whether one subscription covers one store workspace or a broader account.
+The current catalog version `2026-12-10.2` is approved for monthly price and active-product design only. Before publication:
+- Approve feature-to-plan assignments separately; the current catalog does not assign routes or capabilities to tiers.
+- Set customer/lead, team-seat, storage, export and history quotas from measured usage and infrastructure cost.
+- Approve any billing-period discount separately; no quarterly/semiannual/annual discount is currently effective.
+- Keep the current V0.1 offer catalog trial-free.
+- Define AI credit/usage allowance only after durable tenant usage/spend accounting and provider cost validation; no free AI credits are included.
+- Complete exact endpoint-to-feature mapping, register feature keys and implement trusted server-side entitlement checks.
+- Complete legal/accounting review and all implementation/security/release gates before customer-facing availability.
 
 ## 8. Acceptance state
 
@@ -123,8 +122,10 @@ The following must be resolved before numeric pricing is defensible:
 | Subscription snapshot loader | NOT FOUND IN BOUNDED REVIEW |
 | Runtime entitlement checks | NOT OBSERVED IN AUTHENTICATED ROUTERS |
 | Tier assignments | PENDING FOUNDER DECISION |
-| Numeric quotas | NOT SET |
-| Pricing | NOT SET — NEXT DECISION PACKAGE |
+| Active-product capacity bands | FOUNDER APPROVED — DESIGN BASELINE |
+| Other numeric quotas | NOT SET |
+| Monthly catalog prices | FOUNDER APPROVED — DESIGN BASELINE |
+| Multi-period discounts / free trial | NOT APPROVED / NOT INCLUDED |
 | Production readiness | HOLD |
 
 ## 9. Non-authorization
@@ -134,27 +135,33 @@ This document does not authorize source-code changes, route guards, feature-key 
 **Disposition:** ROUTE-GROUP MAPPING COMPLETE AT ARCHITECTURE LEVEL; EXACT ENDPOINT MAPPING AND COMMERCIAL TIER ASSIGNMENT REMAIN OPEN. The next Founder decision package is the four-plan feature allocation followed by pricing, quotas and billing terms.
 
 
-## 10. Founder pricing decision alignment — R0.2.0
+## 10. Current catalog alignment — R0.3.0
 
-The Founder has approved the proposed monthly price anchors as a design baseline only:
-- Basic: 299,000 toman/month
-- Professional: 699,000 toman/month
-- Pro: 1,490,000 toman/month
-- Business: from 3,900,000 toman/month, contract-based
+**Catalog version:** `2026-12-10.2`
 
-The proposed discount schedule is 0% monthly, 5% quarterly, 10% semiannual, and 15% annual. Preliminary quota assumptions and AI cost guardrails are documented in `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`.
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
 
-This decision does not assign every route to a paid tier and does not make any route commercially available. The route-to-feature mapping remains a security/product inventory; exact endpoint mapping, feature-key registration, and runtime enforcement remain unverified or incomplete.
+The monthly price and active-product capacity bands are approved for design baseline only. There is no free trial and no approved quarterly/semiannual/annual discount. Other quotas and feature-to-plan assignments remain unapproved. Paid offers remain non-purchasable until billing, entitlements, legal review and separate activation approval are complete.
 
 ### 10.1 Corrected decision register
 
 | Item | State |
 |---|---|
-| Four plan identities | Recorded |
+| Six plan identities and catalog version | FOUNDER APPROVED — DESIGN ONLY |
 | Monthly price anchors | FOUNDER APPROVED — DESIGN ONLY |
-| Billing discount schedule | APPROVED FOR DESIGN BASELINE |
-| Numeric capacity assumptions | PROPOSED; validation pending |
-| AI credit coefficients | OPEN; provider cost evidence required |
+| Active-product capacity bands | FOUNDER APPROVED — DESIGN ONLY |
+| Billing-period discount schedule | NOT APPROVED |
+| Free trial in current V0.1 catalog | NOT INCLUDED |
+| Other numeric quotas (customers, seats, storage, exports) | NOT SET |
+| AI credits/provider allowances | NO FREE CREDITS; PAID ALLOWANCES NOT APPROVED |
+| Feature-to-plan assignment | PENDING FOUNDER DECISION |
 | Exact endpoint-to-feature mapping | PARTIAL |
 | Feature keys registered in runtime catalog | NOT VERIFIED |
 | Subscription snapshot loader | NOT FOUND IN BOUNDED REVIEW |
@@ -162,18 +169,13 @@ This decision does not assign every route to a paid tier and does not make any r
 | Plan publication / purchasability | NOT AUTHORIZED |
 | Production readiness | HOLD |
 
-Earlier statements in this document that pricing is "not set" are superseded only as to the design baseline. No production commercial configuration is implied.
+This decision does not assign every route to a paid tier and does not make any route commercially available. The route-to-feature mapping remains a security/product inventory; exact endpoint mapping, feature-key registration and runtime enforcement remain unverified or incomplete.
 
-**Authorization boundary:** no source-code changes, route guards, feature-key registration, migrations, database permission changes, provider connections, payment collection, deployment, release, or customer onboarding are authorized.
-
-
+**Authorization boundary:** no source-code changes, route guards, feature-key registration, migrations, database permission changes, provider connections, payment collection, deployment, release or customer onboarding are authorized.
 
 ## Evidence and commercial-baseline reconciliation (R0.2.1)
 
-This addendum supersedes conflicting earlier status statements in this document solely as follows:
-- Founder-approved monthly price anchors and the proposed 0/5/10/15 percent billing-period discount schedule are approved for design baseline only, as detailed in RINOVYX-PRICING-AND-QUOTA-POLICY-001.
-- Publication, purchasability, checkout, payment collection and production activation remain unauthorized.
-- Preliminary quota values are not customer promises and remain subject to provider-cost and pilot validation.
+This addendum supersedes earlier plan-price, capacity and discount statements in this document. The current six-tier catalog version `2026-12-10.2` approves monthly prices and active-product capacity bands for design use only. No free trial or multi-period discount is included. Other numeric quotas and feature-to-plan assignments remain unapproved. Publication, purchasability, checkout, payment collection and production activation remain unauthorized.
 - Plan entitlement and route registration do not prove that a feature is implemented or release-ready. The current authenticated router evidence must be interpreted separately from subscription lifecycle and financial design.
 - The authenticated route composition inspected at base evidence commit fca126429bbd0cd526769e753a2cf600c10478fc did not include a Subscription Router. This is an evidence snapshot, not a claim about later commits; any later implementation requires fresh read-only verification.
 
