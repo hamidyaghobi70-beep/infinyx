@@ -44,6 +44,7 @@ These PRs are not a single linear, merge-ready chain. Their base branches differ
 - Uploads remain fail-closed until the independent scanner/verifier and attestation trust boundary is complete.
 - No production DDL, live payment, payout, deployment, or public release in this workstream.
 - AI usage must be bounded and optional; prefer deterministic flows and prepared responses before paid model calls.
+- Facebook is supported for local draft planning and opportunity attribution only; Meta account connection, automatic publishing, messaging and paid ads remain disabled until separately authorized.
 - Current approved subscription bands and category commission rules are product requirements, not inferred defaults.
 
 ## 4. Integration sequence
