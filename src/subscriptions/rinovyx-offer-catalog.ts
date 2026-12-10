@@ -12,7 +12,8 @@ export type RinovyxOfferCode =
   | "base"
   | "professional"
   | "commercial"
-  | "enterprise";
+  | "enterprise"
+  | "special";
 
 export interface RinovyxOffer {
   readonly code: RinovyxOfferCode;
@@ -61,7 +62,7 @@ export const RINOVYX_OFFERS: readonly RinovyxOffer[] = Object.freeze([
     nameFa: "حرفه‌ای",
     nameEn: "Professional",
     minActiveProducts: 31,
-    maxActiveProducts: 150,
+    maxActiveProducts: 100,
     monthlyPriceToman: "1048500",
     billingPeriod: "monthly"
   }),
@@ -70,8 +71,8 @@ export const RINOVYX_OFFERS: readonly RinovyxOffer[] = Object.freeze([
     code: "commercial",
     nameFa: "تجاری",
     nameEn: "Commercial",
-    minActiveProducts: 151,
-    maxActiveProducts: 500,
+    minActiveProducts: 101,
+    maxActiveProducts: 300,
     monthlyPriceToman: "2235000",
     billingPeriod: "monthly"
   }),
@@ -80,8 +81,18 @@ export const RINOVYX_OFFERS: readonly RinovyxOffer[] = Object.freeze([
     code: "enterprise",
     nameFa: "سازمانی",
     nameEn: "Enterprise",
-    minActiveProducts: 501,
-    maxActiveProducts: 2000,
+    minActiveProducts: 301,
+    maxActiveProducts: 1000,
+    monthlyPriceToman: null,
+    billingPeriod: "contract"
+  }),
+  Object.freeze({
+    ...draft,
+    code: "special",
+    nameFa: "ویژه",
+    nameEn: "Special",
+    minActiveProducts: 1001,
+    maxActiveProducts: Number.MAX_SAFE_INTEGER,
     monthlyPriceToman: null,
     billingPeriod: "contract"
   })
@@ -91,7 +102,7 @@ export function findRinovyxOfferForProductCount(
   activeProductCount: number
 ): RinovyxOffer | null {
   if (!Number.isSafeInteger(activeProductCount) ||
-      activeProductCount < 0 || activeProductCount > 2000) {
+      activeProductCount < 0 || activeProductCount > Number.MAX_SAFE_INTEGER) {
     return null;
   }
 
