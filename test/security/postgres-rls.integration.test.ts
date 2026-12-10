@@ -2350,12 +2350,12 @@ const fixtureClient = await adminPool.connect();
           'EXECUTE'
         ) AS app_buyer_receipt_transition,
         has_function_privilege(
-          $1,
+          $1::name,
           'public.rinovyx_transition_product_image_scan(text, uuid, varchar)'::regprocedure,
           'EXECUTE'
         ) AS test_role_product_transition,
         has_function_privilege(
-          $1,
+          $1::name,
           'public.rinovyx_buyer_record_clean_receipt(bytea, uuid, varchar, char, varchar, bigint, uuid)'::regprocedure,
           'EXECUTE'
         ) AS test_role_buyer_receipt_transition
