@@ -167,6 +167,19 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
+  it("accepts Facebook as a first-class marketing plan channel", async () => {
+    const { pool } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/plan")
+      .query({ tenantId })
+      .send({ productId, channel: "facebook" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.plan.channel).toBe("facebook");
+    expect(response.body.plan.executionChecklist.join(" ")).toContain("Facebook");
+    expect(response.body.plan.safetyNotes.join(" ")).toContain("انتشار");
+  });
+
   it("denies a viewer permission to generate plans and does not read product data", async () => {
     const { pool, statements } = createMarketingPool("viewer");
     const app = await createApp(pool);
