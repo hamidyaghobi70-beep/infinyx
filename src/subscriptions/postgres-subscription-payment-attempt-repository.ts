@@ -62,7 +62,7 @@ function validText(value: string, maximum = 256): boolean {
 function validUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);
 }
-function validZarinpalRedirectUrl(value: string, authority: string): boolean {
+export function isValidZarinpalRedirectUrl(value: string, authority: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(value);
@@ -202,7 +202,7 @@ export function createPostgresSubscriptionPaymentAttemptRepository(input: {
     }): Promise<SubscriptionPaymentAttempt | null> {
       if (!validUuid(inputAuthority.attemptId) ||
           !/^[A-Za-z0-9_-]{8,64}$/u.test(inputAuthority.authority) ||
-          !validZarinpalRedirectUrl(inputAuthority.redirectUrl, inputAuthority.authority) ||
+          !isValidZarinpalRedirectUrl(inputAuthority.redirectUrl, inputAuthority.authority) ||
           (inputAuthority.expiresAt !== null && !Number.isFinite(Date.parse(inputAuthority.expiresAt)))) {
         throw new TypeError("Invalid ZarinPal authority binding");
       }
