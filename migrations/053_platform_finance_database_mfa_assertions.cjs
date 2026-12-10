@@ -86,6 +86,8 @@ exports.up = pgm => {
       session_id_hash, user_id, issuer, subject, revoked_at,
       idle_expires_at, absolute_expires_at, user_session_security_generation
     ) ON public.web_sessions TO infinyx_platform_finance_executor;
+    GRANT EXECUTE ON FUNCTION public.user_session_security_generation_matches(uuid, integer)
+      TO infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_finance_mfa_signature_matches(
       p_expected bytea,
@@ -192,7 +194,7 @@ exports.up = pgm => {
          OR COALESCE(claims->>'acr', '') = ''
          OR jsonb_array_length(claims->'api_audience') NOT BETWEEN 1 AND 8
          OR jsonb_array_length(claims->'amr') NOT BETWEEN 1 AND 16
-         OR NULLIF(current_setting('app.user_id', true), '') IS DISTINCT FROM p_actor_user_id::text THEN
+         OR lower(NULLIF(current_setting('app.user_id', true), '')) IS DISTINCT FROM lower(p_actor_user_id::text) THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
       END IF;
 
