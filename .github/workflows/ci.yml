@@ -22,6 +22,7 @@ on:
       - feat/rinovyx-free-product-capacity
       - feat/rinovyx-product-taxonomy
       - feat/rinovyx-product-image-upload
+      - fix/rinovyx-upload-scanner-boundary-20261210
       - feat/rinovyx-unified-help-center
       - feat/rinovyx-buyer-checkout-payments
       - feat/rinovyx-contextual-guidance
@@ -45,6 +46,7 @@ on:
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
       - security/revocation-038-review-base
+      - feat/rinovyx-product-image-upload
       - feat/rinovyx-unified-help-center
       - feat/rinovyx-contextual-guidance
 
@@ -127,7 +129,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
