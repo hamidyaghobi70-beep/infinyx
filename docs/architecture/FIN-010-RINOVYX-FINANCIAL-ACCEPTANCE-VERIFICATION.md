@@ -311,3 +311,12 @@ Registered artifact: `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md` (ID: `R
 The artifact freezes the required exact-head protocol and source inventory across order writers/confirmation, receipt and outbox, commission/ledger consumers, tenant/RLS, currency, migration runner, tests and CI. It records the exact-head tree count (403 entries; 46 migration files) and duplicate `030_` prefix. It defines 12 required deliverables, evidence provenance, stop conditions and a separate Founder implementation authorization boundary.
 
 **Status:** OFG-00 PREPARED, NOT EXECUTED; OFG-01..06 NOT STARTED. No code, SQL, migration, test execution, database query, production access, backfill, provider or worker operation was performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD. PR #177 must remain Open/Draft/Not Merged.
+
+
+## OFG-00 exact-head execution traceability (R1.7.0)
+
+Execution report: `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md` (ID: `RINOVYX-ORDER-FIN-OFG-00-EXEC-001`, R0.1.0), exact baseline PR #177 HEAD `20d47d5eb6842ee7e2d4dce3fe6fa688e5c6cae9`, base `4bdc889671ea50de7f52c44bdd6e1557e67e37e3`, recursive tree 404 entries, not truncated.
+
+Exact-SHA CI #48442443685 and Browser E2E #48442443690 succeeded. The read-only source review confirms that orders still force subtotal=total; seller receipts and commission assessment both consume that legacy total for different financial meanings; no dedicated receipt-to-commission PostgreSQL acceptance path or complete accepted commission-agreement runtime was identified; the suspension outbox remains without an in-repository worker and app-role lifecycle access; and IRR/toman denomination conversion remains open. The explicit migration syntax-check script omits the second `030_` migration, while the full disposable PostgreSQL migration job succeeded on this SHA.
+
+**Disposition:** OFG-00 READ-ONLY EXECUTION COMPLETE — BOUNDED INVENTORY; IMPLEMENTATION HOLD. Exhaustive read-only/report/export consumer mapping is not proven. OFG-01..OFG-06 not executed. No implementation, migration, manual test, production access, provider/worker operation, financial cutover, merge, release or deployment authorized. Customer billing and financial activation remain NOT READY. PR #177 must remain Open/Draft/Not Merged.
