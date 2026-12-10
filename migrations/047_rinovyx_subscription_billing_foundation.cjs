@@ -286,9 +286,13 @@ exports.up = pgm => {
     CREATE INDEX rinovyx_subscription_payment_event_invoice_idx
       ON public.rinovyx_subscription_payment_events(tenant_id, invoice_id, created_at DESC);
 
-    GRANT SELECT, INSERT, UPDATE ON public.rinovyx_subscriptions TO infinyx_app;
+    GRANT SELECT, INSERT ON public.rinovyx_subscriptions TO infinyx_app;
+    GRANT UPDATE (status, current_period_start, current_period_end,
+                  cancel_at_period_end, version, updated_at)
+      ON public.rinovyx_subscriptions TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_subscription_invoices TO infinyx_app;
-    GRANT UPDATE (status, paid_at) ON public.rinovyx_subscription_invoices TO infinyx_app;
+    GRANT UPDATE (status, issued_at, paid_at)
+      ON public.rinovyx_subscription_invoices TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_subscription_payment_attempts TO infinyx_app;
     GRANT UPDATE (authority, state, redirect_url, expires_at, provider_reference_id, verified_at, updated_at)
       ON public.rinovyx_subscription_payment_attempts TO infinyx_app;
