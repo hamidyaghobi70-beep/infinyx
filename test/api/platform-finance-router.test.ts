@@ -98,6 +98,21 @@ describe("platform finance API boundary", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it("rejects control characters in seller payment rejection reasons", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+
+    const response = await request(app)
+      .post("/finance/buyer-payment-instructions/10000000-0000-4000-8000-000000000099/reject")
+      .send({ reason: `Invalid${String.fromCharCode(0)}reason` });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_rejection_reason" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed payment identifiers before acquiring a database connection", async () => {
     const pool = {
       connect: vi.fn(),
