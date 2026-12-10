@@ -242,9 +242,10 @@ export function createPlatformFinanceRouter(
       response.status(200).set({
         "Content-Type": reference.mimeType,
         "Content-Length": String(reference.byteSize),
-        "Content-Disposition": "inline",
+        "Content-Disposition": "attachment",
         "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff"
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'"
       });
       const stream = media.store.openClean(reference.objectKey);
       stream.on("error", () => {
