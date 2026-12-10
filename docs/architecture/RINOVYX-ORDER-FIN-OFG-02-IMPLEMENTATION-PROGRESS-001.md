@@ -1,11 +1,11 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.1.0`
+- Revision: `R0.2.0`
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
-- Latest branch head after this progress update: `f1de940bd8d2c42be80dd15f1ea50bd974f9ede4`
+- Branch comparison: 9 commits ahead of design baseline `42c39e2c1702a93a5e093343f2e0cc7857821cb3`; 0 behind at inspection time.
 
 ## 1. Authorization boundary
 
@@ -61,3 +61,22 @@ Before completing OFG-02:
 `PARTIAL — NON-PRODUCTION ONLY — NOT VERIFIED — NOT READY FOR INTEGRATION`.
 
 PR #177 remains untouched and must remain Open / Draft / Not Merged. No production financial activation is authorized.
+
+
+## 8. Read-only integration inspection
+
+Inspected the current order router and migration 047 on the implementation branch. The existing confirmation handler still creates only a `legacy-subtotal-only-v1` snapshot with zero discount/tax/shipping/other charges. It then confirms the order. The migration 047 validator requires payable total to equal the legacy order total and preserves the legacy-only zero-component rule. The receipt endpoint reads `orders.total_minor_units`; it has not been moved to the OFG-02 snapshot.
+
+Therefore the calculation kernel is not yet integrated into order confirmation. Doing so before additive schema/validator evolution and trusted evidence inputs would either be rejected by the database or misrepresent unknown financial components as zero. No unsafe shortcut was taken.
+
+## 9. Current disposition and next gate
+
+- Pure calculation kernel: implemented, unverified.
+- Compatibility plan: updated to R0.2.0 with observed router/validator dependencies.
+- Confirmation persistence and child evidence: not implemented.
+- Receipt/commission consumer migration: not implemented.
+- Tests/build/typecheck/CI: not run; separate authorization remains required.
+- RLS/grants for new OFG-02 tables: not changed; separate Founder authorization required before executable migration preparation/application.
+- PR #177: untouched; must remain Open / Draft / Not Merged.
+
+Next safe work is to finalize the additive data contract and migration design without executing database operations or changing RLS/grants. Status remains `PARTIAL — NON-PRODUCTION ONLY — NOT VERIFIED — NOT READY FOR INTEGRATION`.
