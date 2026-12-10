@@ -7,6 +7,7 @@ import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 import { ClamAvInstreamScanner } from "./security/clamav-instream-scanner.js";
+import { createPlatformFinanceMfaAssertionIssuer } from "./security/platform-finance-mfa-assertion.js";
 import type { RinovyxMediaDependencies } from "./storage/rinovyx-media-dependencies.js";
 import { FilesystemPrivateMediaStore } from "./storage/private-media-store.js";
 
@@ -33,6 +34,20 @@ try {
     };
     financePool = config.PLATFORM_FINANCE_DATABASE_URL
       ? createPostgresPool({ ...process.env, DATABASE_URL: config.PLATFORM_FINANCE_DATABASE_URL })
+      : undefined;
+    const platformFinanceMfaPolicy = {
+      requiredAcr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_ACR, "OIDC_MFA_REQUIRED_ACR"),
+      requiredAmr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_AMR, "OIDC_MFA_REQUIRED_AMR"),
+      maxAgeSeconds: config.OIDC_MFA_MAX_AGE_SECONDS
+    };
+    const financeMfaAssertionIssuer = config.PLATFORM_FINANCE_MFA_KEY_ID &&
+      config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64
+      ? createPlatformFinanceMfaAssertionIssuer({
+          keyId: config.PLATFORM_FINANCE_MFA_KEY_ID,
+          signingKey: Buffer.from(config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64, "base64"),
+          audience: "infinyx-platform-finance-db",
+          mfaPolicy: platformFinanceMfaPolicy
+        })
       : undefined;
 
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
@@ -79,11 +94,7 @@ try {
         clientSecret: requiredRuntimeValue(config.OIDC_CLIENT_SECRET, "OIDC_CLIENT_SECRET"),
         redirectUri: requiredRuntimeValue(config.OIDC_REDIRECT_URI, "OIDC_REDIRECT_URI"),
         publicOrigin: requiredRuntimeValue(config.PUBLIC_ORIGIN, "PUBLIC_ORIGIN"),
-        platformFinanceMfaPolicy: {
-          requiredAcr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_ACR, "OIDC_MFA_REQUIRED_ACR"),
-          requiredAmr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_AMR, "OIDC_MFA_REQUIRED_AMR"),
-          maxAgeSeconds: config.OIDC_MFA_MAX_AGE_SECONDS
-        }
+        platformFinanceMfaPolicy
       },
       sessionEncryptionKey: Buffer.from(
         requiredRuntimeValue(config.SESSION_ENCRYPTION_KEY_BASE64, "SESSION_ENCRYPTION_KEY_BASE64"),
@@ -99,7 +110,8 @@ try {
       ),
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       ...(productMedia === undefined ? {} : { productMedia }),
-      ...(financePool === undefined ? {} : { platformFinancePool: financePool })
+      ...(financePool === undefined ? {} : { platformFinancePool: financePool }),
+      ...(financeMfaAssertionIssuer === undefined ? {} : { financeMfaAssertionIssuer })
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
