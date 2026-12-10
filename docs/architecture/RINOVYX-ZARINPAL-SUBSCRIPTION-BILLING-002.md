@@ -16,7 +16,7 @@ The following capacity bands supersede all older capacity drafts. Boundaries are
 
 | Plan | Active products | Monthly price |
 |---|---:|---:|
-| Free (رایگان) | 1–3 | 0 toman |
+| Free (رایگان) | 0–3 | 0 toman |
 | Base (پایه) | 4–30 | 448,500 toman |
 | Professional (حرفه‌ای) | 31–100 | 1,048,500 toman |
 | Commercial (تجاری) | 101–300 | 2,235,000 toman |
@@ -27,7 +27,7 @@ Additional catalog rules:
 
 - There is **no free trial**. Do not implement or advertise any trial period.
 - Product capacity is the maximum number of simultaneously active products per store. A product count must resolve to exactly one plan.
-- The plan boundaries are: Free 1–3; Base 4–30; Professional 31–100; Commercial 101–300; Enterprise 301–1,000; Special 1,001 and above.
+- The plan boundaries are: Free 0–3; Base 4–30; Professional 31–100; Commercial 101–300; Enterprise 301–1,000; Special 1,001 and above.
 - The Founder changed the previous capacity bands. Do not retain the older Professional 31–150, Commercial 151–500, or Enterprise 501–2,000 bands.
 - The previously approved monthly prices remain unchanged for Base, Professional, and Commercial: 448,500; 1,048,500; and 2,235,000 toman respectively. No new price was approved for Enterprise or Special; both require a custom quote and must not be assigned an inferred fixed checkout price.
 - Prices are denominated and displayed in toman. Gateway requests use exact whole Rial amounts (1 toman = 10 Rial); convert using integer arithmetic only.
