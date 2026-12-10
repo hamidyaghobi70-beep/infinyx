@@ -220,14 +220,10 @@ export function createPlatformFinanceRouter(
     if (!getAuthenticatedPrincipal(request)) {
       response.status(401).json({ error: "unauthorized" }); return;
     }
-    if (!media) {
-      response.status(503).set("Cache-Control", "no-store, private")
-        .json({ error: "buyer_receipt_storage_unavailable" });
-      return;
-    }
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.read",
       async client => {
+        if (!media) return { unavailable: true as const };
         const result = await client.query<{ result: { objectKey: string; mimeType: string; byteSize: number } | null }>(
           "SELECT public.platform_get_buyer_receipt_content_ref($1::uuid, $2::uuid) AS result",
           [getAuthenticatedPrincipal(request)!.userId, id]
@@ -237,6 +233,11 @@ export function createPlatformFinanceRouter(
     ).then(reference => {
       if (reference === null) {
         if (!response.headersSent) response.status(404).json({ error: "buyer_receipt_not_found" });
+        return;
+      }
+      if ("unavailable" in reference) {
+        response.status(503).set("Cache-Control", "no-store, private")
+          .json({ error: "buyer_receipt_storage_unavailable" });
         return;
       }
       response.status(200).set({
