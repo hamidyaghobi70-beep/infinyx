@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - 'audit/**'
       - foundation/repository-foundation
       - release/**
       - remediation/**
@@ -30,6 +31,7 @@ on:
       - integration/infinyx-core-runtime-v1
   pull_request:
     branches:
+      - feat/rinovyx-product-image-upload
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - feature/rinovyx-revenue-loop-mvp
