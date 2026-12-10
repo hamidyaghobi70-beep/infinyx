@@ -89,3 +89,10 @@ This narrows the API-to-verifier trust boundary but does not implement that data
 - Specified role-specific FORCE RLS lookup policies for the pre-tenant capability/reservation lookup, with ordinary tenant RLS after database-derived tenant resolution.
 - Recorded that migration 049 currently assigns buyer functions to a NOLOGIN BYPASSRLS owner and that migration 047 status access inherits this owner. The redesign must replace both paths; merely adding a new verifier role is insufficient.
 - This remains a design contract only. No new migration, role, credential, queue, worker, database operation, or upload activation was created. Migration-number reconciliation remains a prerequisite.
+
+## PostgreSQL negative-privilege regression coverage — 2026-12-10
+
+- Extended `test/security/postgres-rls.integration.test.ts` to inspect effective EXECUTE privileges for both trusted clean-state transition functions, including the inherited privileges of a test role that is a member of `infinyx_app`.
+- Added direct SQL negative tests proving that the tenant application role cannot call either the product-image clean transition or buyer clean-receipt registration function.
+- These tests run only against the disposable PostgreSQL integration database configured by CI. They do not connect to or modify a production database.
+- Exact-head CI for the new test commit is pending; no pass is claimed until the PostgreSQL job completes.
