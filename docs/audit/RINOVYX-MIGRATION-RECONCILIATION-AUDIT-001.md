@@ -1,0 +1,94 @@
+# RINOVYX Migration Reconciliation and PostgreSQL Validation Audit
+
+**Date:** 2026-12-10  
+**Status:** AUDIT — NO MIGRATIONS EXECUTED — NO MERGE/DEPLOY AUTHORIZED  
+**Audited candidate:** PR #175 head `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`  
+**Repository:** `hamidyaghobi70-beep/infinyx`
+
+## Executive disposition
+
+The migration stack is not safe to execute or merge as currently composed. The immediate blockers are (1) duplicate migration prefix 047 across independent PR lines, (2) incomplete and divergent PR ancestry, (3) a migration syntax-check script that omits a migration file, (4) scanner-attestation bypass through app-role EXECUTE grants, and (5) a Neon test branch whose database has no application schema or migration ledger and therefore cannot validate the chain.
+
+No production database was accessed. No migration, DDL, data backfill, role/grant change, payment operation, merge, or deployment was performed.
+
+## Evidence and findings
+
+### 1. Migration identity and PR ancestry
+
+| Migration identity | PR / branch evidence | Finding |
+|---|---|---|
+| 046 `rinovyx_buyer_checkout_payment_evidence` | PR #174 buyer-checkout branch; inherited by PR #175 | Buyer checkout/payment evidence foundation |
+| 047 `rinovyx_buyer_capability_status` | PR #174 / PR #175 ancestry | Buyer capability status function |
+| 047 `rinovyx_subscription_billing_foundation` | PR #180, branch `feature/rinovyx-zarinpal-subscription-verification-adapter` | Same numeric prefix, different migration; cannot coexist unchanged |
+| 048 `rinovyx_product_images` | PR #175 | Product-image metadata and scan transition |
+| 049 `rinovyx_buyer_receipt_upload` | PR #175 | Buyer receipt upload and clean-receipt registration |
+| 050 `rinovyx_buyer_receipt_finance_review` | PR #175 | Finance review workflow |
+
+PR #174 targets `feat/rinovyx-product-taxonomy` at base SHA `7d858e57b8bbc28c593476ced35dc748f3aa8e48`, with head SHA `4b42cd613c59662be856e33e2552d3b369a2d567`; GitHub reports it not mergeable.
+
+PR #175 targets `feat/rinovyx-buyer-checkout-payments` at base SHA `0c61a57bc3510816fc2f160342d2574193685806`, with head SHA `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`; GitHub reports it not mergeable. Its base SHA is not the current PR #174 head SHA, so the ancestry must be reconciled rather than assuming the latest checkout changes are inherited.
+
+PR #180 introduces a second migration 047 on a separate revenue-architecture base. Its integration point must be selected explicitly. Do not rename an already-applied migration and do not infer a new prefix from an incomplete branch.
+
+### 2. OFG-02 migration status
+
+PR #177 contains the Order Financial / OFG-02 logical migration plan and dependency documentation. The reviewed plan explicitly states that exact physical prefixes and SQL are deferred and that no executable SQL migration was created in that design PR. Its proposed financial units include immutable order snapshots, merchandise-line evidence, discount allocations, typed charge components, integrity/immutability controls, security policy/grants, and later receipt/commission consumer integration.
+
+Therefore the OFG-02 prefixes 048/049 referenced as future reservations in related PR discussion are not verified executable migrations in PR #177. Treat them as reserved design dependencies, not as permission to renumber the current chain. Before assigning final numbers, locate the implementation branch and inspect its exact SQL and ancestry.
+
+### 3. Migration checker coverage gap
+
+At the audited PR #175 head, `package.json` pins `node-pg-migrate@7.6.1` and defines `db:migrate:check` as a manually enumerated chain of `node --check` commands.
+
+The command checks `migrations/030_rinovyx_daily_settlement_ledger.cjs` but omits the second numeric-030 migration `030_rinovyx_lead_conversion_tracking.cjs`, which the financial migration plan itself calls out. This means the current check does not cover every migration file. A generated inventory check should enumerate every `migrations/*.cjs` file, validate unique full filenames and numeric-prefix collisions, and syntax-check each file; it must not reject the existing two-030 pair merely by prefix without first reconciling the repository's documented runner ordering and applied history.
+
+### 4. Scanner-attestation security blocker
+
+The exact SQL in PR #175 shows:
+
+- Migration 048 creates `rinovyx_transition_product_image_scan(...)` as SECURITY DEFINER, creates a NOLOGIN media executor owner role, then grants EXECUTE on the function to ordinary `infinyx_app`.
+- Migration 049 creates `rinovyx_buyer_record_clean_receipt(...)` as SECURITY DEFINER, creates a NOLOGIN BYPASSRLS buyer executor owner role, and grants EXECUTE on the function to ordinary `infinyx_app`.
+- The buyer clean-receipt function validates caller-supplied metadata and inserts the receipt with `upload_state='clean'` plus a `scan_clean` event. The SQL shown does not require a database-verifiable scanner attestation or an authenticated verifier identity.
+
+Consequently, the application role can invoke the privileged function path without database proof that ClamAV actually scanned the exact object/digest. File scanning in the HTTP route is not sufficient as the database trust boundary. Do not activate either upload route. Remove ordinary app-role EXECUTE from the clean-transition/clean-receipt path and design a narrowly scoped verifier identity or signed, database-verifiable attestation bound to object key, digest, MIME, size, scanner version, freshness and replay protection. The runtime caller, role membership, secret delivery and negative PostgreSQL tests must be designed together; simply granting a NOLOGIN role to the app would not solve the boundary.
+
+### 5. Neon disposable test branch inspection
+
+A child branch named `rinovyx-migration-audit-20261210` was created under Neon project `rinovyx-test`, parent `rinovyx-migration-validation`, branch ID `br-small-art-bg4d3244`. It reached state `ready`.
+
+Read-only inspection of database `rinovyx_test` found:
+- PostgreSQL 17.12.
+- `current_user = rinovyx_app`.
+- No user tables in non-system schemas.
+- No RINOVYX tables and no visible migration ledger.
+- The role has `CREATEDB`, `CREATEROLE` and `BYPASSRLS` attributes (it is not a superuser).
+
+This branch is currently an empty schema baseline, not a valid copy of the migration-validation schema. It cannot establish migration ordering, applied-history compatibility, RLS behavior, or least-privilege behavior. Its runtime role is also unsuitable as the sole role for validating tenant-app restrictions because it has BYPASSRLS. Use a dedicated database owner/migration role and separate least-privilege application, finance, buyer-capability and scanner-verifier roles in a disposable fixture. The test branch has not received DDL or data changes.
+
+## Required reconciliation sequence
+
+1. Freeze exact PR heads and bases for #173, #174, #175, #177, #180 and any OFG-02 executable implementation branch. Record the ancestry graph and determine which branches are intended to stack.
+2. Rebase/rebuild the buyer checkout and media branch on the exact accepted predecessor; do not rely on the stale PR #175 base SHA.
+3. Resolve migration 047 collision by assigning unique sequential identities only after the complete intended migration manifest is known. Preserve applied migration filenames and histories; if any prefix has been applied in a shared environment, use a forward-only correction rather than renaming it.
+4. Inspect and integrate actual OFG-02 SQL, if it exists outside PR #177. Allocate its migrations in the same complete sequence.
+5. Replace hand-maintained syntax-check commands with a deterministic full-directory manifest check, including the second 030 file and all new migrations.
+6. Redesign scan transitions so ordinary tenant app credentials cannot assert a clean result. Add negative tests for direct EXECUTE, forged clean state, cross-tenant access, replayed attestations, scanner timeout/outage, and role membership escalation.
+7. Build a fresh disposable PostgreSQL fixture from the reconciled exact candidate SHA, with separate roles and no production data. Capture pre/post migration ledger, schema, constraints, indexes, triggers, RLS policies and grants.
+8. Run full migration-up from empty state, then a second idempotency/status check, PostgreSQL security matrix, and exact-head CI. Do not claim validation until all jobs finish on the same SHA.
+9. Keep all PRs Draft and do not merge, deploy, enable uploads, enable buyer checkout, run financial operations or change production data without separate Founder authorization.
+
+## Acceptance checklist
+
+- [ ] One complete, deterministic migration manifest; no unresolved duplicate numeric prefixes.
+- [ ] Exact PR ancestry reconciled; no unexplained ahead/behind divergence.
+- [ ] Every migration file is syntax-checked.
+- [ ] Fresh disposable PostgreSQL 17 database applies the full chain successfully.
+- [ ] Actual migration ledger and schema diff are captured.
+- [ ] RLS/FORCE RLS and grants pass tests under distinct real test roles.
+- [ ] Tenant app cannot invoke scanner-only privileged transitions.
+- [ ] Clean receipt cannot be recorded without a valid scanner attestation.
+- [ ] Scanner outage/error remains quarantined and fail-closed.
+- [ ] CI and PostgreSQL tests pass on the exact candidate SHA.
+- [ ] No production migration, live financial operation, merge or deployment occurred.
+
+**Disposition:** HOLD migration execution and integration until the above evidence is complete. Continue only on isolated branches and disposable test infrastructure.
