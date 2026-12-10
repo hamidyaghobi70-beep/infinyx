@@ -101,8 +101,8 @@ The following order is dependency-aware; a step is complete only after exact-hea
 - [ ] **Wave 5 — Private media:** complete image safety and durable private storage acceptance before enabling upload in a hosted environment.
 - [ ] **Wave 6 — Android:** verify reproducible APK artifact, install/update compatibility and authenticated API integration before any signed release.
 - [ ] **Wave 7 — Subscription:** reconcile #177/#179/#180, resolve migration collisions, complete invoice issuance, signed callback token, idempotent verification, tenant/RLS integration tests and legal gates. Keep paid offers non-purchasable until all acceptance gates pass.
-- [ ] **Wave 8 — AI:** complete durable usage/spend ledger, tokenizer and egress controls before any external provider. Keep external AI disabled until separately authorized.
-- [ ] **Wave 9 — Demo handoff:** finish the local marketing planner and remaining demo flows, run complete CI and security checks, update PR #178 evidence, then perform one controlled private Render deployment of the consolidated demo branch.
+- [ ] **Wave 8 — AI and agent integration:** PR #161's local-first marketing-agent backend is already merged into the security-foundation ancestry and exposes authenticated campaign-planning/draft and sales-reply suggestion routes. PR #178 currently has local-only UI previews and does not call those APIs. After the base/dependency graph is reconciled, connect the demo controls to `/api/marketing/agent/plan`, `/api/marketing/campaigns/:campaignId/generate-draft` and `/api/sales/assistant/reply-suggestion`; retain seller review and prohibit automatic publishing/sending. Complete durable usage/spend ledger, tokenizer and egress controls before any external provider. Keep external AI disabled.
+- [ ] **Wave 9 — Demo handoff:** finish the connected marketing/sales flows and remaining demo paths, run complete exact-head CI and security checks, update PR #178 evidence, then perform one controlled private Render deployment of the consolidated demo branch.
 
 ## 6. Release acceptance checklist
 
