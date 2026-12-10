@@ -28,6 +28,29 @@ describe("HTTP foundation", () => {
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
+  it("serves the installable RINOVYX demo manifest, icon and scoped service worker", async () => {
+    const [manifest, icon, worker] = await Promise.all([
+      request(app).get("/demo.webmanifest"),
+      request(app).get("/demo-icon.svg"),
+      request(app).get("/demo-sw.js")
+    ]);
+
+    expect(manifest.status).toBe(200);
+    expect(manifest.headers["content-type"]).toContain("application/manifest+json");
+    expect(manifest.body.start_url).toBe("/demo");
+    expect(manifest.body.display).toBe("standalone");
+    expect(manifest.body.icons[0].src).toBe("/demo-icon.svg");
+
+    expect(icon.status).toBe(200);
+    expect(icon.headers["content-type"]).toContain("image/svg+xml");
+    expect(icon.text).toContain("#ff8124");
+
+    expect(worker.status).toBe(200);
+    expect(worker.headers["content-type"]).toContain("javascript");
+    expect(worker.headers["service-worker-allowed"]).toBe("/");
+    expect(worker.text).toContain('"/demo"');
+  });
+
   it("serves the isolated platform finance console outside the seller dashboard", async () => {
     const response = await request(app).get("/platform/finance");
 
