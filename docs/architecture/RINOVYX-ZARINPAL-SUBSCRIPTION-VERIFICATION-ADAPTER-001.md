@@ -17,11 +17,11 @@
 
 ## Explicitly not implemented
 
-- Invoice creation or issuance.
-- Payment-attempt or authority persistence.
+- Invoice creation or issuance. Paid offers remain draft and cannot yet produce an issued invoice.
+- Mounting the payment-attempt repository in an authenticated checkout route.
 - Authenticated checkout or callback HTTP routes.
 - Conversion of browser callback parameters into tenant identity.
-- Automatic invocation of subscription activation.
+- Atomic handoff from a verified payment attempt into the existing subscription payment processor.
 - Refunds, reversals, chargebacks, retries, or reconciliation workers.
 - Merchant credentials, live provider connection, production database migration, deployment, or collection of money.
 
@@ -29,4 +29,4 @@
 
 Before the adapter can be mounted, an approved tenant-scoped persistence layer must atomically bind each payment attempt to its tenant, issued invoice, exact IRR amount, provider account reference, authority, and idempotency key. The callback must resolve that persisted attempt using a server-side identifier, compare the callback authority, call this adapter, and persist the verification result before the existing subscription payment processor is invoked.
 
-No legal invoice is issued by this branch. Commercial activation remains blocked pending the Founder-required legal/accounting sign-off and provider onboarding.
+No legal invoice is issued by this branch. Migration 047 is code only and has not been applied. The authenticated checkout/callback routes and atomic attempt-to-processor handoff remain unimplemented. Commercial activation remains blocked pending legal/accounting sign-off, published plan/price/entitlement versions and provider onboarding.
