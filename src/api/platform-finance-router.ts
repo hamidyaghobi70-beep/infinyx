@@ -240,6 +240,7 @@ export function createPlatformFinanceRouter(
           .json({ error: "buyer_receipt_storage_unavailable" });
         return;
       }
+      const mediaStore = media.store;
       response.status(200).set({
         "Content-Type": reference.mimeType,
         "Content-Length": String(reference.byteSize),
@@ -248,7 +249,7 @@ export function createPlatformFinanceRouter(
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox; default-src 'none'"
       });
-      const stream = media.store.openClean(reference.objectKey);
+      const stream = mediaStore.openClean(reference.objectKey);
       stream.on("error", () => {
         if (!response.headersSent) response.status(503).end();
         else response.destroy();
