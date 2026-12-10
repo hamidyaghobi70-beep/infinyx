@@ -70,22 +70,38 @@ const FINANCE_IDENTITY_QUERY = `
 export async function assertPlatformFinanceDatabaseRole(pool: Pick<Pool, "query">): Promise<void> {
   const result = await pool.query<PlatformFinanceDatabaseIdentity>(FINANCE_IDENTITY_QUERY);
   const identity = result.rows[0];
-  if (!identity || identity.finance_api_member !== true || identity.finance_api_usage !== true ||
-      identity.app_member !== false || identity.executor_member !== false ||
-      identity.direct_memberships.length !== 1 ||
-      identity.direct_memberships[0] !== "infinyx_platform_finance_api" ||
-      identity.privileged_pg_roles.length !== 0 || identity.can_login !== true ||
-      identity.inherits_privileges !== true || identity.bypass_rls !== false ||
-      identity.is_superuser !== false || identity.can_create_db !== false ||
-      identity.can_create_role !== false || identity.can_replicate !== false ||
-      identity.can_create_public_schema_objects !== false ||
-      identity.can_create_database_objects !== false ||
-      identity.can_execute_finance_wrapper !== true ||
-      identity.can_execute_unchecked_function !== false ||
-      identity.can_execute_mfa_verifier !== false ||
-      identity.can_read_signing_keys !== false || identity.can_read_assertion_uses !== false ||
-      identity.can_read_sessions !== false || identity.can_read_account_security !== false ||
-      identity.can_read_staff_accounts !== false) {
-    throw new Error("Platform finance database login does not satisfy the isolated least-privilege role boundary.");
+  if (!identity) {
+    throw new Error("Platform finance database login identity could not be read.");
+  }
+  const failedChecks: string[] = [];
+  if (identity.finance_api_member !== true) failedChecks.push("finance_api_member");
+  if (identity.finance_api_usage !== true) failedChecks.push("finance_api_usage");
+  if (identity.app_member !== false) failedChecks.push("app_member");
+  if (identity.executor_member !== false) failedChecks.push("executor_member");
+  if (identity.direct_memberships.length !== 1 ||
+      identity.direct_memberships[0] !== "infinyx_platform_finance_api") failedChecks.push("direct_memberships");
+  if (identity.privileged_pg_roles.length !== 0) failedChecks.push("privileged_pg_roles");
+  if (identity.can_login !== true) failedChecks.push("can_login");
+  if (identity.inherits_privileges !== true) failedChecks.push("inherits_privileges");
+  if (identity.bypass_rls !== false) failedChecks.push("bypass_rls");
+  if (identity.is_superuser !== false) failedChecks.push("is_superuser");
+  if (identity.can_create_db !== false) failedChecks.push("can_create_db");
+  if (identity.can_create_role !== false) failedChecks.push("can_create_role");
+  if (identity.can_replicate !== false) failedChecks.push("can_replicate");
+  if (identity.can_create_public_schema_objects !== false) failedChecks.push("can_create_public_schema_objects");
+  if (identity.can_create_database_objects !== false) failedChecks.push("can_create_database_objects");
+  if (identity.can_execute_finance_wrapper !== true) failedChecks.push("can_execute_finance_wrapper");
+  if (identity.can_execute_unchecked_function !== false) failedChecks.push("can_execute_unchecked_function");
+  if (identity.can_execute_mfa_verifier !== false) failedChecks.push("can_execute_mfa_verifier");
+  if (identity.can_read_signing_keys !== false) failedChecks.push("can_read_signing_keys");
+  if (identity.can_read_assertion_uses !== false) failedChecks.push("can_read_assertion_uses");
+  if (identity.can_read_sessions !== false) failedChecks.push("can_read_sessions");
+  if (identity.can_read_account_security !== false) failedChecks.push("can_read_account_security");
+  if (identity.can_read_staff_accounts !== false) failedChecks.push("can_read_staff_accounts");
+  if (failedChecks.length > 0) {
+    throw new Error(
+      "Platform finance database login does not satisfy the isolated least-privilege role boundary: " +
+      failedChecks.join(", ")
+    );
   }
 }
