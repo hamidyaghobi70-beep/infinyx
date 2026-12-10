@@ -106,7 +106,9 @@ exports.up = pgm => {
       OWNER TO infinyx_rinovyx_media_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_media_executor;
     REVOKE ALL ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) TO infinyx_app;
+    -- Fail closed: the ordinary API role cannot attest that an isolated scanner completed.
+    -- A separately authenticated scanner/verifier grant is intentionally not provisioned here.
+    REVOKE ALL ON FUNCTION rinovyx_transition_product_image_scan(text, uuid, varchar) FROM infinyx_app;
     REVOKE ALL ON TABLE rinovyx_product_images FROM PUBLIC;
     REVOKE ALL ON TABLE rinovyx_product_images FROM infinyx_app;
     GRANT SELECT, INSERT ON TABLE rinovyx_product_images TO infinyx_app;
