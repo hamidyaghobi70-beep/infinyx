@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { calculateRinovyxCommissionMinorUnits } from "../core/rinovyx-commission-policy.js";
 import { getRinovyxSettlementDate } from "../core/rinovyx-daily-settlement-policy.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -23,16 +22,6 @@ interface OrderAssessmentRow {
   readonly currency_minor_unit_exponent: number;
   readonly total_minor_units: string;
   readonly fulfilled_at: Date | string | null;
-}
-interface AssessmentRow {
-  readonly assessment_id: string;
-  readonly order_id: string;
-  readonly currency_code: string;
-  readonly commissionable_merchandise_minor_units: string;
-  readonly rate_bps: number;
-  readonly commission_minor_units: string;
-  readonly settlement_date: string;
-  readonly state: string;
 }
 interface StatementGroup {
   readonly currency_code: string;
@@ -65,11 +54,10 @@ function validDate(value: string): boolean {
 
 /**
  * RINOVYX commission runtime foundation.
- * Assessment requires an explicit seller attestation that the customer paid.
- * Only fulfilled, campaign-attributed orders are eligible. Commission is calculated
- * on original merchandise line totals before store-funded discounts; shipping is
- * excluded. Order-level discounts do not reduce the commission basis. No customer
- * funds are held or transferred here.
+ * DEC-FIN-02/04 require verified net-merchandise evidence and an accepted,
+ * effective per-store agreement. DEC-FIN-09 keeps restrictions manual-only.
+ * Assessment remains fail-closed until buyer receipt verification, immutable
+ * financial snapshots and store agreement acceptance are integrated.
  */
 export function createRinovyxCommissionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -79,9 +67,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  // Merchant self-service rate changes are disabled. No commission rate is
-  // Founder-approved yet; assessment fails closed until an approved, versioned
-  // rule is provisioned through a separately controlled platform workflow.
+  // Merchant self-service rate changes are disabled. Category reference rates
+  // are not a substitute for a per-store approved and accepted agreement.
   router.post("/commission/rates", (_request: Request, response: Response): void => {
     response.status(404).json({ error: "commission_rate_operation_not_available" });
   });
@@ -157,135 +144,16 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           return { kind: "not_eligible" as const };
         }
 
-        const existing = await tx.query<AssessmentRow>(
-          `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
-                  currency_code, commissionable_merchandise_minor_units::text AS commissionable_merchandise_minor_units,
-                  rate_bps, commission_minor_units::text AS commission_minor_units,
-                  settlement_date::text AS settlement_date, state
-             FROM rinovyx_commission_assessments
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            FOR UPDATE`, [tenantId, orderId]
-        );
-        if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
+        // Never calculate from gross line totals or seller attestation alone.
+        // The current branch does not yet contain the verified buyer-receipt,
+        // OFG-02 financial-snapshot and accepted per-store agreement contracts.
+        return { kind: "commission_assessment_evidence_not_ready" as const };
 
-        // Commission uses original merchandise line totals (pre-store-discount); shipping is excluded.\n        // Store-funded discounts are intentionally not subtracted from this immutable item snapshot.\n        const itemRows = await tx.query<{
-          category_slug_snapshot: string;
-          commissionable_gross_minor_units: string;
-        }>(
-          `SELECT category_slug_snapshot,
-                  SUM(line_total_minor_units)::text AS commissionable_gross_minor_units
-             FROM order_items
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            GROUP BY category_slug_snapshot
-            ORDER BY category_slug_snapshot`,
-          [tenantId, orderId]
-        );
-        if (!itemRows.length) return { kind: "not_eligible" as const };
-        const rateRows = await tx.query<{ category_slug: string; rate_bps: number; policy_version: number }>(
-          `SELECT DISTINCT ON (category_slug) category_slug, rate_bps, policy_version
-             FROM rinovyx_commission_category_rates
-            WHERE effective_at <= now()
-            ORDER BY category_slug, policy_version DESC, effective_at DESC`
-        );
-        const rates = new Map(rateRows.map(row => [row.category_slug, { rateBps: row.rate_bps, policyVersion: row.policy_version }]));
-        const commissionPolicyVersion = Math.max(...rateRows.map(row => row.policy_version));
-        let commissionableGross = 0n;
-        let commission = 0n;
-        let weightedRateNumerator = 0n;
-        const categoryBreakdown: {
-          categorySlug: string; commissionableGrossMinorUnits: string;
-          rateBps: number; policyVersion: number; commissionMinorUnits: string;
-        }[] = [];
-        for (const item of itemRows) {
-          const rate = rates.get(item.category_slug_snapshot);
-          if (rate === undefined) return { kind: "rate_not_configured" as const };
-          const amount = BigInt(item.commissionable_gross_minor_units);
-          const categoryCommission = calculateRinovyxCommissionMinorUnits(amount, rate.rateBps);
-          commissionableGross += amount;
-          commission += categoryCommission;
-          weightedRateNumerator += amount * BigInt(rate.rateBps);
-          categoryBreakdown.push({
-            categorySlug: item.category_slug_snapshot,
-            commissionableGrossMinorUnits: amount.toString(),
-            rateBps: rate.rateBps,
-            policyVersion: rate.policyVersion,
-            commissionMinorUnits: categoryCommission.toString()
-          });
-        }
-        if (commissionableGross <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
-        if (commissionableGross > MAX_BIGINT || commission > MAX_BIGINT) {
-          return { kind: "amount_out_of_range" as const };
-        }
-        const commissionRateBps = Number((weightedRateNumerator + (commissionableGross / 2n)) / commissionableGross);
-        const settlementDate = getRinovyxSettlementDate(
-          order.fulfilled_at instanceof Date ? order.fulfilled_at : new Date(order.fulfilled_at)
-        );
-        // Serialize assessment against daily close so a late assessment cannot
-        // silently appear after a statement has already been finalized.
-        const settlementLockKey = `rinovyx-settlement:${tenantId}:${settlementDate}`;
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [settlementLockKey]);
-        const closedStatement = await tx.query<{ state: string }>(
-          `SELECT state FROM rinovyx_daily_settlement_statements
-            WHERE tenant_id = $1 AND settlement_date = $2::date AND currency_code = $3
-            FOR UPDATE`, [tenantId, settlementDate, order.currency_code]
-        );
-        if (closedStatement[0] && closedStatement[0].state !== "open") {
-          return { kind: "settlement_closed" as const };
-        }
-        const assessmentId = randomUUID();
-        const inserted = await tx.query<AssessmentRow>(
-          `INSERT INTO rinovyx_commission_assessments
-             (assessment_id, tenant_id, order_id, campaign_id, currency_code,
-              currency_minor_unit_exponent, commissionable_merchandise_minor_units, rate_bps,
-              commission_minor_units, settlement_date, state, commission_policy_version, category_breakdown)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', $11, $12::jsonb)
-           ON CONFLICT (tenant_id, order_id) DO NOTHING
-           RETURNING assessment_id::text AS assessment_id, order_id::text AS order_id,
-                     currency_code, commissionable_merchandise_minor_units::text AS commissionable_merchandise_minor_units,
-                     rate_bps, commission_minor_units::text AS commission_minor_units,
-                     settlement_date::text AS settlement_date, state`,
-          [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
-            order.currency_minor_unit_exponent, eligible.toString(),
-            commissionRateBps, commission.toString(), settlementDate, commissionPolicyVersion, JSON.stringify(categoryBreakdown)]
-        );
-        if (!inserted[0]) {
-          const raced = await tx.query<AssessmentRow>(
-            `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
-                    currency_code, commissionable_merchandise_minor_units::text AS commissionable_merchandise_minor_units,
-                    rate_bps, commission_minor_units::text AS commission_minor_units,
-                    settlement_date::text AS settlement_date, state
-               FROM rinovyx_commission_assessments
-              WHERE tenant_id = $1 AND order_id = $2::uuid`, [tenantId, orderId]
-          );
-          return raced[0] ? { kind: "existing" as const, assessment: raced[0] } : { kind: "not_eligible" as const };
-        }
-        await tx.query(
-          `INSERT INTO rinovyx_financial_ledger
-             (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
-              amount_minor_units, idempotency_key, metadata)
-           VALUES ($1::uuid, $2, 'commission_assessed', $3::uuid, $4, $5::bigint,
-                   $6, jsonb_build_object('orderId', $3::text, 'rateBps', $7::integer))`,
-          [randomUUID(), tenantId, assessmentId, order.currency_code, commission.toString(),
-            `commission-assessed:${orderId}`, commissionRateBps]
-        );
-        await recordSecurityAuditEvent(auditSink, {
-          type: "privileged.action", outcome: "succeeded", correlationId,
-          actorUserId: principal.userId, tenantId,
-          resourceType: "rinovyx.commission_assessment",
-          resourceId: assessmentId
-        }, tx);
-        return { kind: "created" as const, assessment: inserted[0] };
       }
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
-      if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
-      if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
-      if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
-      response.status(result.kind === "created" ? 201 : 200).json({
-        assessment: result.assessment,
-        idempotent: result.kind === "existing"
-      });
+      response.status(409).json({ error: "commission_assessment_evidence_not_ready" });
     }).catch(error => fail(response, error));
   });
 
