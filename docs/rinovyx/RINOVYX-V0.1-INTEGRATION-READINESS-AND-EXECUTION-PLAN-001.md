@@ -43,6 +43,8 @@ Branch: `feature/rinovyx-private-demo-panel-v0-1`
 PR: #178  
 Base: `feature/rinovyx-ofg-02-calculation-engine`
 
+The current base is intentionally an isolated demo foundation, not the final integrated seller-runtime stack. Before the final consolidated staging handoff, compare and retarget/rebase the demo onto the reconciled V0.1 seller-runtime base (after #163–#171 policy and mergeability gates are resolved); do not merge the current draft into the production/mainline branch.
+
 Current work includes a private multilingual dashboard, sample product catalogue, opportunity/order previews, local plan preview, local sales-reply draft, local campaign planner (objective/channel/format/date), sample content calendar, deterministic caption/CTA drafts, private session login, and a scoped PWA shell.
 
 ### Verified issues and remediation
