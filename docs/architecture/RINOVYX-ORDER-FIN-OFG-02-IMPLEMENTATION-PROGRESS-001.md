@@ -138,3 +138,20 @@ GitHub Actions run #48449195652 (run 5) on the OFG-02 branch completed the follo
 At the last status read, all verification steps and the scope-summary step had concluded successfully; GitHub was still completing the final checkout cleanup step. No test/build failure was reported. Run: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48449195652
 
 The mapper remains a pure boundary only. It does not authorize or enable any database, RLS/grant, migration, API confirmation, financial posting, production, merge, release or deployment action.
+
+
+## 11. Evidence orchestration verification correction — 2026-12-10
+
+Added `src/domain/rinovyx-order-financial-evidence-orchestrator.ts`, a non-persistent application boundary that:
+- Locks a draft order through an injected repository port.
+- Verifies returned tenant/order/status against the transaction scope.
+- Reads items, discount evaluation and component evidence sequentially.
+- Passes the exact same transaction object to every repository and policy-version call.
+- Maps the evidence and invokes the pure calculation kernel.
+- Returns the calculation and evidence provenance only; it does not persist, confirm, post or mutate anything.
+
+Added ORCH-001..005 tests. CI run #48449385335 confirmed typecheck and build PASS. The test step reported 48/49 passing: all 36 CALC tests and all 8 MAP tests passed; 4 of 5 ORCH tests passed. ORCH-003 exposed a test-fixture instrumentation error (the overridden fake repository method did not record its own invocation), not a production-code assertion failure. The test fixture was corrected in commit `4d70c1dac828e22ad4b905cd8234b327871e77ec`.
+
+A fresh CI result for the corrected test commit has not yet been returned. Therefore the orchestration test suite is **NOT VERIFIED** at this point. Do not infer a green result from the earlier run. No database adapter, database operation, migration, RLS/grant change, API integration, order confirmation, production or financial activation was performed.
+
+**Disposition: CALC KERNEL AND MAPPER VERIFIED; ORCHESTRATOR TYPECHECK/BUILD PASS, TEST FIX APPLIED, RE-VERIFICATION PENDING.**
