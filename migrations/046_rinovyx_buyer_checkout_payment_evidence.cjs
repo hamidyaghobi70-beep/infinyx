@@ -143,6 +143,11 @@ exports.up = pgm => {
       ON rinovyx_buyer_payment_receipts(review_state, submitted_at)
       WHERE upload_state = 'clean';
 
+    -- Required by the idempotent receipt-recording function's ON CONFLICT target.
+    CREATE UNIQUE INDEX rinovyx_buyer_receipt_dedup_uq
+      ON rinovyx_buyer_payment_receipts(tenant_id, checkout_id, sha256)
+      WHERE upload_state = 'clean';
+
     CREATE TABLE rinovyx_buyer_payment_review_events (
       review_event_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
