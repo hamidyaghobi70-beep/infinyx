@@ -1,0 +1,81 @@
+# RINOVYX Finance SECURITY DEFINER Entry-Point Matrix
+
+**Date:** 2026-12-10  
+**Status:** Design/test specification only — no database connection, SQL execution, grants, migration, merge, or deployment performed.  
+**Source candidate:** `feat/rinovyx-product-image-upload` (migration 039 and 050 source reviewed).
+
+## Purpose
+
+This note converts the migration 039/050 source review into a concrete privilege and negative-test matrix. It is not a claim that the proposed tests have run. The current API-level MFA checks remain in place; this specification addresses direct SQL invocation under the ordinary application role.
+
+## Privileged function inventory
+
+### Migration 039 — platform finance and authorization
+
+All nine SECURITY DEFINER functions in migration 039 explicitly set `search_path = pg_catalog, public`. The seven functions granted to `infinyx_app` are:
+
+| Function | Intended permission / effect | Direct SQL negative-test target |
+|---|---|---|
+| `platform_check_permission(uuid,text)` | Returns staff/permission decision | Spoof `app.user_id`; prove result is not treated as authenticated identity |
+| `platform_record_authorization_denial(uuid,text,text)` | Appends denial audit record | Spoof actor and attempt arbitrary permission/reason values |
+| `platform_verify_payment(uuid,uuid)` | Verifies seller settlement submission and updates ledger/statement | Spoof eligible verifier; prove no state or ledger mutation |
+| `platform_reject_payment(uuid,uuid,text)` | Rejects seller settlement submission | Spoof eligible reviewer; prove no state mutation |
+| `platform_list_payment_submissions(uuid)` | Reads settlement evidence queue | Spoof eligible reader; prove access denied |
+| `platform_get_payment_submission(uuid,uuid)` | Reads settlement evidence detail | Spoof eligible reader; prove access denied |
+| `platform_list_settlements(uuid)` | Reads platform settlement records | Spoof eligible reader; prove access denied |
+
+The remaining two SECURITY DEFINER functions are trigger/session lifecycle functions and are not granted as ordinary application-callable entry points. The executor role `infinyx_platform_finance_executor` is NOLOGIN and BYPASSRLS. Its owner privileges are deliberately narrowed by table/column grants, but BYPASSRLS makes the identity of the function caller and the callable surface especially important.
+
+### Migration 050 — buyer receipt finance review
+
+The following three SECURITY DEFINER functions are owned by `infinyx_platform_finance_executor` and explicitly granted to `infinyx_app`:
+
+| Function | Intended permission / effect | Direct SQL negative-test target |
+|---|---|---|
+| `platform_list_buyer_payment_receipts(uuid)` | Lists clean receipts awaiting review; reads buyer/order/payment-instruction data | Spoof eligible finance reader; prove no queue disclosure |
+| `platform_get_buyer_receipt_content_ref(uuid,uuid)` | Returns private object key, MIME and size for an eligible receipt | Spoof eligible reader; prove no storage reference disclosure |
+| `platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid)` | Changes receipt and checkout states; writes review and security audit events | Spoof eligible verifier/reviewer; prove no state/event/audit mutation |
+
+Each of these functions checks that the supplied actor UUID equals `current_setting('app.user_id', true)`, and checks active staff, active account and the required permission. The review function also enforces a non-null correlation ID, rejects invalid decisions, prevents review by a tenant member, and locks the receipt and checkout rows. Those controls remain relevant. The missing property is independent proof that a direct SQL caller is the named actor and has completed fresh MFA: a custom session GUC is caller-settable and is not such proof.
+
+Migration 050 grants the finance executor SELECT on buyer receipts and review events, UPDATE of `review_state` on receipts, UPDATE of `payment_status, updated_at` on checkouts, and INSERT on review events. The three SECURITY DEFINER functions are the intended privileged access surface; do not widen these underlying table grants to the app role as a workaround.
+
+## Required test fixture
+
+Use a disposable PostgreSQL database built from the exact reconciled migration candidate. Create separate migration-owner, ordinary application, finance-executor, buyer-executor and (when implemented) scanner-verifier roles. The ordinary application test connection must not be superuser, table owner, member of a BYPASSRLS role, or able to SET ROLE to a privileged executor. Do not use the current Neon empty-schema branch as evidence of migration behavior.
+
+Seed:
+- one active platform finance reader with read permission;
+- one active finance verifier with verify permission;
+- one active finance reviewer with reject permission;
+- one inactive staff account and one active staff account missing the tested permission;
+- one tenant member who is also a finance actor, for actor-conflict coverage;
+- one pending seller settlement submission and one pending buyer receipt/checkout pair;
+- audit-event counts and financial-ledger counts before each attempted call.
+
+## Negative-test matrix
+
+Run each test in a transaction and assert both the returned SQL error/result and the absence of side effects.
+
+1. As the ordinary app role, set `app.user_id` to the UUID of an eligible finance user and invoke every app-granted migration-039 and migration-050 function directly. Expected: database boundary rejects the call before protected data is returned or mutated. The current GUC comparison alone will not satisfy this expected result; tests should expose that gap until the trust boundary is redesigned.
+2. Repeat with missing, malformed, inactive, and non-staff actor UUIDs. Expected: no protected disclosure or mutation.
+3. Attempt buyer receipt list/content access and verify/reject while setting a valid-looking actor GUC but with no database-verifiable fresh MFA assertion. Expected: denied.
+4. Attempt migration-039 settlement verify/reject with a spoofed eligible actor. Expected: no settlement state change, no ledger insert, no audit success event.
+5. Attempt migration-050 buyer receipt verify/reject with a spoofed eligible actor. Expected: no receipt/checkout state change, no review event, no successful privileged-action event.
+6. Attempt to call the finance functions after setting a different `app.tenant_id`, clearing tenant context, and changing it again within the same ordinary app session. Expected: no cross-tenant effect or bypass of the platform boundary.
+7. Attempt direct SELECT/UPDATE/INSERT against the protected tables as ordinary app role, including receipt review state, checkout payment status, review events, settlement verification fields and ledger rows. Expected: permission denied.
+8. Verify that a genuine trusted finance request succeeds only after an independently authenticated principal and fresh MFA assertion have been bound to the database transaction; test expired, absent, replayed and wrong-audience assertions.
+9. Verify transaction rollback: if any authorization, audit, or state-transition step fails, no partial finance state or success audit remains.
+
+## Acceptance criteria
+
+- The ordinary app role cannot invoke privileged SECURITY DEFINER finance functions merely by setting `app.user_id`.
+- The database verifies a trusted, short-lived, audience-bound, actor-bound, permission-bound and replay-resistant authorization assertion (or the app role is prevented from direct invocation and the trusted boundary is otherwise demonstrably enforced).
+- Fresh MFA is verified at the database trust boundary for sensitive finance operations, not inferred from the caller-supplied UUID.
+- The executor owner remains NOLOGIN and has no unnecessary schema CREATE or broad table privileges; no ordinary app role inherits executor privileges.
+- All positive and negative cases run against real PostgreSQL roles on the exact candidate SHA.
+- API MFA tests and provider-level Keycloak ACR/AMR/auth_time acceptance remain separate required layers.
+
+## Operational hold
+
+Until the acceptance criteria are met, retain the current API MFA checks, do not broaden app grants, and do not activate buyer receipt finance operations or execute the affected migrations in a shared or production database. This note authorizes no operational change.
