@@ -60,10 +60,13 @@ function parseProviderResponse(value: unknown): ProviderResponse {
   if (value.data !== undefined && !isRecord(value.data)) {
     throw new ZarinpalGatewayError("Invalid payment provider response.");
   }
-  if (value.errors !== undefined && value.errors !== null && !isRecord(value.errors)) {
+  const errors = value.errors;
+  if (errors !== undefined && errors !== null &&
+      !Array.isArray(errors) && !isRecord(errors)) {
     throw new ZarinpalGatewayError("Invalid payment provider response.");
   }
-  return value as ProviderResponse;
+  // ZarinPal returns an empty array for errors on successful responses.
+  return { ...value, errors: Array.isArray(errors) ? null : errors } as ProviderResponse;
 }
 function requireAmountRial(value: string): number {
   if (typeof value !== "string" || !/^[1-9][0-9]{0,14}$/u.test(value)) {
