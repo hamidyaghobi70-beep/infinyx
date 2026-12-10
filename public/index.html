@@ -535,7 +535,7 @@
       const button=form.querySelector('button[type="submit"]');button.disabled=true;setFormStatus(statusId,"در حال ثبت…");
       try{await api(path+"?tenantId="+encodeURIComponent(selectedTenantId),"POST",buildBody(new FormData(form)));
         form.reset();await loadDashboard(selectedTenantId);setFormStatus(statusId,"با موفقیت ثبت شد.","success");
-      }catch(error){setFormStatus(statusId,error instanceof Error&&error.message==="store_currency_required"?"ابتدا ارز فروشگاه باید تعیین شود.":error instanceof Error&&error.message==="product_capacity_reached"?"ظرفیت رایگان فروشگاه تکمیل است (حداکثر ۲۰ محصول فعال). برای ثبت یا بازیابی محصول، خودتان یکی از محصولات فعال را بایگانی کنید تا ظرفیت آزاد شود.":"ثبت انجام نشد؛ ورودی‌ها، مجوز و اتصال را بررسی کنید.","error");}
+      }catch(error){setFormStatus(statusId,error instanceof Error&&error.message==="store_currency_required"?"ابتدا ارز فروشگاه باید تعیین شود.":error instanceof Error&&error.message==="product_capacity_reached"?"ظرفیت پلن رایگان تکمیل است (حداکثر ۳ محصول فعال). برای ثبت یا بازیابی محصول، خودتان یکی از محصولات فعال را بایگانی کنید تا ظرفیت آزاد شود.":"ثبت انجام نشد؛ ورودی‌ها، مجوز و اتصال را بررسی کنید.","error");}
       finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
