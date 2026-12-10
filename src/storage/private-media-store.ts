@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { lstat, mkdir, open as openFile, realpath, rename, unlink } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
-import { Transform, type Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 export interface StoredPrivateMedia {
