@@ -1551,10 +1551,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       foreignClient.release();
     }
 
-    // Race a finance read against account suspension. Hold only the account
-    // row so the verifier can acquire its session/lifecycle locks normally and
-    // then wait on the account row; this avoids introducing a reverse lock
-    // dependency that production suspension does not require.
+    // Race a finance read against account suspension. The suspension path
+    // locks the user security-generation row before updating account state,
+    // matching the verifier's lifecycle -> user -> session/account lock order.
     const suspendClient = await adminPool.connect();
     const accountRaceFinance = await financePool.connect();
     let suspensionCommitted = false;
