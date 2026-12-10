@@ -118,4 +118,37 @@ describe("RINOVYX buyer capability boundary", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("preserves quarantined receipt evidence when verifier handoff has an ambiguous outcome", async () => {
+    const objectKey = "11111111-1111-4111-8111-111111111111";
+    const store = {
+      putQuarantined: vi.fn().mockResolvedValue({
+        objectKey, byteSize: 12, sha256: "a".repeat(64)
+      }),
+      openQuarantined: vi.fn(() => (await import("node:stream")).Readable.from([
+        Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4])
+      ])),
+      promoteClean: vi.fn(),
+      openClean: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined)
+    };
+    const trustedProcessor = {
+      processProductImage: vi.fn(),
+      processBuyerReceipt: vi.fn().mockRejectedValue(new Error("verifier response lost"))
+    };
+    const app = express();
+    app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
+      connect: vi.fn(), query: vi.fn()
+    } as unknown as Pool, { store, scanner: { scan: vi.fn() }, trustedProcessor } as never));
+
+    const response = await request(app)
+      .post("/api/rinovyx/buyer/checkouts/receipt")
+      .set("Authorization", "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+      .set("Content-Type", "image/png")
+      .send(Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]));
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "receipt_upload_unavailable" });
+    expect(trustedProcessor.processBuyerReceipt).toHaveBeenCalledOnce();
+    expect(store.delete).not.toHaveBeenCalled();
+  });
 });
