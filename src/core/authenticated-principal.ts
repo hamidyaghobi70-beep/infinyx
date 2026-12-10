@@ -80,9 +80,9 @@ export function createWebSessionAuthenticatedPrincipal(
       typeof session.userId !== "string" || !UUID_PATTERN.test(session.userId) ||
       typeof session.issuer !== "string" || typeof session.subject !== "string" ||
       typeof session.sessionBindingDigest !== "string" ||
-      !/^[A-Za-z0-9_-]{43}$/u.test(session.sessionBindingDigest) ||
-      Buffer.from(session.sessionBindingDigest, "base64url").length !== 32 ||
-      Buffer.from(session.sessionBindingDigest, "base64url").toString("base64url") !== session.sessionBindingDigest ||
+      !/^[a-f0-9]{64}$/u.test(session.sessionBindingDigest) ||
+      Buffer.from(session.sessionBindingDigest, "hex").length !== 32 ||
+      Buffer.from(session.sessionBindingDigest, "hex").toString("hex") !== session.sessionBindingDigest ||
       session.subject.trim().length < 1 || session.subject.length > 512 ||
       /[\u0000-\u001f\u007f-\u009f]/u.test(session.subject) ||
       typeof audience !== "string" || audience.trim().length < 1 || audience !== audience.trim() || audience.length > 256 ||
