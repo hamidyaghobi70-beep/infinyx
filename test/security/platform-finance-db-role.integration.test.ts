@@ -8,16 +8,16 @@ const postgresDescribe = describe.skipIf(!databaseUrl);
 const financeFunctions = [
   "public.platform_check_permission(uuid, text)",
   "public.platform_record_authorization_denial(uuid, text, text)",
-  "public.platform_verify_payment(uuid, uuid)",
-  "public.platform_reject_payment(uuid, uuid, text)",
-  "public.platform_list_payment_submissions(uuid)",
-  "public.platform_get_payment_submission(uuid, uuid)",
-  "public.platform_list_settlements(uuid)",
-  "public.platform_list_seller_payment_instructions(uuid)",
-  "public.platform_review_seller_payment_instruction(uuid, uuid, text, text)",
-  "public.platform_list_buyer_payment_receipts(uuid)",
-  "public.platform_get_buyer_receipt_content_ref(uuid, uuid)",
-  "public.platform_review_buyer_payment_receipt(uuid, uuid, text, text, uuid)"
+  "public.platform_verify_payment(uuid, uuid, text, text)",
+  "public.platform_reject_payment(uuid, uuid, text, text, text)",
+  "public.platform_list_payment_submissions(uuid, text, text)",
+  "public.platform_get_payment_submission(uuid, uuid, text, text)",
+  "public.platform_list_settlements(uuid, text, text)",
+  "public.platform_list_seller_payment_instructions(uuid, text, text)",
+  "public.platform_review_seller_payment_instruction(uuid, uuid, text, text, text, text)",
+  "public.platform_list_buyer_payment_receipts(uuid, text, text)",
+  "public.platform_get_buyer_receipt_content_ref(uuid, uuid, text, text)",
+  "public.platform_review_buyer_payment_receipt(uuid, uuid, text, text, uuid, text, text)"
 ] as const;
 
 postgresDescribe("PostgreSQL platform finance execution boundary", () => {
@@ -93,7 +93,7 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     expect(result.rows[0]?.can_read_receipt_table).toBe(false);
   });
 
-  it("removes all twelve privileged finance entry points from infinyx_app and PUBLIC", async () => {
+  it("exposes only the twelve permission/audit and MFA-gated finance entry points to the finance role", async () => {
     const result = await admin.query<{
       signature: string;
       app_can_execute: boolean;
@@ -178,7 +178,7 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     expect(result.rows[0]?.can_execute).toBe(false);
   });
 
-  it("allows only the separately provisioned finance login to reach the finance entry point", async () => {
+  it("allows the finance login to check permissions but denies finance data without a signed assertion", async () => {
     const actor = randomUUID();
     await finance.query("SELECT set_config('app.user_id', $1, false)", [actor]);
     const result = await finance.query<{ decision: string }>(
@@ -186,6 +186,12 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
       [actor]
     );
     expect(result.rows[0]?.decision).toBe("staff_inactive");
+    await expect(
+      finance.query(
+        "SELECT public.platform_list_payment_submissions($1::uuid, NULL::text, NULL::text)",
+        [actor]
+      )
+    ).rejects.toMatchObject({ code: "42501" });
 
     const identity = await finance.query<{
       session_user: string;
