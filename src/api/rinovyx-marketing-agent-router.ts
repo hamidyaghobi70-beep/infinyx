@@ -20,7 +20,7 @@ interface ProductContextRow {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "website", "referral", "offline"]);
+const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "facebook", "website", "referral", "offline"]);
 
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
