@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.6.0`
+- Revision: `R0.7.0`
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
@@ -65,9 +65,11 @@ No TypeScript compiler, build, unit/integration test, migration syntax check, Po
 
 - Calculation kernel: implemented, unverified; outputs net merchandise only and does not assert commission eligibility.
 - Trusted input adapter: implemented as a pure module, unverified and not integrated.
+- Evidence repository ports: interfaces and explicit evaluation outcome types defined; no database implementation.
 - Persistence contract: design draft.
 - Compatibility/validator plan: R0.3.0 design update, including legacy/OFG-02 version branches and transaction-safe child-evidence validation.
 - Trusted input adapter contract: R0.1.0, design/implementation boundary recorded.
+- Evidence repository ports contract: R0.2.0, with explicit evaluated-none/unavailable/conflicted outcomes.
 - Database persistence and API integration: not implemented.
 - RLS/grants: unchanged; separate authorization gate.
 - Tests/build/typecheck/CI: not run; separate authorization gate.
