@@ -1551,6 +1551,74 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       foreignClient.release();
     }
 
+    // Race a finance read against session revocation. The revoker owns the
+    // session row lock first; the MFA verifier must wait, then reject after
+    // the revocation commits rather than using the middleware's stale session.
+    const revokeClient = await adminPool.connect();
+    const racingFinanceClient = await financePool.connect();
+    let revocationCommitted = false;
+    try {
+      const sessionHash = Buffer.from(verifierSessionDigest, "hex");
+      await revokeClient.query("BEGIN");
+      const lockedSession = await revokeClient.query(
+        "SELECT 1 FROM web_sessions WHERE session_id_hash = $1::bytea FOR UPDATE",
+        [sessionHash]
+      );
+      expect(lockedSession.rowCount).toBe(1);
+
+      await racingFinanceClient.query("BEGIN");
+      await racingFinanceClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      const raceBinding = await racingFinanceClient.query<{
+        transaction_id: string;
+        backend_pid: number;
+      }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
+      const raceTransaction = raceBinding.rows[0];
+      if (!raceTransaction) throw new Error("Missing finance transaction binding in revocation race test.");
+      const raceAssertion = financeMfaAssertionIssuer.issue({
+        principal: verifierPrincipal,
+        permission: "platform.finance.payment.read",
+        operation: "platform_list_payment_submissions",
+        resourceId: null,
+        transactionId: raceTransaction.transaction_id,
+        backendPid: raceTransaction.backend_pid
+      });
+      const financeAttempt = racingFinanceClient.query(
+        "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text)",
+        [verifierId, raceAssertion.payload, raceAssertion.signature]
+      );
+
+      let waitingForSessionLock = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+          [raceTransaction.backend_pid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") {
+          waitingForSessionLock = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(waitingForSessionLock).toBe(true);
+
+      await revokeClient.query(
+        "UPDATE web_sessions SET revoked_at = clock_timestamp() WHERE session_id_hash = $1::bytea",
+        [sessionHash]
+      );
+      await revokeClient.query("COMMIT");
+      revocationCommitted = true;
+      await expect(financeAttempt).rejects.toMatchObject({ code: "42501" });
+      await racingFinanceClient.query("ROLLBACK");
+    } finally {
+      if (!revocationCommitted) await revokeClient.query("ROLLBACK").catch(() => undefined);
+      await racingFinanceClient.query("ROLLBACK").catch(() => undefined);
+      revokeClient.release();
+      racingFinanceClient.release();
+    }
+
     const repeatedPayment = await request(app)
       .post(`/api/commission/statements/${statementId}/payment-submissions`)
       .query({ tenantId: tenantA })
