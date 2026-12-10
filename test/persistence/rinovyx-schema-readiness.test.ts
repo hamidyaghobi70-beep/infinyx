@@ -76,6 +76,9 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     expect(requiredTables).toContain("platform_finance_mfa_assertion_uses");
     expect(requiredTables).toContain("rinovyx_merchant_service_suspensions");
     expect(requiredTables).not.toContain("session_refresh_reservations");
+    const requiredRoles = query.mock.calls[2]?.[1]?.[0] as string[];
+    expect(requiredRoles).toContain("infinyx_platform_finance_executor");
+    expect(requiredRoles).toContain("infinyx_platform_finance_api");
   });
 
   it("exposes a typed readiness error", () => {
