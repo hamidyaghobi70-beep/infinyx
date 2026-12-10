@@ -155,3 +155,21 @@ Added ORCH-001..005 tests. CI run #48449385335 confirmed typecheck and build PAS
 A fresh CI result for the corrected test commit has not yet been returned. Therefore the orchestration test suite is **NOT VERIFIED** at this point. Do not infer a green result from the earlier run. No database adapter, database operation, migration, RLS/grant change, API integration, order confirmation, production or financial activation was performed.
 
 **Disposition: CALC KERNEL AND MAPPER VERIFIED; ORCHESTRATOR TYPECHECK/BUILD PASS, TEST FIX APPLIED, RE-VERIFICATION PENDING.**
+
+
+## 12. Final evidence orchestration verification — 2026-12-10
+
+Corrected-branch GitHub Actions run #48449516511 (run 9) completed with **SUCCESS** on the exact workflow-trigger commit `ba218aa9494f7596f72fc55efe21baef41452b8c`. The workflow checked out the latest branch tip, including the corrected ORCH-003 test fixture.
+
+- Dependency installation: PASS.
+- TypeScript typecheck: PASS.
+- Production TypeScript build/compile: PASS.
+- CALC-001..036: PASS.
+- MAP-001..008: PASS.
+- ORCH-001..005: PASS.
+- Total synthetic tests: 49/49 PASS.
+- Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48449516511
+
+PR #177 was rechecked and remains Open / Draft / Not Merged. No database, migration, RLS/grant, API/order-confirmation integration, production, payment, provider, financial posting, merge, release or deployment action occurred.
+
+**Disposition: CALCULATION KERNEL + EVIDENCE MAPPER + TRANSACTION-SCOPED ORCHESTRATION VERIFIED IN NON-PRODUCTION CI; PERSISTENCE AND API INTEGRATION REMAIN BLOCKED BY THEIR SEPARATE AUTHORIZATION AND SOURCE-POLICY GATES.**
