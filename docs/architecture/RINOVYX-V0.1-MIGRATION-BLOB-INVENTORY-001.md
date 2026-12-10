@@ -86,3 +86,15 @@ The table lists each migration path and the first 12 characters of its Git blob 
 3. Do not run migrations against a connected or production database during this audit.
 4. Keep media and subscription writes fail-closed until independent scanner and payment-verifier trust boundaries are implemented and tested.
 5. This inventory is evidence of source-tree composition, not proof that any migration has run in any database.
+
+
+## Security review notes from exact media migration source
+
+Reviewed the media-lineage source migrations and the hardened validation branch:
+- Baseline migration 048 originally granted `infinyx_app` EXECUTE on `rinovyx_transition_product_image_scan`. The hardened branch removes that grant, revokes EXECUTE from `infinyx_app`, and assigns function ownership to `infinyx_rinovyx_media_executor`, a `NOLOGIN`, `NOBYPASSRLS`, non-superuser role.
+- Baseline migration 049 originally granted the app role EXECUTE on `rinovyx_buyer_record_clean_receipt`. The hardened branch revokes that EXECUTE privilege and direct INSERT on the buyer receipt/review-event tables; the function is owned by a separate `NOLOGIN`, `NOBYPASSRLS` executor role.
+- This is intentionally fail-closed: the migration hardening does not itself provision an independent scanner or verifier identity, attestations, object storage, or a production upload route. Upload/scan/receipt acceptance must remain unavailable until those controls exist and have negative integration tests.
+
+## External build check investigation
+
+At the reviewed commits, the repository tree contained no `wrangler`, Cloudflare Worker configuration, or Worker source paths, and the repository's `ci.yml` did not declare a Cloudflare/Workers build step. Nevertheless, GitHub reported an external check named `Workers Builds: infinyx` with Cloudflare dashboard build-detail links on the validation commits. The connected GitHub read interface did not expose the external build logs or the configuration that registered this check. Its cause is therefore unresolved. No Cloudflare setting was changed, and no deployment was initiated by this audit.
