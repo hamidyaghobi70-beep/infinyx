@@ -332,3 +332,15 @@ OFG-01 created migration 047 for one immutable financial snapshot per tenant/ord
 Non-production verification passed: Typecheck, Build, migration syntax check, Node 22 unit/API suite, Node 24 security suite, PostgreSQL 16 application of all 47 migrations, PostgreSQL RLS integration (6/6 files, including both OFG-01 tests), process/runtime smoke checks, Keycloak/PostgreSQL interoperability and dependency security audit. The first PostgreSQL attempt exposed a missing read privilege for the trigger; the definer trigger was tenant-context hardened, and legacy direct-confirmation fixtures were updated to create the required snapshot. The subsequent full CI run passed.
 
 **Domain acceptance remains bounded:** the current snapshot version records the existing legacy subtotal/total only, with discount, tax, shipping and other charges fixed at zero. OFG-02 calculation of those components, historical reconciliation/backfill, receipt/commission shadow/cutover, production grants/data assurance and legal/accounting sign-off remain open. OFG-01 technical verification does not authorize customer billing, financial activation, provider, worker, production data, backfill, cutover, merge, release or deployment. Overall financial disposition remains NOT READY FOR CUSTOMER BILLING OR FINANCIAL ACTIVATION — RELEASE HOLD. PR #177 remains Open/Draft/Not Merged.
+
+
+## OFG-02 deterministic calculation design traceability (R1.9.0)
+
+Registered three planning artifacts on `docs/rinovyx-ofg-02-design`:
+- `RINOVYX-ORDER-FIN-OFG-02-DESIGN-001` (R0.1.0): deterministic integer-only calculation contract; separate merchandise net and customer payable; proposed stable largest-remainder discount allocation; explicit typed component states; currency/denomination safeguards; atomic confirmation; schema-evolution requirements; failure/recovery and unresolved policy decisions.
+- `RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001` (R0.1.0): 36 synthetic calculation/compatibility/security/transaction scenarios and property-based invariants.
+- `RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001` (R0.1.0): ordered implementation plan and explicit authorization gates.
+
+The design records two mandatory compatibility blockers: migration 026 currently requires legacy order total equal subtotal, and migration 047 currently validates only `legacy-subtotal-only-v1`. OFG-02 must evolve these deliberately through a reviewed additive migration; neither may be bypassed. Canonical currency/IRR-toman denomination, discount stacking, rounding, tax-inclusive/exclusive treatment, tax rules, shipping-zero evidence and other-charge allow-list remain unresolved and require explicit Founder and/or legal/accounting closure.
+
+**Evidence status:** design and test specifications registered; no source implementation, SQL/migration, test/build/typecheck, database operation, production access, backfill, receipt/commission change or cutover performed. OFG-02 implementation and verification require separate explicit Founder authorizations. Overall financial disposition remains NOT READY FOR CUSTOMER BILLING OR FINANCIAL ACTIVATION — RELEASE HOLD. PR #177 remains Open/Draft/Not Merged.
