@@ -11,6 +11,7 @@
 3. The processor contract accepts immutable object identity and metadata, not a caller-supplied clean verdict. The implementation must independently reopen the quarantined object, compute its digest, scan the exact bytes, record the verifier evidence using a dedicated database identity, and promote only after the trusted transition succeeds.
 4. Migration 051 revokes EXECUTE on both clean-transition functions from PUBLIC and `infinyx_app`. It intentionally grants no replacement role because no separately authenticated scanner/verifier database identity has yet been provisioned.
 5. API tests now assert the fail-closed behavior and prove that storage, scanner and ordinary DB access are not reached when the trusted processor is absent.
+6. Buyer receipt upload now preserves the quarantined object after verifier handoff begins if the processor call fails or its response is lost. Because the database commit outcome is then ambiguous, deleting the object could destroy evidence already referenced by a committed receipt. The object is left for an explicit reconciliation/retention process; deterministic duplicate/not-found outcomes still follow their existing cleanup paths.
 
 ## Important non-claim
 
