@@ -499,3 +499,15 @@ The first CI run after the commission wording correction exposed one expected-te
 - Corrected test commit / current PR #175 head: `2d86b75aea479c8438d3a1728948d98c99e7d62c`.
 - Exact-head CI run `48625504872` was pending at the last poll; no pass is claimed yet.
 - PR #175 Browser E2E on preceding help-copy head `d1abc9683d11e0a9cec1788b559248d9b1316580` passed (`48625269383`). The latest test-only head still requires its own CI result.
+
+
+## Latest exact-head CI and ancestry checkpoint — 2026-12-10 22:xx local
+
+This checkpoint supersedes the earlier pending-run notes above where the same branch head is concerned.
+
+- PR #175 head `2d86b75aea479c8438d3a1728948d98c99e7d62c`: Browser E2E run `48625504780` succeeded. CI run `48625504872` has 7 of 9 jobs completed successfully; both macOS Node 22 and Node 24 jobs are still queued. Do not call CI green until both finish. Against the current buyer-checkout base head `4b42cd613c59662be856e33e2552d3b369a2d567`, the branch is diverged: 136 commits ahead and 44 behind. Rebase/ancestry reconciliation remains required; no force-push or merge.
+- PR #180 head `2708f35403224275de2d672850431fcbec3fbfd3`: Browser E2E run `48625427981` succeeded. CI run `48625428006` has 7 of 9 jobs completed successfully; macOS Node 24 remains queued (and the remaining macOS matrix completion must be verified). Against current hybrid-revenue base head `c7f6ab093f926425d10f1df61841e370bb15dc75`, the branch is diverged: 34 commits ahead and 10 behind. Migration 047 collision and DB privilege hardening remain unresolved; no merge or payment activation.
+- PR #184 head `df3494076f6951df60bb5ccc59e9a83ee96f51b3`: exact-head CI run `48624255401` completed with all 9 jobs successful, including PostgreSQL RLS, OIDC/BFF, dependency audit and Node 22/24 across Ubuntu/Windows/macOS. Browser E2E run `48624270404` succeeded. Against current PR #175 head `2d86b75aea479c8438d3a1728948d98c99e7d62c`, PR #184 is diverged: 37 commits ahead and 3 behind. Its scanner/verifier remains design-only; upload routes intentionally return 503 and must stay disabled.
+- PR #183 remains an audit-only Draft. It has no current-head workflow run recorded in this checkpoint. Its mergeability flag does not authorize merging; it is documentation/tooling and should remain available as the integration gate until the feature branches are reconciled.
+
+**Disposition:** Current test evidence is encouraging but not sufficient for integration. PR #175 and #180 are awaiting two macOS CI jobs each; PR #175/#180/#184 have diverged from their current target heads. Security, migration, financial-evidence and plan-entitlement blockers remain. No merge, deployment, production database operation, provider activation or financial operation was performed.
