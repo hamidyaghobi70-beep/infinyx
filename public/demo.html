@@ -222,7 +222,7 @@ const products=[
 let selectedImages=[];
 const MAX_PRODUCT_IMAGES=5;
 function renderImagePreview(){const box=$("imagePreview");box.textContent="";selectedImages.forEach((item,index)=>{const tile=document.createElement("div");tile.className="image-thumb";const img=document.createElement("img");img.src=item.dataUrl;img.alt=`${t("productImage")} ${index+1}`;const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.setAttribute("aria-label",t("imageRemove"));remove.title=t("imageRemove");remove.addEventListener("click",()=>{selectedImages.splice(index,1);renderImagePreview()});tile.append(img,remove);box.append(tile)});if(selectedImages.length){const count=document.createElement("span");count.className="image-count";count.textContent=`${selectedImages.length} ${t("imageCount")}`;box.append(count)}}
-function readImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file)})}
+function readImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const dataUrl=String(reader.result),image=new Image();image.onload=()=>resolve(dataUrl);image.onerror=()=>reject(new Error("Invalid image file"));image.src=dataUrl};reader.onerror=reject;reader.readAsDataURL(file)})}
 const $=id=>document.getElementById(id);
 function t(key){return copy[lang][key]||copy.fa[key]||key}
 const planLimits={free:3,base:30,professional:100,commercial:300,enterprise:1000,special:Number.MAX_SAFE_INTEGER};
