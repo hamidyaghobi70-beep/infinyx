@@ -16,6 +16,8 @@ exports.up = pgm => {
       UNIQUE (tenant_id, order_id, order_item_id);
 
     ALTER TABLE public.rinovyx_order_financial_snapshots
+      ADD CONSTRAINT rinovyx_order_financial_snapshot_tenant_order_identity
+        UNIQUE (tenant_id, order_id, snapshot_id),
       ADD COLUMN completeness varchar(16),
       ADD COLUMN discount_allocation_algorithm varchar(64),
       ADD COLUMN discount_stacking_policy_version varchar(64);
@@ -308,8 +310,7 @@ exports.up = pgm => {
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
          AND snapshot_id = NEW.snapshot_id
          AND currency_code = NEW.currency_code
-         AND currency_minor_unit_exponent = NEW.currency_minor_unit_exponent
-         AND policy_version = NEW.discount_stacking_policy_version;
+         AND currency_minor_unit_exponent = NEW.currency_minor_unit_exponent;
       IF discount_eval_count = 0
          OR (discount_none_count = 1 AND discount_with_count <> 0)
          OR (discount_with_count > 0 AND discount_none_count <> 0)
@@ -398,12 +399,6 @@ exports.up = pgm => {
         RAISE EXCEPTION 'OFG-02 requires explicit tax, shipping and other charge component evidence'
           USING ERRCODE = '23514';
       END IF;
-      SELECT count(*) INTO bad_count
-        FROM public.rinovyx_order_financial_charge_components
-       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
-         AND snapshot_id = NEW.snapshot_id
-         AND ((component_kind = 'tax' AND payable AND component_state <> 'NOT_APPLICABLE')
-           OR component_kind <> 'tax');
       IF NOT EXISTS (SELECT 1 FROM public.rinovyx_order_financial_charge_components
                       WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
                         AND snapshot_id = NEW.snapshot_id AND component_kind = 'tax')
