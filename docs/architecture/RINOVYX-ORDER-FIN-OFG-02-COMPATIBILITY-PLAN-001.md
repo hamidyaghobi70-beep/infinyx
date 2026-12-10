@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Compatibility and Atomic Confirmation Plan
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001`
-- Revision: `R0.3.0`
+- Revision: `R0.4.0`
 - Status: `IMPLEMENTATION DESIGN — NOT A DATABASE MIGRATION — NOT APPROVED FOR EXECUTION`
 - Branch: `feature/rinovyx-ofg-02-calculation-engine`
 
@@ -129,3 +129,23 @@ Therefore the current validator rejects a non-legacy OFG-02 snapshot with discou
 5. Treat receipt/commission consumers and cutover as separate workstreams with separate authorization.
 
 **Disposition: DESIGN ONLY. No SQL migration, database operation, access-control change or cutover is included.**
+
+
+## 10. Exact-head consumer split and source-audit addendum — 2026-12-10
+
+The exact-head read-only audit is recorded in `RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md`.
+
+A critical read/write mismatch must be treated as a hard cutover blocker:
+
+- Order GET/list serialization selects snapshot `payable_total_minor_units` when a snapshot exists.
+- The confirmation route currently writes only `legacy-subtotal-only-v1`.
+- The payment-receipt route and migration 041 validate against `orders.total_minor_units`.
+- The commission assessment route reads `orders.total_minor_units` as its eligible base, subject to fulfillment, campaign, receipt and rate checks.
+
+If an OFG-02 snapshot with a payable amount different from the legacy subtotal is inserted before the consumers are migrated, the read API could show one payable amount while receipt and commission continue using another. The new snapshot must therefore remain unreachable from order confirmation until a coordinated API/receipt/commission compatibility design is separately reviewed and approved. Do not “fix” this by mutating legacy order columns or silently changing commission basis.
+
+Migration 026's deferred order/item consistency triggers can remain compatible with an additive snapshot only if legacy subtotal/total continue to equal the gross sum of item lines. This is the selected initial compatibility posture; it preserves existing order-item integrity without claiming that the legacy columns represent OFG-02 customer payable.
+
+The transaction-ordering decision remains open. Any child-before-header approach must use intentionally deferred parent references and commit-time completeness checks; otherwise use a deferred finalization validator. An immediate header trigger alone is insufficient. The selected mechanism must preserve snapshot immutability and must not make an incomplete evidence set committable.
+
+**Disposition update:** design may proceed, but the confirmation route, order read model's new-version behavior, receipt path and commission path must be reviewed as one compatibility boundary before any cutover. No runtime consumer has been changed.
