@@ -36,3 +36,18 @@ Consequently:
 ## Release gate
 
 This is a security containment patch, not feature completion. It may be reviewed independently, but must not be merged into a release or deployed until the trusted verifier service and PostgreSQL negative-test matrix are complete. No production database, merge, deployment or payment operation was performed by this work.
+
+## Architecture decision record
+
+The next implementation boundary is specified in
+`docs/security/RINOVYX-TRUSTED-UPLOAD-VERIFIER-DESIGN-001.md`.
+
+Key decisions:
+- The verifier is a separate deployment process, not an in-process wrapper around ClamAV.
+- Its PostgreSQL LOGIN role must be distinct from `infinyx_app` and must have NOBYPASSRLS.
+- The current buyer capability flow must be redesigned so the existing BYPASSRLS buyer executor is not copied or exposed to the verifier.
+- The verifier must derive evidence by reopening the immutable quarantine object and hashing/scanning those exact bytes.
+- Database state transition and one-use attestation validation must be atomic; storage promotion requires explicit crash recovery.
+- No verifier runtime, database role, queue migration, or secret has been created by this design step.
+
+The design is a prerequisite for implementation and PostgreSQL test planning, not evidence that uploads are ready.
