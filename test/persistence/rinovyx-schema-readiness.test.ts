@@ -52,11 +52,11 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     });
   });
 
-  it("fails closed when buyer receipt functions or restricted media roles are missing", async () => {
+  it("fails closed when MFA-gated buyer receipt functions or restricted roles are missing", async () => {
     await expect(assertRinovyxSchemaReady(fakePool([], [
-      "public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid)"
+      "public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid,text,text)"
     ], ["infinyx_rinovyx_buyer_executor"]))).rejects.toMatchObject({
-      missingFunctions: ["public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid)"],
+      missingFunctions: ["public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid,text,text)"],
       missingRoles: ["infinyx_rinovyx_buyer_executor"]
     });
   });
@@ -72,6 +72,8 @@ describe("RINOVYX PostgreSQL schema readiness", () => {
     const requiredTables = query.mock.calls[0]?.[1]?.[0] as string[];
     expect(requiredTables).toContain("orders");
     expect(requiredTables).toContain("platform_staff_accounts");
+    expect(requiredTables).toContain("platform_finance_mfa_signing_keys");
+    expect(requiredTables).toContain("platform_finance_mfa_assertion_uses");
     expect(requiredTables).toContain("rinovyx_merchant_service_suspensions");
     expect(requiredTables).not.toContain("session_refresh_reservations");
   });
