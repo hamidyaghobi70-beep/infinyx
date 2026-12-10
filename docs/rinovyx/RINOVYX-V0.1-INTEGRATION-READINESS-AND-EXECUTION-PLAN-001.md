@@ -125,3 +125,12 @@ The following order is dependency-aware; a step is complete only after exact-hea
 ## 7. Operating rule
 
 Continue safe documentation, local demo work, tests and non-production implementation in the designated draft branches. Do not merge stacked PRs out of order. Do not treat a green test run as permission to deploy, migrate, bill, connect a provider or release. Record exact commit SHAs and exact-head CI evidence for every gate.
+
+## Security and integration deep-review addendum — 2026-12-10
+- PR #174/#175 buyer checkout migration 046 now has one valid up/down block, no duplicate capability-token index, a partial unique clean-receipt deduplication index required by migration 049's ON CONFLICT clause, and no direct tenant-app privileges on buyer checkout/receipt/review PII tables.
+- PR #175 media migration 048 no longer creates or drops the pre-existing tenant/product unique constraint; its rollback must not remove schema owned by an earlier migration.
+- PR #175 strict TypeScript fixes: optional media dependency is passed only when defined; product-image router imports the private media-store type; Readable is imported as a runtime value.
+- Finance access now requires fresh MFA for buyer payment instruction and receipt PII reads as well as verify/reject. Receipt queue reads and seller payment-instruction queue reads write privileged-access audit events. Receipt content is returned as a private, no-store, sandboxed attachment.
+- Regression coverage added for route inventory, tenant-role buyer PII privileges, receipt deduplication index, fresh-MFA queue reads and receipt attachment response headers. Exact-head CI/Browser E2E must complete after the latest commits.
+- Buyer checkout issuance remains absent. The existing public capability router supports only checkout status and receipt submission; a seller-side capability issuance endpoint, authoritative order/financial snapshot, immutable buyer disclosure acknowledgement and delivery privacy flow remain prerequisites.
+- Private image and receipt uploads remain fail-closed until durable storage, scanner health/signature freshness, full decoding/normalization, image dimensions/pixel ceilings, EXIF removal, quotas, retention/deletion, orphan reconciliation and backup/restore are proven.
