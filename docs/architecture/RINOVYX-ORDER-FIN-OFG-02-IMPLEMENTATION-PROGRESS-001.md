@@ -400,3 +400,16 @@ Latest verification run #48454989490 completed **SUCCESS** on exact checked-out 
 This CI verifies migration behavior and database constraints with synthetic fixtures. It does not exercise authenticated HTTP route end-to-end behavior or a live commission-rate/ledger posting path. No production data/database, provider/payment, financial posting, worker activation, existing-table RLS/grant changes, merge, release or deployment occurred. Order confirmation remains on the legacy subtotal-only path because DEC-OFG-03-01 does not permit unsupported financial inputs to be invented; no OFG-02 COMPLETE snapshot is emitted without authoritative complete evidence.
 
 **Disposition: bounded OFG-03 consumer code and migration 049 pass typecheck/build and disposable PostgreSQL integration tests. Authenticated API route E2E tests, production source adapters, and any future OFG-02 confirmation activation remain separate work.**
+
+
+## 22. Legacy receipt/commission regression test added — 2026-12-10
+
+Added a second PostgreSQL integration scenario creating a synthetic legacy subtotal-only order, its immutable legacy snapshot, a full-payment receipt and a commission assessment. It verifies that the legacy receipt amount and legacy net-merchandise commission basis remain equal to the subtotal, while the new provenance fields can be stored for newly recorded legacy receipts.
+
+- Test file: `test/security/rinovyx-ofg02-persistence.integration.test.ts`.
+- New exact-head workflow: #48455169535, triggered by commit `fa2d545b0905f7ab93758ec4c32f86053a21a716`.
+- At the time of this report, the run is in progress; no result is claimed for this added regression test.
+
+The previous exact tested code commit `3115dfadb88e5d80e98cb35238376b1b0e5c43bc` passed the migration chain, typecheck/build and 8/8 PostgreSQL tests (including OFG-02 receipt payable and commission net-merchandise provenance). Workflow #48454989490: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48454989490
+
+**Disposition: OFG-03 implementation and migration are verified on the prior exact code commit; legacy regression test on the current branch tip is awaiting CI.**
