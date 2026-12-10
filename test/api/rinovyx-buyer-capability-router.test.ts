@@ -91,72 +91,31 @@ describe("RINOVYX buyer capability boundary", () => {
     expect(response.body.error).toBe("receipt_upload_unavailable");
   });
 
-  it("stores a clean receipt privately and records it against the scoped checkout", async () => {
-    const png = Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]);
+  it("keeps receipt upload disabled until the trusted verifier service is configured", async () => {
     const store = {
-      putQuarantined: vi.fn().mockResolvedValue({
-        objectKey: "00000000-0000-4000-8000-000000000010",
-        byteSize: png.length,
-        sha256: "a".repeat(64)
-      }),
-      openQuarantined: vi.fn(() => Readable.from([png])),
-      promoteClean: vi.fn().mockResolvedValue(undefined),
-      openClean: vi.fn(),
-      delete: vi.fn().mockResolvedValue(undefined)
-    };
-    const scanner = { scan: vi.fn().mockResolvedValue({ status: "clean" as const, engine: "clamav" as const }) };
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ receipt: { kind: "recorded", receiptId: "00000000-0000-4000-8000-000000000011", paymentStatus: "receipt_submitted" } }]
-    });
-    const app = express();
-    app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
-      connect: vi.fn(), query
-    } as unknown as Pool, { store, scanner }));
-
-    const response = await request(app)
-      .post("/api/rinovyx/buyer/checkouts/receipt")
-      .set("Authorization", "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-      .set("Content-Type", "image/png")
-      .send(png);
-
-    expect(response.status).toBe(201);
-    expect(response.body.paymentStatus).toBe("receipt_submitted");
-    expect(store.promoteClean).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000010");
-    expect(scanner.scan).toHaveBeenCalledTimes(1);
-    expect(query).toHaveBeenCalledTimes(1);
-  });
-
-  it("deletes infected receipt uploads and never records them as submitted", async () => {
-    const png = Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]);
-    const store = {
-      putQuarantined: vi.fn().mockResolvedValue({
-        objectKey: "00000000-0000-4000-8000-000000000010",
-        byteSize: png.length,
-        sha256: "a".repeat(64)
-      }),
-      openQuarantined: vi.fn(() => Readable.from([png])),
+      putQuarantined: vi.fn(),
+      openQuarantined: vi.fn(),
       promoteClean: vi.fn(),
       openClean: vi.fn(),
-      delete: vi.fn().mockResolvedValue(undefined)
+      delete: vi.fn()
     };
-    const scanner = { scan: vi.fn().mockResolvedValue({
-      status: "infected" as const, engine: "clamav" as const, signature: "test-signature"
-    }) };
+    const scanner = { scan: vi.fn() };
     const query = vi.fn();
     const app = express();
     app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
       connect: vi.fn(), query
-    } as unknown as Pool, { store, scanner }));
+    } as unknown as Pool, { store, scanner } as never));
 
     const response = await request(app)
       .post("/api/rinovyx/buyer/checkouts/receipt")
       .set("Authorization", "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
       .set("Content-Type", "image/png")
-      .send(png);
+      .send(Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]));
 
-    expect(response.status).toBe(422);
-    expect(store.delete).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000010");
-    expect(store.promoteClean).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "receipt_trusted_scanner_unavailable" });
+    expect(store.putQuarantined).not.toHaveBeenCalled();
+    expect(scanner.scan).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
   });
 
