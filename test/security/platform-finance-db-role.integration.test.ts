@@ -61,10 +61,12 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     await finance?.end();
     if (admin) {
       if (ordinaryRole) {
+        await admin.query(`REVOKE infinyx_app FROM ${ordinaryRole}`);
         await admin.query(`DROP OWNED BY ${ordinaryRole}`);
         await admin.query(`DROP ROLE ${ordinaryRole}`);
       }
       if (financeRole) {
+        await admin.query(`REVOKE infinyx_platform_finance_api FROM ${financeRole}`);
         await admin.query(`DROP OWNED BY ${financeRole}`);
         await admin.query(`DROP ROLE ${financeRole}`);
       }
