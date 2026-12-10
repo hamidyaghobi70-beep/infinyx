@@ -167,3 +167,10 @@ This route finding is source-level only. No route changes, DB changes or tests w
 ### Containment verification — PR #184
 
 The resource-exhaustion ordering defect above applies to the earlier PR #175 implementation. PR #184 branch source SHA `dcb6950b0a46214e9015a19b16212ddb0fed86bb` now makes `POST /checkouts/receipt` return 503 `receipt_capability_redesign_required` before body storage or scanning. Its product-image route also requires a separate `trustedProcessor` and fails closed when absent; it sends only an opaque image ID to that processor. Tests must preserve this fail-closed behavior. This is containment, not a working upload capability or verifier implementation.
+
+
+### Buyer executor schema privilege — ordered migration check
+
+The migration-order concern is now resolved by exact source inspection. Migration 049 (`d98dd9596a9b1d48f28cc4d53355beacd8c23b62`) creates `infinyx_rinovyx_buyer_executor` as NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, BYPASSRLS; temporarily grants `USAGE, CREATE` on schema `public` so the role can receive function ownership; then explicitly revokes schema `CREATE` at line 135 after transferring ownership of both buyer functions. Migration 050 reasserts the buyer checkout status function owner but does not regrant schema CREATE. Migration 051 (`fb24df1de623573bf14b3774c997695361a8f360`) revokes PUBLIC and `infinyx_app` EXECUTE on both product-image scan transition and buyer clean-receipt registration, then checks effective `has_function_privilege('infinyx_app', ..., 'EXECUTE')` and aborts if inherited membership/ACLs still provide access. It does not grant a replacement verifier role.
+
+Therefore, do not list lingering schema CREATE on the buyer executor as an open finding: the migration explicitly revokes it. Remaining concerns are the executor's BYPASSRLS ownership scope, the buyer status function's use of that owner, the need to prove effective table/function privileges after the full migration chain, and the absence of a dedicated verifier identity. Migration 051's privilege assertion is source-confirmed; it has not been executed against a database in this audit.
