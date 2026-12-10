@@ -179,7 +179,7 @@ function allocateDiscount(
   let residual = amount - baseTotal;
   const order = [...ranked].sort((a, b) =>
     a.remainder === b.remainder
-      ? a.orderItemId.localeCompare(b.orderItemId, "en")
+      ? (a.orderItemId < b.orderItemId ? -1 : a.orderItemId > b.orderItemId ? 1 : 0)
       : a.remainder > b.remainder ? -1 : 1
   );
   const rankById = new Map(order.map((line, index) => [line.orderItemId, index + 1]));
@@ -302,6 +302,10 @@ export function calculateDeterministicOrderFinancials(
       throw new OrderCalculationError("incomplete_evidence", `Component ${component.componentId} requires evidence.`);
     }
     if (component.state === "NOT_APPLICABLE") {
+      if (!component.policyVersion) {
+        throw new OrderCalculationError("incomplete_evidence", "NOT_APPLICABLE components require a policy version.");
+      }
+      requireVersion(component.policyVersion, "component policy version");
       if (component.amountMinorUnits !== undefined) {
         throw new OrderCalculationError("invalid_input", "NOT_APPLICABLE components cannot carry an amount.");
       }
