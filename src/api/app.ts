@@ -1,4 +1,5 @@
 import express, { type Express, type RequestHandler, type Router } from "express";
+import { timingSafeEqual } from "node:crypto";
 import { rateLimit, type Store } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
 
@@ -8,6 +9,8 @@ export interface ApiAppOptions {
   /** Optional shared store; omit only for single-process private development. */
   readonly rateLimitStore?: Store;
   /** Optional protected API mount. Its middleware runs before its router/body parsers. */
+  /** Private demo password; production reads RINOVYX_DEMO_ACCESS_PASSWORD and fails closed if absent. */
+  readonly demoAccessPassword?: string;
   readonly authenticatedApi?: {
     readonly middleware: RequestHandler;
     readonly router: Router;
@@ -45,6 +48,36 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   application.get("/", (_req, res) => {
     res.sendFile("public/index.html", { root: process.cwd() });
   });
+
+  const demoAccess: RequestHandler = (req, res, next) => {
+    const expectedPassword = options.demoAccessPassword ?? process.env.RINOVYX_DEMO_ACCESS_PASSWORD;
+    res.setHeader("Cache-Control", "no-store");
+    if (!expectedPassword) {
+      res.status(503).json({ error: "Private demo access is not configured" });
+      return;
+    }
+    const authorization = req.get("authorization") ?? "";
+    if (!authorization.startsWith("Basic ")) {
+      res.setHeader("WWW-Authenticate", 'Basic realm="RINOVYX Private Demo", charset="UTF-8"');
+      res.status(401).end();
+      return;
+    }
+    const decoded = Buffer.from(authorization.slice(6), "base64").toString("utf8");
+    const separator = decoded.indexOf(":");
+    const username = separator >= 0 ? decoded.slice(0, separator) : "";
+    const suppliedPassword = Buffer.from(separator >= 0 ? decoded.slice(separator + 1) : "");
+    const configuredPassword = Buffer.from(expectedPassword);
+    const validPassword = suppliedPassword.length === configuredPassword.length
+      && timingSafeEqual(suppliedPassword, configuredPassword);
+    if (username !== "rinovyx-demo" || !validPassword) {
+      res.setHeader("WWW-Authenticate", 'Basic realm="RINOVYX Private Demo", charset="UTF-8"');
+      res.status(401).end();
+      return;
+    }
+    next();
+  };
+
+  application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-sw.js"], demoAccess);
 
   application.get("/demo", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
