@@ -84,7 +84,6 @@ export interface DeterministicOrderCalculationResult {
   readonly payableShippingMinorUnits: string;
   readonly payableOtherChargesMinorUnits: string;
   readonly customerPayableMinorUnits: string;
-  readonly commissionEligibleMerchandiseMinorUnits: string;
   readonly lineAllocations: readonly OrderLineAllocation[];
   readonly discountAllocations: readonly OrderDiscountAllocation[];
 }
@@ -362,7 +361,6 @@ export function calculateDeterministicOrderFinancials(
     payableShippingMinorUnits: shipping.toString(),
     payableOtherChargesMinorUnits: other.toString(),
     customerPayableMinorUnits: payableTotal.toString(),
-    commissionEligibleMerchandiseMinorUnits: netMerchandise.toString(),
     lineAllocations: lines.map(line => ({
       orderItemId: line.orderItemId,
       grossMinorUnits: line.gross.toString(),
