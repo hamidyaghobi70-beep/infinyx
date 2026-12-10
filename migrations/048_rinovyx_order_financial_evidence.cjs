@@ -72,6 +72,10 @@ exports.up = pgm => {
       ON public.rinovyx_order_financial_discount_evaluations(tenant_id, snapshot_id)
       WHERE evaluation_status = 'evaluated_none';
 
+    CREATE UNIQUE INDEX rinovyx_ofg02_discount_stacking_order_once
+      ON public.rinovyx_order_financial_discount_evaluations(tenant_id, snapshot_id, stacking_order)
+      WHERE evaluation_status = 'evaluated_with_discounts';
+
     CREATE TABLE public.rinovyx_order_financial_discount_allocations (
       discount_allocation_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
