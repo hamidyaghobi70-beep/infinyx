@@ -115,7 +115,16 @@ exports.up = pgm => {
         IF NOT has_function_privilege('infinyx_platform_finance_api', signature, 'EXECUTE') THEN
           RAISE EXCEPTION 'Dedicated finance API role is missing EXECUTE on %', signature;
         END IF;
-        IF has_function_privilege('PUBLIC', signature, 'EXECUTE') THEN
+        IF EXISTS (
+          SELECT 1
+            FROM pg_catalog.pg_proc proc
+            CROSS JOIN LATERAL aclexplode(
+              COALESCE(proc.proacl, acldefault('f', proc.proowner))
+            ) acl
+           WHERE proc.oid = signature::regprocedure
+             AND acl.grantee = 0
+             AND acl.privilege_type = 'EXECUTE'
+        ) THEN
           RAISE EXCEPTION 'PUBLIC retains EXECUTE on %', signature;
         END IF;
       END LOOP;
