@@ -509,3 +509,15 @@ OFG-01 adds migration 047 and an immutable, tenant-scoped order financial snapsh
 CI run #48444060942 completed successfully on the exact verified code commit. Typecheck, build, migration syntax validation, Node 22 unit/API tests, Node 24 security tests, PostgreSQL 16 disposable migration and RLS integration (6/6 test files), runtime/process checks, Keycloak/PostgreSQL interoperability and dependency audit all passed.
 
 **Disposition:** OFG-01 IMPLEMENTED AND NON-PRODUCTION VERIFIED — NOT MERGED. No production data/backfill, provider, worker, billing, financial posting, cutover, release or deployment was performed or authorized. OFG-02 deterministic typed discount/tax/shipping/other-charge calculation remains the next implementation package and requires its own scope/authorization. Customer billing and financial activation remain on RELEASE HOLD. PR #177 remains Open/Draft/Not Merged.
+
+
+## 36. OFG-02 deterministic order calculation — DESIGN COMPLETE / IMPLEMENTATION NOT AUTHORIZED
+
+Design artifacts registered on `docs/rinovyx-ofg-02-design`:
+- `RINOVYX-ORDER-FIN-OFG-02-DESIGN-001` — deterministic calculation architecture, currency/denomination boundary, largest-remainder discount allocation proposal, typed tax/shipping/other components, atomic confirmation, failure/recovery and open decisions.
+- `RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001` — 36 synthetic acceptance cases, property invariants, PostgreSQL/RLS/transaction/security/compatibility test design.
+- `RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001` — implementation sequence, prerequisites, stop conditions and separate Founder authorization matrix.
+
+OFG-02 design explicitly preserves customer payable vs commission net-merchandise separation. It does not change receipt or commission readers. The current migration 026 equality constraint and migration 047 legacy-only validator require deliberate additive schema evolution before implementation. Canonical IRR/toman denomination, discount stacking, rounding, tax treatment, shipping evidence and other-charge allow-list remain open; no tax rate, price or denomination conversion is invented.
+
+**Disposition:** ARCHITECTURE / TEST / IMPLEMENTATION PLANNING COMPLETE — NO CODE OR MIGRATION IMPLEMENTED — NO TESTS EXECUTED — IMPLEMENTATION NOT AUTHORIZED. OFG-01 remains verified on its isolated branch and unmerged. Customer billing and financial activation remain RELEASE HOLD. PR #177 remains Open/Draft/Not Merged.
