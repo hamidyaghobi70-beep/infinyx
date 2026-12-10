@@ -298,3 +298,24 @@ Verification on exact tested commit `968a63d366d1a6ac6f5846814343a424b4bca0a6`:
 The database was an ephemeral CI service populated only with synthetic fixtures and discarded with the job. No production database or customer data was accessed. No order confirmation/API wiring, order GET/list changes, receipt/commission consumer cutover, payment, financial posting, provider activation, merge, release or deployment occurred. PR #177 remains Open / Draft / Not Merged.
 
 **Current disposition:** OFG-02 calculation code and the bounded persistence layer have passed their authorized synthetic and PostgreSQL verification. The application does not yet create OFG-02 snapshots in the order-confirmation path; consumer integration and any financial cutover remain separate, unapproved work.
+
+
+## 18. OFG-03 consumer compatibility audit — 2026-12-10
+
+A read-only source audit was completed after OFG-02 persistence verification. Added `RINOVYX-ORDER-FIN-OFG-03-CONSUMER-COMPATIBILITY-AND-AUTHORIZATION-REQUEST-001.md` (R0.1.0).
+
+Verified source findings:
+- Order confirmation still creates `legacy-subtotal-only-v1` snapshots and does not invoke OFG-02 evidence orchestration.
+- Order GET/list already prefers snapshot payable and falls back to legacy subtotal.
+- The payment-receipt route and migration 041 still validate against `orders.total_minor_units`.
+- Commission assessment still uses `orders.total_minor_units` as eligible net, despite DEC-FIN-02 requiring discounted net merchandise actually collected and excluding separately identified tax/shipping.
+- Commission assessment remains gated by fulfilled status, campaign attribution, seller receipt and an effective rate; it fails closed without a rate.
+- Receipt `received_at + 24 hours` remains database-owned; the outbox is dormant.
+
+**Compatibility conclusion:** an OFG-02 payable amount may differ from legacy `orders.total_minor_units`. Integrating confirmation alone would create a split representation between order reads, payment receipts and commission assessment. These consumers must be updated as one separately authorized package. No API, receipt, commission, migration 041, or consumer code was changed in this audit.
+
+The new OFG-03 request defines the next policy decisions and proposed implementation boundary, including a forward-only migration 049, order-confirmation evidence integration, receipt snapshot provenance, commission net-merchandise provenance and disposable end-to-end tests. Discount, tax, shipping/other-charge and currency policy inputs remain unresolved; UNKNOWN/CONFLICTED evidence must continue to block OFG-02 COMPLETE snapshots.
+
+PR #177 was rechecked: Open / Draft / Not Merged. No merge, release, deployment, production data, provider, payment or worker activation occurred.
+
+**Current disposition:** OFG-02 persistence is verified; consumer integration is the next hold point. Await Founder decisions on Section 4 and separate authorization for the bounded Section 5 package in the OFG-03 request.
