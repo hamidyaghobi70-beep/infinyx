@@ -96,17 +96,17 @@ try {
   await page.locator('#productForm input[name="name"]').fill("آزمون تصویر");
   await page.locator('#productForm input[name="price"]').fill("120000");
   await page.locator("#productForm button[type=submit]").click();
-  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  assert.equal(await page.locator("#productStatus").textContent(), "ظرفیت پلن انتخابی تکمیل شده است.");
   await page.locator("#demoPlan").selectOption("base");
   const imageInput = page.locator("#productImages");
   await imageInput.setInputFiles(Array.from({ length: 6 }, (_, index) => ({
     name: `extra-${index}.png`, mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgo=", "base64")
   })));
-  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  assert.equal(await page.locator("#productStatus").textContent(), "حداکثر ۵ عکس برای هر محصول قابل انتخاب است.");
   await imageInput.setInputFiles({ name: "invalid.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
-  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  assert.equal(await page.locator("#productStatus").textContent(), "فرمت تصویر باید PNG، JPG یا WebP باشد.");
   await imageInput.setInputFiles({ name: "oversized.png", mimeType: "image/png", buffer: Buffer.alloc(3 * 1024 * 1024 + 1) });
-  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  assert.equal(await page.locator("#productStatus").textContent(), "حجم تصویر باید کمتر از ۳ مگابایت باشد.");
   await imageInput.setInputFiles({
     name: "sample.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
@@ -115,7 +115,7 @@ try {
   await page.locator('#productForm input[name="name"]').fill("آزمون تصویر");
   await page.locator('#productForm input[name="price"]').fill("120000");
   await page.locator('#productForm button[type=submit]').click();
-  assert.match(await page.locator("#productStatus").textContent(), /افزوده|ثبت/u);
+  assert.equal(await page.locator("#productStatus").textContent(), "محصول به نمونه همین صفحه اضافه شد.");
   assert.equal(await page.locator("#metricProducts").textContent(), "۴");
 
   await page.setViewportSize({ width: 375, height: 812 });
