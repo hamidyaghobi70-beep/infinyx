@@ -4,6 +4,9 @@ exports.up = pgm => {
 
     DO $finance_mfa_preflight$
     BEGIN
+      IF current_setting('server_version_num')::integer < 130000 THEN
+        RAISE EXCEPTION 'PostgreSQL 13 or newer is required for transaction-bound finance MFA';
+      END IF;
       IF NOT EXISTS (
         SELECT 1
           FROM pg_catalog.pg_extension extension
