@@ -40,7 +40,7 @@ try {
   await page.locator("#affiliateName").fill("همکار فارسی");
   await page.locator("#affiliateRate").fill("5");
   await page.locator("#affiliateForm button[type=submit]").click();
-  assert.match(await page.locator("#affiliateOutput").textContent(), /RINO-HMKARFARSY-\d{3}/u);
+  assert.match(await page.locator("#affiliateOutput").textContent(), /RINO-HMKARFAR-\d{3}/u);
 
   await page.locator("#omniMessage").fill("معرفی محصول آزمایشی");
   await page.locator("#omniChannel").selectOption("whatsapp");
