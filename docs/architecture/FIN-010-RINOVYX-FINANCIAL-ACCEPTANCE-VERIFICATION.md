@@ -258,3 +258,14 @@ The framework establishes independent G0–G8 gates and scoped decisions for des
 The framework is design-only. No implementation, tests, production reads, migration, backfill, posting, provider, worker, cutover or activation has been authorized or performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
 
 **Disposition:** FINANCIAL RELEASE HOLD. Founder approval of this framework and every operational gate remain separate; PR #177 must remain Open/Draft/Not Merged.
+
+
+## Financial implementation work package traceability (R1.2.0)
+
+Registered planning artifact: `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-WORK-PACKAGE-001.md` (ID: `RINOVYX-FIN-IMPLEMENTATION-WORK-PACKAGE-001`, R0.1.0).
+
+The work package decomposes delivery into WP-00..WP-12 with exact-head inventory, contract closure, shared foundations, order snapshot, historical reconciliation, commission shadow/cutovers, subscription, AI usage, provider cost, operational recovery and integrated acceptance. It defines dependencies, acceptance evidence, independent ownership, scoped Founder authorization boundaries and current blocked/not-authorized status.
+
+No implementation, migration, data access, test execution, backfill, financial posting, provider, worker, cutover or customer billing is authorized by this planning artifact. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
+
+**Disposition:** FINANCIAL RELEASE HOLD. PR #177 remains Open/Draft/Not Merged.
