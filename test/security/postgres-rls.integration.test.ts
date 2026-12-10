@@ -1551,6 +1551,89 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       foreignClient.release();
     }
 
+    // Race a finance read against account suspension. The suspension holds
+    // the account row first; the verifier must wait and deny after it commits.
+    const suspendClient = await adminPool.connect();
+    const accountRaceFinance = await financePool.connect();
+    let suspensionCommitted = false;
+    try {
+      await suspendClient.query("BEGIN");
+      const lockedAccount = await suspendClient.query(
+        "SELECT 1 FROM user_account_security WHERE user_id = $1::uuid FOR UPDATE",
+        [verifierId]
+      );
+      expect(lockedAccount.rowCount).toBe(1);
+
+      await accountRaceFinance.query("BEGIN");
+      await accountRaceFinance.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      const accountBinding = await accountRaceFinance.query<{
+        transaction_id: string;
+        backend_pid: number;
+      }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
+      const accountTransaction = accountBinding.rows[0];
+      if (!accountTransaction) throw new Error("Missing finance transaction binding in account suspension race test.");
+      const accountAssertion = financeMfaAssertionIssuer.issue({
+        principal: verifierPrincipal,
+        permission: "platform.finance.payment.read",
+        operation: "platform_list_payment_submissions",
+        resourceId: null,
+        transactionId: accountTransaction.transaction_id,
+        backendPid: accountTransaction.backend_pid
+      });
+      const accountAttempt = accountRaceFinance.query(
+        "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text)",
+        [verifierId, accountAssertion.payload, accountAssertion.signature]
+      );
+
+      let waitingForAccountLock = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+          [accountTransaction.backend_pid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") {
+          waitingForAccountLock = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(waitingForAccountLock).toBe(true);
+
+      await suspendClient.query(
+        `UPDATE user_account_security
+            SET status = 'suspended', version = version + 1,
+                updated_at = clock_timestamp(), status_changed_by = $2::uuid,
+                status_change_reason = 'finance_mfa_race_test',
+                status_change_correlation_id = $3::uuid
+          WHERE user_id = $1::uuid`,
+        [verifierId, adminUserId, randomUUID()]
+      );
+      await suspendClient.query("COMMIT");
+      suspensionCommitted = true;
+      await expect(accountAttempt).rejects.toMatchObject({ code: "42501" });
+      await accountRaceFinance.query("ROLLBACK");
+    } finally {
+      if (!suspensionCommitted) await suspendClient.query("ROLLBACK").catch(() => undefined);
+      await accountRaceFinance.query("ROLLBACK").catch(() => undefined);
+      suspendClient.release();
+      accountRaceFinance.release();
+    }
+
+    // Restore the disposable fixture account so the independent session
+    // revocation race below exercises its own lifecycle boundary.
+    await adminPool.query(
+      `UPDATE user_account_security
+          SET status = 'active', version = version + 1,
+              updated_at = clock_timestamp(), status_changed_by = $2::uuid,
+              status_change_reason = 'finance_mfa_race_restore',
+              status_change_correlation_id = $3::uuid
+        WHERE user_id = $1::uuid`,
+      [verifierId, adminUserId, randomUUID()]
+    );
+
     // Race a finance read against session revocation. The revoker owns the
     // session row lock first; the MFA verifier must wait, then reject after
     // the revocation commits rather than using the middleware's stale session.
