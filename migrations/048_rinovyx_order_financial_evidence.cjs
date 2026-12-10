@@ -6,7 +6,7 @@ exports.shorthands = undefined;
  * remain valid. Evidence children are inserted before the immutable header.
  */
 exports.up = pgm => {
-  pgm.sql(\`
+  pgm.sql(`
     ALTER TABLE public.order_items
       ADD CONSTRAINT order_items_tenant_order_item_unique
       UNIQUE (tenant_id, order_id, order_item_id);
@@ -146,17 +146,17 @@ exports.up = pgm => {
     CREATE FUNCTION public.reject_rinovyx_ofg02_evidence_mutation()
     RETURNS trigger LANGUAGE plpgsql
     SET search_path = pg_catalog, public
-    AS \$function\$
+    AS $function$
     BEGIN
       RAISE EXCEPTION 'RINOVYX OFG-02 financial evidence is immutable'
         USING ERRCODE = '23514';
     END;
-    \$function\$;
+    $function$;
 
     CREATE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
-    AS \$function\$
+    AS $function$
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
         RAISE EXCEPTION 'OFG-02 evidence tenant context mismatch'
@@ -173,7 +173,7 @@ exports.up = pgm => {
       END IF;
       RETURN NEW;
     END;
-    \$function\$;
+    $function$;
 
     DO \$block\$
     DECLARE t text;
@@ -200,7 +200,7 @@ exports.up = pgm => {
     CREATE OR REPLACE FUNCTION public.validate_rinovyx_order_financial_snapshot()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
-    AS \$function\$
+    AS $function$
     DECLARE
       o record;
       item_n bigint;
@@ -428,7 +428,7 @@ exports.up = pgm => {
       END IF;
       RETURN NEW;
     END;
-    \$function\$;
+    $function$;
 
     ALTER TABLE public.rinovyx_order_financial_item_allocations ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.rinovyx_order_financial_item_allocations FORCE ROW LEVEL SECURITY;
@@ -482,7 +482,7 @@ exports.up = pgm => {
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.rinovyx_order_financial_calculation_audit FROM infinyx_app;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_ofg02_evidence_mutation() FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_ofg02_evidence_after_header() FROM PUBLIC;
-  \`);
+  `);
 };
 
 exports.down = () => {
