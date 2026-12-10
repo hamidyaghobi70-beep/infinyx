@@ -654,3 +654,27 @@ This finding expands the security hold beyond upload verification: buyer finance
 - Re-read the complete migration 039 source in the buyer-checkout branch lineage. It defines nine SECURITY DEFINER functions; all nine explicitly pin `search_path = pg_catalog, public`. No unpinned SECURITY DEFINER search_path defect was found in this migration review.
 - The seven application-granted entry points include permission check, payment verify/reject, payment submission list/detail, and settlement list. The sensitive finance functions compare the supplied actor UUID with `current_setting('app.user_id', true)`, then check active staff status, account status and permission assignment. Since an ordinary SQL caller using the application role can set a custom GUC for its own session, this comparison is not a cryptographically trusted identity assertion. The role/permission checks still constrain the spoofed identity to an eligible staff account; the identified weakness is the missing independent proof that the SQL caller is that actor and has satisfied fresh MFA.
 - This distinction matters: the review confirms a caller-controlled identity binding weakness, not a blanket bypass of role permissions, and confirms that search_path pinning is present in all nine SECURITY DEFINER functions reviewed.
+
+
+## API MFA and database boundary cross-check — 2026-12-10
+
+### API controls confirmed in source
+
+- Re-read `src/api/platform-finance-router.ts` and `test/api/platform-finance-router.test.ts` on `feat/rinovyx-product-image-upload`.
+- The shared API transaction wrapper obtains an authenticated principal, begins a transaction, sets `app.user_id` transaction-locally from that principal, checks platform permission, and applies `isFreshPlatformFinanceMfa` before executing the protected operation.
+- The explicit MFA-gated permissions include payment verify/reject and buyer payment read/verify/reject. Consequently, buyer receipt queue listing, receipt-content reference lookup, and receipt verify/reject are MFA-gated at this API boundary. The buyer payment-instruction read/verify/reject endpoints also use the buyer-payment permission family.
+- Existing tests cover stale-MFA rejection before the buyer receipt list function and before the buyer receipt review function are called; they also cover unauthenticated access and permission denial before content-reference lookup. These are API-level tests with a mocked PostgreSQL client, not direct-SQL proof.
+- The shared wrapper does not add a database-verifiable MFA assertion. It only sets the custom GUC `app.user_id` after authenticating the HTTP principal. The migration-050 SECURITY DEFINER functions compare their supplied actor UUID to that GUC and then check staff/account/permission records; they do not independently verify MFA freshness or the HTTP session.
+
+### Provider-level MFA acceptance gate
+
+- `docs/security/PLATFORM-FINANCE-MFA-STEP-UP-001.md` states that the Keycloak interoperability harness proves ordinary Authorization Code + PKCE and BFF session lifecycle, but does not prove the deployed realm presents an actual OTP challenge or emits the required signed ACR/AMR values after second-factor completion.
+- The documented acceptance gate requires exercising a realm with enforced MFA, capturing and validating signed ID-token ACR/AMR/auth_time claims, and completing a separate security review of the provider mapping. Requested `acr_values`, `prompt=login`, and `max_age=0` are explicitly not proof of an actual second factor.
+- Therefore three distinct layers must not be conflated: (1) API code enforces freshness against the session's stored assurance; (2) the database SECURITY DEFINER entry points do not independently bind the SQL caller to that assurance; and (3) real provider enforcement and claim semantics remain an external acceptance gate until an actual realm test is captured.
+
+### Required negative-test expansion
+
+- Preserve the existing API tests and add database integration tests using a real ordinary `infinyx_app` SQL session. Attempt to set `app.user_id` to an eligible finance user's UUID and directly call each exposed migration-039 and migration-050 finance SECURITY DEFINER function. Prove that list, content, verify and reject operations fail without a database-verifiable principal/MFA assertion.
+- Add positive integration coverage through the intended trusted API boundary after a real provider MFA test has established the exact ACR/AMR/auth_time mapping.
+- Do not characterize current API MFA checks as absent: they exist in the inspected routes and tests. The blocker is that they are not a database-enforced boundary against direct SQL invocation, and the real Keycloak second-factor behavior remains unproven.
+- No source code, database role, grant, migration, provider configuration, or live financial state was changed by this follow-up review.
