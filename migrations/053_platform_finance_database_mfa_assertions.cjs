@@ -85,6 +85,8 @@ exports.up = pgm => {
     REVOKE ALL ON TABLE public.platform_finance_mfa_assertion_uses
       FROM PUBLIC, infinyx_app, infinyx_platform_finance_api;
 
+    GRANT SELECT (user_id, status)
+      ON public.user_account_security TO infinyx_platform_finance_executor;
     GRANT SELECT (
       session_id_hash, user_id, issuer, subject, revoked_at,
       idle_expires_at, absolute_expires_at, identity_lifecycle_version,
