@@ -24,7 +24,7 @@ describe("RINOVYX daily settlement policy", () => {
     expect(getRinovyxNextSettlementDate(new Date("2026-12-06T20:29:59.999Z"))).toBe("2026-12-07");
   });
 
-  it("starts a full 24-hour suspension at the missed daily cutoff", () => {
+  it("calculates a 24-hour policy interval without enforcing a suspension", () => {
     const cutoff = new Date("2026-12-06T20:30:00.000Z");
     expect(getRinovyxMinimumSuspensionUntil(cutoff).toISOString())
       .toBe("2026-12-07T20:30:00.000Z");
