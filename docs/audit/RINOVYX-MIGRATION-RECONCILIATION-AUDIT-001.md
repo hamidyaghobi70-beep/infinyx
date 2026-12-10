@@ -119,3 +119,38 @@ A direct comparison of the original `package.json` `db:migrate:check` command at
 ## PR #180 integration status
 
 The exact PR #180 head tree contains `migrations/047_rinovyx_subscription_billing_foundation.cjs`. The buyer-checkout candidate tree contains `migrations/047_rinovyx_buyer_capability_status.cjs`. PR #180 currently targets a separate revenue-architecture base and is reported non-mergeable. This confirms a cross-branch prefix collision to resolve before stacking/combining those PR lines; it does not establish that either PR's migration is already applied in a shared database.
+
+
+## Fresh cross-branch inventory correction — 2026-12-10
+
+A fresh recursive Git-tree inspection was performed against the current named branch refs. This section supersedes any implication above that the second `030` exists in the buyer/media candidate. It does not.
+
+| Exact branch ref | Tree SHA | Migration count | Duplicate numeric prefixes |
+|---|---|---:|---|
+| `feat/rinovyx-product-image-upload` | `07dac10fc03aa8f1d5b7829e9163a1d700cc6709` | 50 | none |
+| `feature/rinovyx-hybrid-revenue-architecture` | `c7f6ab093f926425d10f1df61841e370bb15dc75` | 44 | `030` (2 files) |
+| `feature/rinovyx-v0.1-product-completion` | `4bdc889671ea50de7f52c44bdd6e1557e67e37e3` | 44 | `030` (2 files) |
+| `feature/rinovyx-ofg-02-calculation-engine` | `69a69fc1159db6124017a46d76ac8e0943589101` | 47 | `030` (2 files) |
+| `feature/rinovyx-zarinpal-subscription-verification-adapter` | `f2ba7e3360e1b822ac6e84df674579c3eabe4926` | 45 | `030` (2 files) |
+| `audit/rinovyx-migration-reconciliation-20261210` | `55e9776a10ecf77c85826910a9b1d72e3a15a048` | 45 | none |
+
+The duplicate `030` files are `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`. They are present together in the revenue-architecture and OFG-02 implementation trees, and remain present in the subscription-adapter branch. The earlier correction that said the second 030 was absent from the buyer/media candidate remains correct; the broader revenue/OFG branches independently do contain the duplicate.
+
+The OFG-02 implementation branch is real and contains three executable migrations:
+- `047_rinovyx_order_financial_snapshots.cjs`
+- `048_rinovyx_order_financial_evidence.cjs`
+- `049_rinovyx_order_financial_consumer_provenance.cjs`
+
+This changes the earlier PR #177-only conclusion: PR #177 is design-only, but the separate branch `feature/rinovyx-ofg-02-calculation-engine` contains implementation SQL. It is 467 commits ahead of `feature/rinovyx-v0.1-product-completion` with no commits behind, while it is 140 ahead and 10 behind the hybrid-revenue branch. The latter comparison is divergent and is not a safe integration base.
+
+Cross-line collisions now evidenced:
+- Prefix `030`: duplicate within the revenue/OFG implementation line itself.
+- Prefix `047`: buyer capability status (buyer/media line), subscription billing (PR #180 line), and order financial snapshots (OFG-02 implementation line).
+- Prefix `048`: product images (buyer/media line) and order financial evidence (OFG-02 implementation line).
+- Prefix `049`: buyer receipt upload (buyer/media line) and order financial consumer provenance (OFG-02 implementation line).
+
+The migration checker in this audit branch rejects every duplicate numeric prefix; it does not exempt 030. It is currently only committed on the audit branch, whose PR #183 targets the buyer/media branch. It will only detect cross-line collisions after those migration files are present together in one candidate tree. The GitHub check-run query for the exact audit head returned one completed Cloudflare Workers build with conclusion `failure`; no Node/PostgreSQL CI result was returned by that query. The checker has not been executed in a checked-out runtime during this audit.
+
+## Updated disposition
+
+HOLD remains. Do not merge or execute any migration line. A single integration candidate must first be assembled from an explicitly approved ancestry graph, with every executable migration included, unique migration identities, and a documented dependency order. Preserve any migration already applied in a shared environment; use forward-only corrections where history requires them. Then run the generated checker and a complete fresh PostgreSQL 17 migration/security suite on that exact candidate SHA.
