@@ -1,11 +1,11 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.3.0`
+- Revision: `R0.4.0`
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
-- Latest comparison: 13 commits ahead of the design baseline, 0 behind, at the latest read-only comparison.
+- Latest comparison: 16 commits ahead of the design baseline, 0 behind, at the latest read-only comparison.
 
 ## 1. Authorization boundary
 
@@ -27,6 +27,8 @@ Added `src/domain/rinovyx-order-financial-calculation.ts` as a pure TypeScript c
 - No implicit toman/IRR conversion, tax rate, percentage discount, stacking policy or rounding mode is invented.
 
 The kernel remains unverified because test/compiler execution has not been authorized.
+
+A static source review identified and corrected three deterministic-input issues without executing tests: item allocation/output lines are now canonicalized by immutable item ID; runtime component-state values are allow-listed (rather than relying only on TypeScript types); and NOT_APPLICABLE components marked payable are rejected. These are source-level changes only and remain unverified.
 
 ## 3. Persistence and compatibility design
 
@@ -57,10 +59,19 @@ No TypeScript compiler, build, unit/integration test, migration syntax check, Po
 
 - Calculation kernel: implemented, unverified.
 - Persistence contract: design draft.
-- Compatibility/validator plan: R0.3.0 design update.
+- Compatibility/validator plan: R0.3.0 design update, including legacy/OFG-02 version branches and transaction-safe child-evidence validation.
 - Database persistence and API integration: not implemented.
 - RLS/grants: unchanged; separate authorization gate.
 - Tests/build/typecheck/CI: not run; separate authorization gate.
 - PR #177: untouched; must remain Open / Draft / Not Merged.
 
 **Disposition: PARTIAL — NON-PRODUCTION ONLY — NOT VERIFIED — NOT READY FOR INTEGRATION.**
+
+
+## 7. Latest source-only review
+
+- Added runtime validation for component-state values.
+- Enforced that NOT_APPLICABLE components cannot be payable.
+- Canonicalized item-line ordering by immutable item ID so equivalent input line permutations produce a stable output ordering.
+- These changes were not compiled or tested. No runtime correctness claim is made.
+- Latest comparison observed during this update: 16 commits ahead, 0 behind the design baseline. Branch HEAD was not inferred from the compare summary.
