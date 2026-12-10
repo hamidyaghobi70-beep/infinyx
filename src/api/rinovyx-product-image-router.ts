@@ -156,10 +156,9 @@ export function createRinovyxProductImageRouter(
         }
       });
 
-      const scan = await trustedProcessor.processProductImage({
-        tenantId: selectedTenantId, imageId, objectKey: stored.objectKey,
-        sha256: stored.sha256, detectedMime, byteSize: stored.byteSize
-      });
+      // The verifier receives only the opaque image ID. It must resolve tenant,
+      // object key and evidence metadata from trusted sources itself.
+      const scan = await trustedProcessor.processProductImage({ imageId });
       if (scan.status === "rejected") {
         response.status(422).json({ error: "image_rejected_by_security_scan" });
         return;
