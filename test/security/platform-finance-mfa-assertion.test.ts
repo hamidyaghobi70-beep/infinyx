@@ -1,16 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import {
-  createAuthenticatedPrincipalResolver,
-  createWebSessionAuthenticatedPrincipal
-} from "../../src/core/authenticated-principal.js";
-import { markVerifiedExternalIdentity } from "../../src/core/oidc-jwks-verifier.js";
+import { createWebSessionAuthenticatedPrincipal } from "../../src/core/authenticated-principal.js";
 import { markVerifiedWebSession } from "../../src/core/verified-web-session.js";
 import {
   createPlatformFinanceMfaAssertionIssuer,
   type PlatformFinanceMfaAssertionIssuerOptions
 } from "../../src/security/platform-finance-mfa-assertion.js";
 import type { PlatformFinanceMfaPolicy } from "../../src/security/mfa-assurance.js";
+import { createTestPrincipal } from "./test-principal.js";
 
 const now = new Date("2026-12-10T20:00:00.000Z");
 const nowSeconds = Math.floor(now.getTime() / 1000);
@@ -116,14 +113,13 @@ describe("platform finance MFA assertion issuer", () => {
     });
   });
 
-  it("rejects principals without trusted server-side session binding or fresh MFA", () => {
-    const external = markVerifiedExternalIdentity({
+  it("rejects bearer principals without trusted server-side session binding and stale MFA", async () => {
+    const bearerPrincipal = await createTestPrincipal({
       issuer,
+      audience: "infinyx-api",
       subject: "finance-staff-1",
-      audience: ["infinyx-api"],
-      expiresAt: nowSeconds + 300
+      userId
     });
-    const bearerPrincipal = createAuthenticatedPrincipalResolver(() => userId)(external);
     expect(() => issue(bearerPrincipal)).toThrow();
     expect(() => issue(principal(nowSeconds - 301))).toThrow();
   });
