@@ -413,3 +413,14 @@ The report contract defines an immutable run manifest, source inventory, evidenc
 It is subordinate to the reconciliation/backfill protocol and defines no executable schema or payload. Report generation, production reads, dry-run, backfill and all financial cutovers remain separately gated.
 
 **Disposition:** DRAFT — REPORT CONTRACT DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION OR EXECUTION.
+
+
+## 27. Order financial reconciliation synthetic scenario matrix — R0.1.0
+
+Registered design artifact: `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-SCENARIO-MATRIX-001.md` (ID: `RINOVYX-ORDER-FIN-RECON-SCENARIOS-001`).
+
+The matrix defines 46 synthetic scenarios covering complete and incomplete order evidence, missing-vs-zero components, discounts, tax/shipping, legacy aggregate-only records, arithmetic conflicts, receipts/partial payments/duplicates, campaign attribution, agreement timing, refunds, chargebacks, cancellation, duplicate orders, currency and exact IRR/toman conversion, deterministic reruns, stale source, crash/recovery, failed reads, cross-tenant references, existing ledger discrepancies, receipt evidence grade and permission denial. Each scenario has expected classification, receipt/commission behavior and required assertion mapping to existing PG-* test groups.
+
+All examples are synthetic; no test has been executed. The matrix is a test-design specification only and authorizes no code, SQL, migration, data access, test execution, backfill, financial posting, provider, worker or cutover.
+
+**Disposition:** DRAFT — SYNTHETIC TEST DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION OR EXECUTION.
