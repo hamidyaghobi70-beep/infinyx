@@ -10,16 +10,6 @@ export interface ProductImageScanInput {
   readonly byteSize: number;
 }
 
-export interface BuyerReceiptScanInput {
-  readonly tokenHash: Buffer;
-  readonly receiptId: string;
-  readonly objectKey: string;
-  readonly sha256: string;
-  readonly detectedMime: string;
-  readonly byteSize: number;
-  readonly correlationId: string;
-}
-
 export type TrustedScanOutcome =
   | { readonly status: "clean" }
   | { readonly status: "rejected" }
@@ -32,12 +22,6 @@ export interface RinovyxTrustedUploadProcessor {
    * records the attestation and state transition, then promotes only on success.
    */
   processProductImage(input: ProductImageScanInput): Promise<TrustedScanOutcome>;
-  processBuyerReceipt(input: BuyerReceiptScanInput): Promise<
-    | { readonly kind: "recorded"; readonly receiptId?: string; readonly paymentStatus?: string }
-    | { readonly kind: "duplicate"; readonly receiptId?: string }
-    | { readonly kind: "already_submitted"; readonly receiptId?: string }
-    | { readonly kind: "not_found" }
-  >;
 }
 
 export interface RinovyxMediaDependencies {
