@@ -94,6 +94,32 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     expect(result.rows[0]?.can_read_receipt_table).toBe(false);
   });
 
+  it("limits the finance executor to the account-state columns needed for MFA session locking", async () => {
+    const result = await admin.query<{
+      table_select: boolean;
+      user_id_select: boolean;
+      status_select: boolean;
+      status_update: boolean;
+      version_update: boolean;
+      table_update: boolean;
+    }>(`
+      SELECT has_table_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'SELECT') AS table_select,
+             has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'user_id', 'SELECT') AS user_id_select,
+             has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'status', 'SELECT') AS status_select,
+             has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'status', 'UPDATE') AS status_update,
+             has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'version', 'UPDATE') AS version_update,
+             has_table_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'UPDATE') AS table_update
+    `);
+    expect(result.rows[0]).toEqual({
+      table_select: false,
+      user_id_select: true,
+      status_select: true,
+      status_update: true,
+      version_update: false,
+      table_update: false
+    });
+  });
+
   it("exposes only the twelve permission/audit and MFA-gated finance entry points to the finance role", async () => {
     const result = await admin.query<{
       signature: string;
