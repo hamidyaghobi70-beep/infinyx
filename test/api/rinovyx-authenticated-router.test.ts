@@ -5,7 +5,7 @@ import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authe
 describe("RINOVYX authenticated API router", () => {
   it("composes the approved manual MVP endpoints under the protected /api mount", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool);
+    const router = createRinovyxAuthenticatedApiRouter(pool, undefined, undefined, pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const routes = mounted
       .filter(layer => layer.route)
