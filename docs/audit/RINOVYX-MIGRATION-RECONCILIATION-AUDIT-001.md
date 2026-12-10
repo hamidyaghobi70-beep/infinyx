@@ -593,3 +593,25 @@ This finding expands the security hold beyond upload verification: buyer finance
 - PR #175 description does not contain the obsolete Free 20 / Special / prior paid capacity bands; its latest appended design-only notes correctly keep upload disabled pending verifier and migration reconciliation.
 - PR #184 remains Draft/open. Its containment CI previously completed all 9 jobs successfully, but it is based on a historical PR #175 commit and remains unsuitable for integration without lineage reconciliation.
 - No PR was merged, rebased, retargeted or deployed. No migration or production operation was performed.
+
+## Expanded platform-finance database trust-boundary review — 2026-12-10
+
+### Confirmed role configuration in migration 039
+
+- Migration 039 creates `infinyx_platform_finance_executor` as `NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS`. It grants this role narrowly selected table privileges, grants temporary schema CREATE for function ownership transfer, then revokes schema CREATE.
+- The role owns the platform finance SECURITY DEFINER functions, including authorization checking, payment verification/rejection, payment queue/list/detail and settlement listing. The role is not a login identity; its BYPASSRLS attribute applies while those SECURITY DEFINER functions execute.
+- The application role receives EXECUTE on the platform finance functions. Migration 039's `platform_check_permission` also binds the supplied actor UUID to `current_setting('app.user_id', true)`; that custom GUC is set by the API but is not cryptographically/database-authenticated and can be caller-set by a SQL session using the app role.
+
+### Scope expansion
+
+- The caller-settable-GUC issue is not limited to the new buyer-receipt functions in migration 050. It also affects the older migration-039 finance SECURITY DEFINER entry points wherever their database-side authorization relies on that same GUC comparison and the API-only MFA step-up.
+- A direct SQL caller able to act as `infinyx_app` may attempt to select an eligible platform finance user's UUID in `app.user_id` and invoke any exposed finance function for which that user has permission. For payment verification/rejection this could bypass the HTTP route's fresh-MFA gate; for list/detail functions it could expose privileged finance data. This is a conditional database trust-boundary weakness, not evidence of observed exploitation or proof that application credentials have been exposed.
+- The current API checks remain useful for normal HTTP requests, but they do not independently protect SECURITY DEFINER entry points against direct SQL invocation under the application role.
+
+### Required remediation expanded
+
+- Inventory every SECURITY DEFINER finance function in migrations 039 and 050, not just buyer receipt functions.
+- Remove direct application-role EXECUTE from sensitive entry points unless the database can verify an unforgeable authenticated principal and fresh MFA assertion. A caller-settable GUC must not serve as that proof.
+- Use a narrowly scoped trusted DB boundary (for example, a separately authenticated verifier/session assertion whose signing key is unavailable to the ordinary SQL caller), with expiry, audience, actor, permission, transaction binding and replay protection; alternatively redesign so the ordinary application role cannot directly invoke privileged finance functions.
+- Add direct-SQL negative tests for forged actor GUCs, absent/stale MFA and unauthorized invocation across payment verify/reject, buyer receipt list/content/review and settlement-sensitive operations. Confirm the ordinary app role cannot bypass the boundary while intended API flows still work.
+- Keep finance decisions, buyer receipt review and any settlement mutation fail-closed until the expanded boundary is implemented and tested. No production grants, roles, migrations or financial operations were changed in this audit.
