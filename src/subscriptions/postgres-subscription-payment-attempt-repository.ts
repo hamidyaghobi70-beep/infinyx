@@ -62,6 +62,22 @@ function validText(value: string, maximum = 256): boolean {
 function validUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);
 }
+function validZarinpalRedirectUrl(value: string, authority: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  return parsed.protocol === "https:" &&
+    (parsed.hostname === "www.zarinpal.com" || parsed.hostname === "sandbox.zarinpal.com") &&
+    parsed.port === "" &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    parsed.pathname === `/pg/StartPay/${authority}` &&
+    parsed.search === "" &&
+    parsed.hash === "";
+}
 function toIso(value: Date | string | null): string | null {
   if (value === null) return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -186,7 +202,7 @@ export function createPostgresSubscriptionPaymentAttemptRepository(input: {
     }): Promise<SubscriptionPaymentAttempt | null> {
       if (!validUuid(inputAuthority.attemptId) ||
           !/^[A-Za-z0-9_-]{8,64}$/u.test(inputAuthority.authority) ||
-          !/^https:\/\//u.test(inputAuthority.redirectUrl) ||
+          !validZarinpalRedirectUrl(inputAuthority.redirectUrl, inputAuthority.authority) ||
           (inputAuthority.expiresAt !== null && !Number.isFinite(Date.parse(inputAuthority.expiresAt)))) {
         throw new TypeError("Invalid ZarinPal authority binding");
       }
