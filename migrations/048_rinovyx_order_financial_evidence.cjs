@@ -58,7 +58,7 @@ exports.up = pgm => {
       discount_id varchar(128),
       amount_minor_units bigint NOT NULL CHECK (amount_minor_units >= 0),
       stacking_order integer,
-      policy_version varchar(64) NOT NULL CHECK (policy_version ~ '^[a-z0-9][a-z0-9._-]{0,63}
+      policy_version varchar(64) NOT NULL CHECK (policy_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
       currency_code varchar(3) NOT NULL,
       currency_minor_unit_exponent smallint NOT NULL,
       CONSTRAINT rinovyx_ofg02_discount_evaluation_shape CHECK (
@@ -124,7 +124,7 @@ exports.up = pgm => {
       currency_code varchar(3) NOT NULL,
       currency_minor_unit_exponent smallint NOT NULL,
       evidence_ref varchar(256) NOT NULL CHECK (length(btrim(evidence_ref)) > 0),
-      policy_version varchar(64) NOT NULL CHECK (policy_version ~ '^[a-z0-9][a-z0-9._-]{0,63}
+      policy_version varchar(64) NOT NULL CHECK (policy_version ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
       CONSTRAINT rinovyx_ofg02_charge_state_amount CHECK (
         (component_state = 'NOT_APPLICABLE' AND amount_minor_units IS NULL AND payable = false)
         OR (component_state = 'KNOWN_ZERO' AND amount_minor_units = 0)
