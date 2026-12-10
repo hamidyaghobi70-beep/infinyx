@@ -723,3 +723,14 @@ The platform receipt queue exposes buyer name/phone and order/payment metadata f
 All three finance functions remain SECURITY DEFINER under the platform finance executor and EXECUTE is granted to `infinyx_app`. Actor validation still depends on the caller-settable `app.user_id` GUC plus active staff/account/permission checks. This is the same conditional direct-SQL bypass boundary already identified; the API step-up check is not independently enforced by PostgreSQL. Matrix now includes exact migration 050 review-state, concurrency, reviewer conflict, tenant-isolation, audit atomicity and spoofed-GUC test cases.
 
 No SQL/database tests were executed and no migration/role/grant was changed.
+
+
+## Buyer receipt lifecycle and clean-state attestation boundary (2026-12-10)
+
+Exact source review of migrations 046 and 049 confirms that checkout terms/order summary/payment-instruction version are immutable snapshots; receipt metadata and review events are immutable/retained; buyer evidence tables use ENABLE + FORCE RLS with tenant scope; and seller IBANs are checksum-validated and payment-instruction versions are immutable. The buyer capability endpoint returns the full IBAN only for the exact instruction version pinned to that checkout, so valid unexpired/unrevoked capability protection is critical.
+
+Migration 049 creates the buyer function owner as NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, BYPASSRLS, with narrowly scoped table grants and schema CREATE revoked after ownership transfer. Its `rinovyx_buyer_record_clean_receipt` SECURITY DEFINER function accepts app-supplied capability hash and object metadata, validates syntax/MIME/size/capability, but does not itself contact or authenticate an external scanner; it inserts the receipt directly as clean and emits a `scan_clean` event. Migration 049 grants EXECUTE to `infinyx_app`; PR #184 migration 051 revokes that ordinary-app EXECUTE path and deliberately does not grant a replacement verifier. This is a critical containment boundary: do not regrant app EXECUTE, and keep uploads disabled until a dedicated verifier authenticates an attestation bound to the exact stored object and digest.
+
+The clean-digest unique index covers all clean-upload rows, including receipts later rejected by finance. Therefore a buyer attempting to resubmit the identical file after finance rejection receives a duplicate result rather than a new receipt. This may be intentional anti-replay behavior; product copy and tests must make clear whether a rejected receipt requires different evidence. It is not changed by this audit.
+
+Matrix now includes exact lifecycle, RLS, app-role denial, scanner attestation, capability/IBAN and rejected-identical-digest policy cases. Source review only; no migrations or PostgreSQL tests were run and no role/grant changes were made.
