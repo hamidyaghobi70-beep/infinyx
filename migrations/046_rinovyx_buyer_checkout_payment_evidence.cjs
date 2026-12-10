@@ -335,6 +335,7 @@ exports.up = pgm => {
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE result jsonb;
+      queue_correlation_id uuid := gen_random_uuid();
     BEGIN
       IF p_actor_user_id IS NULL
          OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
@@ -364,6 +365,16 @@ exports.up = pgm => {
           WHERE status='pending'
           ORDER BY created_at ASC LIMIT 500
         ) pending;
+      INSERT INTO public.security_audit_events
+        (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
+         resource_type,resource_id,reason_code,occurred_at)
+      SELECT gen_random_uuid(),'privileged.action','succeeded',queue_correlation_id,
+             p_actor_user_id,instruction.tenant_id,'platform.finance.seller_payment_instruction_queue',
+             instruction.payment_instruction_id::text,'instruction_queue_read',clock_timestamp()
+        FROM public.rinovyx_seller_payment_instructions instruction
+       WHERE instruction.status='pending'
+       ORDER BY instruction.created_at ASC
+       LIMIT 500;
       RETURN result;
     END;
     $function$;
