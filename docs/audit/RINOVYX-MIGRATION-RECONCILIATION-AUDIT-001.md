@@ -214,3 +214,39 @@ Do not mechanically concatenate these feature-local sequences or assign new pref
 ### Current PR #183 observation
 
 At this inspection, PR #183 remains open and Draft, with head `5018ce14c24dddf3a4d3e8332923fd34274f2f86`. GitHub currently reports `mergeable=true` (this differs from the earlier cached observation), but no pull-request workflow run was returned for this exact head SHA. Mergeability is not validation and does not change the HOLD disposition. No migration was executed, and no database, merge, or deployment action was performed.
+
+
+## Exact branch ancestry reconciliation — fresh ref resolution — 2026-12-10
+
+The current branch refs were resolved directly to commit SHAs, then compared by commit ancestry. This clarifies the stale-base condition more precisely than comparing PR metadata alone.
+
+| Branch | Current resolved SHA |
+|---|---|
+| `feat/rinovyx-product-taxonomy` | `ee3f5ca4fc89146af3f8f5f035e3d4bc5750ae07` |
+| `feat/rinovyx-buyer-checkout-payments` | `4b42cd613c59662be856e33e2552d3b369a2d567` |
+| `feat/rinovyx-product-image-upload` | `07dac10fc03aa8f1d5b7829e9163a1d700cc6709` |
+| `feature/rinovyx-v0.1-product-completion` | `4bdc889671ea50de7f52c44bdd6e1557e67e37e3` |
+| `feature/rinovyx-hybrid-revenue-architecture` | `c7f6ab093f926425d10f1df61841e370bb15dc75` |
+| `feature/rinovyx-ofg-02-calculation-engine` | `69a69fc1159db6124017a46d76ac8e0943589101` |
+| `feature/rinovyx-zarinpal-subscription-verification-adapter` | `f2ba7e3360e1b822ac6e84df674579c3eabe4926` |
+| `audit/rinovyx-migration-reconciliation-20261210` | `654e4555e86fe267420fc973298215efa492353a` |
+
+### Confirmed ancestry edges
+
+- PR #174 head `4b42cd613c59662be856e33e2552d3b369a2d567` is the current tip of `feat/rinovyx-buyer-checkout-payments`.
+- PR #175's recorded base SHA is `0c61a57bc3510816fc2f160342d2574193685806`, not the current tip of its base branch. The current base branch has advanced 44 commits beyond that SHA.
+- The PR #175 head `07dac10fc03aa8f1d5b7829e9163a1d700cc6709` is 133 commits ahead of the recorded base SHA and has no commits behind that recorded SHA. Therefore the image-upload branch is a clean descendant of the old base snapshot, but it is 44 commits behind the current PR #174 head. This is a stale stacked-PR base, not a true divergence at the recorded base.
+- PR #180 head `f2ba7e3360e1b822ac6e84df674579c3eabe4926` is exactly 30 commits ahead of its recorded hybrid-revenue base SHA `20308264fb8ca147a83486da6d25277b67d607c2`, with zero commits behind that recorded base.
+- OFG-02 head `69a69fc1159db6124017a46d76ac8e0943589101` is exactly 467 commits ahead of `feature/rinovyx-v0.1-product-completion` SHA `4bdc889671ea50de7f52c44bdd6e1557e67e37e3`, with zero commits behind that base.
+- OFG-02 compared with the current hybrid-revenue branch is divergent: 140 commits ahead and 10 behind, with merge base `20308264fb8ca147a83486da6d25277b67d607c2`. It must not be treated as a simple fast-forward or safe rebase target.
+- PR #183's audit branch remains a documentation/checker branch based on the current image-upload candidate SHA; PR #184 is a separate scanner-containment branch also based on that same candidate SHA. Neither makes the image-upload branch inherit the current PR #174 tip automatically.
+
+### Integration decision from ancestry evidence
+
+1. The buyer checkout predecessor is PR #174 head `4b42cd6...`; PR #175 must be reconciled against that newer tip before integration. Because the branch has moved 44 commits, do not blindly update the PR base or rebase until the full source diff and migration ledger impact are reviewed.
+2. PR #184 and PR #183 both currently target the image-upload candidate, not the updated buyer-checkout predecessor. Their base must be considered stale together with PR #175; no one PR's green checks can validate the combined candidate.
+3. PR #180 is a linear child of its recorded base, but the base branch itself and OFG-02 are separate feature lines. Preserve the PR #180 ancestry and do not merge the ZarinPal line independently of the full subscription/financial dependency and privilege review.
+4. The OFG-02 implementation branch is linear from its stated V0.1 product-completion base but diverges from hybrid revenue. It needs an explicitly selected integration ancestor and review of all 467 commits, not an automatic merge.
+5. These comparisons do not establish which migration files have been applied to any shared database. The migration ledger remains unknown. No prefix renumbering, rebase, force-push, migration execution, merge or deployment is authorized by this audit.
+
+**Disposition:** The next safe operation is a read-only diff review of the 44 commits on the current buyer-checkout predecessor and the 133-commit image-upload line, followed by a file-level conflict and migration-history map. Do not rewrite branch history as a shortcut.
