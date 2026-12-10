@@ -1499,6 +1499,10 @@ const fixtureClient = await adminPool.connect();
     try {
       await fixtureClient.query("BEGIN");
       await fixtureClient.query(
+        "SELECT set_config('app.tenant_id', $1, true)",
+        [tenantA]
+      );
+      await fixtureClient.query(
         `INSERT INTO orders
            (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units, campaign_id)
@@ -1518,6 +1522,16 @@ const fixtureClient = await adminPool.connect();
         `UPDATE orders SET subtotal_minor_units = $3::bigint, total_minor_units = $3::bigint
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantA, orderId, String(Number(amount) * 2)]
+      );
+      await fixtureClient.query(
+        `INSERT INTO rinovyx_order_financial_snapshots
+           (snapshot_id, tenant_id, order_id, currency_code,
+            currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+            discount_minor_units, tax_minor_units, shipping_minor_units,
+            other_charge_minor_units, payable_total_minor_units, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, $4::bigint, 0, 0, 0, 0, $4::bigint,
+                 'legacy-subtotal-only-v1')`,
+        [randomUUID(), tenantA, orderId, String(Number(amount) * 2)]
       );
       await fixtureClient.query(
         `UPDATE orders SET status = 'confirmed', confirmed_at = now()
@@ -1840,6 +1854,10 @@ const fixtureClient = await adminPool.connect();
 const fixtureClient = await adminPool.connect();
     try {
       await fixtureClient.query("BEGIN");
+      await fixtureClient.query(
+        "SELECT set_config('app.tenant_id', $1, true)",
+        [rateTenant]
+      );
     await fixtureClient.query(
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
@@ -1860,6 +1878,16 @@ const fixtureClient = await adminPool.connect();
       `UPDATE orders SET subtotal_minor_units = 10000, total_minor_units = 10000
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [rateTenant, orderId]
+    );
+    await fixtureClient.query(
+      `INSERT INTO rinovyx_order_financial_snapshots
+         (snapshot_id, tenant_id, order_id, currency_code,
+          currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+          discount_minor_units, tax_minor_units, shipping_minor_units,
+          other_charge_minor_units, payable_total_minor_units, calculation_version)
+       VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 10000, 0, 0, 0, 0, 10000,
+               'legacy-subtotal-only-v1')`,
+      [randomUUID(), rateTenant, orderId]
     );
     await fixtureClient.query(
       `UPDATE orders SET status = 'confirmed', confirmed_at = now()
