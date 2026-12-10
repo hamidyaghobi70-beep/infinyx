@@ -150,7 +150,7 @@ export function createRinovyxProductImageRouter(
         }
       });
 
-      const scan = await dependencies.trustedProcessor.processProductImage({
+      const scan = await trustedProcessor.processProductImage({
         tenantId: selectedTenantId, imageId, objectKey: stored.objectKey,
         sha256: stored.sha256, detectedMime, byteSize: stored.byteSize
       });
