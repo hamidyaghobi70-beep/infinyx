@@ -79,12 +79,16 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
       can_use_schema: boolean;
       can_create_schema: boolean;
       app_is_member: boolean;
-    }>("SELECT role.rolcanlogin AS can_login, role.rolbypassrls AS bypass_rls, has_schema_privilege(role.rolname, 'public', 'USAGE') AS can_use_schema, has_schema_privilege(role.rolname, 'public', 'CREATE') AS can_create_schema, pg_has_role('infinyx_app', role.rolname, 'MEMBER') AS app_is_member FROM pg_catalog.pg_roles role WHERE role.rolname = 'infinyx_platform_finance_api'");
+      can_read_staff_directory: boolean;
+      can_read_receipt_table: boolean;
+    }>("SELECT role.rolcanlogin AS can_login, role.rolbypassrls AS bypass_rls, has_schema_privilege(role.rolname, 'public', 'USAGE') AS can_use_schema, has_schema_privilege(role.rolname, 'public', 'CREATE') AS can_create_schema, pg_has_role('infinyx_app', role.rolname, 'MEMBER') AS app_is_member, has_table_privilege(role.rolname, 'public.platform_staff_accounts', 'SELECT') AS can_read_staff_directory, has_table_privilege(role.rolname, 'public.rinovyx_buyer_payment_receipts', 'SELECT') AS can_read_receipt_table FROM pg_catalog.pg_roles role WHERE role.rolname = 'infinyx_platform_finance_api'");
     expect(result.rows[0]?.can_login).toBe(false);
     expect(result.rows[0]?.bypass_rls).toBe(false);
     expect(result.rows[0]?.can_use_schema).toBe(true);
     expect(result.rows[0]?.can_create_schema).toBe(false);
     expect(result.rows[0]?.app_is_member).toBe(false);
+    expect(result.rows[0]?.can_read_staff_directory).toBe(false);
+    expect(result.rows[0]?.can_read_receipt_table).toBe(false);
   });
 
   it("removes all twelve privileged finance entry points from infinyx_app and PUBLIC", async () => {
