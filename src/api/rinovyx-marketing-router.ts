@@ -8,7 +8,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
-type CampaignChannel = "instagram" | "website" | "referral" | "offline" | "other";
+type CampaignChannel = "instagram" | "facebook" | "website" | "referral" | "offline" | "other";
 type CampaignStatus = "draft" | "active" | "paused" | "completed";
 interface CampaignRow {
   readonly campaign_id: string;
@@ -24,7 +24,7 @@ interface CampaignRow {
   readonly updated_at: Date | string;
 }
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-const CHANNELS = new Set<CampaignChannel>(["instagram", "website", "referral", "offline", "other"]);
+const CHANNELS = new Set<CampaignChannel>(["instagram", "facebook", "website", "referral", "offline", "other"]);
 const STATUSES = new Set<CampaignStatus>(["draft", "active", "paused", "completed"]);
 
 function canTransitionCampaign(from: CampaignStatus, to: CampaignStatus): boolean {
@@ -251,7 +251,9 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
         if (!campaign) return null;
         const copy = campaign.channel === "instagram"
           ? `[نام محصول یا خدمت]\n\nبرای ${campaign.objective}، این پیشنهاد را بررسی کنید.\n\nبرای دریافت جزئیات و راهنمایی بیشتر، به ما پیام دهید.\n\n[راه ارتباطی فروشگاه]\n\n#معرفی_محصول #خرید_آگاهانه`
-          : campaign.channel === "website"
+          : campaign.channel === "facebook"
+            ? "[معرفی محصول]\n\n" + campaign.objective + "\n\nویژگی‌ها و کاربرد واقعی محصول را توضیح دهید.\n\nبرای مشاهده جزئیات و شرایط خرید، از لینک رسمی فروشگاه بازدید کنید.\n\n[لینک رسمی محصول یا فروشگاه]"
+            : campaign.channel === "website"
             ? `عنوان: [نام محصول یا خدمت]\n\n${campaign.objective}\n\nویژگی‌ها و اطلاعات دقیق محصول را اینجا اضافه کنید.\n\nبرای دریافت اطلاعات بیشتر یا ثبت سفارش، با فروشگاه تماس بگیرید.\n\n[لینک یا راه ارتباطی فروشگاه]`
             : `[نام محصول یا خدمت]\n\nهدف این پیام: ${campaign.objective}\n\nاطلاعات واقعی محصول، قیمت و شرایط خرید را اضافه کنید.\n\nبرای راهنمایی یا ثبت سفارش با فروشگاه در ارتباط باشید.\n\n[راه ارتباطی فروشگاه]`;
         const updated = await tx.query<CampaignRow>(
