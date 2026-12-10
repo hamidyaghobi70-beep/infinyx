@@ -14,7 +14,7 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-const prefixGroups = new Map();
+const prefixes = new Map();
 let failed = false;
 
 for (const file of files) {
@@ -24,10 +24,11 @@ for (const file of files) {
     failed = true;
     continue;
   }
+
   const prefix = match[1];
-  const group = prefixGroups.get(prefix) ?? [];
+  const group = prefixes.get(prefix) ?? [];
   group.push(file);
-  prefixGroups.set(prefix, group);
+  prefixes.set(prefix, group);
 
   const result = spawnSync(process.execPath, ["--check", path.join(migrationsDir, file)], {
     cwd: root,
@@ -41,22 +42,12 @@ for (const file of files) {
   }
 }
 
-const documented030Pair = new Set([
-  "030_rinovyx_daily_settlement_ledger.cjs",
-  "030_rinovyx_lead_conversion_tracking.cjs",
-]);
-
-for (const [prefix, group] of prefixGroups) {
-  if (group.length < 2) continue;
-  const isDocumented030Pair =
-    prefix === "030" &&
-    group.length === documented030Pair.size &&
-    group.every((file) => documented030Pair.has(file));
-  if (!isDocumented030Pair) {
+for (const [prefix, group] of prefixes) {
+  if (group.length > 1) {
     console.error(`Duplicate migration prefix ${prefix}: ${group.join(", ")}`);
     failed = true;
   }
 }
 
 if (failed) process.exit(1);
-console.log(`Validated ${files.length} migration files; syntax checks passed and no unapproved numeric-prefix collisions were found.`);
+console.log(`Validated ${files.length} migration files; syntax checks passed and numeric prefixes are unique.`);
