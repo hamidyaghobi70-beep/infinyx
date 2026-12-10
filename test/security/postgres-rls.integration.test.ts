@@ -202,11 +202,31 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const idleExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
     const absoluteExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
     await adminPool.query(
+      "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+      [userId, issuer, subject]
+    );
+    const lifecycle = await adminPool.query<{
+      version: number;
+      session_security_generation: number;
+    }>(
+      `SELECT lifecycle.version, users.session_security_generation
+         FROM user_external_identities AS identity
+         JOIN user_external_identity_lifecycle AS lifecycle
+           ON lifecycle.identity_id = identity.identity_id
+         JOIN users ON users.id = identity.user_id
+        WHERE identity.user_id = $1::uuid
+          AND identity.issuer = $2
+          AND identity.subject = $3`,
+      [userId, issuer, subject]
+    );
+    const lifecycleRow = lifecycle.rows[0];
+    if (!lifecycleRow) throw new Error("Finance MFA test identity lifecycle was not created.");
+    await adminPool.query(
       `INSERT INTO web_sessions
          (session_id_hash, user_id, issuer, subject, csrf_token_hash,
           encrypted_token_bundle, idle_expires_at, absolute_expires_at,
           identity_lifecycle_version, user_session_security_generation)
-       VALUES ($1::bytea, $2::uuid, $3, $4, $5::bytea, $6::bytea, $7, $8, 1, 1)`,
+       VALUES ($1::bytea, $2::uuid, $3, $4, $5::bytea, $6::bytea, $7, $8, $9, $10)`,
       [
         Buffer.from(sessionBindingDigest, "hex"),
         userId,
@@ -215,7 +235,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         randomBytes(32),
         randomBytes(32),
         idleExpiresAt,
-        absoluteExpiresAt
+        absoluteExpiresAt,
+        lifecycleRow.version,
+        lifecycleRow.session_security_generation
       ]
     );
   };
