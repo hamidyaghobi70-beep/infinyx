@@ -678,3 +678,12 @@ This finding expands the security hold beyond upload verification: buyer finance
 - Add positive integration coverage through the intended trusted API boundary after a real provider MFA test has established the exact ACR/AMR/auth_time mapping.
 - Do not characterize current API MFA checks as absent: they exist in the inspected routes and tests. The blocker is that they are not a database-enforced boundary against direct SQL invocation, and the real Keycloak second-factor behavior remains unproven.
 - No source code, database role, grant, migration, provider configuration, or live financial state was changed by this follow-up review.
+
+
+## Finance SECURITY DEFINER test matrix — 2026-12-10
+
+- Added `docs/audit/RINOVYX-FINANCE-SECURITY-DEFINER-TEST-MATRIX-001.md` as a separate, source-grounded specification for the app-granted SECURITY DEFINER entry points in migrations 039 and 050.
+- The matrix separates the existing API MFA controls from the missing database-verifiable caller/MFA boundary, identifies each callable function and its intended access, and defines direct-SQL negative tests with explicit no-side-effect assertions.
+- It also defines the required disposable PostgreSQL role fixture and acceptance criteria. These are test requirements, not executed test results.
+- Commit: `65ddbcf270a8c102a78d2b735ed34a6a1a05a563`.
+- The new document was fetched back from the audit branch after creation and its content was verified. PR #183 remains Draft/open and GitHub currently reports `mergeable=false`; no merge or operational action was taken.
