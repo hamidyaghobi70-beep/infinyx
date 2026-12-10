@@ -259,6 +259,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           const raced = await tx.query<AssessmentRow>(
             `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
                     currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
+                    financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
                     rate_bps, commission_minor_units::text AS commission_minor_units,
                     settlement_date::text AS settlement_date, state
                FROM rinovyx_commission_assessments
