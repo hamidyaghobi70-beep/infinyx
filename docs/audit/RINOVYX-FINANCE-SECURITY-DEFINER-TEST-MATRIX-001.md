@@ -187,3 +187,11 @@ Source-only review found that startup readiness confirms object/role existence b
 5. Assert all SECURITY DEFINER functions have expected owner and pinned search_path; compare against an allowlist generated from reviewed migration source.
 
 These tests complement, not replace, the current readiness existence checks. No live database catalog was queried in this review.
+
+
+## Exact-head CI evidence and limits
+
+- PR #184 exact head `df3494076f6951df60bb5ccc59e9a83ee96f51b3`: CI run `48624270335` completed successfully; all nine jobs passed, including PostgreSQL RLS integration, OIDC/BFF interoperability, dependency audit, and Node 22/24 on Ubuntu/macOS/Windows.
+- PR #184 browser E2E run `48624270404`: completed successfully; RTL browser E2E passed.
+- These runs validate the containment branch's tested behavior only. They do not prove a production verifier service, independent scanner credentials, one-use object-bound attestation, full migration-chain execution on a disposable database with intended role fixtures, or upload readiness.
+- PR #183 exact head `f4a0a5529c8e79d2e8ab8f1e7647b2837817c93f`: no associated `pull_request` or `push` workflow runs were returned. Do not claim CI validation for the latest audit branch head until a run exists and passes.
