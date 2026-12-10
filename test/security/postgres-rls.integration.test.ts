@@ -167,10 +167,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       // Tenant and governance fixtures are intentionally retained in the
       // disposable CI database; database triggers enforce append-only history.
       if (roleName) {
+        await adminPool.query("REVOKE infinyx_app FROM " + roleName);
         await adminPool.query("DROP OWNED BY " + roleName);
         await adminPool.query("DROP ROLE " + roleName);
       }
       if (financeRoleName) {
+        await adminPool.query("REVOKE infinyx_platform_finance_api FROM " + financeRoleName);
         await adminPool.query("DROP OWNED BY " + financeRoleName);
         await adminPool.query("DROP ROLE " + financeRoleName);
       }
