@@ -1,4 +1,4 @@
-name: RINOVYX OFG-02 PostgreSQL Persistence Verification
+name: RINOVYX OFG-03 Consumer Compatibility and PostgreSQL Verification
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
       - feature/rinovyx-ofg-02-calculation-engine
     paths:
       - "migrations/048_rinovyx_order_financial_evidence.cjs"
+      - "migrations/049_rinovyx_order_financial_consumer_provenance.cjs"
+      - "src/api/rinovyx-order-router.ts"
+      - "src/api/rinovyx-commission-router.ts"
       - "test/security/rinovyx-ofg02-persistence.integration.test.ts"
       - "test/security/rinovyx-order-financial-snapshot.integration.test.ts"
       - "package.json"
@@ -22,7 +25,7 @@ concurrency:
 
 jobs:
   postgres-persistence:
-    name: Disposable PostgreSQL 16 migration, legacy compatibility and OFG-02 RLS
+    name: Disposable PostgreSQL 16 migration, receipt provenance and OFG-02 legacy compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -72,7 +75,7 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Verify OFG-01 legacy snapshot compatibility and OFG-02 persistence/RLS
+      - name: Verify OFG-01 legacy snapshot compatibility and OFG-02/OFG-03 persistence
         run: npx vitest run --no-file-parallelism test/security/rinovyx-order-financial-snapshot.integration.test.ts test/security/rinovyx-ofg02-persistence.integration.test.ts
 
       - name: Record verification boundary
@@ -80,9 +83,9 @@ jobs:
         shell: bash
         run: |
           {
-            echo "### RINOVYX OFG-02 PostgreSQL verification"
+            echo "### RINOVYX OFG-03 consumer compatibility verification"
             echo "- Commit: ${GITHUB_SHA}"
             echo "- Database: disposable PostgreSQL 16 service with synthetic fixtures"
-            echo "- Scope: complete migration chain, migration 048, legacy snapshot compatibility, deferred child/header FK ordering, evidence reconciliation, immutability, tenant RLS and SELECT/INSERT-only grants on five new child tables"
-            echo "- No production database/data, payment, API confirmation integration, receipt/commission consumer cutover, merge, release or deployment"
+            echo "- Scope: complete migration chain, migrations 048–049, receipt snapshot provenance, legacy snapshot compatibility, deferred child/header FK ordering, evidence reconciliation, immutability, tenant RLS and SELECT/INSERT-only grants on five new child tables"
+            echo "- No production database/data, provider/payment, financial activation, worker activation, merge, release or deployment"
           } >> "$GITHUB_STEP_SUMMARY"
