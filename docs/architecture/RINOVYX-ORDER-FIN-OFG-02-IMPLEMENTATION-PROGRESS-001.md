@@ -235,3 +235,17 @@ Added `RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-AUTHORIZATION-REQUEST-001.md` (R0.1.
 The request explicitly excludes API/order-confirmation integration, order read/receipt/commission consumer changes, tax/discount/currency policy decisions, production data, payment, financial posting, merge, release and deployment.
 
 **Pause point:** all currently authorized non-database OFG-02 work is complete for this stage. No migration source, database operation or new-table RLS/grant change has been made. Awaiting the specific Founder authorization recorded in the request document.
+
+
+
+## 16. Founder authorization received — bounded persistence implementation — 2026-12-10
+
+Founder explicitly approved the persistence authorization request in chat (“مجوز صادره”). This approval is recorded with the following exact scope:
+
+- Implement forward-only migration 048 and the required additive non-production schema/validator code.
+- Enable and FORCE RLS, create tenant-isolation policies, and grant least privilege only on the five new OFG-02 child evidence tables.
+- Apply the migration only to a disposable synthetic PostgreSQL database and run database/RLS integration tests.
+
+Explicit exclusions remain in force: no change to RLS/grants on existing tables; no edits to migrations 026, 041 or 047; no API/order-confirmation integration; no order GET/list, receipt or commission consumer changes; no tax/discount/currency policy decisions; no production data, payment, financial posting, provider activation, merge, release or deployment. PR #177 must remain Open / Draft / Not Merged.
+
+This entry records the authorization; it does not claim the migration or database tests have already been completed. Implementation must stop if exact PostgreSQL trigger/FK/RLS semantics cannot be proven without weakening legacy protections.
