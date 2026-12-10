@@ -1,9 +1,12 @@
 /**
- * Pure RINOVYX daily settlement policy helpers.
+ * Pure RINOVYX daily settlement policy calculations.
  *
- * Calendar-day grouping uses Asia/Tehran. Suspension is a minimum elapsed
- * 24-hour period from the cutoff; payment verification is an independent
- * required condition for reactivation.
+ * This module performs no suspension, scheduling, database write or service
+ * restriction. Runtime suspension enforcement is disabled. The interval and
+ * reactivation predicates are retained as calculations for a future,
+ * separately approved and independently reviewed finance workflow.
+ *
+ * Calendar-day grouping uses Asia/Tehran.
  */
 export const RINOVYX_SETTLEMENT_TIME_ZONE = "Asia/Tehran";
 export const RINOVYX_MINIMUM_SUSPENSION_MS = 24 * 60 * 60 * 1000;
