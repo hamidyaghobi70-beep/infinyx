@@ -225,3 +225,14 @@ Critical acceptance rules: missing evidence is never zero; legacy total is never
 This is design registration only. No production data read, dry-run, test execution, SQL, migration, code, backfill, receipt/commission cutover or financial operation has been authorized or performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
 
 **Disposition:** FINANCIAL RELEASE HOLD. Founder approval of this protocol, dry-run authorization, backfill authorization, receipt/commission cutovers and financial activation are separate gates. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Order financial reconciliation report schema traceability (R0.9.0)
+
+Registered report/evidence contract: `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-REPORT-SCHEMA-001.md` (ID: `RINOVYX-ORDER-FIN-RECON-REPORT-SCHEMA-001`, R0.1.0).
+
+The contract standardizes the run manifest, source inventory, evidence index, per-order result, exception register, tenant/currency summaries, global control totals, reviewer sign-offs and integrity manifest. It requires exact-head and snapshot provenance, deterministic canonical hashes, explicit UNKNOWN/KNOWN_ZERO distinctions, no cross-currency aggregation, minimized data and no financial side effects. Future test mapping is recorded against PG-HIST, PG-ARITH, PG-RCP, PG-COM, PG-SEC and PG-REC.
+
+This is a logical report design only. No report generator, production data access, dry-run, test execution, backfill, SQL, migration, code, posting, receipt/commission cutover or financial activation has been authorized or performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
+
+**Disposition:** FINANCIAL RELEASE HOLD. Report approval, dry-run authorization, production access, backfill authorization and financial cutovers remain separate gates. PR #177 must remain Open/Draft/Not Merged.
