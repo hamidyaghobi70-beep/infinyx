@@ -297,6 +297,10 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
       END IF;
 
+      -- Keep a 24-hour post-expiry replay/audit window without unbounded growth.
+      DELETE FROM public.platform_finance_mfa_assertion_uses
+       WHERE expires_at < clock_timestamp() - interval '24 hours';
+
       INSERT INTO public.platform_finance_mfa_assertion_uses (
         jti, actor_user_id, permission_key, operation, resource_id,
         transaction_id, backend_pid, expires_at
