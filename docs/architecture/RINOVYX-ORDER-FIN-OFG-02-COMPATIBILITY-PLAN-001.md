@@ -1,140 +1,131 @@
 # RINOVYX OFG-02 — Compatibility and Atomic Confirmation Plan
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001`
-- Revision: `R0.2.0`
-- Status: `IMPLEMENTATION PLAN — NOT A DATABASE MIGRATION`
+- Revision: `R0.3.0`
+- Status: `IMPLEMENTATION DESIGN — NOT A DATABASE MIGRATION — NOT APPROVED FOR EXECUTION`
 - Branch: `feature/rinovyx-ofg-02-calculation-engine`
 
 ## 1. Purpose and hard boundaries
 
-This plan defines how OFG-02 can evolve the OFG-01 financial snapshot without weakening existing database guarantees. It is not executable SQL and does not authorize database operations, RLS/grant changes, test execution, production data access, backfill, financial posting, cutover, merge or release.
+This plan defines how OFG-02 can evolve OFG-01 without weakening existing database guarantees. It is design documentation only. It does not authorize SQL execution, database operations, RLS/grant changes, test execution, production data access, backfill, financial posting, cutover, merge or release.
 
 Existing protections remain in force:
 - Migration 026 requires `orders.total_minor_units = orders.subtotal_minor_units`.
-- Migration 047 accepts the `legacy-subtotal-only-v1` format only when all additional components are zero and payable equals merchandise subtotal.
+- Migration 047 accepts `legacy-subtotal-only-v1` only when additional components are zero and payable equals merchandise subtotal.
 - OFG-01 snapshots are immutable.
 - Existing order, receipt and commission consumers remain unchanged until a separately approved cutover.
 
 ## 2. Compatibility strategy
 
-Do not reinterpret legacy columns. Keep `orders.subtotal_minor_units` and `orders.total_minor_units` as the legacy subtotal-only compatibility representation for the period in which existing code depends on their equality.
+Do not reinterpret legacy columns. Keep `orders.subtotal_minor_units` and `orders.total_minor_units` as the legacy subtotal-only representation while existing code depends on their equality.
 
-The OFG-02 financial snapshot becomes authoritative only for orders created and confirmed through the new versioned path after the compatibility migration is reviewed and deployed. This does not retroactively change existing snapshots or historical orders.
+The OFG-02 financial snapshot may become authoritative only for orders created and confirmed through the new versioned path after a reviewed compatibility migration and separately authorized cutover. Historical snapshots are not rewritten or backfilled.
 
-A new snapshot version must be distinguishable from `legacy-subtotal-only-v1`. A proposed version label is `ofg-02-deterministic-v1`, subject to the final schema/version decision.
+Proposed version label: `ofg-02-deterministic-v1`, pending final schema/version approval. Unknown versions and mixed legacy/OFG-02 representations must fail closed.
 
-## 3. Proposed forward-only migration sequence
+## 3. Forward-only schema sequence
 
 ### Migration A — additive evidence schema
 
-Create new OFG-02 child structures:
-- item allocations: one row per order item, linked to tenant/order/snapshot;
-- typed charge components: explicit type, amount, currency/exponent, payable state, evidence and policy version;
-- calculation audit evidence: calculation version, policy versions, input/output digests, actor/correlation and timestamp.
+Proposed child evidence structures:
+- Item allocations: one row per order item, linked by tenant/order/snapshot.
+- Charge components: typed component, explicit state, amount/payable classification, currency/exponent, evidence and policy version.
+- Calculation audit evidence: calculation and policy versions, input/output digests, actor/correlation and timestamp.
 
-Add only additive header metadata required to distinguish completeness, calculation algorithm and policy provenance. Use composite tenant/order/snapshot references and exact reconciliation constraints.
+Add only the header metadata needed to identify completeness, algorithm and policy provenance. Use composite tenant/order/snapshot relationships and exact reconciliation constraints. Preserve one snapshot per tenant/order.
 
-RLS and grants for each new table are intentionally omitted from this implementation package. They require separate explicit authorization before any executable migration is prepared or run.
+RLS and grants for every new OFG-02 table remain excluded. They require separate explicit Founder authorization before executable migration preparation or application. Existing-table RLS/grants must not be altered.
 
-### Migration B — validator evolution
+### Migration B — versioned validator evolution
 
-Replace the validator behavior through a reviewed forward-only migration; do not edit migration 047 in place.
+Use a reviewed forward-only migration. Do not edit migration 047 in place. The migration must preserve the existing trigger/immutability/confirmation guarantees and install a version-aware validator.
 
-The replacement must:
-1. Preserve the existing legacy-only validation branch byte-for-byte in behavior.
-2. Accept the OFG-02 version only when header, item allocations and charge components reconcile exactly.
-3. Require a complete, evidence-backed state for tax, shipping and other charges.
-4. Enforce currency/exponent agreement across order, header, allocations and components.
-5. Require snapshot creation while the order is draft.
-6. Retain immutability and confirmation guard semantics.
-7. Reject unknown versions and malformed/mixed legacy/OFG-02 snapshots.
+**Legacy branch — `legacy-subtotal-only-v1`:**
+- Preserve the existing checks and outcomes unchanged.
+- Require draft order, tenant match, currency/exponent match, snapshot merchandise subtotal equal to legacy order subtotal, payable equal to legacy order total, all additional components zero, and the existing equality assumptions.
+- Do not relax legacy behavior to accommodate OFG-02.
+
+**OFG-02 branch — `ofg-02-deterministic-v1`:**
+- Require the same tenant/order identity, draft-state and currency/exponent protections.
+- Do not compare OFG-02 gross merchandise or customer payable directly to legacy `orders.subtotal_minor_units` / `orders.total_minor_units`; those columns remain the legacy subtotal-only compatibility representation.
+- Require exact reconciliation between the snapshot header, every item-allocation row and every charge-component row.
+- Require the sum of item gross amounts, discounts and net merchandise to reconcile exactly.
+- Require customer payable to reconcile from net merchandise plus payable tax, shipping and other components, under the explicit component-state rules.
+- Require all required component classifications to be complete and evidence-backed. UNKNOWN, CONFLICTED, absent-required or unsupported states reject confirmation; never infer zero.
+- Require currency and exponent equality across order, header, allocations and components.
+- Reject duplicate, orphaned, cross-tenant, cross-order, mixed-version or malformed evidence.
+- Reject unknown calculation versions and policy versions.
+- Retain snapshot immutability, one-snapshot-per-order uniqueness, draft-only creation and confirmation gating.
+
+**Atomic validation timing:** child evidence must be present when the versioned header is validated. The implementation design must choose and prove one transaction-safe ordering: either create child rows first with appropriately deferred parent references and insert the header last, or use a transaction-deferred finalization validator. A normal immediate header INSERT trigger cannot validate child rows that have not yet been inserted. Do not introduce a mutable “complete” update to the immutable OFG-01 snapshot row. The final mechanism must reject commit if any required child evidence is missing.
+
+**Trigger replacement caution:** determine from migration 047 whether the existing trigger can safely retain its binding while its function is replaced, or whether a forward-only drop/recreate is required. Preserve trigger timing, event coverage, security-definer behavior, fixed search path, tenant-context checks, row locking, exception behavior and all confirmation guards. This is a design decision for code review, not an instruction to execute DDL.
 
 ### Migration C — legacy order constraint compatibility
 
-Do not simply drop the migration 026 equality check. First inventory every writer, reader, trigger and test fixture that relies on equality.
+Do not drop migration 026's equality check as a shortcut. Keep legacy order columns equal and unchanged for existing writers/readers. Store the OFG-02 payable amount in the immutable versioned snapshot only.
 
-Preferred safe transition:
-- Keep legacy order columns equal and unchanged for compatibility.
-- Store the non-legacy payable amount only in the OFG-02 immutable snapshot.
-- Update only the new confirmation path to use the snapshot as financial authority.
-- Preserve the old constraint unless a later reviewed migration proves a necessary, bounded change.
-- If a schema-level change is unavoidable, add a narrowly scoped version-aware constraint that still enforces nonnegative bounded legacy values and never permits a confirmed order without a valid snapshot.
+Before considering any change to migration 026, inventory every order writer, reader, trigger, receipt path, commission consumer and test fixture that relies on equality. If a schema-level change is later proven unavoidable, propose a narrowly scoped version-aware constraint in a separate review. It must retain bounded/nonnegative legacy values and prevent confirmation without a valid snapshot. No such change is currently approved.
 
-No compatibility migration may weaken tenant isolation, immutable snapshot guarantees or confirmation gating.
+## 4. Atomic confirmation transaction
 
-## 4. Atomic application transaction
-
-The future server path should execute the following sequence inside the existing authorized tenant transaction:
-
-1. Lock the order row and require `draft`.
-2. Load order items and authoritative product-price snapshots under the same tenant.
+The future server path must:
+1. Lock the tenant-scoped order and require `draft`.
+2. Load order items and trusted price snapshots under the same tenant.
 3. Load explicit, effective, versioned discount instructions; reject ambiguous stacking.
-4. Load explicit tax/shipping/other component evidence; never infer zero.
-5. Call the pure OFG-02 calculation kernel with canonical integer minor-unit values.
-6. Validate exact line, discount, component and payable totals.
-7. Persist the versioned snapshot header and all child evidence.
-8. Execute the existing order status transition only after snapshot validation succeeds.
-9. Append required security audit evidence in the same transaction.
-10. Commit; any failure rolls back all writes.
+4. Load explicit tax/shipping/other evidence; never infer zero.
+5. Call the pure OFG-02 kernel with canonical integer minor-unit values.
+6. Verify exact item, discount, component and payable reconciliation.
+7. Persist all child evidence and the versioned snapshot header in the validator-compatible order.
+8. Allow the database validator to verify the complete evidence set within the same transaction.
+9. Perform the order status transition only after successful snapshot validation.
+10. Append required security audit evidence in the same transaction and commit.
 
-Concurrency:
-- Locking the order serializes confirmation attempts.
-- The database unique key for tenant/order prevents duplicate snapshots.
-- A retry after a committed confirmation reads the existing immutable snapshot; it must not create another one.
-- Idempotency key design remains a separate reviewed requirement before API exposure.
+Any failure must roll back all writes and leave the order draft. Concurrent confirmations must serialize on the order lock. The unique tenant/order snapshot key prevents duplicate snapshots. A retry after commit must return the existing immutable snapshot and must not calculate or persist a second one. Idempotency-key design remains a separate requirement before API exposure.
 
 ## 5. Consumer compatibility
 
-OFG-02 does not update receipt or commission consumers. Existing commission eligibility remains governed by the approved commission policy and existing attribution evidence. The OFG-02 commission-eligible merchandise amount is calculation output only; it does not itself post, accrue, settle or collect commission.
+The current order read model prefers snapshot payable where present, with legacy subtotal fallback. The current confirmation route still creates only a legacy snapshot. The receipt path reads `orders.total_minor_units`, not the OFG-02 snapshot.
 
-A separate consumer migration and Founder authorization are required before any receipt, commission, billing, ledger or settlement behavior reads OFG-02 values.
+OFG-02 implementation must not silently redirect receipt, commission, billing, ledger, payment or settlement consumers. OFG-02 commission-eligible merchandise is calculation output only; it does not post, accrue, settle or collect commission. Each consumer migration requires its own compatibility review and Founder authorization.
 
 ## 6. Rollback and recovery
 
-All proposed schema evolution is forward-only where immutable financial evidence is involved. Do not drop or rewrite snapshots to roll back application code.
+Schema evolution is forward-only where immutable financial evidence is involved. Never delete or rewrite snapshots to roll back application code. Deploy schema/validator before application code; keep the new path disabled until separately authorized synthetic tests and independent review pass. Retain the legacy path.
 
-Before enabling the new path:
-- deploy schema and validators first;
-- deploy application code in a disabled state;
-- verify with separately authorized synthetic non-production tests;
-- keep legacy path available;
-- enable only after separate cutover authorization.
-
-If any calculation or persistence step fails, leave the order draft and do not retain partial financial evidence. Do not repair by editing immutable rows; use separately authorized append-only correction evidence if ever required.
+If calculation or persistence fails, retain no partial financial evidence and leave the order draft. Do not repair immutable rows; any correction must use separately approved append-only evidence.
 
 ## 7. Acceptance checklist
 
 - [ ] All migration 026/047 dependencies inventoried.
-- [ ] Legacy validator behavior regression-mapped.
-- [ ] OFG-02 header/child exact reconciliation defined.
-- [ ] New-table RLS/grants separately approved and tested with actual application role.
+- [ ] Legacy validator behavior regression-mapped and preserved.
+- [ ] Versioned OFG-02 header/child reconciliation formally specified.
+- [ ] Validator timing/order proves child evidence is complete at commit.
+- [ ] Trigger security, tenant context, locking and confirmation behavior preserved.
+- [ ] New-table RLS/grants separately approved and tested with the actual app role.
 - [ ] Atomic confirmation and concurrent retry semantics reviewed.
 - [ ] Receipt/commission consumers proven unchanged.
 - [ ] Synthetic PostgreSQL tests separately authorized and passed.
 - [ ] Independent audit completed against exact commit.
 - [ ] Founder cutover approval recorded separately.
 
-**Disposition: DESIGN PLAN ONLY. No SQL migration, database operation or cutover is included in this document.**
+## 8. Repository inspection — current blockers
 
+Read-only inspection confirms:
+- Order creation and draft updates maintain legacy `subtotal_minor_units` and `total_minor_units` as the same merchandise subtotal.
+- Current confirmation locks the draft order and inserts `legacy-subtotal-only-v1` with discount, tax, shipping and other charges zero.
+- Migration 047 checks snapshot payable and merchandise subtotal against legacy order columns before its legacy-version special case.
+- Receipt recording reads `orders.total_minor_units`.
+- Order read models already prefer snapshot payable when a snapshot exists.
 
-## 8. Repository inspection — current integration blockers
+Therefore the current validator rejects a non-legacy OFG-02 snapshot with discounts or payable charges. Importing the kernel into the current confirmation handler without schema/validator evolution and trusted inputs would be incorrect. No such partial integration has been made.
 
-A read-only inspection of the current order API confirms the following existing behavior:
+## 9. Required sequence and authorization gates
 
-- `POST /store/orders` and draft updates maintain both legacy `subtotal_minor_units` and `total_minor_units` as the same merchandise subtotal.
-- `POST /store/orders/:orderId/confirm` locks the draft order and inserts a `legacy-subtotal-only-v1` row into `rinovyx_order_financial_snapshots`, with discount, tax, shipping and other charges all set to zero.
-- Migration 047's trigger independently rejects a snapshot whose payable total or merchandise subtotal differs from the legacy order values, and rejects non-zero additional components for the legacy version.
-- Payment receipt recording subsequently reads `orders.total_minor_units`, not an OFG-02 snapshot amount.
-- Order read models already prefer the snapshot payable amount when one exists, with a legacy subtotal fallback.
+1. Complete the additive schema/validator design and review it against the exact migration 026/047 source.
+2. Obtain separate Founder authorization for RLS and least-privilege grants on each new OFG-02 table before preparing an executable migration that includes those controls.
+3. Implement the forward-only migration and trusted-input adapter only within the existing non-production implementation authorization; do not apply it to any database.
+4. Keep confirmation disabled until tests are separately authorized and pass, and independent review is complete.
+5. Treat receipt/commission consumers and cutover as separate workstreams with separate authorization.
 
-Consequently, simply importing the OFG-02 kernel into the current confirmation handler would be incorrect: the current API has no trusted source for versioned discount instructions or evidence-backed tax/shipping/other components, and the current database validator cannot accept a non-legacy snapshot. The receipt path would also remain tied to the legacy total. No such partial integration has been made.
-
-## 9. Required implementation sequence
-
-1. Complete the schema and validator design, including exact header/child reconciliation and an explicit, additive version branch that preserves legacy behavior.
-2. Obtain separate Founder authorization for RLS and least-privilege grants on every new OFG-02 table before preparing an executable migration that could be applied.
-3. After the authorization gate, implement the forward-only migration and the server-side trusted-input adapter.
-4. Keep the new confirmation path disabled until separately authorized synthetic tests and independent review are complete.
-5. Treat payment receipt and commission consumers as a separate compatibility/cutover workstream; do not silently redirect them to the new snapshot.
-
-This inspection is not a test run and does not verify runtime behavior. No migration was executed and no database was accessed.
+**Disposition: DESIGN ONLY. No SQL migration, database operation, access-control change or cutover is included.**
