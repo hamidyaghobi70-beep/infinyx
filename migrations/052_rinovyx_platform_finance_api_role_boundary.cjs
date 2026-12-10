@@ -12,35 +12,15 @@ exports.shorthands = undefined;
 exports.up = pgm => {
   pgm.sql(`
     DO $finance_api_role$
-    DECLARE
-      role_exists boolean;
-      role_login boolean;
-      role_super boolean;
-      role_bypass boolean;
-      role_create_db boolean;
-      role_create_role boolean;
-      role_replication boolean;
     BEGIN
-      SELECT EXISTS (
+      IF EXISTS (
         SELECT 1 FROM pg_catalog.pg_roles
          WHERE rolname = 'infinyx_platform_finance_api'
-      ) INTO role_exists;
-
-      IF NOT role_exists THEN
-        EXECUTE 'CREATE ROLE infinyx_platform_finance_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION';
-      ELSE
-        SELECT rolcanlogin, rolsuper, rolbypassrls, rolcreatedb,
-               rolcreaterole, rolreplication
-          INTO role_login, role_super, role_bypass, role_create_db,
-               role_create_role, role_replication
-          FROM pg_catalog.pg_roles
-         WHERE rolname = 'infinyx_platform_finance_api';
-
-        IF role_login OR role_super OR role_bypass OR role_create_db
-           OR role_create_role OR role_replication THEN
-          RAISE EXCEPTION 'Existing platform finance API role has unsafe attributes';
-        END IF;
+      ) THEN
+        RAISE EXCEPTION 'Platform finance API role already exists; refusing to adopt unknown memberships or privileges';
       END IF;
+
+      EXECUTE 'CREATE ROLE infinyx_platform_finance_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION';
     END;
     $finance_api_role$;
 
@@ -126,6 +106,9 @@ exports.up = pgm => {
       END IF;
       IF pg_catalog.pg_has_role('infinyx_app', 'infinyx_platform_finance_api', 'MEMBER') THEN
         RAISE EXCEPTION 'Ordinary application role must not inherit platform finance API membership';
+      END IF;
+      IF pg_catalog.pg_has_role('infinyx_platform_finance_api', 'infinyx_app', 'MEMBER') THEN
+        RAISE EXCEPTION 'Platform finance API role must not inherit ordinary application privileges';
       END IF;
 
       FOREACH signature IN ARRAY signatures LOOP
