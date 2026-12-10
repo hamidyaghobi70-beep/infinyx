@@ -111,3 +111,14 @@ Required additional tests:
 - On PostgreSQL, invoke each granted finance SECURITY DEFINER function as the ordinary app role after setting `app.user_id` to an eligible staff UUID, with no step-up proof. The database must reject the call after remediation; repeat with absent, stale, malformed and replayed proof.
 
 Source-level review only. These code paths and existing unit/API tests were inspected, but no test suite or live OIDC provider was executed in this audit turn.
+
+
+## MFA scope review for privileged financial reads
+
+The current API gate in `src/api/platform-finance-router.ts` applies fresh MFA to permissions `platform.finance.payment.verify`, `platform.finance.payment.reject`, `platform.finance.buyer.payment.read`, `platform.finance.buyer.payment.verify`, and `platform.finance.buyer.payment.reject`. It does not require fresh MFA for `platform.finance.payment.read` or `platform.finance.settlement.read`.
+
+This distinction is material because migration 039's payment-submission list/detail functions return payment references, evidence notes, tenant/statement identifiers, amounts, submitter IDs/timestamps and, in detail, rejection/verification metadata. The settlement list returns tenant IDs, settlement dates, due/disputed amounts and state. These are privileged cross-tenant financial records, although the routes still require an authenticated principal and the corresponding platform permission. No source evidence establishes that this read-without-step-up policy is unintended; classify it as an explicit security-policy decision required from the Founder/security owner, not as a confirmed defect.
+
+Before enabling platform finance for real data, decide whether fresh MFA is required for these two read permissions as well. If yes, add them to the MFA-gated permission set and tests. If no, document the rationale, staff-role scope, session assurance baseline, audit expectations, and risk acceptance. Tests should separately cover list/detail/settlement reads with absent, stale, wrong-ACR and wrong-AMR assurance, preserving current expected behavior until the policy is approved.
+
+Existing `test/security/mfa-assurance.test.ts` checks complete/bounded claims, configured ACR/AMR, stale/future timestamps and invalid policy. Existing `test/api/platform-finance-router.test.ts` checks stale-MFA rejection for payment mutations and buyer receipt PII listing, but does not establish an approved MFA policy for payment-submission/settlement reads. Source inspection only; tests were not executed in this turn.
