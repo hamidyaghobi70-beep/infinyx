@@ -56,7 +56,12 @@ async function withPlatformTransaction<T>(
       response.status(404).json({ error: "platform_resource_not_found" });
       return null;
     }
-    if ((permission === "platform.finance.payment.verify" ||
+    // Every cross-tenant finance read and every payment-review mutation
+    // requires a fresh MFA step-up. This includes payment details, settlement
+    // lists, capabilities, buyer receipts/instructions and receipt content.
+    if ((permission === "platform.finance.payment.read" ||
+         permission === "platform.finance.settlement.read" ||
+         permission === "platform.finance.payment.verify" ||
          permission === "platform.finance.payment.reject" ||
          permission === "platform.finance.buyer.payment.read" ||
          permission === "platform.finance.buyer.payment.verify" ||
