@@ -371,3 +371,32 @@ Verification:
 No production database/data, provider/payment, refund, financial posting, worker activation, existing-table RLS/grant change, merge, release or deployment was performed. PR #177 remains Open / Draft / Not Merged.
 
 **Disposition: implementation in progress; migration 049 and consumer code compile and the migration chain passes; the newly added OFG-03 provenance integration test remains pending.**
+
+
+## 21. OFG-03 receipt-to-assessment provenance hardening — 2026-12-10
+
+A final source review identified that commission assessment must not merely find any receipt; for OFG-02 it must require a receipt tied to the exact same financial snapshot and calculation version. The implementation was hardened accordingly:
+
+- Commission API now loads receipt snapshot/version/amount/currency provenance.
+- Non-legacy OFG-02 assessment fails closed unless the receipt references the same snapshot and calculation version.
+- Migration 049's commission-assessment trigger independently requires a matching full-payment receipt: for OFG-02, same snapshot/version/payable/currency; for legacy, the existing legacy amount/currency semantics remain accepted, including historical NULL provenance.
+- Assessment trigger continues to verify COMPLETE status and item-allocation net-merchandise reconciliation for OFG-02.
+
+The new PostgreSQL integration test added in section 20 validates:
+- Matching OFG-02 receipt payable and provenance are accepted.
+- A receipt with an amount different from snapshot payable is rejected.
+- A commission assessment with net merchandise equal to item allocation evidence is accepted.
+- A commission assessment with a gross/payable amount instead of net merchandise is rejected.
+
+Latest verification run #48454989490 completed **SUCCESS** on exact checked-out branch commit `3115dfadb88e5d80e98cb35238376b1b0e5c43bc`:
+- npm ci and npm audit: PASS; zero vulnerabilities reported.
+- Migration JavaScript syntax: PASS.
+- Full migration chain through 049 on disposable PostgreSQL 16: PASS.
+- TypeScript typecheck: PASS.
+- TypeScript build: PASS.
+- PostgreSQL integration: **8/8 PASS** (2 OFG-01 snapshot compatibility tests + 5 OFG-02 persistence/RLS tests + 1 OFG-03 receipt/commission provenance test).
+- Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48454989490
+
+This CI verifies migration behavior and database constraints with synthetic fixtures. It does not exercise authenticated HTTP route end-to-end behavior or a live commission-rate/ledger posting path. No production data/database, provider/payment, financial posting, worker activation, existing-table RLS/grant changes, merge, release or deployment occurred. Order confirmation remains on the legacy subtotal-only path because DEC-OFG-03-01 does not permit unsupported financial inputs to be invented; no OFG-02 COMPLETE snapshot is emitted without authoritative complete evidence.
+
+**Disposition: bounded OFG-03 consumer code and migration 049 pass typecheck/build and disposable PostgreSQL integration tests. Authenticated API route E2E tests, production source adapters, and any future OFG-02 confirmation activation remain separate work.**
