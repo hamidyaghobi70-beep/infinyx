@@ -5,7 +5,7 @@
  * legal/tax readiness, supplier identity, invoice treatment, and publication
  * are separately approved. No checkout or entitlement activation is performed.
  */
-export const RINOVYX_OFFER_CATALOG_VERSION = "2026-12-10.1" as const;
+export const RINOVYX_OFFER_CATALOG_VERSION = "2026-12-10.2" as const;
 
 export type RinovyxOfferCode =
   | "free"
