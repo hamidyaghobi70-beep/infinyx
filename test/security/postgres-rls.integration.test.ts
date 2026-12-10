@@ -1627,7 +1627,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("does not suspend a store for a fully disputed statement balance", async () => {
+  it("blocks tenant suspension even when a statement is fully disputed", async () => {
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
@@ -1661,7 +1661,7 @@ const fixtureClient = await adminPool.connect();
       .query({ tenantId: tenantB })
       .send({});
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "no_undisputed_overdue_balance" });
+    expect(response.body).toEqual({ error: "independent_finance_review_required" });
 
     const suspensions = await adminPool.query(
       `SELECT count(*)::int AS count
