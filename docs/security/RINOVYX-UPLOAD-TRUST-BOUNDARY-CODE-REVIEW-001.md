@@ -70,6 +70,8 @@ The inspected route tests mock the scanner, storage and database pool. They veri
 
 A passing route unit test is not evidence that the PostgreSQL trust boundary is secure.
 
+The current `MalwareScanResult` contract and ClamAV adapter return only an engine label (`clamav`) and verdict/signature where applicable. They do not expose the clamd version, signature-database version/age, a signed result, or a digest of the exact bytes consumed. Therefore the current scanner interface cannot satisfy the freshness and byte-binding requirements above without an interface and service change. The product-image router tests currently cover rejection/disabled-storage paths; they do not exercise a successful upload or PostgreSQL privilege boundary. The buyer route's successful-upload test mocks the database result and scanner, so it likewise proves only orchestration, not database integrity.
+
 ## 5. Required implementation sequence
 
 1. **Separate identities.** Keep the ordinary API role unable to execute verifier-only transitions. Use a dedicated isolated verifier identity or cryptographically signed attestation. Never put the verifier credential in the ordinary API process.
