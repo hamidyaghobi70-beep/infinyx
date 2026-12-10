@@ -37,6 +37,8 @@ exports.up = pgm => {
         CHECK (policy_version > 0)
     );
 
+    -- Only category rates explicitly approved by the Founder are effective.
+    -- All other taxonomy categories intentionally have no rate and must fail closed.
     INSERT INTO rinovyx_commission_category_rates
       (category_slug, rate_bps, policy_version) VALUES
       ('apparel', 700, 1),
@@ -46,28 +48,7 @@ exports.up = pgm => {
       ('home-kitchen-decor', 600, 1),
       ('toys-kids', 600, 1),
       ('books-stationery', 600, 1),
-      ('food-grocery', 500, 1),
-      ('tools-equipment-parts', 500, 1),
-      ('mobile-computer-accessories', 500, 1),
-      ('consumer-electronics', 350, 1),
-      ('sports-leisure', 600, 1),
-      ('custom-gifts', 700, 1),
-      ('automotive-motorcycle', 300, 1),
-      ('home-appliances', 300, 1),
-      ('furniture-bedding', 400, 1),
-      ('building-decoration', 400, 1),
-      ('flowers-plants', 500, 1),
-      ('pets', 500, 1),
-      ('agriculture', 300, 1),
-      ('medical-equipment', 300, 1),
-      ('office-equipment', 400, 1),
-      ('music-arts', 600, 1),
-      ('games-entertainment', 600, 1),
-      ('fragrance', 700, 1),
-      ('digital-goods', 800, 1),
-      ('services', 800, 1),
-      ('travel-outdoor', 500, 1),
-      ('other', 500, 1);
+      ('food-grocery', 500, 1);
 
     ALTER TABLE rinovyx_commission_category_rates ENABLE ROW LEVEL SECURITY;
     CREATE POLICY rinovyx_commission_category_rates_read
