@@ -7,10 +7,7 @@ import type {
 
 /**
  * Transaction-scoped read contract for OFG-02 trusted evidence.
- *
- * Implementations must bind every query to the same tenant transaction and
- * order lock. This file defines ports only; it contains no database adapter,
- * SQL, transaction manager, policy decisions or persistence behavior.
+ * Ports only: no database adapter, SQL, transaction manager or policy decisions.
  */
 export interface OrderFinancialEvidenceScope {
   readonly tenantId: string;
@@ -23,56 +20,57 @@ export interface OrderFinancialEvidenceTransaction {
   readonly transactionId: string;
 }
 
+export type DiscountPolicyEvaluation =
+  | { readonly status: "evaluated_none"; readonly policyVersion: string; readonly evidenceRef: string }
+  | { readonly status: "evaluated_with_discounts"; readonly policyVersion: string; readonly evidenceRef: string; readonly discounts: readonly TrustedOrderDiscountEvidence[] }
+  | { readonly status: "unavailable"; readonly reasonCode: string }
+  | { readonly status: "conflicted"; readonly reasonCode: string };
+
+export type ComponentEvidenceEvaluation =
+  | { readonly status: "complete"; readonly components: readonly TrustedPayableComponentEvidence[]; readonly sourceVersion: string }
+  | { readonly status: "incomplete"; readonly reasonCode: string }
+  | { readonly status: "conflicted"; readonly reasonCode: string };
+
 export interface OrderFinancialEvidenceRepository {
-  /**
-   * Must acquire/confirm a row lock and return only a tenant-scoped draft order.
-   * Return null for missing, non-draft, or out-of-scope orders.
-   */
+  /** Lock and return only a draft order belonging to this transaction tenant. */
   lockDraftOrder(
     transaction: OrderFinancialEvidenceTransaction
   ): Promise<PersistedDraftOrderIdentity | null>;
 
-  /** Must return frozen item identities/prices from the same transaction. */
+  /** Load frozen item IDs, quantities, unit prices and currency from persisted rows. */
   loadPersistedItems(
     transaction: OrderFinancialEvidenceTransaction
   ): Promise<readonly PersistedOrderItemEvidence[]>;
 
   /**
-   * Must return only effective, approved, versioned fixed discounts for this
-   * order. No client-provided discount amount or eligibility may be trusted.
-   * An empty array means no discount only when the repository can attest that
-   * the applicable policy evaluation completed successfully.
+   * Return a discriminated policy evaluation. evaluated_none is valid only
+   * after successful evaluation; unavailable/conflicted must fail closed.
    */
   loadApprovedDiscountEvidence(
     transaction: OrderFinancialEvidenceTransaction
-  ): Promise<readonly TrustedOrderDiscountEvidence[]>;
+  ): Promise<DiscountPolicyEvaluation>;
 
   /**
-   * Must return explicit tax, shipping and other component classifications.
-   * Missing, unknown or conflicting evidence must not be translated to zero.
-   * Each returned component must carry evidence/policy provenance as required
-   * by the calculation kernel.
+   * Return explicit tax/shipping/other component classifications. Incomplete
+   * or conflicted evidence must never be translated to zero.
    */
   loadPayableComponentEvidence(
     transaction: OrderFinancialEvidenceTransaction
-  ): Promise<readonly TrustedPayableComponentEvidence[]>;
+  ): Promise<ComponentEvidenceEvaluation>;
 }
 
 export interface OrderFinancialPolicyVersionProvider {
-  /** Resolve an immutable, effective calculation algorithm version. */
   getCalculationVersion(
     transaction: OrderFinancialEvidenceTransaction
   ): Promise<string>;
 
-  /** Resolve an immutable discount stacking policy version. */
   getDiscountStackingPolicyVersion(
     transaction: OrderFinancialEvidenceTransaction
   ): Promise<string>;
 }
 
 /**
- * The caller must create one transaction, establish its tenant/order scope,
- * and pass that same transaction to every repository method. This helper is
- * intentionally absent: orchestration belongs in a later application-service
- * layer after persistence, access-control and transaction contracts are approved.
+ * The caller must establish one transaction and pass the same handle to every
+ * method. Orchestration is intentionally deferred until persistence, access
+ * control and transaction contracts are approved.
  */
