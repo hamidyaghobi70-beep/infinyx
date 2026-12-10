@@ -289,7 +289,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         "UPDATE products SET tenant_id = $1 WHERE product_id = $2::uuid",
         [capacityTenantId, movingProductId]
       )
-    ).rejects.toThrow(/at most 20 active products/u);
+    ).rejects.toThrow(/at most 3 active products/u);
 
     // Pre-archived imports do not consume capacity and remain permitted.
     const archivedImportId = randomUUID();
