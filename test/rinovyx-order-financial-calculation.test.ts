@@ -287,7 +287,7 @@ describe("RINOVYX OFG-02 deterministic calculation — CALC-001..036", () => {
 
   it("CALC-036: adapter rejects cross-order component evidence", () => {
     expect(() => buildTrustedOrderCalculationInput({
-      order: { tenantId: "tenant-a", orderId, status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+      order: { tenantId: "tenant-a", orderId: "order-a", status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
       items: [{ tenantId: "tenant-a", orderId: "order-a", orderItemId: "item-a", quantity: 1, unitPriceMinorUnits: "100", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
       discounts: [],
       components: [{ ...component("tax"), tenantId: "tenant-a", orderId: "order-b" }],
