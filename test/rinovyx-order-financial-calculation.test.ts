@@ -7,6 +7,8 @@ import {
 import { buildTrustedOrderCalculationInput, calculateTrustedDraftOrder } from "../src/domain/rinovyx-order-financial-input-adapter.js";
 import { mapOrderFinancialEvidenceToCalculationContext } from "../src/domain/rinovyx-order-financial-evidence-mapper.js";
 import type { OrderFinancialEvidenceMappingInput } from "../src/domain/rinovyx-order-financial-evidence-mapper.js";
+import { calculateDraftOrderFromEvidence } from "../src/domain/rinovyx-order-financial-evidence-orchestrator.js";
+import type { OrderFinancialEvidenceRepository, OrderFinancialEvidenceTransaction, OrderFinancialPolicyVersionProvider } from "../src/domain/rinovyx-order-financial-evidence-ports.js";
 
 const component = (kind: PayableComponentInput["kind"], overrides: Partial<PayableComponentInput> = {}): PayableComponentInput => ({
   componentId: `component-${kind}`,
@@ -390,5 +392,99 @@ describe("RINOVYX OFG-02 trusted evidence mapper — MAP-001..008", () => {
       }
     }));
     expect(() => calculateTrustedDraftOrder(mapped.calculationContext)).toThrow(/unknown/i);
+  });
+});
+
+describe("RINOVYX OFG-02 evidence orchestration — ORCH-001..005", () => {
+  const transaction: OrderFinancialEvidenceTransaction = {
+    transactionId: "tx-001",
+    scope: { tenantId: "tenant-a", orderId: "order-a" }
+  };
+  const order = {
+    tenantId: "tenant-a",
+    orderId: "order-a",
+    status: "draft" as const,
+    currencyCode: "IRR",
+    currencyMinorUnitExponent: 0
+  };
+  const items = [{
+    tenantId: "tenant-a",
+    orderId: "order-a",
+    orderItemId: "item-a",
+    quantity: 1,
+    unitPriceMinorUnits: "10000",
+    currencyCode: "IRR",
+    currencyMinorUnitExponent: 0
+  }];
+  const discounts = { status: "evaluated_none" as const, policyVersion: "discount-eval-v1", evidenceRef: "discount-eval-record-1" };
+  const components = {
+    status: "complete" as const,
+    sourceVersion: "charges-source-v1",
+    components: [
+      { ...component("tax"), tenantId: "tenant-a", orderId: "order-a" },
+      { ...component("shipping"), tenantId: "tenant-a", orderId: "order-a" },
+      { ...component("other"), tenantId: "tenant-a", orderId: "order-a" }
+    ]
+  };
+  const makePorts = (
+    overrides: Partial<OrderFinancialEvidenceRepository> = {},
+    versionOverrides: Partial<OrderFinancialPolicyVersionProvider> = {}
+  ) => {
+    const calls: string[] = [];
+    const seenTransactions: OrderFinancialEvidenceTransaction[] = [];
+    const repository: OrderFinancialEvidenceRepository = {
+      async lockDraftOrder(tx) { calls.push("lock"); seenTransactions.push(tx); return order; },
+      async loadPersistedItems(tx) { calls.push("items"); seenTransactions.push(tx); return items; },
+      async loadApprovedDiscountEvidence(tx) { calls.push("discounts"); seenTransactions.push(tx); return discounts; },
+      async loadPayableComponentEvidence(tx) { calls.push("components"); seenTransactions.push(tx); return components; },
+      ...overrides
+    };
+    const versions: OrderFinancialPolicyVersionProvider = {
+      async getCalculationVersion(tx) { calls.push("calculation-version"); seenTransactions.push(tx); return "calc-v1"; },
+      async getDiscountStackingPolicyVersion(tx) { calls.push("discount-version"); seenTransactions.push(tx); return "discount-stack-v1"; },
+      ...versionOverrides
+    };
+    return { repository, versions, calls, seenTransactions };
+  };
+
+  it("ORCH-001: loads evidence sequentially on the exact same transaction", async () => {
+    const ports = makePorts();
+    const result = await calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions);
+    expect(result.calculation.customerPayableMinorUnits).toBe("10000");
+    expect(ports.calls).toEqual(["lock", "items", "discounts", "components", "calculation-version", "discount-version"]);
+    expect(ports.seenTransactions.length).toBe(6);
+    expect(ports.seenTransactions.every(tx => tx === transaction)).toBe(true);
+    expect(result.provenance.componentEvidenceSourceVersion).toBe("charges-source-v1");
+  });
+
+  it("ORCH-002: stops immediately when the draft order is not found", async () => {
+    const ports = makePorts({
+      async lockDraftOrder(tx) { portsSeen.push(tx); return null; }
+    });
+    const portsSeen: OrderFinancialEvidenceTransaction[] = [];
+    await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/not found/i);
+    expect(portsSeen).toEqual([transaction]);
+  });
+
+  it("ORCH-003: rejects an order returned outside the transaction scope", async () => {
+    const ports = makePorts({
+      async lockDraftOrder() { return { ...order, tenantId: "tenant-b" }; }
+    });
+    await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/scope/i);
+    expect(ports.calls).toEqual(["lock"]);
+  });
+
+  it("ORCH-004: does not calculate when a discount source is unavailable", async () => {
+    const ports = makePorts({
+      async loadApprovedDiscountEvidence() { return { status: "unavailable", reasonCode: "source_timeout" }; }
+    });
+    await expect(calculateDraftOrderFromEvidence(transaction, ports.repository, ports.versions)).rejects.toThrow(/unavailable/i);
+  });
+
+  it("ORCH-005: rejects an empty transaction scope before calling repositories", async () => {
+    const ports = makePorts();
+    const invalid = { ...transaction, scope: { tenantId: "", orderId: "order-a" } };
+    await expect(calculateDraftOrderFromEvidence(invalid, ports.repository, ports.versions)).rejects.toThrow(/transaction/i);
+    expect(ports.calls).toEqual([]);
   });
 });
