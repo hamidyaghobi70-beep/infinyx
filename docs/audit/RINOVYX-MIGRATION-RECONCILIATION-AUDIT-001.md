@@ -561,3 +561,26 @@ This checkpoint supersedes the earlier pending-run notes above where the same br
 5. Add PostgreSQL 17 from-empty-chain tests for role attributes, owner/ACL/search_path, FORCE RLS, token lookup, cross-tenant denial, replay/concurrency and crash recovery. Run the complete CI matrix on the final exact head.
 
 No migrations were executed, no roles or secrets provisioned, no branch rebased, and no merge/deploy/release or upload activation was performed.
+
+## Buyer finance-review authorization boundary review — 2026-12-10
+
+### Confirmed controls in migration 050
+
+- The finance queue selects only receipts with `upload_state='clean'` and review state `submitted` or `under_review`; quarantined and rejected uploads are excluded.
+- Receipt content references are returned only for clean uploads in submitted/under_review/verified/disputed/reversed states. The HTTP route serves them as private attachments with no-store, nosniff and sandbox CSP headers.
+- Review operations lock the receipt and checkout rows, require a pending state, check an active platform staff account and active user-account security record, require the specific read/verify/reject permission, and reject a reviewer who has an active or suspended membership in the receipt's tenant. The API wrapper also enforces fresh MFA for buyer receipt read/verify/reject operations.
+
+### Additional authorization weakness requiring remediation
+
+- Migration 050 grants `infinyx_app` EXECUTE on the three SECURITY DEFINER buyer finance functions. Their database-side actor binding relies on equality between the supplied `p_actor_user_id` and `current_setting('app.user_id', true)`.
+- The API sets `app.user_id` transaction-locally from the authenticated principal, but a PostgreSQL custom GUC is not itself an authenticated identity claim: a session using the application database role can set a custom `app.user_id` value. The SECURITY DEFINER functions then check that selected user's active staff/account/permission records, but do not independently verify the authenticated end-user session or fresh MFA assurance.
+- Therefore the database functions do not independently enforce the API's MFA boundary. A caller able to issue SQL as `infinyx_app` could attempt to set the GUC to an eligible finance user's UUID and invoke the granted function directly, bypassing the HTTP route's MFA check. This is a database trust-boundary risk, not evidence that an external party has done so.
+- Required remediation: do not treat a caller-settable GUC as proof of finance identity or MFA. Move finance-sensitive decisions behind a database-verifiable authenticated principal/authorization assertion with a narrowly scoped trusted boundary, or otherwise ensure the ordinary app role cannot directly invoke privileged finance functions. Add direct-SQL negative tests that spoof `app.user_id`, omit/stale MFA, and attempt list/content/verify/reject calls; prove that the database denies each path. Preserve independent reviewer checks and immutable audit records.
+
+### Refreshed CI observation
+
+- PR #175 run `48625504872`: PostgreSQL, Keycloak, dependency audit, Ubuntu 22/24 and Windows 22/24 succeeded; macOS Node 22 remained queued and macOS Node 24 was in progress at the latest poll. No full-matrix pass is claimed.
+- PR #180 run `48625428006`: eight jobs succeeded and macOS Node 24 remained queued. No full-matrix pass is claimed.
+- PR #175 remains Draft and GitHub reports `mergeable=false`; no rebase or merge was attempted.
+
+This finding expands the security hold beyond upload verification: buyer finance read/review functions need a database-authenticated actor/MFA boundary before the finance workflow can be treated as release-ready. No live finance operation or production change was performed.
