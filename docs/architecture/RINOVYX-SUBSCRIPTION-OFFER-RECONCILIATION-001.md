@@ -1,12 +1,12 @@
 # RINOVYX V0.1 — Subscription Offer and Price Reconciliation
 
-**Revision:** R0.1.0  
+**Revision:** R0.1.1  
 **Date:** 2026-12-10  
 **Status:** Founder-approved design baseline; NOT PUBLISHED / NOT PURCHASABLE
 
 ## Source of truth
 
-The current V0.1 offer schedule is the Founder-approved catalog version `2026-12-10.2` in `src/subscriptions/rinovyx-offer-catalog.ts`.
+The current V0.1 offer schedule is the Founder-approved catalog version `2026-12-10.3` in `src/subscriptions/rinovyx-offer-catalog.ts`.
 
 Any earlier financial-architecture draft that lists different plan names, prices or capacity bands is superseded for V0.1 offer presentation by this catalog. The old draft values must not be used to issue invoices or activate entitlements.
 
@@ -16,10 +16,9 @@ Any earlier financial-architecture draft that lists different plan names, prices
 |---|---:|---:|
 | Free | 0–3 | 0 toman |
 | Base | 4–30 | 448,500 toman |
-| Professional | 31–100 | 1,048,500 toman |
-| Commercial | 101–300 | 2,235,000 toman |
-| Enterprise | 301–1,000 | Individual quote |
-| Special | 1,001+ | Individual quote |
+| Professional | 31–150 | 1,048,500 toman |
+| Commercial | 151–500 | 2,235,000 toman |
+| Enterprise | 501–2,000 | Individual quote |
 
 No free trial is offered.
 
@@ -40,3 +39,8 @@ Before a payable invoice or checkout can be enabled, the Founder must confirm th
 Until the legal and accounting gate is closed and a versioned offer/entitlement set is explicitly published, no route may create a payable invoice, initiate checkout, or activate a paid plan. The free product limit remains the only active capacity rule.
 
 This document reconciles design references only. It does not authorize publication, billing activation, payment collection, migration execution, deployment, merge or release.
+
+
+## Founder confirmation — 2026-12-10
+
+The Founder explicitly confirmed that the Free offer is capped at **3 simultaneously active products per store**. This supersedes the earlier conflicting note proposing 20 free active products. The approved V0.1 schedule has no separate Special tier. Catalog version `2026-12-10.3` reflects the corrected bands; all offers remain draft and non-purchasable pending the activation gate above.
