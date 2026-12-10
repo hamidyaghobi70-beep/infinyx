@@ -1,0 +1,121 @@
+# RINOVYX V0.1 Integration Readiness and Execution Plan
+
+**Document ID:** RVX-INT-001  
+**Revision:** 0.1.0  
+**Status:** WORKING AUDIT — NOT A RELEASE APPROVAL  
+**Repository:** `hamidyaghobi70-beep/infinyx`  
+**Audit date:** 2026-12-10
+
+## 1. Purpose and release boundary
+
+This document consolidates the currently open RINOVYX V0.1 work into one dependency-aware execution plan. It is intended to prevent parallel draft branches from being merged or deployed in an order that violates Founder decisions, duplicates migrations, or claims capabilities that are not operational.
+
+The private demo branch remains isolated. The demo may use clearly labelled local/sample data and deterministic local previews. It must not silently activate production APIs, customer persistence, payment collection, external AI, finance workers, or paid entitlements.
+
+No merge to `main`, production migration, live payment, provider credential, customer onboarding, public release, or production activation is authorized by this document.
+
+## 2. Authoritative Founder decisions and product baseline
+
+The following are the current V0.1 policy references and supersede older draft copy where they conflict:
+
+- **Plan catalog version:** `2026-12-10.2`.
+- **Free:** 0–3 simultaneously active products; free.
+- **Base:** 4–30; 448,500 toman/month.
+- **Professional:** 31–100; 1,048,500 toman/month.
+- **Commercial:** 101–300; 2,235,000 toman/month.
+- **Enterprise:** 301–1,000; custom quote.
+- **Special:** above 1,000; custom quote.
+- No free trial in the current V0.1 catalog. Paid offers remain draft/non-purchasable until billing, entitlements, legal review and separate activation approval are complete.
+- Product image upload is not unlimited free service; AI image processing is a future paid capability, with no free AI credits.
+- **DEC-FIN-01:** commission eligibility is limited to fulfilled, auditable campaign-attributed orders; organic/unattributed sales are excluded.
+- **DEC-FIN-02:** commission basis is net merchandise amount actually collected, excluding separately identified tax/shipping and subtracting discounts. An opaque order total is insufficient.
+- **DEC-FIN-03/04:** refunds and chargebacks use linked immutable adjustments; commission agreements are versioned, accepted and effective-dated; missing/invalid rate means fail closed.
+- **DEC-FIN-05:** 7-day trial policy scope, explicit renewal consent, 7-day grace, no automatic trial-to-paid conversion, paid-through access after cancellation, preserve data after expiry. Unspecified details remain open.
+- **DEC-FIN-07/08:** finite AI credits; reserve before handoff; model-aware measured usage; ambiguous outcomes remain UNKNOWN_OUTCOME; no blind retry or duplicate charge.
+- **DEC-FIN-09:** 24-hour due clock starts from immutable database-owned seller customer-payment receipt time. After expiry use notice and manual finance review; no automatic store suspension in V0.1. Disputed amounts are protected; only trusted finance verification settles payment. Any future restriction needs a separate Founder decision and operational authorization.
+- **DEC-FIN-10:** IRR is canonical accounting currency, toman is display denomination with exact 10:1 conversion; written Iranian legal/accounting review is required before commercial publication or financial activation. RINOVYX does not hold/escrow/split/payout store sale proceeds in V0.1.
+
+The Founder-approved policy/architecture decisions do not, by themselves, authorize implementation, database migration, provider connection, billing, worker activation, publication, merge, release or deployment.
+
+## 3. Current private demo branch
+
+Branch: `feature/rinovyx-private-demo-panel-v0-1`  
+PR: #178  
+Base: `feature/rinovyx-ofg-02-calculation-engine`
+
+Current work includes a private multilingual dashboard, sample product catalogue, opportunity/order previews, local plan preview, local sales-reply draft, local marketing-copy draft, private session login, and a scoped PWA shell.
+
+### Verified issues and remediation
+
+1. The inline demo script previously contained literal escaped line separators between statements. The route test caught the syntax error. The separators were corrected in commit `80f85fc6100de89e6fc4845f5e6bea56b0b4812b`.
+2. The service worker previously cached the authenticated `/demo` HTML and served it as an offline fallback. This could reopen the private page without a fresh server-side session check. The worker was changed to cache only the manifest and icon, and the route test now asserts that the authenticated document is never cached. Commits: `718faccfd234804d9dd2887fc821e5a9645fc8f1` and `5973654edade4365ad60a9277eb16d720437144e`.
+3. The private demo verification workflow #39 for commit `5973654edade4365ad60a9277eb16d720437144e` reported all listed steps successful at the time of this audit; final workflow conclusion must be read before claiming completion.
+4. Render service `rinovyx-private-demo-v01` is configured with auto-deploy off. The latest observed live deployment was commit `9ce97d30cb00e4242ded456b1f9286caa4f85e4f`; subsequent security fixes have not been transferred to Render. Keep the deployment unchanged until the consolidated staging handoff.
+5. The demo is not a real backend integration. Product, opportunity, order, plan and agent interactions remain local/sample-only.
+
+## 4. Dependency graph and integration blockers
+
+### A. Seller runtime and suspension policy
+
+- PR #163 is the broad V0.1 seller workflow/runtime base.
+- PR #164 adds a manual suspension guard across commercial write paths. Verify its exact scope and database integration before integration.
+- PR #165 adds automatic daily settlement close and automatic suspension. The automatic-suspension portion conflicts with approved DEC-FIN-09. It must be disabled or removed for V0.1; keep the 24-hour due timestamp, notices, dispute protection and manual finance review. Do not activate its suspension worker or worker credentials.
+- PRs #169 and #170 are stacked on the automatic-suspension branch. Their base must be reconciled so the V0.1 chain does not inherit automatic suspension accidentally.
+- PR #171 enforces the 3-active-product free limit. Its current mergeability and exact-head CI/integration status must be resolved before downstream work is integrated.
+
+### B. Product taxonomy, checkout, media and Android
+
+- PR #172 is architecture documentation, but its recorded Free capacity of 20 products is obsolete. Update it to the current 3-product Free plan and current six-plan catalog before treating it as authoritative.
+- PR #173 adds category taxonomy and commission policy. Its stated pre-discount commission basis conflicts with DEC-FIN-02. Replace it with the approved net-merchandise-actually-collected basis; subtract discounts and exclude separately identified tax/shipping. Keep rate provisioning fail-closed until each store has a valid accepted agreement and approved category schedule.
+- PR #174 adds seller payment destinations and buyer checkout foundations. Buyer preview/order placement and finance receipt review are explicitly incomplete. Public store identity, purchasability/stock and shipping/discount snapshots are prerequisites.
+- PR #175 adds private media and buyer receipt evidence foundations. Runtime activation remains blocked until private durable storage, ClamAV health, encryption/backup/access controls, image normalization (including EXIF and decompression-bomb protection), quota and retention controls are verified. Receipt review must remain independent-finance-only with fresh MFA.
+- PR #176 is a local Android shell, not the integrated authenticated Android client. It still needs reproducible CI build, artifact verification, device install/update compatibility, backend authentication/sync and a separate signed-release process. Never put the release keystore or passwords in GitHub.
+
+### C. Subscription and payments
+
+- PR #177 is the hybrid revenue policy/design layer. Older price anchors and draft plan names in its history are superseded by catalog `2026-12-10.2`.
+- PR #179 and PR #180 are overlapping ZarinPal/subscription branches on the same base. Compare their full diffs and choose one canonical implementation path; do not merge both blindly.
+- PR #180 adds migration 047 for subscription/invoice/payment-attempt/provider-event records, but checkout/callback routes, invoice issuance, atomic evidence consumption, signed return-token tenant resolution and real PostgreSQL/RLS integration validation remain incomplete.
+- PR #174 also adds migration 047 in a separate stacked commerce branch. This is a migration-number collision. Reconcile the complete migration chain and renumber/rebase sequentially before any integration or database validation.
+- No provider credentials, live checkout, payment collection, refund execution, subscription activation or production migration is authorized.
+
+### D. AI and marketing
+
+- PR #167's optional external model adapter is not production/pilot-ready: provider-specific tokenizer correctness, controlled egress/connected-peer validation, durable tenant usage/spend accounting and independent activation gates remain open.
+- PR #168 defines the durable AI usage/spend ledger but is documentation-only. It is a prerequisite before any external model provider or billable AI execution.
+- V0.1 marketing and sales assistance should remain deterministic/local by default: templates, rules, product facts and seller review. No external AI spend, auto-publishing or automatic customer messaging.
+- The private demo should add a local campaign planner/content calendar, objective/channel/format selection, product-linked caption and CTA drafts, and explicit no-publish/no-API messaging. Generated copy must not invent stock, shipping, discount, delivery or product claims.
+
+## 5. Required integration sequence
+
+The following order is dependency-aware; a step is complete only after exact-head code review, tests and evidence are recorded.
+
+- [ ] **Wave 0 — Policy reconciliation:** update PR descriptions/docs that conflict with DEC-FIN-01/02/09 and the approved plan catalog; record superseded drafts.
+- [ ] **Wave 1 — Runtime base:** review PR #163 and #164; confirm authentication, tenant isolation, role boundaries, security middleware, startup readiness and full CI.
+- [ ] **Wave 2 — Settlement policy-safe path:** retain auditable settlement calculations and manual review; remove automatic suspension from V0.1 and prove disputes/UNKNOWN_OUTCOME cannot trigger restriction.
+- [ ] **Wave 3 — Help and capacity:** reconcile #169/#170/#171, resolve merge conflicts, verify 3-product server/database enforcement and exact-head PostgreSQL tests.
+- [ ] **Wave 4 — Product and buyer evidence:** correct #172/#173; complete public store identity, product purchasability/stock and immutable order snapshots; then finish buyer disclosure, receipt upload, malware scan and independent finance review.
+- [ ] **Wave 5 — Private media:** complete image safety and durable private storage acceptance before enabling upload in a hosted environment.
+- [ ] **Wave 6 — Android:** verify reproducible APK artifact, install/update compatibility and authenticated API integration before any signed release.
+- [ ] **Wave 7 — Subscription:** reconcile #177/#179/#180, resolve migration collisions, complete invoice issuance, signed callback token, idempotent verification, tenant/RLS integration tests and legal gates. Keep paid offers non-purchasable until all acceptance gates pass.
+- [ ] **Wave 8 — AI:** complete durable usage/spend ledger, tokenizer and egress controls before any external provider. Keep external AI disabled until separately authorized.
+- [ ] **Wave 9 — Demo handoff:** finish the local marketing planner and remaining demo flows, run complete CI and security checks, update PR #178 evidence, then perform one controlled private Render deployment of the consolidated demo branch.
+
+## 6. Release acceptance checklist
+
+- [ ] One reconciled source of truth for plan catalog, category commission rates, order financial components and settlement policy.
+- [ ] No automatic suspension in V0.1; no dispute/UNKNOWN_OUTCOME state can be silently settled or restricted.
+- [ ] Tenant isolation, permissions, RLS, CSRF, session handling, rate limits, upload boundaries and append-only financial history pass negative and integration tests.
+- [ ] All migration numbers are unique and sequential after the final dependency graph is selected; no production database has been touched.
+- [ ] All exact-head CI workflows pass; no stale run is presented as evidence for a newer commit.
+- [ ] Buyer disclosure, receipt submission, independent review, order fulfilment and commission gates are separate and auditable.
+- [ ] No unknown financial value is defaulted to zero; incomplete evidence cannot produce a complete financial snapshot.
+- [ ] Private image storage, malware scanning, retention, backups and image normalization are verified before hosted upload activation.
+- [ ] Android artifact, device install/update path and authenticated sync are verified before release signing.
+- [ ] External AI remains disabled until durable spend accounting and safe egress are verified.
+- [ ] Legal/accounting review and all Founder operational approvals are recorded before commercial activation.
+- [ ] Private demo remains isolated from production, protected by server-side authentication, and does not cache authenticated pages offline.
+
+## 7. Operating rule
+
+Continue safe documentation, local demo work, tests and non-production implementation in the designated draft branches. Do not merge stacked PRs out of order. Do not treat a green test run as permission to deploy, migrate, bill, connect a provider or release. Record exact commit SHAs and exact-head CI evidence for every gate.
