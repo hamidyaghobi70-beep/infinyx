@@ -7,11 +7,13 @@ on:
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
+      - feature/rinovyx-hybrid-revenue-architecture
   pull_request:
     branches:
       - release/core-engine-b01-baseline
       - feature/rinovyx-v0.1-product-completion
       - feature/security-foundation-v1-integrated
+      - feature/rinovyx-hybrid-revenue-architecture
 
 permissions:
   contents: read
