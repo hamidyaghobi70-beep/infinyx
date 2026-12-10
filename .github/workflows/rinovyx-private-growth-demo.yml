@@ -1,0 +1,54 @@
+name: RINOVYX Private Growth Demo Browser Tests
+
+on:
+  push:
+    branches:
+      - feature/rinovyx-growth-suite-v0-1
+    paths:
+      - "public/demo.html"
+      - "scripts/test-rinovyx-private-demo.mjs"
+      - ".github/workflows/rinovyx-private-growth-demo.yml"
+  pull_request:
+    branches:
+      - feature/rinovyx-private-demo-panel-v0-1
+    paths:
+      - "public/demo.html"
+      - "scripts/test-rinovyx-private-demo.mjs"
+      - ".github/workflows/rinovyx-private-growth-demo.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-private-growth-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout isolated demo branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned browser test runner outside repository
+        run: npm install --prefix "$RUNNER_TEMP/rinovyx-browser-deps" playwright@1.56.1
+      - name: Install Chromium
+        run: "$RUNNER_TEMP/rinovyx-browser-deps/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run private demo browser checks
+        run: |
+          export PLAYWRIGHT_MODULE_PATH="$RUNNER_TEMP/rinovyx-browser-deps/node_modules/playwright"
+          node scripts/test-rinovyx-private-demo.mjs
+      - name: Record non-production boundary
+        if: always()
+        run: |
+          {
+            echo "### RINOVYX private growth demo"
+            echo "- Branch: ${GITHUB_REF_NAME}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Test uses fictional data and a local-only HTTP server."
+            echo "- No external messaging, payment, database, production AI or deployment."
+          } >> "$GITHUB_STEP_SUMMARY"
