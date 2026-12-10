@@ -488,3 +488,12 @@ Registered read-only preparation artifact: `docs/architecture/RINOVYX-ORDER-FIN-
 The pack defines source inventories for order writers, receipt/outbox, commission/ledger consumers, tenant/RLS and money boundaries, tests/CI, exact-head evidence, deliverables, stop conditions and the separate Founder authorization required before implementation. OFG-00 is PREPARED, NOT EXECUTED; OFG-01..06 remain NOT STARTED. No tests, migrations, database reads or production access were performed.
 
 **Disposition:** DRAFT — READ-ONLY PREPARATION — NOT APPROVED FOR IMPLEMENTATION. PR #177 must remain Open/Draft/Not Merged.
+
+
+## 34. OFG-00 exact-head execution report — R0.1.0
+
+Registered `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md` (ID: `RINOVYX-ORDER-FIN-OFG-00-EXEC-001`, R0.1.0). Read-only inventory was executed against PR #177 exact HEAD `20d47d5eb6842ee7e2d4dce3fe6fa688e5c6cae9`, base `4bdc889671ea50de7f52c44bdd6e1557e67e37e3`; recursive tree 404 entries, not truncated. Exact-SHA CI #48442443685 and Browser E2E #48442443690 both succeeded.
+
+Confirmed findings: order subtotal and total remain equal by schema and API; receipt uses legacy total as full-payment amount; commission assessment uses legacy total as eligible net merchandise; rate rules do not evidence the complete accepted-agreement workflow; dedicated receipt→commission PostgreSQL acceptance coverage is absent; no outbox worker module/script was found and the app role cannot read/transition the outbox; IRR/toman conversion snapshot remains open. The explicit `db:migrate:check` script omits `030_rinovyx_lead_conversion_tracking.cjs`, although the exact-head disposable PostgreSQL migration job succeeded.
+
+OFG-00 is READ-ONLY EXECUTION COMPLETE — BOUNDED INVENTORY; implementation readiness remains HOLD because exhaustive coverage of every possible read-only/report/export consumer is not proven. OFG-01..OFG-06 were not executed. No source, SQL, migration, test, database, production, provider, worker, financial or release operation was performed by this review. PR #177 remains Open/Draft/Not Merged.
