@@ -6,7 +6,7 @@ Status: implementation candidate; private validation only.
 
 Migrations 039, 046, and 050 originally granted the ordinary `infinyx_app` role direct EXECUTE on twelve platform-finance SECURITY DEFINER functions. Those functions compare the supplied actor UUID with `app.user_id`, but an SQL caller using the ordinary app role can set that custom GUC itself. The API's verified-session and fresh-MFA checks do not protect a direct SQL invocation.
 
-Migration 052 removes EXECUTE from `PUBLIC` and `infinyx_app`, creates a non-login, non-superuser, NOBYPASSRLS group role named `infinyx_platform_finance_api`, and grants the ten finance entry points only to that group role. It refuses to adopt an existing group role with unsafe attributes and verifies that `infinyx_app` is not a member.
+Migration 052 removes EXECUTE from `PUBLIC` and `infinyx_app`, creates a non-login, non-superuser, NOBYPASSRLS group role named `infinyx_platform_finance_api`, and grants all twelve finance entry points only to that group role. It refuses to adopt an existing group role with unsafe attributes and verifies that `infinyx_app` is not a member.
 
 ## Runtime connection boundary
 
@@ -33,7 +33,7 @@ These tests use only the ephemeral PostgreSQL database created by CI. They do no
 ## Explicit residual security limits
 
 - The dedicated database login isolates privileged SQL from the ordinary app credential; it is not itself proof of fresh MFA. The HTTP API still enforces verified OIDC session assurance and freshness before invoking finance operations. A holder of the dedicated finance login can invoke its granted SQL functions directly. A database-verifiable, short-lived, replay-bound MFA assertion remains a separate requirement before claiming database-independent MFA enforcement.
-- The current MFA policy does not require fresh step-up for `platform.finance.payment.read` and `platform.finance.settlement.read`. Their existing baseline authorization remains unchanged; the security owner must decide whether to require fresh MFA for those cross-tenant reads or explicitly accept and document the risk.
+- The HTTP API requires fresh MFA for all cross-tenant finance reads (`platform.finance.payment.read`, `platform.finance.settlement.read`, and `platform.finance.buyer.payment.read`) as well as payment-review mutations. This is an API-layer control; it does not prevent a holder of the dedicated database login from invoking granted SQL functions directly. A database-verifiable, short-lived, replay-bound MFA assertion remains outstanding.
 - No finance login is provisioned by migration 052. Until a separately managed login is configured through `PLATFORM_FINANCE_DATABASE_URL`, platform finance endpoints stay unavailable.
 - Product-image and buyer-receipt uploads remain disabled. Migration 051 continues to revoke ordinary-app EXECUTE on the clean-state transition functions. No dedicated scanner/verifier database identity, immutable attestation store, exact-object digest binding, replay-safe completion protocol, or recovery worker is introduced by this change.
 - No migration has been executed against a non-disposable database. No live payment, seller settlement, file upload, deployment, merge, or release is authorized by this work.
