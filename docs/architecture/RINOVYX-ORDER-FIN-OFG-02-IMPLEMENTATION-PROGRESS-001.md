@@ -1,11 +1,11 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.4.0`
+- Revision: `R0.5.0`
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
-- Latest comparison: 16 commits ahead of the design baseline, 0 behind, at the latest read-only comparison.
+- Latest comparison: 18 commits ahead of the design baseline, 0 behind, at the latest read-only comparison.
 
 ## 1. Authorization boundary
 
@@ -57,7 +57,7 @@ No TypeScript compiler, build, unit/integration test, migration syntax check, Po
 
 ## 6. Current disposition
 
-- Calculation kernel: implemented, unverified.
+- Calculation kernel: implemented, unverified; outputs net merchandise only and does not assert commission eligibility.
 - Persistence contract: design draft.
 - Compatibility/validator plan: R0.3.0 design update, including legacy/OFG-02 version branches and transaction-safe child-evidence validation.
 - Database persistence and API integration: not implemented.
@@ -73,5 +73,13 @@ No TypeScript compiler, build, unit/integration test, migration syntax check, Po
 - Added runtime validation for component-state values.
 - Enforced that NOT_APPLICABLE components cannot be payable.
 - Canonicalized item-line ordering by immutable item ID so equivalent input line permutations produce a stable output ordering.
+- Removed the kernel's former `commissionEligibleMerchandiseMinorUnits` output. Order calculation cannot establish actual receipt, fulfillment or campaign attribution; commission eligibility remains a separate downstream financial decision governed by those evidence sources.
 - These changes were not compiled or tested. No runtime correctness claim is made.
 - Latest comparison observed during this update: 16 commits ahead, 0 behind the design baseline. Branch HEAD was not inferred from the compare summary.
+
+
+## 8. Commission boundary correction
+
+The calculation result no longer exposes a field named `commissionEligibleMerchandiseMinorUnits`. The pure order calculation cannot establish actual customer funds received, fulfillment, or valid campaign attribution. Those are separate evidence gates under the approved commission policy. Net merchandise is a calculation output only; no commission accrual, assessment, posting or collection is implied.
+
+Comparison immediately before this progress update: 18 commits ahead and 0 behind the design baseline.
