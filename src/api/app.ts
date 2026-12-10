@@ -51,6 +51,25 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/demo.html", { root: process.cwd() });
   });
 
+  application.get("/demo.webmanifest", (_req, res) => {
+    res.type("application/manifest+json");
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile("public/demo.webmanifest", { root: process.cwd() });
+  });
+
+  application.get("/demo-icon.svg", (_req, res) => {
+    res.type("image/svg+xml");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.sendFile("public/demo-icon.svg", { root: process.cwd() });
+  });
+
+  application.get("/demo-sw.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Service-Worker-Allowed", "/");
+    res.sendFile("public/demo-sw.js", { root: process.cwd() });
+  });
+
   application.get("/platform/finance", (_req, res) => {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
