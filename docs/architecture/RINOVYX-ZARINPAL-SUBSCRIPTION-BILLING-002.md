@@ -1,7 +1,7 @@
 # RINOVYX — ZarinPal Subscription Billing Integration Boundary
 
 **Document ID:** RINOVYX-ZARINPAL-SUBSCRIPTION-BILLING-002  
-**Revision:** R0.1.0  
+**Revision:** R0.1.1  
 **Status:** IMPLEMENTATION DESIGN — SANDBOX ONLY — RELEASE HOLD  
 **Related PR:** #179  
 **Authority:** Founder decisions recorded through 2026-12-10
@@ -10,19 +10,31 @@
 
 This document defines the safe next integration boundary between the ZarinPal REST v4 client and the existing subscription payment processor. It does not publish offers, issue legal invoices, enable checkout, collect money, activate production subscriptions, or authorize a deployment.
 
-## 2. Current subscription product decisions
+## 2. Founder-approved subscription catalog
 
-The latest Founder direction supersedes conflicting older draft text in the repository:
+The following capacity bands supersede all older capacity drafts. Boundaries are inclusive and intentionally non-overlapping.
 
-- The free plan includes **3 active products**.
-- There is **no free trial**. A free plan already provides an entry path; do not implement or advertise the older seven-day trial proposal.
-- The first paid capacity band is **3–30 active products**.
-- The next paid capacity band is **30–150 active products**.
-- Larger capacities such as **500** and **2,000** products were discussed as possible higher tiers; they are not treated here as finalized purchasable offers.
-- The repository's older monthly price anchors (Basic 299,000; Professional 699,000; Pro 1,490,000; Business from 3,900,000 toman) remain design-document values only. They must not be silently treated as the latest final prices or configured for checkout. The later agreed 50% pricing uplift must be reconciled against the Founder-approved price schedule before any immutable price version is created.
-- Business remains quote/contract based; no fixed amount may be inferred from the starting anchor.
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free (رایگان) | 1–3 | 0 toman |
+| Base (پایه) | 4–30 | 448,500 toman |
+| Professional (حرفه‌ای) | 31–100 | 1,048,500 toman |
+| Commercial (تجاری) | 101–300 | 2,235,000 toman |
+| Enterprise (سازمانی) | 301–1,000 | Custom quote |
+| Special (ویژه) | More than 1,000 | Custom quote |
 
-Until the exact final plan names, capacity boundaries, and price schedule are reconciled, plan catalog entries remain draft and non-purchasable.
+Additional catalog rules:
+
+- There is **no free trial**. Do not implement or advertise any trial period.
+- Product capacity is the maximum number of simultaneously active products per store. A product count must resolve to exactly one plan.
+- The plan boundaries are: Free 1–3; Base 4–30; Professional 31–100; Commercial 101–300; Enterprise 301–1,000; Special 1,001 and above.
+- The Founder changed the previous capacity bands. Do not retain the older Professional 31–150, Commercial 151–500, or Enterprise 501–2,000 bands.
+- The previously approved monthly prices remain unchanged for Base, Professional, and Commercial: 448,500; 1,048,500; and 2,235,000 toman respectively. No new price was approved for Enterprise or Special; both require a custom quote and must not be assigned an inferred fixed checkout price.
+- Prices are denominated and displayed in toman. Gateway requests use exact whole Rial amounts (1 toman = 10 Rial); convert using integer arithmetic only.
+- The free plan is not a trial and must not expire automatically.
+- Plan catalog versions and prices must be immutable once issued to an invoice. Changes apply only to a new effective version; existing invoices retain their original snapshots.
+
+Until legal supplier identity, invoice requirements, tax treatment, and the effective catalog version are reviewed, these entries are approved product policy but remain non-purchasable in production.
 
 ## 3. ZarinPal trust boundary
 
@@ -58,7 +70,7 @@ No invoice may be issued until the legally responsible supplier, invoice type, t
 
 ## 5. Implementation sequence
 
-1. Reconcile the current Founder-approved plan names, capacities, and final monthly/period prices; retain the free-plan/no-trial decision.
+1. Treat the Founder-approved catalog above as the current product-policy source of truth; propagate the exact capacity bands to all draft catalog/entitlement artifacts without changing the approved prices.
 2. Finalize invoice and payment-attempt schema, including tenant isolation and uniqueness.
 3. Implement repository methods for creating and reading a payment attempt and atomically claiming its verification.
 4. Implement authenticated checkout creation from a server-issued invoice only.
@@ -69,6 +81,6 @@ No invoice may be issued until the legally responsible supplier, invoice type, t
 
 ## 6. Explicit non-authorization
 
-This document does not authorize plan publication, trial activation, invoice issuance, production schema application, merchant credential storage outside a secret manager, paid sandbox testing, live payment, refund execution, subscription activation in production, merge, deployment, or public release.
+This document does not authorize production plan publication, invoice issuance, production schema application, merchant credential storage outside a secret manager, paid sandbox testing, live payment, refund execution, subscription activation in production, merge, deployment, or public release.
 
 **Disposition:** Continue implementation on the isolated PR branch. All customer billing and production financial operations remain disabled.
