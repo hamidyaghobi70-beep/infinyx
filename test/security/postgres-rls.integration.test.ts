@@ -166,6 +166,33 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
 
+  it("keeps buyer checkout PII inaccessible to the tenant application role", async () => {
+    const privileges = await adminPool.query<{
+      checkout_select: boolean;
+      checkout_insert: boolean;
+      receipt_select: boolean;
+      receipt_insert: boolean;
+      review_select: boolean;
+      review_insert: boolean;
+    }>(`
+      SELECT
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_checkouts', 'SELECT') AS checkout_select,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_checkouts', 'INSERT') AS checkout_insert,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_receipts', 'SELECT') AS receipt_select,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_receipts', 'INSERT') AS receipt_insert,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'SELECT') AS review_select,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'INSERT') AS review_insert
+    `);
+    expect(privileges.rows[0]).toEqual({
+      checkout_select: false,
+      checkout_insert: false,
+      receipt_select: false,
+      receipt_insert: false,
+      review_select: false,
+      review_insert: false
+    });
+  });
+
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
     const rateRuleId = randomUUID();
     const rateTenant = `rate-rule-${randomUUID()}`;
