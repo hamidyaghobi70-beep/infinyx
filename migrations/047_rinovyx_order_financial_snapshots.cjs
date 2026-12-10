@@ -46,11 +46,16 @@ exports.up = pgm => {
     );
 
     CREATE FUNCTION public.validate_rinovyx_order_financial_snapshot()
-    RETURNS trigger LANGUAGE plpgsql
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE order_row record;
     BEGIN
+      IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
+        RAISE EXCEPTION 'Financial snapshot tenant context mismatch'
+          USING ERRCODE = '42501';
+      END IF;
+
       SELECT status, subtotal_minor_units, total_minor_units,
              currency_code, currency_minor_unit_exponent
         INTO order_row
