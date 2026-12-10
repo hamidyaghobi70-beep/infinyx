@@ -61,6 +61,7 @@ describe("HTTP foundation", () => {
 
     expect(manifest.status).toBe(200);
     expect(manifest.headers["content-type"]).toContain("application/manifest+json");
+    expect(manifest.headers["cache-control"]).toBe("no-store");
     const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string }> };
     expect(manifestData.start_url).toBe("/demo");
     expect(manifestData.display).toBe("standalone");
@@ -68,10 +69,12 @@ describe("HTTP foundation", () => {
 
     expect(icon.status).toBe(200);
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
+    expect(icon.headers["cache-control"]).toBe("no-store");
     expect(icon.body.toString("utf8")).toContain("#ff8124");
 
     expect(worker.status).toBe(200);
     expect(worker.headers["content-type"]).toContain("javascript");
+    expect(worker.headers["cache-control"]).toBe("no-store");
     expect(worker.headers["service-worker-allowed"]).toBe("/demo");
     expect(worker.text).toContain('"/demo"');
   });
