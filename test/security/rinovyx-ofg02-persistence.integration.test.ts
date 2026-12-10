@@ -106,7 +106,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
             gross_minor_units, discount_minor_units, net_merchandise_minor_units,
             currency_code, currency_minor_unit_exponent, calculation_version)
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-                 1000, 0, 1000, 'USD', 2, 'ofg-02-deterministic-v1')`,
+                 1000, 100, 900, 'USD', 2, 'ofg-02-deterministic-v1')`,
         [randomUUID(), tenantId, orderId, snapshotId, (await admin.query(
           "SELECT order_item_id FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
           [tenantId, orderId]
@@ -118,9 +118,21 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
            (evaluation_id, tenant_id, order_id, snapshot_id, evaluation_status,
             discount_id, amount_minor_units, stacking_order, policy_version,
             evidence_ref, currency_code, currency_minor_unit_exponent)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'evaluated_none',
-                 NULL, 0, NULL, 'discount-policy-v1', 'no-discount-evaluation',
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'evaluated_with_discounts',
+                 'DISCOUNT-A', 100, 1, 'discount-policy-v1', 'synthetic-discount-evaluation',
                  'USD', 2)`,
+        [randomUUID(), tenantId, orderId, snapshotId]
+      );
+
+      await tx.query(
+        `INSERT INTO rinovyx_order_financial_discount_allocations
+           (discount_allocation_id, tenant_id, order_id, snapshot_id, discount_id,
+            order_item_id, eligible, allocated_minor_units, remainder_numerator,
+            remainder_rank, allocation_algorithm)
+         SELECT $1::uuid, $2, $3::uuid, $4::uuid, 'DISCOUNT-A',
+                order_item_id, true, 100, 0, 1, 'largest-remainder-item-id-v1'
+           FROM rinovyx_order_financial_item_allocations
+          WHERE tenant_id = $2 AND order_id = $3::uuid AND snapshot_id = $4::uuid`,
         [randomUUID(), tenantId, orderId, snapshotId]
       );
 
@@ -158,7 +170,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
             discount_minor_units, tax_minor_units, shipping_minor_units,
             other_charge_minor_units, payable_total_minor_units, calculation_version,
             completeness, discount_allocation_algorithm, discount_stacking_policy_version)
-         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 1000, 0, 0, 0, 0, 1000,
+         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 1000, 100, 0, 0, 0, 900,
                  'ofg-02-deterministic-v1', 'COMPLETE',
                  'largest-remainder-item-id-v1', 'discount-stacking-v1')`,
         [snapshotId, tenantId, orderId]
@@ -181,7 +193,7 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     expect(stored.rows).toEqual([{
       completeness: "COMPLETE",
       calculation_version: "ofg-02-deterministic-v1",
-      payable_total_minor_units: "1000"
+      payable_total_minor_units: "900"
     }]);
   });
 
