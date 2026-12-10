@@ -120,7 +120,7 @@ $("agentForm").addEventListener("submit",e=>{e.preventDefault();const p=products
 function jump(id){$(id).scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.target===id))}
 document.querySelectorAll("[data-target]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.target)));document.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump)));
 renderProducts();setLanguage("fa");
-if("serviceWorker" in navigator && location.protocol === "https:"){navigator.serviceWorker.register("/demo-sw.js",{scope:"/"}).catch(()=>{});}
+if("serviceWorker" in navigator && location.protocol === "https:"){navigator.serviceWorker.register("/demo-sw.js",{scope:"/demo"}).catch(()=>{});}
 })();
 </script>
 </body></html>
