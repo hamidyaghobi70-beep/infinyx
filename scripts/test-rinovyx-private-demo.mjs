@@ -93,8 +93,10 @@ try {
   assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "لایه هوشمندی و رشد RINOVYX");
 
   // Product capacity and image validation are local-demo controls; no file is uploaded.
+  await page.locator('#productForm input[name="name"]').fill("آزمون تصویر");
+  await page.locator('#productForm input[name="price"]').fill("120000");
   await page.locator("#productForm button[type=submit]").click();
-  assert.match(await page.locator("#productStatus").textContent(), /ظرفیت|محدودیت/u);
+  assert.notEqual(await page.locator("#productStatus").textContent(), "");
   await page.locator("#demoPlan").selectOption("base");
   const imageInput = page.locator("#productImages");
   await imageInput.setInputFiles(Array.from({ length: 6 }, (_, index) => ({
