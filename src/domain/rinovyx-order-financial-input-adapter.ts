@@ -102,8 +102,24 @@ export function buildTrustedOrderCalculationInput(
       unitPriceMinorUnits: item.unitPriceMinorUnits,
       quantity: item.quantity
     })),
-    discounts: context.discounts.map(({ tenantId: _tenantId, orderId: _orderId, ...discount }) => discount),
-    components: context.components.map(({ tenantId: _tenantId, orderId: _orderId, ...component }) => component)
+    discounts: context.discounts.map(discount => ({
+      discountId: discount.discountId,
+      amountMinorUnits: discount.amountMinorUnits,
+      stackingOrder: discount.stackingOrder,
+      eligibleOrderItemIds: discount.eligibleOrderItemIds,
+      policyVersion: discount.policyVersion
+    })),
+    components: context.components.map(component => ({
+      componentId: component.componentId,
+      currencyCode: component.currencyCode,
+      currencyMinorUnitExponent: component.currencyMinorUnitExponent,
+      kind: component.kind,
+      state: component.state,
+      amountMinorUnits: component.amountMinorUnits,
+      payable: component.payable,
+      evidenceRef: component.evidenceRef,
+      policyVersion: component.policyVersion
+    }))
   };
 
   return input;
