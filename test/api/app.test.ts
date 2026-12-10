@@ -58,6 +58,11 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
     expect(response.text).toContain("productNames");
     expect(response.text).toContain("Premium refinement");
+    expect(response.text).toContain('id="agentObjective"');
+    expect(response.text).toContain('id="agentFormat"');
+    expect(response.text).toContain('id="agentStartDate"');
+    expect(response.text).toContain('id="calendarTitle"');
+    expect(response.text).toContain("No API or social account is connected");
     const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
