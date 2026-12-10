@@ -349,4 +349,4 @@ The OFG-02 integration fixture exercises child-before-header insertion, one synt
 
 ### PostgreSQL persistence encoding note
 
-The immutable discount-evaluation evidence table stores its finite status enum as a constrained smallint: `0 = evaluated_none`, `1 = evaluated_with_discounts`. The domain adapter remains responsible for mapping these storage codes to the named domain states. The evaluation evidence reference is mandatory and non-empty for both outcomes.
+The immutable discount-evaluation evidence table stores its finite status enum as constrained text: `evaluated_none` or `evaluated_with_discounts`. Both states require a non-empty evidence reference.
