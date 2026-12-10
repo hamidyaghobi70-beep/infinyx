@@ -34,8 +34,15 @@ jobs:
           sdkmanager_path="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$sdkmanager_path"
           echo "$(dirname "$sdkmanager_path")" >> "$GITHUB_PATH"
-          # sdkmanager closes the input pipe after accepting all licenses; ignore only that expected pipe-close status.
-          yes | "$sdkmanager_path" --sdk_root="$sdk_root" --licenses || true
+          # Ignore only the expected SIGPIPE from `yes`; preserve sdkmanager failure.
+          set +o pipefail
+          yes | "$sdkmanager_path" --sdk_root="$sdk_root" --licenses
+          sdkmanager_status=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            echo "Android SDK license acceptance failed."
+            exit "$sdkmanager_status"
+          fi
           "$sdkmanager_path" --sdk_root="$sdk_root" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
