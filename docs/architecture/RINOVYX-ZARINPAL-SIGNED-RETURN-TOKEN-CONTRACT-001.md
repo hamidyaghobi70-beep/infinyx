@@ -78,12 +78,19 @@ Persist only the nonce hash and lifecycle metadata (expiry, consumed timestamp, 
 
 ## 7. Database privilege blocker
 
-The current migration 047 grants `infinyx_app` direct column-level UPDATE on `state`, `provider_reference_id` and `verified_at`. Its trigger validates only the allowed state transition; it does not prove a server-side provider verification or require immutable verification evidence. A future callback route must not rely on this grant. Before mounting checkout/callback:
-- remove direct application-role ability to set verified state/reference/timestamp;
-- use a narrowly scoped evidence-consumption boundary with a database-verifiable server attestation or an isolated verifier credential;
+The current migration 047 grants `infinyx_app` direct financial-state UPDATE privileges beyond what a callback boundary should expose:
+- payment attempts: `state`, `provider_reference_id`, `verified_at`;
+- payment events: `verification_state`, `verified_at`;
+- invoices: `status`, `issued_at`, `paid_at`;
+- subscriptions: `status`, period boundaries, cancellation flag and version.
+
+The payment-attempt trigger validates only the allowed state transition; it does not prove server-side provider verification. These grants allow application code to forge payment verification, mark an invoice paid or activate a subscription without an immutable verified-provider event. A future callback route must not rely on these grants. Before mounting checkout/callback:
+- remove direct application-role UPDATE privileges for verified-payment, invoice-paid and subscription-entitlement fields;
+- use a narrowly scoped evidence-consumption boundary with a database-verifiable server attestation or isolated verifier credential;
 - enforce that the exact persisted authority, provider account, invoice, amount and currency match the signed evidence;
-- atomically append the provider event, consume the callback nonce, transition the attempt and hand evidence to the subscription processor;
-- add PostgreSQL tests proving direct `infinyx_app` UPDATE cannot mark an attempt verified or forge provider reference/timestamp.
+- atomically append the provider event, consume the callback nonce, settle the invoice, transition the attempt and activate the subscription only through the existing payment processor;
+- add database constraints/triggers requiring a verified immutable payment event before invoice paid status or paid entitlement activation;
+- add PostgreSQL tests proving direct `infinyx_app` UPDATE cannot forge payment verification, invoice settlement or subscription activation.
 
 ## 8. Integration gates
 
