@@ -21,6 +21,22 @@ exports.up = pgm => {
 
     COMMENT ON FUNCTION public.rinovyx_buyer_record_clean_receipt(bytea, uuid, varchar, char, varchar, bigint, uuid) IS
       'Verifier-only receipt registration. EXECUTE is intentionally unavailable to the ordinary API role until an isolated scanner service identity is provisioned.';
+
+    DO $verify_effective_app_privileges$
+    BEGIN
+      IF has_function_privilege(
+        'infinyx_app',
+        'public.rinovyx_transition_product_image_scan(text, uuid, varchar)'::regprocedure,
+        'EXECUTE'
+      ) OR has_function_privilege(
+        'infinyx_app',
+        'public.rinovyx_buyer_record_clean_receipt(bytea, uuid, varchar, char, varchar, bigint, uuid)'::regprocedure,
+        'EXECUTE'
+      ) THEN
+        RAISE EXCEPTION 'Ordinary API role still has effective EXECUTE on a trusted upload transition; inspect inherited role memberships and ACLs';
+      END IF;
+    END;
+    $verify_effective_app_privileges$;
   `);
 };
 
