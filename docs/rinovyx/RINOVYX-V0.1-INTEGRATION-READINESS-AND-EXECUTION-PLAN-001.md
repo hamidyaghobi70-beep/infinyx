@@ -154,3 +154,14 @@ PR #180 now has a signed return-token contract at `docs/architecture/RINOVYX-ZAR
 
 ## Migration chain reconciliation
 The provisional unique migration sequence and dependency order are documented in `docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md`. The sequence is planning only; no migration was renumbered or executed. Founder approval is required before any persistent database action.
+## Branch ancestry audit — 2026-12-10
+| PR | Ahead / behind base | Status | Required action |
+|---|---:|---|---|
+| #173 | 75 / 8 | Diverged | Rebase onto latest free-capacity base |
+| #174 | 95 / 36 | Diverged | Rebase onto exact #173 head |
+| #175 | 131 / 44 | Diverged | Rebase onto exact #174 + reconciled OFG-02 chain |
+| #177 | 337 / 0 | Ahead | No ancestry rebase currently required |
+| #180 | 27 / 10 | Diverged | Rebase onto exact #177 head |
+| #178 | 90 / 3 | Diverged | Rebase onto OFG-02 base; catalog docs were content-synced but ancestry is still behind |
+
+File-level copying of selected policy/docs does not replace a real Git rebase. Do not merge diverged PRs. Resolve conflicts in dependency order, then rerun exact-head CI, Browser E2E and disposable PostgreSQL/RLS validation. No merge or deployment is authorized by this audit.
