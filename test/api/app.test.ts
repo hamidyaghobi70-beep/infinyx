@@ -48,7 +48,7 @@ describe("HTTP foundation", () => {
 
     expect(worker.status).toBe(200);
     expect(worker.headers["content-type"]).toContain("javascript");
-    expect(worker.headers["service-worker-allowed"]).toBe("/");
+    expect(worker.headers["service-worker-allowed"]).toBe("/demo");
     expect(worker.text).toContain('"/demo"');
   });
 
