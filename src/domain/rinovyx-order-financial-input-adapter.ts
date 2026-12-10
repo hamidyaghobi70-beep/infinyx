@@ -78,7 +78,7 @@ export function buildTrustedOrderCalculationInput(
     if (discount.tenantId !== order.tenantId || discount.orderId !== order.orderId) {
       throw new TypeError("Discount evidence belongs to a different tenant or order.");
     }
-    if (discount.eligibleOrderItemIds?.some(id => !itemIds.has(id))) {
+    if (discount.eligibleOrderItemIds?.some((id: string) => !itemIds.has(id))) {
       throw new TypeError("Discount evidence references an item outside this order.");
     }
   }
