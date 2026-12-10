@@ -435,3 +435,14 @@ Defines scoped GO / CONDITIONAL GO / NO-GO / HOLD / ABORT decisions and separate
 No test, production data access, implementation, migration, backfill, financial posting, provider, worker, cutover or customer billing is authorized by this framework.
 
 **Disposition:** DRAFT — GOVERNANCE / ACCEPTANCE DESIGN ONLY — NOT APPROVED FOR EXECUTION.
+
+
+## 29. Financial implementation work package — R0.1.0
+
+Registered planning artifact: `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-WORK-PACKAGE-001.md` (ID: `RINOVYX-FIN-IMPLEMENTATION-WORK-PACKAGE-001`).
+
+Defines WP-00..WP-12: exact-head inventory; contract/ownership closure; shared money, tenant, audit and idempotency foundations; order financial snapshot; historical reconciliation; commission shadow; receipt cutover; commission cutover; subscription persistence/lifecycle; AI customer usage/quota ledger; AI provider-cost reconciliation; cross-domain read models/recovery; exact-head integrated acceptance. Includes dependencies, target ownership areas, deliverables, acceptance criteria, segregation of duties, authorization matrix and completion report template.
+
+The artifact is planning-only. It authorizes no implementation, migration, data access, test execution, backfill, financial posting, provider, worker, cutover, billing or release.
+
+**Disposition:** DRAFT — IMPLEMENTATION PLANNING ONLY — NOT APPROVED FOR EXECUTION.
