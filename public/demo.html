@@ -71,7 +71,7 @@ main{padding-top:30px}.top{padding:10px 0 14px;border-bottom:1px solid #26334a}.
   <div class="notice"><span class="bang">!</span><div><strong data-i18n="noticeTitle">این نسخه فقط نمایشی است</strong><p data-i18n="noticeText">نام‌ها، اعداد، سفارش‌ها و محصولات این صفحه ساختگی‌اند. هیچ اطلاعاتی به سرور ارسال نمی‌شود و هیچ پرداخت یا تبلیغی انجام نمی‌شود.</p></div></div>
   <div class="stats">
    <article class="stat"><span class="staticon">♙</span><div class="statlabel" data-i18n="metricOpp">فرصت‌های خرید و فروش</div><div class="statvalue" id="metricOpp">۱۲</div><div class="statfoot" data-i18n="metricOppFoot">۸ مورد نیازمند پیگیری</div></article>
-   <article class="stat"><span class="staticon">◇</span><div class="statlabel" data-i18n="metricProducts">محصولات فعال</div><div class="statvalue" id="metricProducts">۶</div><div class="statfoot" data-i18n="metricProductsFoot">ظرفیت نمونه پلن رایگان</div></article>
+   <article class="stat"><span class="staticon">◇</span><div class="statlabel" data-i18n="metricProducts">محصولات فعال</div><div class="statvalue" id="metricProducts">۳</div><div class="statfoot" data-i18n="metricProductsFoot">ظرفیت نمونه پلن رایگان</div></article>
    <article class="stat"><span class="staticon">▤</span><div class="statlabel" data-i18n="metricOrders">سفارش‌های این ماه</div><div class="statvalue">۳۸</div><div class="statfoot" data-i18n="metricOrdersFoot">داده آزمایشی</div></article>
    <article class="stat"><span class="staticon">↗</span><div class="statlabel" data-i18n="metricConversion">نرخ تبدیل نمونه</div><div class="statvalue">۲۴٪</div><div class="statfoot" data-i18n="metricConversionFoot">صرفاً برای نمایش داشبورد</div></article>
   </div>
@@ -145,10 +145,7 @@ function productLabel(p){return lang==="fa"?p.name:(productNames[lang]?.[p.id]||
 const products=[
 {id:1,name:"ست فنجان سرامیکی",category:"cat13",price:890000,emoji:"☕",image:""},
 {id:2,name:"کیف دستی چرمی",category:"cat04",price:2450000,emoji:"👜",image:""},
-{id:3,name:"کرم مراقبت روزانه",category:"cat06",price:670000,emoji:"✧",image:""},
-{id:4,name:"گلدان دست‌ساز",category:"cat25",price:1180000,emoji:"🏺",image:""},
-{id:5,name:"چراغ رومیزی مدرن",category:"home",price:1750000,emoji:"◉",image:""},
-{id:6,name:"شال نخی",category:"fashion",price:540000,emoji:"◇",image:"",images:[]}
+{id:3,name:"کرم مراقبت روزانه",category:"cat06",price:670000,emoji:"✧",image:""}
 ];
 let selectedImages=[];
 const MAX_PRODUCT_IMAGES=5;
