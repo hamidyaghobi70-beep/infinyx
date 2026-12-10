@@ -23,9 +23,11 @@ Any earlier financial-architecture draft that lists different plan names, prices
 
 No free trial is offered.
 
-## Seller identity decision
+## Seller and brand ownership decision
 
-Founder-provided intended invoice issuer for the initial Iran operation: **حمیدرضا یعقوبی (Hamidreza Yaghobi), Iran**. This records the selected natural-person name and country only. It does not assert that the individual is registered or tax-authorized to issue the intended invoice, nor does it establish a tax identifier, economic code, registered address, invoice type, VAT status, or payment-provider merchant approval. Those items remain unverified and must be confirmed with the relevant Iranian tax authority/accountant and ZarinPal before invoice issuance or live checkout.
+The Founder confirms that **حمیدرضا یعقوبی (Hamidreza Yaghobi), in Iran, is the founder and owner of the RINOVYX business/brand**. For the RINOVYX platform's commercial relationship, Hamidreza Yaghobi is the seller/operator behind the RINOVYX brand; RINOVYX is the seller-facing business/brand identity, not a separate unrelated seller.
+
+For legal invoice and payment-provider records, the intended initial seller is the natural person **حمیدرضا یعقوبی**, operating under the RINOVYX brand in Iran. This decision records the ownership and operating relationship supplied by the Founder. It does not by itself establish a registered company, business licence, tax registration, tax/economic identifier, registered business address, invoice type, VAT status, or ZarinPal merchant approval. Those formal details must match the records accepted by the Iranian tax authority and payment provider before invoice issuance or live checkout.
 
 ## Activation gate
 
