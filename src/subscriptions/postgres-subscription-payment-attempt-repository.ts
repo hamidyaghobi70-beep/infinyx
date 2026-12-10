@@ -9,7 +9,8 @@ import type { AuthenticatedPrincipal } from "../core/authenticated-principal.js"
 import {
   getTenantTransactionContext,
   withTenantTransaction,
-  type TenantSqlPool
+  type TenantSqlPool,
+  type TenantTransaction
 } from "../persistence/tenant-transaction.js";
 import { SubscriptionRepositoryBoundaryError } from "./subscription-repository.js";
 
@@ -106,7 +107,7 @@ export function createPostgresSubscriptionPaymentAttemptRepository(input: {
     throw new SubscriptionRepositoryBoundaryError("Invalid bound payment tenant");
   }
 
-  async function transaction<T>(work: (tx: Parameters<Parameters<typeof withTenantTransaction<T>>[3]>[0]) => Promise<T>): Promise<T> {
+  async function transaction<T>(work: (tx: TenantTransaction) => Promise<T>): Promise<T> {
     return withTenantTransaction(input.pool, input.principal, input.tenantId, async tx => {
       const context = getTenantTransactionContext(tx, input.principal);
       if (context.tenantId !== input.tenantId) {
