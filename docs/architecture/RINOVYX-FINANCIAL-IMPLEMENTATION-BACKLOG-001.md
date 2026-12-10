@@ -457,3 +457,14 @@ Defines S00–S13 as an evidence-gated execution sequence: exact-head inventory;
 This is sequencing design only. All stages remain planned/not executed and no implementation, tests, migration, data access, backfill, posting, provider, worker, cutover or billing is authorized.
 
 **Disposition:** DRAFT — SEQUENCING / GOVERNANCE DESIGN ONLY — NOT APPROVED FOR EXECUTION.
+
+
+## 31. Exact-head repository reality audit — R0.1.0
+
+Registered read-only source audit: `docs/architecture/RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001.md` (ID: `RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001`, R0.1.0). Reviewed PR #177 exact head `909c574433696b5c9c6d8683d24bf7cb05e6483c`.
+
+The audit confirms that order CRUD, seller payment receipts, campaign-attributed commission assessment/ledger/settlement, disputes/adjustments and tenant transaction/RLS foundations are present in the runtime path. It also records the material gaps: order totals still equal subtotal and do not model discounts/tax/shipping separately; commission assessment uses total as eligible net; no store-accepted versioned commission agreement workflow was found; 24-hour outbox work is dormant with manual suspension only; subscription source is not connected to API/provider/persistence migrations; AI usage quota and provider-cost ledgers are not present in runtime; Iran-specific IRR/toman conversion is not closed; migration syntax-check enumeration omits the second `030_` file.
+
+Exact-head GitHub Actions CI #5098 and Browser E2E #1347 both completed successfully. A separate Cloudflare preview build comment reports Failed / Not deployed. The audit did not access production data, run tests or migrations, or change source code.
+
+**Disposition:** NOT READY FOR CUSTOMER BILLING OR FINANCIAL ACTIVATION — RELEASE HOLD. This audit is source evidence only; every implementation, data, provider, worker, cutover, publication, merge, release and deployment gate remains separate. PR #177 must remain Open/Draft/Not Merged.
