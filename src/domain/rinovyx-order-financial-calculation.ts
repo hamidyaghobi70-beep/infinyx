@@ -155,7 +155,7 @@ function allocateDiscount(
   amount: bigint,
   eligible: readonly { orderItemId: string; net: bigint }[]
 ): Map<string, { amount: bigint; remainder: bigint; rank: number }> {
-  const eligibleGross = sum(eligible.map(line => line.net), amount > 0n ? amount + sum(eligible.map(line => line.net), amount + sum(eligible.map(line => line.net), 0n)) : 0n);
+  // The caller has already bounded the order gross and every remaining line.\n  const eligibleGross = eligible.reduce((total, line) => total + line.net, 0n);
   if (amount > eligibleGross || (eligibleGross === 0n && amount > 0n)) {
     throw new OrderCalculationError(
       "discount_exceeds_eligible_merchandise",
