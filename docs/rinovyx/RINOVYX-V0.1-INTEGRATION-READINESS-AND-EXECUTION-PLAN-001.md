@@ -165,3 +165,6 @@ The provisional unique migration sequence and dependency order are documented in
 | #178 | 90 / 3 | Diverged | Rebase onto OFG-02 base; catalog docs were content-synced but ancestry is still behind |
 
 File-level copying of selected policy/docs does not replace a real Git rebase. Do not merge diverged PRs. Resolve conflicts in dependency order, then rerun exact-head CI, Browser E2E and disposable PostgreSQL/RLS validation. No merge or deployment is authorized by this audit.
+
+## Media scanner attestation blocker — 2026-12-10
+PR #175 currently grants `infinyx_app` EXECUTE on SECURITY DEFINER functions that transition product-image scan state and record clean buyer receipts. Those functions accept clean metadata without a database-verifiable scanner attestation. Direct app-role calls can bypass the ClamAV path. Upload activation therefore additionally requires an isolated scanner/verifier executor or signed scanner attestation verified by the database, plus PostgreSQL tests proving the app role cannot mark product media clean or record clean receipts directly.
