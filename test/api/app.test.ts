@@ -18,15 +18,20 @@ describe("HTTP foundation", () => {
 
 
   it("fails closed and requires credentials for every private demo asset", async () => {
-    const [unconfigured, unauthorized] = await Promise.all([
+    const [unconfigured, unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker] = await Promise.all([
       request(app).get("/demo"),
-      request(demoApp).get("/demo")
+      request(demoApp).get("/demo"),
+      request(demoApp).get("/demo.webmanifest"),
+      request(demoApp).get("/demo-icon.svg"),
+      request(demoApp).get("/demo-sw.js")
     ]);
 
     expect(unconfigured.status).toBe(503);
-    expect(unauthorized.status).toBe(401);
-    expect(unauthorized.headers["www-authenticate"]).toContain("RINOVYX Private Demo");
-    expect(unauthorized.headers["cache-control"]).toBe("no-store");
+    for (const response of [unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker]) {
+      expect(response.status).toBe(401);
+      expect(response.headers["www-authenticate"]).toContain("RINOVYX Private Demo");
+      expect(response.headers["cache-control"]).toBe("no-store");
+    }
   });
 
   it("serves the isolated multilingual RINOVYX demo without enabling live data", async () => {
