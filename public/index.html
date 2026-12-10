@@ -185,7 +185,7 @@
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span><a class="section-help" href="/help#capacity">راهنمای محصولات</a></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
           <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>دسته‌بندی<select name="categorySlug" id="product-category-select" required><option value="other">سایر محصولات</option></select></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p><p class="mvp-hint">بارگذاری تصویر تا تکمیل و تأیید مستقل اسکن امنیتی و مرز اعتماد فایل غیرفعال است؛ فایل را از مسیر دیگری ارسال نکنید.</p>
-        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">پلن رایگان: حداکثر ۳ محصول فعال هم‌زمان؛ پلن‌های پولی تا زمان فعال‌سازی رسمی قابل خرید نیستند.</div><div class="mvp-list" id="product-list"></div></article></div>
+        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub" id="product-capacity-label">ظرفیت پس از انتخاب فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
         <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span><a class="section-help" href="/help#opportunities">راهنمای فرصت‌ها</a></div>
@@ -348,12 +348,15 @@
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
+      const activeProductCount=new Intl.NumberFormat("fa-IR").format(products.length);
+      const remainingProductSlots=new Intl.NumberFormat("fa-IR").format(Math.max(0,3-products.length));
+      $("product-capacity-label").textContent="پلن رایگان: "+activeProductCount+" از ۳ محصول فعال؛ ظرفیت باقی‌مانده: "+remainingProductSlots+". پلن‌های پولی هنوز قابل خرید نیستند.";
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
       renderMvpData();
       void loadCommissionStatements(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];renderMvpData();
+      products=[];customers=[];followUps=[];orders=[];$("product-capacity-label").textContent="ظرفیت محصولات از سرویس دریافت نشد.";renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
@@ -745,6 +748,7 @@
   }
   const clearDashboard = () => {
     products=[]; customers=[]; followUps=[]; orders=[]; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
+    $("product-capacity-label").textContent="ظرفیت پس از انتخاب فروشگاه نمایش داده می‌شود.";
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
