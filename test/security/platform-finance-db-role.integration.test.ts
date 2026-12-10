@@ -186,12 +186,21 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
       [actor]
     );
     expect(result.rows[0]?.decision).toBe("staff_inactive");
-    await expect(
-      finance.query(
-        "SELECT public.platform_list_payment_submissions($1::uuid, NULL::text, NULL::text)",
-        [actor]
-      )
-    ).rejects.toMatchObject({ code: "42501" });
+    const financeDataCalls: Array<{ sql: string; values: unknown[] }> = [
+      { sql: "SELECT public.platform_verify_payment($1::uuid,$2::uuid,NULL::text,NULL::text)", values: [actor, randomUUID()] },
+      { sql: "SELECT public.platform_reject_payment($1::uuid,$2::uuid,'test',NULL::text,NULL::text)", values: [actor, randomUUID()] },
+      { sql: "SELECT public.platform_list_payment_submissions($1::uuid,NULL::text,NULL::text)", values: [actor] },
+      { sql: "SELECT public.platform_get_payment_submission($1::uuid,$2::uuid,NULL::text,NULL::text)", values: [actor, randomUUID()] },
+      { sql: "SELECT public.platform_list_settlements($1::uuid,NULL::text,NULL::text)", values: [actor] },
+      { sql: "SELECT public.platform_list_seller_payment_instructions($1::uuid,NULL::text,NULL::text)", values: [actor] },
+      { sql: "SELECT public.platform_review_seller_payment_instruction($1::uuid,$2::uuid,'verify',NULL,NULL::text,NULL::text)", values: [actor, randomUUID()] },
+      { sql: "SELECT public.platform_list_buyer_payment_receipts($1::uuid,NULL::text,NULL::text)", values: [actor] },
+      { sql: "SELECT public.platform_get_buyer_receipt_content_ref($1::uuid,$2::uuid,NULL::text,NULL::text)", values: [actor, randomUUID()] },
+      { sql: "SELECT public.platform_review_buyer_payment_receipt($1::uuid,$2::uuid,'verify',NULL,$3::uuid,NULL::text,NULL::text)", values: [actor, randomUUID(), randomUUID()] }
+    ];
+    for (const call of financeDataCalls) {
+      await expect(finance.query(call.sql, call.values)).rejects.toMatchObject({ code: "42501" });
+    }
 
     const identity = await finance.query<{
       session_user: string;
