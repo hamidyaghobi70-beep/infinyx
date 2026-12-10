@@ -250,3 +250,36 @@ The current branch refs were resolved directly to commit SHAs, then compared by 
 5. These comparisons do not establish which migration files have been applied to any shared database. The migration ledger remains unknown. No prefix renumbering, rebase, force-push, migration execution, merge or deployment is authorized by this audit.
 
 **Disposition:** The next safe operation is a read-only diff review of the 44 commits on the current buyer-checkout predecessor and the 133-commit image-upload line, followed by a file-level conflict and migration-history map. Do not rewrite branch history as a shortcut.
+
+
+## Buyer predecessor vs image-upload candidate — file-level overlap review — 2026-12-10
+
+The 44-commit current buyer-checkout predecessor delta and the 133-commit image-upload candidate delta were compared from their common ancestor `0c61a57bc3510816fc2f160342d2574193685806`. The current buyer predecessor changes 23 files from that ancestor; the image-upload line changes 44. Twenty-two paths overlap.
+
+Blob SHA comparison of those 22 paths found **13 byte-identical files and 9 different files**. The nine differences were then inspected at source level:
+
+| Different path | Observed difference | Reconciliation requirement |
+|---|---|---|
+| `.github/workflows/ci.yml` | Image-upload branch adds its branch to workflow push filters; buyer predecessor contains the buyer-checkout branch filter. | Preserve both branch filters; inspect pull-request target filters separately before finalizing. |
+| `.github/workflows/rinovyx-browser-e2e.yml` | Image-upload branch adds the image-upload branch filter; buyer predecessor has the buyer-checkout branch filter. | Preserve both branch filters and ensure the intended base targets remain covered. |
+| `package.json` | Image-upload branch extends `db:migrate:check` to syntax-check migrations 048–050; buyer predecessor's list ends at 047. | Combine the complete list with the generated inventory checker only after the candidate migration directory is assembled; do not lose either validation behavior. |
+| `public/help.html` | Copy differences in the local sales-assistant description and plan-capacity explanation. Image branch removes a sentence instructing users to act only when official prices/terms are displayed. | Reconcile against current Founder-approved plan copy and retain the explicit non-purchasable/official-terms warning. |
+| `src/api/platform-finance-router.ts` | Image branch adds buyer-receipt queue/content and verify/reject endpoints; it also adds MFA step-up to buyer-payment read permission. | Review together with migration 049/050 grants, storage access, receipt verifier fail-closed boundary and finance permissions. |
+| `src/api/rinovyx-store-router.ts` | Image branch adds product-image metadata to store product responses, selecting only `scan_status='clean'` and non-archived images. | Keep the clean-only filter; validate response schema and RLS/tenant scope against the final image migration. |
+| `test/api/platform-finance-router.test.ts` | Image branch adds a substantial set of tests for buyer receipt routes and stream/content behavior. | Preserve and run these tests with the reconciled router and storage dependencies. |
+| `test/api/rinovyx-authenticated-router.test.ts` | Image branch adds buyer receipt and product-image routes to route-registration coverage. | Keep route coverage aligned with the final mounted API surface. |
+| `test/security/postgres-rls.integration.test.ts` | Image branch adds a PostgreSQL assertion for the partial unique index required for idempotent clean-receipt recording. | Retain the test, but it is not sufficient proof of scanner attestation or least-privilege completion. |
+
+### The 13 identical overlapping paths
+
+The following files have identical blob SHAs on both current branch tips: buyer checkout disclosure documentation, buyer receipt submission documentation, migrations 042, 044, 045 and 046, `src/api/rinovyx-commission-router.ts`, `src/api/rinovyx-suspension-router.ts`, `src/core/rinovyx-commission-basis.ts`, and the app, suspension, commission-basis and marketing PostgreSQL tests. This includes the full 046 buyer-checkout foundation: it is the same exact file on both branch tips, not two competing versions.
+
+### Migration-specific conclusion
+
+The stale ancestry is not evidence of a direct SQL-content conflict in migrations 042/044/045/046: their blobs match exactly at the current buyer predecessor and image-upload tips. The image-upload line adds migrations 048, 049 and 050; its 047 buyer capability migration is part of the image line but was not a path overlap with the predecessor delta. The separate OFG-02 and subscription 047/048/049 collisions remain unresolved and are independent of this 22-file overlap review.
+
+The image branch's 049 receipt upload and 050 finance-review code still need to be assessed against PR #184's containment patch and the trusted-verifier design. A clean-only product image read filter does not establish that a trusted scanner actually performed the scan; that trust boundary remains fail-closed and uploads remain disabled pending a dedicated verifier.
+
+### Candidate assembly guidance
+
+A future candidate should be rebuilt from the current buyer predecessor and carry forward the image branch's receipt/image implementation, while explicitly resolving the nine differing paths. The source comparison shows which content can be retained unchanged and which needs a deliberate merge; it does not perform that merge. Do not rebase, force-push, change PR bases, renumber migrations, merge, or deploy as part of this audit. No database migration or PostgreSQL test was executed.
