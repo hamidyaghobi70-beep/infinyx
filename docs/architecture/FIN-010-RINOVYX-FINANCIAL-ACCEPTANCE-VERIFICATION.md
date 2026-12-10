@@ -302,3 +302,12 @@ The artifact maps the exact-head order/receipt/commission implementation gap to 
 The target preserves legacy order columns and immutable receipt/assessment/ledger history. Customer payable is net merchandise plus typed payable charges; commission base is net merchandise only. No operational cutover is bundled or authorized.
 
 **Evidence status:** specification registered; no implementation, SQL, migration, tests, database reads, backfill or runtime cutover performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD. PR #177 must remain Open/Draft/Not Merged.
+
+
+## OFG-00 exact-head inventory readiness traceability (R1.6.0)
+
+Registered artifact: `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md` (ID: `RINOVYX-ORDER-FIN-OFG-00-001`, R0.1.0), prepared against PR #177 head `6184bf499d1df48fec7de5d1392c1c3b889b1b79` and base `4bdc889671ea50de7f52c44bdd6e1557e67e37e3`.
+
+The artifact freezes the required exact-head protocol and source inventory across order writers/confirmation, receipt and outbox, commission/ledger consumers, tenant/RLS, currency, migration runner, tests and CI. It records the exact-head tree count (403 entries; 46 migration files) and duplicate `030_` prefix. It defines 12 required deliverables, evidence provenance, stop conditions and a separate Founder implementation authorization boundary.
+
+**Status:** OFG-00 PREPARED, NOT EXECUTED; OFG-01..06 NOT STARTED. No code, SQL, migration, test execution, database query, production access, backfill, provider or worker operation was performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD. PR #177 must remain Open/Draft/Not Merged.
