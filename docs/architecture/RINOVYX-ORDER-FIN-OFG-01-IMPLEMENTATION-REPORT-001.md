@@ -1,16 +1,17 @@
 # RINOVYX ORDER FINANCIAL OFG-01 IMPLEMENTATION REPORT
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-01-IMPL-001`
-- Revision: `R0.1.0`
-- Status: `IMPLEMENTED ON ISOLATED BRANCH — STATIC REVIEW ONLY — TESTS NOT RUN — NOT MERGED`
+- Revision: `R0.2.0`
+- Status: `IMPLEMENTED AND VERIFIED ON ISOLATED BRANCH — CI SUCCESS — NOT MERGED`
 - Scope: OFG-01 additive immutable order financial snapshot persistence.
 - Base commit: `20308264fb8ca147a83486da6d25277b67d607c2`
-- Implementation commit inspected: `8ccb66fc767154137fed22f73352565358796019`
-- Branch: `feature/rinovyx-ofg-01-financial-snapshot`
+- Verified implementation commit: `8dd1c57baea29a655e5d0e9351d646de0dd5e5f0`
+- Implementation branch: `feature/rinovyx-ofg-01-financial-snapshot`
+- Verification workflow: [CI run #48444060942](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48444060942)
 
 ## 1. Authorized scope
 
-Founder authorized OFG-01 implementation and separately authorized RLS and least-privilege grants for the newly introduced snapshot table only. This work is isolated from PR #177. PR #177 was not modified, retargeted, merged, or closed.
+Founder authorized OFG-01 implementation and separately authorized RLS and least-privilege grants for the newly introduced snapshot table only. Implementation and verification were isolated from PR #177. PR #177 was not modified, retargeted, merged, or closed.
 
 ## 2. Changes
 
@@ -21,26 +22,37 @@ Founder authorized OFG-01 implementation and separately authorized RLS and least
 5. Added database protection requiring a snapshot before a draft order can transition to confirmed.
 6. Added append-only update/delete rejection for snapshots.
 7. Enabled and forced RLS on the new table only, using `app.tenant_id`; granted `SELECT, INSERT` to `infinyx_app` and explicitly revoked mutation and elevated table privileges.
-8. Updated order confirmation to insert the snapshot inside the same authorized tenant transaction before confirmation.
-9. Updated order read queries to obtain payable total from the snapshot when one exists, retaining the existing legacy subtotal fallback for historical orders that have not been backfilled.
-10. Added migration 047 to the explicit `db:migrate:check` script.
+8. The snapshot validation trigger uses a fixed `search_path`, `SECURITY DEFINER`, and an explicit equality check between `app.tenant_id` and the new row's `tenant_id` before reading the referenced order. No grants or RLS policies on existing tables were changed.
+9. Updated order confirmation to insert the snapshot inside the same authorized tenant transaction before the order status transition.
+10. Updated order read queries to obtain payable total from the snapshot when one exists, retaining the existing legacy subtotal fallback for historical orders that have not been backfilled.
+11. Added a dedicated PostgreSQL integration test for tenant isolation, least-privilege grants, snapshot immutability, and confirmation guard. Updated existing PostgreSQL order fixtures to create the required snapshot before confirmation.
+12. Added migration 047 to the explicit `db:migrate:check` script and added the new test to `test:postgres`.
 
-## 3. Deliberate exclusions
+## 3. Verification evidence
 
-- No backfill or access to production/customer data.
+GitHub Actions CI run #48444060942 completed with overall conclusion `success` on commit `8dd1c57baea29a655e5d0e9351d646de0dd5e5f0`.
+
+- Typecheck: passed on Ubuntu, macOS, and Windows matrix.
+- Build: passed on Ubuntu, macOS, and Windows matrix.
+- PostgreSQL migration syntax validation: passed.
+- Full unit/API suite: passed on Node 22 across Ubuntu, macOS, and Windows.
+- Security-focused suite: passed on Node 24 across Ubuntu, macOS, and Windows.
+- PostgreSQL 16 disposable database: all 47 migrations applied successfully.
+- PostgreSQL RLS integration job: passed; all 6 PostgreSQL test files passed, including both new OFG-01 tests.
+- Private alpha runtime smoke and process lifecycle tests: passed.
+- Keycloak OIDC and PostgreSQL BFF interoperability: passed.
+- Dependency security audit: passed.
+
+The first PostgreSQL attempt exposed a missing privilege dependency in the snapshot validator and uncovered legacy test fixtures that confirmed orders without snapshots. The validator was hardened with tenant-context enforcement and a fixed-search-path definer function; test fixtures were updated to follow the new confirmation invariant. The subsequent complete CI run passed.
+
+## 4. Deliberate exclusions
+
+- No production/customer data access or backfill.
 - No changes to RLS, grants, roles, or policies on existing tables.
 - No worker, scheduler, provider, payment, commission, or suspension activation.
 - No cutover, publication, merge, release, or deployment.
-- No test, migration, database, or CI workflow was executed by this implementation.
-
-## 4. Verification status
-
-- GitHub readback confirmed the migration, router, and package changes on the isolated branch.
-- Static review confirmed the new snapshot table has tenant RLS, immutable mutation guards, and least-privilege app grants.
-- Static review confirmed the confirmation path inserts the snapshot before the order status transition, in the same transaction.
-- The isolated branch is not configured in the repository's current push-trigger branch lists for CI, Core Engine v1, or RINOVYX Browser E2E. No workflow was manually dispatched.
-- Typecheck, build, migration syntax check, PostgreSQL migration, integration tests, and browser tests remain NOT RUN. Their results are therefore unknown.
+- CI used disposable test services and synthetic fixtures only.
 
 ## 5. Disposition
 
-OFG-01 code changes are present on the isolated implementation branch but remain unverified. Do not merge or cut over. Next required gate is separately authorized non-production verification with synthetic fixtures, including migration application, tenant isolation, snapshot immutability, confirmation atomicity, and regression coverage. OFG-02 pricing-component calculation remains out of scope.
+OFG-01 implementation and its authorized non-production verification are complete on the isolated branch. The implementation is technically verified for its defined scope, but is not merged and does not authorize production use or financial activation. OFG-02 pricing-component calculation remains out of scope and is the next architecture/implementation work package.
