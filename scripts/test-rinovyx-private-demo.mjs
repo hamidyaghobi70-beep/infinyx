@@ -60,6 +60,7 @@ try {
   await page.locator("#language").selectOption("en");
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "Business Intelligence & Growth");
   assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "RINOVYX Intelligence & Growth Layer");
+  assert.equal(await page.locator("#intelligence-suite .statvalue").first().textContent(), "3 segments");
   assert.equal(await page.locator("#affiliateForm label").first().locator("span").textContent(), "Referrer name");
   await page.locator("#omniMessage").fill("Sample product introduction");
   await page.locator("#omniForm button[type=submit]").click();
@@ -74,6 +75,7 @@ try {
   await page.locator("#language").selectOption("ar");
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "ذكاء الأعمال والنمو");
   assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "طبقة الذكاء والنمو في RINOVYX");
+  assert.equal(await page.locator("#intelligence-suite .statvalue").first().textContent(), "٣ مجموعات");
   assert.equal(await page.locator("#affiliateForm label").first().locator("span").textContent(), "اسم المُحيل");
   await page.locator("#omniMessage").fill("تعريف تجريبي بالمنتج");
   await page.locator("#omniForm button[type=submit]").click();
