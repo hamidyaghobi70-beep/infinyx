@@ -2119,7 +2119,7 @@ const fixtureClient = await adminPool.connect();
     const productId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`
+       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
       [productId, tenantA]
     );
 
@@ -2223,7 +2223,7 @@ const fixtureClient = await adminPool.connect();
     const productId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`
+       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
       [productId, tenantA]
     );
 
@@ -2327,7 +2327,7 @@ const fixtureClient = await adminPool.connect();
     const productId = randomUUID();
     await adminPool.query(
       `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
-       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`
+       VALUES ($1::uuid, $2, 'Attribution test product', 12500)`,
       [productId, tenantA]
     );
 
