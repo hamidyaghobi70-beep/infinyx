@@ -1,15 +1,15 @@
 # RINOVYX — Product Image Management & AI Photo Studio
 
 - Document ID: RVX-PROD-IMG-001
-- Version: 0.1.1
+- Version: 0.1.2
 - Status: DRAFT — NOT APPROVED
 - Scope: RINOVYX V0.1 product-media management and optional paid AI image processing
 - Architecture: provider-independent module inside the Modular Monolith; isolated asynchronous worker boundary
 
 ## 1. Product decisions already established
 
-1. Uploading product images is free to the seller; no upload fee is charged. Image storage remains subject to the applicable product capacity and separately published storage/security limits.
-2. Every free-plan store may have up to **20 active products at the same time**. This is a concurrent capacity limit, not a lifetime upload count.
+1. Product image uploads are not unlimited free storage. Availability and any included allowance are subject to the current plan entitlement, explicit per-file/per-product/storage quotas, and published security limits. Exact numeric quotas and any separate fees remain unapproved and must not be inferred. Uploading an image never consumes AI processing credits.
+2. The current Free plan allows up to **3 simultaneously active products**. This is a concurrent capacity limit, not a lifetime upload count; paid-plan capacity remains governed by the approved catalog and is not activated until entitlements and checkout are complete.
 3. The seller independently chooses which product to archive or delete when making room for another product. RINOVYX does not choose products for the seller. Archiving/deleting a product frees one active-product slot; restoring an archived product is subject to the same active-capacity check.
 4. AI Photo Studio processing is paid from the first processing. There are no free AI image runs, introductory image credits, or three-image trial allowance.
 5. Proposed credit bundles are **20, 100, 300, and 500 successful processing units**. Their prices are not set by this document and must be calculated from verified operating costs and an approved margin before sales are enabled.
@@ -178,7 +178,7 @@ Storage provider, region, encryption/key-management integration, accepted file f
 - Queue processing must be bounded by per-tenant concurrency, global concurrency, job deadlines, and configured output limits.
 - Duplicate requests and provider callbacks must be idempotent.
 - Retry only operations proven safe to retry; uncertain provider outcomes require reconciliation, not blind resend.
-- A platform-level kill switch must stop new AI reservations and dispatch authorization without disabling free image upload or normal product management.
+- A platform-level kill switch must stop new AI reservations and dispatch authorization without disabling ordinary image upload within plan and storage limits or normal product management.
 - Use local code for validation, resizing/previews, metadata handling, and other deterministic tasks. Invoke external AI only for seller-requested operations that genuinely require image understanding or generation.
 - Cache only where tenant privacy, source identity, task parameters, and provider terms permit; never share private product imagery across tenants by default.
 - No AI task may become a synchronous dependency of the sales/order path.
@@ -186,7 +186,7 @@ Storage provider, region, encryption/key-management integration, accepted file f
 ## 10. Seller-facing experience
 
 The seller dashboard should clearly distinguish:
-- free product-image upload and ordinary media management;
+- ordinary product-image upload within plan and storage limits and ordinary media management;
 - current active-product capacity and the rule that the seller chooses which product to archive/delete;
 - AI Photo Studio as a separate paid processing capability;
 - current available, reserved, and consumed AI credits;
@@ -216,8 +216,8 @@ Until these gates are met, product-image upload and ordinary media management ma
 
 ## 12. Required acceptance tests
 
-- Upload is free and does not create or consume AI credits.
-- Free-plan active-product capacity is exactly 20 concurrently; archiving one seller-selected product frees one slot; restoring at capacity is denied.
+- Upload never consumes AI processing credits; any included upload allowance is bounded by the current plan entitlement and published storage limits.
+- Free-plan active-product capacity is exactly 3 concurrently; archiving one seller-selected product frees one slot; restoring at capacity is denied.
 - Original bytes remain unchanged and are not overwritten by previews or AI outputs.
 - Invalid MIME/signature, malformed images, oversized payloads, decompression bombs, and cross-tenant object access are rejected.
 - Tenant A cannot read, replace, approve, or delete Tenant B's product media or jobs.
