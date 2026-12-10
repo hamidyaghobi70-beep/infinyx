@@ -13,19 +13,21 @@ Build one coherent RINOVYX V0.1 product from the existing seller, buyer, commerc
 
 ## 2. Source inventory observed on 2026-12-11
 
-The relevant open draft pull requests are separate, stacked workstreams:
+The clean baseline already contains a substantial, API-connected seller product: authenticated workspace selection, dashboard, store profile, product lifecycle, customers/opportunities, follow-ups, manual orders, seller payment instructions, campaign management, local marketing plans, sales-reply drafts and commission/finance boundaries. The panel in `public/index.html` calls these authenticated APIs; it is not the local-data demo from PR #178.
 
-- PR #163: seller workflows and isolated finance console; based on the security foundation.
-- PRs #164-#165: suspension/growth-guard work. This workstream conflicts with the approved operating rule and is excluded from product integration.
-- PRs #169-#171: buyer/seller help, contextual guidance and free-tier product capacity.
+Relevant draft pull requests remain separate workstreams, not a merge queue:
+
+- PR #163: an alternate seller-workflow source line. Its route files substantially overlap code already in the clean baseline; its migration 030 identity conflicts with the baseline's daily-settlement migration 030.
+- PRs #164-#165: suspension/growth-guard work. Excluded because automatic merchant suspension is not an approved runtime behavior.
+- PRs #169-#171: help, contextual guidance and product capacity. The baseline already contains the help page and migration 042 capacity guard.
 - PR #172: product-image and AI photo-studio design documentation.
-- PR #173: product taxonomy, commission policy and buyer payment controls.
-- PR #174: seller payment destination and independent finance review.
-- PR #175: private media uploads and buyer receipt review.
+- PR #173: product taxonomy and commission policy. Migrations 043-045 are already present in the baseline.
+- PR #174: buyer checkout and independent finance. The baseline has checkout/payment schema and buyer status capability, but public checkout creation is not complete.
+- PR #175: media uploads and buyer receipt review. Migrations 048-050 are present, but uploads remain fail-closed.
 - PR #177: hybrid subscription and commission foundation.
-- PR #178: isolated multilingual private demo panel.
-- PR #179-#180: payment gateway/subscription verification adapters; not part of the initial private integration.
-- PR #182: growth and intelligence suite, currently based on PR #178.
+- PR #178: isolated multilingual private demo panel. Do not replace the API-connected seller panel with its local/demo-only behavior.
+- PRs #179-#180: payment gateway/subscription verification adapters; live payment remains out of scope.
+- PR #182: growth and intelligence suite based on PR #178; not needed until its UI is reconciled with canonical authenticated APIs.
 - PR #183: migration reconciliation and PostgreSQL gate documentation.
 
 These PRs are not a single linear, merge-ready chain. Their base branches differ; do not merge them blindly or assume a PR head contains every other PR.
@@ -47,17 +49,17 @@ These PRs are not a single linear, merge-ready chain. Their base branches differ
 ## 4. Integration sequence
 
 ### Slice A — product contract and source mapping
-- Map each desired capability to its source PR, exact files, API route, persistence dependencies and tests.
-- Identify duplicate/overlapping implementations and incompatible assumptions.
+- Map the clean baseline's existing capabilities to their canonical routes, migrations and tests.
+- Compare draft PRs only to identify missing behavior; do not transplant duplicate files.
+- Identify incompatible migration identities and policy assumptions.
 - Maintain one canonical route and data contract per capability.
-- Record every excluded or deferred feature explicitly.
 
 ### Slice B — seller and buyer core
-- Seller onboarding/store profile, product lifecycle and product capacity.
-- Product taxonomy and localized presentation.
-- Buyer discovery, purchase/sales opportunities and privacy-safe lead conversion.
-- Order lifecycle and buyer-facing policy disclosures.
-- Use only existing, verified API and persistence contracts; no mock data in production paths.
+- Preserve and test the existing authenticated seller/store/product/customer/follow-up/order APIs.
+- Keep product capacity at the approved free-tier limit of 3 active products.
+- Keep campaign attribution and the deterministic marketing/sales assistants on tenant-scoped APIs.
+- Remove any runtime suspension gates that conflict with the current Founder rule.
+- Complete buyer discovery/checkout only against a reviewed privacy-safe contract; no mock data in production paths.
 
 ### Slice C — finance correctness
 - Versioned category commission rules and approved commission basis.
@@ -93,9 +95,9 @@ These PRs are not a single linear, merge-ready chain. Their base branches differ
 6. No deployment, production database operation, payment, payout, public release or irreversible action is authorized by this plan.
 7. Founder approval is required for merge, release, deployment, live service connection and financial operation.
 
-## 6. First implementation task
+## 6. Current implementation focus
 
-Create a source-to-capability map for PR #163 and PRs #169-#175, #177-#178 and #182 against this clean baseline. Select only compatible, tested application changes. Rebuild any needed migration sequence in a unique, reviewed order; do not transplant colliding migration prefixes. Start with the seller/product/customer/order vertical slice and its API tests, then attach the panel.
+The source map is complete. The first code slice aligns the existing customer-attribution and campaign APIs with the no-automatic-suspension rule, aligns the seller panel/help center with the approved product capacity and prices, and removes the upload affordance while scanner attestation remains incomplete. Next work continues from the existing authenticated seller panel and API contracts. Buyer checkout creation, receipt submission and scanner-verifier integration remain separate gated work; no migration is copied or executed as part of this slice.
 
 ## 7. Completion definition
 
