@@ -170,26 +170,44 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const privileges = await adminPool.query<{
       checkout_select: boolean;
       checkout_insert: boolean;
+      checkout_update: boolean;
+      checkout_delete: boolean;
       receipt_select: boolean;
       receipt_insert: boolean;
+      receipt_update: boolean;
+      receipt_delete: boolean;
       review_select: boolean;
       review_insert: boolean;
+      review_update: boolean;
+      review_delete: boolean;
     }>(`
       SELECT
         has_table_privilege('infinyx_app', 'public.rinovyx_buyer_checkouts', 'SELECT') AS checkout_select,
         has_table_privilege('infinyx_app', 'public.rinovyx_buyer_checkouts', 'INSERT') AS checkout_insert,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_checkouts', 'UPDATE') AS checkout_update,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_checkouts', 'DELETE') AS checkout_delete,
         has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_receipts', 'SELECT') AS receipt_select,
         has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_receipts', 'INSERT') AS receipt_insert,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_receipts', 'UPDATE') AS receipt_update,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_receipts', 'DELETE') AS receipt_delete,
         has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'SELECT') AS review_select,
-        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'INSERT') AS review_insert
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'INSERT') AS review_insert,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'UPDATE') AS review_update,
+        has_table_privilege('infinyx_app', 'public.rinovyx_buyer_payment_review_events', 'DELETE') AS review_delete
     `);
     expect(privileges.rows[0]).toEqual({
       checkout_select: false,
       checkout_insert: false,
+      checkout_update: false,
+      checkout_delete: false,
       receipt_select: false,
       receipt_insert: false,
+      receipt_update: false,
+      receipt_delete: false,
       review_select: false,
-      review_insert: false
+      review_insert: false,
+      review_update: false,
+      review_delete: false
     });
   });
 
