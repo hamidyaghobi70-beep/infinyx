@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Additive Persistence Contract
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001`
-- Revision: `R0.2.0`
+- Revision: `R0.3.0`
 - Status: `DESIGN DRAFT — NOT AN EXECUTABLE MIGRATION — NOT FOUNDER-APPROVED`
 - Workstream: OFG-02 deterministic order calculation
 - Implementation branch: `feature/rinovyx-ofg-02-calculation-engine`
@@ -279,3 +279,39 @@ Earlier draft documents that proposed a canonical IRR/toman conversion are not a
 ## 15. Current disposition
 
 `DESIGN DRAFT R0.2.0 — NOT FOUNDER-APPROVED — NOT AN EXECUTABLE MIGRATION — NOT DATABASE-VERIFIED — NO API INTEGRATION — NO CUTOVER`.
+
+
+## 16. Composite identity and commit-time integrity requirements
+
+The final schema must use tenant- and aggregate-scoped keys rather than relying on globally unique UUIDs alone:
+
+- Every child row carries `tenant_id`, `order_id` and `snapshot_id`.
+- Child-to-order FK references `(tenant_id, order_id)`.
+- Child-to-snapshot FK references the existing unique `(tenant_id, snapshot_id)` key and is `DEFERRABLE INITIALLY DEFERRED` if the child-before-header approach is selected.
+- Item allocation rows must reference the exact order item belonging to the same tenant and order. Migration 026 currently exposes a global `order_item_id` primary key but no declared composite unique key on `(tenant_id, order_id, order_item_id)`; the additive migration design must add the necessary composite unique key before child FKs rely on it, or use an equally strong trigger-enforced alternative.
+- Discount-allocation rows reference both their discount-evidence parent and item-allocation parent using composite keys.
+- Unique constraints reject duplicate item allocations, discount identities, discount/item pairs, charge component IDs and calculation audit records.
+- All monetary columns use bounded integer minor units and exact SQL numeric reconciliation; no floating-point or unchecked bigint overflow is permitted.
+
+The migration design must explicitly review FK deferrability, constraint trigger firing order, row-lock ordering, RLS visibility during validator execution and security-definer ownership/search_path. A migration-owner or SECURITY DEFINER function must not be assumed to bypass or correctly observe forced RLS without exact PostgreSQL proof.
+
+## 17. Confirmation retry and idempotency semantics
+
+The future confirmation service must serialize on the order row lock and use the order's immutable snapshot as the idempotency anchor:
+
+- If the locked order is draft and no snapshot exists, calculate and persist exactly one complete snapshot, then transition to confirmed in the same transaction.
+- If the order is already confirmed and exactly one valid immutable snapshot exists, return that existing snapshot as a replay; do not recalculate or insert another snapshot.
+- If the order is confirmed but the required snapshot is absent, duplicated or invalid, fail closed as an invariant violation.
+- If the order is fulfilled/cancelled or otherwise not confirmable, return a conflict without writes.
+- Concurrent requests must serialize through the same order lock; the unique tenant/order snapshot key is the final duplicate guard.
+- If the client loses the response after commit, retrying the same order must return the committed snapshot, not create a second one.
+
+This replay behavior is a future API contract. The current route's draft-only transition behavior has not been changed. It must be tested with concurrent synthetic PostgreSQL transactions after the migration and API scopes are separately approved.
+
+## 18. Transaction authenticity and authorization
+
+The application orchestration layer now accepts the real `TenantTransaction` type and verifies it through `getTenantTransactionContext(transaction, principal)`. Tenant identity comes from that trusted registry; a forged structural transaction or copied principal is rejected. The order ID is separately UUID-validated. All evidence ports receive the same transaction object.
+
+This check authenticates the transaction/principal binding only. It does not grant the order operation permission. The future API caller must still enter through `runAuthorizedTenantOperation` with the appropriate order permission and use its transaction object for every evidence read and persistence write. The PostgreSQL repository must never call `pool.connect()` or open a second connection inside the operation.
+
+**No database adapter, schema, RLS/grant, API route or confirmation behavior was changed by this design revision.**
