@@ -32,20 +32,18 @@ const FINANCE_IDENTITY_QUERY = `
     pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_api', 'USAGE') AS finance_api_usage,
     pg_catalog.pg_has_role(session_user, 'infinyx_app', 'MEMBER') AS app_member,
     pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_executor', 'MEMBER') AS executor_member,
-    ARRAY(
-      SELECT parent.rolname::text
+    COALESCE((
+      SELECT pg_catalog.jsonb_agg(parent.rolname::text ORDER BY parent.rolname)
         FROM pg_catalog.pg_auth_members membership
         JOIN pg_catalog.pg_roles parent ON parent.oid = membership.roleid
        WHERE membership.member = pg_catalog.to_regrole(session_user)
-       ORDER BY parent.rolname
-    ) AS direct_memberships,
-    ARRAY(
-      SELECT privileged.rolname::text
+    ), '[]'::jsonb) AS direct_memberships,
+    COALESCE((
+      SELECT pg_catalog.jsonb_agg(privileged.rolname::text ORDER BY privileged.rolname)
         FROM pg_catalog.pg_roles privileged
        WHERE left(privileged.rolname, 3) = 'pg_'
          AND pg_catalog.pg_has_role(session_user, privileged.oid, 'MEMBER')
-       ORDER BY privileged.rolname
-    ) AS privileged_pg_roles,
+    ), '[]'::jsonb) AS privileged_pg_roles,
     role.rolcanlogin AS can_login,
     role.rolinherit AS inherits_privileges,
     role.rolbypassrls AS bypass_rls,
