@@ -1,0 +1,149 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
+const postgresDescribe = describe.skipIf(!databaseUrl);
+
+const financeFunctions = [
+  "public.platform_check_permission(uuid, text)",
+  "public.platform_record_authorization_denial(uuid, text, text)",
+  "public.platform_verify_payment(uuid, uuid)",
+  "public.platform_reject_payment(uuid, uuid, text)",
+  "public.platform_list_payment_submissions(uuid)",
+  "public.platform_get_payment_submission(uuid, uuid)",
+  "public.platform_list_settlements(uuid)",
+  "public.platform_list_buyer_payment_receipts(uuid)",
+  "public.platform_get_buyer_receipt_content_ref(uuid, uuid)",
+  "public.platform_review_buyer_payment_receipt(uuid, uuid, text, text, uuid)"
+] as const;
+
+postgresDescribe("PostgreSQL platform finance execution boundary", () => {
+  let admin: Pool;
+  let ordinary: Pool;
+  let finance: Pool;
+  let ordinaryRole: string;
+  let financeRole: string;
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: databaseUrl, ssl: false });
+    const suffix = randomBytes(8).toString("hex");
+    ordinaryRole = `rinovyx_finance_app_test_${suffix}`;
+    financeRole = `rinovyx_finance_api_test_${suffix}`;
+    const ordinaryPassword = randomBytes(32).toString("hex");
+    const financePassword = randomBytes(32).toString("hex");
+
+    await admin.query(
+      `CREATE ROLE ${ordinaryRole} LOGIN PASSWORD '${ordinaryPassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION`
+    );
+    await admin.query(`GRANT infinyx_app TO ${ordinaryRole}`);
+
+    await admin.query(
+      `CREATE ROLE ${financeRole} LOGIN PASSWORD '${financePassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION`
+    );
+    await admin.query(`GRANT infinyx_platform_finance_api TO ${financeRole}`);
+
+    const ordinaryUrl = new URL(databaseUrl!);
+    ordinaryUrl.username = ordinaryRole;
+    ordinaryUrl.password = ordinaryPassword;
+    ordinary = new Pool({ connectionString: ordinaryUrl.toString(), ssl: false });
+
+    const financeUrl = new URL(databaseUrl!);
+    financeUrl.username = financeRole;
+    financeUrl.password = financePassword;
+    finance = new Pool({ connectionString: financeUrl.toString(), ssl: false });
+  }, 30_000);
+
+  afterAll(async () => {
+    await ordinary?.end();
+    await finance?.end();
+    if (admin) {
+      if (ordinaryRole) {
+        await admin.query(`DROP OWNED BY ${ordinaryRole}`);
+        await admin.query(`DROP ROLE ${ordinaryRole}`);
+      }
+      if (financeRole) {
+        await admin.query(`DROP OWNED BY ${financeRole}`);
+        await admin.query(`DROP ROLE ${financeRole}`);
+      }
+      await admin.end();
+    }
+  });
+
+  it("removes all ten privileged finance entry points from infinyx_app and PUBLIC", async () => {
+    const result = await admin.query<{
+      signature: string;
+      app_can_execute: boolean;
+      finance_can_execute: boolean;
+      public_can_execute: boolean;
+    }>(`
+      SELECT signature,
+             has_function_privilege('infinyx_app', signature, 'EXECUTE') AS app_can_execute,
+             has_function_privilege('infinyx_platform_finance_api', signature, 'EXECUTE') AS finance_can_execute,
+             EXISTS (
+               SELECT 1
+                 FROM pg_catalog.pg_proc proc
+                 CROSS JOIN LATERAL aclexplode(
+                   COALESCE(proc.proacl, acldefault('f', proc.proowner))
+                 ) acl
+                WHERE proc.oid = signature::regprocedure
+                  AND acl.grantee = 0
+                  AND acl.privilege_type = 'EXECUTE'
+             ) AS public_can_execute
+        FROM unnest($1::text[]) signature
+    `, [financeFunctions]);
+
+    expect(result.rows).toHaveLength(financeFunctions.length);
+    for (const row of result.rows) {
+      expect(row.app_can_execute, row.signature).toBe(false);
+      expect(row.finance_can_execute, row.signature).toBe(true);
+      expect(row.public_can_execute, row.signature).toBe(false);
+    }
+  });
+
+  it("blocks a direct SQL caller using the ordinary app role even after spoofing app.user_id", async () => {
+    const actor = randomUUID();
+    await ordinary.query("SELECT set_config('app.user_id', $1, false)", [actor]);
+
+    await expect(
+      ordinary.query(
+        "SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read')",
+        [actor]
+      )
+    ).rejects.toMatchObject({ code: "42501" });
+
+    const result = await ordinary.query<{ can_execute: boolean }>(
+      "SELECT has_function_privilege(current_user, $1, 'EXECUTE') AS can_execute",
+      [financeFunctions[2]]
+    );
+    expect(result.rows[0]?.can_execute).toBe(false);
+  });
+
+  it("allows only the separately provisioned finance login to reach the finance entry point", async () => {
+    const actor = randomUUID();
+    await finance.query("SELECT set_config('app.user_id', $1, false)", [actor]);
+    const result = await finance.query<{ decision: string }>(
+      "SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read') AS decision",
+      [actor]
+    );
+    expect(result.rows[0]?.decision).toBe("staff_inactive");
+
+    const identity = await finance.query<{
+      session_user: string;
+      can_login: boolean;
+      bypass_rls: boolean;
+      app_is_member: boolean;
+    }>(`
+      SELECT session_user,
+             role.rolcanlogin AS can_login,
+             role.rolbypassrls AS bypass_rls,
+             pg_has_role(session_user, 'infinyx_app', 'MEMBER') AS app_is_member
+        FROM pg_catalog.pg_roles role
+       WHERE role.rolname = session_user
+    `);
+    expect(identity.rows[0]?.session_user).toBe(financeRole);
+    expect(identity.rows[0]?.can_login).toBe(true);
+    expect(identity.rows[0]?.bypass_rls).toBe(false);
+    expect(identity.rows[0]?.app_is_member).toBe(false);
+  });
+});
