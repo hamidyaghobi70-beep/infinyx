@@ -497,3 +497,18 @@ Registered `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md` 
 Confirmed findings: order subtotal and total remain equal by schema and API; receipt uses legacy total as full-payment amount; commission assessment uses legacy total as eligible net merchandise; rate rules do not evidence the complete accepted-agreement workflow; dedicated receipt→commission PostgreSQL acceptance coverage is absent; no outbox worker module/script was found and the app role cannot read/transition the outbox; IRR/toman conversion snapshot remains open. The explicit `db:migrate:check` script omits `030_rinovyx_lead_conversion_tracking.cjs`, although the exact-head disposable PostgreSQL migration job succeeded.
 
 OFG-00 is READ-ONLY EXECUTION COMPLETE — BOUNDED INVENTORY; implementation readiness remains HOLD because exhaustive coverage of every possible read-only/report/export consumer is not proven. OFG-01..OFG-06 were not executed. No source, SQL, migration, test, database, production, provider, worker, financial or release operation was performed by this review. PR #177 remains Open/Draft/Not Merged.
+
+## V0.1 catalog supersession addendum — 2026-12-10
+
+The older four-plan price anchors and proposed quarterly/semiannual/annual discounts recorded in this historical architecture/decision document are superseded for the current V0.1 catalog by the Founder-approved catalog version `2026-12-10.2`:
+
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
+
+The current V0.1 catalog has no free trial and no approved quarterly, semiannual or annual billing discounts. These values are approved as the design baseline only; paid plans remain draft/non-purchasable until server-side entitlements, invoice/checkout verification, legal/accounting review and separate activation approval. Historical DEC-FIN-06 entries remain in place for audit context but must not be used as the current V0.1 catalog.
