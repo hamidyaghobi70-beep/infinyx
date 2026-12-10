@@ -84,9 +84,10 @@ exports.up = pgm => {
 
     GRANT SELECT (
       session_id_hash, user_id, issuer, subject, revoked_at,
-      idle_expires_at, absolute_expires_at, user_session_security_generation
+      idle_expires_at, absolute_expires_at, identity_lifecycle_version,
+      user_session_security_generation
     ) ON public.web_sessions TO infinyx_platform_finance_executor;
-    GRANT EXECUTE ON FUNCTION public.user_session_security_generation_matches(uuid, integer)
+    GRANT EXECUTE ON FUNCTION public.lock_active_external_identity_lifecycle(uuid, text, text)
       TO infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_finance_mfa_signature_matches(
@@ -231,6 +232,11 @@ exports.up = pgm => {
           FROM public.web_sessions AS session
           JOIN public.user_account_security AS account
             ON account.user_id = session.user_id
+          JOIN LATERAL public.lock_active_external_identity_lifecycle(
+            session.user_id, session.issuer, session.subject
+          ) AS lifecycle
+            ON lifecycle.version = session.identity_lifecycle_version
+           AND lifecycle.session_security_generation = session.user_session_security_generation
          WHERE session.session_id_hash = session_hash
            AND session.user_id = p_actor_user_id
            AND session.issuer = claims->>'oidc_issuer'
@@ -239,9 +245,6 @@ exports.up = pgm => {
            AND session.idle_expires_at > clock_timestamp()
            AND session.absolute_expires_at > clock_timestamp()
            AND account.status = 'active'
-           AND public.user_session_security_generation_matches(
-             session.user_id, session.user_session_security_generation
-           )
       ) INTO active_session;
       IF NOT active_session THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
