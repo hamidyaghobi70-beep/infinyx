@@ -236,7 +236,9 @@ export function calculateDeterministicOrderFinancials(
       throw new OrderCalculationError("amount_overflow", "Order line exceeds the supported amount limit.");
     }
     return { orderItemId: line.orderItemId, gross, net: gross };
-  });
+  }).sort((a, b) =>
+    a.orderItemId < b.orderItemId ? -1 : a.orderItemId > b.orderItemId ? 1 : 0
+  );
 
   const grossTotal = sum(lines.map(line => line.gross), limit);
   const orderedDiscounts = [...input.discounts].sort((a, b) => a.stackingOrder - b.stackingOrder);
@@ -301,6 +303,9 @@ export function calculateDeterministicOrderFinancials(
     if (!["tax", "shipping", "other"].includes(component.kind) || typeof component.payable !== "boolean") {
       throw new OrderCalculationError("invalid_input", "Invalid financial component classification.");
     }
+    if (!["KNOWN_ZERO", "KNOWN_NONZERO", "NOT_APPLICABLE", "UNKNOWN", "CONFLICTED"].includes(component.state)) {
+      throw new OrderCalculationError("invalid_input", "Invalid financial component state.");
+    }
     if (component.state === "UNKNOWN") {
       throw new OrderCalculationError("unknown_component", `Component ${component.componentId} is unknown.`);
     }
@@ -311,6 +316,9 @@ export function calculateDeterministicOrderFinancials(
       throw new OrderCalculationError("incomplete_evidence", `Component ${component.componentId} requires evidence.`);
     }
     if (component.state === "NOT_APPLICABLE") {
+      if (component.payable) {
+        throw new OrderCalculationError("invalid_input", "NOT_APPLICABLE components cannot be payable.");
+      }
       if (!component.policyVersion) {
         throw new OrderCalculationError("incomplete_evidence", "NOT_APPLICABLE components require a policy version.");
       }
