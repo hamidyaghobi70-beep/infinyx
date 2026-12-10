@@ -74,3 +74,16 @@ Before any finance route is enabled in a real environment, verify the authoritat
 The database-MFA change is a separate security gate: no claim of database-enforced fresh MFA is allowed until all twelve entry points enforce the signed assertion contract and the negative/replay tests pass.
 
 Before any upload route is enabled, complete a separately authenticated scanner/verifier service and its database-owned attestation protocol. The existing fail-closed 503 behavior remains mandatory until then.
+
+
+## Runtime secret injection and rotation
+
+Migration 053 deliberately creates an empty signing-key table. It does not create or insert a key, create a finance LOGIN, or activate a route. The runtime accepts the optional configuration pair only together:
+
+- `PLATFORM_FINANCE_MFA_KEY_ID`: a unique 1–64 character key identifier.
+- `PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64`: canonical base64 for exactly 32 random bytes. This key must be independent from the session, transaction, and rate-limit keys.
+- `PLATFORM_FINANCE_DATABASE_URL`: the isolated LOGIN that is a member of `infinyx_platform_finance_api`, is not a member of `infinyx_app`, and has `NOBYPASSRLS`.
+
+The decoded 32-byte value and exact key identifier must be provisioned separately into `platform_finance_mfa_signing_keys(key_id, secret_key)` through a controlled database-secret procedure. The API LOGIN cannot read this table. Do not put key bytes in source control, migration files, logs, SQL traces, or the finance LOGIN's environment. If the configuration pair is absent, the API does not construct an assertion issuer and finance data routes remain 503. If the database key is absent, revoked, outside its validity window, or does not match the API key, database verification fails closed. There is no ordinary application-pool fallback.
+
+For rotation, first add the new key identifier and bytes to the protected database table while retaining the old key. Roll API instances to the new identifier/secret, confirm all old instances have drained, then revoke the old database key. Keep identifiers unique and never reuse a retired key identifier. No key provisioning or live rotation is performed by this PR.
