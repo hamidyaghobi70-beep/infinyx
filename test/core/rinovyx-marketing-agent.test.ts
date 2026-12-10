@@ -21,6 +21,14 @@ describe("RINOVYX local-first marketing agent", () => {
     expect(plan.mode).toBe("local_rules_no_external_ai");
   });
 
+  it("creates a Facebook-ready local draft without publishing", () => {
+    const plan = createRinovyxMarketingPlan({ ...base, channel: "facebook" });
+    expect(plan.channel).toBe("facebook");
+    expect(plan.executionChecklist.join(" ")).toContain("Facebook");
+    expect(plan.executionChecklist.join(" ")).toContain("انتشار خودکار انجام نمی‌شود");
+    expect(plan.mode).toBe("local_rules_no_external_ai");
+  });
+
   it("reports missing product and store context and lowers readiness", () => {
     const complete = createRinovyxMarketingPlan(base);
     const incomplete = createRinovyxMarketingPlan({
