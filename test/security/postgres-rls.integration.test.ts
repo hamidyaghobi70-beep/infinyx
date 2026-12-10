@@ -1699,14 +1699,14 @@ const fixtureClient = await adminPool.connect();
     expect(suspensions.rows[0]!.count).toBe(0);
   });
 
-  it("fails closed without a configured commission rate and applies an explicit rate to the ledger", async () => {
+  it("fails closed until verified receipt, financial snapshot and accepted agreement exist", async () => {
     const rateTenant = `rate-assessment-${randomUUID()}`;
     const campaignId = randomUUID();
     const orderId = randomUUID();
     const rateProductId = randomUUID();
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
-      [rateTenant, "Fixed Pilot Rate Assessment Tenant"]
+      [rateTenant, "Evidence-gated commission assessment tenant"]
     );
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
@@ -1721,44 +1721,38 @@ const fixtureClient = await adminPool.connect();
     await adminPool.query(
       `INSERT INTO marketing_campaigns
          (campaign_id, tenant_id, name, objective, channel, status, source_code)
-       VALUES ($1::uuid, $2, 'Rate integration fixture', 'Versioned rate test', 'other', 'draft', $3)`,
+       VALUES ($1::uuid, $2, 'Rate integration fixture', 'Evidence gate test', 'other', 'active', $3)`,
       [campaignId, rateTenant, "RATE" + randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()]
     );
-const fixtureClient = await adminPool.connect();
+    const fixtureClient = await adminPool.connect();
     try {
       await fixtureClient.query("BEGIN");
-    await fixtureClient.query(
-      `INSERT INTO orders
-         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
-          subtotal_minor_units, total_minor_units, campaign_id)
-       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
-      [orderId, rateTenant, campaignId]
-    );
-    await fixtureClient.query(
-      `INSERT INTO order_items
-         (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
-          sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
-          currency_code, currency_minor_unit_exponent)
-       VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Rate fixture product',
-               NULL, 1, 10000, 10000, 'USD', 2)`,
-      [randomUUID(), rateTenant, orderId, rateProductId]
-    );
-    await fixtureClient.query(
-      `UPDATE orders SET subtotal_minor_units = 10000, total_minor_units = 10000
-        WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [rateTenant, orderId]
-    );
-    await fixtureClient.query(
-      `UPDATE orders SET status = 'confirmed', confirmed_at = now()
-        WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [rateTenant, orderId]
-    );
-    await fixtureClient.query(
-      `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
-        WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [rateTenant, orderId]
-    );
-
+      await fixtureClient.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units, campaign_id)
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
+        [orderId, rateTenant, campaignId]
+      );
+      await fixtureClient.query(
+        `INSERT INTO order_items
+           (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+            sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
+            currency_code, currency_minor_unit_exponent)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Rate fixture product',
+                 NULL, 1, 10000, 10000, 'USD', 2)`,
+        [randomUUID(), rateTenant, orderId, rateProductId]
+      );
+      await fixtureClient.query(
+        `UPDATE orders SET status = 'confirmed', confirmed_at = now()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [rateTenant, orderId]
+      );
+      await fixtureClient.query(
+        `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [rateTenant, orderId]
+      );
       await fixtureClient.query("COMMIT");
     } catch (error) {
       await fixtureClient.query("ROLLBACK");
@@ -1781,13 +1775,26 @@ const fixtureClient = await adminPool.connect();
     app.use(express.json());
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
-
-    const unconfigured = await request(app)
+    const withoutRate = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
       .query({ tenantId: rateTenant })
       .send({ salePaymentConfirmed: true });
-    expect(unconfigured.status).toBe(409);
-    expect(unconfigured.body).toEqual({ error: "commission_rate_not_configured" });
+    expect(withoutRate.status).toBe(409);
+    expect(withoutRate.body).toEqual({ error: "commission_assessment_evidence_not_ready" });
+
+    // A configured rate alone cannot bypass receipt, financial-snapshot and agreement gates.
+    await adminPool.query(
+      `INSERT INTO rinovyx_store_commission_rate_rules
+         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
+       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic integration fixture')`,
+      [randomUUID(), rateTenant, adminUserId]
+    );
+    const withRateOnly = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`)
+      .query({ tenantId: rateTenant })
+      .send({ salePaymentConfirmed: true });
+    expect(withRateOnly.status).toBe(409);
+    expect(withRateOnly.body).toEqual({ error: "commission_assessment_evidence_not_ready" });
 
     const noAssessment = await adminPool.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid",
@@ -1799,44 +1806,6 @@ const fixtureClient = await adminPool.connect();
       [rateTenant]
     );
     expect(noCommissionLedger.rows[0]!.count).toBe(0);
-
-    // Synthetic integration fixture only; production rates remain a Founder-approved policy decision.
-    await adminPool.query(
-      `INSERT INTO rinovyx_store_commission_rate_rules
-         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
-       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic integration fixture')`,
-      [randomUUID(), rateTenant, adminUserId]
-    );
-
-    const assessed = await request(app)
-      .post(`/api/commission/orders/${orderId}/assess`)
-      .query({ tenantId: rateTenant })
-      .send({ salePaymentConfirmed: true });
-    expect(assessed.status, JSON.stringify(assessed.body)).toBe(201);
-    expect(assessed.body.assessment).toMatchObject({
-      rate_bps: 500,
-      commissionable_merchandise_minor_units: "10000",
-      commission_minor_units: "500"
-    });
-
-    const persisted = await adminPool.query<{
-      rate_bps: number; commission_minor_units: string; ledger_rate_bps: string;
-    }>(
-      `SELECT a.rate_bps, a.commission_minor_units::text AS commission_minor_units,
-              l.metadata->>'rateBps' AS ledger_rate_bps
-         FROM rinovyx_commission_assessments a
-         JOIN rinovyx_financial_ledger l
-           ON l.tenant_id = a.tenant_id
-          AND l.reference_id = a.assessment_id
-          AND l.entry_type = 'commission_assessed'
-        WHERE a.tenant_id = $1 AND a.order_id = $2::uuid`,
-      [rateTenant, orderId]
-    );
-    expect(persisted.rows).toEqual([{
-      rate_bps: 500,
-      commission_minor_units: "500",
-      ledger_rate_bps: "500"
-    }]);
   });
 
 
