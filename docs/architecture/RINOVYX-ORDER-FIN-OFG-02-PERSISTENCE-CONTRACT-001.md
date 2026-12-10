@@ -315,3 +315,33 @@ The application orchestration layer now accepts the real `TenantTransaction` typ
 This check authenticates the transaction/principal binding only. It does not grant the order operation permission. The future API caller must still enter through `runAuthorizedTenantOperation` with the appropriate order permission and use its transaction object for every evidence read and persistence write. The PostgreSQL repository must never call `pool.connect()` or open a second connection inside the operation.
 
 **No database adapter, schema, RLS/grant, API route or confirmation behavior was changed by this design revision.**
+
+
+## 19. Implemented additive schema candidate — migration 048
+
+Migration source added at `migrations/048_rinovyx_order_financial_evidence.cjs` on the authorized non-production branch. It is forward-only and does not edit migrations 026, 041 or 047.
+
+The five child evidence tables are:
+1. `rinovyx_order_financial_item_allocations`
+2. `rinovyx_order_financial_discount_evaluations`
+3. `rinovyx_order_financial_discount_allocations`
+4. `rinovyx_order_financial_charge_components`
+5. `rinovyx_order_financial_calculation_audit`
+
+The migration adds nullable OFG-02 metadata to the existing snapshot header and a tenant/order/snapshot composite unique key. It also adds the composite order-item identity required by item allocation foreign keys. Child-to-header foreign keys are `DEFERRABLE INITIALLY DEFERRED`; discount allocation rows reference both their discount evaluation and item allocation. Evidence rows are inserted before the header; the versioned BEFORE INSERT validator reconciles them before accepting the header.
+
+The validator retains the `legacy-subtotal-only-v1` branch's currency, draft-state, subtotal/payable equality and zero-component requirements. OFG-02 is accepted only with the explicit `ofg-02-deterministic-v1` version, COMPLETE marker, supported allocation algorithm, explicit discount evaluation, one allocation outcome per discount/item pair, item/discount/charge reconciliation and exactly one audit row. Unknown/conflicted component states cannot be persisted as a completed snapshot.
+
+RLS is enabled and forced on each of the five new child tables. Each receives a tenant-context policy and `infinyx_app` receives SELECT/INSERT only; PUBLIC privileges and app-role UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privileges are revoked. No existing-table RLS or grants are altered.
+
+The audit digest columns are deliberately opaque strings: this migration does not choose a canonical digest algorithm or serialization format, which remains an open policy/technical decision. It also does not set tax, shipping, discount eligibility, currency conversion or charge policy.
+
+## 20. Disposable PostgreSQL verification status
+
+Added `test/security/rinovyx-ofg02-persistence.integration.test.ts` and workflow `.github/workflows/rinovyx-ofg-02-postgres.yml`. The workflow provisions an ephemeral PostgreSQL 16 service, creates a non-superuser/no-BYPASSRLS application role, checks migration syntax, applies the complete migration chain and runs the legacy snapshot and OFG-02 persistence/RLS tests.
+
+The first workflow attempt failed at JavaScript syntax validation because a duplicated trailing fragment remained in the migration file. The fragment was removed; the current migration file is 502 lines and ends at the forward-only `exports.down` guard. A fresh workflow run is pending. No migration has yet been applied successfully and no database/RLS test result is claimed.
+
+The OFG-02 integration fixture exercises child-before-header insertion, one synthetic discount with item allocation, explicit NOT_APPLICABLE tax/shipping/other states, header reconciliation, five-table RLS/grant catalog checks and mutation rejection. Passing status must be taken only from the latest completed GitHub Actions run.
+
+**Disposition: MIGRATION SOURCE IMPLEMENTED — DATABASE APPLICATION AND INTEGRATION VERIFICATION PENDING — NO API INTEGRATION OR CUTOVER.**
