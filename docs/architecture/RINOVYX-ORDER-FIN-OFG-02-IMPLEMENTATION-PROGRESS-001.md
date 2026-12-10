@@ -269,3 +269,32 @@ CI run: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48453451871
 Verification was limited to a disposable synthetic PostgreSQL 16 service. No production database/data, real customer data, API/order-confirmation integration, receipt/commission consumer cutover, payment, financial posting, merge, release or deployment was performed. PR #177 remains Open / Draft / Not Merged.
 
 **Next gate:** source-level independent review of migration 048 and test coverage, then a separate Founder decision for any API/consumer integration. This verification does not authorize production use or financial activation.
+
+
+## 17. OFG-02 persistence migration and PostgreSQL verification — 2026-12-10
+
+Founder-authorized persistence scope has now been implemented and verified on a disposable PostgreSQL 16 service.
+
+Implementation:
+- Added forward-only migration `048_rinovyx_order_financial_evidence.cjs`.
+- Added five append-only child evidence tables: item allocations, discount evaluations, per-item discount allocations, payable charge components, and calculation audit/provenance.
+- Added composite tenant/order/snapshot and frozen-order-item foreign keys; child-to-header references are deferred so children can be inserted before the immutable header.
+- Extended the snapshot validator with an explicit legacy branch and a separate OFG-02 branch. The legacy subtotal-only checks remain intact; OFG-02 reconciles frozen items, discount evaluations and allocations, charge components, currency/exponent and audit evidence.
+- Added immutable UPDATE/DELETE guards and a pre-header insertion guard so evidence cannot be appended after its snapshot header.
+- Enabled and FORCEd tenant RLS on the five new child tables. `infinyx_app` receives SELECT/INSERT only; UPDATE/DELETE/TRUNCATE and other table privileges are revoked. Existing-table RLS/grants were not modified.
+- Added PostgreSQL integration coverage for valid deferred child-before-header insertion, header reconciliation, tenant isolation, post-header append rejection, immutability and least-privilege grants.
+
+Verification on exact tested commit `968a63d366d1a6ac6f5846814343a424b4bca0a6`:
+- GitHub Actions run #48453451871: **SUCCESS**.
+- Full migration chain through migration 048 on disposable PostgreSQL 16: PASS.
+- Migration JavaScript syntax checks: PASS.
+- TypeScript typecheck and build: PASS.
+- OFG-02 persistence/RLS tests: 5/5 PASS.
+- OFG-01 legacy snapshot compatibility tests: 2/2 PASS.
+- Total PostgreSQL integration tests in this workflow: **7/7 PASS**.
+- npm audit in this run: zero vulnerabilities reported.
+- Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48453451871
+
+The database was an ephemeral CI service populated only with synthetic fixtures and discarded with the job. No production database or customer data was accessed. No order confirmation/API wiring, order GET/list changes, receipt/commission consumer cutover, payment, financial posting, provider activation, merge, release or deployment occurred. PR #177 remains Open / Draft / Not Merged.
+
+**Current disposition:** OFG-02 calculation code and the bounded persistence layer have passed their authorized synthetic and PostgreSQL verification. The application does not yet create OFG-02 snapshots in the order-confirmation path; consumer integration and any financial cutover remain separate, unapproved work.
