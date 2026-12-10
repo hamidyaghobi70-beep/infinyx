@@ -44,7 +44,7 @@ describe("HTTP foundation", () => {
 
     expect(icon.status).toBe(200);
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
-    expect(icon.text).toContain("#ff8124");
+    expect(icon.body.toString("utf8")).toContain("#ff8124");
 
     expect(worker.status).toBe(200);
     expect(worker.headers["content-type"]).toContain("javascript");
