@@ -30,6 +30,8 @@ export interface FixedOrderDiscountInput {
 
 export interface PayableComponentInput {
   readonly componentId: string;
+  readonly currencyCode: string;
+  readonly currencyMinorUnitExponent: number;
   readonly kind: "tax" | "shipping" | "other";
   readonly state: FinancialComponentState;
   readonly amountMinorUnits?: string;
@@ -292,6 +294,13 @@ export function calculateDeterministicOrderFinancials(
   let shipping = 0n;
   let other = 0n;
   for (const component of input.components) {
+    if (component.currencyCode !== input.currencyCode ||
+        component.currencyMinorUnitExponent !== input.currencyMinorUnitExponent) {
+      throw new OrderCalculationError("invalid_input", "Component currency and exponent must match the order.");
+    }
+    if (!["tax", "shipping", "other"].includes(component.kind) || typeof component.payable !== "boolean") {
+      throw new OrderCalculationError("invalid_input", "Invalid financial component classification.");
+    }
     if (component.state === "UNKNOWN") {
       throw new OrderCalculationError("unknown_component", `Component ${component.componentId} is unknown.`);
     }
