@@ -228,3 +228,18 @@ Iran-specific legal/tax applicability remains NOT VERIFIED pending written revie
 **Status: APPROVED — POLICY/ARCHITECTURE ONLY.** Founder approved all six defaults in `RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`: RINOVYX acts as software/service provider and each store remains seller of record absent a separately reviewed lawful model; platform subscription invoices, platform commission invoices and store-to-customer sales invoices are separate and issued by the legally responsible supplier; no statutory tax invoice is issued on behalf of a store without legal review and separately authorized delegated-invoicing model; no custody, escrow, split settlement or payout of store sale proceeds in V0.1; written legal/accounting sign-off is mandatory before commercial publication, subscription/commission billing activation or tax integration; and contracts, invoice/tax snapshots and corrections are versioned, immutable and auditable with retention periods set by qualified counsel.
 
 Iran-specific legal/tax applicability remains **NOT VERIFIED** pending written review for the actual operating entity, taxpayer status and transaction flows. This approval is policy/design only and does not authorize code, migration, tax-system/provider connection, payment collection, money movement, invoice issuance, publication, merge, release or deployment.
+
+## V0.1 catalog supersession addendum — 2026-12-10
+
+The older four-plan price anchors and proposed quarterly/semiannual/annual discounts recorded in this historical architecture/decision document are superseded for the current V0.1 catalog by the Founder-approved catalog version `2026-12-10.2`:
+
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
+
+The current V0.1 catalog has no free trial and no approved quarterly, semiannual or annual billing discounts. These values are approved as the design baseline only; paid plans remain draft/non-purchasable until server-side entitlements, invoice/checkout verification, legal/accounting review and separate activation approval. Historical DEC-FIN-06 entries remain in place for audit context but must not be used as the current V0.1 catalog.
