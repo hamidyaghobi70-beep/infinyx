@@ -59,6 +59,11 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.platform_list_settlements(uuid)
       FROM PUBLIC, infinyx_app;
 
+    REVOKE ALL ON FUNCTION public.platform_list_seller_payment_instructions(uuid)
+      FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON FUNCTION public.platform_review_seller_payment_instruction(uuid, uuid, text, text)
+      FROM PUBLIC, infinyx_app;
+
     REVOKE ALL ON FUNCTION public.platform_list_buyer_payment_receipts(uuid)
       FROM PUBLIC, infinyx_app;
     REVOKE ALL ON FUNCTION public.platform_get_buyer_receipt_content_ref(uuid, uuid)
@@ -81,6 +86,11 @@ exports.up = pgm => {
     GRANT EXECUTE ON FUNCTION public.platform_list_settlements(uuid)
       TO infinyx_platform_finance_api;
 
+    GRANT EXECUTE ON FUNCTION public.platform_list_seller_payment_instructions(uuid)
+      TO infinyx_platform_finance_api;
+    GRANT EXECUTE ON FUNCTION public.platform_review_seller_payment_instruction(uuid, uuid, text, text)
+      TO infinyx_platform_finance_api;
+
     GRANT EXECUTE ON FUNCTION public.platform_list_buyer_payment_receipts(uuid)
       TO infinyx_platform_finance_api;
     GRANT EXECUTE ON FUNCTION public.platform_get_buyer_receipt_content_ref(uuid, uuid)
@@ -98,6 +108,8 @@ exports.up = pgm => {
         'public.platform_list_payment_submissions(uuid)',
         'public.platform_get_payment_submission(uuid, uuid)',
         'public.platform_list_settlements(uuid)',
+        'public.platform_list_seller_payment_instructions(uuid)',
+        'public.platform_review_seller_payment_instruction(uuid, uuid, text, text)',
         'public.platform_list_buyer_payment_receipts(uuid)',
         'public.platform_get_buyer_receipt_content_ref(uuid, uuid)',
         'public.platform_review_buyer_payment_receipt(uuid, uuid, text, text, uuid)'
