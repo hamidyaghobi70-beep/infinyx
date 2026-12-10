@@ -20,6 +20,7 @@ function makeSession() {
     userId,
     issuer,
     subject: "provider-subject-1",
+    sessionBindingDigest: Buffer.alloc(32, 11).toString("base64url"),
     csrfTokenHash: hashCsrfToken(csrfToken),
     csrfToken,
     tokenBundle: {
@@ -79,6 +80,7 @@ describe("PostgreSQL web-session authentication middleware", () => {
 
     const response = await request(app).get("/protected").set("Cookie", cookie).expect(200);
     expect(response.body).toEqual({ userId, issuer, audience: [audience] });
+    expect(response.body).not.toHaveProperty("sessionBindingDigest");
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(sessions.touch).toHaveBeenCalledOnce();
