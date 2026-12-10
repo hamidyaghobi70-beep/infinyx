@@ -100,7 +100,10 @@ describe("HTTP foundation", () => {
     expect(worker.headers["content-type"]).toContain("javascript");
     expect(worker.headers["cache-control"]).toBe("no-store");
     expect(worker.headers["service-worker-allowed"]).toBe("/demo");
-    expect(worker.text).toContain('"/demo"');
+    expect(worker.text).toContain('"/demo.webmanifest"');
+    expect(worker.text).not.toContain('cache.put("/demo"');
+    expect(worker.text).not.toContain('caches.match("/demo")');
+    expect(worker.text).not.toContain('"/demo",');
   });
 
   it("serves the isolated platform finance console outside the seller dashboard", async () => {
