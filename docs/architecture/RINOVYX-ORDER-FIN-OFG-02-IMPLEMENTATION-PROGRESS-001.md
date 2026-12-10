@@ -5,7 +5,7 @@
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
-- Code head at report preparation: `55102a0dd838b0ebd5964d73623d8182bbca2221`
+- Latest branch head after this progress update: `f1de940bd8d2c42be80dd15f1ea50bd974f9ede4`
 
 ## 1. Authorization boundary
 
@@ -23,9 +23,14 @@ Added `src/domain/rinovyx-order-financial-calculation.ts` as a pure TypeScript c
 - Explicit tax, shipping and other-charge component states; UNKNOWN and CONFLICTED fail closed.
 - KNOWN_ZERO, KNOWN_NONZERO and NOT_APPLICABLE require evidence; known component values require a version.
 - Customer payable is calculated separately from commission-eligible net merchandise.
+- Each tax/shipping/other component must carry the same currency code and minor-unit exponent as the order; invalid component classification is rejected.
 - No implicit toman/IRR conversion, tax rate, percentage discount, stacking policy, or rounding mode is invented.
 
-## 3. Deliberately not implemented
+## 3. Compatibility planning completed
+
+Added `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001.md`. It defines a forward-only additive schema/validator strategy, preserves the migration 026 legacy equality contract, retains migration 047 legacy-only behavior, and specifies the future atomic confirmation sequence. It is a plan only; no SQL migration or database operation was created or run.
+
+## 4. Deliberately not implemented
 
 The following require further decisions or separately scoped authorization:
 
@@ -39,11 +44,11 @@ The following require further decisions or separately scoped authorization:
 
 No existing order, receipt, commission or financial consumer behavior was changed.
 
-## 4. Verification status
+## 5. Verification status
 
 No TypeScript compiler, build, unit/integration test, migration syntax check, PostgreSQL test or CI workflow was run. The code is therefore unverified. No claim of correctness, readiness or acceptance is made.
 
-## 5. Next authorization gates
+## 6. Next authorization gates
 
 Before completing OFG-02:
 - Founder must close the open financial policy decisions or explicitly authorize a configuration-only/fail-closed approach for each.
@@ -51,7 +56,7 @@ Before completing OFG-02:
 - A reviewed additive migration plan must resolve migration 026 and 047 compatibility without weakening existing safeguards.
 - Test execution requires separate explicit Founder authorization.
 
-## 6. Disposition
+## 7. Disposition
 
 `PARTIAL — NON-PRODUCTION ONLY — NOT VERIFIED — NOT READY FOR INTEGRATION`.
 
