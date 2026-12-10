@@ -93,6 +93,12 @@ export function createRinovyxProductImageRouter(
         .json({ error: "product_image_storage_unavailable" });
       return;
     }
+    const trustedProcessor = dependencies.trustedProcessor;
+    if (!trustedProcessor) {
+      response.status(503).set("Cache-Control", "no-store, private")
+        .json({ error: "product_image_trusted_scanner_unavailable" });
+      return;
+    }
 
     const correlationId = randomUUID();
     try {
