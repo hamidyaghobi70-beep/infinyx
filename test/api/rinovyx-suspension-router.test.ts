@@ -61,11 +61,11 @@ describe("RINOVYX suspension API boundary", () => {
     expect(response.body).toEqual({ error: "empty_body_required" });
   });
 
-  it("reaches tenant authorization before attempting persistence for a valid command", async () => {
+  it("blocks tenant reactivation pending independent finance review without database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/suspensions/reactivate")
       .query({ tenantId: "tenant-a" }).send({});
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "independent_finance_review_required" });
   });
 });
