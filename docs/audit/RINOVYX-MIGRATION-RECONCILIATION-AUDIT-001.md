@@ -40,7 +40,7 @@ Therefore the OFG-02 prefixes 048/049 referenced as future reservations in relat
 
 At the audited PR #175 head, `package.json` pins `node-pg-migrate@7.6.1` and defines `db:migrate:check` as a manually enumerated chain of `node --check` commands.
 
-The command checks `migrations/030_rinovyx_daily_settlement_ledger.cjs` but omits the second numeric-030 migration `030_rinovyx_lead_conversion_tracking.cjs`, which the financial migration plan itself calls out. This means the current check does not cover every migration file. A generated inventory check should enumerate every `migrations/*.cjs` file, validate unique full filenames and numeric-prefix collisions, and syntax-check each file; it must not reject the existing two-030 pair merely by prefix without first reconciling the repository's documented runner ordering and applied history.
+The previous audit statement that a second `030_rinovyx_lead_conversion_tracking.cjs` file existed in the audited candidate was incorrect. A recursive Git tree inspection of the exact PR #175 head found 45 `.cjs` migrations, no invalid filenames, and no duplicate numeric prefixes. The real checker weakness was its manually maintained command list, which could omit future files. The generated inventory checker now enumerates all migration files, syntax-checks each, and rejects every duplicate numeric prefix.
 
 ### 4. Scanner-attestation security blocker
 
@@ -101,3 +101,12 @@ This branch is currently an empty schema baseline, not a valid copy of the migra
 - Commits: `0d83b316f984a37c67895cadf47b9b4f95085de6` (checker) and `b40fa7633da497e0d8eb92aef812381364df8942` (script wiring).
 - The checker has not yet been executed in this environment. No workflow run was returned for the current PR head; runtime/CI verification remains pending.
 - This change detects the PR #180 / PR #175 047 collision once both migration files are present in the same candidate tree. It does not itself renumber migrations or reconcile PR ancestry.
+
+
+## Correction and exact candidate manifest verification
+
+A subsequent recursive Git tree inspection of PR #175's exact audited head SHA `07dac10fc03aa8f1d5b7829e9163a1d700cc6709` found exactly 45 migration `.cjs` files, all matching the expected three-digit naming convention, with **zero duplicate numeric prefixes**. The previously reported second `030_rinovyx_lead_conversion_tracking.cjs` file was not present and that statement in the initial audit was erroneous.
+
+The 047 conflict is an integration conflict between two separate PR lines: buyer capability status in the buyer-checkout lineage and subscription billing foundation in PR #180. It is not a duplicate in the PR #175 candidate tree as currently inspected. It must be resolved before those two lines are combined, not by renaming an already-existing migration in the current buyer-checkout candidate.
+
+The migration checker was tightened to reject every duplicate prefix, without a special-case exception for 030. It still has not been executed against a checked-out repository in this session; its syntax and runtime results remain pending. The exact candidate inventory was inspected through GitHub's recursive Git tree API, not by executing migrations.
