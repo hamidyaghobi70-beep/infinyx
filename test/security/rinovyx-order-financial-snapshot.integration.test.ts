@@ -77,6 +77,7 @@ postgresDescribe("RINOVYX order financial snapshot PostgreSQL integration", () =
   it("enforces tenant RLS and least-privilege SELECT/INSERT grants", async () => {
     const orderA = await createDraftOrder(tenantA);
     const orderB = await createDraftOrder(tenantB);
+    await insertSnapshot(tenantB, orderB);
     const snapshotA = randomUUID();
 
     const tx = await app.connect();
