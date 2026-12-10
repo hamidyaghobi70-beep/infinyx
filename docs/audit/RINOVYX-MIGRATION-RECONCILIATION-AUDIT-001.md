@@ -420,3 +420,11 @@ Fresh compare-endpoint results for the current branch refs:
 - PR metadata for #173, #174, #175 and #180 currently reports `mergeable=false`; all remain open and Draft.
 - Do not merge these PRs independently, change their bases, force-push, or rebase automatically. Their changes need one deliberate integration candidate with the product/policy decisions and global migration order reconciled first.
 - PR #183 (audit-only) and PR #184 (security containment) currently compare as ahead-only from their stated image-upload base; both remain Draft and unmerged.
+
+
+## Latest PR #184 workflow result — 2026-12-10
+
+- Exact-head Browser E2E pull_request run `48624270404` on `df3494076f6951df60bb5ccc59e9a83ee96f51b3`: **SUCCESS**.
+- Exact-head CI pull_request run `48624270335`: PostgreSQL RLS, Keycloak OIDC/BFF, dependency audit, Ubuntu Node 22/24 and Windows Node 22/24 have passed (7 jobs). macOS Node 22 and Node 24 remain queued; overall workflow remains queued with no final conclusion. Do not call CI fully green.
+- PR #184 remains open, Draft, unmerged, and currently mergeable=true. Draft status is intentional because no trusted verifier service exists and uploads remain disabled.
+- PR #183 audit branch latest head is `085ecc2f82e6f451157b7c5bba137dfb5b2050bb`; its report blob was fetched and the new ancestry section verified. PR #183 remains open and Draft.
