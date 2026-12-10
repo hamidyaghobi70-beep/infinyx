@@ -1201,17 +1201,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
-    expect(start.status).toBe(200);
-    expect(start.body.suspended).toBe(true);
-    expect(start.body.idempotent).toBe(false);
     expect(start.status).toBe(409);
     expect(start.body).toEqual({ error: "independent_finance_review_required" });
-
-    const repeatedStart = await request(app).post("/api/commission/suspensions/start")
-      .query({ tenantId: tenantA }).send({});
-    expect(repeatedStart.status).toBe(200);
-    expect(repeatedStart.body.idempotent).toBe(true);
-    expect(repeatedStart.body.suspensionId).toBe(start.body.suspensionId);
 
     const statements = await request(app).get("/api/commission/statements")
       .query({ tenantId: tenantA });
