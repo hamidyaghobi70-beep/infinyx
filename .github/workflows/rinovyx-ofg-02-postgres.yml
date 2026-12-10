@@ -1,0 +1,88 @@
+name: RINOVYX OFG-02 PostgreSQL Persistence Verification
+
+on:
+  push:
+    branches:
+      - feature/rinovyx-ofg-02-calculation-engine
+    paths:
+      - "migrations/048_rinovyx_order_financial_evidence.cjs"
+      - "test/security/rinovyx-ofg02-persistence.integration.test.ts"
+      - "test/security/rinovyx-order-financial-snapshot.integration.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/rinovyx-ofg-02-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-ofg-02-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-persistence:
+    name: Disposable PostgreSQL 16 migration, legacy compatibility and OFG-02 RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/infinyx_test
+      INFINYX_POSTGRES_INTEGRATION_URL: postgres://postgres:postgres@localhost:5432/infinyx_test
+    steps:
+      - name: Checkout authorized OFG-02 branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/rinovyx-ofg-02-calculation-engine
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Create least-privilege application role for disposable test database
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;"
+
+      - name: Check migration JavaScript syntax
+        run: npm run db:migrate:check
+
+      - name: Apply complete migration chain to disposable PostgreSQL
+        run: npm run db:migrate:up
+
+      - name: TypeScript typecheck and compile
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Verify OFG-01 legacy snapshot compatibility and OFG-02 persistence/RLS
+        run: npx vitest run --no-file-parallelism test/security/rinovyx-order-financial-snapshot.integration.test.ts test/security/rinovyx-ofg02-persistence.integration.test.ts
+
+      - name: Record verification boundary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### RINOVYX OFG-02 PostgreSQL verification"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Database: disposable PostgreSQL 16 service with synthetic fixtures"
+            echo "- Scope: complete migration chain, migration 048, legacy snapshot compatibility, deferred child/header FK ordering, evidence reconciliation, immutability, tenant RLS and SELECT/INSERT-only grants on five new child tables"
+            echo "- No production database/data, payment, API confirmation integration, receipt/commission consumer cutover, merge, release or deployment"
+          } >> "$GITHUB_STEP_SUMMARY"
