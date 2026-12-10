@@ -23,6 +23,7 @@ interface OrderRow {
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
   readonly subtotal_minor_units: string;
+  readonly payable_total_minor_units?: string | null;
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
   readonly fulfilled_at: Date | string | null;
@@ -79,7 +80,7 @@ function serialize(row: OrderRow) {
     currencyCode: row.currency_code,
     currencyMinorUnitExponent: row.currency_minor_unit_exponent,
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
-    total: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
+    total: formatMinor(row.payable_total_minor_units ?? row.subtotal_minor_units, row.currency_minor_unit_exponent),
     notes: row.notes, confirmedAt: iso(row.confirmed_at),
     fulfilledAt: iso(row.fulfilled_at), cancelledAt: iso(row.cancelled_at),
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at)
@@ -127,8 +128,13 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         const orders = await tx.query<OrderRow>(
           `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status,
                   currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
+                  financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                   notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
-             FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid`,
+             FROM orders
+             LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
+               ON financial_snapshot.tenant_id = orders.tenant_id
+              AND financial_snapshot.order_id = orders.order_id
+            WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
           [tenantId, orderId]
         );
         if (!orders[0]) return null;
@@ -178,9 +184,14 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       execute: tx => tx.query<OrderRow>(
         `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status,
                 currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
+                financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                 notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
-           FROM orders WHERE tenant_id = $1 AND ($2::text IS NULL OR status = $2)
-          ORDER BY created_at DESC, order_id DESC LIMIT 100`,
+           FROM orders
+           LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
+             ON financial_snapshot.tenant_id = orders.tenant_id
+            AND financial_snapshot.order_id = orders.order_id
+          WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR status = $2)
+          ORDER BY orders.created_at DESC, orders.order_id DESC LIMIT 100`,
         [tenantId, status ?? null]
       )
     }).then(rows => response.status(200).json({ orders: rows.map(serialize) }))
@@ -538,11 +549,34 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
           if (action === "confirm") {
+            const locked = await tx.query<{
+              status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
+              currency_code: string; currency_minor_unit_exponent: number;
+            }>(
+              `SELECT status, subtotal_minor_units::text, total_minor_units::text,
+                      currency_code, currency_minor_unit_exponent
+                 FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
+              [tenantId, orderId]
+            );
+            const order = locked[0];
+            if (!order || order.status !== "draft") return "not_transitionable" as const;
             const count = await tx.query<{ count: string }>(
               "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
               [tenantId, orderId]
             );
             if (Number(count[0]?.count ?? "0") < 1) return "empty" as const;
+            await tx.query(
+              `INSERT INTO rinovyx_order_financial_snapshots
+                 (snapshot_id, tenant_id, order_id, currency_code,
+                  currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+                  discount_minor_units, tax_minor_units, shipping_minor_units,
+                  other_charge_minor_units, payable_total_minor_units, calculation_version)
+               VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6::bigint,
+                       0, 0, 0, 0, $7::bigint, 'legacy-subtotal-only-v1')`,
+              [randomUUID(), tenantId, orderId, order.currency_code,
+               order.currency_minor_unit_exponent, order.subtotal_minor_units,
+               order.total_minor_units]
+            );
           }
           const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
           const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
