@@ -490,3 +490,12 @@ Source review of migration 042 and `src/api/rinovyx-store-router.ts` found that 
 - This is safe as a fail-closed V0.1 restriction while all paid offers remain draft and non-purchasable, but it means Base/Professional/Commercial/Enterprise capacity is not currently delivered even though those offers are now correctly catalogued.
 - Before any paid plan is published or activated, both API and database enforcement must be redesigned around one authoritative, transactionally checked entitlement/capacity source. The database must remain the final concurrency-safe guard; API-only checks are insufficient. Tests must cover each plan boundary, expiry/suspension, downgrade behavior, concurrent creates, and archived-product restore.
 - No migration or runtime capacity guard was changed in this audit. The Founder decision resolves the Free tier number only; it does not authorize paid entitlement activation.
+
+
+## Public-help regression test follow-up — 2026-12-10
+
+The first CI run after the commission wording correction exposed one expected-text assertion in `test/api/app.test.ts` that still required the obsolete “net merchandise after discount” phrase. The application TypeScript check, build and migration-source validation had passed; 826 tests passed and one failed (the stale public-help assertion). The test was updated to assert the approved “recorded selling price before store discount” wording.
+
+- Corrected test commit / current PR #175 head: `2d86b75aea479c8438d3a1728948d98c99e7d62c`.
+- Exact-head CI run `48625504872` was pending at the last poll; no pass is claimed yet.
+- PR #175 Browser E2E on preceding help-copy head `d1abc9683d11e0a9cec1788b559248d9b1316580` passed (`48625269383`). The latest test-only head still requires its own CI result.
