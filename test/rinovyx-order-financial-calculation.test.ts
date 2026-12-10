@@ -4,7 +4,9 @@ import {
   type DeterministicOrderCalculationInput,
   type PayableComponentInput
 } from "../src/domain/rinovyx-order-financial-calculation.js";
-import { buildTrustedOrderCalculationInput } from "../src/domain/rinovyx-order-financial-input-adapter.js";
+import { buildTrustedOrderCalculationInput, calculateTrustedDraftOrder } from "../src/domain/rinovyx-order-financial-input-adapter.js";
+import { mapOrderFinancialEvidenceToCalculationContext } from "../src/domain/rinovyx-order-financial-evidence-mapper.js";
+import type { OrderFinancialEvidenceMappingInput } from "../src/domain/rinovyx-order-financial-evidence-mapper.js";
 
 const component = (kind: PayableComponentInput["kind"], overrides: Partial<PayableComponentInput> = {}): PayableComponentInput => ({
   componentId: `component-${kind}`,
@@ -287,5 +289,106 @@ describe("RINOVYX OFG-02 deterministic calculation — CALC-001..036", () => {
       components: [{ ...component("tax"), tenantId: "tenant-a", orderId: "order-b" }],
       calculationVersion: "calc-v1", discountStackingPolicyVersion: "discount-v1"
     })).toThrow(/identity|currency/i);
+  });
+});
+
+describe("RINOVYX OFG-02 trusted evidence mapper — MAP-001..008", () => {
+  const mappingInput = (overrides: Partial<OrderFinancialEvidenceMappingInput> = {}): OrderFinancialEvidenceMappingInput => ({
+    order: { tenantId: "tenant-a", orderId: "order-a", status: "draft", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+    items: [{ tenantId: "tenant-a", orderId: "order-a", orderItemId: "item-a", quantity: 1, unitPriceMinorUnits: "10000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }],
+    discountEvaluation: { status: "evaluated_none", policyVersion: "discount-eval-v1", evidenceRef: "discount-eval-record-1" },
+    componentEvaluation: {
+      status: "complete",
+      sourceVersion: "charges-source-v1",
+      components: [
+        { ...component("tax"), tenantId: "tenant-a", orderId: "order-a" },
+        { ...component("shipping"), tenantId: "tenant-a", orderId: "order-a" },
+        { ...component("other"), tenantId: "tenant-a", orderId: "order-a" }
+      ]
+    },
+    calculationVersion: "calc-v1",
+    discountStackingPolicyVersion: "discount-stack-v1",
+    ...overrides
+  });
+
+  it("MAP-001: preserves a successful no-discount evaluation and its provenance", () => {
+    const mapped = mapOrderFinancialEvidenceToCalculationContext(mappingInput());
+    expect(mapped.calculationContext.discounts).toEqual([]);
+    expect(mapped.provenance.discountEvaluationPolicyVersion).toBe("discount-eval-v1");
+    expect(mapped.provenance.discountEvaluationEvidenceRef).toBe("discount-eval-record-1");
+  });
+
+  it("MAP-002: scopes evaluated discounts to the locked order tenant", () => {
+    const mapped = mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      discountEvaluation: {
+        status: "evaluated_with_discounts",
+        policyVersion: "discount-eval-v2",
+        evidenceRef: "discount-eval-record-2",
+        discounts: [{
+          discountId: "discount-a",
+          amountMinorUnits: "500",
+          stackingOrder: 1,
+          policyVersion: "discount-policy-v2"
+        }]
+      }
+    }));
+    expect(mapped.calculationContext.discounts[0]).toMatchObject({
+      tenantId: "tenant-a",
+      orderId: "order-a",
+      discountId: "discount-a",
+      amountMinorUnits: "500"
+    });
+  });
+
+  it("MAP-003: fails closed when discount evaluation is unavailable", () => {
+    expect(() => mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      discountEvaluation: { status: "unavailable", reasonCode: "source_timeout" }
+    }))).toThrow(/unavailable/i);
+  });
+
+  it("MAP-004: fails closed when discount evidence is conflicted", () => {
+    expect(() => mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      discountEvaluation: { status: "conflicted", reasonCode: "multiple_active_policies" }
+    }))).toThrow(/conflicted/i);
+  });
+
+  it("MAP-005: fails closed when payable component evidence is incomplete", () => {
+    expect(() => mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      componentEvaluation: { status: "incomplete", reasonCode: "tax_source_missing" }
+    }))).toThrow(/incomplete/i);
+  });
+
+  it("MAP-006: fails closed when payable component evidence is conflicted", () => {
+    expect(() => mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      componentEvaluation: { status: "conflicted", reasonCode: "shipping_source_conflict" }
+    }))).toThrow(/conflicted/i);
+  });
+
+  it("MAP-007: refuses a complete envelope that omits a required component kind", () => {
+    expect(() => mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      componentEvaluation: {
+        status: "complete",
+        sourceVersion: "charges-source-v1",
+        components: [
+          { ...component("tax"), tenantId: "tenant-a", orderId: "order-a" },
+          { ...component("other"), tenantId: "tenant-a", orderId: "order-a" }
+        ]
+      }
+    }))).toThrow(/shipping/i);
+  });
+
+  it("MAP-008: preserves UNKNOWN component state so the calculation kernel blocks it", () => {
+    const mapped = mapOrderFinancialEvidenceToCalculationContext(mappingInput({
+      componentEvaluation: {
+        status: "complete",
+        sourceVersion: "charges-source-v1",
+        components: [
+          { ...component("tax", { state: "UNKNOWN", amountMinorUnits: undefined, evidenceRef: undefined, policyVersion: undefined }), tenantId: "tenant-a", orderId: "order-a" },
+          { ...component("shipping"), tenantId: "tenant-a", orderId: "order-a" },
+          { ...component("other"), tenantId: "tenant-a", orderId: "order-a" }
+        ]
+      }
+    }));
+    expect(() => calculateTrustedDraftOrder(mapped.calculationContext)).toThrow(/unknown/i);
   });
 });
