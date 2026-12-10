@@ -37,6 +37,7 @@ describe("RINOVYX Founder-approved offer catalog", () => {
   });
 
   it("selects the right offer at each boundary", () => {
+    expect(findRinovyxOfferForProductCount(0)?.code).toBe("free");
     expect(findRinovyxOfferForProductCount(3)?.code).toBe("free");
     expect(findRinovyxOfferForProductCount(4)?.code).toBe("base");
     expect(findRinovyxOfferForProductCount(30)?.code).toBe("base");
