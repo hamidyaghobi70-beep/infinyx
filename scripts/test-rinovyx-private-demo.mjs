@@ -49,7 +49,7 @@ try {
 
   await page.locator("#customerSegment").selectOption("inactive");
   await page.locator("#customerInsightForm button[type=submit]").click();
-  assert.match(await page.locator("#customerInsightOutput").textContent(), /الموافقة وأذونات التواصل/u);
+  assert.match(await page.locator("#customerInsightOutput").textContent(), /رضایت و مجوز ارتباط/u);
 
   await page.locator("#riskReviewButton").click();
   assert.match(await page.locator("#riskReviewOutput").textContent(), /نه اثبات تقلب/u);
