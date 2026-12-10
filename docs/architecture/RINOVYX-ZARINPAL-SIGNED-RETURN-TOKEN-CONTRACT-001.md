@@ -76,6 +76,15 @@ Persist only the nonce hash and lifecycle metadata (expiry, consumed timestamp, 
 - No raw token/authority/query leakage into logs, traces, errors or analytics.
 - PostgreSQL RLS, grants, unique indexes, function ownership and exact migration-chain tests.
 
-## 7. Integration gates
+## 7. Database privilege blocker
+
+The current migration 047 grants `infinyx_app` direct column-level UPDATE on `state`, `provider_reference_id` and `verified_at`. Its trigger validates only the allowed state transition; it does not prove a server-side provider verification or require immutable verification evidence. A future callback route must not rely on this grant. Before mounting checkout/callback:
+- remove direct application-role ability to set verified state/reference/timestamp;
+- use a narrowly scoped evidence-consumption boundary with a database-verifiable server attestation or an isolated verifier credential;
+- enforce that the exact persisted authority, provider account, invoice, amount and currency match the signed evidence;
+- atomically append the provider event, consume the callback nonce, transition the attempt and hand evidence to the subscription processor;
+- add PostgreSQL tests proving direct `infinyx_app` UPDATE cannot mark an attempt verified or forge provider reference/timestamp.
+
+## 8. Integration gates
 
 The current PR #180 migration 047 conflicts with buyer-checkout migration 047 and OFG-02 migration 047. Do not add a migration number or execute a migration until the complete dependency chain is reconciled. The callback route, signed token storage, authenticated invoice issuance, atomic provider evidence consumption and payment-processor handoff remain unimplemented. Paid plans remain draft/non-purchasable and no live provider is connected.
