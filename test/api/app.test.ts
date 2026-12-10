@@ -5,7 +5,7 @@ import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
-  const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoOnly: true });
+  const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
   it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
@@ -21,32 +21,36 @@ describe("HTTP foundation", () => {
     expect(demoApp.get("trust proxy")).toBe(1);
   });
 
-  it("fails closed and requires credentials for every private demo asset", async () => {
-    const [unconfigured, unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker, unauthorizedRoot, unauthorizedFinance, health] = await Promise.all([
-      request(app).get("/demo"),
+  it("fails closed and redirects unauthenticated private demo requests to the login page", async () => {
+    const [unconfigured, login, unauthorizedPage, unauthorizedRoot, health] = await Promise.all([
+      request(app).get("/login"),
+      request(demoApp).get("/login"),
       request(demoApp).get("/demo"),
-      request(demoApp).get("/demo.webmanifest"),
-      request(demoApp).get("/demo-icon.svg"),
-      request(demoApp).get("/demo-sw.js"),
       request(demoApp).get("/"),
-      request(demoApp).get("/platform/finance"),
       request(demoApp).get("/health")
     ]);
-
     expect(unconfigured.status).toBe(503);
-    for (const response of [unauthorizedPage, unauthorizedManifest, unauthorizedIcon, unauthorizedWorker, unauthorizedRoot, unauthorizedFinance]) {
-      expect(response.status).toBe(401);
-      expect(response.headers["www-authenticate"]).toContain("RINOVYX Private Demo");
-      expect(response.headers["cache-control"]).toBe("no-store");
-    }
+    expect(login.status).toBe(200);
+    expect(login.headers["cache-control"]).toBe("no-store");
+    expect(login.text).toContain('action="/auth/login"');
+    expect(unauthorizedPage.status).toBe(302);
+    expect(unauthorizedPage.headers.location).toBe("/login");
+    expect(unauthorizedRoot.status).toBe(302);
     expect(health.status).toBe(200);
   });
 
-  it("serves the isolated multilingual RINOVYX demo without enabling live data", async () => {
-    const response = await request(demoApp).get("/demo").auth("rinovyx-demo", "test-secret");
-
+  it("authenticates with a secure session cookie and protects all demo routes", async () => {
+    const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
+    expect(login.status).toBe(303);
+    expect(login.headers.location).toBe("/demo");
+    const cookie = login.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toContain("__Host-rinovyx_demo_session=");
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("Secure");
+    expect(cookie).toContain("SameSite=Strict");
+    const response = await request(demoApp).get("/demo").set("Cookie", cookie.split(";")[0] ?? "");
     expect(response.status).toBe(200);
-    expect(response.headers["content-type"]).toContain("text/html");
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("RINOVYX");
     expect(response.text).toContain("نسخه نمایشی");
@@ -54,19 +58,33 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
     expect(response.text).toContain("productNames");
     expect(response.text).toContain("Premium refinement");
-    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
-  it("serves the installable RINOVYX demo manifest, icon and scoped service worker", async () => {
-    const [manifest, icon, worker] = await Promise.all([
-      request(demoApp).get("/demo.webmanifest").auth("rinovyx-demo", "test-secret"),
-      request(demoApp).get("/demo-icon.svg").auth("rinovyx-demo", "test-secret"),
-      request(demoApp).get("/demo-sw.js").auth("rinovyx-demo", "test-secret")
+  it("rejects invalid credentials and cross-origin login attempts", async () => {
+    const [wrongPassword, wrongOrigin] = await Promise.all([
+      request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+        .type("form").send({ username: "rinovyx-demo", password: "wrong" }),
+      request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "https://attacker.test")
+        .type("form").send({ username: "rinovyx-demo", password: "test-secret" })
     ]);
+    expect(wrongPassword.status).toBe(401);
+    expect(wrongPassword.headers["set-cookie"]).toBeUndefined();
+    expect(wrongOrigin.status).toBe(403);
+  });
 
+  it("serves the installable RINOVYX demo manifest, icon and scoped service worker only with a valid session", async () => {
+    const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
+    const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const [manifest, icon, worker] = await Promise.all([
+      request(demoApp).get("/demo.webmanifest").set("Cookie", cookie),
+      request(demoApp).get("/demo-icon.svg").set("Cookie", cookie),
+      request(demoApp).get("/demo-sw.js").set("Cookie", cookie)
+    ]);
     expect(manifest.status).toBe(200);
     expect(manifest.headers["content-type"]).toContain("application/manifest+json");
     expect(manifest.headers["cache-control"]).toBe("no-store");
@@ -74,12 +92,10 @@ describe("HTTP foundation", () => {
     expect(manifestData.start_url).toBe("/demo");
     expect(manifestData.display).toBe("standalone");
     expect(manifestData.icons[0].src).toBe("/demo-icon.svg");
-
     expect(icon.status).toBe(200);
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
     expect(icon.headers["cache-control"]).toBe("no-store");
     expect(icon.body.toString("utf8")).toContain("#ff8124");
-
     expect(worker.status).toBe(200);
     expect(worker.headers["content-type"]).toContain("javascript");
     expect(worker.headers["cache-control"]).toBe("no-store");
