@@ -1,4 +1,7 @@
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
 
 const productImagesMigration = require("../../migrations/048_rinovyx_product_images.cjs");
 const buyerReceiptMigration = require("../../migrations/049_rinovyx_buyer_receipt_upload.cjs");
