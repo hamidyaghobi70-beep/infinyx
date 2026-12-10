@@ -9,6 +9,7 @@ on:
       - fix/rinovyx-suspension-growth-guard
   pull_request:
     branches:
+      - fix/rinovyx-suspension-growth-guard
       - release/core-engine-b01-baseline
       - feature/rinovyx-v0.1-product-completion
       - feature/security-foundation-v1-integrated

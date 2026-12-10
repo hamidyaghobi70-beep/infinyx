@@ -12,6 +12,7 @@ on:
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
+      - feat/rinovyx-automatic-suspension
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-revenue-loop-mvp
       - feature/rinovyx-daily-settlement-mvp
@@ -24,6 +25,8 @@ on:
       - integration/infinyx-core-runtime-v1
   pull_request:
     branches:
+      - fix/rinovyx-suspension-growth-guard
+      - feat/rinovyx-automatic-suspension
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - feature/rinovyx-revenue-loop-mvp
@@ -169,15 +172,33 @@ jobs:
               SELECT
                 has_function_privilege('infinyx_app', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') AS can_check_generation,
                 has_function_privilege('infinyx_app', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') AS can_lock_active_lifecycle,
-                has_function_privilege('infinyx_app', 'public.lock_user_session_security(uuid, uuid)', 'EXECUTE') AS can_call_internal_user_lock
+                has_function_privilege('infinyx_app', 'public.lock_user_session_security(uuid, uuid)', 'EXECUTE') AS can_call_internal_user_lock,
+                has_function_privilege('infinyx_app', 'public.list_rinovyx_suspension_tenant_ids()', 'EXECUTE') AS app_can_run_suspension_scan,
+                has_function_privilege('infinyx_app', 'public.list_rinovyx_due_settlement_jobs()', 'EXECUTE') AS app_can_run_settlement_scan,
+                has_function_privilege('infinyx_app', 'public.process_rinovyx_due_suspension(text)', 'EXECUTE') AS app_can_process_suspension,
+                has_function_privilege('infinyx_app', 'public.process_rinovyx_due_settlement(text, date)', 'EXECUTE') AS app_can_close_settlement,
+                has_function_privilege('infinyx_rinovyx_worker', 'public.list_rinovyx_suspension_tenant_ids()', 'EXECUTE') AS worker_can_run_suspension_scan,
+                has_function_privilege('infinyx_rinovyx_worker', 'public.list_rinovyx_due_settlement_jobs()', 'EXECUTE') AS worker_can_run_settlement_scan,
+                has_function_privilege('infinyx_rinovyx_worker', 'public.process_rinovyx_due_suspension(text)', 'EXECUTE') AS worker_can_process_suspension,
+                has_function_privilege('infinyx_rinovyx_worker', 'public.process_rinovyx_due_settlement(text, date)', 'EXECUTE') AS worker_can_close_settlement,
+                pg_has_role('infinyx_app', 'infinyx_rinovyx_worker', 'MEMBER') AS app_is_worker_member
             `);
             const grants = result.rows[0];
             if (grants?.can_check_generation !== true ||
                 grants?.can_lock_active_lifecycle !== true ||
-                grants?.can_call_internal_user_lock !== false) {
-              throw new Error(`Unexpected infinyx_app migration grants: ${JSON.stringify(grants)}`);
+                grants?.can_call_internal_user_lock !== false ||
+                grants?.app_can_run_suspension_scan !== false ||
+                grants?.app_can_run_settlement_scan !== false ||
+                grants?.app_can_process_suspension !== false ||
+                grants?.app_can_close_settlement !== false ||
+                grants?.worker_can_run_suspension_scan !== true ||
+                grants?.worker_can_run_settlement_scan !== true ||
+                grants?.worker_can_process_suspension !== true ||
+                grants?.worker_can_close_settlement !== true ||
+                grants?.app_is_worker_member !== false) {
+              throw new Error(`Unexpected least-privilege migration grants: ${JSON.stringify(grants)}`);
             }
-            console.log("Runtime role received only the intended Migration 038 helper grants.");
+            console.log("Runtime and dedicated worker roles received only their intended database function grants.");
           } finally {
             await admin.end();
           }

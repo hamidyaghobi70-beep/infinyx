@@ -142,6 +142,12 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        // Serialize new assessments with daily close and suspension so the
+        // suspension completeness guard cannot race a late payable assessment.
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          [`rinovyx-service:${tenantId}`]
+        );
         const orders = await tx.query<OrderAssessmentRow>(
           `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id, status,
                   currency_code, currency_minor_unit_exponent,
@@ -185,8 +191,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const settlementDate = getRinovyxSettlementDate(
           order.fulfilled_at instanceof Date ? order.fulfilled_at : new Date(order.fulfilled_at)
         );
-        // Serialize assessment against daily close so a late assessment cannot
-        // silently appear after a statement has already been finalized.
+        // Serialize assessment against daily close after acquiring the tenant
+        // service lock, preserving the shared service-then-settlement lock order.
         const settlementLockKey = `rinovyx-settlement:${tenantId}:${settlementDate}`;
         await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [settlementLockKey]);
         const closedStatement = await tx.query<{ state: string }>(
@@ -274,6 +280,11 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "commission.manage", audit: { sink: auditSink, correlationId },
       execute: async tx => {
+        // Serialize settlement close with the automatic suspension decision.
+        await tx.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+          ["rinovyx-service:" + tenantId]
+        );
         const settlementLockKey = `rinovyx-settlement:${tenantId}:${settlementDate}`;
         await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [settlementLockKey]);
         const groups = await tx.query<StatementGroup>(
