@@ -128,6 +128,19 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
         [randomUUID(), tenantId, orderId, snapshotId]
       );
 
+      await tx.query("SAVEPOINT duplicate_discount_stack_position");
+      await expect(tx.query(
+        `INSERT INTO rinovyx_order_financial_discount_evaluations
+           (evaluation_id, tenant_id, order_id, snapshot_id, evaluation_status,
+            discount_id, amount_minor_units, stacking_order, policy_version,
+            evidence_ref, currency_code, currency_minor_unit_exponent)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'evaluated_with_discounts',
+                 'DISCOUNT-B', 1, 1, 'discount-stacking-v1', 'duplicate-stack-position',
+                 'USD', 2)`,
+        [randomUUID(), tenantId, orderId, snapshotId]
+      )).rejects.toThrow(/duplicate key|unique constraint/i);
+      await tx.query("ROLLBACK TO SAVEPOINT duplicate_discount_stack_position");
+
       await tx.query(
         `INSERT INTO rinovyx_order_financial_discount_allocations
            (discount_allocation_id, tenant_id, order_id, snapshot_id, discount_id,
