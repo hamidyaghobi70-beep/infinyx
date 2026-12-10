@@ -58,12 +58,20 @@ try {
       const financeIdentity = await financePool.query<{
         finance_api_member: boolean;
         app_member: boolean;
+        executor_member: boolean;
         can_login: boolean;
         bypass_rls: boolean;
-      }>("SELECT pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_api', 'MEMBER') AS finance_api_member, pg_catalog.pg_has_role(session_user, 'infinyx_app', 'MEMBER') AS app_member, role.rolcanlogin AS can_login, role.rolbypassrls AS bypass_rls FROM pg_catalog.pg_roles role WHERE role.rolname = session_user");
+        is_superuser: boolean;
+        can_create_db: boolean;
+        can_create_role: boolean;
+        can_replicate: boolean;
+      }>("SELECT pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_api', 'MEMBER') AS finance_api_member, pg_catalog.pg_has_role(session_user, 'infinyx_app', 'MEMBER') AS app_member, pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_executor', 'MEMBER') AS executor_member, role.rolcanlogin AS can_login, role.rolbypassrls AS bypass_rls, role.rolsuper AS is_superuser, role.rolcreatedb AS can_create_db, role.rolcreaterole AS can_create_role, role.rolreplication AS can_replicate FROM pg_catalog.pg_roles role WHERE role.rolname = session_user");
       const identity = financeIdentity.rows[0];
       if (!identity || identity.finance_api_member !== true || identity.app_member !== false ||
-          identity.can_login !== true || identity.bypass_rls !== false) {
+          identity.executor_member !== false || identity.can_login !== true ||
+          identity.bypass_rls !== false || identity.is_superuser !== false ||
+          identity.can_create_db !== false || identity.can_create_role !== false ||
+          identity.can_replicate !== false) {
         throw new Error("Platform finance database login does not satisfy the isolated least-privilege role boundary.");
       }
       await financePool.query("SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read')", ["00000000-0000-4000-8000-000000000000"]);
