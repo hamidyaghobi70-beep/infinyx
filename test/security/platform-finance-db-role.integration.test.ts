@@ -101,6 +101,36 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     }
   });
 
+  it("keeps upload clean-state transitions unavailable to the ordinary app role", async () => {
+    const uploadFunctions = [
+      "public.rinovyx_transition_product_image_scan(text, uuid, varchar)",
+      "public.rinovyx_buyer_record_clean_receipt(bytea, uuid, varchar, char, varchar, bigint, uuid)"
+    ];
+    const result = await admin.query<{ signature: string; app_can_execute: boolean; public_can_execute: boolean }>(`
+      SELECT signature,
+             has_function_privilege('infinyx_app', signature, 'EXECUTE') AS app_can_execute,
+             EXISTS (
+               SELECT 1
+                 FROM pg_catalog.pg_proc proc
+                 CROSS JOIN LATERAL aclexplode(
+                   COALESCE(proc.proacl, acldefault('f', proc.proowner))
+                 ) acl
+                WHERE proc.oid = signature::regprocedure
+                  AND acl.grantee = 0
+                  AND acl.privilege_type = 'EXECUTE'
+             ) AS public_can_execute
+        FROM unnest($1::text[]) signature
+    `, [uploadFunctions]);
+    expect(result.rows).toHaveLength(uploadFunctions.length);
+    for (const row of result.rows) {
+      expect(row.app_can_execute, row.signature).toBe(false);
+      expect(row.public_can_execute, row.signature).toBe(false);
+    }
+    await expect(
+      ordinary.query("SELECT public.rinovyx_transition_product_image_scan('00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000'::uuid, 'clean')")
+    ).rejects.toMatchObject({ code: "42501" });
+  });
+
   it("blocks a direct SQL caller using the ordinary app role even after spoofing app.user_id", async () => {
     const actor = randomUUID();
     await ordinary.query("SELECT set_config('app.user_id', $1, false)", [actor]);
