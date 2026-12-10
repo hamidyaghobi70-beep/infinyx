@@ -44,7 +44,7 @@ Receipt submission registers the buyer's payment claim and evidence with RINOVYX
 
 - Receipt submission alone does not make an order commission-eligible.
 - Commission assessment remains blocked until payment is confirmed, the order is fulfilled, and attribution requirements are satisfied.
-- Commission basis continues to use original merchandise line amounts before seller-funded discounts and excludes shipping, as separately specified by the commission policy.
+- Commission basis is net merchandise actually collected after discounts; separately identified tax, shipping and other charges are excluded. Non-zero discounts must fail closed until an auditable item/category allocation is approved and verified.
 - Cancelled, rejected, reversed, or unverified payments must not generate a commission assessment.
 - Refunds, chargebacks, reversals and disputes must follow the existing financial adjustment/dispute ledger; never rewrite historical receipt or assessment records.
 
