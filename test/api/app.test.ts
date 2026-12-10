@@ -22,7 +22,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("راهنما، قوانین و توضیحات");
     expect(response.text).toContain("راهنمای خریداران");
     expect(response.text).toContain("راهنمای فروشندگان");
-    expect(response.text).toContain("حداکثر ۲۰ محصول");
+    expect(response.text).toContain("حداکثر ۳ محصول");
     expect(response.text).toContain("تمام پردازش‌های هوش مصنوعی تصویر از اولین پردازش پولی‌اند");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
