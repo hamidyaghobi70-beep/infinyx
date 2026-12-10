@@ -1551,20 +1551,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       foreignClient.release();
     }
 
-    // Race a finance read against account suspension. Acquire locks in the
-    // same session-then-account order used by the MFA verifier to avoid
-    // manufacturing a lock-order inversion in this concurrency test.
+    // Race a finance read against account suspension. Hold only the account
+    // row so the verifier can acquire its session/lifecycle locks normally and
+    // then wait on the account row; this avoids introducing a reverse lock
+    // dependency that production suspension does not require.
     const suspendClient = await adminPool.connect();
     const accountRaceFinance = await financePool.connect();
     let suspensionCommitted = false;
     try {
-      const sessionHash = Buffer.from(verifierSessionDigest, "hex");
       await suspendClient.query("BEGIN");
-      const lockedSession = await suspendClient.query(
-        "SELECT 1 FROM web_sessions WHERE session_id_hash = $1::bytea FOR UPDATE",
-        [sessionHash]
-      );
-      expect(lockedSession.rowCount).toBe(1);
       const lockedAccount = await suspendClient.query(
         "SELECT 1 FROM user_account_security WHERE user_id = $1::uuid FOR UPDATE",
         [verifierId]
