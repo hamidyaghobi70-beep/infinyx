@@ -103,7 +103,16 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
       version_update: boolean;
       table_update: boolean;
     }>(`
-      SELECT has_table_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'SELECT') AS table_select,
+      SELECT EXISTS (
+                SELECT 1
+                  FROM pg_catalog.pg_class relation
+                  CROSS JOIN LATERAL pg_catalog.aclexplode(
+                    COALESCE(relation.relacl, pg_catalog.acldefault('r', relation.relowner))
+                  ) privilege
+                 WHERE relation.oid = 'public.user_account_security'::regclass
+                   AND privilege.grantee = 'infinyx_platform_finance_executor'::regrole
+                   AND privilege.privilege_type = 'SELECT'
+              ) AS table_select,
              has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'user_id', 'SELECT') AS user_id_select,
              has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'status', 'SELECT') AS status_select,
              has_column_privilege('infinyx_platform_finance_executor', 'public.user_account_security', 'status', 'UPDATE') AS status_update,
