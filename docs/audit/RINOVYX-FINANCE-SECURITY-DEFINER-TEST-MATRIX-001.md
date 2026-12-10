@@ -79,3 +79,18 @@ Run each test in a transaction and assert both the returned SQL error/result and
 ## Operational hold
 
 Until the acceptance criteria are met, retain the current API MFA checks, do not broaden app grants, and do not activate buyer receipt finance operations or execute the affected migrations in a shared or production database. This note authorizes no operational change.
+
+
+## Additional buyer-capability boundary checks from exact migration source
+
+Migration 047 creates `rinovyx_buyer_checkout_status(bytea)`, grants EXECUTE to `infinyx_app`, and revokes PUBLIC. Migration 049 changes its owner to `infinyx_rinovyx_buyer_executor`, a NOLOGIN BYPASSRLS role. Migration 050 replaces the function body to include the latest receipt review state and rejection explanation; it does not remove the app EXECUTE grant or move ownership away from the buyer executor. This is a separate bearer-capability read path from the three platform-finance functions above. The token hash is required to be 32 bytes and the query checks expiry and revocation, but this function remains SECURITY DEFINER under a BYPASSRLS owner. Tests must verify token entropy/one-way hash handling, expiry, revocation, cross-tenant isolation, returned-field minimization, and that neither raw bearer token nor hash is logged or passed to the scanner/verifier.
+
+Migration 051 in PR #184 revokes PUBLIC and `infinyx_app` EXECUTE on the product-image scan transition and buyer clean-receipt registration functions, then checks effective app EXECUTE privileges (including inherited memberships). It deliberately grants no replacement verifier role. It does **not** revoke app EXECUTE on `rinovyx_buyer_checkout_status(bytea)`; that is a distinct buyer-facing capability lookup, not a clean-state transition. The migration also does not change the buyer executor's NOLOGIN/BYPASSRLS ownership or add a database-verifiable verifier attestation. Therefore PR #184 contains the scan-state assertion path but does not resolve the separate buyer capability owner boundary or the platform finance actor/MFA boundary.
+
+Additional tests:
+- As `infinyx_app`, invoke buyer checkout status with valid-length unknown, expired, revoked and valid token hashes; assert only the capability's intended checkout fields are returned and no cross-tenant or unrelated receipt/object metadata is exposed.
+- Inspect effective ACLs after migration 051: app must lack EXECUTE on both clean-state transition functions even through inherited role membership, while the intended buyer status capability grant remains explicit and separately reviewed.
+- Confirm the buyer executor is NOLOGIN, not assumable by app, has no unnecessary schema CREATE, and that the status function's SECURITY DEFINER owner and RLS bypass are intentional, bounded and covered by tenant/capability tests.
+- Verify the buyer token/hash is never forwarded to scanner/verifier services, logs, tracing attributes, or error messages.
+
+These checks are specifications only; no PostgreSQL test has been executed.
