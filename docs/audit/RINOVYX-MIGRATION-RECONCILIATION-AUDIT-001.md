@@ -357,3 +357,21 @@ PR #184 is a useful isolated containment patch, but it is based on the same stal
 - No runtime files or migrations were changed by this review.
 - PR #175 remains Draft and unsuitable for merge as-is due to migration collisions, stale ancestry, receipt clean-state trust flaw, and the unresolved customer-facing plan-capacity mismatch.
 - PR #184 remains the fail-closed containment line; successful CI does not authorize enabling receipt/image upload or merging either stack.
+
+
+## CI trigger and exact-head correction — 2026-12-10
+
+A follow-up read of the raw GitHub Actions run records and workflow trigger filters refines the verification claims:
+
+- PR #175 head `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`: CI run `48557875586` was triggered by **push**, not pull_request, and is now completed with overall conclusion `failure` because `verify (macos-latest, 24)` was **cancelled**. The other 8 jobs succeeded, including PostgreSQL RLS, Keycloak interoperability, dependency audit and Ubuntu/Windows Node 22/24 plus macOS Node 22. Do not describe this exact-head CI as passed.
+- PR #175 Browser E2E run `48557875610` was also triggered by **push**, not pull_request, and succeeded.
+- The earlier PR #175 run `48543004489` with all 9 jobs passed was on older head `5e43574f687e6316b242ee1476aa6a8e8df19432`, not the current PR head. It is not a substitute for exact-head verification.
+- PR #175's workflow files include its branches under `push.branches`, but its `pull_request.branches` filters do not include its actual base branch `feat/rinovyx-buyer-checkout-payments`. Therefore the PR itself did not receive those workflow runs from a pull_request event; the branch-push runs were the evidence.
+- PR #184 adds `feat/rinovyx-product-image-upload` to the CI `pull_request.branches` filter, and its CI run `48617356419` is a true **pull_request** event for PR #184. All 9 jobs passed on exact head `dd8b0d803a822688a9df094ee87e605e94e22116`.
+- The Browser E2E workflow in PR #175 still lists the image-upload branch only under `push.branches`; its `pull_request.branches` list does not include that PR #184 base. No Browser E2E run was found for PR #184's exact head. The successful PR #175 Browser E2E push run is on the prior image-upload head, not PR #184's scanner-containment head.
+
+### Verification status after correction
+
+- PR #184: exact-head CI PASS (9/9); Browser E2E on exact PR head: not demonstrated.
+- PR #175: exact-head Browser E2E PASS (push event); exact-head CI incomplete/failed due one cancelled matrix job; pull_request-event CI not demonstrated.
+- Do not use older-head CI successes or push-triggered runs as evidence that the current PR head passed the full pull-request workflow matrix.
