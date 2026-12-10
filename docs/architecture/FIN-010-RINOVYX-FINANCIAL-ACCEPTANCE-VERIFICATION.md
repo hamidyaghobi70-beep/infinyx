@@ -212,3 +212,16 @@ Synthetic fixtures only. Shadow calculation must have no financial side effects.
 **Evidence status:** test specification registered; tests NOT RUN; PostgreSQL/RLS/grant acceptance NOT ESTABLISHED; financial release remains HOLD.
 
 **Disposition:** No test code, migration, backfill, database/security change, receipt/commission runtime change, provider, paid test, worker, billing, financial operation, publication, merge, release or deployment is authorized. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Order financial reconciliation and backfill protocol traceability (R0.8.0)
+
+Design protocol registered at `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-BACKFILL-PROTOCOL-001.md` (ID: `RINOVYX-ORDER-FIN-RECON-BACKFILL-001`, R0.1.0).
+
+The protocol specifies source authority by financial fact, evidence grades/provenance, deterministic historical order classifications, exact financial equations, anomaly handling, read-only dry-run and repeatability requirements, exception ownership, and separately authorized future additive backfill/recovery controls. It maps to the existing PG-HIST, PG-ARITH, PG-RCP, PG-COM, PG-SEC and PG-REC test groups.
+
+Critical acceptance rules: missing evidence is never zero; legacy total is never presumed to be net merchandise; seller receipt remains an attestation; conflicting sources are quarantined; no current price/tax/agreement is applied retroactively; existing receipts, assessments and ledger postings are never rewritten; dry-run/backfill must create no financial effects; exact-head, tenant-security, restore and written legal/accounting evidence remain mandatory.
+
+This is design registration only. No production data read, dry-run, test execution, SQL, migration, code, backfill, receipt/commission cutover or financial operation has been authorized or performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
+
+**Disposition:** FINANCIAL RELEASE HOLD. Founder approval of this protocol, dry-run authorization, backfill authorization, receipt/commission cutovers and financial activation are separate gates. PR #177 must remain Open/Draft/Not Merged.
