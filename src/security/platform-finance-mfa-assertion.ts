@@ -32,6 +32,10 @@ export interface PlatformFinanceMfaAssertion {
   readonly signature: string;
 }
 
+export interface PlatformFinanceMfaAssertionIssuer {
+  issue(input: IssuePlatformFinanceMfaAssertionInput): PlatformFinanceMfaAssertion;
+}
+
 export interface PlatformFinanceMfaAssertionIssuerOptions {
   readonly keyId: string;
   readonly signingKey: Buffer;
@@ -61,9 +65,7 @@ export interface IssuePlatformFinanceMfaAssertionInput {
  */
 export function createPlatformFinanceMfaAssertionIssuer(
   options: PlatformFinanceMfaAssertionIssuerOptions
-): Readonly<{
-  issue(input: IssuePlatformFinanceMfaAssertionInput): PlatformFinanceMfaAssertion;
-}> {
+): PlatformFinanceMfaAssertionIssuer {
   if (!options || typeof options.keyId !== "string" || !KEY_ID.test(options.keyId) ||
       !Buffer.isBuffer(options.signingKey) || options.signingKey.length !== 32 ||
       typeof options.audience !== "string" || options.audience.trim().length < 1 ||
