@@ -80,3 +80,12 @@ This is deliberate containment, not buyer receipt feature completion. Receipt up
 The product-image processor contract now accepts only the opaque `imageId`. It no longer receives API-supplied tenant ID, object key, digest, MIME type or byte count. A real verifier must resolve the immutable upload record through its narrowly scoped database boundary, derive tenant/object metadata from trusted records, reopen the quarantine object, and independently calculate the evidence it attests to.
 
 This narrows the API-to-verifier trust boundary but does not implement that database resolver or verifier. Product-image uploads remain disabled unless a separately deployed verifier is configured; no implementation may treat the API's pre-scan metadata as scan evidence.
+
+## Buyer reservation design completion — 2026-12-10
+
+- Expanded the verifier design with a concrete API capability-reservation and isolated verifier-completion transaction contract.
+- The API reservation accepts only a token hash and opaque object/receipt identifiers, locks the matching checkout, derives tenant identity inside PostgreSQL, inserts a quarantined receipt only, and returns opaque reservation identifiers only.
+- The verifier completion path authenticates exact `session_user`, resolves only the opaque reservation, checks immutable one-use attestation evidence, then changes scan state and appends the scan event atomically.
+- Specified role-specific FORCE RLS lookup policies for the pre-tenant capability/reservation lookup, with ordinary tenant RLS after database-derived tenant resolution.
+- Recorded that migration 049 currently assigns buyer functions to a NOLOGIN BYPASSRLS owner and that migration 047 status access inherits this owner. The redesign must replace both paths; merely adding a new verifier role is insufficient.
+- This remains a design contract only. No new migration, role, credential, queue, worker, database operation, or upload activation was created. Migration-number reconciliation remains a prerequisite.
