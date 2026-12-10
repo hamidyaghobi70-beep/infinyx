@@ -40,6 +40,12 @@ Receipt submission registers the buyer's payment claim and evidence with RINOVYX
 - Final verification authority: an independent RINOVYX finance officer, separate from the seller and buyer, reviews and decides each receipt. The seller may not approve their own payment evidence. Finance permissions must be narrowly scoped, tenant-isolated where applicable, and fully audited. Any bank-statement/provider integration remains a separate implementation decision.
 - No automated acceptance based only on OCR, image appearance, or buyer-entered transaction text.
 
+## 4A. Seller privacy and direct-transfer limitation
+
+RINOVYX V0.1 must not provide direct buyer/seller messaging or expose buyer contact details to the seller in the application. Only the minimum order information needed for fulfilment may be shared. The privacy-preserving delivery handoff is unresolved; physical-product checkout must remain disabled where fulfilment would require exposing buyer contact/address details.
+
+Because the current model asks the buyer to transfer directly to the seller's bank account, the seller's bank statement may reveal payer identity. The platform cannot guarantee anonymity against bank-level disclosures. This limitation must be disclosed before payment. If strict anonymity is required, use a masked payment intermediary/processor before live checkout.
+
 ## 5. Commission and fulfilment gates
 
 - Receipt submission alone does not make an order commission-eligible.
