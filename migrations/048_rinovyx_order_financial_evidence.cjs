@@ -166,6 +166,44 @@ exports.up = pgm => {
     END;
     $function$;
 
+    CREATE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    BEGIN
+      IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
+        RAISE EXCEPTION 'OFG-02 evidence tenant context mismatch'
+          USING ERRCODE = '42501';
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.rinovyx_order_financial_snapshots s
+         WHERE s.tenant_id = NEW.tenant_id
+           AND s.order_id = NEW.order_id
+           AND s.snapshot_id = NEW.snapshot_id
+      ) THEN
+        RAISE EXCEPTION 'OFG-02 evidence cannot be appended after snapshot header creation'
+          USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_ofg02_item_allocations_before_header
+      BEFORE INSERT ON public.rinovyx_order_financial_item_allocations
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header();
+    CREATE TRIGGER rinovyx_ofg02_discount_evaluations_before_header
+      BEFORE INSERT ON public.rinovyx_order_financial_discount_evaluations
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header();
+    CREATE TRIGGER rinovyx_ofg02_discount_allocations_before_header
+      BEFORE INSERT ON public.rinovyx_order_financial_discount_allocations
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header();
+    CREATE TRIGGER rinovyx_ofg02_charge_components_before_header
+      BEFORE INSERT ON public.rinovyx_order_financial_charge_components
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header();
+    CREATE TRIGGER rinovyx_ofg02_calculation_audit_before_header
+      BEFORE INSERT ON public.rinovyx_order_financial_calculation_audit
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_ofg02_evidence_after_header();
+
     CREATE TRIGGER rinovyx_ofg02_item_allocations_immutable
       BEFORE UPDATE OR DELETE ON public.rinovyx_order_financial_item_allocations
       FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_ofg02_evidence_mutation();
@@ -500,6 +538,7 @@ exports.up = pgm => {
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.rinovyx_order_financial_charge_components FROM infinyx_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.rinovyx_order_financial_calculation_audit FROM infinyx_app;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_ofg02_evidence_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.reject_rinovyx_ofg02_evidence_after_header() FROM PUBLIC;
   `);
 };
 
