@@ -154,19 +154,6 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       execute: async transaction => {
         let campaignId: string | null = null;
         if (sourceCode !== null) {
-          // Serialize attributed acquisition against suspension enforcement.
-          // Manual customer records remain available while suspended.
-          await transaction.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            ["rinovyx-service:" + tenantId]
-          );
-          const activeSuspensions = await transaction.query<{ suspension_id: string }>(
-            `SELECT suspension_id::text AS suspension_id
-               FROM rinovyx_merchant_service_suspensions
-              WHERE tenant_id = $1 AND lifted_at IS NULL
-              LIMIT 1 FOR SHARE`, [tenantId]
-          );
-          if (activeSuspensions.length > 0) return "merchant_suspended" as const;
           const campaigns = await transaction.query<{ campaign_id: string }>(
             `SELECT campaign_id::text AS campaign_id
                FROM marketing_campaigns
@@ -193,10 +180,6 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
     }).then(result => {
       if (result === "campaign_not_attributable") {
         response.status(422).json({ error: "campaign_not_attributable" });
-        return;
-      }
-      if (result === "merchant_suspended") {
-        response.status(409).json({ error: "merchant_suspended" });
         return;
       }
       response.status(201).json({ customerId: id });
