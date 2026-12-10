@@ -9,7 +9,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 type RecordType = "lead" | "customer";
-type Source = "manual" | "instagram" | "website" | "referral" | "other" | "unknown";
+type Source = "manual" | "instagram" | "facebook" | "website" | "referral" | "other" | "unknown";
 
 interface CustomerRow {
   readonly customer_id: string;
@@ -25,7 +25,7 @@ interface CustomerRow {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const SOURCES = new Set<Source>(["manual", "instagram", "website", "referral", "other", "unknown"]);
+const SOURCES = new Set<Source>(["manual", "instagram", "facebook", "website", "referral", "other", "unknown"]);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 function readTenantSelector(request: Request, response: Response): string | null {
