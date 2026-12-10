@@ -45,6 +45,7 @@ describe("FilesystemPrivateMediaStore", () => {
 
   it.skipIf(process.platform === "win32")("removes a partial quarantine object when the streamed size limit is exceeded", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-media-"));
+    const canonicalRoot = await realpath(root);
     try {
       const store = await FilesystemPrivateMediaStore.create(canonicalRoot, true);
       await expect(store.putQuarantined(chunks("1234", "5678"), 5))
@@ -58,8 +59,9 @@ describe("FilesystemPrivateMediaStore", () => {
 
   it.skipIf(process.platform === "win32")("rejects non-UUID object keys instead of accepting filesystem paths", async () => {
     const root = await mkdtemp(join(tmpdir(), "rinovyx-media-"));
+    const canonicalRoot = await realpath(root);
     try {
-      const store = await FilesystemPrivateMediaStore.create(root, true);
+      const store = await FilesystemPrivateMediaStore.create(canonicalRoot, true);
       expect(() => store.openClean("../../etc/passwd")).toThrow("Invalid private media object key");
       await expect(store.delete("../../etc/passwd")).rejects.toThrow("Invalid private media object key");
     } finally {
