@@ -25,15 +25,33 @@ let closePostgresPool: (() => Promise<void>) | undefined;
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
     const pool = createPostgresPool();
+    const financePool = config.PLATFORM_FINANCE_DATABASE_URL
+      ? createPostgresPool({ ...process.env, DATABASE_URL: config.PLATFORM_FINANCE_DATABASE_URL })
+      : undefined;
     let closePromise: Promise<void> | undefined;
     closePostgresPool = () => {
-      closePromise ??= pool.end();
+      closePromise ??= Promise.all([pool.end(), ...(financePool ? [financePool.end()] : [])]).then(() => undefined);
       return closePromise;
     };
 
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
+
+    if (financePool) {
+      const financeIdentity = await financePool.query<{
+        finance_api_member: boolean;
+        app_member: boolean;
+        can_login: boolean;
+        bypass_rls: boolean;
+      }>("SELECT pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_api', 'MEMBER') AS finance_api_member, pg_catalog.pg_has_role(session_user, 'infinyx_app', 'MEMBER') AS app_member, role.rolcanlogin AS can_login, role.rolbypassrls AS bypass_rls FROM pg_catalog.pg_roles role WHERE role.rolname = session_user");
+      const identity = financeIdentity.rows[0];
+      if (!identity || identity.finance_api_member !== true || identity.app_member !== false ||
+          identity.can_login !== true || identity.bypass_rls !== false) {
+        throw new Error("Platform finance database login does not satisfy the isolated least-privilege role boundary.");
+      }
+      await financePool.query("SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read')", ["00000000-0000-4000-8000-000000000000"]);
+    }
 
     let productMedia: RinovyxMediaDependencies | undefined;
     if (config.RINOVYX_MEDIA_ROOT) {
@@ -79,7 +97,8 @@ try {
         "base64"
       ),
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
-      ...(productMedia === undefined ? {} : { productMedia })
+      ...(productMedia === undefined ? {} : { productMedia }),
+      ...(financePool === undefined ? {} : { platformFinancePool: financePool })
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
