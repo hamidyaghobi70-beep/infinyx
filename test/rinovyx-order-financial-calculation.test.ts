@@ -252,7 +252,7 @@ describe("RINOVYX OFG-02 deterministic calculation — CALC-001..036", () => {
   });
 
   it("CALC-032: keeps explicitly declared currency denomination unchanged", () => {
-    const result = calculateDeterministicOrderFinancials(base({ currencyCode: "USD", currencyMinorUnitExponent: 2 }));
+    const result = calculateDeterministicOrderFinancials(base({ currencyCode: "USD", currencyMinorUnitExponent: 2, components: [component("tax", { currencyCode: "USD", currencyMinorUnitExponent: 2 }), component("shipping", { currencyCode: "USD", currencyMinorUnitExponent: 2 }), component("other", { currencyCode: "USD", currencyMinorUnitExponent: 2 })] }));
     expect(result.currencyCode).toBe("USD");
     expect(result.customerPayableMinorUnits).toBe("10000");
   });
