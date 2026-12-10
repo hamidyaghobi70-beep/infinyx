@@ -687,3 +687,12 @@ This finding expands the security hold beyond upload verification: buyer finance
 - It also defines the required disposable PostgreSQL role fixture and acceptance criteria. These are test requirements, not executed test results.
 - Commit: `65ddbcf270a8c102a78d2b735ed34a6a1a05a563`.
 - The new document was fetched back from the audit branch after creation and its content was verified. PR #183 remains Draft/open and GitHub currently reports `mergeable=false`; no merge or operational action was taken.
+
+
+## Buyer capability versus verifier boundary — source-level clarification (2026-12-10)
+
+- Exact migration 047/049/050 review confirms `rinovyx_buyer_checkout_status(bytea)` remains executable by `infinyx_app`; migration 049 assigns ownership to `infinyx_rinovyx_buyer_executor` (NOLOGIN, BYPASSRLS), and migration 050 replaces the function body to expose receipt review status/rejection explanation without revoking that capability grant. It is a bearer-capability status lookup, distinct from platform finance review functions.
+- The function validates 32-byte token-hash length and requires an unrevoked, unexpired checkout match. These checks do not remove the need to prove high-entropy capability generation, hash-only storage, revocation/expiry, tenant isolation, minimal output, and strict non-disclosure of token/hash to scanner services and logs.
+- Exact migration 051 in PR #184 revokes PUBLIC and ordinary-app EXECUTE on product-image scan transition and buyer clean-receipt registration, and verifies effective privileges after inherited memberships. It intentionally provisions no replacement verifier role. It does not revoke the distinct buyer checkout-status capability EXECUTE grant, alter buyer-executor NOLOGIN/BYPASSRLS ownership, or add a DB-verifiable scanner attestation.
+- Accordingly, PR #184's containment is scoped to clean-state transition calls; it does not, by itself, resolve the buyer capability owner's RLS boundary or the separate platform finance actor/fresh-MFA trust boundary. Added distinct tests and acceptance notes to `RINOVYX-FINANCE-SECURITY-DEFINER-TEST-MATRIX-001.md`.
+- New matrix revision commit: `26f7d9601ac95c6a27a6c464a3409157d7dd3995`. No database test was run; no migration was applied, no grant/role was changed, and no merge/deployment occurred.
