@@ -117,30 +117,17 @@ export function createRinovyxBuyerCapabilityRouter(
         response.status(415).json({ error: "unsupported_receipt_file" });
         return;
       }
-      const scan = await media.scanner.scan(media.store.openQuarantined(objectKey));
-      if (scan.status === "infected") {
+      if (!media.trustedProcessor) {
         await media.store.delete(objectKey);
-        response.status(422).json({ error: "receipt_rejected_by_security_scan" });
+        response.status(503).json({ error: "receipt_trusted_scanner_unavailable" });
         return;
       }
-      if (scan.status !== "clean") {
-        await media.store.delete(objectKey);
-        if (scan.status === "too_large") {
-          response.status(413).json({ error: "receipt_too_large", maxBytes: MAX_RECEIPT_BYTES });
-        } else {
-          response.status(503).json({ error: "receipt_security_scan_unavailable" });
-        }
-        return;
-      }
-
-      await media.store.promoteClean(objectKey);
       const receiptId = randomUUID();
       const correlationId = randomUUID();
-      const recorded = await pool.query<{ receipt: { kind?: string; receiptId?: string; paymentStatus?: string } }>(
-        "SELECT public.rinovyx_buyer_record_clean_receipt($1::bytea,$2::uuid,$3,$4,$5,$6,$7::uuid) AS receipt",
-        [tokenHash, receiptId, objectKey, stored.sha256, detectedMime, stored.byteSize, correlationId]
-      );
-      const result = recorded.rows[0]?.receipt;
+      const result = await media.trustedProcessor.processBuyerReceipt({
+        tokenHash, receiptId, objectKey, sha256: stored.sha256,
+        detectedMime, byteSize: stored.byteSize, correlationId
+      });
       if (result?.kind === "duplicate") {
         await media.store.delete(objectKey);
         response.status(200).json({ status: "receipt_already_submitted" });
