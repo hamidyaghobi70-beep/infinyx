@@ -1,96 +1,100 @@
 # RINOVYX V0.1 Source-to-Capability Map 001
 
-- Status: WORKING INVENTORY
+- Status: ACTIVE IMPLEMENTATION MAP
 - Baseline: `f649017880e517f660295b05a7c480d92958496c`
 - Working branch: `integration/rinovyx-v0.1-product-unification-clean-20261211`
-- This document records source locations and dependencies only; it does not approve or perform merges.
+- Main branch and production remain unchanged.
 
-## 1. Seller and store foundation — PR #163
+## 1. Actual clean-baseline product
 
-| Capability | Candidate source | Required dependency / concern |
+The baseline already contains an API-connected seller application. Do not copy the same routes from PR #163 or replace the live panel with PR #178's local-data demo.
+
+| Capability | Existing source | Current boundary |
 |---|---|---|
-| Dashboard metrics | `src/api/rinovyx-dashboard-router.ts` | Existing tenant auth, dashboard query contract |
-| Store profile | `src/api/rinovyx-store-router.ts` | Store schema and tenant ownership |
-| Customers / leads | `src/api/rinovyx-customer-router.ts` | Migration 030 lead conversion; reconcile with any other 030 lineage |
-| Follow-up workflow | `src/api/rinovyx-follow-up-router.ts` | `customer_follow_ups`, tenant-scoped transaction/RLS |
-| Marketing agent | `src/api/rinovyx-marketing-agent-router.ts`, `src/api/rinovyx-marketing-router.ts`, `src/api/rinovyx-analytics-agent-router.ts` | Deterministic local agent services, bounded tenant data access |
-| Sales assistant | `src/api/rinovyx-sales-assistant-router.ts`, `src/core/rinovyx-sales-assistant.ts` | Prepared responses; no paid AI dependency |
-| Orders | `src/api/rinovyx-order-router.ts` | Order lifecycle, buyer privacy, receipt evidence, financial snapshot |
-| Commission | `src/api/rinovyx-commission-router.ts`, `src/core/rinovyx-commission-policy.ts` | Approved rates only; OFG-02 evidence; independent finance permissions |
-| Finance console | `public/platform-finance.html`, `src/api/platform-finance-router.ts` | Separate platform staff authorization; never tenant-owner verification |
+| Authenticated workspace/session | `src/api/authenticated-app.ts`, `src/api/rinovyx-authenticated-router.ts` | OIDC BFF, PostgreSQL session, CSRF and tenant authorization |
+| Dashboard and workspace | `src/api/rinovyx-dashboard-router.ts`, `src/api/rinovyx-workspace-router.ts` | Read-only tenant-scoped data |
+| Store profile and products | `src/api/rinovyx-store-router.ts` | Tenant/RLS checks; 3 active products on Free |
+| Opportunities and customers | `src/api/rinovyx-customer-router.ts` | Manual records and campaign attribution |
+| Follow-ups | `src/api/rinovyx-follow-up-router.ts` | Internal reminders; no automatic messaging |
+| Manual seller orders | `src/api/rinovyx-order-router.ts` | Draft/confirm/fulfill lifecycle; recorded totals are not proof of payment |
+| Campaigns and marketing agent | `src/api/rinovyx-marketing-router.ts`, `src/api/rinovyx-marketing-agent-router.ts`, `src/core/rinovyx-marketing-agent.ts` | Deterministic local planning; no publishing, paid AI or ad spend |
+| Customer reply assistant | `src/api/rinovyx-sales-assistant-router.ts`, `src/core/rinovyx-sales-assistant.ts` | Seller-reviewed draft only; no message delivery |
+| Commission and settlement | `src/api/rinovyx-commission-router.ts`, `src/core/rinovyx-commission-basis.ts` | Assessment remains fail-closed until buyer receipt, financial snapshot and store agreement evidence exist |
+| Platform finance | `src/api/platform-finance-router.ts` | Separate finance pool and MFA assertion; no fallback to tenant app pool |
+| Buyer capability status | `src/api/rinovyx-buyer-capability-router.ts`, mounted by `src/api/authenticated-app.ts` | Read-only checkout status; receipt submission is intentionally disabled |
+| Seller panel | `public/index.html` | Calls authenticated APIs; not PR #178's local/demo data |
+| Buyer/seller help | `public/help.html` | Public disclosures and product limitations |
+| Finance panel | `public/platform-finance.html` | Separate platform staff surface |
 
-PR #163 also introduces migration 030 for lead conversion and migrations 040-046 for suspension/outbox and buyer receipt foundations. The 040-046 files are not to be copied wholesale: 040 and 042-046 implement the excluded suspension line; 041 receipt evidence requires explicit dependency mapping. The migration 030 identity must be reconciled against the separate revenue/OFG line before any combined candidate is created.
+## 2. Baseline migration manifest and conflicts
 
-## 2. Seller guidance and capacity — PRs #169-#171
+The clean baseline contains 49 migration files: 001-016, 020-039 and 042-054. The missing numeric prefixes are not permission to transplant migrations from another branch.
 
-- PR #169: `public/help.html`, `public/index.html`; buyer/seller help content.
-- PR #170: `public/help.html`, `public/index.html`, `public/platform-finance.html`; contextual guidance.
-- PR #171: `migrations/042_rinovyx_free_active_product_capacity.cjs`, `src/api/rinovyx-store-router.ts`, product-capacity tests and seller panel changes.
-- Product capacity must match the approved plan matrix. Do not copy migration 042 until the migration inventory is globally reconciled.
+Important existing identities:
 
-## 3. Product taxonomy and commission — PR #173
+- 023-029: store/products, customers/leads, follow-ups, orders, workspace bootstrap and marketing campaigns.
+- 030: `rinovyx_daily_settlement_ledger`.
+- 035-039: settlement cutoff reference, disputes/adjustments, submitter separation, identity revocation and platform staff authorization.
+- 042: Free active product capacity, enforced at 3 products.
+- 043-045: product taxonomy, category commission policy and commission basis.
+- 046-047: buyer checkout/payment evidence schema and buyer capability status.
+- 048-050: product image, buyer receipt and finance review schema.
+- 051: revokes ordinary app access to sensitive scan-state transitions.
+- 052-054: platform-finance role boundary, MFA assertions and account-security lock ordering.
 
-Candidate files include:
-- `migrations/043_rinovyx_product_taxonomy.cjs`
-- `migrations/044_rinovyx_category_commission_policy.cjs`
-- `migrations/045_rinovyx_net_merchandise_commission_basis.cjs`
-- `src/core/rinovyx-commission-basis.ts`
-- `src/api/rinovyx-commission-router.ts`
-- `src/api/rinovyx-order-router.ts`
-- Corresponding API, core and PostgreSQL tests.
+**Critical migration collision:** PR #163's separate migration 030 is for lead conversion, while this baseline's migration 030 is the daily settlement ledger. Customer campaign attribution is already supported by baseline migration 029. Never copy or renumber PR #163's migration 030.
 
-The category schedule must be reconciled to the Founder-approved rates. The commission basis must not assume missing discount allocation, tax, shipping, or other charge values. The PR's suspension router changes must be excluded where they introduce automatic suspension semantics.
+Migrations 043-050 are already in this baseline; do not copy them again from PR #173-#175. No migration has been executed or changed in this integration slice.
 
-## 4. Buyer checkout and independent finance — PR #174
+## 3. Founder policy and runtime corrections
 
-Candidate APIs:
-- `src/api/rinovyx-buyer-capability-router.ts`
-- `src/api/rinovyx-payment-instruction-router.ts`
-- `src/api/platform-finance-router.ts`
-- `src/api/rinovyx-authenticated-router.ts`
+- No automatic merchant suspension. Customer attribution and marketing campaign operations must not be blocked by a suspension table or automatic timer.
+- The tenant suspension start/reactivate endpoints remain unavailable; independent finance review is a separate permission boundary.
+- The daily settlement rule does not authorize an automatic suspension worker.
+- Commission uses only explicitly approved category rates. Tools/equipment/parts and other unapproved categories have no active rate and must fail closed.
+- Unknown discounts, tax, shipping and other charges must not be estimated or defaulted to zero.
+- Commission assessment remains unavailable until verified buyer receipt, a complete evidence-backed financial snapshot and accepted store agreement are present.
+- Buyer receipt upload remains disabled until a separately authenticated scanner/verifier can attest to the exact quarantined object and digest.
+- Seller-facing records must not expose buyer direct-contact details.
+- Paid plans are not purchasable until entitlement and payment activation are approved.
 
-Migration line 046-047 belongs to buyer checkout and capability status. PR #174 was reported non-mergeable and must be reconciled with its exact predecessor before selection. Buyer receipt evidence is not equivalent to verified payment; independent finance review remains required.
+## 4. Work completed on this branch
 
-## 5. Private media and receipt review — PR #175
+- Removed suspension-table/advisory-lock gates from customer campaign attribution and marketing campaign create/activate/draft generation. Added regression assertions that these routes do not query suspension state.
+- Corrected seller-panel copy to the approved 3-product Free limit and exact approved plan bands.
+- Removed the image-upload action from the seller panel while scanner attestation remains incomplete; the panel now states that upload is disabled.
+- Corrected help-center wording so it does not tell buyers to pay or upload receipts while public checkout is inactive.
+- Corrected plan prices/capacity in help, aligned marketing-agent and sales-assistant labels, and removed the rejected infinity mark from the three visible panels.
+- Added product-contract tests for the approved labels, capacity/pricing, and disabled buyer/media workflows.
+- Added this integration branch to the CI branch filters. GitHub Actions has not yet reported a run for commits made through the connected GitHub integration; tests must not be described as passing until a run is observed.
 
-Candidate migrations 048-050 and media/receipt API files are subject to the scanner-attestation blocker documented in PR #183. PR #184's later hardening and PR #185's finance/account boundary must be evaluated against the exact base before any source is reused. Keep uploads disabled and fail-closed.
+## 5. Remaining implementation order
 
-## 6. Hybrid revenue and multilingual panel — PRs #177-#178
+1. Continue hardening the existing seller panel/API as one connected product; preserve the current route contracts.
+2. Build the public buyer catalog and checkout-creation flow only after the disclosure snapshot, privacy model and payment-instruction contract are reconciled.
+3. Keep receipt submission unavailable until scanner/verifier attestation and negative PostgreSQL tests are complete.
+4. Keep commission assessment blocked until the approved OFG-02 evidence and accepted store agreement are connected.
+5. Add the Persian/English/Arabic language layer to the API-connected panel, not to the disconnected demo.
+6. Reconcile subscription entitlements against the approved plan matrix; do not activate paid billing.
+7. Build Android only from the verified unified web/API commit and test package identity/signing without uninstalling an existing app.
 
-- PR #177: subscription/commission architecture, plan catalog and entitlement code. Several design documents remain proposals; payment gateway execution is not part of this first private integration.
-- PR #178: `public/demo.html`, `public/demo-icon.svg`, `public/demo-sw.js`, `public/demo.webmanifest`, private demo workflow, pricing/entitlement docs and app wiring.
-- PR #178 is a local/private demo panel. Its UI is a reference for the product surface, not proof of connected production workflows.
-- The approved current plan pricing/capacity must be reconciled against the plan matrix before implementation.
+## 6. Draft PR disposition
 
-## 7. Growth and intelligence — PR #182
+- PR #163: reuse only genuinely missing compatible behavior; do not import duplicate route files or its conflicting migration 030.
+- PRs #164-#165: exclude automatic suspension/growth-guard behavior.
+- PRs #169-#171: reference help/capacity behavior only; corresponding baseline work is already present.
+- PR #172: design reference only; upload stays disabled.
+- PR #173: baseline migrations 043-045 already exist; compare semantics, do not transplant.
+- PR #174: compare buyer contract gaps; do not assume public checkout creation exists.
+- PR #175: baseline schema exists; scanner attestation remains a hard blocker.
+- PR #177: use only after entitlement rules are reconciled to Founder-approved prices/capacities.
+- PR #178 and #182: do not replace the connected seller panel with demo/local data.
+- PRs #179-#180: live gateway and real payment remain excluded.
+- PR #183: use as migration/security reference; no production database test is authorized here.
 
-- `public/demo.html` changes the PR #178 panel.
-- `scripts/test-rinovyx-private-demo.mjs` adds browser-level checks.
-- PR #182 is based directly on PR #178. Integrate the pair as a unit only after replacing local/demo-only behavior with canonical authenticated APIs.
+## 7. Explicit exclusions
 
-## 8. Migration and security blockers
-
-The source-grounded PR #183 audit identifies cross-line migration prefix collisions:
-- 030: lead conversion vs daily settlement ledger in the revenue/OFG line.
-- 047: buyer capability status, subscription billing and OFG-02 financial snapshots.
-- 048: product images vs OFG-02 financial evidence.
-- 049: buyer receipt upload vs OFG-02 consumer provenance.
-
-The complete candidate must have one unique, deterministic migration manifest. Never renumber a migration that may have been applied in a shared environment; use a reviewed forward-only correction if required. The audit also identifies the need for distinct migration, tenant-app, platform-finance, buyer-capability and scanner-verifier roles in disposable PostgreSQL tests.
-
-## 9. Selected implementation order
-
-1. Reconcile exact baseline ancestry and the current security boundary.
-2. Extract seller/store/product/customer/follow-up API and UI behavior from PR #163 without suspension files.
-3. Reconcile product capacity and taxonomy/commission requirements against approved commercial decisions.
-4. Implement buyer checkout and payment evidence only after the OFG-02 data contract and migration IDs are reconciled.
-5. Keep media uploads fail-closed until scanner attestation and negative PostgreSQL tests pass.
-6. Connect the multilingual panel and growth suite to the canonical API.
-7. Build Android only from the verified integrated commit.
-
-## 10. Explicitly excluded from this integration pass
-
-- Automatic merchant suspension, suspension scheduler/worker and related outbox.
+- Automatic merchant suspension, suspension scheduler/worker and automatic enforcement.
 - Live subscription gateway, real payment capture, payout and money movement.
 - Upload activation without independently verifiable scanner attestation.
 - Production DDL, production deployment and public release.
