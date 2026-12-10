@@ -25,5 +25,9 @@ export async function createRinovyxAuthenticatedApiApp(
     options.oidc.platformFinanceMfaPolicy,
     options.productMedia
   );
-  return createAuthenticatedApiApp({ ...options, router, media: options.productMedia });
+  return createAuthenticatedApiApp({
+    ...options,
+    router,
+    ...(options.productMedia === undefined ? {} : { media: options.productMedia })
+  });
 }
