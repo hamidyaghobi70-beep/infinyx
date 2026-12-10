@@ -5,15 +5,14 @@
  * legal/tax readiness, supplier identity, invoice treatment, and publication
  * are separately approved. No checkout or entitlement activation is performed.
  */
-export const RINOVYX_OFFER_CATALOG_VERSION = "2026-12-10.2" as const;
+export const RINOVYX_OFFER_CATALOG_VERSION = "2026-12-10.3" as const;
 
 export type RinovyxOfferCode =
   | "free"
   | "base"
   | "professional"
   | "commercial"
-  | "enterprise"
-  | "special";
+  | "enterprise";
 
 export interface RinovyxOffer {
   readonly code: RinovyxOfferCode;
@@ -62,7 +61,7 @@ export const RINOVYX_OFFERS: readonly RinovyxOffer[] = Object.freeze([
     nameFa: "حرفه‌ای",
     nameEn: "Professional",
     minActiveProducts: 31,
-    maxActiveProducts: 100,
+    maxActiveProducts: 150,
     monthlyPriceToman: "1048500",
     billingPeriod: "monthly"
   }),
@@ -71,8 +70,8 @@ export const RINOVYX_OFFERS: readonly RinovyxOffer[] = Object.freeze([
     code: "commercial",
     nameFa: "تجاری",
     nameEn: "Commercial",
-    minActiveProducts: 101,
-    maxActiveProducts: 300,
+    minActiveProducts: 151,
+    maxActiveProducts: 500,
     monthlyPriceToman: "2235000",
     billingPeriod: "monthly"
   }),
@@ -81,21 +80,11 @@ export const RINOVYX_OFFERS: readonly RinovyxOffer[] = Object.freeze([
     code: "enterprise",
     nameFa: "سازمانی",
     nameEn: "Enterprise",
-    minActiveProducts: 301,
-    maxActiveProducts: 1000,
+    minActiveProducts: 501,
+    maxActiveProducts: 2000,
     monthlyPriceToman: null,
     billingPeriod: "contract"
   }),
-  Object.freeze({
-    ...draft,
-    code: "special",
-    nameFa: "ویژه",
-    nameEn: "Special",
-    minActiveProducts: 1001,
-    maxActiveProducts: Number.MAX_SAFE_INTEGER,
-    monthlyPriceToman: null,
-    billingPeriod: "contract"
-  })
 ] satisfies readonly RinovyxOffer[]);
 
 export function findRinovyxOfferForProductCount(
