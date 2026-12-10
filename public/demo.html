@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090c14">
 <meta name="description" content="نسخه نمایشی خصوصی پنل RINOVYX؛ اطلاعات این صفحه کاملاً آزمایشی است.">
+<link rel="manifest" href="/demo.webmanifest"><link rel="icon" href="/demo-icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RINOVYX">
 <title>RINOVYX | نسخه نمایشی خصوصی</title>
 <style>
 :root{color-scheme:dark;--bg:#090c14;--panel:#121827;--panel2:#182235;--line:#29364d;--text:#f4f6fb;--muted:#9ba9bd;--blue:#477cff;--orange:#ff7a1a;--green:#57d6a0;--yellow:#f4c16e;--radius:18px}
@@ -119,6 +120,7 @@ $("agentForm").addEventListener("submit",e=>{e.preventDefault();const p=products
 function jump(id){$(id).scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.target===id))}
 document.querySelectorAll("[data-target]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.target)));document.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>jump(b.dataset.jump)));
 renderProducts();setLanguage("fa");
+if("serviceWorker" in navigator && location.protocol === "https:"){navigator.serviceWorker.register("/demo-sw.js",{scope:"/"}).catch(()=>{});}
 })();
 </script>
 </body></html>
