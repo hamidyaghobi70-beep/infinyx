@@ -154,3 +154,63 @@ The migration checker in this audit branch rejects every duplicate numeric prefi
 ## Updated disposition
 
 HOLD remains. Do not merge or execute any migration line. A single integration candidate must first be assembled from an explicitly approved ancestry graph, with every executable migration included, unique migration identities, and a documented dependency order. Preserve any migration already applied in a shared environment; use forward-only corrections where history requires them. Then run the generated checker and a complete fresh PostgreSQL 17 migration/security suite on that exact candidate SHA.
+
+
+## Migration dependency graph — source-level inspection — 2026-12-10
+
+The following dependency edges were derived by reading the actual migration SQL on the named branch refs. They describe object prerequisites, not proof that any migration has been applied. The graph is intentionally conservative: it records direct table/function dependencies visible in the reviewed files and does not assume that separate branch histories are interchangeable.
+
+### Buyer checkout and media line
+
+`feat/rinovyx-product-image-upload` currently has this local sequence:
+
+1. `046_rinovyx_buyer_checkout_payment_evidence.cjs` creates seller payment instructions, buyer disclosure versions, and buyer checkout records. It depends on the existing `tenants`, `users`, and `orders` tables, plus the disclosure table it creates before checkout rows. It also adds buyer checkout indexes, RLS/policies, and supporting functions.
+2. `047_rinovyx_buyer_capability_status.cjs` creates `rinovyx_buyer_checkout_status(bytea)`, which reads the checkout and payment-instruction tables from 046. It therefore cannot precede 046.
+3. `048_rinovyx_product_images.cjs` creates product-image metadata and references existing `users` and `products(tenant_id, product_id)`. It is logically independent of buyer receipt review, but shares the same numeric prefix as OFG-02 migration 048.
+4. `049_rinovyx_buyer_receipt_upload.cjs` depends on buyer checkout and payment-instruction structures from 046, the capability-status function from 047 (it changes its owner), and buyer receipt/review-event structures established in this migration. It creates a NOLOGIN BYPASSRLS buyer executor role and a SECURITY DEFINER clean-receipt path. The later PR #184 security correction must be evaluated with this exact ownership/grant state; migration 051 revokes app EXECUTE but does not, by itself, replace the BYPASSRLS owner model.
+5. `050_rinovyx_buyer_receipt_finance_review.cjs` depends on the receipt/review-event tables and buyer executor role created by 049, and updates the buyer status function to include receipt-review state. It also uses platform finance authorization structures established earlier in the common migration lineage.
+
+The buyer/media branch's 048 product-image migration is not a prerequisite for buyer receipt finance review merely because it is numerically between 047 and 049. The source-level dependency is that 049/050 build on the 046 checkout foundation and receipt objects; the image metadata line is a separate feature branch concern.
+
+### OFG-02 financial line
+
+`feature/rinovyx-ofg-02-calculation-engine` has these direct dependencies:
+
+- `041_rinovyx_order_payment_receipts.cjs` creates immutable order-payment receipt evidence and references the existing `orders` and `users` tables.
+- `047_rinovyx_order_financial_snapshots.cjs` creates one immutable financial snapshot per order and references `orders(tenant_id, order_id)`. It also validates that the snapshot matches the draft order's existing totals and currency.
+- `048_rinovyx_order_financial_evidence.cjs` alters `order_items` and the snapshot table from 047, then creates item allocations, discount evaluations, and discount allocations. It therefore requires both the pre-existing `order_items` table and OFG-02 snapshot 047.
+- `049_rinovyx_order_financial_consumer_provenance.cjs` alters `rinovyx_order_payment_receipts` from 041 and `rinovyx_commission_assessments` from the earlier revenue lineage, adds foreign keys to the snapshot table from 047, and validates allocation/evidence completeness introduced in 048. Its effective prerequisites are therefore 041, the relevant commission-assessment foundation, and OFG-02 047 plus 048.
+
+This gives the core OFG-02 chain: `047 snapshot → 048 item/discount evidence → 049 receipt and commission consumer provenance`. Migration 047 additionally requires the existing order foundation; 048 requires the existing order-item foundation; 049 requires both the payment-receipt and commission-assessment foundations. Numeric ordering alone does not establish those prerequisites if the branches are combined without their common ancestors.
+
+### Subscription billing line
+
+PR #180's `047_rinovyx_subscription_billing_foundation.cjs` creates subscription, invoice, payment-attempt, and payment-event tables. Its direct external prerequisite visible in the reviewed SQL is `public.tenants`; the other foreign keys are internal to the tables created in the same migration. It is functionally separate from the buyer capability and OFG-02 snapshot migrations, but the same prefix 047 means all three cannot coexist in a single migration directory unchanged.
+
+### Confirmed collision and integration consequences
+
+The reviewed SQL confirms that the cross-line prefix collisions are not merely filename differences:
+
+| Prefix | Buyer/media line | OFG-02 line | Subscription line |
+|---|---|---|---|
+| 047 | Buyer checkout capability function | Order financial snapshots | Subscription billing foundation |
+| 048 | Product image metadata and scan transition | Order financial item/discount evidence | — |
+| 049 | Buyer receipt upload and clean-receipt registration | Financial receipt/commission provenance | — |
+
+The revenue/OFG line also contains two distinct 030 files in the same tree: daily settlement ledger and lead-conversion tracking. The generated checker correctly rejects this duplicate; it cannot be made green by treating 030 as a permitted exception.
+
+### Safe assembly order — not an authorization to renumber
+
+A candidate integration plan must first choose one exact shared ancestor and include its complete prior migrations. At the feature level, the dependency constraints are:
+
+- Buyer checkout: 046 before 047 capability status; 046/047 before 049 receipt upload; 049 before 050 finance review.
+- Product images: existing users/products foundation before image metadata 048; trusted scan-transition remediation must be applied only after its identity/grant model is settled.
+- OFG-02: existing orders/order-items/commission foundations before financial snapshots 047; 047 before evidence 048; 041 plus 047/048 before consumer provenance 049.
+- Subscription billing: tenants foundation before its billing 047.
+- All migration identities must be globally unique in the assembled directory, including both 030 files and the 047/048/049 cross-line collisions.
+
+Do not mechanically concatenate these feature-local sequences or assign new prefixes yet. The exact branch ancestry is still divergent, the applied migration ledger for any shared environment is unknown, and the audit branch is not a complete integration candidate. Preserve any already-applied filename; where history has been applied, use a reviewed forward-only corrective migration rather than renaming it.
+
+### Current PR #183 observation
+
+At this inspection, PR #183 remains open and Draft, with head `5018ce14c24dddf3a4d3e8332923fd34274f2f86`. GitHub currently reports `mergeable=true` (this differs from the earlier cached observation), but no pull-request workflow run was returned for this exact head SHA. Mergeability is not validation and does not change the HOLD disposition. No migration was executed, and no database, merge, or deployment action was performed.
