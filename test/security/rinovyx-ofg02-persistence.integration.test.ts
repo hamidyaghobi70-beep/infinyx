@@ -369,6 +369,83 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     }
   });
 
+
+  it("preserves legacy subtotal-only receipt and commission semantics", async () => {
+    const tx = await admin.connect();
+    const legacyOrderId = randomUUID();
+    const legacySnapshotId = randomUUID();
+    const legacyItemId = randomUUID();
+    const legacyReceiptId = randomUUID();
+    const legacyAssessmentId = randomUUID();
+    try {
+      await tx.query("BEGIN");
+      await tx.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      const products = await tx.query<{ product_id: string }>(
+        "SELECT product_id::text AS product_id FROM products WHERE tenant_id = $1 LIMIT 1",
+        [tenantId]
+      );
+      const productId = products.rows[0]?.product_id;
+      if (!productId) throw new Error("Synthetic legacy product is missing");
+
+      await tx.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 500, 500)`,
+        [legacyOrderId, tenantId]
+      );
+      await tx.query(
+        `INSERT INTO order_items
+           (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+            quantity, unit_price_minor_units, line_total_minor_units,
+            currency_code, currency_minor_unit_exponent)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Legacy Synthetic Item',
+                 1, 500, 500, 'USD', 2)`,
+        [legacyItemId, tenantId, legacyOrderId, productId]
+      );
+      await tx.query(
+        `INSERT INTO rinovyx_order_financial_snapshots
+           (snapshot_id, tenant_id, order_id, currency_code,
+            currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+            discount_minor_units, tax_minor_units, shipping_minor_units,
+            other_charge_minor_units, payable_total_minor_units, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 500, 0, 0, 0, 0, 500,
+                 'legacy-subtotal-only-v1')`,
+        [legacySnapshotId, tenantId, legacyOrderId]
+      );
+      await tx.query(
+        `UPDATE orders SET status = 'confirmed', confirmed_at = clock_timestamp()
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, legacyOrderId]
+      );
+      await tx.query(
+        `INSERT INTO rinovyx_order_payment_receipts
+           (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+            currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 500, 'USD', 2, $4::uuid, $5, $6::uuid,
+                 'legacy-subtotal-only-v1')`,
+        [legacyReceiptId, tenantId, legacyOrderId, userId, `legacy-${randomUUID()}`, legacySnapshotId]
+      );
+      await tx.query(
+        `INSERT INTO rinovyx_commission_assessments
+           (assessment_id, tenant_id, order_id, campaign_id, currency_code,
+            currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
+            commission_minor_units, settlement_date, state,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, NULL, 'USD', 2, 500, 0, 0,
+                 DATE '2026-12-10', 'payable', $4::uuid, 'legacy-subtotal-only-v1')`,
+        [legacyAssessmentId, tenantId, legacyOrderId, legacySnapshotId]
+      );
+      await tx.query("COMMIT");
+    } catch (error) {
+      await tx.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      tx.release();
+    }
+  });
+
   it("rejects mutation of immutable OFG-02 evidence", async () => {
     await expect(admin.query(
       `UPDATE rinovyx_order_financial_item_allocations
