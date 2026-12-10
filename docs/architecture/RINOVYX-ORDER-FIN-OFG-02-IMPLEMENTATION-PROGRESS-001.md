@@ -5,7 +5,7 @@
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
-- Latest comparison: 18 commits ahead of the design baseline, 0 behind, at the latest read-only comparison.
+- Branch comparison: use the live GitHub compare against the design baseline; this report does not hard-code a moving commit count.
 
 ## 1. Authorization boundary
 
