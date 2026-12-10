@@ -27,6 +27,7 @@ on:
       - feature/rinovyx-zarinpal-subscription-gateway
   pull_request:
     branches:
+      - feature/rinovyx-hybrid-revenue-architecture
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - feature/rinovyx-revenue-loop-mvp
