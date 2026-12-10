@@ -112,6 +112,17 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
   });
 
+  it("accepts Facebook as an explicitly attributed opportunity source", async () => {
+    const { pool, calls } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const response = await request(app).post("/store/customers").query({ tenantId })
+      .send({ recordType: "lead", name: "فرصت فیسبوک", source: "facebook" });
+
+    expect(response.status).toBe(201);
+    const insert = calls.find(call => call.sql.includes("INSERT INTO customers"));
+    expect(insert?.values[6]).toBe("facebook");
+  });
+
   it("rejects unknown or inactive campaign codes without creating a customer record", async () => {
     const { pool, calls } = createCustomerPool(false);
     const app = await appWithPool(pool);
