@@ -15,6 +15,19 @@ describe("HTTP foundation", () => {
   });
 
 
+  it("serves the isolated multilingual RINOVYX demo without enabling live data", async () => {
+    const response = await request(app).get("/demo");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain("RINOVYX");
+    expect(response.text).toContain("نسخه نمایشی");
+    expect(response.text).toContain('value="ar"');
+    expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
+    expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
   it("serves the isolated platform finance console outside the seller dashboard", async () => {
     const response = await request(app).get("/platform/finance");
 
