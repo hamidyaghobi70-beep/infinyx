@@ -56,7 +56,7 @@ exports.up = pgm => {
         REFERENCES public.rinovyx_subscriptions(tenant_id, subscription_id) ON DELETE RESTRICT,
       CONSTRAINT rinovyx_subscription_invoice_period_order CHECK (period_end > period_start),
       CONSTRAINT rinovyx_subscription_invoice_issue_state
-        CHECK ((status = 'draft' AND issued_at IS NULL) OR status <> 'draft'),
+        CHECK ((status = 'draft' AND issued_at IS NULL) OR (status <> 'draft' AND issued_at IS NOT NULL)),
       CONSTRAINT rinovyx_subscription_invoice_paid_state
         CHECK ((status = 'paid') = (paid_at IS NOT NULL)),
       CONSTRAINT rinovyx_subscription_invoice_id_shape
@@ -166,15 +166,25 @@ exports.up = pgm => {
     BEGIN
       IF (OLD.tenant_id, OLD.invoice_id, OLD.subscription_id, OLD.total_minor_units,
           OLD.currency_code, OLD.currency_minor_unit_exponent, OLD.period_start,
-          OLD.period_end, OLD.invoice_snapshot, OLD.issued_at)
+          OLD.period_end, OLD.invoice_snapshot)
          IS DISTINCT FROM
          (NEW.tenant_id, NEW.invoice_id, NEW.subscription_id, NEW.total_minor_units,
           NEW.currency_code, NEW.currency_minor_unit_exponent, NEW.period_start,
-          NEW.period_end, NEW.invoice_snapshot, NEW.issued_at) THEN
-        RAISE EXCEPTION 'Issued subscription invoice snapshots are immutable'
+          NEW.period_end, NEW.invoice_snapshot) THEN
+        RAISE EXCEPTION 'Subscription invoice snapshots are immutable'
+          USING ERRCODE = '55000';
+      END IF;
+      IF OLD.status = 'draft' AND NEW.status = 'issued' THEN
+        IF OLD.issued_at IS NOT NULL OR NEW.issued_at IS NULL THEN
+          RAISE EXCEPTION 'Invoice issuance timestamp must be set exactly once'
+            USING ERRCODE = '23514';
+        END IF;
+      ELSIF OLD.issued_at IS DISTINCT FROM NEW.issued_at THEN
+        RAISE EXCEPTION 'Issued invoice timestamp is immutable'
           USING ERRCODE = '55000';
       END IF;
       IF OLD.status <> NEW.status AND NOT (
+        (OLD.status = 'draft' AND NEW.status = 'issued') OR
         (OLD.status = 'issued' AND NEW.status IN ('paid', 'void', 'uncollectible')) OR
         (OLD.status = 'paid' AND NEW.status = 'refunded')
       ) THEN
