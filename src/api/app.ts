@@ -23,6 +23,9 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   const application = express();
 
   application.disable("x-powered-by");
+  // Render terminates TLS and forwards one trusted proxy hop. This keeps
+  // express-rate-limit client IP detection valid without trusting arbitrary chains.
+  application.set("trust proxy", 1);
   // Apply the request budget before parsing bodies so rejected traffic does not
   // consume JSON parsing work first. Keep the parser's explicit size ceiling.
   application.use(rateLimit({
