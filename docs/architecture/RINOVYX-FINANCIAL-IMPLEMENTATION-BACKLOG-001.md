@@ -468,3 +468,14 @@ The audit confirms that order CRUD, seller payment receipts, campaign-attributed
 Exact-head GitHub Actions CI #5098 and Browser E2E #1347 both completed successfully. A separate Cloudflare preview build comment reports Failed / Not deployed. The audit did not access production data, run tests or migrations, or change source code.
 
 **Disposition:** NOT READY FOR CUSTOMER BILLING OR FINANCIAL ACTIVATION — RELEASE HOLD. This audit is source evidence only; every implementation, data, provider, worker, cutover, publication, merge, release and deployment gate remains separate. PR #177 must remain Open/Draft/Not Merged.
+
+
+## 32. Order financial gap closure implementation specification — R0.1.0
+
+Registered task-level specification: `docs/architecture/RINOVYX-ORDER-FIN-GAP-CLOSURE-001.md` (ID: `RINOVYX-ORDER-FIN-GAP-CLOSURE-001`, R0.1.0), pinned to reviewed PR #177 baseline `c4df84ab9cfd252f328fe22edb2b97f4fb8b6772`.
+
+The specification translates the existing Order Financial Data Contract, snapshot schema design, migration plan, PostgreSQL test specification and reconciliation protocol into OFG-00..OFG-06. It maps exact source touchpoints in order creation/update, migration 026, receipt migration 041 and commission assessment; separates full customer payable from net-merchandise commission basis; and defines additive snapshot persistence, atomic confirmation, receipt shadow, commission shadow, historical classification, independent cutovers, 22 acceptance scenarios and stop conditions.
+
+This is an implementation specification only. No code, SQL, migration, test execution, database access, backfill, RLS/grant change, receipt/commission runtime change, provider, worker, financial operation, publication, merge, release or deployment is authorized. All OFG work packages remain NOT STARTED / NOT EXECUTED pending separate Founder authorization.
+
+**Disposition:** DRAFT — IMPLEMENTATION SPECIFICATION ONLY — NOT APPROVED FOR IMPLEMENTATION. PR #177 must remain Open/Draft/Not Merged.
