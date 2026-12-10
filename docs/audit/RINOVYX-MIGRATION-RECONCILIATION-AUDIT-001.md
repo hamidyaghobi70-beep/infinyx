@@ -480,3 +480,13 @@ The same public help page also described commission as based on the merchandise 
 - PR #175 latest help-page head: `d1abc9683d11e0a9cec1788b559248d9b1316580`. CI run `48625269515` was pending with no jobs assigned at the last poll; no pass is claimed.
 - PR #180 latest catalog/test/docs head: `c28047939518589f974fc49dbaf7952939544ca2`. CI run `48625195691` was still running, with six verification jobs active/completed and two macOS jobs queued; Browser E2E run `48625195774` was still running. No full pass is claimed.
 - Both PRs remain Draft and GitHub reports mergeable=false. The updates are isolated on their existing feature branches; no merge, deployment, billing activation or migration execution occurred.
+
+
+## Free-capacity enforcement scope — implementation caveat
+
+Source review of migration 042 and `src/api/rinovyx-store-router.ts` found that the current three-product guard is **not plan-aware**:
+- Migration 042's database trigger rejects the fourth active product for every tenant; it does not inspect an active subscription or an entitlement record.
+- The store API also uses a fixed `FREE_ACTIVE_PRODUCT_LIMIT = 3` for product creation, with no paid-plan lookup.
+- This is safe as a fail-closed V0.1 restriction while all paid offers remain draft and non-purchasable, but it means Base/Professional/Commercial/Enterprise capacity is not currently delivered even though those offers are now correctly catalogued.
+- Before any paid plan is published or activated, both API and database enforcement must be redesigned around one authoritative, transactionally checked entitlement/capacity source. The database must remain the final concurrency-safe guard; API-only checks are insufficient. Tests must cover each plan boundary, expiry/suspension, downgrade behavior, concurrent creates, and archived-product restore.
+- No migration or runtime capacity guard was changed in this audit. The Founder decision resolves the Free tier number only; it does not authorize paid entitlement activation.
