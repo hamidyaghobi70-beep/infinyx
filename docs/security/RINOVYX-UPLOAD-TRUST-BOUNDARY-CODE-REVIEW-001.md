@@ -84,6 +84,10 @@ A passing route unit test is not evidence that the PostgreSQL trust boundary is 
 
 The Neon branch `rinovyx-migration-audit-20261210` is an empty-schema audit branch. Its role/catalog observations are not a substitute for applying the candidate migrations to a disposable database with the complete schema. No migration was applied during this review. Consequently, effective privileges of the newly created executor roles and runtime role memberships remain unverified.
 
+### Additional audit-branch role observation
+
+A read-only catalog query on the empty Neon audit branch found the connected `rinovyx_app` role is not a least-privilege runtime fixture: it has LOGIN, `CREATEDB`, `CREATEROLE`, `REPLICATION` and `BYPASSRLS` (it is not marked SUPERUSER). This observation is specific to the Neon audit branch and must not be generalized to any deployed environment. It means the branch cannot be used to validate the intended app-role privilege boundary. Before a PostgreSQL security test is meaningful, provision a disposable database with separate runtime roles matching the intended deployment grants and inspect direct plus inherited memberships. No role was altered during this review.
+
 ## 7. Release and governance gates
 
 - Keep migrations 048–050 and both upload routes blocked from activation until remediation is implemented.
