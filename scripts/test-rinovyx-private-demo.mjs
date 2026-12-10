@@ -92,6 +92,30 @@ try {
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "هوش و رشد کسب‌وکار");
   assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "لایه هوشمندی و رشد RINOVYX");
 
+  // Product capacity and image validation are local-demo controls; no file is uploaded.
+  await page.locator("#productForm button[type=submit]").click();
+  assert.match(await page.locator("#productStatus").textContent(), /ظرفیت|محدودیت/u);
+  await page.locator("#demoPlan").selectOption("base");
+  const imageInput = page.locator("#productImages");
+  await imageInput.setInputFiles(Array.from({ length: 6 }, (_, index) => ({
+    name: `extra-${index}.png`, mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgo=", "base64")
+  })));
+  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  await imageInput.setInputFiles({ name: "invalid.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  await imageInput.setInputFiles({ name: "oversized.png", mimeType: "image/png", buffer: Buffer.alloc(3 * 1024 * 1024 + 1) });
+  assert.notEqual(await page.locator("#productStatus").textContent(), "");
+  await imageInput.setInputFiles({
+    name: "sample.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
+  });
+  assert.equal(await page.locator("#imagePreview img").count(), 1);
+  await page.locator('#productForm input[name="name"]').fill("آزمون تصویر");
+  await page.locator('#productForm input[name="price"]').fill("120000");
+  await page.locator('#productForm button[type=submit]').click();
+  assert.match(await page.locator("#productStatus").textContent(), /افزوده|ثبت/u);
+  assert.equal(await page.locator("#metricProducts").textContent(), "۴");
+
   await page.setViewportSize({ width: 375, height: 812 });
   const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
   assert.ok(dimensions.content <= dimensions.viewport + 1, "private demo must not create horizontal page overflow on mobile");
