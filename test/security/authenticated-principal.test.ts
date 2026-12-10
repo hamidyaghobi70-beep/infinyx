@@ -282,14 +282,14 @@ describe("personal memory scope", () => {
       userId: internalUserId,
       issuer,
       subject: "provider-subject-1",
-      sessionBindingDigest: Buffer.alloc(32, 7).toString("base64url"),
+      sessionBindingDigest: Buffer.alloc(32, 7).toString("hex"),
       idleExpiresAt,
       absoluteExpiresAt
     });
     const principal = createWebSessionAuthenticatedPrincipal(session, "infinyx-api", currentTime);
     expect(principal.expiresAt).toBe(Math.floor(idleExpiresAt.getTime() / 1000));
     expect(principal.audience).toEqual(["infinyx-api"]);
-    expect(principal.sessionBindingDigest).toBe(Buffer.alloc(32, 7).toString("base64url"));
+    expect(principal.sessionBindingDigest).toBe(Buffer.alloc(32, 7).toString("hex"));
     expect(() => createWebSessionAuthenticatedPrincipal(
       session,
       "infinyx-api",
@@ -303,7 +303,7 @@ describe("personal memory scope", () => {
       userId: internalUserId,
       issuer,
       subject: "provider-subject-1",
-      sessionBindingDigest: Buffer.alloc(32, 8).toString("base64url"),
+      sessionBindingDigest: Buffer.alloc(32, 8).toString("hex"),
       idleExpiresAt: new Date("2026-12-05T00:30:00.000Z"),
       absoluteExpiresAt: new Date("2026-12-06T00:00:00.000Z")
     };
@@ -323,7 +323,7 @@ describe("personal memory scope", () => {
       userId: internalUserId,
       issuer,
       subject: "provider-subject-1",
-      sessionBindingDigest: Buffer.alloc(32, 9).toString("base64url"),
+      sessionBindingDigest: Buffer.alloc(32, 9).toString("hex"),
       idleExpiresAt: new Date("2026-12-05T00:30:00.000Z"),
       absoluteExpiresAt: new Date("2026-12-06T00:00:00.000Z")
     };
