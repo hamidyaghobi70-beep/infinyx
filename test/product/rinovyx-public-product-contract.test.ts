@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 
 const panelUrl = new URL("../../public/index.html", import.meta.url);
 const helpUrl = new URL("../../public/help.html", import.meta.url);
+const financeUrl = new URL("../../public/platform-finance.html", import.meta.url);
 
 describe("RINOVYX public product contract", () => {
   it("uses the approved seller-facing labels and avoids the rejected infinity mark", async () => {
     const panel = await readFile(panelUrl, "utf8");
     const help = await readFile(helpUrl, "utf8");
+    const finance = await readFile(financeUrl, "utf8");
 
     expect(panel).toContain("فرصت‌های خرید و فروش");
     expect(panel).toContain("عامل بازاریابی هوشمند RINOVYX");
@@ -19,6 +21,7 @@ describe("RINOVYX public product contract", () => {
     expect(panel).not.toContain("۲۰ محصول فعال");
     expect(panel).not.toContain("∞");
     expect(help).not.toContain("∞");
+    expect(finance).not.toContain("∞");
   });
 
   it("publishes only the Founder-approved product capacity and prices", async () => {
