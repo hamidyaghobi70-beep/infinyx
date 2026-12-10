@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const panelUrl = new URL("../../public/index.html", import.meta.url);
 const helpUrl = new URL("../../public/help.html", import.meta.url);
 const financeUrl = new URL("../../public/platform-finance.html", import.meta.url);
+const facebookMigrationUrl = new URL("../../migrations/055_rinovyx_facebook_marketing_channel.cjs", import.meta.url);
 
 describe("RINOVYX public product contract", () => {
   it("uses the approved seller-facing labels and avoids the rejected infinity mark", async () => {
@@ -38,6 +39,16 @@ describe("RINOVYX public product contract", () => {
     expect(help).toContain("Commercial از ۱۵۱ تا ۵۰۰ محصول (۲٬۲۳۵٬۰۰۰ تومان)");
     expect(help).toContain("Enterprise از ۵۰۱ تا ۲٬۰۰۰ محصول با قیمت توافقی");
     expect(help).not.toContain("Special");
+  });
+
+  it("exposes Facebook as a supported local marketing and attribution channel", async () => {
+    const panel = await readFile(panelUrl, "utf8");
+    const migration = await readFile(facebookMigrationUrl, "utf8");
+
+    expect(panel).toContain('<option value="facebook">فیسبوک</option>');
+    expect(migration).toContain("channel IN ('instagram', 'facebook'");
+    expect(migration).toContain("source IN ('manual', 'instagram', 'facebook'");
+    expect(migration).toContain("cannot roll back while Facebook campaign or customer-source records exist");
   });
 
   it("does not advertise disabled buyer receipt or media upload flows as active", async () => {
