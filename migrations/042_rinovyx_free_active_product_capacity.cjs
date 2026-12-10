@@ -43,8 +43,8 @@ exports.up = (pgm) => {
            AND archived_at IS NULL
            AND (TG_OP = 'INSERT' OR product_id <> NEW.product_id);
 
-        IF active_count >= 20 THEN
-          RAISE EXCEPTION 'Free stores may have at most 20 active products'
+        IF active_count >= 3 THEN
+          RAISE EXCEPTION 'Free stores may have at most 3 active products'
             USING ERRCODE = '23514',
                   CONSTRAINT = 'products_active_capacity_limit';
         END IF;
