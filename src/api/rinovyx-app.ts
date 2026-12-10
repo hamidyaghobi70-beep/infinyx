@@ -4,12 +4,15 @@ import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
+import type { PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
 
 export interface RinovyxAuthenticatedApiAppOptions extends Omit<AuthenticatedApiAppOptions, "router" | "media"> {
   /** Omit until a durable private volume and healthy malware scanner are configured. */
   readonly productMedia?: RinovyxMediaDependencies;
   /** Separate LOGIN pool whose session user is a member of infinyx_platform_finance_api only. */
   readonly platformFinancePool?: Pool;
+  /** Omit until the database verifier key is provisioned; finance routes then fail closed with 503. */
+  readonly financeMfaAssertionIssuer?: PlatformFinanceMfaAssertionIssuer;
 }
 
 /**
@@ -27,7 +30,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
     options.productMedia,
-    options.platformFinancePool
+    options.platformFinancePool,
+    options.financeMfaAssertionIssuer
   );
   return createAuthenticatedApiApp({
     ...options,
