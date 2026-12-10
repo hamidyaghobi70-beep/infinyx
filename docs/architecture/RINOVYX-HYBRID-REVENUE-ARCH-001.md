@@ -573,3 +573,18 @@ The detailed financial architecture is decomposed into:
 All FIN documents are DRAFT — DESIGN ONLY. Subscription, AI usage and commission remain separate ledgers and authorization domains. No implementation, schema/migration, database permission/RLS, provider connection, payment operation, worker activation, production enforcement, deployment, release or onboarding is authorized.
 
 The current authenticated router evidence inspected at commit fca126429bbd0cd526769e753a2cf600c10478fc did not show a Subscription Router in the authenticated route composition. This evidence must not be represented as proof of live subscription billing. Fresh repository verification is required before any later implementation claim.
+
+## V0.1 catalog supersession addendum — 2026-12-10
+
+The older four-plan price anchors and proposed quarterly/semiannual/annual discounts recorded in this historical architecture/decision document are superseded for the current V0.1 catalog by the Founder-approved catalog version `2026-12-10.2`:
+
+| Plan | Active products | Monthly price |
+|---|---:|---:|
+| Free | 0–3 | Free |
+| Base | 4–30 | 448,500 toman |
+| Professional | 31–100 | 1,048,500 toman |
+| Commercial | 101–300 | 2,235,000 toman |
+| Enterprise | 301–1,000 | Custom quote |
+| Special | Above 1,000 | Custom quote |
+
+The current V0.1 catalog has no free trial and no approved quarterly, semiannual or annual billing discounts. These values are approved as the design baseline only; paid plans remain draft/non-purchasable until server-side entitlements, invoice/checkout verification, legal/accounting review and separate activation approval. Historical DEC-FIN-06 entries remain in place for audit context but must not be used as the current V0.1 catalog.
