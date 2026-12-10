@@ -33,7 +33,7 @@ exports.down = pgm => {
         DROP CONSTRAINT customers_source_shape,
         ADD CONSTRAINT customers_source_shape
           CHECK (source IN ('manual', 'instagram', 'website', 'referral', 'other', 'unknown'));
-    END
+    END;
     $rollback$;
   `);
 };
