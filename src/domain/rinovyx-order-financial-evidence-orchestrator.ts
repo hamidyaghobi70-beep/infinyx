@@ -59,7 +59,7 @@ export async function calculateDraftOrderFromEvidence(
   let tenantId: string;
   try {
     if (typeof orderId !== "string" || orderId.trim().length === 0 ||
-        orderId.length > 128 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(orderId)) {
+        orderId.length > 128 || /[\u0000-\u001f\u007f-\u009f]/u.test(orderId)) {
       throw new Error("invalid order selector");
     }
     tenantId = getTenantTransactionContext(transaction, principal).tenantId;
