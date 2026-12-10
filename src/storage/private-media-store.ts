@@ -39,6 +39,9 @@ export class FilesystemPrivateMediaStore implements PrivateMediaStore {
   private constructor(private readonly root: string) {}
 
   static async create(rootPath: string, durableVolumeConfirmed: boolean): Promise<FilesystemPrivateMediaStore> {
+    if (process.platform === "win32") {
+      throw new TypeError("Filesystem private media storage requires POSIX owner-only permission enforcement; Windows is unsupported.");
+    }
     if (!durableVolumeConfirmed || !isAbsolute(rootPath) || resolve(rootPath) === "/" ||
         rootPath.trim() !== rootPath) {
       throw new TypeError("A confirmed absolute private durable-volume path is required.");
