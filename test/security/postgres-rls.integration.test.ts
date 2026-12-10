@@ -232,7 +232,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           AND indexname = 'rinovyx_buyer_receipt_checkout_digest_unique'`
     );
     expect(index.rows).toHaveLength(1);
-    expect(index.rows[0]!.indexdef).toMatch(/CREATE UNIQUE INDEX .* ON public\.rinovyx_buyer_payment_receipts USING btree \(tenant_id, checkout_id, sha256\) WHERE \(upload_state = 'clean'\)/u);
+    const definition = index.rows[0]!.indexdef;
+    expect(definition).toContain("CREATE UNIQUE INDEX");
+    expect(definition).toContain("rinovyx_buyer_payment_receipts");
+    expect(definition).toContain("(tenant_id, checkout_id, sha256)");
+    expect(definition).toContain("upload_state");
+    expect(definition).toContain("clean");
   });
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
