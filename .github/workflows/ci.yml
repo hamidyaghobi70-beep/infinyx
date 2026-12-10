@@ -19,6 +19,7 @@ on:
       - feature/rinovyx-suspension-enforcement-mvp
       - feature/rinovyx-dispute-workflow-mvp
       - feature/rinovyx-financial-adjustment-mvp
+      - feature/rinovyx-hybrid-revenue-architecture
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
@@ -31,6 +32,7 @@ on:
       - feature/rinovyx-suspension-enforcement-mvp
       - feature/rinovyx-dispute-workflow-mvp
       - feature/rinovyx-financial-adjustment-mvp
+      - feature/rinovyx-hybrid-revenue-architecture
       - integration/infinyx-core-runtime-v1
       - foundation/repository-foundation
       - main
