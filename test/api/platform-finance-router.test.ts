@@ -45,6 +45,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.infinyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -151,6 +152,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -194,6 +196,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "non-finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -237,6 +240,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -285,6 +289,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
