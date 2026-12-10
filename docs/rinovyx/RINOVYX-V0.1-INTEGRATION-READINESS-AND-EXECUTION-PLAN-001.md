@@ -94,6 +94,7 @@ The following order is dependency-aware; a step is complete only after exact-hea
 
 - [ ] **Wave 0 — Policy reconciliation:** update PR descriptions/docs that conflict with DEC-FIN-01/02/09 and the approved plan catalog; record superseded drafts.
 - [ ] **Wave 1 — Runtime base:** review PR #163 and #164; confirm authentication, tenant isolation, role boundaries, security middleware, startup readiness and full CI.
+- [ ] **Wave 1A — OFG-02 base and authorization reconciliation:** review the 73-commit delta since the last 49/49 synthetic verification; obtain exact-head calculation/typecheck/build evidence; reconcile the pending persistence-authorization request against the existing draft migrations 048/049; resolve the 047–049 chain. Do not run the disposable PostgreSQL migration/RLS workflow or modify persistence/RLS until the Founder explicitly authorizes the exact bounded scope. No production database action is included.
 - [ ] **Wave 2 — Settlement policy-safe path:** retain auditable settlement calculations and manual review; remove automatic suspension from V0.1 and prove disputes/UNKNOWN_OUTCOME cannot trigger restriction.
 - [ ] **Wave 3 — Help and capacity:** reconcile #169/#170/#171, resolve merge conflicts, verify 3-product server/database enforcement and exact-head PostgreSQL tests.
 - [ ] **Wave 4 — Product and buyer evidence:** correct #172/#173; complete public store identity, product purchasability/stock and immutable order snapshots; then finish buyer disclosure, receipt upload, malware scan and independent finance review.
