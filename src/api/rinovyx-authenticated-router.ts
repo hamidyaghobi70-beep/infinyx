@@ -19,6 +19,7 @@ import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
+import type { PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -33,14 +34,17 @@ export function createRinovyxAuthenticatedApiRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
   productMedia?: RinovyxMediaDependencies,
-  platformFinancePool?: Pool
+  platformFinancePool?: Pool,
+  financeMfaAssertionIssuer?: PlatformFinanceMfaAssertionIssuer
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   if (platformFinancePool) {
-    router.use("/platform", createPlatformFinanceRouter(platformFinancePool, mfaPolicy, undefined, productMedia));
+    router.use("/platform", createPlatformFinanceRouter(
+      platformFinancePool, mfaPolicy, undefined, productMedia, financeMfaAssertionIssuer
+    ));
   } else {
     // Finance operations remain unavailable until a separately provisioned
     // LOGIN role is supplied; never fall back to the ordinary application pool.
