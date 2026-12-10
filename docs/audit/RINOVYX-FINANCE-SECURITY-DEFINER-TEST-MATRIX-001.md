@@ -94,3 +94,20 @@ Additional tests:
 - Verify the buyer token/hash is never forwarded to scanner/verifier services, logs, tracing attributes, or error messages.
 
 These checks are specifications only; no PostgreSQL test has been executed.
+
+
+## API MFA provenance review — exact source paths
+
+Reviewed `src/web/oidc-bff.ts`, `src/web/session-store.ts`, `src/web/session-auth.ts`, `src/core/verified-web-session.ts`, `src/core/authenticated-principal.ts`, `src/api/platform-finance-router.ts`, and `src/security/mfa-assurance.ts` at the buyer-checkout branch source.
+
+The application-side step-up path is materially stronger than a caller-supplied request flag: OIDC callback processing obtains verified ID-token claims through the OIDC client, parses bounded `auth_time`/`acr`/`amr`, checks the configured ACR/AMR and maximum age, binds the step-up transaction to the existing session ID and exact user/issuer/subject, then atomically persists the assurance in the encrypted session token bundle. The session store retrieves that bundle from PostgreSQL and marks the session with a module-private verification marker; session-auth creates the authenticated principal only from that verified stored session. Finance routes require a configured policy and check freshness before invoking list/content/review SECURITY DEFINER functions. If policy is absent, the check fails closed. The OIDC step-up request uses configured `acr_values`, `prompt=login`, and `max_age=0`.
+
+This supports the conclusion that the normal HTTP route checks fresh MFA at the API layer. It does **not** make the database's `app.user_id` GUC an authenticated database identity, nor does it bind the MFA assertion to a SQL call. The SECURITY DEFINER functions independently check actor/GUC equality, active staff/account and permission, but do not inspect a database-verifiable MFA assertion. A direct SQL client with ordinary-app EXECUTE can therefore avoid the API's MFA gate if it can set the GUC and provide an eligible staff UUID. Treat this as a database trust-boundary defect, not evidence that the normal HTTP route omits MFA.
+
+Required additional tests:
+- OIDC callback step-up rejects missing, malformed, stale, future-dated, wrong-ACR and wrong-AMR claims; rejects a step-up transaction whose session ID or user/issuer/subject binding changes.
+- Session persistence round-trip retains the verified assurance only inside the encrypted token bundle; caller-supplied request fields cannot create a verified session or principal.
+- Finance routes fail closed when policy is absent and reject stale assurance before any protected SQL function call.
+- On PostgreSQL, invoke each granted finance SECURITY DEFINER function as the ordinary app role after setting `app.user_id` to an eligible staff UUID, with no step-up proof. The database must reject the call after remediation; repeat with absent, stale, malformed and replayed proof.
+
+Source-level review only. These code paths and existing unit/API tests were inspected, but no test suite or live OIDC provider was executed in this audit turn.
