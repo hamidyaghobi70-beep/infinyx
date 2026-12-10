@@ -446,3 +446,14 @@ Defines WP-00..WP-12: exact-head inventory; contract/ownership closure; shared m
 The artifact is planning-only. It authorizes no implementation, migration, data access, test execution, backfill, financial posting, provider, worker, cutover, billing or release.
 
 **Disposition:** DRAFT — IMPLEMENTATION PLANNING ONLY — NOT APPROVED FOR EXECUTION.
+
+
+## 30. Financial implementation execution sequence — R0.1.0
+
+Registered sequencing artifact: `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-EXECUTION-SEQUENCE-001.md` (ID: `RINOVYX-FIN-IMPLEMENTATION-SEQUENCE-001`).
+
+Defines S00–S13 as an evidence-gated execution sequence: exact-head inventory; contract closure; shared safety foundations; order snapshot; reconciliation dry-run; commission shadow; non-production backfill rehearsal; receipt readiness; commission readiness; subscription; AI usage/quota; AI provider-cost reconciliation; cross-domain operations/recovery; integrated exact-head acceptance. Includes task-level steps, dependencies, critical path, parallelization rules, evidence package structure, completion states and revalidation triggers.
+
+This is sequencing design only. All stages remain planned/not executed and no implementation, tests, migration, data access, backfill, posting, provider, worker, cutover or billing is authorized.
+
+**Disposition:** DRAFT — SEQUENCING / GOVERNANCE DESIGN ONLY — NOT APPROVED FOR EXECUTION.
