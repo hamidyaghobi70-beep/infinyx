@@ -59,10 +59,35 @@ try {
 
   await page.locator("#language").selectOption("en");
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "Business Intelligence & Growth");
+  assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "RINOVYX Intelligence & Growth Layer");
+  assert.equal(await page.locator("#affiliateForm label").first().locator("span").textContent(), "Referrer name");
+  await page.locator("#omniMessage").fill("Sample product introduction");
+  await page.locator("#omniForm button[type=submit]").click();
+  assert.match(await page.locator("#omniOutput").textContent(), /local draft; nothing was sent/i);
+  await page.locator("#customerSegment").selectOption("inactive");
+  await page.locator("#customerInsightForm button[type=submit]").click();
+  assert.match(await page.locator("#customerInsightOutput").textContent(), /Inactive customer/);
+  await page.locator("#riskReviewButton").click();
+  assert.match(await page.locator("#riskReviewOutput").textContent(), /Two sample signals/);
+  await page.locator("#managerRefreshButton").click();
+  assert.match(await page.locator("#managerOutput").textContent(), /Follow up on 3 high-priority/);
   await page.locator("#language").selectOption("ar");
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "ذكاء الأعمال والنمو");
+  assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "طبقة الذكاء والنمو في RINOVYX");
+  assert.equal(await page.locator("#affiliateForm label").first().locator("span").textContent(), "اسم المُحيل");
+  await page.locator("#omniMessage").fill("تعريف تجريبي بالمنتج");
+  await page.locator("#omniForm button[type=submit]").click();
+  assert.match(await page.locator("#omniOutput").textContent(), /مسودة محلية/);
+  await page.locator("#customerSegment").selectOption("loyal");
+  await page.locator("#customerInsightForm button[type=submit]").click();
+  assert.match(await page.locator("#customerInsightOutput").textContent(), /العملاء الأوفياء/);
+  await page.locator("#riskReviewButton").click();
+  assert.match(await page.locator("#riskReviewOutput").textContent(), /علامتين تجريبيتين/);
+  await page.locator("#managerRefreshButton").click();
+  assert.match(await page.locator("#managerOutput").textContent(), /تابع أولاً/);
   await page.locator("#language").selectOption("fa");
   assert.equal(await page.locator('button[data-target="intelligence-suite"] span').textContent(), "هوش و رشد کسب‌وکار");
+  assert.equal(await page.locator("#intelligence-suite h2").first().textContent(), "لایه هوشمندی و رشد RINOVYX");
 
   await page.setViewportSize({ width: 375, height: 812 });
   const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
