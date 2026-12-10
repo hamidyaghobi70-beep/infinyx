@@ -1174,7 +1174,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the complete manual suspension, payment and reactivation path under real PostgreSQL RLS", async () => {
+  it("keeps settlement verification independent and blocks tenant suspension in V0.1", async () => {
     const statementId = randomUUID();
     await adminPool.query(
       `INSERT INTO rinovyx_daily_settlement_statements
@@ -1204,19 +1204,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(start.status).toBe(200);
     expect(start.body.suspended).toBe(true);
     expect(start.body.idempotent).toBe(false);
-    const suspensionTiming = await adminPool.query<{ suspended_at: Date; cutoff_at: Date; minimum_until: Date }>(
-      `SELECT suspended_at, cutoff_at, minimum_until
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
-    );
-    expect(suspensionTiming.rows).toHaveLength(1);
-    expect(suspensionTiming.rows[0]!.minimum_until.getTime() -
-      suspensionTiming.rows[0]!.cutoff_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
-    // This historical settlement date proves that a command run more than
-    // 24 hours after cutoff remains valid without shifting the policy clock.
-    expect(suspensionTiming.rows[0]!.suspended_at.getTime())
-      .toBeGreaterThan(suspensionTiming.rows[0]!.minimum_until.getTime());
+    expect(start.status).toBe(409);
+    expect(start.body).toEqual({ error: "independent_finance_review_required" });
 
     const repeatedStart = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
@@ -1231,11 +1220,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect.objectContaining({ statement_id: statementId })
     ]));
 
-    const blockedCampaign = await request(app).post("/api/marketing/campaigns")
+    const campaignWhilePending = await request(app).post("/api/marketing/campaigns")
       .query({ tenantId: tenantA })
-      .send({ name: "Suspended campaign", objective: "Test suspension enforcement", channel: "instagram" });
-    expect(blockedCampaign.status).toBe(423);
-    expect(blockedCampaign.body).toEqual({ error: "merchant_services_suspended" });
+      .send({ name: "Campaign remains available", objective: "No automatic restriction", channel: "instagram" });
+    expect(campaignWhilePending.status).toBe(201);
 
     const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(dashboard.status).toBe(200);
@@ -1324,27 +1312,21 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(repeatedPayment.body.idempotent).toBe(true);
     expect(repeatedPayment.body.verificationRequired).toBe(false);
 
-    // The requested settlement cutoff is historical in this integration
-    // scenario, so its cutoff-anchored 24-hour minimum has already elapsed.
-    // Once payment is verified, reactivation must therefore succeed.
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
-    expect(reactivated.status).toBe(200);
-    expect(reactivated.body.reactivated).toBe(true);
+    expect(reactivated.status).toBe(409);
+    expect(reactivated.body).toEqual({ error: "merchant_not_suspended" });
 
     const campaignAfterReactivation = await request(app).post("/api/marketing/campaigns")
       .query({ tenantId: tenantA })
       .send({ name: "Reactivated campaign", objective: "Test resumed service", channel: "instagram" });
     expect(campaignAfterReactivation.status).toBe(201);
 
-    const persisted = await adminPool.query(
-      `SELECT suspension_id::text AS suspension_id, lifted_at
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
+    const noSuspension = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
+      [tenantA]
     );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]!.lifted_at).not.toBeNull();
+    expect(noSuspension.rows[0]!.count).toBe(0);
   });
 
 
