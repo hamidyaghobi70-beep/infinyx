@@ -4,9 +4,12 @@ import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
+import type { PlatformFinanceMfaAssertion, PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
 import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+type PlatformFinanceAssertionScope = Readonly<{ operation: string; resourceId: string | null }>;
 
 type PlatformFunctionResult = {
   readonly kind: string;
@@ -18,9 +21,11 @@ async function withPlatformTransaction<T>(
   request: Request,
   response: Response,
   permission: PlatformPermission,
-  execute: (client: PoolClient) => Promise<T>,
+  assertionScope: PlatformFinanceAssertionScope | null,
+  execute: (client: PoolClient, assertion: PlatformFinanceMfaAssertion | null) => Promise<T>,
   mfaPolicy?: PlatformFinanceMfaPolicy,
-  now: () => Date = () => new Date()
+  now: () => Date = () => new Date(),
+  assertionIssuer?: PlatformFinanceMfaAssertionIssuer
 ): Promise<T | null> {
   const principal = getAuthenticatedPrincipal(request);
   if (!principal) {
@@ -75,7 +80,32 @@ async function withPlatformTransaction<T>(
       });
       return null;
     }
-    const result = await execute(client);
+    let assertion: PlatformFinanceMfaAssertion | null = null;
+    if (assertionScope) {
+      if (!assertionIssuer) {
+        await client.query("ROLLBACK");
+        open = false;
+        response.status(503).json({ error: "platform_finance_unavailable" });
+        return null;
+      }
+      const transaction = await client.query<{ transaction_id: string; backend_pid: number }>(
+        "SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid"
+      );
+      const binding = transaction.rows[0];
+      if (!binding || typeof binding.transaction_id !== "string" ||
+          !Number.isSafeInteger(binding.backend_pid) || binding.backend_pid < 1) {
+        throw new Error("Finance transaction binding unavailable.");
+      }
+      assertion = assertionIssuer.issue({
+        principal,
+        permission,
+        operation: assertionScope.operation,
+        resourceId: assertionScope.resourceId,
+        transactionId: binding.transaction_id,
+        backendPid: binding.backend_pid
+      });
+    }
+    const result = await execute(client, assertion);
     await client.query("COMMIT");
     open = false;
     return result;
@@ -122,7 +152,8 @@ export function createPlatformFinanceRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
   now: () => Date = () => new Date(),
-  media?: RinovyxMediaDependencies
+  media?: RinovyxMediaDependencies,
+  assertionIssuer?: PlatformFinanceMfaAssertionIssuer
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
