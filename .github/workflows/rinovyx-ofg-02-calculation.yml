@@ -9,6 +9,7 @@ on:
       - "src/domain/rinovyx-order-financial-calculation.ts"
       - "src/domain/rinovyx-order-financial-input-adapter.ts"
       - "src/domain/rinovyx-order-financial-evidence-mapper.ts"
+      - "src/domain/rinovyx-order-financial-evidence-orchestrator.ts"
       - "test/rinovyx-order-financial-calculation.test.ts"
       - "package.json"
       - "package-lock.json"
@@ -24,7 +25,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, build and synthetic CALC-001..036 and MAP-001..008
+    name: Typecheck, build and synthetic CALC-001..036 MAP-001..008 and ORCH-001..005
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -48,7 +49,7 @@ jobs:
       - name: Compile production TypeScript
         run: npm run build
 
-      - name: Run OFG-02 synthetic calculation, adapter and evidence-mapper acceptance tests
+      - name: Run OFG-02 synthetic calculation, adapter and evidence-mapper and orchestration acceptance tests
         run: npx vitest run test/rinovyx-order-financial-calculation.test.ts
 
       - name: Record verification scope
