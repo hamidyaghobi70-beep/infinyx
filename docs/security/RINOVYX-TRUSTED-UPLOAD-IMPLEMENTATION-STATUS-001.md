@@ -74,3 +74,9 @@ A further fail-closed correction removes the buyer receipt processor contract fr
 - Regression coverage asserts that even an injected trusted processor cannot receive buyer capability material and that receipt storage is not touched.
 
 This is deliberate containment, not buyer receipt feature completion. Receipt uploads remain unavailable until the database-owned capability reservation/completion redesign, dedicated verifier identity, one-use attestation, RLS tests, and recovery workflow are implemented.
+
+## Follow-up containment — verifier input minimization
+
+The product-image processor contract now accepts only the opaque `imageId`. It no longer receives API-supplied tenant ID, object key, digest, MIME type or byte count. A real verifier must resolve the immutable upload record through its narrowly scoped database boundary, derive tenant/object metadata from trusted records, reopen the quarantine object, and independently calculate the evidence it attests to.
+
+This narrows the API-to-verifier trust boundary but does not implement that database resolver or verifier. Product-image uploads remain disabled unless a separately deployed verifier is configured; no implementation may treat the API's pre-scan metadata as scan evidence.
