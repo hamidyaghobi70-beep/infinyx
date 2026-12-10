@@ -77,7 +77,8 @@
     }
 
   
-</style>
+    .section-help{display:inline-flex;align-items:center;white-space:nowrap;color:#ffad70;font-size:10px;border:1px solid rgba(255,122,26,.35);border-radius:8px;padding:6px 9px}.section-help:hover,.section-help:focus-visible{border-color:#ff7a1a;color:#fff;outline:none}
+  </style>
 </head>
 <body>
   <div class="layout">
@@ -96,6 +97,7 @@
         <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی</a>
         <a href="#sales-assistant"><span class="nav-icon">✧</span>پیشنهاد پاسخ مشتری</a>
         <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
+        <a href="/help"><span class="nav-icon">؟</span>راهنما و قوانین</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -181,31 +183,31 @@
         </div>
       </section>
       <section id="product-workflow" aria-labelledby="product-workflow-title">
-        <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
+        <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span><a class="section-help" href="/help#capacity">راهنمای محصولات</a></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
           <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
-        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
+        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">پلن رایگان: حداکثر ۳ محصول فعال هم‌زمان؛ ظرفیت پلن‌های پولی پس از فعال‌سازی</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
-        <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
+        <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span><a class="section-help" href="/help#opportunities">راهنمای فرصت‌ها</a></div>
         <div class="mvp-grid"><article class="panel"><h3>ثبت فرصت خرید و فروش یا مشتری</h3><div class="panel-sub">منبع بر اساس اطلاعات ثبت‌شده توسط فروشنده است.</div>
           <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">فرصت خرید و فروش</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
         </article><article class="panel"><h3>فهرست فرصت‌های خرید و فروش و مشتریان</h3><div class="panel-sub">اطلاعات تماس فقط در فضای همان فروشگاه نمایش داده می‌شود.</div><div class="mvp-list" id="customer-list"></div></article></div>
       </section>
       <section id="followup-workflow" aria-labelledby="followup-workflow-title">
-        <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span></div>
+        <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span><a class="section-help" href="/help#followups">راهنمای پیگیری</a></div>
         <div class="mvp-grid"><article class="panel"><h3>زمان‌بندی پیگیری</h3><div class="panel-sub">زمان باید همراه با offset معتبر وارد شود.</div>
           <form class="mvp-form" id="followup-form"><label class="wide">مشتری / فرصت خرید و فروش<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
         </article><article class="panel"><h3>پیگیری‌های باز</h3><div class="panel-sub">پس از تکمیل، از فهرست کارهای باز خارج می‌شوند.</div><div class="mvp-list" id="followup-list"></div></article></div>
       </section>
       <section id="order-workflow" aria-labelledby="order-workflow-title">
-        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش دستی</h2><span>ثبت سفارش به‌معنی دریافت وجه نیست</span></div>
+        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش دستی</h2><span>ثبت سفارش به‌معنی دریافت وجه نیست</span><a class="section-help" href="/help#seller-orders">راهنمای ثبت سفارش</a></div>
         <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
           <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
         </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
-        <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
+        <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span><a class="section-help" href="/help#commission">راهنمای پورسانت</a></div>
         <article class="panel">
           <div class="panel-sub">صورتحساب‌ها بر اساس ارز جداگانه نمایش داده می‌شوند. ثبت سفارش یا مبلغ پورسانت به معنی دریافت وجه نیست.</div>
           <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
@@ -223,7 +225,7 @@
         </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
-        <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
+        <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span><a class="section-help" href="/help#marketing">راهنمای عامل بازاریابی</a></div>
         <div class="mvp-grid">
           <article class="panel">
             <h3>ساخت برنامه بازاریابی محصول</h3>
@@ -252,7 +254,7 @@
         </article>
       </section>
       <section id="sales-assistant" aria-labelledby="sales-assistant-title">
-        <div class="section-head"><h2 id="sales-assistant-title">عامل بازاریابی — پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
+        <div class="section-head"><h2 id="sales-assistant-title">عامل بازاریابی — پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span><a class="section-help" href="/help#sales-assistant">راهنمای پیشنهاد پاسخ</a></div>
         <div class="mvp-grid">
           <article class="panel">
             <h3>تهیه پیش‌نویس پاسخ</h3>
