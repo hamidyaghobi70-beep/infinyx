@@ -11,6 +11,8 @@ const environmentSchema = z.object({
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
   PLATFORM_FINANCE_DATABASE_URL: z.string().min(1).max(4096).optional(),
+  PLATFORM_FINANCE_MFA_KEY_ID: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/u).optional(),
+  PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: z.string().optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
   DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
@@ -112,6 +114,48 @@ const environmentSchema = z.object({
           message: "Private Staging product media must be stored under the persistent /data mount."
         });
       }
+    }
+  }
+
+  const financeMfaKeyIdPresent = config.PLATFORM_FINANCE_MFA_KEY_ID !== undefined;
+  const financeMfaKeyPresent = config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64 !== undefined;
+  if (financeMfaKeyIdPresent !== financeMfaKeyPresent) {
+    context.addIssue({
+      code: "custom",
+      path: [financeMfaKeyIdPresent ? "PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64" : "PLATFORM_FINANCE_MFA_KEY_ID"],
+      message: "Database-verifiable finance MFA requires both the key identifier and signing key."
+    });
+  }
+  if ((financeMfaKeyIdPresent || financeMfaKeyPresent) && !config.PLATFORM_FINANCE_DATABASE_URL) {
+    context.addIssue({
+      code: "custom",
+      path: ["PLATFORM_FINANCE_DATABASE_URL"],
+      message: "Finance MFA signing material must not be configured without the isolated finance database."
+    });
+  }
+  if (config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64 !== undefined) {
+    const value = config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64;
+    const decoded = Buffer.from(value, "base64");
+    if (!/^[A-Za-z0-9+/]{43}=$/u.test(value) ||
+        decoded.length !== 32 ||
+        decoded.toString("base64") !== value) {
+      context.addIssue({
+        code: "custom",
+        path: ["PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64"],
+        message: "Finance MFA signing key must be canonical base64 encoding of exactly 32 bytes."
+      });
+    }
+    const otherKeys = [
+      config.SESSION_ENCRYPTION_KEY_BASE64,
+      config.TRANSACTION_ENCRYPTION_KEY_BASE64,
+      config.RATE_LIMIT_HASH_KEY_BASE64
+    ];
+    if (otherKeys.some(key => key !== undefined && key === value)) {
+      context.addIssue({
+        code: "custom",
+        path: ["PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64"],
+        message: "Finance MFA signing key must be independent from all application encryption and hashing keys."
+      });
     }
   }
 
