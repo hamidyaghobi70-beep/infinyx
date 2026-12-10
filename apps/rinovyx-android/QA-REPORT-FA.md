@@ -40,3 +40,13 @@
 - Workflow run: `https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48381638698`.
 
 این نتیجه ساخت Debug در CI را تأیید می‌کند، نه نصب روی دستگاه واقعی، چرخه عمر WebView، امضای Release، حفظ سازگاری با APK قبلی یا اتصال به Backend. Manifest همچنان فاقد مجوز INTERNET است و نسخه همچنان local-only است. وضعیت Release برابر HOLD باقی می‌ماند.
+
+
+## تأیید ساخت PR آزمایشی — 2026-12-10
+
+- PR #176 head: `abcd84195f3c6f53207a73ca96b794875ad53129`.
+- GitHub Actions push run: `48383411060` — Debug Build: SUCCESS.
+- GitHub Actions pull_request run: `48383426540` — Debug Build: SUCCESS.
+- Artifact: `RINOVYX-Android-0.2.1-debug`؛ حجم 827,987 بایت؛ قابل دریافت از Artifact همان run تا زمان انقضا.
+
+این شواهد فقط build موفق Debug را ثابت می‌کنند. تست نصب و اجرا روی دستگاه واقعی، امضای Release، سازگاری update و اتصال به API انجام نشده‌اند. هیچ keystore یا secret در مخزن قرار نگرفته است.
