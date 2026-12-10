@@ -85,6 +85,10 @@ exports.up = pgm => {
     REVOKE ALL ON TABLE public.platform_finance_mfa_assertion_uses
       FROM PUBLIC, infinyx_app, infinyx_platform_finance_api;
 
+    -- Remove any legacy table-wide read grant before granting only the two
+    -- columns required to validate and lock the account state for MFA.
+    REVOKE SELECT ON TABLE public.user_account_security
+      FROM infinyx_platform_finance_executor;
     GRANT SELECT (user_id, status)
       ON public.user_account_security TO infinyx_platform_finance_executor;
     -- UPDATE(status) is required by PostgreSQL for FOR SHARE row locking;
