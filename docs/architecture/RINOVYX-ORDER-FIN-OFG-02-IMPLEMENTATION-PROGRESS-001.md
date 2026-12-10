@@ -348,3 +348,26 @@ Strict exclusions:
 Implementation is authorized but not yet complete or verified. Work must stop if an existing-table RLS/grant change, unapproved financial policy, production operation, or weakening of legacy invariants is required.
 
 Decision record: `RINOVYX-ORDER-FIN-OFG-03-CONSUMER-AUTH-001`, revision R0.2.0.
+
+
+## 20. OFG-03 consumer implementation and first verification — 2026-12-10
+
+Implemented on the non-production OFG-02 work branch under the Founder-approved scope:
+
+- Added forward-only migration `049_rinovyx_order_financial_consumer_provenance.cjs`.
+- Added nullable immutable financial snapshot/calculation provenance to new payment receipts and commission assessments, preserving historical rows with NULL provenance.
+- Receipt validation now preserves the legacy amount/currency branch and validates snapshot-linked receipts against the exact snapshot payable, currency, calculation version and COMPLETE status for non-legacy OFG-02 snapshots.
+- Receipt route now reads the locked order's snapshot and records snapshot payable/provenance; database-owned `received_at + 24 hours`, idempotency and dormant outbox behavior remain unchanged.
+- Commission route now binds assessments to the snapshot. Legacy subtotal-only orders use their legacy net merchandise amount; non-legacy OFG-02 assessments require a COMPLETE snapshot and reconciled per-item net-merchandise allocations. Missing/mismatched allocation coverage fails closed.
+- Migration 049 adds a database trigger to verify new commission-assessment provenance and reconcile OFG-02 eligible net merchandise to item-level allocation evidence. Historical assessments remain untouched.
+- Order confirmation intentionally remains on the existing `legacy-subtotal-only-v1` path while V0.1 has no authoritative discount/tax/shipping/other-charge evidence source. No unsupported OFG-02 COMPLETE snapshot is created. This is the required DEC-OFG-03-01 fail-closed behavior, not a silent zero assumption.
+- Migration 049 is included in migration syntax validation and the disposable PostgreSQL workflow.
+
+Verification:
+- Run #48454567818 completed SUCCESS on checked-out branch head `998749e9ed85669f1b04c12857ccc6da01fc76c7`: full migration chain including 049, migration syntax, TypeScript typecheck/build, and existing OFG-01/OFG-02 PostgreSQL tests (7/7) passed. Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48454567818
+- Run #48454773373 completed SUCCESS after the receipt completeness validator update: migration syntax, full disposable PostgreSQL migration chain, TypeScript typecheck/build and existing PostgreSQL tests passed. Workflow: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48454773373
+- Added a further PostgreSQL integration test for snapshot receipt payable provenance and commission net-merchandise provenance. Its exact-head run #48454811970 is pending/in progress; no passing result is claimed for this new test yet.
+
+No production database/data, provider/payment, refund, financial posting, worker activation, existing-table RLS/grant change, merge, release or deployment was performed. PR #177 remains Open / Draft / Not Merged.
+
+**Disposition: implementation in progress; migration 049 and consumer code compile and the migration chain passes; the newly added OFG-03 provenance integration test remains pending.**
