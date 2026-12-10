@@ -76,7 +76,7 @@ Current work includes a private multilingual dashboard, sample product catalogue
 ### C. Subscription and payments
 
 - PR #177 is the hybrid revenue policy/design layer. Older price anchors and draft plan names in its history are superseded by catalog `2026-12-10.2`.
-- PR #179 and PR #180 are overlapping ZarinPal/subscription branches on the same base. Compare their full diffs and choose one canonical implementation path; do not merge both blindly.
+- PR #179 and PR #180 are overlapping ZarinPal/subscription branches. Their ZarinPal client, offer catalog and corresponding tests are byte-identical; PR #180 adds the verification adapter and payment-attempt repository, making it the more complete candidate superset. Keep one canonical implementation path and do not merge both independently. After the #177 documentation update, PR #179 and #180 are each 3 commits behind their base and must be rebased before exact-head CI.
 - PR #180 adds migration 047 for subscription/invoice/payment-attempt/provider-event records, which also collides with OFG-02 base migration 047 and PR #174 migration 047. Checkout/callback routes, invoice issuance, atomic evidence consumption, signed return-token tenant resolution and real PostgreSQL/RLS integration validation remain incomplete.
 - The migration collision is three-way: OFG-02 base uses 047–049, PR #174 uses 047, PR #175 uses 048–050, and PR #180 uses 047. Reconcile the complete migration graph and assign unique sequential numbers after the selected base before any integration or database validation.
 - No provider credentials, live checkout, payment collection, refund execution, subscription activation or production migration is authorized.
