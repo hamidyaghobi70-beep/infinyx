@@ -94,7 +94,6 @@ exports.up = pgm => {
     ) ON public.web_sessions TO infinyx_platform_finance_executor;
     GRANT EXECUTE ON FUNCTION public.lock_active_external_identity_lifecycle(uuid, text, text)
       TO infinyx_platform_finance_executor;
-    GRANT SELECT ON public.user_account_security TO infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_finance_mfa_signature_matches(
       p_expected bytea,
