@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.9.0`
+- Revision: `R1.0.0`
 - Status: `CALCULATION + EVIDENCE ORCHESTRATION VERIFIED — PERSISTENCE/API NOT IMPLEMENTED — NOT RELEASE-READY`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
@@ -222,3 +222,16 @@ The synthetic orchestration tests use the actual `withTenantTransaction` wrapper
 No concrete PostgreSQL repository, migration, database operation, RLS/grant change, order API integration, receipt/commission consumer change, production data, payment, financial posting, merge, release or deployment was performed. PR #177 remains required to stay Open / Draft / Not Merged.
 
 **Current disposition:** calculation kernel + trusted mapper + authenticated transaction-scoped orchestration are verified as non-production application code. Persistence schema, concrete PostgreSQL evidence repository, order confirmation, RLS/grants and consumer compatibility remain gated.
+
+
+## 15. Persistence authorization package prepared — 2026-12-10
+
+Added `RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-AUTHORIZATION-REQUEST-001.md` (R0.1.0). It defines the exact next permission boundary:
+
+1. Prepare forward-only migration 048 and its version-aware validator.
+2. Configure RLS and least-privilege grants on the five new OFG-02 child tables only; do not alter existing-table RLS/grants.
+3. Apply the migration only to a disposable synthetic PostgreSQL database and run the scoped database/RLS integration suite.
+
+The request explicitly excludes API/order-confirmation integration, order read/receipt/commission consumer changes, tax/discount/currency policy decisions, production data, payment, financial posting, merge, release and deployment.
+
+**Pause point:** all currently authorized non-database OFG-02 work is complete for this stage. No migration source, database operation or new-table RLS/grant change has been made. Awaiting the specific Founder authorization recorded in the request document.
