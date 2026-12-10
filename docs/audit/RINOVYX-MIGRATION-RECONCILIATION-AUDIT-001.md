@@ -92,3 +92,12 @@ This branch is currently an empty schema baseline, not a valid copy of the migra
 - [ ] No production migration, live financial operation, merge or deployment occurred.
 
 **Disposition:** HOLD migration execution and integration until the above evidence is complete. Continue only on isolated branches and disposable test infrastructure.
+
+
+## Follow-up change on this audit branch
+
+- Added `scripts/check-migrations.mjs` to enumerate every `migrations/*.cjs` file, syntax-check each file, validate migration filename shape, and reject duplicate numeric prefixes except the two explicitly documented 030 files.
+- Updated `package.json` so `db:migrate:check` invokes the generated inventory checker rather than a manually maintained list.
+- Commits: `0d83b316f984a37c67895cadf47b9b4f95085de6` (checker) and `b40fa7633da497e0d8eb92aef812381364df8942` (script wiring).
+- The checker has not yet been executed in this environment. No workflow run was returned for the current PR head; runtime/CI verification remains pending.
+- This change detects the PR #180 / PR #175 047 collision once both migration files are present in the same candidate tree. It does not itself renumber migrations or reconcile PR ancestry.
