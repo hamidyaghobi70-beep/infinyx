@@ -8,6 +8,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
+import type { PrivateMediaStore } from "../storage/private-media-store.js";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
