@@ -3,11 +3,13 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
+      - feat/rinovyx-buyer-checkout-payments
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
       - fix/rinovyx-suspension-growth-guard
       - feat/rinovyx-product-taxonomy
+      - feat/rinovyx-product-image-upload
   pull_request:
     branches:
       - release/core-engine-b01-baseline
