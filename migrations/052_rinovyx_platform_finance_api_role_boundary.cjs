@@ -44,6 +44,8 @@ exports.up = pgm => {
     END;
     $finance_api_role$;
 
+    GRANT USAGE ON SCHEMA public TO infinyx_platform_finance_api;
+
     REVOKE ALL ON FUNCTION public.platform_check_permission(uuid, text)
       FROM PUBLIC, infinyx_app;
     REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text)
@@ -116,6 +118,12 @@ exports.up = pgm => {
       ];
       signature text;
     BEGIN
+      IF has_schema_privilege('infinyx_platform_finance_api', 'public', 'CREATE') THEN
+        RAISE EXCEPTION 'Dedicated finance API role must not have CREATE on public schema';
+      END IF;
+      IF NOT has_schema_privilege('infinyx_platform_finance_api', 'public', 'USAGE') THEN
+        RAISE EXCEPTION 'Dedicated finance API role is missing public schema USAGE';
+      END IF;
       IF pg_catalog.pg_has_role('infinyx_app', 'infinyx_platform_finance_api', 'MEMBER') THEN
         RAISE EXCEPTION 'Ordinary application role must not inherit platform finance API membership';
       END IF;
