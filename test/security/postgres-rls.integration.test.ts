@@ -242,6 +242,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
   };
 
+  const readFinancePermission = async (userId: string, permission: string): Promise<string | undefined> => {
+    const client = await financePool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      const result = await client.query<{ decision: string }>(
+        "SELECT public.platform_check_permission($1::uuid, $2) AS decision",
+        [userId, permission]
+      );
+      await client.query("ROLLBACK");
+      return result.rows[0]?.decision;
+    } finally {
+      client.release();
+    }
+  };
+
   const createIsolatedTenant = async (name: string): Promise<string> => {
     const id = `rinovyx-test-${randomUUID()}`;
     await adminPool.query(
@@ -1415,6 +1431,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       verifierId, "https://issuer.infinyx.test",
       "rinovyx-suspension-payment-verifier", verifierSessionDigest
     );
+    expect(await readFinancePermission(verifierId, "platform.finance.payment.read")).toBe("allowed");
     const verifierApp = express();
     verifierApp.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = verifierPrincipal;
@@ -1656,6 +1673,7 @@ const fixtureClient = await adminPool.connect();
       verifierId, "https://issuer.infinyx.test",
       "rinovyx-dispute-payment-verifier", verifierSessionDigest
     );
+    expect(await readFinancePermission(verifierId, "platform.finance.payment.read")).toBe("allowed");
     const app = express();
     let currentPrincipal = submitter;
     app.use((_request, response, next) => {
