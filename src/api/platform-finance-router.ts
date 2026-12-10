@@ -58,6 +58,7 @@ async function withPlatformTransaction<T>(
     }
     if ((permission === "platform.finance.payment.verify" ||
          permission === "platform.finance.payment.reject" ||
+         permission === "platform.finance.buyer.payment.read" ||
          permission === "platform.finance.buyer.payment.verify" ||
          permission === "platform.finance.buyer.payment.reject") &&
         !isFreshPlatformFinanceMfa(principal.mfaAssurance, mfaPolicy, now())) {
