@@ -2330,4 +2330,55 @@ const fixtureClient = await adminPool.connect();
     );
     expect(suspensions.rows[0]!.count).toBe(0);
   });
+
+  it("removes effective application EXECUTE on trusted upload state transitions", async () => {
+    const privileges = await adminPool.query<{
+      app_product_transition: boolean;
+      app_buyer_receipt_transition: boolean;
+      test_role_product_transition: boolean;
+      test_role_buyer_receipt_transition: boolean;
+    }>(`
+      SELECT
+        has_function_privilege(
+          'infinyx_app',
+          'public.rinovyx_transition_product_image_scan(text, uuid, varchar)'::regprocedure,
+          'EXECUTE'
+        ) AS app_product_transition,
+        has_function_privilege(
+          'infinyx_app',
+          'public.rinovyx_buyer_record_clean_receipt(bytea, uuid, varchar, char, varchar, bigint, uuid)'::regprocedure,
+          'EXECUTE'
+        ) AS app_buyer_receipt_transition,
+        has_function_privilege(
+          $1,
+          'public.rinovyx_transition_product_image_scan(text, uuid, varchar)'::regprocedure,
+          'EXECUTE'
+        ) AS test_role_product_transition,
+        has_function_privilege(
+          $1,
+          'public.rinovyx_buyer_record_clean_receipt(bytea, uuid, varchar, char, varchar, bigint, uuid)'::regprocedure,
+          'EXECUTE'
+        ) AS test_role_buyer_receipt_transition
+    `, [roleName]);
+
+    expect(privileges.rows[0]).toEqual({
+      app_product_transition: false,
+      app_buyer_receipt_transition: false,
+      test_role_product_transition: false,
+      test_role_buyer_receipt_transition: false
+    });
+  });
+
+  it("denies direct SQL attempts by the tenant application role to forge clean uploads", async () => {
+    await expect(appPool.query(
+      "SELECT public.rinovyx_transition_product_image_scan($1, $2::uuid, 'clean')",
+      [tenantA, randomUUID()]
+    )).rejects.toThrow(/permission denied/i);
+
+    await expect(appPool.query(
+      "SELECT public.rinovyx_buyer_record_clean_receipt($1::bytea, $2::uuid, $3, $4, $5, $6::bigint, $7::uuid)",
+      [Buffer.alloc(32, 1), randomUUID(), randomUUID(), "a".repeat(64), "image/png", 128, randomUUID()]
+    )).rejects.toThrow(/permission denied/i);
+  });
+
 });
