@@ -150,3 +150,15 @@ Exact source review of `migrations/046_rinovyx_buyer_checkout_payment_evidence.c
 Additional acceptance tests: (1) ordinary app role cannot execute clean-receipt function after migration 051, including via inherited role membership; (2) no app-controlled parameter can create a clean receipt or `scan_clean` event; (3) only verifier attestation tied to exact object key/digest/MIME/size can cause clean transition; (4) same digest after finance rejection follows the documented duplicate/replacement policy; (5) buyer status only returns the snapshotted verified instruction and full IBAN with valid capability; (6) direct table DML remains denied to app and tenant isolation remains enforced under FORCE RLS.
 
 Source-level review only; no PostgreSQL migrations or tests were executed.
+
+
+## Buyer receipt HTTP route: capability validation ordering
+
+Exact source review of `src/api/rinovyx-buyer-capability-router.ts` (SHA `d3700954667fbcec7c661c566803db8e2585dbc7`) identifies an additional pre-authentication resource-consumption path:
+
+- `POST /checkouts/receipt` validates only Bearer token syntax and hashes the supplied token before accepting the body. It does not validate token existence, expiry or revocation before `putQuarantined`, MIME sniffing and ClamAV scanning. The capability is first checked by the database function only after the upload has been stored, scanned and promoted to the clean directory.
+- Consequently, a syntactically valid but unknown, expired or revoked bearer token can still consume private storage, scanner CPU/time and network bandwidth up to the 10 MiB request ceiling before the DB function rejects it. This is an unauthenticated resource-exhaustion/DoS exposure, not merely a clean-state trust issue.
+- Required redesign: perform a cheap, read-only capability preflight before reading/accepting the request body, with constant-shape not-found responses; enforce per-capability and per-source rate/concurrency quotas; reserve the one permitted receipt slot atomically before expensive scanning; bind reservation to checkout, expiry and a unique upload ID; release/expire reservations safely on scan/storage failure. Never log or forward the raw token/hash to scanner infrastructure. Ensure the final verifier transaction consumes the reservation and records the exact object attestation.
+- Regression tests: valid syntax with nonexistent, expired and revoked token must be rejected before store/scanner mocks are called; valid capability can reserve only within its checkout; concurrent uploads cannot bypass one-active-receipt limit; scanner timeout releases or expires reservation; rate and byte ceilings apply before durable storage; raw token never appears in logs or scanner arguments.
+
+This route finding is source-level only. No route changes, DB changes or tests were executed. Keep buyer receipt uploads disabled until this ordering defect and the independent DB attestation boundary are both resolved.
