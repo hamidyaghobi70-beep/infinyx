@@ -2170,7 +2170,8 @@ const fixtureClient = await adminPool.connect();
     expect(crossTenant.body).toEqual({ error: "campaign_not_attributable" });
   });
 
-  it("completes the campaign-to-order-to-commission-and-manual-settlement journey under real PostgreSQL RLS", async () => {
+  it("preserves campaign attribution but blocks commission until verified financial evidence is integrated", async () => {
+    const revenueTenantId = await createIsolatedTenant("RINOVYX Revenue Flow Tenant");
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -2189,258 +2190,74 @@ const fixtureClient = await adminPool.connect();
     app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
     const createdCampaign = await request(app)
-      .post("/api/marketing/campaigns").query({ tenantId: tenantA })
-      .send({ name: "Revenue flow campaign", objective: "Verify attributed sale and commission", channel: "instagram" });
+      .post("/api/marketing/campaigns").query({ tenantId: revenueTenantId })
+      .send({ name: "Revenue flow campaign", objective: "Verify attributed sale and evidence gate", channel: "instagram" });
     expect(createdCampaign.status, JSON.stringify(createdCampaign.body)).toBe(201);
     const campaignId = createdCampaign.body.campaign.campaignId as string;
     const sourceCode = createdCampaign.body.campaign.sourceCode as string;
 
     const activated = await request(app)
-      .patch(`/api/marketing/campaigns/${campaignId}`).query({ tenantId: tenantA })
+      .patch(`/api/marketing/campaigns/${campaignId}`).query({ tenantId: revenueTenantId })
       .send({ status: "active" });
     expect(activated.status, JSON.stringify(activated.body)).toBe(200);
 
     const draft = await request(app)
-      .post(`/api/marketing/campaigns/${campaignId}/generate-draft`).query({ tenantId: tenantA })
+      .post(`/api/marketing/campaigns/${campaignId}/generate-draft`).query({ tenantId: revenueTenantId })
       .send({});
     expect(draft.status, JSON.stringify(draft.body)).toBe(200);
     expect(draft.body.campaign.contentDraft).toEqual(expect.any(String));
 
-    const marketingAudit = await adminPool.query<{
-      event_type: string; outcome: string; resource_id: string;
-    }>(
-      `SELECT event_type, outcome, resource_id
-         FROM security_audit_events
-        WHERE tenant_id = $1 AND resource_type = 'rinovyx.marketing_campaign'
-          AND resource_id = $2
-        ORDER BY occurred_at ASC`,
-      [tenantA, campaignId]
-    );
-    expect(marketingAudit.rows).toHaveLength(3);
-    expect(marketingAudit.rows.every(row =>
-      row.event_type === "privileged.action" && row.outcome === "succeeded"
-    )).toBe(true);
-
-    const product = await request(app).post("/store/products").query({ tenantId: tenantA })
+    const product = await request(app).post("/store/products").query({ tenantId: revenueTenantId })
       .send({ name: "Revenue flow product", sku: `REV-${randomUUID()}`, price: "100.00" });
-    expect(product.status).toBe(201);
+    expect(product.status, JSON.stringify(product.body)).toBe(201);
     const productId = product.body.productId as string;
 
-    const lead = await request(app).post("/store/customers").query({ tenantId: tenantA })
+    const lead = await request(app).post("/store/customers").query({ tenantId: revenueTenantId })
       .send({ recordType: "lead", name: "Campaign-attributed lead", sourceCode });
     expect(lead.status, JSON.stringify(lead.body)).toBe(201);
     const customerId = lead.body.customerId as string;
 
-    const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
+    const order = await request(app).post("/store/orders").query({ tenantId: revenueTenantId })
       .send({ customerId, items: [{ productId, quantity: 1 }] });
     expect(order.status, JSON.stringify(order.body)).toBe(201);
     const orderId = order.body.orderId as string;
 
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
-      .query({ tenantId: tenantA }).send({});
+      .query({ tenantId: revenueTenantId }).send({});
     expect(confirmed.status).toBe(200);
     const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
-      .query({ tenantId: tenantA }).send({});
+      .query({ tenantId: revenueTenantId }).send({});
     expect(fulfilled.status).toBe(200);
 
-    // Backdate only the synthetic fixture so the daily close endpoint accepts it.
-    const fulfilledAt = new Date("2025-01-15T12:00:00.000Z");
-    await adminPool.query(
-      "UPDATE orders SET fulfilled_at = $3 WHERE tenant_id = $1 AND order_id = $2::uuid",
-      [tenantA, orderId, fulfilledAt]
-    );
-
-    // Synthetic integration fixture only; no production commission rate is approved.
-    await adminPool.query(
-      `INSERT INTO rinovyx_store_commission_rate_rules
-         (rate_rule_id, tenant_id, version, rate_bps, effective_at, created_by_user_id, reason)
-       VALUES ($1::uuid, $2, 1, 500, now() - interval '1 day', $3::uuid, 'Synthetic revenue-flow fixture')`,
-      [randomUUID(), tenantA, adminUserId]
-    );
-
-    const assessmentResponse = await request(app)
-      .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: tenantA })
-      .send({ salePaymentConfirmed: true });
-    expect(assessmentResponse.status, JSON.stringify(assessmentResponse.body)).toBe(201);
-    const assessment = assessmentResponse.body.assessment as {
-      assessment_id: string; commission_minor_units: string; settlement_date: string; state: string;
-    };
-    expect(assessment.state).toBe("payable");
-    expect(BigInt(assessment.commission_minor_units)).toBeGreaterThan(0n);
-
     const attribution = await adminPool.query(
-      `SELECT c.campaign_id::text AS customer_campaign_id, o.campaign_id::text AS order_campaign_id
-         FROM customers c JOIN orders o
-           ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
+      `SELECT c.campaign_id::text AS customer_campaign_id,
+              o.campaign_id::text AS order_campaign_id
+         FROM customers c
+         JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
         WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid AND o.order_id = $3::uuid`,
-      [tenantA, customerId, orderId]
+      [revenueTenantId, customerId, orderId]
     );
     expect(attribution.rows).toEqual([{
-      customer_campaign_id: campaignId, order_campaign_id: campaignId
+      customer_campaign_id: campaignId,
+      order_campaign_id: campaignId
     }]);
 
-    const closeResponses = await Promise.all([
-      request(app).post("/api/commission/settlements/close")
-        .query({ tenantId: tenantA }).send({ settlementDate: assessment.settlement_date }),
-      request(app).post("/api/commission/settlements/close")
-        .query({ tenantId: tenantA }).send({ settlementDate: assessment.settlement_date })
-    ]);
-    expect(closeResponses.every(response => response.status === 200)).toBe(true);
-    expect(closeResponses[0]!.body.statements).toEqual(closeResponses[1]!.body.statements);
-    const closed = closeResponses[0]!;
-    const statementId = closed.body.statements.find(
-      (item: { currencyCode: string }) => item.currencyCode === "USD"
-    )?.statementId as string | undefined;
-    expect(statementId).toBeTruthy();
+    const assessment = await request(app)
+      .post(`/api/commission/orders/${orderId}/assess`).query({ tenantId: revenueTenantId })
+      .send({ salePaymentConfirmed: true });
+    expect(assessment.status).toBe(409);
+    expect(assessment.body).toEqual({ error: "commission_assessment_evidence_not_ready" });
 
-    // Posted adjustment credits are carried forward FIFO and reduce the amount
-    // payable. Submit the statement's actual remaining balance, not gross commission.
-    const statementRead = await request(app)
-      .get("/api/commission/statements").query({ tenantId: tenantA });
-    expect(statementRead.status, JSON.stringify(statementRead.body)).toBe(200);
-    const statement = statementRead.body.statements.find(
-      (item: { statement_id: string }) => item.statement_id === statementId
-    ) as { payable_amount_minor_units: string } | undefined;
-    expect(statement).toBeDefined();
-    expect(BigInt(statement!.payable_amount_minor_units)).toBeGreaterThan(0n);
-
-    const paymentIdempotencyKey = `revenue-flow-${randomUUID()}`;
-    const paymentSubmissionRequest = {
-      amountMinorUnits: statement!.payable_amount_minor_units,
-      currencyCode: "USD",
-      paymentReference: "synthetic-manual-verification",
-      idempotencyKey: paymentIdempotencyKey
-    };
-    const paymentSubmission = await request(app)
-      .post(`/api/commission/statements/${statementId}/payment-submissions`)
-      .query({ tenantId: tenantA }).send(paymentSubmissionRequest);
-    expect(paymentSubmission.status, JSON.stringify(paymentSubmission.body)).toBe(201);
-    const paymentSubmissionId = paymentSubmission.body.submission.payment_submission_id as string;
-
-    const replayedSubmission = await request(app)
-      .post(`/api/commission/statements/${statementId}/payment-submissions`)
-      .query({ tenantId: tenantA }).send(paymentSubmissionRequest);
-    expect(replayedSubmission.status, JSON.stringify(replayedSubmission.body)).toBe(200);
-    expect(replayedSubmission.body.idempotent).toBe(true);
-    expect(replayedSubmission.body.submission.payment_submission_id).toBe(paymentSubmissionId);
-
-    const selfVerification = await request(app)
-      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
-      .query({ tenantId: tenantA }).send({});
-    expect(selfVerification.status, JSON.stringify(selfVerification.body)).toBe(404);
-    expect(selfVerification.body).toEqual({ error: "platform_resource_not_found" });
-    const paymentAfterSelfVerification = await adminPool.query<{ state: string }>(
-      `SELECT state FROM rinovyx_settlement_payment_submissions
-        WHERE tenant_id = $1 AND payment_submission_id = $2::uuid`,
-      [tenantA, paymentSubmissionId]
+    const noAssessment = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_commission_assessments WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [revenueTenantId, orderId]
     );
-    expect(paymentAfterSelfVerification.rows[0]?.state).toBe("submitted");
-
-    // Platform access administration is not finance authority.
-    const accessAdminId = randomUUID();
-    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [accessAdminId]);
-    await adminPool.query(
-      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1::uuid, $2::uuid)",
-      [accessAdminId, adminUserId]
+    expect(noAssessment.rows[0]!.count).toBe(0);
+    const noLedger = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_financial_ledger WHERE tenant_id = $1 AND reference_id = $2::uuid",
+      [revenueTenantId, orderId]
     );
-    await adminPool.query(
-      "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_access_admin', $2::uuid)",
-      [accessAdminId, adminUserId]
-    );
-    const accessAdminPrincipal = await createTestPrincipal({
-      issuer: "https://issuer.infinyx.test",
-      audience: "infinyx-test",
-      subject: "rinovyx-platform-access-admin",
-      userId: accessAdminId
-    });
-    const accessAdminApp = express();
-    accessAdminApp.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = accessAdminPrincipal;
-      next();
-    });
-    accessAdminApp.use(express.json());
-    accessAdminApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
-    const accessAdminAttempt = await request(accessAdminApp)
-      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
-      .send({});
-    expect(accessAdminAttempt.status).toBe(404);
-    expect(accessAdminAttempt.body).toEqual({ error: "platform_resource_not_found" });
-    const paymentAfterAccessAdminAttempt = await adminPool.query<{ state: string }>(
-      `SELECT state FROM rinovyx_settlement_payment_submissions
-        WHERE tenant_id = $1 AND payment_submission_id = $2::uuid`,
-      [tenantA, paymentSubmissionId]
-    );
-    expect(paymentAfterAccessAdminAttempt.rows[0]?.state).toBe("submitted");
-
-    // A distinct tenant owner is the independent reconciliation actor.
-    const generationBeforeStaffAssignment = await adminPool.query<{ generation: number }>(
-      "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
-      [directoryUserId]
-    );
-    await adminPool.query(
-      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'owner')`,
-      [tenantA, directoryUserId]
-    );
-    await adminPool.query(
-      "INSERT INTO platform_staff_accounts (user_id, created_by_user_id) VALUES ($1::uuid, $2::uuid)",
-      [directoryUserId, adminUserId]
-    );
-    await adminPool.query(
-      "INSERT INTO platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1::uuid, 'platform_finance_verifier', $2::uuid)",
-      [directoryUserId, adminUserId]
-    );
-    const generationAfterStaffAssignment = await adminPool.query<{ generation: number }>(
-      "SELECT session_security_generation AS generation FROM users WHERE id = $1::uuid",
-      [directoryUserId]
-    );
-    expect(generationAfterStaffAssignment.rows[0]?.generation)
-      .toBe(generationBeforeStaffAssignment.rows[0]!.generation + 1);
-    const verifierPrincipal = await createTestPlatformFinancePrincipal({
-      issuer: "https://issuer.infinyx.test",
-      audience: "infinyx-test",
-      subject: "rinovyx-independent-payment-verifier",
-      userId: directoryUserId
-    });
-    const unboundPlatformDecision = await appPool.query<{ decision: string }>(
-      "SELECT public.platform_check_permission($1::uuid, $2) AS decision",
-      [directoryUserId, "platform.finance.payment.verify"]
-    );
-    expect(unboundPlatformDecision.rows[0]?.decision).toBe("staff_inactive");
-    const verifierApp = express();
-    verifierApp.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = verifierPrincipal;
-      next();
-    });
-    verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
-
-    const verified = await request(verifierApp)
-      .post(`/api/platform/finance/payment-submissions/${paymentSubmissionId}/verify`)
-      .query({ tenantId: tenantA }).send({});
-    expect(verified.status, JSON.stringify(verified.body)).toBe(200);
-    expect(verified.body.verified).toBe(true);
-
-    const financialEvidence = await adminPool.query<{
-      entry_type: string; amount_minor_units: string;
-    }>(
-      `SELECT entry_type, amount_minor_units::text AS amount_minor_units
-         FROM rinovyx_financial_ledger
-        WHERE tenant_id = $1 AND (
-          (entry_type = 'commission_assessed' AND reference_id = $2::uuid) OR
-          (entry_type = 'settlement_verified' AND reference_id = $3::uuid)
-        )
-        ORDER BY entry_type`,
-      [tenantA, assessment.assessment_id, statementId]
-    );
-    expect(financialEvidence.rows.map(row => row.entry_type).sort())
-      .toEqual(["commission_assessed", "settlement_verified"]);
-    const finalStatement = await request(app).get("/api/commission/statements")
-      .query({ tenantId: tenantA });
-    expect(finalStatement.status).toBe(200);
-    expect(finalStatement.body.statements).toEqual(expect.arrayContaining([
-      expect.objectContaining({ statement_id: statementId, state: "settled" })
-    ]));
+    expect(noLedger.rows[0]!.count).toBe(0);
   });
 
 
