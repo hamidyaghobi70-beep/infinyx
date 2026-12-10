@@ -205,7 +205,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(Number(audit.rows[0]?.count ?? "0")).toBeGreaterThanOrEqual(4);
   });
 
-  it("enforces the 20-active-product limit atomically for concurrent creates and restores", async () => {
+  it("enforces the 3-active-product free-tier limit atomically for concurrent creates and restores", async () => {
     const capacityTenantId = `capacity-${randomUUID()}`;
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Capacity Integration Store', 'IRR', 0)",
@@ -216,7 +216,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
        VALUES ($1, $2::text, $2::uuid, 'manager')`,
       [capacityTenantId, userId]
     );
-    const seededIds = Array.from({ length: 19 }, () => randomUUID());
+    const seededIds = Array.from({ length: 2 }, () => randomUUID());
     for (const [index, id] of seededIds.entries()) {
       await adminPool.query(
         `INSERT INTO products (product_id, tenant_id, name, price_minor_units)
@@ -238,8 +238,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     const rejected = concurrent.find(result => result.status === 409);
     expect(rejected?.body).toMatchObject({
       error: "product_capacity_reached",
-      limit: 20,
-      activeCount: 20
+      limit: 3,
+      activeCount: 3
     });
 
     const archivedId = seededIds[0]!;
@@ -260,8 +260,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(restore.status).toBe(409);
     expect(restore.body).toMatchObject({
       error: "product_capacity_reached",
-      limit: 20,
-      activeCount: 20
+      limit: 3,
+      activeCount: 3
     });
 
     await expect(
@@ -270,7 +270,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
          VALUES ($1::uuid, $2, 'Direct Database Overflow', 100)`,
         [randomUUID(), capacityTenantId]
       )
-    ).rejects.toThrow(/at most 20 active products/u);
+    ).rejects.toThrow(/at most 3 active products/u);
 
     // An active product cannot be moved into a full tenant to bypass the API limit.
     const sourceTenantId = `capacity-move-source-${randomUUID()}`;
@@ -289,7 +289,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         "UPDATE products SET tenant_id = $1 WHERE product_id = $2::uuid",
         [capacityTenantId, movingProductId]
       )
-    ).rejects.toThrow(/at most 20 active products/u);
+    ).rejects.toThrow(/at most 3 active products/u);
 
     // Pre-archived imports do not consume capacity and remain permitted.
     const archivedImportId = randomUUID();
@@ -302,7 +302,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       "SELECT count(*)::text AS count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
       [capacityTenantId]
     );
-    expect(capacityAfterArchivedImport.rows[0]?.count).toBe("20");
+    expect(capacityAfterArchivedImport.rows[0]?.count).toBe("3");
   });
 
   it("rolls back a customer write when its audit event cannot be persisted", async () => {
