@@ -1,7 +1,7 @@
 # RINOVYX OFG-02 — Trusted Financial Evidence Repository Ports
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-EVIDENCE-PORTS-001`
-- Revision: `R0.1.0`
+- Revision: `R0.2.0`
 - Status: `PORT CONTRACT — NO DATABASE IMPLEMENTATION — NOT APPROVED FOR MIGRATION`
 - Branch: `feature/rinovyx-ofg-02-calculation-engine`
 
@@ -30,11 +30,11 @@ The transaction scope must identify exactly one tenant and order. Implementation
 - Include stable discount ID, fixed minor-unit amount, explicit stacking position, eligibility set and policy version.
 - Eligibility and stacking must come from a versioned policy evaluation, never request payload.
 - Percentage discounts, coupon stacking, caps, exclusions, campaign precedence and rounding are unresolved until a Founder-approved policy exists.
-- An empty discount result is valid only if the repository can distinguish “policy evaluation completed and no discounts apply” from “policy/evidence source unavailable.” A failed or incomplete evaluation must fail closed, not masquerade as an empty array.
+- The port now uses a discriminated evaluation result: `evaluated_none`, `evaluated_with_discounts`, `unavailable`, or `conflicted`. Only the two evaluated states are eligible to proceed; unavailable/conflicted fail closed. A successful no-discount result carries policy version and evidence reference.
 
 ### Tax, shipping and other payable components
 
-- Return explicit state for each required component kind: KNOWN_ZERO, KNOWN_NONZERO, NOT_APPLICABLE, UNKNOWN or CONFLICTED.
+- The port returns a discriminated result: `complete` with explicit components and source version, `incomplete`, or `conflicted`. A complete result must contain explicit state for each required kind: KNOWN_ZERO, KNOWN_NONZERO, NOT_APPLICABLE, UNKNOWN or CONFLICTED.
 - Known zero/nonzero and not-applicable states require traceable evidence/policy versions.
 - UNKNOWN, CONFLICTED or missing required kinds block COMPLETE calculation.
 - Do not assume tax rates, tax jurisdiction, tax-inclusive/exclusive pricing, shipping taxability, delivery charges, exemptions or other fees.
@@ -55,7 +55,11 @@ TypeScript interfaces are not a security boundary. Repository implementations mu
 - No client-supplied monetary values, tax classifications or eligibility decisions.
 - No implicit currency conversion or rounding.
 
-## 5. Current blockers
+## 5. Evaluation result semantics
+
+The code port distinguishes successful policy evaluation from missing source data. `evaluated_none` is not interchangeable with `unavailable`; only a successful evaluation can attest that no discounts apply. Component evidence similarly distinguishes a complete result from incomplete or conflicted source data. The application layer must map unavailable/incomplete/conflicted outcomes to a non-confirmable result, never to zero values.
+
+## 6. Current blockers
 
 - No approved authoritative discount-policy repository is identified.
 - Tax jurisdiction/rate and tax treatment are unresolved.
@@ -65,11 +69,11 @@ TypeScript interfaces are not a security boundary. Repository implementations mu
 - New OFG-02 evidence tables and their RLS/grants require separate Founder authorization before executable migration preparation or database application.
 - Existing migration 026/047 and OFG-01 table access controls remain unchanged.
 
-## 6. Deliberately excluded
+## 7. Deliberately excluded
 
 No SQL, migration, schema mutation, database connection, RLS/grant change, API integration, tests, compiler/build/CI, production data, backfill, payment, commission posting, worker, merge, release or deployment.
 
-## 7. Next design decision
+## 8. Next design decision
 
 Before implementing concrete repositories, define a policy-evaluation result envelope that distinguishes:
 1. Successfully evaluated with zero applicable discounts.
