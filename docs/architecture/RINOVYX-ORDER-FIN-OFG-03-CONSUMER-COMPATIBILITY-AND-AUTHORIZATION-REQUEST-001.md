@@ -1,111 +1,117 @@
 # RINOVYX OFG-03 — Consumer Compatibility and Founder Authorization Request
 
 - ID: RINOVYX-ORDER-FIN-OFG-03-CONSUMER-AUTH-001
-- Revision: R0.1.0
+- Revision: R0.2.0
 - Date: 2026-12-10
-- Status: SOURCE AUDIT COMPLETE — DESIGN DRAFT — NOT FOUNDER-APPROVED
-- Scope: read-only source review and proposed next authorization boundary
+- Status: IMPLEMENTATION AUTHORIZED — NON-PRODUCTION ONLY — NOT RELEASE-READY
+- Scope: bounded order-confirmation, receipt and commission consumer compatibility
 - Parent: OFG-02 persistence verified on disposable PostgreSQL 16
 
 ## 1. Executive finding
 
-OFG-02 persistence is verified, but the application still creates only `legacy-subtotal-only-v1` snapshots during order confirmation. The existing read API already prefers a snapshot's payable amount, while payment receipts and commission assessment still consume the legacy `orders.total_minor_units`. An OFG-02 snapshot with discounts or payable tax/shipping/other charges can therefore create inconsistent amounts unless the confirmation, receipt, and commission consumers are coordinated.
+OFG-02 persistence is verified, but the application still creates only legacy subtotal-only snapshots during order confirmation. Order reads prefer snapshot payable, while payment receipts and commission assessment still consume legacy order totals. Connecting OFG-02 without coordinated consumer changes would create inconsistent financial representations.
 
-**Do not connect OFG-02 snapshots to live order confirmation until the consumer contract and unresolved financial inputs below are approved and implemented together.**
+Founder has now approved DEC-OFG-03-01 and separately authorized the bounded OFG-03 implementation package described below. Authorization is limited to non-production code, forward-only migration 049, synthetic tests and disposable PostgreSQL verification. It does not authorize production operations or financial activation.
 
-## 2. Exact repository evidence
+## 2. Founder decision — DEC-OFG-03-01 — APPROVED
 
-### 2.1 Order confirmation
+For V0.1:
+
+1. Until authoritative, auditable sources exist, discounts, tax, shipping and other charges must not be assumed or estimated in OFG-02 calculations.
+2. UNKNOWN values must never be defaulted to zero.
+3. Orders without all required financial evidence must not receive a COMPLETE snapshot.
+4. The legacy path is allowed only with its existing limited meaning: item subtotal only, with no additional financial components.
+5. This policy approval does not itself authorize implementation; implementation is separately authorized by the Founder’s subsequent “بله” to the bounded OFG-03 package.
+
+Implementation consequence: do not fabricate evaluated-none, NOT_APPLICABLE, zero-tax, zero-shipping, or zero-discount evidence. Where required evidence or policy is absent, keep the order on the strictly validated legacy path only if it genuinely satisfies the legacy contract; otherwise reject confirmation/fail closed. No unsupported OFG-02 COMPLETE snapshot may be emitted.
+
+## 3. Source compatibility facts
+
+### 3.1 Order confirmation and read/list
 
 Source: `src/api/rinovyx-order-router.ts`
 
-- `POST /store/orders/:orderId/confirm` locks the draft order and verifies it has items.
-- It inserts a snapshot with calculation version `legacy-subtotal-only-v1`, zero discount/tax/shipping/other charges, and payable total copied from `orders.total_minor_units`.
-- It then transitions the order to confirmed in the same tenant transaction.
-- It does not call the OFG-02 adapter, evidence orchestrator, or child evidence repositories.
+- Confirmation currently creates `legacy-subtotal-only-v1` snapshots and does not invoke OFG-02 evidence orchestration.
+- GET/list prefers snapshot payable where a snapshot exists and otherwise retains the legacy subtotal fallback.
+- Confirmation integration must keep evidence loading, immutable snapshot creation and order status transition atomic within the authenticated tenant transaction.
 
-### 2.2 Order read/list
+### 3.2 Payment receipt
 
-Source: `src/api/rinovyx-order-router.ts`
+Sources: `src/api/rinovyx-order-router.ts`, migration 041.
 
-- Both `GET /store/orders/:orderId` and `GET /store/orders` LEFT JOIN the financial snapshot.
-- The API serializes `payable_total_minor_units` when a snapshot exists; otherwise it falls back to `orders.subtotal_minor_units`.
-- This consumer is already snapshot-aware, but it must retain legacy fallback and must not infer commission eligibility from the customer payable amount.
+- The current receipt route and validator use `orders.total_minor_units`.
+- For legacy orders, preserve the current comparison.
+- For a future OFG-02 snapshot, receipt amount must reconcile to the snapshot customer payable amount, not the legacy order total.
+- Preserve database-owned `received_at + 24 hours`, idempotency and dormant outbox behavior.
+- Migration 049 must be forward-only and must not edit migrations 026, 041, 047 or 048.
 
-### 2.3 Seller payment receipt
+### 3.3 Commission assessment
 
-Sources: `src/api/rinovyx-order-router.ts`, `migrations/041_rinovyx_order_payment_receipts.cjs`
+Sources: `src/api/rinovyx-commission-router.ts` and existing settlement schema.
 
-- `POST /store/orders/:orderId/payment-receipt` reads `orders.total_minor_units` and records that value as the seller's full-payment assertion.
-- Migration 041's receipt validator also requires receipt amount to equal `orders.total_minor_units` and match the order currency.
-- The receipt due time remains database-owned as `received_at + 24 hours`; the route creates a dormant outbox row and does not activate a worker.
-- For an OFG-02 order whose payable amount differs from the legacy gross subtotal, both the route and validator would use the wrong amount unless upgraded together.
+- Commission must not use customer payable or legacy gross total as its eligible net merchandise base for OFG-02 orders.
+- For OFG-02 orders, derive net merchandise from reconciled immutable item/discount allocation evidence and tie the assessment to snapshot/calculation provenance.
+- Preserve fulfilled status, auditable campaign attribution, seller receipt and effective approved rate gates.
+- Do not provision a rate, accrue/post/collect commission, or rewrite historical assessments.
 
-### 2.4 Commission assessment
+## 4. Authorized implementation package
 
-Sources: `src/api/rinovyx-commission-router.ts`, `migrations/030_rinovyx_daily_settlement_ledger.cjs`
+Founder approved the following bounded package:
 
-- Assessment requires a fulfilled order, a campaign attribution, a seller payment receipt, and an effective versioned commission rate.
-- The current assessment reads `orders.total_minor_units` and uses it as `eligible_net_minor_units`.
-- DEC-FIN-01/02 require fulfilled, campaign-attributed sales and a net-merchandise basis actually collected, excluding separately identified tax/shipping and subtracting discounts.
-- Therefore commission cannot use either the legacy gross total or OFG-02 customer payable. It must use the verified net-merchandise evidence, with a receipt and the applicable snapshot as provenance.
-- The route currently fails closed when no effective approved rate exists. No rate is approved by this work.
+A. **Order confirmation integration**
+- Integrate the trusted OFG-02 adapter/orchestrator with concrete evidence loading and persistence.
+- Use the same authenticated tenant transaction for order lock, source evidence reads, child evidence inserts, immutable header and order confirmation.
+- Preserve the separate legacy subtotal-only path only when its existing validator contract is satisfied.
+- Fail closed on UNKNOWN/CONFLICTED/missing required evidence. Do not translate unknown values into zero or invent policy evidence.
 
-## 3. Compatibility rules to preserve
+B. **Receipt compatibility — migration 049**
+- Add forward-only receipt provenance needed to identify the financial snapshot/calculation used by new OFG-02 receipts.
+- Keep legacy receipt validation unchanged in meaning.
+- Validate OFG-02 receipt amount against snapshot customer payable and currency.
+- Update the route to select the correct versioned amount and provenance.
+- Preserve database-owned receipt time, 24-hour rule, idempotency and dormant outbox.
 
-1. Existing OFG-01 snapshots remain immutable and keep their legacy meaning.
-2. New OFG-02 snapshots are created only for new draft orders, with all required evidence loaded in one authenticated tenant transaction.
-3. Keep `orders.subtotal_minor_units` and `orders.total_minor_units` consistent with migration 026; do not repurpose legacy columns to carry discounted payable.
-4. Confirmation, evidence insertion, immutable header creation and status transition must be atomic.
-5. The receipt amount for an OFG-02 order must match snapshot customer payable, while the commission basis must be net merchandise, not customer payable.
-6. Commission remains gated by fulfilled status, auditable campaign attribution, a full-payment receipt and an approved effective rate.
-7. Existing receipts, assessments and ledger entries are never rewritten or deleted. No backfill.
-8. The 24-hour receipt clock remains based on database-owned `received_at`; the outbox remains dormant unless separately authorized.
-9. Preserve tenant isolation, idempotency, append-only evidence and fail-closed behavior.
-10. Do not change tax rates, discount stacking, currency denomination or legal/accounting treatment by inference.
+C. **Commission compatibility**
+- Add immutable snapshot/calculation provenance for new assessments as required by the existing schema contract.
+- For OFG-02 orders, calculate eligible net merchandise from reconciled item/discount allocation evidence.
+- Preserve all existing fulfillment, attribution, receipt and effective-rate gates.
+- Do not change the commission rate, post financial entries, collect funds or rewrite historical assessments.
 
-## 4. Founder policy decisions still needed before integration
+D. **Verification**
+- Typecheck/build and focused unit tests.
+- Synthetic end-to-end tests for legacy and OFG-02 paths, unknown/missing evidence fail-closed behavior, payable-versus-net-merchandise separation, receipt validation/idempotency, tenant isolation, campaign/fulfillment/rate gates and rollback/retry.
+- Apply migration 049 only to a disposable synthetic PostgreSQL database and run integration tests.
+- Record exact commit and CI evidence; no correctness claim before green results.
 
-The approved commission basis does not by itself provide the source evidence needed to calculate every order's customer payable amount. Before implementation, the following V0.1 inputs must be decided or explicitly kept unsupported:
+## 5. Strict exclusions
 
-- Discount capability: whether V0.1 has no discounts (with an authoritative `evaluated_none` evidence record) or supports defined discount types and eligibility.
-- Discount policy: approved stacking order, eligibility, allocation policy/version and whether fully discounted/zero-payable orders can be confirmed.
-- Tax: whether tax is unsupported in V0.1 or which authoritative tax evidence/policy applies. No rate or taxability rule is assumed here.
-- Shipping and other charges: whether they are unsupported, non-applicable, or sourced as payable components. Do not label a component NOT_APPLICABLE without an authoritative policy/evidence source.
-- Currency: canonical stored currency and exponent remain explicit; toman/rial denomination conversion remains unresolved and must not be inferred.
+This authorization does NOT permit:
+- Production database access, customer data, production migrations or backfills.
+- Changes to existing-table RLS/grants or tenant security policies.
+- Payment provider connection, real payment, refunds, financial posting or commission collection.
+- Worker/scheduler/outbox activation.
+- Commission-rate provisioning or legal/tax/accounting policy invention.
+- Merge, release, deployment, production cutover or activation.
+- Editing migrations 026, 041, 047 or 048.
+- Rewriting existing snapshots, receipts, assessments or ledger entries.
 
-Until the above are resolved, an order with UNKNOWN or CONFLICTED financial inputs must not receive an OFG-02 COMPLETE snapshot. The legacy path may continue only within its current subtotal-only meaning.
+PR #177 must remain Open / Draft / Not Merged unless the Founder separately authorizes a later state change.
 
-## 5. Proposed next implementation package — requires separate Founder authorization
+## 6. Completion and stop conditions
 
-If the Founder approves the policy inputs and implementation boundary, the next bounded package would include:
+Implementation is complete only after:
+1. The legacy path remains compatible and covered by regression tests.
+2. OFG-02 confirmation can only create COMPLETE snapshots from authoritative, complete evidence; unsupported or unknown financial inputs fail closed.
+3. Receipt amounts reconcile to the correct versioned payable amount and provenance.
+4. Commission net merchandise reconciles to item-level evidence and preserves all independent eligibility gates.
+5. Migration 049 and the complete migration chain pass on disposable PostgreSQL.
+6. Typecheck, build, focused tests and end-to-end integration tests pass on the exact reported commit.
 
-A. Order confirmation integration:
-- Use the trusted OFG-02 adapter/orchestrator and concrete PostgreSQL evidence repositories.
-- Load order items, discount evidence, component evidence and policy versions through the same authenticated tenant transaction.
-- Insert child evidence first, then the immutable OFG-02 header, then confirm the order in the same transaction.
-- Preserve a strictly separate legacy path for orders without approved OFG-02 evidence; never silently downgrade UNKNOWN inputs to zero.
+Stop and report a hold if safe implementation requires an unapproved policy, an existing-table RLS/grant change, a production operation, or weakening any legacy invariant.
 
-B. Receipt compatibility:
-- Add a forward-only migration 049 to extend receipt provenance with the financial snapshot reference/version for new OFG-02 receipts.
-- Replace the receipt validator forward-only: legacy receipts continue to compare against legacy order totals; OFG-02 receipts compare against the snapshot customer payable.
-- Update the receipt route to store the snapshot payable for OFG-02 orders and legacy total for legacy orders.
-- Preserve the 24-hour database timestamp and dormant outbox behavior.
+## 7. Authorization record
 
-C. Commission compatibility:
-- Add immutable snapshot/calculation provenance to new commission assessments, without rewriting old assessments.
-- For OFG-02 orders, derive eligible net merchandise from reconciled OFG-02 item allocation evidence, not from `orders.total_minor_units` or customer payable.
-- Require the existing fulfilled/campaign/receipt gates and a valid effective rate. No rate provisioning or financial activation is included.
-
-D. Verification:
-- Synthetic end-to-end tests for legacy and OFG-02 orders, discount/no-discount evidence, payable vs net merchandise, receipt idempotency, tenant isolation, fulfilled/campaign gating, commission-rate fail-closed behavior, transaction rollback and retry.
-- Disposable PostgreSQL tests for migration 049, existing receipt/assessment compatibility and immutable provenance.
-- No production data, payment provider, worker activation, ledger posting in production, merge, release or deployment.
-
-## 6. Explicit exclusions
-
-This document does not authorize any API/consumer code changes, migration 049, receipt/commission schema changes, database operations, provider connections, payment, financial posting, worker activation, production cutover, merge, release or deployment. It is a source-grounded design and authorization request only.
-
-## 7. Requested Founder decision
-
-Please decide the V0.1 discount, tax, shipping/other-charge and currency input policies in Section 4, then separately authorize or decline the implementation package in Section 5. A general approval of the OFG-02 persistence layer does not grant this next scope.
+- DEC-OFG-03-01: APPROVED by Founder.
+- OFG-03 bounded implementation package: APPROVED by Founder (“بله”) on 2026-12-10.
+- Authorization level: non-production implementation, migration 049 on disposable synthetic PostgreSQL, and synthetic verification only.
+- Implementation status: authorized; completion and verification not yet established.
