@@ -141,10 +141,10 @@ Continue safe documentation, local demo work, tests and non-production implement
 | #173 product taxonomy / commission policy | `ee3f5ca4fc89146af3f8f5f035e3d4bc5750ae07` | CI 9/9 passed; Browser E2E passed | Draft; rebase/dependency integration still required |
 | #174 buyer payment destination / checkout foundations | `4b42cd613c59662be856e33e2552d3b369a2d567` | CI 9/9 passed; Browser E2E passed | Draft; checkout issuance and migration reconciliation still required |
 | #175 private media / buyer receipt review | `5e43574f687e6316b242ee1476aa6a8e8df19432` | CI 9/9 passed; Browser E2E passed | Draft; durable media/scanner/normalization/quota/retention gates remain |
-| #177 hybrid revenue / catalog docs | `c7f6ab093f926425d10f1df61841e370bb15dc75` | Browser E2E passed; CI run pending macOS Node 22 at last check | Draft; current catalog supersession addenda added |
+| #177 hybrid revenue / catalog docs | `c7f6ab093f926425d10f1df61841e370bb15dc75` | CI 9/9 passed; Browser E2E passed | Draft; current catalog supersession addenda added |
 | #178 private demo panel | `362145074a941e2e20fbbceea823b4acd08aa28f` | Private demo workflow #45 passed on older code commit `d61bf60a9ffee762c0f03955dd15471c1919642d`; not exact-head | Draft; no further Render deploy until one-time handoff |
 | #179 ZarinPal client foundation | `f0a9575744bf78f779c5eb2ae1700f81ac253e60` | Browser E2E passed; CI macOS Node 22 still pending at last check | Comparison branch only; do not merge with #180 |
-| #180 ZarinPal verification adapter | `3c9e597aba703456bd4452d12bab7c6e0311044b` | Browser E2E passed; exact-head CI running | Preferred ZarinPal superset; financial-state privilege and callback gates remain |
+| #180 ZarinPal verification adapter | `3c9e597aba703456bd4452d12bab7c6e0311044b` | CI 9/9 passed; Browser E2E passed | Preferred ZarinPal superset; financial-state privilege and callback gates remain |
 
 Passing CI validates only the tested draft source. It does not resolve migration numbering, founder authorization, missing checkout/callback integration, legal/operational payment gates, or media provisioning. No PR is merged, no production database was changed, and no new Render deployment is authorized by this readiness snapshot.
 
