@@ -2262,4 +2262,4 @@ const fixtureClient = await adminPool.connect();
     );
     expect(suspensions.rows[0]!.count).toBe(0);
   });
-}
+});
