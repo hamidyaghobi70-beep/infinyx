@@ -474,6 +474,21 @@
     if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
       const actions=[];
+      actions.push({label:"پیشنهاد پیگیری هوشمند",run:async()=>{
+        try{
+          const result=await api("/store/follow-ups/agent/suggest?tenantId="+encodeURIComponent(selectedTenantId),"POST",{customerId:item.customerId});
+          const suggestion=result.suggestion;
+          if(!suggestion||typeof suggestion.recommendedAction!=="string")throw new Error("invalid_suggestion");
+          const priorityLabel={high:"زیاد",normal:"معمولی",low:"کم"}[suggestion.priority]||"نامشخص";
+          const list=$("followup-list");
+          makeRow(list,suggestion.suggestedTaskTitle,
+            item.name+" · اولویت "+priorityLabel+" · موعد پیشنهادی "+dateLabel(suggestion.suggestedDueAt,storeTimezone)+
+            " · "+suggestion.recommendedAction+" · فقط پیشنهاد است؛ هیچ کار یا پیامی ثبت/ارسال نشده.",[]);
+          setFormStatus("followup-status","پیشنهاد پیگیری آماده شد؛ ثبت وظیفه و تماس همچنان با تصمیم فروشنده است.","success");
+        }catch{
+          setFormStatus("followup-status","پیشنهاد پیگیری تولید نشد؛ دسترسی و اتصال را بررسی کنید.","error");
+        }
+      }});
       if(canManageBusiness && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/convert?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","تبدیل فرصت به مشتری انجام نشد.","error");}
