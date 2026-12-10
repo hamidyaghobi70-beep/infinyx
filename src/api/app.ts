@@ -47,10 +47,6 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   }
   application.use(express.json({ limit: "100kb" }));
 
-  application.get("/", (_req, res) => {
-    res.sendFile("public/index.html", { root: process.cwd() });
-  });
-
   const demoAccess: RequestHandler = (req, res, next) => {
     const expectedPassword = options.demoAccessPassword ?? process.env.RINOVYX_DEMO_ACCESS_PASSWORD;
     res.setHeader("Cache-Control", "no-store");
@@ -85,6 +81,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   } else {
     application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-sw.js"], demoAccess);
   }
+
+  application.get("/", (_req, res) => {
+    res.sendFile("public/index.html", { root: process.cwd() });
+  });
 
   application.get("/demo", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
