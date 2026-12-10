@@ -1,8 +1,8 @@
 # RINOVYX OFG-02 — Non-Production Implementation Progress Report
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001`
-- Revision: `R0.7.0`
-- Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
+- Revision: `R0.8.0`
+- Status: `CALCULATION + EVIDENCE ORCHESTRATION VERIFIED — PERSISTENCE/API NOT IMPLEMENTED — NOT RELEASE-READY`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
 - Branch comparison: use the live GitHub compare against the design baseline; this report does not hard-code a moving commit count.
@@ -173,3 +173,21 @@ Corrected-branch GitHub Actions run #48449516511 (run 9) completed with **SUCCES
 PR #177 was rechecked and remains Open / Draft / Not Merged. No database, migration, RLS/grant, API/order-confirmation integration, production, payment, provider, financial posting, merge, release or deployment action occurred.
 
 **Disposition: CALCULATION KERNEL + EVIDENCE MAPPER + TRANSACTION-SCOPED ORCHESTRATION VERIFIED IN NON-PRODUCTION CI; PERSISTENCE AND API INTEGRATION REMAIN BLOCKED BY THEIR SEPARATE AUTHORIZATION AND SOURCE-POLICY GATES.**
+
+
+## 13. Exact-head source and compatibility audit — 2026-12-10
+
+Added `RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md` (R0.1.0), read-only audit against branch HEAD `06a0bbfc4a8202df37eb44425d1097513aa042d4`.
+
+The audit inspected migrations 026, 041 and 047 plus the order and commission routers. It confirms:
+- Migration 026 still requires legacy order total = subtotal = sum of gross item lines. These columns must retain their legacy meaning in the initial additive phase.
+- Migration 047 compares snapshot merchandise subtotal and payable total to legacy order columns before its legacy-version-specific zero-component check. A version-aware validator branch is mandatory for a future discounted/charge-bearing snapshot; the existing legacy branch must remain unchanged.
+- Migration 047's immediate header trigger cannot validate child evidence inserted afterward. The final persistence design must prove deferred child-to-header references or a deferred finalization validator, with commit-time completeness enforcement.
+- The order GET/list currently prefers snapshot payable when present, while payment receipt and commission assessment still read `orders.total_minor_units`. Introducing a divergent OFG-02 payable before coordinated consumer compatibility would create split financial representations. The OFG-02 confirmation path must remain disconnected until that mismatch is resolved through separately approved work.
+- The current evidence orchestrator passes one transaction handle through injected ports, but no concrete PostgreSQL repository exists; same-transaction and tenant authorization guarantees remain to be proven by a future adapter and integration tests.
+
+No migration, database operation, RLS/grant change, API integration, receipt/commission cutover or production operation occurred. Migration 026, 041 and 047 remain unchanged.
+
+**Current verified disposition:** CALC-001..036, MAP-001..008 and ORCH-001..005 pass in non-production GitHub Actions (49/49). Calculation, mapping and orchestration are verified as pure/injected application code. Persistence, real database evidence loading, order confirmation, receipt compatibility and commission compatibility are not implemented.
+
+**Next work:** finalize the logical persistence/validator design, prove transaction ordering and idempotency, complete the full writer/reader inventory, and prepare the exact authorization package for new-table RLS/grants before any executable migration or database work.
