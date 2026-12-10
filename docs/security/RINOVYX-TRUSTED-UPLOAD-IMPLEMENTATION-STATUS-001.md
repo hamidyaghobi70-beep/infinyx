@@ -52,3 +52,14 @@ Key decisions:
 - No verifier runtime, database role, queue migration, or secret has been created by this design step.
 
 The design is a prerequisite for implementation and PostgreSQL test planning, not evidence that uploads are ready.
+
+## Follow-up code review — buyer capability boundary
+
+A focused review of the current buyer route found an additional blocker that must be resolved before a real verifier can be connected:
+
+- The HTTP API currently passes `tokenHash` directly into `trustedProcessor.processBuyerReceipt(...)`. This means the future verifier contract would receive buyer capability material and would be responsible for resolving the checkout, contrary to the required split-process design.
+- The verifier must not receive the buyer bearer token or its hash. The API/database capability-resolution step must validate expiry/revocation, lock the checkout and reserve a quarantined receipt, then return only opaque reservation/receipt identifiers plus the tenant derived by the database. The verifier completion operation receives that reservation ID and a one-use attestation; it does not receive the buyer token.
+- Do not implement the worker against the current `BuyerReceiptScanInput.tokenHash` contract. Replace that contract only together with the capability reservation and completion functions, migration tests, and FORCE RLS negative tests.
+- Until that redesign exists, receipt upload remains disabled even if a product-image verifier is later implemented.
+
+This is a code-review finding, not a claim that a token has been exposed outside the current in-process API boundary. No credentials or production data were accessed.
