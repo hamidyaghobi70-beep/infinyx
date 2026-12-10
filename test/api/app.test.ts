@@ -23,7 +23,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("راهنمای خریداران");
     expect(response.text).toContain("راهنمای فروشندگان");
     expect(response.text).toContain("حداکثر ۳ محصول");
-    expect(response.text).toContain("هزینه ارسال برای خریدار در نسخه V0.1 صفر است");
+    expect(response.text).toContain("طبق سیاست V0.1، هزینه ارسال برای خریدار صفر است");
     expect(response.text).toContain("فضای ذخیره‌سازی نامحدود و رایگان ارائه نمی‌شود");
     expect(response.text).toContain("به سرویس هوش مصنوعی خارجی متصل نیست");
     expect(response.text).toContain("مبلغ خالص کالای واقعاً دریافت‌شده پس از تخفیف");
