@@ -125,3 +125,16 @@ Added MAP-001..008 synthetic tests and expanded the scoped GitHub Actions workfl
 No authoritative production discount/tax/shipping/other-charge repositories exist in this work item. No database schema/migration, RLS/grants, API/order-confirmation integration, consumer migration, production data, payment, commission posting, merge, release or deployment was performed. Migration 026 and 047 and existing OFG-01 controls remain unchanged. PR #177 remains required to stay Open / Draft / Not Merged.
 
 **Current disposition: CALCULATION KERNEL VERIFIED; EVIDENCE MAPPER IMPLEMENTED, AWAITING SCOPED CI; NO DATABASE OR ORDER-CONFIRMATION PATH ENABLED.**
+
+
+## 10. Evidence-mapper CI result — 2026-12-10
+
+GitHub Actions run #48449195652 (run 5) on the OFG-02 branch completed the following steps successfully:
+- Dependency installation.
+- TypeScript typecheck.
+- Production TypeScript build/compile.
+- Synthetic calculation, trusted adapter and evidence-mapper acceptance test step (CALC-001..036 and MAP-001..008 suite).
+
+At the last status read, all verification steps and the scope-summary step had concluded successfully; GitHub was still completing the final checkout cleanup step. No test/build failure was reported. Run: https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/48449195652
+
+The mapper remains a pure boundary only. It does not authorize or enable any database, RLS/grant, migration, API confirmation, financial posting, production, merge, release or deployment action.
