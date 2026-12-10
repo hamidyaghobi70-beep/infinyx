@@ -262,6 +262,29 @@ postgresDescribe("RINOVYX OFG-02 additive PostgreSQL persistence", () => {
     }
   });
 
+  it("rejects evidence appended after the immutable snapshot header", async () => {
+    const tx = await admin.connect();
+    try {
+      await tx.query("BEGIN");
+      await tx.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await expect(tx.query(
+        `INSERT INTO rinovyx_order_financial_item_allocations
+           (allocation_id, tenant_id, order_id, snapshot_id, order_item_id,
+            gross_minor_units, discount_minor_units, net_merchandise_minor_units,
+            currency_code, currency_minor_unit_exponent, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+                 1000, 100, 900, 'USD', 2, 'ofg-02-deterministic-v1')`,
+        [randomUUID(), tenantId, orderId, snapshotId, randomUUID()]
+      )).rejects.toThrow(/cannot be appended after snapshot header/i);
+      await tx.query("ROLLBACK");
+    } catch (error) {
+      await tx.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      tx.release();
+    }
+  });
+
   it("rejects mutation of immutable OFG-02 evidence", async () => {
     await expect(admin.query(
       `UPDATE rinovyx_order_financial_item_allocations
