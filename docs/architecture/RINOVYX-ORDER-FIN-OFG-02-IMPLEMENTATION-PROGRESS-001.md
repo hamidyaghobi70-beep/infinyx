@@ -5,7 +5,7 @@
 - Status: `PARTIAL IMPLEMENTATION — NOT VERIFIED — NOT APPROVED FOR RELEASE`
 - Work branch: `feature/rinovyx-ofg-02-calculation-engine`
 - Design baseline: `42c39e2c1702a93a5e093343f2e0cc7857821cb3`
-- Branch comparison: 9 commits ahead of design baseline `42c39e2c1702a93a5e093343f2e0cc7857821cb3`; 0 behind at inspection time.
+- Branch comparison: 11 commits ahead of design baseline `42c39e2c1702a93a5e093343f2e0cc7857821cb3`; 0 behind at inspection time.
 
 ## 1. Authorization boundary
 
@@ -80,3 +80,12 @@ Therefore the calculation kernel is not yet integrated into order confirmation. 
 - PR #177: untouched; must remain Open / Draft / Not Merged.
 
 Next safe work is to finalize the additive data contract and migration design without executing database operations or changing RLS/grants. Status remains `PARTIAL — NON-PRODUCTION ONLY — NOT VERIFIED — NOT READY FOR INTEGRATION`.
+
+
+## 10. Persistence contract draft
+
+Added `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001.md` (R0.1.0, design draft only). It defines a versioned immutable header, item allocation evidence, typed charge component evidence, calculation audit evidence, reconciliation invariants, atomic confirmation sequence, consumer boundaries and open policy decisions. No executable SQL or access-control changes are included.
+
+A further exact compatibility constraint is recorded: migration 047's current validator compares BOTH snapshot merchandise subtotal and payable total directly with the legacy order columns before its legacy-version special case. Since migration 026 and current order writers keep those legacy columns equal, an OFG-02 snapshot with discounts or payable charges cannot pass the current validator. A forward-only validator replacement must branch by calculation version: preserve the current legacy checks unchanged for `legacy-subtotal-only-v1`; for the OFG-02 version, validate order currency/exponent and draft state, then reconcile the new header and child evidence without requiring snapshot gross merchandise and payable to equal the legacy subtotal-only columns. This is a design requirement only; the trigger has not been changed.
+
+Current branch comparison at this update: 11 commits ahead of design baseline, 0 behind. No tests, typecheck, build, migration execution, database operation, RLS/grant change, API integration, receipt/commission consumer change or cutover has occurred.
