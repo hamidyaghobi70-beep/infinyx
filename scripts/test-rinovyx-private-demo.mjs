@@ -131,10 +131,14 @@ try {
   assert.equal(await page.locator("#productStatus").textContent(), "فرمت تصویر باید PNG، JPG یا WebP باشد.");
   await imageInput.setInputFiles({ name: "oversized.png", mimeType: "image/png", buffer: Buffer.alloc(3 * 1024 * 1024 + 1) });
   assert.equal(await page.locator("#productStatus").textContent(), "حجم تصویر باید کمتر از ۳ مگابایت باشد.");
+  await imageInput.setInputFiles({ name: "spoofed.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+  await page.waitForFunction(() => document.querySelector("#productStatus")?.textContent === "خواندن تصویر انجام نشد.");
+  assert.equal(await page.locator("#imagePreview img").count(), 0);
   await imageInput.setInputFiles({
     name: "sample.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
   });
+  await page.locator("#imagePreview img").waitFor();
   assert.equal(await page.locator("#imagePreview img").count(), 1);
   await page.locator("#imagePreview button").click();
   assert.equal(await page.locator("#imagePreview img").count(), 0);
@@ -142,6 +146,7 @@ try {
     name: "sample.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
   });
+  await page.locator("#imagePreview img").waitFor();
   assert.equal(await page.locator("#imagePreview img").count(), 1);
   await page.locator('#productForm input[name="name"]').fill("آزمون تصویر");
   await page.locator('#productForm input[name="price"]').fill("120000");
