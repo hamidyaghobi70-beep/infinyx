@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - 'audit/**'
       - foundation/repository-foundation
       - release/**
       - remediation/**
