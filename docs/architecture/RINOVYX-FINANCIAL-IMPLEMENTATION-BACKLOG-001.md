@@ -479,3 +479,12 @@ The specification translates the existing Order Financial Data Contract, snapsho
 This is an implementation specification only. No code, SQL, migration, test execution, database access, backfill, RLS/grant change, receipt/commission runtime change, provider, worker, financial operation, publication, merge, release or deployment is authorized. All OFG work packages remain NOT STARTED / NOT EXECUTED pending separate Founder authorization.
 
 **Disposition:** DRAFT — IMPLEMENTATION SPECIFICATION ONLY — NOT APPROVED FOR IMPLEMENTATION. PR #177 must remain Open/Draft/Not Merged.
+
+
+## 33. OFG-00 exact-head inventory and execution readiness pack — R0.1.0
+
+Registered read-only preparation artifact: `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md` (ID: `RINOVYX-ORDER-FIN-OFG-00-001`, R0.1.0). Preparation was pinned to PR #177 head `6184bf499d1df48fec7de5d1392c1c3b889b1b79`, base `4bdc889671ea50de7f52c44bdd6e1557e67e37e3`. The exact-head tree contained 403 entries and 46 `.cjs` migrations; the inventory identifies two `030_` migration prefixes and specifies verification requirements for runner ordering and complete migration syntax coverage.
+
+The pack defines source inventories for order writers, receipt/outbox, commission/ledger consumers, tenant/RLS and money boundaries, tests/CI, exact-head evidence, deliverables, stop conditions and the separate Founder authorization required before implementation. OFG-00 is PREPARED, NOT EXECUTED; OFG-01..06 remain NOT STARTED. No tests, migrations, database reads or production access were performed.
+
+**Disposition:** DRAFT — READ-ONLY PREPARATION — NOT APPROVED FOR IMPLEMENTATION. PR #177 must remain Open/Draft/Not Merged.
