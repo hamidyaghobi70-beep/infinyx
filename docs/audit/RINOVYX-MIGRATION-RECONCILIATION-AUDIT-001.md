@@ -469,3 +469,14 @@ The canonical V0.1 monthly schedule is now:
 The isolated PR #180 subscription catalog and its boundary tests were updated to version `2026-12-10.3` to match these bands, removing the unapproved Special tier. PR #175 public help capacity text was updated to the same schedule and versioned 1.2. All offers remain draft/non-purchasable; this correction does not enable billing or entitlements.
 
 This resolves the Free-capacity policy conflict. It does **not** resolve the independent migration numbering/ancestry collisions or authorize merging either feature stack.
+
+
+## Customer-facing commission wording correction — 2026-12-10
+
+The same public help page also described commission as based on the merchandise amount received after store discount. That contradicted the Founder-approved rule that store discounts do not reduce RINOVYX commission. PR #175 `public/help.html` is now corrected: commission is calculated from the recorded selling price before store discount; separately stated tax, shipping and other non-merchandise charges are excluded. Category wording now distinguishes decorative accessories (7%) from home/kitchen/home decor (6%) and explicitly includes cultural products in the 6% books/stationery group. No commission engine or financial records were changed.
+
+### Verification state of policy-copy/catalog edits
+
+- PR #175 latest help-page head: `d1abc9683d11e0a9cec1788b559248d9b1316580`. CI run `48625269515` was pending with no jobs assigned at the last poll; no pass is claimed.
+- PR #180 latest catalog/test/docs head: `c28047939518589f974fc49dbaf7952939544ca2`. CI run `48625195691` was still running, with six verification jobs active/completed and two macOS jobs queued; Browser E2E run `48625195774` was still running. No full pass is claimed.
+- Both PRs remain Draft and GitHub reports mergeable=false. The updates are isolated on their existing feature branches; no merge, deployment, billing activation or migration execution occurred.
