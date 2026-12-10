@@ -260,8 +260,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(restore.status).toBe(409);
     expect(restore.body).toMatchObject({
       error: "product_capacity_reached",
-      limit: 20,
-      activeCount: 20
+      limit: 3,
+      activeCount: 3
     });
 
     await expect(
