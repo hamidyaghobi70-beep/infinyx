@@ -108,7 +108,7 @@ exports.up = (pgm) => {
       END IF;
 
       SELECT snapshot_id, calculation_version, completeness,
-             merchandise_subtotal_minor_units, discount_minor_units,
+             merchandise_subtotal_minor_units, discount_minor_units, payable_total_minor_units,
              currency_code, currency_minor_unit_exponent
         INTO snapshot_row
         FROM public.rinovyx_order_financial_snapshots
@@ -126,12 +126,39 @@ exports.up = (pgm) => {
       END IF;
 
       IF snapshot_row.calculation_version = 'legacy-subtotal-only-v1' THEN
+        IF NOT EXISTS (
+          SELECT 1 FROM public.rinovyx_order_payment_receipts receipt
+           WHERE receipt.tenant_id = NEW.tenant_id
+             AND receipt.order_id = NEW.order_id
+             AND receipt.amount_minor_units = snapshot_row.payable_total_minor_units
+             AND receipt.currency_code = snapshot_row.currency_code
+             AND receipt.currency_minor_unit_exponent = snapshot_row.currency_minor_unit_exponent
+             AND (receipt.financial_snapshot_id IS NULL
+               OR (receipt.financial_snapshot_id = NEW.financial_snapshot_id
+                 AND receipt.calculation_version = NEW.calculation_version))
+        ) THEN
+          RAISE EXCEPTION 'Legacy commission assessment requires a matching full-payment receipt'
+            USING ERRCODE = '23514';
+        END IF;
         IF NEW.eligible_net_minor_units::numeric <>
            snapshot_row.merchandise_subtotal_minor_units::numeric - snapshot_row.discount_minor_units::numeric THEN
           RAISE EXCEPTION 'Legacy commission basis must match legacy net merchandise'
             USING ERRCODE = '23514';
         END IF;
       ELSE
+        IF NOT EXISTS (
+          SELECT 1 FROM public.rinovyx_order_payment_receipts receipt
+           WHERE receipt.tenant_id = NEW.tenant_id
+             AND receipt.order_id = NEW.order_id
+             AND receipt.financial_snapshot_id = NEW.financial_snapshot_id
+             AND receipt.calculation_version = NEW.calculation_version
+             AND receipt.amount_minor_units = snapshot_row.payable_total_minor_units
+             AND receipt.currency_code = snapshot_row.currency_code
+             AND receipt.currency_minor_unit_exponent = snapshot_row.currency_minor_unit_exponent
+        ) THEN
+          RAISE EXCEPTION 'OFG-02 commission assessment requires a receipt for the same financial snapshot'
+            USING ERRCODE = '23514';
+        END IF;
         IF snapshot_row.completeness IS DISTINCT FROM 'COMPLETE' THEN
           RAISE EXCEPTION 'OFG-02 commission requires a COMPLETE financial snapshot'
             USING ERRCODE = '23514';
