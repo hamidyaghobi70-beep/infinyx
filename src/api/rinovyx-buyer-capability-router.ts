@@ -108,6 +108,7 @@ export function createRinovyxBuyerCapabilityRouter(
     }
 
     let objectKey: string | undefined;
+    let processorHandoffStarted = false;
     try {
       const stored = await media.store.putQuarantined(request, MAX_RECEIPT_BYTES);
       objectKey = stored.objectKey;
@@ -124,6 +125,10 @@ export function createRinovyxBuyerCapabilityRouter(
       }
       const receiptId = randomUUID();
       const correlationId = randomUUID();
+      // Once handed to the verifier, a timeout/error has an ambiguous commit outcome.
+      // Keep the quarantined object for reconciliation instead of deleting evidence
+      // that the verifier may already have registered in PostgreSQL.
+      processorHandoffStarted = true;
       const result = await trustedProcessor.processBuyerReceipt({
         tokenHash, receiptId, objectKey, sha256: stored.sha256,
         detectedMime, byteSize: stored.byteSize, correlationId
@@ -149,7 +154,9 @@ export function createRinovyxBuyerCapabilityRouter(
         message: "رسید دریافت شد؛ تأیید پرداخت پس از بررسی مستقل واحد مالی انجام می‌شود."
       });
     } catch {
-      if (objectKey) await media.store.delete(objectKey).catch(() => undefined);
+      if (objectKey && !processorHandoffStarted) {
+        await media.store.delete(objectKey).catch(() => undefined);
+      }
       if (!response.headersSent) response.status(503).json({ error: "receipt_upload_unavailable" });
     }
   });
