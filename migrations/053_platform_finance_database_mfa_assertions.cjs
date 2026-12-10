@@ -87,6 +87,10 @@ exports.up = pgm => {
 
     GRANT SELECT (user_id, status)
       ON public.user_account_security TO infinyx_platform_finance_executor;
+    -- UPDATE(status) is required by PostgreSQL for FOR SHARE row locking;
+    -- the existing immutable-transition trigger rejects status-only updates.
+    GRANT UPDATE (status)
+      ON public.user_account_security TO infinyx_platform_finance_executor;
     GRANT SELECT (
       session_id_hash, user_id, issuer, subject, revoked_at,
       idle_expires_at, absolute_expires_at, identity_lifecycle_version,
