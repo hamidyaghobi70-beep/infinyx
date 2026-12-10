@@ -140,6 +140,10 @@ exports.up = pgm => {
       issued_at bigint;
       expires_at bigint;
       current_epoch bigint;
+      session_lifecycle_version integer;
+      session_generation integer;
+      active_lifecycle_version integer;
+      active_session_generation integer;
       active_session boolean;
     BEGIN
       IF p_payload IS NULL OR octet_length(p_payload) < 2 OR octet_length(p_payload) > 4096
@@ -240,24 +244,50 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
       END IF;
 
+      -- Read the session version first, then lock identity lifecycle -> user
+      -- generation -> session/account in the same order as revocation flows.
+      SELECT session.identity_lifecycle_version, session.user_session_security_generation
+        INTO session_lifecycle_version, session_generation
+        FROM public.web_sessions AS session
+       WHERE session.session_id_hash = session_hash
+         AND session.user_id = p_actor_user_id
+         AND session.issuer = claims->>'oidc_issuer'
+         AND session.subject = claims->>'oidc_subject'
+         AND session.revoked_at IS NULL
+         AND session.idle_expires_at > clock_timestamp()
+         AND session.absolute_expires_at > clock_timestamp();
+      IF session_lifecycle_version IS NULL OR session_generation IS NULL THEN
+        RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
+      END IF;
+
+      SELECT lifecycle.version, lifecycle.session_security_generation
+        INTO active_lifecycle_version, active_session_generation
+        FROM public.lock_active_external_identity_lifecycle(
+          p_actor_user_id, claims->>'oidc_issuer', claims->>'oidc_subject'
+        ) AS lifecycle;
+      IF active_lifecycle_version IS NULL
+         OR active_session_generation IS NULL
+         OR active_lifecycle_version <> session_lifecycle_version
+         OR active_session_generation <> session_generation THEN
+        RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
+      END IF;
+
       SELECT EXISTS (
         SELECT 1
           FROM public.web_sessions AS session
           JOIN public.user_account_security AS account
             ON account.user_id = session.user_id
-          JOIN LATERAL public.lock_active_external_identity_lifecycle(
-            session.user_id, session.issuer, session.subject
-          ) AS lifecycle
-            ON lifecycle.version = session.identity_lifecycle_version
-           AND lifecycle.session_security_generation = session.user_session_security_generation
          WHERE session.session_id_hash = session_hash
            AND session.user_id = p_actor_user_id
            AND session.issuer = claims->>'oidc_issuer'
            AND session.subject = claims->>'oidc_subject'
+           AND session.identity_lifecycle_version = active_lifecycle_version
+           AND session.user_session_security_generation = active_session_generation
            AND session.revoked_at IS NULL
            AND session.idle_expires_at > clock_timestamp()
            AND session.absolute_expires_at > clock_timestamp()
            AND account.status = 'active'
+         FOR SHARE OF session, account
       ) INTO active_session;
       IF NOT active_session THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
