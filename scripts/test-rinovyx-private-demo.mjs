@@ -25,10 +25,11 @@ const server = createServer((request, response) => {
 await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
 const address = server.address();
 if (!address || typeof address === "string") throw new Error("Demo test server failed to bind.");
-const browser = await chromium.launch({ headless: true });
+let browser;
 const errors = [];
 const externalRequests = [];
 try {
+  browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("pageerror", error => errors.push(error.message));
   page.on("request", request => { if (!request.url().startsWith("http://127.0.0.1:")) externalRequests.push(request.url()); });
@@ -98,6 +99,6 @@ try {
   assert.deepEqual(externalRequests, [], "private demo must not call external services");
   console.log("RINOVYX private demo browser checks passed: navigation, Persian affiliate code, omnichannel draft, customer insight, trust flags, manager report, 3-language navigation, mobile width and no external requests.");
 } finally {
-  await browser.close();
+  if (browser) await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 }
