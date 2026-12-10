@@ -126,10 +126,11 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
         const orders = await tx.query<OrderRow>(
-          `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status,
-                  currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
+          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status,
+                  orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                   financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                  notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
+                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.cancelled_at,
+                  orders.created_at, orders.updated_at
              FROM orders
              LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
                ON financial_snapshot.tenant_id = orders.tenant_id
@@ -182,15 +183,16 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: tx => tx.query<OrderRow>(
-        `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status,
-                currency_code, currency_minor_unit_exponent, subtotal_minor_units::text,
+        `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status,
+                orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                notes, confirmed_at, fulfilled_at, cancelled_at, created_at, updated_at
+                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.cancelled_at,
+                orders.created_at, orders.updated_at
            FROM orders
            LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
              ON financial_snapshot.tenant_id = orders.tenant_id
             AND financial_snapshot.order_id = orders.order_id
-          WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR status = $2)
+          WHERE orders.tenant_id = $1 AND ($2::text IS NULL OR orders.status = $2)
           ORDER BY orders.created_at DESC, orders.order_id DESC LIMIT 100`,
         [tenantId, status ?? null]
       )
