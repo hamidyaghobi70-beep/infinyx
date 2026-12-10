@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: rinovyx-ofg-02-postgres-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   postgres-persistence:
