@@ -424,3 +424,14 @@ The matrix defines 46 synthetic scenarios covering complete and incomplete order
 All examples are synthetic; no test has been executed. The matrix is a test-design specification only and authorizes no code, SQL, migration, data access, test execution, backfill, financial posting, provider, worker or cutover.
 
 **Disposition:** DRAFT — SYNTHETIC TEST DESIGN ONLY — NOT APPROVED FOR IMPLEMENTATION OR EXECUTION.
+
+
+## 28. Financial reconciliation acceptance and Go/No-Go framework — R0.1.0
+
+Registered governance artifact: `docs/architecture/RINOVYX-FINANCIAL-RECONCILIATION-ACCEPTANCE-GO-NO-GO-FRAMEWORK-001.md` (ID: `RINOVYX-FIN-RECON-GONOGO-001`).
+
+Defines scoped GO / CONDITIONAL GO / NO-GO / HOLD / ABORT decisions and separate gates G0–G8: design baseline, implementation readiness, synthetic test readiness, non-production implementation/tests, read-only reconciliation dry-run, additive backfill, receipt consumer cutover, commission consumer cutover and customer financial activation. Includes gate-specific evidence, hard-stop conditions, severity, immutable decision record, revalidation/expiry rules and current HOLD/NO-GO disposition.
+
+No test, production data access, implementation, migration, backfill, financial posting, provider, worker, cutover or customer billing is authorized by this framework.
+
+**Disposition:** DRAFT — GOVERNANCE / ACCEPTANCE DESIGN ONLY — NOT APPROVED FOR EXECUTION.
