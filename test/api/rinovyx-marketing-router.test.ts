@@ -17,9 +17,10 @@ const campaignId = "00000000-0000-4000-8000-000000000030";
 function createCampaignPool(channel: "instagram" | "facebook" = "instagram") {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   let status = "draft";
+  let contentDraft = "متن پیش‌نویس";
   const campaignRow = () => ({
     campaign_id: campaignId, name: "کمپین آزمایشی", objective: "افزایش درخواست واجد شرایط",
-    channel, status, source_code: "ABC12345DEF6", content_draft: "متن پیش‌نویس",
+    channel, status, source_code: "ABC12345DEF6", content_draft: contentDraft,
     starts_at: null, ends_at: null, created_at: "2026-12-08T00:00:00.000Z",
     updated_at: "2026-12-08T00:00:00.000Z"
   });
@@ -30,7 +31,10 @@ function createCampaignPool(channel: "instagram" | "facebook" = "instagram") {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM marketing_campaigns") || sql.includes("INSERT INTO marketing_campaigns") || sql.includes("UPDATE marketing_campaigns")) {
-        if (sql.includes("UPDATE marketing_campaigns")) status = String(values[4] ?? status);
+        if (sql.includes("UPDATE marketing_campaigns")) {
+          if (sql.includes("SET content_draft = $3")) contentDraft = String(values[2] ?? contentDraft);
+          else status = String(values[4] ?? status);
+        }
         return { rows: [campaignRow()], rowCount: 1 };
       }
       if (sql.includes("INSERT INTO security_audit_events")) {
