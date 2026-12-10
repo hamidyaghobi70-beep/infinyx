@@ -126,6 +126,7 @@ describe("RINOVYX marketing campaign API boundary", () => {
     const insert = calls.find(call => call.sql.includes("INSERT INTO marketing_campaigns"));
     expect(insert?.values[1]).toBe(tenantId);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
 
     const activated = await request(app)
       .patch("/marketing/campaigns/" + created.body.campaign.campaignId)
@@ -135,6 +136,7 @@ describe("RINOVYX marketing campaign API boundary", () => {
     expect(activated.status).toBe(200);
     expect(activated.body.campaign.status).toBe("active");
     expect(calls.some(call => call.sql.includes("UPDATE marketing_campaigns"))).toBe(true);
+    expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 
