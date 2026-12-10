@@ -1351,7 +1351,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
     expect(reactivated.status).toBe(409);
-    expect(reactivated.body).toEqual({ error: "merchant_not_suspended" });
+    expect(reactivated.body).toEqual({ error: "independent_finance_review_required" });
 
     const campaignAfterReactivation = await request(app).post("/api/marketing/campaigns")
       .query({ tenantId: tenantA })
@@ -2301,6 +2301,13 @@ const fixtureClient = await adminPool.connect();
       .send({});
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: "independent_finance_review_required" });
+
+    const reactivation = await request(app)
+      .post("/api/commission/suspensions/reactivate")
+      .query({ tenantId: tenantA })
+      .send({});
+    expect(reactivation.status).toBe(409);
+    expect(reactivation.body).toEqual({ error: "independent_finance_review_required" });
 
     const suspensions = await adminPool.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
