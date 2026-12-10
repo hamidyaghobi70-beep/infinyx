@@ -497,3 +497,15 @@ Registered `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md` 
 Confirmed findings: order subtotal and total remain equal by schema and API; receipt uses legacy total as full-payment amount; commission assessment uses legacy total as eligible net merchandise; rate rules do not evidence the complete accepted-agreement workflow; dedicated receipt→commission PostgreSQL acceptance coverage is absent; no outbox worker module/script was found and the app role cannot read/transition the outbox; IRR/toman conversion snapshot remains open. The explicit `db:migrate:check` script omits `030_rinovyx_lead_conversion_tracking.cjs`, although the exact-head disposable PostgreSQL migration job succeeded.
 
 OFG-00 is READ-ONLY EXECUTION COMPLETE — BOUNDED INVENTORY; implementation readiness remains HOLD because exhaustive coverage of every possible read-only/report/export consumer is not proven. OFG-01..OFG-06 were not executed. No source, SQL, migration, test, database, production, provider, worker, financial or release operation was performed by this review. PR #177 remains Open/Draft/Not Merged.
+
+
+
+## 35. OFG-01 immutable order financial snapshot — IMPLEMENTED AND VERIFIED
+
+Implementation report: `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-IMPLEMENTATION-REPORT-001.md` (ID: `RINOVYX-ORDER-FIN-OFG-01-IMPL-001`, R0.2.0). Isolated implementation branch: `feature/rinovyx-ofg-01-financial-snapshot`. Verified code commit: `8dd1c57baea29a655e5d0e9351d646de0dd5e5f0`.
+
+OFG-01 adds migration 047 and an immutable, tenant-scoped order financial snapshot. Order confirmation now inserts the legacy-subtotal-only snapshot in the same tenant transaction before the status transition. The new table alone has forced RLS and least-privilege `SELECT, INSERT` access for `infinyx_app`; update/delete are prohibited. A fixed-search-path definer validation trigger checks tenant context before reading the order. Existing tables' RLS/grants were not changed. Dedicated PostgreSQL integration coverage verifies tenant isolation, app-role grants, immutability, and the snapshot-before-confirmation invariant; existing direct-confirmation test fixtures now insert snapshots.
+
+CI run #48444060942 completed successfully on the exact verified code commit. Typecheck, build, migration syntax validation, Node 22 unit/API tests, Node 24 security tests, PostgreSQL 16 disposable migration and RLS integration (6/6 test files), runtime/process checks, Keycloak/PostgreSQL interoperability and dependency audit all passed.
+
+**Disposition:** OFG-01 IMPLEMENTED AND NON-PRODUCTION VERIFIED — NOT MERGED. No production data/backfill, provider, worker, billing, financial posting, cutover, release or deployment was performed or authorized. OFG-02 deterministic typed discount/tax/shipping/other-charge calculation remains the next implementation package and requires its own scope/authorization. Customer billing and financial activation remain on RELEASE HOLD. PR #177 remains Open/Draft/Not Merged.
