@@ -178,6 +178,55 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("accepts database MFA signing material only with an isolated finance database and a canonical independent key", () => {
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      PLATFORM_FINANCE_DATABASE_URL: "postgres://finance_test:secret@127.0.0.1:5432/rinovyx_test",
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: Buffer.alloc(32, 10).toString("base64")
+    })).toMatchObject({
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_DATABASE_URL: "postgres://finance_test:secret@127.0.0.1:5432/rinovyx_test"
+    });
+  });
+
+  it("rejects incomplete, unbound, malformed or reused finance MFA signing material", () => {
+    const financeUrl = "postgres://finance_test:secret@127.0.0.1:5432/rinovyx_test";
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      PLATFORM_FINANCE_DATABASE_URL: financeUrl,
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      PLATFORM_FINANCE_DATABASE_URL: financeUrl,
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: Buffer.alloc(32, 10).toString("base64")
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: Buffer.alloc(32, 10).toString("base64")
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      PLATFORM_FINANCE_DATABASE_URL: financeUrl,
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: Buffer.alloc(16, 10).toString("base64")
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      PLATFORM_FINANCE_DATABASE_URL: financeUrl,
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: testKey
+    })).toThrow();
+    expect(() => loadConfig({
+      AUDIT_DB_PATH: auditPath,
+      PLATFORM_FINANCE_DATABASE_URL: financeUrl,
+      PLATFORM_FINANCE_MFA_KEY_ID: "finance-test-key-1",
+      PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64: Buffer.alloc(32, 10).toString("base64")
+    })).toThrow();
+  });
+
   it("rejects an OIDC callback outside the configured HTTPS origin", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),

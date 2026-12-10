@@ -4,9 +4,12 @@ import type { Pool, PoolClient } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { authorizePlatformPermission, type PlatformPermission } from "../security/platform-authorization.js";
 import { isFreshPlatformFinanceMfa, validatePlatformFinanceMfaPolicy, type PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
+import type { PlatformFinanceMfaAssertion, PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
 import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+type PlatformFinanceAssertionScope = Readonly<{ operation: string; resourceId: string | null }>;
 
 type PlatformFunctionResult = {
   readonly kind: string;
@@ -18,9 +21,11 @@ async function withPlatformTransaction<T>(
   request: Request,
   response: Response,
   permission: PlatformPermission,
-  execute: (client: PoolClient) => Promise<T>,
+  assertionScope: PlatformFinanceAssertionScope | null,
+  execute: (client: PoolClient, assertion: PlatformFinanceMfaAssertion | null) => Promise<T>,
   mfaPolicy?: PlatformFinanceMfaPolicy,
-  now: () => Date = () => new Date()
+  now: () => Date = () => new Date(),
+  assertionIssuer?: PlatformFinanceMfaAssertionIssuer
 ): Promise<T | null> {
   const principal = getAuthenticatedPrincipal(request);
   if (!principal) {
@@ -56,7 +61,12 @@ async function withPlatformTransaction<T>(
       response.status(404).json({ error: "platform_resource_not_found" });
       return null;
     }
-    if ((permission === "platform.finance.payment.verify" ||
+    // Every cross-tenant finance read and every payment-review mutation
+    // requires a fresh MFA step-up. This includes payment details, settlement
+    // lists, capabilities, buyer receipts/instructions and receipt content.
+    if ((permission === "platform.finance.payment.read" ||
+         permission === "platform.finance.settlement.read" ||
+         permission === "platform.finance.payment.verify" ||
          permission === "platform.finance.payment.reject" ||
          permission === "platform.finance.buyer.payment.read" ||
          permission === "platform.finance.buyer.payment.verify" ||
@@ -70,7 +80,32 @@ async function withPlatformTransaction<T>(
       });
       return null;
     }
-    const result = await execute(client);
+    let assertion: PlatformFinanceMfaAssertion | null = null;
+    if (assertionScope) {
+      if (!assertionIssuer) {
+        await client.query("ROLLBACK");
+        open = false;
+        response.status(503).json({ error: "platform_finance_unavailable" });
+        return null;
+      }
+      const transaction = await client.query<{ transaction_id: string; backend_pid: number }>(
+        "SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid"
+      );
+      const binding = transaction.rows[0];
+      if (!binding || typeof binding.transaction_id !== "string" ||
+          !Number.isSafeInteger(binding.backend_pid) || binding.backend_pid < 1) {
+        throw new Error("Finance transaction binding unavailable.");
+      }
+      assertion = assertionIssuer.issue({
+        principal,
+        permission,
+        operation: assertionScope.operation,
+        resourceId: assertionScope.resourceId,
+        transactionId: binding.transaction_id,
+        backendPid: binding.backend_pid
+      });
+    }
+    const result = await execute(client, assertion);
     await client.query("COMMIT");
     open = false;
     return result;
@@ -117,7 +152,8 @@ export function createPlatformFinanceRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
   now: () => Date = () => new Date(),
-  media?: RinovyxMediaDependencies
+  media?: RinovyxMediaDependencies,
+  assertionIssuer?: PlatformFinanceMfaAssertionIssuer
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -128,13 +164,15 @@ export function createPlatformFinanceRouter(
   router.get("/finance/buyer-payment-instructions", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.read",
-      async client => {
+      { operation: "platform_list_seller_payment_instructions", resourceId: null },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: unknown }>(
-          "SELECT public.platform_list_seller_payment_instructions($1::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId]
+          "SELECT public.platform_list_seller_payment_instructions($1::uuid, $2::text, $3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? [];
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(instructions => {
       if (instructions !== null) response.status(200).json({ instructions });
     });
@@ -151,13 +189,15 @@ export function createPlatformFinanceRouter(
     }
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.verify",
-      async client => {
+      { operation: "platform_review_seller_payment_instruction.verify", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: { kind: string; status?: string } }>(
-          "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'verify', NULL) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id]
+          "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'verify', NULL, $3::text, $4::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "payment_instruction_not_found" });
@@ -180,13 +220,15 @@ export function createPlatformFinanceRouter(
     }
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.reject",
-      async client => {
+      { operation: "platform_review_seller_payment_instruction.reject", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: { kind: string; status?: string } }>(
-          "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'reject', $3) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id, reason.trim()]
+          "SELECT public.platform_review_seller_payment_instruction($1::uuid, $2::uuid, 'reject', $3, $4::text, $5::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, reason.trim(), signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "payment_instruction_not_found" });
@@ -200,13 +242,15 @@ export function createPlatformFinanceRouter(
   router.get("/finance/buyer-payment-receipts", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.read",
-      async client => {
+      { operation: "platform_list_buyer_payment_receipts", resourceId: null },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: unknown }>(
-          "SELECT public.platform_list_buyer_payment_receipts($1::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId]
+          "SELECT public.platform_list_buyer_payment_receipts($1::uuid, $2::text, $3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? [];
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(receipts => {
       if (receipts !== null) response.status(200).json({ receipts });
     });
@@ -222,14 +266,16 @@ export function createPlatformFinanceRouter(
     }
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.read",
-      async client => {
+      { operation: "platform_get_buyer_receipt_content_ref", resourceId: id },
+      async (client, assertion) => {
         if (!media) return { unavailable: true as const };
+        const signed = assertion!;
         const result = await client.query<{ result: { objectKey: string; mimeType: string; byteSize: number } | null }>(
-          "SELECT public.platform_get_buyer_receipt_content_ref($1::uuid, $2::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id]
+          "SELECT public.platform_get_buyer_receipt_content_ref($1::uuid, $2::uuid, $3::text, $4::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? null;
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(reference => {
       if (reference === null) {
         if (!response.headersSent) response.status(404).json({ error: "buyer_receipt_not_found" });
@@ -270,13 +316,15 @@ export function createPlatformFinanceRouter(
     const correlationId = randomUUID();
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.verify",
-      async client => {
+      { operation: "platform_review_buyer_payment_receipt.verify", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: { kind: string; paymentStatus?: string } }>(
-          "SELECT public.platform_review_buyer_payment_receipt($1::uuid,$2::uuid,'verify',NULL,$3::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id, correlationId]
+          "SELECT public.platform_review_buyer_payment_receipt($1::uuid,$2::uuid,'verify',NULL,$3::uuid,$4::text,$5::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, correlationId, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "buyer_receipt_not_found" });
@@ -300,13 +348,15 @@ export function createPlatformFinanceRouter(
     const correlationId = randomUUID();
     void withPlatformTransaction(
       pool, request, response, "platform.finance.buyer.payment.reject",
-      async client => {
+      { operation: "platform_review_buyer_payment_receipt.reject", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: { kind: string; paymentStatus?: string } }>(
-          "SELECT public.platform_review_buyer_payment_receipt($1::uuid,$2::uuid,'reject',$3,$4::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id, reason.trim(), correlationId]
+          "SELECT public.platform_review_buyer_payment_receipt($1::uuid,$2::uuid,'reject',$3,$4::uuid,$5::text,$6::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, reason.trim(), correlationId, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
-      }, mfaPolicy, now
+      }, mfaPolicy, now, assertionIssuer
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") response.status(404).json({ error: "buyer_receipt_not_found" });
@@ -319,13 +369,15 @@ export function createPlatformFinanceRouter(
   router.get("/finance/settlements", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.settlement.read",
-      async client => {
+      { operation: "platform_list_settlements", resourceId: null },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: unknown }>(
-          "SELECT public.platform_list_settlements($1::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId]
+          "SELECT public.platform_list_settlements($1::uuid, $2::text, $3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? [];
-      }
+      }, mfaPolicy, now, assertionIssuer
     ).then(settlements => {
       if (settlements !== null) response.status(200).json({ settlements });
     });
@@ -334,6 +386,7 @@ export function createPlatformFinanceRouter(
   router.get("/finance/capabilities", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.read",
+      null,
       async client => {
         const principal = getAuthenticatedPrincipal(request)!;
         const [verify, reject, verifyBuyer, rejectBuyer] = await Promise.all([
@@ -348,7 +401,7 @@ export function createPlatformFinanceRouter(
           canVerifyBuyerPayments: verifyBuyer.allowed,
           canRejectBuyerPayments: rejectBuyer.allowed
         };
-      }
+      }, mfaPolicy, now
     ).then(capabilities => {
       if (capabilities !== null) response.status(200).json(capabilities);
     });
@@ -357,13 +410,15 @@ export function createPlatformFinanceRouter(
   router.get("/finance/payment-submissions", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.read",
-      async client => {
+      { operation: "platform_list_payment_submissions", resourceId: null },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: unknown }>(
-          "SELECT public.platform_list_payment_submissions($1::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId]
+          "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? [];
-      }
+      }, mfaPolicy, now, assertionIssuer
     ).then(submissions => {
       if (submissions !== null) response.status(200).json({ submissions });
     });
@@ -374,13 +429,15 @@ export function createPlatformFinanceRouter(
     if (!id) return;
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.read",
-      async client => {
+      { operation: "platform_get_payment_submission", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: Record<string, unknown> | null }>(
-          "SELECT public.platform_get_payment_submission($1::uuid, $2::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id]
+          "SELECT public.platform_get_payment_submission($1::uuid, $2::uuid, $3::text, $4::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, signed.payload, signed.signature]
         );
         return { submission: result.rows[0]?.result ?? null };
-      }
+      }, mfaPolicy, now, assertionIssuer
     ).then(value => {
       if (value === null) return;
       if (value.submission === null || typeof value.submission !== "object") {
@@ -401,15 +458,18 @@ export function createPlatformFinanceRouter(
     }
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.verify",
-      async client => {
+      { operation: "platform_verify_payment", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: PlatformFunctionResult }>(
-          "SELECT public.platform_verify_payment($1::uuid, $2::uuid) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id]
+          "SELECT public.platform_verify_payment($1::uuid, $2::uuid, $3::text, $4::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
       },
       mfaPolicy,
-      now
+      now,
+      assertionIssuer
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") {
@@ -438,15 +498,18 @@ export function createPlatformFinanceRouter(
     }
     void withPlatformTransaction(
       pool, request, response, "platform.finance.payment.reject",
-      async client => {
+      { operation: "platform_reject_payment", resourceId: id },
+      async (client, assertion) => {
+        const signed = assertion!;
         const result = await client.query<{ result: PlatformFunctionResult }>(
-          "SELECT public.platform_reject_payment($1::uuid, $2::uuid, $3) AS result",
-          [getAuthenticatedPrincipal(request)!.userId, id, reason]
+          "SELECT public.platform_reject_payment($1::uuid, $2::uuid, $3, $4::text, $5::text) AS result",
+          [getAuthenticatedPrincipal(request)!.userId, id, reason, signed.payload, signed.signature]
         );
         return result.rows[0]?.result ?? { kind: "not_found" };
       },
       mfaPolicy,
-      now
+      now,
+      assertionIssuer
     ).then(result => {
       if (result === null) return;
       if (result.kind === "not_found") {

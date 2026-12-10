@@ -32,21 +32,36 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "platform_staff_accounts",
   "platform_roles",
   "platform_role_permissions",
-  "platform_staff_role_assignments"
+  "platform_staff_role_assignments",
+  "platform_finance_mfa_signing_keys",
+  "platform_finance_mfa_assertion_uses"
 ] as const);
 
 const REQUIRED_RINOVYX_FUNCTIONS = Object.freeze([
   "public.rinovyx_transition_product_image_scan(text,uuid,character varying)",
   "public.rinovyx_buyer_checkout_status(bytea)",
   "public.rinovyx_buyer_record_clean_receipt(bytea,uuid,character varying,character,character varying,bigint,uuid)",
-  "public.platform_list_buyer_payment_receipts(uuid)",
-  "public.platform_get_buyer_receipt_content_ref(uuid,uuid)",
-  "public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid)"
+  "public.platform_check_permission(uuid,text)",
+  "public.platform_record_authorization_denial(uuid,text,text)",
+  "public.platform_finance_mfa_signature_matches(bytea,bytea)",
+  "public.platform_finance_mfa_verify_assertion(text,text,uuid,text,text,uuid)",
+  "public.platform_verify_payment(uuid,uuid,text,text)",
+  "public.platform_reject_payment(uuid,uuid,text,text,text)",
+  "public.platform_list_payment_submissions(uuid,text,text)",
+  "public.platform_get_payment_submission(uuid,uuid,text,text)",
+  "public.platform_list_settlements(uuid,text,text)",
+  "public.platform_list_seller_payment_instructions(uuid,text,text)",
+  "public.platform_review_seller_payment_instruction(uuid,uuid,text,text,text,text)",
+  "public.platform_list_buyer_payment_receipts(uuid,text,text)",
+  "public.platform_get_buyer_receipt_content_ref(uuid,uuid,text,text)",
+  "public.platform_review_buyer_payment_receipt(uuid,uuid,text,text,uuid,text,text)"
 ] as const);
 
 const REQUIRED_RINOVYX_ROLES = Object.freeze([
   "infinyx_rinovyx_media_executor",
-  "infinyx_rinovyx_buyer_executor"
+  "infinyx_rinovyx_buyer_executor",
+  "infinyx_platform_finance_executor",
+  "infinyx_platform_finance_api"
 ] as const);
 
 export class RinovyxSchemaReadinessError extends Error {

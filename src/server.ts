@@ -7,6 +7,8 @@ import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 import { ClamAvInstreamScanner } from "./security/clamav-instream-scanner.js";
+import { createPlatformFinanceMfaAssertionIssuer } from "./security/platform-finance-mfa-assertion.js";
+import { assertPlatformFinanceDatabaseRole } from "./security/platform-finance-db-role.js";
 import type { RinovyxMediaDependencies } from "./storage/rinovyx-media-dependencies.js";
 import { FilesystemPrivateMediaStore } from "./storage/private-media-store.js";
 
@@ -25,15 +27,38 @@ let closePostgresPool: (() => Promise<void>) | undefined;
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
     const pool = createPostgresPool();
+    let financePool: ReturnType<typeof createPostgresPool> | undefined;
     let closePromise: Promise<void> | undefined;
     closePostgresPool = () => {
-      closePromise ??= pool.end();
+      closePromise ??= Promise.all([pool.end(), ...(financePool ? [financePool.end()] : [])]).then(() => undefined);
       return closePromise;
     };
+    financePool = config.PLATFORM_FINANCE_DATABASE_URL
+      ? createPostgresPool({ ...process.env, DATABASE_URL: config.PLATFORM_FINANCE_DATABASE_URL })
+      : undefined;
+    const platformFinanceMfaPolicy = {
+      requiredAcr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_ACR, "OIDC_MFA_REQUIRED_ACR"),
+      requiredAmr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_AMR, "OIDC_MFA_REQUIRED_AMR"),
+      maxAgeSeconds: config.OIDC_MFA_MAX_AGE_SECONDS
+    };
+    const financeMfaAssertionIssuer = config.PLATFORM_FINANCE_MFA_KEY_ID &&
+      config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64
+      ? createPlatformFinanceMfaAssertionIssuer({
+          keyId: config.PLATFORM_FINANCE_MFA_KEY_ID,
+          signingKey: Buffer.from(config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64, "base64"),
+          audience: "infinyx-platform-finance-db",
+          mfaPolicy: platformFinanceMfaPolicy
+        })
+      : undefined;
 
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
     await assertRinovyxSchemaReady(pool);
+
+    if (financePool) {
+      await assertPlatformFinanceDatabaseRole(financePool);
+      await financePool.query("SELECT public.platform_check_permission($1::uuid, 'platform.finance.payment.read')", ["00000000-0000-4000-8000-000000000000"]);
+    }
 
     let productMedia: RinovyxMediaDependencies | undefined;
     if (config.RINOVYX_MEDIA_ROOT) {
@@ -60,11 +85,7 @@ try {
         clientSecret: requiredRuntimeValue(config.OIDC_CLIENT_SECRET, "OIDC_CLIENT_SECRET"),
         redirectUri: requiredRuntimeValue(config.OIDC_REDIRECT_URI, "OIDC_REDIRECT_URI"),
         publicOrigin: requiredRuntimeValue(config.PUBLIC_ORIGIN, "PUBLIC_ORIGIN"),
-        platformFinanceMfaPolicy: {
-          requiredAcr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_ACR, "OIDC_MFA_REQUIRED_ACR"),
-          requiredAmr: requiredRuntimeValue(config.OIDC_MFA_REQUIRED_AMR, "OIDC_MFA_REQUIRED_AMR"),
-          maxAgeSeconds: config.OIDC_MFA_MAX_AGE_SECONDS
-        }
+        platformFinanceMfaPolicy
       },
       sessionEncryptionKey: Buffer.from(
         requiredRuntimeValue(config.SESSION_ENCRYPTION_KEY_BASE64, "SESSION_ENCRYPTION_KEY_BASE64"),
@@ -79,7 +100,9 @@ try {
         "base64"
       ),
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
-      ...(productMedia === undefined ? {} : { productMedia })
+      ...(productMedia === undefined ? {} : { productMedia }),
+      ...(financePool === undefined ? {} : { platformFinancePool: financePool }),
+      ...(financeMfaAssertionIssuer === undefined ? {} : { financeMfaAssertionIssuer })
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the

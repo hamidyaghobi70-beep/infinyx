@@ -19,6 +19,7 @@ import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
+import type { PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -32,13 +33,26 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 export function createRinovyxAuthenticatedApiRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
-  productMedia?: RinovyxMediaDependencies
+  productMedia?: RinovyxMediaDependencies,
+  platformFinancePool?: Pool,
+  financeMfaAssertionIssuer?: PlatformFinanceMfaAssertionIssuer
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
-  router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy, undefined, productMedia));
+  if (platformFinancePool) {
+    router.use("/platform", createPlatformFinanceRouter(
+      platformFinancePool, mfaPolicy, undefined, productMedia, financeMfaAssertionIssuer
+    ));
+  } else {
+    // Finance operations remain unavailable until a separately provisioned
+    // LOGIN role is supplied; never fall back to the ordinary application pool.
+    router.use("/platform", (_request, response) => {
+      response.status(503).set("Cache-Control", "no-store, private")
+        .json({ error: "platform_finance_unavailable" });
+    });
+  }
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));

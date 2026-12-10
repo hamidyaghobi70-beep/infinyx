@@ -13,6 +13,7 @@ export interface TestPrincipalOptions {
   readonly subject: string;
   readonly userId: string;
   readonly tenantId?: string;
+  readonly sessionBindingDigest?: string;
 }
 
 export async function createTestPrincipal(
@@ -72,6 +73,7 @@ export async function createTestPlatformFinancePrincipal(
     userId: options.userId,
     issuer: options.issuer,
     subject: options.subject,
+    sessionBindingDigest: options.sessionBindingDigest ?? Buffer.alloc(32, 17).toString("hex"),
     idleExpiresAt: new Date(now.getTime() + 30 * 60 * 1000),
     absoluteExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
     mfaAssurance: {

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
+import express from "express";
+import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 
 describe("RINOVYX authenticated API router", () => {
   it("composes the approved manual MVP endpoints under the protected /api mount", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
-    const router = createRinovyxAuthenticatedApiRouter(pool);
+    const router = createRinovyxAuthenticatedApiRouter(pool, undefined, undefined, pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const routes = mounted
       .filter(layer => layer.route)
@@ -86,6 +88,18 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
       { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
+  });
+
+  it("fails closed for platform finance routes when the dedicated pool is absent", async () => {
+    const pool = { connect() {}, query() {} } as unknown as Pool;
+    const app = express();
+    app.use(createRinovyxAuthenticatedApiRouter(pool));
+
+    const response = await request(app).get("/platform/finance/capabilities");
+
+    expect(response.status).toBe(503);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body).toEqual({ error: "platform_finance_unavailable" });
   });
 
   it("rejects a missing pool before composing route handlers", () => {

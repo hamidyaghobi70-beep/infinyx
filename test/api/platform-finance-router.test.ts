@@ -45,6 +45,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.infinyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -151,6 +152,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -194,6 +196,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "non-finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -237,6 +240,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {
@@ -249,6 +253,9 @@ describe("platform finance API boundary", () => {
     const client = {
       query: vi.fn(async (sql: string) => {
         if (sql.includes("platform_check_permission")) return { rows: [{ decision: "allowed" }], rowCount: 1 };
+        if (sql.includes("pg_current_xact_id")) {
+          return { rows: [{ transaction_id: "742019", backend_pid: 1842 }], rowCount: 1 };
+        }
         if (sql.includes("platform_get_buyer_receipt_content_ref")) {
           return { rows: [{ result: { objectKey: "10000000-0000-4000-8000-000000000099", mimeType: "application/pdf", byteSize: 3 } }], rowCount: 1 };
         }
@@ -258,6 +265,9 @@ describe("platform finance API boundary", () => {
     };
     const pool = { connect: vi.fn(async () => client), query: vi.fn() };
     const media = { store: { openClean: vi.fn(() => Readable.from([Buffer.from("pdf")])) } };
+    const assertionIssuer = {
+      issue: vi.fn(() => ({ payload: "signed-payload", signature: "signed-signature" }))
+    };
     const app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
@@ -266,7 +276,7 @@ describe("platform finance API boundary", () => {
     app.use(express.json());
     app.use(createPlatformFinanceRouter(pool as never, {
       requiredAcr: "urn:rinovyx:loa:2", requiredAmr: "otp", maxAgeSeconds: 300
-    }, () => now, media as never));
+    }, () => now, media as never, assertionIssuer as never));
 
     const response = await request(app)
       .get("/finance/buyer-payment-receipts/10000000-0000-4000-8000-000000000099/content");
@@ -277,6 +287,17 @@ describe("platform finance API boundary", () => {
     expect(response.headers["content-security-policy"]).toBe("sandbox; default-src 'none'");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(Buffer.from(response.body).toString("utf8")).toBe("pdf");
+    expect(assertionIssuer.issue).toHaveBeenCalledWith(expect.objectContaining({
+      permission: "platform.finance.buyer.payment.read",
+      operation: "platform_get_buyer_receipt_content_ref",
+      resourceId: "10000000-0000-4000-8000-000000000099",
+      transactionId: "742019",
+      backendPid: 1842
+    }));
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining("platform_get_buyer_receipt_content_ref($1::uuid, $2::uuid, $3::text, $4::text)"),
+      ["10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000099", "signed-payload", "signed-signature"]
+    );
   });
 
   it("requires fresh MFA before a buyer receipt can be verified", async () => {
@@ -285,6 +306,7 @@ describe("platform finance API boundary", () => {
       userId: "10000000-0000-4000-8000-000000000001",
       issuer: "https://identity.rinovyx.test",
       subject: "finance-staff",
+      sessionBindingDigest: Buffer.alloc(32, 18).toString("hex"),
       idleExpiresAt: new Date(now.getTime() + 60_000),
       absoluteExpiresAt: new Date(now.getTime() + 300_000),
       mfaAssurance: {

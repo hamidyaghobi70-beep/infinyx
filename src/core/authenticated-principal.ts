@@ -16,6 +16,8 @@ export interface AuthenticatedPrincipal {
   readonly subject: string;
   readonly audience: readonly string[];
   readonly expiresAt: number;
+  /** Present only for a verified server-side web session; never request supplied. */
+  readonly sessionBindingDigest?: string;
   readonly mfaAssurance?: MfaAssurance;
 }
 
@@ -77,6 +79,10 @@ export function createWebSessionAuthenticatedPrincipal(
   if (!isVerifiedWebSession(session) ||
       typeof session.userId !== "string" || !UUID_PATTERN.test(session.userId) ||
       typeof session.issuer !== "string" || typeof session.subject !== "string" ||
+      typeof session.sessionBindingDigest !== "string" ||
+      !/^[a-f0-9]{64}$/u.test(session.sessionBindingDigest) ||
+      Buffer.from(session.sessionBindingDigest, "hex").length !== 32 ||
+      Buffer.from(session.sessionBindingDigest, "hex").toString("hex") !== session.sessionBindingDigest ||
       session.subject.trim().length < 1 || session.subject.length > 512 ||
       /[\u0000-\u001f\u007f-\u009f]/u.test(session.subject) ||
       typeof audience !== "string" || audience.trim().length < 1 || audience !== audience.trim() || audience.length > 256 ||
@@ -105,6 +111,7 @@ export function createWebSessionAuthenticatedPrincipal(
     subject: session.subject,
     audience: Object.freeze([audience]),
     expiresAt,
+    sessionBindingDigest: session.sessionBindingDigest,
     ...(session.mfaAssurance === undefined ? {} : { mfaAssurance: session.mfaAssurance })
   });
   authenticatedPrincipals.add(principal);

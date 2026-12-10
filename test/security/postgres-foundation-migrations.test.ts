@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
 const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
+const accountSecurityTransitionMigration = require("../../migrations/054_user_account_security_transition_lock_order.cjs");
 const financialForwardOnlyMigrations = [
   ["031_settlement_idempotency", require("../../migrations/031_rinovyx_settlement_idempotency_guards.cjs")],
   ["032_commission_disputes", require("../../migrations/032_rinovyx_commission_disputes.cjs")],
@@ -39,6 +40,25 @@ const migrations = [
 ] as const;
 
 describe("PostgreSQL security foundation migrations", () => {
+  it("serializes account status transitions using the finance verifier lock order", () => {
+    const statements: string[] = [];
+    accountSecurityTransitionMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\n");
+    expect(sql).toContain("CREATE ROLE infinyx_account_security_executor");
+    expect(sql).toContain("FROM public.users AS account_user");
+    expect(sql).toContain("FOR UPDATE");
+    expect(sql).toContain("UPDATE public.user_account_security AS account");
+    expect(sql).toContain("transition_user_account_security");
+    expect(sql).toContain("REVOKE UPDATE ON public.user_account_security FROM infinyx_app");
+  });
+
+  it("keeps the account transition lock-order boundary forward-only", () => {
+    const statements: string[] = [];
+    expect(() => accountSecurityTransitionMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only security boundary/i);
+    expect(statements).toEqual([]);
+  });
+
   it.each(migrations)("%s exposes migration up/down functions", (_name, migration) => {
     expect(typeof migration.up).toBe("function");
     expect(typeof migration.down).toBe("function");

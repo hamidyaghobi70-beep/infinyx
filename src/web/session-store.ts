@@ -31,6 +31,7 @@ export interface NewWebSession {
 }
 
 export interface StoredWebSession {
+  readonly sessionBindingDigest: string;
   readonly mfaAssurance?: import("../security/mfa-assurance.js").MfaAssurance;
   readonly userId: string;
   readonly issuer: string;
@@ -210,6 +211,7 @@ export class PostgresWebSessionStore {
       const tokenBundle = decryptSessionTokenBundle(row.encrypted_token_bundle, this.encryptionKey);
       if (!tokenBundle.csrfToken) throw new WebSessionStoreError();
       const session = Object.freeze({
+        sessionBindingDigest: sessionHash.toString("hex"),
         userId: row.user_id,
         issuer: row.issuer,
         subject: row.subject,

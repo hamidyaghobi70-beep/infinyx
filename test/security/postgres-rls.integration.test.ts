@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -23,19 +23,30 @@ import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-ro
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
 import { getRinovyxSettlementCutoff } from "../../src/core/rinovyx-daily-settlement-policy.js";
+import { createPlatformFinanceMfaAssertionIssuer } from "../../src/security/platform-finance-mfa-assertion.js";
 
 const testPlatformFinanceMfaPolicy = {
   requiredAcr: "urn:rinovyx:loa:2",
   requiredAmr: "otp",
   maxAgeSeconds: 300
 };
+const financeMfaKeyId = "postgres-finance-mfa-" + randomUUID().replaceAll("-", "");
+const financeMfaSigningKey = randomBytes(32);
+const financeMfaAssertionIssuer = createPlatformFinanceMfaAssertionIssuer({
+  keyId: financeMfaKeyId,
+  signingKey: financeMfaSigningKey,
+  audience: "infinyx-platform-finance-db",
+  mfaPolicy: testPlatformFinanceMfaPolicy
+});
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
 
 postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let adminPool: Pool;
   let appPool: Pool;
+  let financePool: Pool;
   let roleName: string;
+  let financeRoleName: string;
   let tenantA: string;
   let tenantB: string;
   let tenantC: string;
@@ -48,6 +59,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: databaseUrl, ssl: false });
+    await adminPool.query(
+      "INSERT INTO platform_finance_mfa_signing_keys (key_id, secret_key) VALUES ($1, $2)",
+      [financeMfaKeyId, financeMfaSigningKey]
+    );
     roleName = `infinyx_test_${randomUUID().replaceAll("-", "")}`;
     const password = randomBytes(32).toString("hex");
     tenantA = `tenant-a-${randomUUID()}`;
@@ -147,20 +162,101 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     await expect(appPool.query("SELECT user_id FROM platform_staff_accounts"))
       .rejects.toThrow(/permission denied/i);
+
+    financeRoleName = "infinyx_finance_test_" + randomUUID().replaceAll("-", "");
+    const financePassword = randomBytes(32).toString("hex");
+    await adminPool.query("CREATE ROLE " + financeRoleName + " LOGIN PASSWORD '" + financePassword + "' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+    await adminPool.query("GRANT infinyx_platform_finance_api TO " + financeRoleName);
+    const financeUrl = new URL(databaseUrl!);
+    financeUrl.username = financeRoleName;
+    financeUrl.password = financePassword;
+    financePool = createPostgresPool({ DATABASE_URL: financeUrl.toString(), DATABASE_SSL: "disable", NODE_ENV: "test" });
   }, 30_000);
 
   afterAll(async () => {
     await appPool?.end();
+    await financePool?.end();
     if (adminPool) {
       // Tenant and governance fixtures are intentionally retained in the
       // disposable CI database; database triggers enforce append-only history.
       if (roleName) {
+        await adminPool.query("REVOKE infinyx_app FROM " + roleName);
         await adminPool.query("DROP OWNED BY " + roleName);
         await adminPool.query("DROP ROLE " + roleName);
+      }
+      if (financeRoleName) {
+        await adminPool.query("REVOKE infinyx_platform_finance_api FROM " + financeRoleName);
+        await adminPool.query("DROP OWNED BY " + financeRoleName);
+        await adminPool.query("DROP ROLE " + financeRoleName);
       }
       await adminPool.end();
     }
   });
+
+  const seedFinanceSession = async (
+    userId: string,
+    issuer: string,
+    subject: string,
+    sessionBindingDigest: string
+  ): Promise<void> => {
+    const idleExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    const absoluteExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await adminPool.query(
+      "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+      [userId, issuer, subject]
+    );
+    const lifecycle = await adminPool.query<{
+      version: number;
+      session_security_generation: number;
+    }>(
+      `SELECT lifecycle.version, users.session_security_generation
+         FROM user_external_identities AS identity
+         JOIN user_external_identity_lifecycle AS lifecycle
+           ON lifecycle.identity_id = identity.identity_id
+         JOIN users ON users.id = identity.user_id
+        WHERE identity.user_id = $1::uuid
+          AND identity.issuer = $2
+          AND identity.subject = $3`,
+      [userId, issuer, subject]
+    );
+    const lifecycleRow = lifecycle.rows[0];
+    if (!lifecycleRow) throw new Error("Finance MFA test identity lifecycle was not created.");
+    await adminPool.query(
+      `INSERT INTO web_sessions
+         (session_id_hash, user_id, issuer, subject, csrf_token_hash,
+          encrypted_token_bundle, idle_expires_at, absolute_expires_at,
+          identity_lifecycle_version, user_session_security_generation)
+       VALUES ($1::bytea, $2::uuid, $3, $4, $5::bytea, $6::bytea, $7, $8, $9, $10)`,
+      [
+        Buffer.from(sessionBindingDigest, "hex"),
+        userId,
+        issuer,
+        subject,
+        randomBytes(32),
+        randomBytes(32),
+        idleExpiresAt,
+        absoluteExpiresAt,
+        lifecycleRow.version,
+        lifecycleRow.session_security_generation
+      ]
+    );
+  };
+
+  const readFinancePermission = async (userId: string, permission: string): Promise<string | undefined> => {
+    const client = await financePool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      const result = await client.query<{ decision: string }>(
+        "SELECT public.platform_check_permission($1::uuid, $2) AS decision",
+        [userId, permission]
+      );
+      await client.query("ROLLBACK");
+      return result.rows[0]?.decision;
+    } finally {
+      client.release();
+    }
+  };
 
   const createIsolatedTenant = async (name: string): Promise<string> => {
     const id = `rinovyx-test-${randomUUID()}`;
@@ -1049,7 +1145,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxFollowUpRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const workspaces = await request(app).get("/api/workspaces");
     expect(workspaces.status).toBe(200);
@@ -1142,7 +1238,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(foreignWorkspace.body).toEqual({ error: "tenant_not_found" });
 
     const anonymousApp = express();
-    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    anonymousApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
     const anonymous = await request(anonymousApp).get("/api/workspaces");
     expect(anonymous.status).toBe(401);
     expect(anonymous.body).toEqual({ error: "unauthorized" });
@@ -1257,7 +1353,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
@@ -1323,19 +1419,26 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [tenantA, verifierId]
     );
+    const verifierSessionDigest = randomBytes(32).toString("hex");
     const verifierPrincipal = await createTestPlatformFinancePrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: "rinovyx-suspension-payment-verifier",
-      userId: verifierId
+      userId: verifierId,
+      sessionBindingDigest: verifierSessionDigest
     });
+    await seedFinanceSession(
+      verifierId, "https://issuer.infinyx.test",
+      "rinovyx-suspension-payment-verifier", verifierSessionDigest
+    );
+    expect(await readFinancePermission(verifierId, "platform.finance.payment.read")).toBe("allowed");
     const verifierApp = express();
     verifierApp.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = verifierPrincipal;
       next();
     });
     verifierApp.use(express.json());
-    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const paymentQueue = await request(verifierApp)
       .get("/api/platform/finance/payment-submissions");
@@ -1349,6 +1452,246 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA }).send({});
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
+
+    // A signed assertion is one-use within its transaction and cannot be
+    // replayed in a new transaction after the original transaction rolls back.
+    const replayClient = await financePool.connect();
+    const foreignClient = await adminPool.connect();
+    try {
+      await replayClient.query("BEGIN");
+      await replayClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      const binding = await replayClient.query<{
+        transaction_id: string;
+        backend_pid: number;
+      }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
+      const transactionBinding = binding.rows[0];
+      if (!transactionBinding) throw new Error("Missing finance transaction binding in replay test.");
+      const financeListSql =
+        "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text) AS result";
+      const issue = (permission: "platform.finance.payment.read" | "platform.finance.settlement.read",
+        operation: string, resourceId: string | null = null) => financeMfaAssertionIssuer.issue({
+          principal: verifierPrincipal,
+          permission,
+          operation,
+          resourceId,
+          transactionId: transactionBinding.transaction_id,
+          backendPid: transactionBinding.backend_pid
+        });
+      const signClaims = (overrides: Record<string, unknown>) => {
+        const baseClaims = JSON.parse(issue(
+          "platform.finance.payment.read", "platform_list_payment_submissions"
+        ).payload) as Record<string, unknown>;
+        const payload = JSON.stringify({ ...baseClaims, ...overrides, jti: randomUUID() });
+        return {
+          payload,
+          signature: createHmac("sha256", financeMfaSigningKey).update(payload, "utf8").digest("base64url")
+        };
+      };
+      const expectDenied = async (assertion: { payload: string; signature: string }) => {
+        await replayClient.query("SAVEPOINT finance_mfa_negative");
+        await expect(replayClient.query(financeListSql, [
+          verifierId, assertion.payload, assertion.signature
+        ])).rejects.toMatchObject({ code: "42501" });
+        await replayClient.query("ROLLBACK TO SAVEPOINT finance_mfa_negative");
+        await replayClient.query("RELEASE SAVEPOINT finance_mfa_negative");
+      };
+
+      await expectDenied({ ...issue("platform.finance.payment.read", "platform_list_payment_submissions"), signature: "A".repeat(43) });
+      await expectDenied({ payload: "{malformed-json", signature: "A".repeat(43) });
+      await expectDenied(issue("platform.finance.settlement.read", "platform_list_payment_submissions"));
+      await expectDenied(issue("platform.finance.payment.read", "platform_list_settlements"));
+      await expectDenied(issue("platform.finance.payment.read", "platform_list_payment_submissions", randomUUID()));
+      await expectDenied(signClaims({ aud: "wrong-database-audience" }));
+      await expectDenied(signClaims({ user_id: randomUUID() }));
+      await expectDenied(signClaims({ oidc_issuer: "https://untrusted-issuer.invalid" }));
+      await expectDenied(signClaims({ session_binding: "ab".repeat(32) }));
+      await expectDenied(signClaims({ amr: [] }));
+      const nowEpoch = Math.floor(Date.now() / 1000);
+      await expectDenied(signClaims({
+        auth_time: nowEpoch - 20, iat: nowEpoch - 10, exp: nowEpoch - 1
+      }));
+      await expectDenied(signClaims({
+        auth_time: nowEpoch + 10, iat: nowEpoch + 10, exp: nowEpoch + 20
+      }));
+
+      const validAssertion = issue("platform.finance.payment.read", "platform_list_payment_submissions");
+      // A different backend/transaction cannot use an assertion bound to this
+      // still-open transaction; the original backend can then consume it once.
+      await foreignClient.query("BEGIN");
+      await foreignClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      await expect(foreignClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ])).rejects.toMatchObject({ code: "42501" });
+      await foreignClient.query("ROLLBACK");
+      await replayClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ]);
+      await expect(replayClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ])).rejects.toMatchObject({ code: "42501" });
+      await replayClient.query("ROLLBACK");
+
+      await replayClient.query("BEGIN");
+      await replayClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      await expect(replayClient.query(financeListSql, [
+        verifierId, validAssertion.payload, validAssertion.signature
+      ])).rejects.toMatchObject({ code: "42501" });
+      await replayClient.query("ROLLBACK");
+    } finally {
+      replayClient.release();
+      foreignClient.release();
+    }
+
+    // Race a finance read against account suspension. The suspension path
+    // locks the user security-generation row before updating account state,
+    // matching the verifier's lifecycle -> user -> session/account lock order.
+    const suspendClient = await adminPool.connect();
+    const accountRaceFinance = await financePool.connect();
+    let suspensionCommitted = false;
+    try {
+      await suspendClient.query("BEGIN");
+      const lockedUser = await suspendClient.query(
+        "SELECT 1 FROM users WHERE id = $1::uuid FOR UPDATE",
+        [verifierId]
+      );
+      expect(lockedUser.rowCount).toBe(1);
+
+      await accountRaceFinance.query("BEGIN");
+      await accountRaceFinance.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      const accountBinding = await accountRaceFinance.query<{
+        transaction_id: string;
+        backend_pid: number;
+      }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
+      const accountTransaction = accountBinding.rows[0];
+      if (!accountTransaction) throw new Error("Missing finance transaction binding in account suspension race test.");
+      const accountAssertion = financeMfaAssertionIssuer.issue({
+        principal: verifierPrincipal,
+        permission: "platform.finance.payment.read",
+        operation: "platform_list_payment_submissions",
+        resourceId: null,
+        transactionId: accountTransaction.transaction_id,
+        backendPid: accountTransaction.backend_pid
+      });
+      const accountAttempt = accountRaceFinance.query(
+        "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text)",
+        [verifierId, accountAssertion.payload, accountAssertion.signature]
+      );
+
+      let waitingForAccountLock = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+          [accountTransaction.backend_pid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") {
+          waitingForAccountLock = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(waitingForAccountLock).toBe(true);
+
+      await suspendClient.query(
+        "SELECT public.transition_user_account_security($1::uuid, 'suspended', $2::uuid, 'finance_mfa_race_test', $3::uuid)",
+        [verifierId, adminUserId, randomUUID()]
+      );
+      await suspendClient.query("COMMIT");
+      suspensionCommitted = true;
+      await expect(accountAttempt).rejects.toMatchObject({ code: "42501" });
+      await accountRaceFinance.query("ROLLBACK");
+    } finally {
+      if (!suspensionCommitted) await suspendClient.query("ROLLBACK").catch(() => undefined);
+      await accountRaceFinance.query("ROLLBACK").catch(() => undefined);
+      suspendClient.release();
+      accountRaceFinance.release();
+    }
+
+    // Restore the disposable fixture account so the independent session
+    // revocation race below exercises its own lifecycle boundary.
+    await adminPool.query(
+      "SELECT public.transition_user_account_security($1::uuid, 'active', $2::uuid, 'finance_mfa_race_restore', $3::uuid)",
+      [verifierId, adminUserId, randomUUID()]
+    );
+
+    // Race a finance read against session revocation. The revoker owns the
+    // session row lock first; the MFA verifier must wait, then reject after
+    // the revocation commits rather than using the middleware's stale session.
+    const revokeClient = await adminPool.connect();
+    const racingFinanceClient = await financePool.connect();
+    let revocationCommitted = false;
+    try {
+      const sessionHash = Buffer.from(verifierSessionDigest, "hex");
+      await revokeClient.query("BEGIN");
+      const lockedSession = await revokeClient.query(
+        "SELECT 1 FROM web_sessions WHERE session_id_hash = $1::bytea FOR UPDATE",
+        [sessionHash]
+      );
+      expect(lockedSession.rowCount).toBe(1);
+
+      await racingFinanceClient.query("BEGIN");
+      await racingFinanceClient.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('app.tenant_id', '', true)",
+        [verifierId]
+      );
+      const raceBinding = await racingFinanceClient.query<{
+        transaction_id: string;
+        backend_pid: number;
+      }>("SELECT pg_current_xact_id()::text AS transaction_id, pg_backend_pid() AS backend_pid");
+      const raceTransaction = raceBinding.rows[0];
+      if (!raceTransaction) throw new Error("Missing finance transaction binding in revocation race test.");
+      const raceAssertion = financeMfaAssertionIssuer.issue({
+        principal: verifierPrincipal,
+        permission: "platform.finance.payment.read",
+        operation: "platform_list_payment_submissions",
+        resourceId: null,
+        transactionId: raceTransaction.transaction_id,
+        backendPid: raceTransaction.backend_pid
+      });
+      const financeAttempt = racingFinanceClient.query(
+        "SELECT public.platform_list_payment_submissions($1::uuid, $2::text, $3::text)",
+        [verifierId, raceAssertion.payload, raceAssertion.signature]
+      );
+
+      let waitingForSessionLock = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await adminPool.query<{ wait_event_type: string | null }>(
+          "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+          [raceTransaction.backend_pid]
+        );
+        if (activity.rows[0]?.wait_event_type === "Lock") {
+          waitingForSessionLock = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      expect(waitingForSessionLock).toBe(true);
+
+      await revokeClient.query(
+        "UPDATE web_sessions SET revoked_at = clock_timestamp() WHERE session_id_hash = $1::bytea",
+        [sessionHash]
+      );
+      await revokeClient.query("COMMIT");
+      revocationCommitted = true;
+      await expect(financeAttempt).rejects.toMatchObject({ code: "42501" });
+      await racingFinanceClient.query("ROLLBACK");
+    } finally {
+      if (!revocationCommitted) await revokeClient.query("ROLLBACK").catch(() => undefined);
+      await racingFinanceClient.query("ROLLBACK").catch(() => undefined);
+      revokeClient.release();
+      racingFinanceClient.release();
+    }
 
     const repeatedPayment = await request(app)
       .post(`/api/commission/statements/${statementId}/payment-submissions`)
@@ -1515,12 +1858,19 @@ const fixtureClient = await adminPool.connect();
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
       [disputeTenantId, verifierId]
     );
+    const verifierSessionDigest = randomBytes(32).toString("hex");
     const verifier = await createTestPlatformFinancePrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: "rinovyx-dispute-payment-verifier",
-      userId: verifierId
+      userId: verifierId,
+      sessionBindingDigest: verifierSessionDigest
     });
+    await seedFinanceSession(
+      verifierId, "https://issuer.infinyx.test",
+      "rinovyx-dispute-payment-verifier", verifierSessionDigest
+    );
+    expect(await readFinancePermission(verifierId, "platform.finance.payment.read")).toBe("allowed");
     const app = express();
     let currentPrincipal = submitter;
     app.use((_request, response, next) => {
@@ -1528,7 +1878,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const deniedManagerSubmission = await request(app)
       .post(`/api/commission/assessments/${assessmentIds[0]}/disputes`)
@@ -1715,7 +2065,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")
@@ -1807,7 +2157,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const withoutRate = await request(app)
       .post(`/api/commission/orders/${orderId}/assess`)
@@ -1946,7 +2296,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const deniedManagerDispute = await request(app)
       .post(`/api/commission/assessments/${disputedAssessmentId}/disputes`)
@@ -2114,7 +2464,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const campaignId = randomUUID();
     const secondCampaignId = randomUUID();
@@ -2221,7 +2571,7 @@ const fixtureClient = await adminPool.connect();
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const createdCampaign = await request(app)
       .post("/api/marketing/campaigns").query({ tenantId: revenueTenantId })
@@ -2308,7 +2658,7 @@ const fixtureClient = await adminPool.connect();
       next();
     });
     app.use(express.json());
-    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
+    app.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy, undefined, financePool, financeMfaAssertionIssuer));
 
     const response = await request(app)
       .post("/api/commission/suspensions/start")

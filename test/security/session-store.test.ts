@@ -4,7 +4,8 @@ import {
   createCsrfToken,
   createOpaqueSessionId,
   decryptSessionTokenBundle,
-  encryptSessionTokenBundle
+  encryptSessionTokenBundle,
+  hashOpaqueSecret
 } from "../../src/web/session-crypto.js";
 import { PostgresWebSessionStore } from "../../src/web/session-store.js";
 import type { SessionRefreshEvent } from "../../src/web/session-refresh-observer.js";
@@ -95,6 +96,18 @@ function fakePool(row: ReturnType<typeof sessionRow>) {
   };
 }
 
+
+describe("verified session binding", () => {
+  it("returns only a digest of the opaque session cookie for assertion binding", async () => {
+    const sessionId = createOpaqueSessionId();
+    const fake = fakePool(sessionRow(now.getTime() + 300_000));
+    const store = new PostgresWebSessionStore(fake.pool, key, () => now);
+
+    const session = await store.findActive(sessionId);
+    expect(session?.sessionBindingDigest).toBe(hashOpaqueSecret(sessionId).toString("hex"));
+    expect(JSON.stringify(session)).not.toContain(sessionId);
+  });
+});
 
 describe("atomic MFA assurance upgrade", () => {
   it("updates the existing session in place and preserves its CSRF and refresh credentials", async () => {
