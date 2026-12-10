@@ -184,8 +184,8 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span><a class="section-help" href="/help#capacity">راهنمای محصولات</a></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>دسته‌بندی<select name="categorySlug" id="product-category-select" required><option value="other">سایر محصولات</option></select></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
-        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">پلن رایگان: حداکثر ۲۰ محصول فعال هم‌زمان؛ ظرفیت بیشتر با پلن پولی</div><div class="mvp-list" id="product-list"></div></article></div>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>دسته‌بندی<select name="categorySlug" id="product-category-select" required><option value="other">سایر محصولات</option></select></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p><p class="mvp-hint">بارگذاری تصویر تا تکمیل و تأیید مستقل اسکن امنیتی و مرز اعتماد فایل غیرفعال است؛ فایل را از مسیر دیگری ارسال نکنید.</p>
+        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">پلن رایگان: حداکثر ۳ محصول فعال هم‌زمان؛ پلن‌های پولی تا زمان فعال‌سازی رسمی قابل خرید نیستند.</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
         <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span><a class="section-help" href="/help#opportunities">راهنمای فرصت‌ها</a></div>
@@ -316,34 +316,6 @@
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) { signedOut(); throw new Error("session_required"); }
     if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
-    return payload;
-  }
-  async function uploadProductImage(productId, file) {
-    if (!selectedTenantId) throw new Error("tenant_required");
-    if (!csrfToken) {
-      const sessionResponse = await fetch("/auth/session", {
-        method: "GET", credentials: "same-origin", cache: "no-store",
-        headers: { "Accept": "application/json" }
-      });
-      const session = await sessionResponse.json().catch(() => ({}));
-      if (!sessionResponse.ok || session.authenticated !== true || typeof session.csrfToken !== "string") {
-        throw new Error("session_required");
-      }
-      csrfToken = session.csrfToken;
-    }
-    const query = "?tenantId=" + encodeURIComponent(selectedTenantId);
-    const response = await fetch("/api/store/products/" + encodeURIComponent(productId) + "/images" + query, {
-      method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: {
-        "Accept": "application/json",
-        "Content-Type": file.type || "application/octet-stream",
-        "x-infinyx-csrf": csrfToken
-      },
-      body: file
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (response.status === 401) { signedOut(); throw new Error("session_required"); }
-    if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "image_upload_failed");
     return payload;
   }
   function setFormStatus(id, text, kind = "") {
@@ -479,29 +451,6 @@
     products.forEach(item=>{
       const actions=[];
       if(canManageBusiness){
-        actions.push({label:"بارگذاری تصویر",run:()=>{
-          const picker=document.createElement("input");
-          picker.type="file";picker.accept="image/jpeg,image/png,image/webp";picker.hidden=true;
-          picker.addEventListener("change",async()=>{
-            const file=picker.files&&picker.files[0];picker.remove();if(!file)return;
-            setFormStatus("product-status","در حال بارگذاری و بررسی امنیتی تصویر…");
-            try{
-              await uploadProductImage(item.productId,file);
-              await loadDashboard(selectedTenantId);
-              setFormStatus("product-status","تصویر با موفقیت بارگذاری و بررسی شد.","success");
-            }catch(error){
-              const reason=error instanceof Error?error.message:"";
-              const message=reason==="image_too_large"?"حجم تصویر بیش از حد مجاز است."
-                :reason==="unsupported_image_file"||reason==="unsupported_image_content_type"?"فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود."
-                :reason==="image_security_scan_unavailable"||reason==="product_image_storage_unavailable"?"ذخیره‌سازی خصوصی یا اسکن امنیتی تصویر در دسترس نیست."
-                :reason==="image_rejected_by_security_scan"?"تصویر به دلیل نتیجه اسکن امنیتی پذیرفته نشد."
-                :"بارگذاری تصویر انجام نشد؛ مجوز و اتصال را بررسی کنید.";
-              setFormStatus("product-status",message,"error");
-            }
-          });
-          picker.addEventListener("cancel",()=>picker.remove());
-          document.body.append(picker);picker.click();
-        }});
         actions.push({label:"بایگانی",run:async()=>{
           try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
           catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
