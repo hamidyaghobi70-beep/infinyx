@@ -46,6 +46,21 @@ Important existing identities:
 
 Migrations 043-050 are already in this baseline; do not copy them again from PR #173-#175. No migration has been executed or changed in this integration slice.
 
+## 2A. Buyer checkout blockers confirmed from the existing schema
+
+The buyer checkout domain-foundation and capability-issuance drafts on PR #174 are explicitly **not approved**. Their read-only findings are consistent with the clean baseline:
+
+- There is no public store handle or published-store state; `tenants.id` is internal and must not be accepted as a public buyer selector.
+- Products have no published/purchasability state, stock quantity, variant or reservation model.
+- The current order schema requires total = merchandise subtotal and has no complete immutable quote for discounts, shipping, tax or other configured charges.
+- Migration 046 requires an existing order and payment-instruction version. It does not create customer/order/items or issue a buyer capability.
+- Migration 047 exposes status lookup only. The buyer capability router has no create/issue endpoint.
+- The seeded buyer disclosure is inactive. A verified seller payment instruction and active disclosure are prerequisites.
+- The checkout row has one immutable capability hash and no safe capability-rotation history for a lost/compromised link.
+- The seller order API is authenticated and tenant-scoped; it must not be reused as a public buyer checkout endpoint.
+
+**Decision:** do not implement public buyer preview/place or seller-issued checkout links against the current schema. First obtain approval for the public-store, purchasability/stock, complete pricing snapshot, capability rotation and disclosure contracts; then design a reconciled migration chain and validate it against a disposable PostgreSQL fixture. The public buyer journey remains disabled.
+
 ## 3. Founder policy and runtime corrections
 
 - No automatic merchant suspension. Customer attribution and marketing campaign operations must not be blocked by a suspension table or automatic timer.
