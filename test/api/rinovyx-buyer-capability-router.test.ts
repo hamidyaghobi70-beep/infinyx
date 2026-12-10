@@ -1,5 +1,4 @@
 import express from "express";
-import { Readable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
@@ -77,7 +76,7 @@ describe("RINOVYX buyer capability boundary", () => {
     expect(response.body.error).toBe("buyer_checkout_unavailable");
   });
 
-  it("fails closed while private receipt storage and scanning are not configured", async () => {
+  it("keeps receipt upload disabled even when media storage is absent", async () => {
     const app = express();
     app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
       connect: vi.fn(), query: vi.fn()
@@ -86,12 +85,13 @@ describe("RINOVYX buyer capability boundary", () => {
     const response = await request(app)
       .post("/api/rinovyx/buyer/checkouts/receipt")
       .set("Authorization", "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toContain("no-store");
-    expect(response.body.error).toBe("receipt_upload_unavailable");
+    expect(response.body).toEqual({ error: "receipt_capability_redesign_required" });
   });
 
-  it("keeps receipt upload disabled until the trusted verifier service is configured", async () => {
+  it("never forwards buyer capability material to a configured trusted processor", async () => {
     const store = {
       putQuarantined: vi.fn(),
       openQuarantined: vi.fn(),
@@ -99,43 +99,7 @@ describe("RINOVYX buyer capability boundary", () => {
       openClean: vi.fn(),
       delete: vi.fn()
     };
-    const scanner = { scan: vi.fn() };
-    const query = vi.fn();
-    const app = express();
-    app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
-      connect: vi.fn(), query
-    } as unknown as Pool, { store, scanner } as never));
-
-    const response = await request(app)
-      .post("/api/rinovyx/buyer/checkouts/receipt")
-      .set("Authorization", "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-      .set("Content-Type", "image/png")
-      .send(Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]));
-
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "receipt_trusted_scanner_unavailable" });
-    expect(store.putQuarantined).not.toHaveBeenCalled();
-    expect(scanner.scan).not.toHaveBeenCalled();
-    expect(query).not.toHaveBeenCalled();
-  });
-
-  it("preserves quarantined receipt evidence when verifier handoff has an ambiguous outcome", async () => {
-    const objectKey = "11111111-1111-4111-8111-111111111111";
-    const store = {
-      putQuarantined: vi.fn().mockResolvedValue({
-        objectKey, byteSize: 12, sha256: "a".repeat(64)
-      }),
-      openQuarantined: vi.fn(() => Readable.from([
-        Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4])
-      ])),
-      promoteClean: vi.fn(),
-      openClean: vi.fn(),
-      delete: vi.fn().mockResolvedValue(undefined)
-    };
-    const trustedProcessor = {
-      processProductImage: vi.fn(),
-      processBuyerReceipt: vi.fn().mockRejectedValue(new Error("verifier response lost"))
-    };
+    const trustedProcessor = { processProductImage: vi.fn() };
     const app = express();
     app.use("/api/rinovyx/buyer", createRinovyxBuyerCapabilityRouter({
       connect: vi.fn(), query: vi.fn()
@@ -148,8 +112,8 @@ describe("RINOVYX buyer capability boundary", () => {
       .send(Buffer.from([137,80,78,71,13,10,26,10,1,2,3,4]));
 
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "receipt_upload_unavailable" });
-    expect(trustedProcessor.processBuyerReceipt).toHaveBeenCalledOnce();
-    expect(store.delete).not.toHaveBeenCalled();
+    expect(response.body).toEqual({ error: "receipt_capability_redesign_required" });
+    expect(trustedProcessor.processProductImage).not.toHaveBeenCalled();
+    expect(store.putQuarantined).not.toHaveBeenCalled();
   });
 });
