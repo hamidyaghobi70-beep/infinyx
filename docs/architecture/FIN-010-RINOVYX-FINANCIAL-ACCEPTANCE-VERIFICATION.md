@@ -236,3 +236,14 @@ The contract standardizes the run manifest, source inventory, evidence index, pe
 This is a logical report design only. No report generator, production data access, dry-run, test execution, backfill, SQL, migration, code, posting, receipt/commission cutover or financial activation has been authorized or performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
 
 **Disposition:** FINANCIAL RELEASE HOLD. Report approval, dry-run authorization, production access, backfill authorization and financial cutovers remain separate gates. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Order financial reconciliation scenario matrix traceability (R1.0.0)
+
+Registered synthetic scenario matrix: `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-SCENARIO-MATRIX-001.md` (ID: `RINOVYX-ORDER-FIN-RECON-SCENARIOS-001`, R0.1.0).
+
+The matrix defines 46 deterministic synthetic cases with expected classifications and receipt/commission outcomes, covering completeness, missing-vs-zero, legacy aggregates, source conflicts, payment evidence, attribution/agreement, refunds/disputes, lifecycle, duplicates, currency conversion, repeatability, source staleness, recovery, failed reads, tenant isolation and permission checks. It maps cases to PG-HIST, PG-ARITH, PG-RCP, PG-COM, PG-SEC, PG-REC and PG-MIG groups.
+
+This is design-only coverage. No tests or production data reads have been performed; no code, SQL, migration, backfill, financial posting, provider, worker, cutover or activation is authorized. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD.
+
+**Disposition:** FINANCIAL RELEASE HOLD. Test implementation/execution, production data access, backfill, receipt/commission cutover and financial activation remain separate approvals. PR #177 must remain Open/Draft/Not Merged.
