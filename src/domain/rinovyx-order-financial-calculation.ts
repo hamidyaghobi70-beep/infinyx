@@ -155,7 +155,8 @@ function allocateDiscount(
   amount: bigint,
   eligible: readonly { orderItemId: string; net: bigint }[]
 ): Map<string, { amount: bigint; remainder: bigint; rank: number }> {
-  // The caller has already bounded the order gross and every remaining line.\n  const eligibleGross = eligible.reduce((total, line) => total + line.net, 0n);
+  // The caller has already bounded the order gross and every remaining line.
+  const eligibleGross = eligible.reduce((total, line) => total + line.net, 0n);
   if (amount > eligibleGross || (eligibleGross === 0n && amount > 0n)) {
     throw new OrderCalculationError(
       "discount_exceeds_eligible_merchandise",
@@ -282,6 +283,11 @@ export function calculateDeterministicOrderFinancials(
 
   const componentIds = input.components.map(component => component.componentId);
   requireUnique(componentIds, "component ID");
+  for (const requiredKind of ["tax", "shipping", "other"] as const) {
+    if (!input.components.some(component => component.kind === requiredKind)) {
+      throw new OrderCalculationError("incomplete_evidence", `Missing explicit ${requiredKind} component state.`);
+    }
+  }
   let tax = 0n;
   let shipping = 0n;
   let other = 0n;
