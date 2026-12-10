@@ -14,12 +14,12 @@ const unavailablePool = {
 const tenantId = "00000000-0000-4000-8000-000000000010";
 const campaignId = "00000000-0000-4000-8000-000000000030";
 
-function createCampaignPool() {
+function createCampaignPool(channel: "instagram" | "facebook" = "instagram") {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   let status = "draft";
   const campaignRow = () => ({
     campaign_id: campaignId, name: "کمپین آزمایشی", objective: "افزایش درخواست واجد شرایط",
-    channel: "instagram", status, source_code: "ABC12345DEF6", content_draft: "متن پیش‌نویس",
+    channel, status, source_code: "ABC12345DEF6", content_draft: "متن پیش‌نویس",
     starts_at: null, ends_at: null, created_at: "2026-12-08T00:00:00.000Z",
     updated_at: "2026-12-08T00:00:00.000Z"
   });
@@ -146,6 +146,25 @@ describe("RINOVYX marketing campaign API boundary", () => {
     expect(calls.some(call => call.sql.includes("UPDATE marketing_campaigns"))).toBe(true);
     expect(calls.some(call => /rinovyx_merchant_service_suspensions|rinovyx-service:/u.test(call.sql))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("creates a Facebook campaign draft without publishing it", async () => {
+    const { pool } = createCampaignPool("facebook");
+    const app = await appWithPool(pool);
+    const created = await request(app).post("/marketing/campaigns").query({ tenantId })
+      .send({ name: "کمپین فیسبوک", objective: "معرفی محصول", channel: "facebook" });
+
+    expect(created.status).toBe(201);
+    expect(created.body.campaign.channel).toBe("facebook");
+
+    const generated = await request(app)
+      .post("/marketing/campaigns/" + created.body.campaign.campaignId + "/generate-draft")
+      .query({ tenantId })
+      .send({});
+    expect(generated.status).toBe(200);
+    expect(generated.body.campaign.contentDraft).toContain("معرفی محصول");
+    expect(generated.body.campaign.contentDraft).toContain("لینک رسمی محصول");
+    expect(generated.body.generation).toBe("local-template");
   });
 
   it("defines marketing permissions for operational roles and denies viewers", () => {
