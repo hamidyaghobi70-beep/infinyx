@@ -21,7 +21,9 @@ on:
       - feature/rinovyx-financial-adjustment-mvp
       - feat/rinovyx-free-product-capacity
       - feat/rinovyx-product-taxonomy
+      - feat/rinovyx-product-image-upload
       - feat/rinovyx-unified-help-center
+      - feat/rinovyx-buyer-checkout-payments
       - feat/rinovyx-contextual-guidance
       - fix/infinyx-core-policy-cancellation
       - feat/gap-002-protected-operation-executor
