@@ -92,6 +92,7 @@ exports.up = pgm => {
     ) ON public.web_sessions TO infinyx_platform_finance_executor;
     GRANT EXECUTE ON FUNCTION public.lock_active_external_identity_lifecycle(uuid, text, text)
       TO infinyx_platform_finance_executor;
+    GRANT SELECT ON public.user_account_security TO infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_finance_mfa_signature_matches(
       p_expected bytea,
@@ -290,7 +291,7 @@ exports.up = pgm => {
            AND session.idle_expires_at > clock_timestamp()
            AND session.absolute_expires_at > clock_timestamp()
            AND account.status = 'active'
-         FOR SHARE OF session, account
+         FOR SHARE OF session
       ) INTO active_session;
       IF NOT active_session THEN
         RAISE EXCEPTION 'Platform finance MFA assertion denied' USING ERRCODE = '42501';
