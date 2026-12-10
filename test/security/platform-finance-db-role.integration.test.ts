@@ -72,6 +72,21 @@ postgresDescribe("PostgreSQL platform finance execution boundary", () => {
     }
   });
 
+  it("keeps the finance group role non-login, NOBYPASSRLS and schema least-privileged", async () => {
+    const result = await admin.query<{
+      can_login: boolean;
+      bypass_rls: boolean;
+      can_use_schema: boolean;
+      can_create_schema: boolean;
+      app_is_member: boolean;
+    }>("SELECT role.rolcanlogin AS can_login, role.rolbypassrls AS bypass_rls, has_schema_privilege(role.rolname, 'public', 'USAGE') AS can_use_schema, has_schema_privilege(role.rolname, 'public', 'CREATE') AS can_create_schema, pg_has_role('infinyx_app', role.rolname, 'MEMBER') AS app_is_member FROM pg_catalog.pg_roles role WHERE role.rolname = 'infinyx_platform_finance_api'");
+    expect(result.rows[0]?.can_login).toBe(false);
+    expect(result.rows[0]?.bypass_rls).toBe(false);
+    expect(result.rows[0]?.can_use_schema).toBe(true);
+    expect(result.rows[0]?.can_create_schema).toBe(false);
+    expect(result.rows[0]?.app_is_member).toBe(false);
+  });
+
   it("removes all twelve privileged finance entry points from infinyx_app and PUBLIC", async () => {
     const result = await admin.query<{
       signature: string;
