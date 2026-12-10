@@ -211,7 +211,7 @@ export class PostgresWebSessionStore {
       const tokenBundle = decryptSessionTokenBundle(row.encrypted_token_bundle, this.encryptionKey);
       if (!tokenBundle.csrfToken) throw new WebSessionStoreError();
       const session = Object.freeze({
-        sessionBindingDigest: sessionHash.toString("base64url"),
+        sessionBindingDigest: sessionHash.toString("hex"),
         userId: row.user_id,
         issuer: row.issuer,
         subject: row.subject,
