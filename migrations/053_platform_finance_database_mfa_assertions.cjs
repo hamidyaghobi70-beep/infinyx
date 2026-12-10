@@ -167,7 +167,18 @@ exports.up = pgm => {
            OR jsonb_typeof(claims->'exp') IS DISTINCT FROM 'number'
            OR jsonb_typeof(claims->'api_audience') IS DISTINCT FROM 'array'
            OR jsonb_typeof(claims->'amr') IS DISTINCT FROM 'array'
-           OR COALESCE(claims->>'auth_time', '') !~ '^[0-9]{1,12}
+           OR jsonb_typeof(claims->'jti') IS DISTINCT FROM 'string'
+           OR jsonb_typeof(claims->'kid') IS DISTINCT FROM 'string'
+           OR jsonb_typeof(claims->'session_binding') IS DISTINCT FROM 'string'
+           OR jsonb_typeof(claims->'oidc_issuer') IS DISTINCT FROM 'string'
+           OR jsonb_typeof(claims->'oidc_subject') IS DISTINCT FROM 'string'
+           OR jsonb_typeof(claims->'acr') IS DISTINCT FROM 'string'
+           OR length(COALESCE(claims->>'auth_time', '')) NOT BETWEEN 1 AND 12
+           OR COALESCE(claims->>'auth_time', '') ~ '[^0-9]'
+           OR length(COALESCE(claims->>'iat', '')) NOT BETWEEN 1 AND 12
+           OR COALESCE(claims->>'iat', '') ~ '[^0-9]'
+           OR length(COALESCE(claims->>'exp', '')) NOT BETWEEN 1 AND 12
+           OR COALESCE(claims->>'exp', '') ~ '[^0-9]' THEN
           RAISE EXCEPTION 'Invalid claims';
         END IF;
         assertion_id := (claims->>'jti')::uuid;
@@ -189,7 +200,8 @@ exports.up = pgm => {
          OR claims->>'resource_id' IS DISTINCT FROM p_resource_id::text
          OR claims->>'xid' IS DISTINCT FROM pg_current_xact_id()::text
          OR claims->>'pid' IS DISTINCT FROM pg_backend_pid()::text
-         OR COALESCE(claims->>'session_binding', '') !~ '^[a-f0-9]{64}$'
+         OR length(COALESCE(claims->>'session_binding', '')) <> 64
+         OR COALESCE(claims->>'session_binding', '') ~ '[^a-f0-9]'
          OR octet_length(session_hash) <> 32
          OR COALESCE(claims->>'oidc_issuer', '') = ''
          OR COALESCE(claims->>'oidc_subject', '') = ''
