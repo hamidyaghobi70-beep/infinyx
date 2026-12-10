@@ -529,3 +529,35 @@ This checkpoint supersedes the earlier pending-run notes above where the same br
 - PR #175 exact-head CI run `48625504872`: 7 jobs succeeded; macOS Node 22 and Node 24 remain queued. PR #180 exact-head CI run `48625428006`: 8 jobs succeeded; macOS Node 24 remains queued. Neither CI run is complete. Previously successful Browser E2E runs do not substitute for the pending CI matrix jobs.
 - Security integration acceptance required before enabling either upload path: dedicated verifier identity with NOBYPASSRLS, database-authenticated verifier completion, exact-object/digest/MIME/size binding, one-use replay-safe attestation, buyer capability reservation that never sends buyer token/hash to the verifier, FORCE RLS isolation, and direct-SQL negative tests. PR #184 has the direct privilege-revocation tests but not the complete verifier/reservation implementation.
 - No code, migration, branch ancestry, role membership, secret, service, production database, or live upload setting was changed in this review. No merge/deploy/release was performed.
+
+## Buyer receipt database-owner review and CI refresh — 2026-12-10
+
+### Confirmed migration 049 behavior
+
+- Migration 049 creates `infinyx_rinovyx_buyer_executor` as `NOLOGIN ... BYPASSRLS`, initially grants it `USAGE, CREATE` on schema `public`, and grants it checkout/receipt/review-event table privileges.
+- It assigns both `rinovyx_buyer_checkout_status(bytea)` and `rinovyx_buyer_record_clean_receipt(...)` to that role. Therefore the status-read path and receipt-write path share the same broad RLS-bypass function owner; fixing only the receipt function would leave a hidden bypass dependency.
+- The clean-receipt function itself inserts the receipt with `upload_state='clean'` and appends a `scan_clean` review event in the same transaction. Its inputs include API-supplied object key, digest, MIME and byte size, but the database function does not independently establish that those exact bytes were scanned. Migration 049 grants EXECUTE to `infinyx_app`.
+- PR #184 migration 051 removes EXECUTE from PUBLIC and `infinyx_app` and asserts that the ordinary app role has no effective EXECUTE. The route also disables receipt upload. This is valid containment, not a replacement for the capability-reservation design.
+
+### What the new negative tests prove — and what they do not
+
+- PR #184 adds a PostgreSQL integration assertion that `infinyx_app` and a test role inheriting `infinyx_app` cannot execute either trusted clean-transition function; direct SQL calls through the app pool must fail with permission denied.
+- The tests do not yet assert that the buyer executor role is NOBYPASSRLS, that its schema CREATE privilege is absent, that function ownership has moved to a least-privilege owner, or that the buyer status function no longer uses the bypass owner. Those remain explicit acceptance tests for the future migration.
+- The test additions do not demonstrate the reservation/completion lifecycle, token-hash-scoped lookup policy, FORCE RLS behavior for a NOLOGIN capability owner, one-use verifier attestation, cross-tenant isolation, or crash recovery. These are still design-only requirements.
+
+### Latest CI state
+
+- PR #184 exact-head run `48624255401`: all 9 jobs completed successfully, including PostgreSQL RLS Integration, Dependency Security Audit, Keycloak OIDC/BFF, and Node 22/24 on Ubuntu, Windows and macOS. This is evidence for the containment patch at its recorded exact head only; it is not evidence that the scanner/verifier exists or that PR #184 can be safely merged independently of its base history.
+- PR #175 run `48625504872`: 7 jobs succeeded; macOS Node 22 and Node 24 remain queued.
+- PR #180 run `48625428006`: 8 jobs succeeded; macOS Node 24 remains queued.
+- PR #184 remains Draft/open. Its base is the historical PR #175 commit `07dac10fc03aa8f1d5b7829e9163a1d700cc6709`, not the current PR #175 head. Do not merge based solely on GitHub's `mergeable=true` flag; ancestry and migration-order conflicts remain unresolved.
+
+### Required next implementation sequence
+
+1. Reconcile the authoritative migration ledger and all 047/048/049/050/051 migration identities across buyer checkout, OFG-02, subscription and media branches. No renumbering or applied migration assumptions without ledger evidence.
+2. Replace the buyer executor bypass owner and redesign the buyer status lookup and receipt reservation together. Capability resolution must use a narrowly scoped, transaction-local token-hash policy; no BYPASSRLS verifier or app membership.
+3. Keep reservation rows quarantined and append only receipt-received/quarantined events. Do not insert clean state or scan-clean events until verifier completion.
+4. Implement isolated verifier LOGIN identity, attestation ingestion, one-use atomic completion and object-promotion reconciliation. The verifier must independently reopen/hash/scan the immutable quarantined object.
+5. Add PostgreSQL 17 from-empty-chain tests for role attributes, owner/ACL/search_path, FORCE RLS, token lookup, cross-tenant denial, replay/concurrency and crash recovery. Run the complete CI matrix on the final exact head.
+
+No migrations were executed, no roles or secrets provisioned, no branch rebased, and no merge/deploy/release or upload activation was performed.
