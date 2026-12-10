@@ -291,3 +291,14 @@ The exact-head review classifies the implementation as follows: order CRUD/snaps
 Exact-head GitHub Actions CI #5098 and Browser E2E #1347 both completed successfully. A separate Cloudflare preview build comment reported Failed / Not deployed. The audit itself was read-only; no tests or migrations were run by the auditor and no production data was accessed.
 
 **Evidence status:** source inspection completed for the exact reviewed SHA. Operational financial acceptance is NOT ESTABLISHED. **Overall disposition remains NOT READY FOR CUSTOMER BILLING OR FINANCIAL ACTIVATION — RELEASE HOLD.** CI success does not close the domain gaps or authorize billing, migration, provider, worker, cutover, publication, merge, release or deployment. PR #177 must remain Open/Draft/Not Merged.
+
+
+## Order financial gap closure specification traceability (R1.5.0)
+
+Registered task-level artifact: `docs/architecture/RINOVYX-ORDER-FIN-GAP-CLOSURE-001.md` (ID: `RINOVYX-ORDER-FIN-GAP-CLOSURE-001`, R0.1.0), baseline PR #177 head `c4df84ab9cfd252f328fe22edb2b97f4fb8b6772`.
+
+The artifact maps the exact-head order/receipt/commission implementation gap to OFG-00..OFG-06: exact-head and migration inventory; additive immutable financial snapshot; deterministic integer-only discount/charge calculation in atomic confirmation; side-effect-free receipt and commission shadow consumers; evidence-based historical classification; and independent receipt/commission cutover gates. It defines 22 acceptance scenarios and explicit stop/authorization conditions.
+
+The target preserves legacy order columns and immutable receipt/assessment/ledger history. Customer payable is net merchandise plus typed payable charges; commission base is net merchandise only. No operational cutover is bundled or authorized.
+
+**Evidence status:** specification registered; no implementation, SQL, migration, tests, database reads, backfill or runtime cutover performed. Financial readiness remains NOT ESTABLISHED / RELEASE HOLD. PR #177 must remain Open/Draft/Not Merged.
