@@ -33,14 +33,14 @@ const FINANCE_IDENTITY_QUERY = `
     pg_catalog.pg_has_role(session_user, 'infinyx_app', 'MEMBER') AS app_member,
     pg_catalog.pg_has_role(session_user, 'infinyx_platform_finance_executor', 'MEMBER') AS executor_member,
     ARRAY(
-      SELECT parent.rolname
+      SELECT parent.rolname::text
         FROM pg_catalog.pg_auth_members membership
         JOIN pg_catalog.pg_roles parent ON parent.oid = membership.roleid
        WHERE membership.member = pg_catalog.to_regrole(session_user)
        ORDER BY parent.rolname
     ) AS direct_memberships,
     ARRAY(
-      SELECT privileged.rolname
+      SELECT privileged.rolname::text
         FROM pg_catalog.pg_roles privileged
        WHERE left(privileged.rolname, 3) = 'pg_'
          AND pg_catalog.pg_has_role(session_user, privileged.oid, 'MEMBER')
