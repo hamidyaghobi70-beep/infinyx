@@ -36,7 +36,20 @@ describe("Meta Instagram authorization URL", () => {
     })).toThrow(MetaInstagramAuthorizationConfigurationError);
   });
 
-  it("rejects non-numeric app ids and permissions outside the documented Business Login set", () => {\n    expect(() => createMetaInstagramAuthorizationUrl({\n      dashboardEmbedUrl: embed.replace("123456789012345", "not-numeric"),\n      expectedRedirectUri: redirectUri,\n      state: "A".repeat(43)\n    })).toThrow();\n    expect(() => createMetaInstagramAuthorizationUrl({\n      dashboardEmbedUrl: embed.replace("instagram_business_basic", "instagram_business_manage_insights"),\n      expectedRedirectUri: redirectUri,\n      state: "A".repeat(43)\n    })).toThrow();\n  });\n\n  it("rejects non-Meta hosts, implicit token responses and preexisting state", () => {
+  it("rejects non-numeric app ids and permissions outside the documented Business Login set", () => {
+    expect(() => createMetaInstagramAuthorizationUrl({
+      dashboardEmbedUrl: embed.replace("123456789012345", "not-numeric"),
+      expectedRedirectUri: redirectUri,
+      state: "A".repeat(43)
+    })).toThrow();
+    expect(() => createMetaInstagramAuthorizationUrl({
+      dashboardEmbedUrl: embed.replace("instagram_business_basic", "instagram_business_manage_insights"),
+      expectedRedirectUri: redirectUri,
+      state: "A".repeat(43)
+    })).toThrow();
+  });
+
+  it("rejects non-Meta hosts, implicit token responses and preexisting state", () => {
     expect(() => createMetaInstagramAuthorizationUrl({
       dashboardEmbedUrl: embed.replace("www.instagram.com", "attacker.example"),
       expectedRedirectUri: redirectUri,
