@@ -31,6 +31,19 @@ describe("Meta Instagram token refresh worker",()=>{
     expect(finished).toHaveLength(2);
     expect(finished.every(x=>x.outcome==="rotated")).toBe(true);
   });
+  it("binds token persistence to the exact active lease tuple",async()=>{
+    const claim={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"};
+    const {port}=makePort([claim]);
+    let persistedWith:MetaInstagramRefreshClaim|undefined;
+    port.loadClaimed=async current=>({
+      connection:makeConnection(current),
+      encryptionKey:key,
+      persist:async(_rotation,lease)=>{persistedWith=lease;return true;}
+    });
+    const result=await runMetaInstagramTokenRefreshWorker({port,now,fetcher});
+    expect(result.rotated).toBe(1);
+    expect(persistedWith).toEqual(claim);
+  });
   it("fails closed when a claimed record cannot be opened",async()=>{
     const claim={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"};
     const {port,finished}=makePort([claim]);
