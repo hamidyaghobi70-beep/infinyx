@@ -136,5 +136,5 @@ The successful CI validates the checker and application test matrix at this exac
 ### PR #191 — documentation branch refresh and CI observation
 
 - The documentation branch was reconciled with the merged private-demo base `88fa12b827bf65abb8c3221f8058746a34bd361f` using two-parent merge commit `6c24879d50a5763b4d3f1afa41257c194108c9d4`; the pre-refresh comparison was 12 commits ahead and 0 behind, with only the two documentation files changed.
-- GitHub Actions run `48882237675` was observed against that reconciliation commit. At the time of this inventory refresh, 7 of 9 jobs had completed successfully; both macOS Node 22/24 jobs remained queued. This is an interim observation, not a successful final CI result.
+- GitHub Actions run `48882735235` for documentation refresh commit `14f6999e322305cb29226340c25e5701caa6185a` completed successfully: all 9/9 jobs passed, including PostgreSQL RLS integration, Keycloak OIDC/PostgreSQL BFF interoperability, dependency security audit, and the Windows/macOS/Ubuntu Node 22/24 matrix. This result applies to that exact commit; any subsequent documentation commit requires its own exact-head CI check.
 - This manifest's PR #191 row intentionally points readers to live PR metadata for the current branch head, avoiding a self-stale commit SHA whenever this documentation file is updated.
