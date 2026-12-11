@@ -138,6 +138,9 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
   application.post("/auth/finance/logout", (req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    const origin = req.get("origin");
+    const expectedOrigin = `${req.protocol}://${req.get("host")}`;
+    if (!origin || origin !== expectedOrigin) { res.status(403).end(); return; }
     if (!hasValidSession(req, "rinovyx-finance", financeCookieName)) { res.status(401).end(); return; }
     res.setHeader("Set-Cookie", `${financeCookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
     res.redirect(303, "/finance/login");
