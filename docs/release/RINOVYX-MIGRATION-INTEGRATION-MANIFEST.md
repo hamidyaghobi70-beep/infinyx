@@ -24,7 +24,7 @@ The V1.0 pilot-capacity feature line is separate from the unresolved payment/fin
 | #187 | `feature/rinovyx-demo-improvements-v1` | `88fa12b827bf65abb8c3221f8058746a34bd361f` (merge commit) | Merged | Demo product management and security improvements; merged into the private demo base |
 | #189 | `feat/rinovyx-v1-pilot-product-entitlement` | `6a044a949f36372ac820e72ffac2f69573fb5f8f` | Open, draft; exact-head CI success (9/9 jobs; run `48880562290`) | Reconciled with the #187 merge commit; 9 commits ahead, 0 behind; 47 migration files, unchanged from the prior shared-base snapshot |
 | #190 | `docs/rinovyx-payment-evidence-separation` | `1b239b1e53da4e4d92d872537af94d8d816b439f` | Open, draft (last observed) | Documentation-only payment-evidence boundaries |
-| #191 | `docs/rinovyx-migration-integration-manifest` | `9bd6378d2108e0494c906f41df6dd651bf83c83a` (before this documentation refresh) | Open, draft | This PR; documentation-only refresh. Its base snapshot remains the historical `800764693450ff7743c718b7a609af6d77f52a77`; no retarget or merge is included in this work |
+| #191 | `docs/rinovyx-migration-integration-manifest` | Current branch head is tracked by the live PR metadata; last verified reconciliation commit before this refresh: `6c24879d50a5763b4d3f1afa41257c194108c9d4` | Open, draft | This PR; documentation-only refresh. Base: merged private-demo commit `88fa12b827bf65abb8c3221f8058746a34bd361f`; branch was reconciled using a two-parent merge commit and compared as 12 ahead / 0 behind before this refresh |
 | #194 | `build/rinovyx-migration-check-on-pilot-v2` | `950e7b93e137e40cb4c063dce80f27344eb264fe` | Open, draft; exact-head CI success (9/9 jobs; run `48881039339`) | Reconciled with #189 head `6a044a9`; 7 commits ahead, 0 behind; validation guard only |
 
 PR #187 was merged at `88fa12b827bf65abb8c3221f8058746a34bd361f`. PR #189 was then reconciled with that merged base using merge commit `6a044a949f36372ac820e72ffac2f69573fb5f8f`; its tree preserves the pilot-capacity implementation and the branch compares as 9 commits ahead, 0 behind its updated base. The reconciliation did not change the migration directory: the merged #187 base, reconciled #189 head and reconciled #194 head each contain the same 47 migration filenames as the historical OFG/PR189 snapshot. This establishes source-tree continuity, not merge approval.
@@ -131,3 +131,10 @@ Until the procedure above is completed and separately approved:
 
 The successful CI validates the checker and application test matrix at this exact source commit; it does not validate any target database's applied migration ledger or authorize migration execution.
 
+
+
+### PR #191 — documentation branch refresh and CI observation
+
+- The documentation branch was reconciled with the merged private-demo base `88fa12b827bf65abb8c3221f8058746a34bd361f` using two-parent merge commit `6c24879d50a5763b4d3f1afa41257c194108c9d4`; the pre-refresh comparison was 12 commits ahead and 0 behind, with only the two documentation files changed.
+- GitHub Actions run `48882237675` was observed against that reconciliation commit. At the time of this inventory refresh, 7 of 9 jobs had completed successfully; both macOS Node 22/24 jobs remained queued. This is an interim observation, not a successful final CI result.
+- This manifest's PR #191 row intentionally points readers to live PR metadata for the current branch head, avoiding a self-stale commit SHA whenever this documentation file is updated.
