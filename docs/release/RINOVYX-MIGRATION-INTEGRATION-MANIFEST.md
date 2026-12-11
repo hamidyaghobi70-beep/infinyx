@@ -79,3 +79,17 @@ Until the procedure above is completed and separately approved:
 - The PR #183 checker being present on that audit branch does not mean it protects PR #189 or another integration candidate.
 - A successful test suite may skip environment-dependent tests when required secrets or database URLs are absent. Always inspect exact-head job logs and test-environment evidence before treating an integration test as executed.
 - This manifest is a planning aid. It is not a migration plan approval or a production change request.
+
+## 7. Validation-guard candidate added after this inventory
+
+A separate draft PR #192 was created from the exact shared base snapshot `800764693450ff7743c718b7a609af6d77f52a77`:
+
+- PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/192
+- Branch: `build/rinovyx-complete-migration-check`
+- Head: `f27f9f7f98709ad45d3d928316f8090266afff49`
+- Changes: add `scripts/check-migrations.mjs` and replace the manually enumerated `db:migrate:check` command with `node scripts/check-migrations.mjs`.
+- The checker enumerates all `.cjs` files in `migrations/`, validates numbered filenames and JavaScript syntax, and fails when a three-digit numeric prefix is duplicated.
+- The two conflicting prefix-030 files were both confirmed present on the candidate branch: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`.
+- At the time of this update, no GitHub Actions workflow run or commit status had been returned for the PR #192 head. The checker has been committed and the duplicate inputs are confirmed, but its execution result is not yet verified.
+
+This candidate is validation-only. Its expected duplicate-prefix failure must be treated as a release blocker, not bypassed. The candidate does not establish the authoritative applied migration ledger and does not resolve any collision.
