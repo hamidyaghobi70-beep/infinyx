@@ -13,6 +13,7 @@ export interface MetaInstagramTokenRefreshResult {
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_TOKEN_BYTES = 8163;
 const MAX_TOKEN_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
+const MIN_TOKEN_AGE_MS = 24 * 60 * 60 * 1000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -25,6 +26,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export async function refreshMetaInstagramLongLivedToken(input: {
   readonly accessToken: string;
+  readonly tokenIssuedAt: Date;
   readonly tokenExpiresAt: Date;
   readonly fetcher?: typeof fetch;
   readonly now?: Date;
@@ -32,13 +34,17 @@ export async function refreshMetaInstagramLongLivedToken(input: {
   if (!input || typeof input.accessToken !== "string" ||
       input.accessToken.length < 1 ||
       Buffer.byteLength(input.accessToken, "utf8") > MAX_TOKEN_BYTES ||
+      !(input.tokenIssuedAt instanceof Date) ||
+      !Number.isFinite(input.tokenIssuedAt.getTime()) ||
       !(input.tokenExpiresAt instanceof Date) ||
       !Number.isFinite(input.tokenExpiresAt.getTime())) {
     throw new MetaInstagramTokenRefreshError();
   }
   const now = input.now ?? new Date();
   if (!(now instanceof Date) || !Number.isFinite(now.getTime()) ||
-      input.tokenExpiresAt.getTime() <= now.getTime()) {
+      input.tokenExpiresAt.getTime() <= now.getTime() ||
+      now.getTime() - input.tokenIssuedAt.getTime() < MIN_TOKEN_AGE_MS ||
+      input.tokenIssuedAt.getTime() >= now.getTime()) {
     throw new MetaInstagramTokenRefreshError();
   }
 
