@@ -1,10 +1,5 @@
 const REQUIRED_SCOPE = "instagram_business_basic";
-const ALLOWED_SCOPES = new Set([
-  "instagram_business_basic",
-  "instagram_business_content_publish",
-  "instagram_business_manage_comments",
-  "instagram_business_manage_messages",
-]);
+const ALLOWED_SCOPES = new Set([REQUIRED_SCOPE]);
 
 export class MetaInstagramAuthorizationConfigurationError extends Error {
   constructor() {
@@ -59,6 +54,7 @@ export function createMetaInstagramAuthorizationUrl(input: {
 
   const requestedScopes = scopes[0]!.split(",").map(scope => scope.trim()).filter(Boolean);
   if (new Set(requestedScopes).size !== requestedScopes.length ||
+      requestedScopes.length !== 1 ||
       !requestedScopes.includes(REQUIRED_SCOPE) ||
       requestedScopes.some(scope => !ALLOWED_SCOPES.has(scope))) {
     throw new MetaInstagramAuthorizationConfigurationError();
