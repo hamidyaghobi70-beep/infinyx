@@ -23,6 +23,7 @@ The account owner must eventually supply these values through the approved deplo
 - The complete **Embed URL** from App Dashboard → Instagram → API setup with Instagram Login → Business Login settings.
 - The exact HTTPS OAuth redirect URI registered in the same dashboard.
 - The Instagram App Secret from that same Instagram Business Login settings section. Do not confuse it with an unrelated Facebook App Secret.
+- The dedicated `RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64` secret: canonical base64 for an independently generated 32-byte key, distinct from session, transaction, rate-limit, and finance keys.
 - The app's access level and review status.
 
 The server parses the numeric Instagram App ID from the validated Embed URL. The secret is used only server-side.
