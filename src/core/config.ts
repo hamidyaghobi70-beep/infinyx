@@ -32,7 +32,10 @@ const environmentSchema = z.object({
   RINOVYX_MEDIA_DURABLE_VOLUME_CONFIRMED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_MEDIA_PRODUCTION_ACTIVATION_APPROVED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_CLAMAV_HOST: z.string().min(1).max(253).regex(/^[A-Za-z0-9.-]+$/u).optional(),
-  RINOVYX_CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).optional()
+  RINOVYX_CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+  RINOVYX_META_INSTAGRAM_EMBED_URL: z.string().min(1).max(4096).optional(),
+  RINOVYX_META_INSTAGRAM_REDIRECT_URI: z.string().min(1).max(2048).optional(),
+  RINOVYX_META_INSTAGRAM_APP_SECRET: z.string().min(1).max(4096).optional()
 }).superRefine((config, context) => {
   // Production remains loopback-only. Private Staging has its own explicit
   // deployment mode and does not weaken any Production validation.
@@ -86,6 +89,40 @@ const environmentSchema = z.object({
     }
   }
 
+
+  const metaInstagramValues = [
+    config.RINOVYX_META_INSTAGRAM_EMBED_URL,
+    config.RINOVYX_META_INSTAGRAM_REDIRECT_URI,
+    config.RINOVYX_META_INSTAGRAM_APP_SECRET
+  ];
+  const metaInstagramConfigured = metaInstagramValues.some(value => value !== undefined);
+  if (metaInstagramConfigured) {
+    if (!metaInstagramValues.every(value => typeof value === "string" && value.length > 0) ||
+        !config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_META_INSTAGRAM_EMBED_URL"],
+        message: "Instagram OAuth requires the complete Embed URL, exact callback URI and app secret, and the authenticated API must be enabled."
+      });
+    }
+    if (config.RINOVYX_META_INSTAGRAM_REDIRECT_URI && config.PUBLIC_ORIGIN) {
+      try {
+        const callback = new URL(config.RINOVYX_META_INSTAGRAM_REDIRECT_URI);
+        const origin = new URL(config.PUBLIC_ORIGIN);
+        if (callback.protocol !== "https:" || callback.origin !== origin.origin ||
+            callback.pathname !== "/api/integrations/meta/instagram/callback" ||
+            callback.search || callback.hash || callback.username || callback.password) {
+          throw new Error("Invalid Meta callback URI.");
+        }
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_META_INSTAGRAM_REDIRECT_URI"],
+          message: "Meta callback must be the exact HTTPS callback path on PUBLIC_ORIGIN."
+        });
+      }
+    }
+  }
 
   const mediaSettingsPresent = config.RINOVYX_MEDIA_ROOT !== undefined ||
     config.RINOVYX_CLAMAV_HOST !== undefined || config.RINOVYX_CLAMAV_PORT !== undefined ||
