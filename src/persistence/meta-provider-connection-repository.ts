@@ -6,6 +6,7 @@ export interface MetaProviderConnectionInput {
   readonly accountUsername: string | null;
   readonly encryptedAccessToken: Buffer;
   readonly grantedScopes: readonly string[];
+  readonly tokenIssuedAt: Date;
   readonly tokenExpiresAt: Date;
   readonly connectedByUserId: string;
 }
@@ -34,8 +35,11 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
           !Array.isArray(input.grantedScopes) || input.grantedScopes.length > 32 ||
           input.grantedScopes.some(scope => typeof scope !== "string" ||
             scope.length < 1 || scope.length > 128) ||
+          !(input.tokenIssuedAt instanceof Date) ||
+          !Number.isFinite(input.tokenIssuedAt.getTime()) ||
           !(input.tokenExpiresAt instanceof Date) ||
           !Number.isFinite(input.tokenExpiresAt.getTime()) ||
+          input.tokenExpiresAt.getTime() <= input.tokenIssuedAt.getTime() ||
           input.connectedByUserId !== context.userId) {
         throw new TypeError("Invalid Meta provider connection.");
       }
@@ -43,19 +47,20 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
       await transaction.query(
         `INSERT INTO rinovyx_meta_provider_connections
            (tenant_id, provider, provider_account_id, account_username,
-            encrypted_access_token, granted_scopes, token_expires_at,
+            encrypted_access_token, granted_scopes, token_issued_at, token_expires_at,
             connected_by_user_id, connected_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), now())
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), now())
          ON CONFLICT (tenant_id, provider, provider_account_id)
          DO UPDATE SET account_username = EXCLUDED.account_username,
                        encrypted_access_token = EXCLUDED.encrypted_access_token,
                        granted_scopes = EXCLUDED.granted_scopes,
+                       token_issued_at = EXCLUDED.token_issued_at,
                        token_expires_at = EXCLUDED.token_expires_at,
                        connected_by_user_id = EXCLUDED.connected_by_user_id,
                        updated_at = now()`,
         [context.tenantId, input.provider, input.providerAccountId,
          input.accountUsername, input.encryptedAccessToken,
-         [...input.grantedScopes], input.tokenExpiresAt, context.userId]
+         [...input.grantedScopes], input.tokenIssuedAt, input.tokenExpiresAt, context.userId]
       );
     },
 
@@ -66,11 +71,12 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
         account_username: string | null;
         encrypted_access_token: Buffer;
         granted_scopes: string[];
+        token_issued_at: Date | string;
         token_expires_at: Date | string;
         connected_by_user_id: string;
       }>(
         `SELECT provider, provider_account_id, account_username,
-                encrypted_access_token, granted_scopes, token_expires_at,
+                encrypted_access_token, granted_scopes, token_issued_at, token_expires_at,
                 connected_by_user_id
            FROM rinovyx_meta_provider_connections
           WHERE tenant_id = $1
@@ -78,10 +84,14 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
         [context.tenantId]
       );
       return Object.freeze(rows.map(row => {
+        const issuedAt = row.token_issued_at instanceof Date
+          ? new Date(row.token_issued_at) : new Date(row.token_issued_at);
         const expiresAt = row.token_expires_at instanceof Date
           ? new Date(row.token_expires_at) : new Date(row.token_expires_at);
         if (!Buffer.isBuffer(row.encrypted_access_token) ||
+            !Number.isFinite(issuedAt.getTime()) ||
             !Number.isFinite(expiresAt.getTime()) ||
+            expiresAt.getTime() <= issuedAt.getTime() ||
             row.provider !== "instagram_login") {
           throw new Error("Invalid Meta provider connection row.");
         }
@@ -92,6 +102,7 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
           accountUsername: row.account_username,
           encryptedAccessToken: Buffer.from(row.encrypted_access_token),
           grantedScopes: Object.freeze([...row.granted_scopes]),
+          tokenIssuedAt: issuedAt,
           tokenExpiresAt: expiresAt,
           connectedByUserId: row.connected_by_user_id
         });
