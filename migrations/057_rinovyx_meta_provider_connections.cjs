@@ -45,8 +45,6 @@ exports.up = pgm => {
   `);
 };
 
-exports.down = pgm => {
-  pgm.sql(`
-    DROP TABLE rinovyx_meta_provider_connections;
-  `);
+exports.down = () => {
+  throw new Error('Migration 057 is forward-only; provider credential history must not be silently discarded.');
 };
