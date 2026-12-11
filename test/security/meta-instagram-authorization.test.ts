@@ -5,7 +5,7 @@ import {
 } from "../../src/security/meta-instagram-authorization.js";
 
 const redirectUri = "https://rinovyx.ir/api/marketing/meta/instagram/callback";
-const embed = "https://www.instagram.com/oauth/authorize?client_id=instagram-app-123&redirect_uri=" +
+const embed = "https://www.instagram.com/oauth/authorize?client_id=123456789012345&redirect_uri=" +
   encodeURIComponent(redirectUri) +
   "&response_type=code&scope=instagram_business_basic";
 
@@ -17,7 +17,7 @@ describe("Meta Instagram authorization URL", () => {
       state: "A".repeat(43)
     });
     expect(url.origin).toBe("https://www.instagram.com");
-    expect(url.searchParams.get("client_id")).toBe("instagram-app-123");
+    expect(url.searchParams.get("client_id")).toBe("123456789012345");
     expect(url.searchParams.get("redirect_uri")).toBe(redirectUri);
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("state")).toBe("A".repeat(43));
@@ -36,7 +36,7 @@ describe("Meta Instagram authorization URL", () => {
     })).toThrow(MetaInstagramAuthorizationConfigurationError);
   });
 
-  it("rejects non-Meta hosts, implicit token responses and preexisting state", () => {
+  it("rejects non-numeric app ids and permissions outside the documented Business Login set", () => {\n    expect(() => createMetaInstagramAuthorizationUrl({\n      dashboardEmbedUrl: embed.replace("123456789012345", "not-numeric"),\n      expectedRedirectUri: redirectUri,\n      state: "A".repeat(43)\n    })).toThrow();\n    expect(() => createMetaInstagramAuthorizationUrl({\n      dashboardEmbedUrl: embed.replace("instagram_business_basic", "instagram_business_manage_insights"),\n      expectedRedirectUri: redirectUri,\n      state: "A".repeat(43)\n    })).toThrow();\n  });\n\n  it("rejects non-Meta hosts, implicit token responses and preexisting state", () => {
     expect(() => createMetaInstagramAuthorizationUrl({
       dashboardEmbedUrl: embed.replace("www.instagram.com", "attacker.example"),
       expectedRedirectUri: redirectUri,
