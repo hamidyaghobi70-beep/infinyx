@@ -104,7 +104,7 @@ const environmentSchema = z.object({
       context.addIssue({
         code: "custom",
         path: ["RINOVYX_META_INSTAGRAM_EMBED_URL"],
-        message: "Instagram OAuth requires the complete Embed URL, exact callback URI and app secret, and the authenticated API must be enabled."
+        message: "Instagram OAuth requires the Embed URL, exact callback URI, app secret, independent token-encryption key, and authenticated API."
       });
     }
     if (config.RINOVYX_META_INSTAGRAM_REDIRECT_URI && config.PUBLIC_ORIGIN) {
