@@ -13,7 +13,7 @@ These are point-in-time observations. Re-fetch branch and PR SHAs before any fut
 
 Status: integration planning only. This document records observed branch snapshots and migration filename collisions. It does not authorize migration execution, database changes, branch retargeting, merge, deployment, or financial activation.
 
-Last verified: 2026-12-11.
+Last verified: 2026-12-12.
 
 ## 1. Current integration boundary
 
@@ -21,13 +21,15 @@ The V1.0 pilot-capacity feature line is separate from the unresolved payment/fin
 
 | Pull request | Head branch | Observed head SHA | State at verification | Notes |
 |---|---|---|---|---|
-| #187 | `feature/rinovyx-demo-improvements-v1` | `3a15d3ac4b12cb7e4a470aace5f282adf259d012` | Open, draft; exact-head CI success (9/9 jobs) | Demo product management and security improvements |
-| #189 | `feat/rinovyx-v1-pilot-product-entitlement` | `2e328c4929e0c326cfbc8ae88cb900ca2a83d465` | Open, draft; latest exact-head CI success (9/9 jobs) | Seven commits ahead of #187 plus demo plan-capacity label correction; #187 head is the merge base |
-| #190 | `docs/rinovyx-payment-evidence-separation` | `1b239b1e53da4e4d92d872537af94d8d816b439f` | Open, draft | Documentation-only payment-evidence boundaries |
+| #187 | `feature/rinovyx-demo-improvements-v1` | `88fa12b827bf65abb8c3221f8058746a34bd361f` (merge commit) | Merged | Demo product management and security improvements; merged into the private demo base |
+| #189 | `feat/rinovyx-v1-pilot-product-entitlement` | `6a044a949f36372ac820e72ffac2f69573fb5f8f` | Open, draft; exact-head CI success (9/9 jobs; run `48880562290`) | Reconciled with the #187 merge commit; 9 commits ahead, 0 behind; 47 migration files, unchanged from the prior shared-base snapshot |
+| #190 | `docs/rinovyx-payment-evidence-separation` | `1b239b1e53da4e4d92d872537af94d8d816b439f` | Open, draft (last observed) | Documentation-only payment-evidence boundaries |
+| #191 | `docs/rinovyx-migration-integration-manifest` | `9bd6378d2108e0494c906f41df6dd651bf83c83a` (before this documentation refresh) | Open, draft | This PR; documentation-only refresh. Its base snapshot remains the historical `800764693450ff7743c718b7a609af6d77f52a77`; no retarget or merge is included in this work |
+| #194 | `build/rinovyx-migration-check-on-pilot-v2` | `950e7b93e137e40cb4c063dce80f27344eb264fe` | Open, draft; exact-head CI success (9/9 jobs; run `48881039339`) | Reconciled with #189 head `6a044a9`; 7 commits ahead, 0 behind; validation guard only |
 
-A direct comparison of #187 head to #189 head returned `ahead`, seven commits ahead, zero behind, with #187 head as merge base. The comparison reported six incremental paths in #189: the pilot entitlement document, demo UI, store router, product-capacity module, PostgreSQL RLS integration test, and focused product-capacity tests. This establishes ancestry, not merge approval.
+PR #187 was merged at `88fa12b827bf65abb8c3221f8058746a34bd361f`. PR #189 was then reconciled with that merged base using merge commit `6a044a949f36372ac820e72ffac2f69573fb5f8f`; its tree preserves the pilot-capacity implementation and the branch compares as 9 commits ahead, 0 behind its updated base. The reconciliation did not change the migration directory: the merged #187 base, reconciled #189 head and reconciled #194 head each contain the same 47 migration filenames as the historical OFG/PR189 snapshot. This establishes source-tree continuity, not merge approval.
 
-PR #187's latest exact-head CI run completed successfully across all nine jobs, including PostgreSQL RLS integration, Keycloak OIDC/PostgreSQL BFF interoperability, and dependency security audit. PR #189's exact-head CI also previously completed successfully across nine jobs. CI success does not prove migration-lineage safety or production readiness.
+PR #189's exact-head CI run `48880562290` completed successfully across all nine jobs. PR #194 was reconciled with #189 using merge commit `950e7b93e137e40cb4c063dce80f27344eb264fe`; its exact-head CI run `48881039339` also completed successfully across all nine jobs, including PostgreSQL RLS integration, Keycloak OIDC/PostgreSQL BFF interoperability, dependency security audit, and the Windows/macOS/Ubuntu Node 22/24 matrix. CI success does not prove migration-ledger reconciliation or production readiness.
 
 ## 2. Observed migration inventory
 
@@ -68,7 +70,7 @@ The buyer-line commission basis migration 045 also changed meaning during develo
 
 These are distinct data models and lifecycle events. A successful buyer finance review does not automatically create the seller receipt required by the current 24-hour commission settlement clock. Do not merge these paths by assuming equivalent timestamps or equivalent evidence.
 
-The unique-prefix checker is a repository policy guard. Duplicate prefixes indicate an ambiguous/inconsistent migration lineage for this project; this document does not claim that the migration runner itself necessarily rejects duplicate numeric prefixes. Regardless of runner behavior, the full integration candidate must have an explicit, reviewed order and authoritative migration-ledger reconciliation.
+The duplicate-prefix validator is a repository policy guard. The current PR #194 checker permits only the exact two known prefix-030 files with their pinned Git blob fingerprints; it rejects any other duplicate numeric prefix, any change to either pinned file, unexpected migration-directory entries, malformed names and syntax errors. This narrow exception does not establish that the migration runner's execution order is safe, nor does it reconcile any database ledger. The full integration candidate still requires an explicit reviewed order and authoritative migration-ledger reconciliation.
 
 ## 4. Required integration procedure
 
@@ -94,7 +96,7 @@ Until the procedure above is completed and separately approved:
 ## 6. Evidence limitations
 
 - The inventory above reports filenames and observed branch relationships; it does not prove which migrations have been applied anywhere.
-- The PR #183 checker being present on that audit branch does not mean it protects PR #189 or another integration candidate.
+- The PR #183 checker being present on that audit branch did not mean it protected PR #189. The current validation guard is separately implemented in PR #194 and is tested on its reconciled exact head.
 - A successful test suite may skip environment-dependent tests when required secrets or database URLs are absent. Always inspect exact-head job logs and test-environment evidence before treating an integration test as executed.
 - This manifest is a planning aid. It is not a migration plan approval or a production change request.
 
@@ -119,12 +121,13 @@ Until the procedure above is completed and separately approved:
 ### PR #194 — current stacked pilot validation candidate
 
 - PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/194
-- Base: PR #189 latest head `2e328c4929e0c326cfbc8ae88cb900ca2a83d465`
-- Head: `aad3ffb644704f11e45dc9c6d471cbe2ad7081af`
+- Base: PR #189 reconciled head `6a044a949f36372ac820e72ffac2f69573fb5f8f`
+- Head: `950e7b93e137e40cb4c063dce80f27344eb264fe`
+- Reconciliation commit: `950e7b93e137e40cb4c063dce80f27344eb264fe` (two-parent merge-based reconciliation; implementation tree preserved; not a linear rebase)
 - Changed paths: `.github/workflows/ci.yml`, `package.json`, `scripts/check-migrations.mjs`.
-- The latest validator enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
-- The exact-head GitHub Actions run is 48869250783. PostgreSQL RLS integration passed (7 test files, 59 tests), Keycloak interoperability passed, and dependency security audit passed. Ubuntu Node 22/24 and Windows Node 22/24 jobs passed install, typecheck and build, then failed exactly on duplicate prefix 030. The two macOS matrix jobs were still running/queued at the time of this update; terminal results are pending.
-- The PR is validation-only. It does not change migration files, execute migrations, or resolve the migration graph.
+- The validator enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and permits only the exact pinned prefix-030 collision pair. Any other duplicate prefix or a content change to either pinned file fails closed.
+- Exact-head GitHub Actions run `48881039339` completed successfully: all 9 jobs passed, including PostgreSQL RLS integration, Keycloak OIDC/PostgreSQL BFF interoperability, dependency security audit, and Windows/macOS/Ubuntu on Node 22/24.
+- PR #194 is validation-only. It does not change migration files, execute migrations, or resolve the migration graph.
 
-Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory. The current candidate's expected duplicate-prefix failure must be treated as a release blocker, not bypassed.
+The successful CI validates the checker and application test matrix at this exact source commit; it does not validate any target database's applied migration ledger or authorize migration execution.
 
