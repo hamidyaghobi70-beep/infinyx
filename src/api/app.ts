@@ -39,6 +39,8 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   }));
 
 
+  const loginRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
+
   const expectedPassword = options.demoAccessPassword ?? process.env.RINOVYX_DEMO_ACCESS_PASSWORD;
   const sessionSecret = options.demoSessionSecret ?? process.env.RINOVYX_DEMO_SESSION_SECRET;
   const cookieName = "__Host-rinovyx_demo_session";
@@ -92,7 +94,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     }
     res.type("html").send(loginPage);
   });
-  application.post("/auth/login", express.urlencoded({ extended: false, limit: "4kb" }), (req, res) => {
+  application.post("/auth/login", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const origin = req.get("origin");
     const expectedOrigin = `${req.protocol}://${req.get("host")}`;
@@ -162,7 +164,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/demo-sw.js", { root: process.cwd() });
   });
 
-  application.get("/platform/finance", (_req, res) => {
+  application.get("/platform/finance", demoSession, (_req, res) => {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
