@@ -5,9 +5,20 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsDir = path.join(root, "migrations");
-const files = readdirSync(migrationsDir)
-  .filter((name) => name.endsWith(".cjs"))
+const entries = readdirSync(migrationsDir, { withFileTypes: true });
+const files = entries
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".cjs"))
+  .map((entry) => entry.name)
   .sort((a, b) => a.localeCompare(b, "en"));
+
+let failed = false;
+
+for (const entry of entries) {
+  if (!entry.isFile() || !entry.name.endsWith(".cjs")) {
+    console.error(`Unexpected entry in migrations directory: ${entry.name}`);
+    failed = true;
+  }
+}
 
 if (files.length === 0) {
   console.error("No migration files found.");
@@ -15,7 +26,6 @@ if (files.length === 0) {
 }
 
 const prefixes = new Map();
-let failed = false;
 
 for (const file of files) {
   const match = /^(\d{3})_[a-z0-9_]+\.cjs$/i.exec(file);
