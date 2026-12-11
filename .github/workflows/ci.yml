@@ -24,6 +24,7 @@ on:
       - integration/infinyx-core-runtime-v1
       - feature/rinovyx-private-demo-panel-v0-1
       - build/rinovyx-migration-check-on-pilot-v2
+      - test/rinovyx-migration-ledger-rerun
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
