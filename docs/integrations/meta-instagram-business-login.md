@@ -42,7 +42,7 @@ Do not request legacy scope names or unrelated permissions. Meta's current Busin
 
 - Authorization codes are one-time and short-lived.
 - Short-lived access tokens are exchanged server-side for long-lived tokens.
-- Long-lived tokens are valid for approximately 60 days and must be refreshed before expiry when Meta's eligibility conditions are met.
+- Long-lived tokens are valid for approximately 60 days. Refresh them with `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=...`; schedule refresh only after the token is at least 24 hours old and before its recorded expiry. The refresh response must be validated and the replacement token encrypted before persistence. The server-side refresh primitive and fail-closed tests are present; durable refresh scheduling and atomic credential rotation are not yet wired.
 - Never return tokens or provider error bodies to the browser or logs.
 - Never send the app secret to a browser, Android app, or user.
 - On token exchange or persistence failure, fail closed; require the user to start a new authorization attempt.
