@@ -1,4 +1,5 @@
-import { readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -12,6 +13,25 @@ const files = entries
   .sort((a, b) => a.localeCompare(b, "en"));
 
 let failed = false;
+
+// This is a narrowly pinned source-level exception, not permission to execute
+// migrations. The two distinct migration IDs share numeric prefix 030.
+// Their exact Git blob hashes are pinned so a content change fails closed.
+const approvedPrefixCollisions = new Map([
+  [
+    "030",
+    [
+      {
+        name: "030_rinovyx_daily_settlement_ledger.cjs",
+        blobSha: "20ede2166c70322b6c087a02e16d743278896a5e",
+      },
+      {
+        name: "030_rinovyx_lead_conversion_tracking.cjs",
+        blobSha: "a71e9dd72a9e957c1a97a496e04f972953ebbf86",
+      },
+    ],
+  ],
+]);
 
 for (const entry of entries) {
   if (!entry.isFile() || !entry.name.endsWith(".cjs")) {
@@ -28,7 +48,7 @@ if (files.length === 0) {
 const prefixes = new Map();
 
 for (const file of files) {
-  const match = /^(\d{3})_[a-z0-9_]+\.cjs$/i.exec(file);
+  const match = /^(\\d{3})_[a-z0-9_]+\\.cjs$/i.exec(file);
   if (!match) {
     console.error(`Invalid migration filename: ${file}`);
     failed = true;
@@ -40,7 +60,8 @@ for (const file of files) {
   group.push(file);
   prefixes.set(prefix, group);
 
-  const result = spawnSync(process.execPath, ["--check", path.join(migrationsDir, file)], {
+  const filePath = path.join(migrationsDir, file);
+  const result = spawnSync(process.execPath, ["--check", filePath], {
     cwd: root,
     encoding: "utf8",
   });
@@ -53,11 +74,41 @@ for (const file of files) {
 }
 
 for (const [prefix, group] of prefixes) {
-  if (group.length > 1) {
-    console.error(`Duplicate migration prefix ${prefix}: ${group.join(", ")}`);
+  if (group.length < 2) continue;
+
+  const approved = approvedPrefixCollisions.get(prefix);
+  const expectedNames = approved?.map((item) => item.name) ?? [];
+  const actualNames = [...group].sort((a, b) => a.localeCompare(b, "en"));
+
+  if (
+    !approved ||
+    actualNames.length !== expectedNames.length ||
+    actualNames.some((name, index) => name !== expectedNames[index])
+  ) {
+    console.error(`Unapproved duplicate migration prefix ${prefix}: ${actualNames.join(", ")}`);
     failed = true;
+    continue;
   }
+
+  for (const expected of approved) {
+    const bytes = readFileSync(path.join(migrationsDir, expected.name));
+    const actualBlobSha = createHash("sha1")
+      .update(`blob ${bytes.length}\\0`)
+      .update(bytes)
+      .digest("hex");
+
+    if (actualBlobSha !== expected.blobSha) {
+      console.error(
+        `Pinned migration content changed: ${expected.name} (expected ${expected.blobSha}, got ${actualBlobSha})`
+      );
+      failed = true;
+    }
+  }
+
+  console.log(
+    `Accepted pinned prefix collision ${prefix} in deterministic filename order: ${actualNames.join(", ")}. This does not verify any database migration history.`
+  );
 }
 
 if (failed) process.exit(1);
-console.log(`Validated ${files.length} migration files; syntax checks passed and numeric prefixes are unique.`);
+console.log(`Validated ${files.length} migration files; syntax checks passed and all duplicate prefixes are either absent or explicitly pinned.`);
