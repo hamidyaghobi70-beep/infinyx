@@ -115,12 +115,15 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("Set-Cookie", `${cookieName}=${signSession(expiresAt)}; Path=/; Max-Age=${sessionLifetimeSeconds}; HttpOnly; Secure; SameSite=Strict`);
     res.redirect(303, "/demo");
   });
-  application.post("/auth/logout", (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    if (!hasValidSession(req)) { res.status(401).end(); return; }
-    res.setHeader("Set-Cookie", `${cookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
-    res.redirect(303, "/login");
-  });
+  // The private-demo logout handler must not shadow the OIDC BFF logout route.
+  if (!options.securityBff) {
+    application.post("/auth/logout", (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      if (!hasValidSession(req)) { res.status(401).end(); return; }
+      res.setHeader("Set-Cookie", `${cookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
+      res.redirect(303, "/login");
+    });
+  }
 
   // The BFF owns its raw request boundary and must reject unexpected bodies
   // before the general-purpose JSON parser can consume them.
