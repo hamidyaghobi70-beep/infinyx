@@ -35,7 +35,8 @@ const environmentSchema = z.object({
   RINOVYX_CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
   RINOVYX_META_INSTAGRAM_EMBED_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_META_INSTAGRAM_REDIRECT_URI: z.string().min(1).max(2048).optional(),
-  RINOVYX_META_INSTAGRAM_APP_SECRET: z.string().min(1).max(4096).optional()
+  RINOVYX_META_INSTAGRAM_APP_SECRET: z.string().min(1).max(4096).optional(),
+  RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64: z.string().optional()
 }).superRefine((config, context) => {
   // Production remains loopback-only. Private Staging has its own explicit
   // deployment mode and does not weaken any Production validation.
@@ -93,7 +94,8 @@ const environmentSchema = z.object({
   const metaInstagramValues = [
     config.RINOVYX_META_INSTAGRAM_EMBED_URL,
     config.RINOVYX_META_INSTAGRAM_REDIRECT_URI,
-    config.RINOVYX_META_INSTAGRAM_APP_SECRET
+    config.RINOVYX_META_INSTAGRAM_APP_SECRET,
+    config.RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64
   ];
   const metaInstagramConfigured = metaInstagramValues.some(value => value !== undefined);
   if (metaInstagramConfigured) {
@@ -121,6 +123,25 @@ const environmentSchema = z.object({
           message: "Meta callback must be the exact HTTPS callback path on PUBLIC_ORIGIN."
         });
       }
+    }
+  }
+
+  if (config.RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64 !== undefined) {
+    const encoded = config.RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64;
+    const decoded = Buffer.from(encoded, "base64");
+    if (!/^[A-Za-z0-9+/]{43}=$/u.test(encoded) ||
+        decoded.length !== 32 || decoded.toString("base64") !== encoded ||
+        [
+          config.SESSION_ENCRYPTION_KEY_BASE64,
+          config.TRANSACTION_ENCRYPTION_KEY_BASE64,
+          config.RATE_LIMIT_HASH_KEY_BASE64,
+          config.PLATFORM_FINANCE_MFA_SIGNING_KEY_BASE64
+        ].some(other => other !== undefined && other === encoded)) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64"],
+        message: "Meta provider token encryption requires an independent canonical base64 key of exactly 32 bytes."
+      });
     }
   }
 
