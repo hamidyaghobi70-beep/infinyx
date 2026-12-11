@@ -38,7 +38,7 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
       }
       if (sql.startsWith("UPDATE rinovyx_meta_oauth_transactions")) {
         if (!state.stored || state.stored.consumed ||
-            !stored.stateHash.equals(values[0] as Buffer) ||
+            !state.stored.stateHash.equals(values[0] as Buffer) ||
             state.stored.provider !== values[1] ||
             state.stored.tenantId !== values[2] ||
             state.stored.userId !== values[3] ||
@@ -47,12 +47,12 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
         }
         state.stored.consumed = true;
         return { rows: [{
-          provider: stored.provider,
-          tenant_id: stored.tenantId,
-          initiating_user_id: stored.userId,
-          encrypted_code_verifier: stored.verifier,
-          redirect_uri: stored.redirectUri,
-          expires_at: stored.expiresAt
+          provider: state.stored.provider,
+          tenant_id: state.stored.tenantId,
+          initiating_user_id: state.stored.userId,
+          encrypted_code_verifier: state.stored.verifier,
+          redirect_uri: state.stored.redirectUri,
+          expires_at: state.stored.expiresAt
         }] as Row[], rowCount: 1 };
       }
       return { rows: [] as Row[], rowCount: 0 };
