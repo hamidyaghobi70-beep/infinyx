@@ -89,12 +89,16 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
       return;
     }
     if (hasValidSession(req, "rinovyx-finance", financeCookieName)) { next(); return; }
+    if (req.originalUrl.startsWith("/api/platform/finance")) {
+      res.status(401).json({ error: "finance_session_required" });
+      return;
+    }
     res.redirect(302, "/finance/login");
   };
   const demoOnly = options.demoOnly ?? process.env.RINOVYX_DEMO_ONLY === "true";
   if (demoOnly) {
     application.use((req, res, next) => {
-      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout") return next();
+      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout" || req.path === "/api/platform/finance" || req.path.startsWith("/api/platform/finance/")) return next();
       return demoSession(req, res, next);
     });
   } else {
@@ -176,6 +180,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
       res.redirect(303, "/login");
     });
   }
+
+  // Finance APIs require the separate finance-operator session as well as
+  // the authenticated OIDC/API session and platform permissions below.
+  if (options.authenticatedApi) application.use("/api/platform/finance", financeSession);
 
   // The BFF owns its raw request boundary and must reject unexpected bodies
   // before the general-purpose JSON parser can consume them.
