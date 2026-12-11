@@ -2,7 +2,7 @@
 
 ## Status
 
-This document defines the server-side integration contract. The token-exchange service and tenant-scoped encrypted credential storage are implemented on the feature branch. The authenticated start/callback routes, production configuration, Meta app review, and live account connection are not yet enabled.
+This document defines the server-side integration contract. The token-exchange service, tenant-scoped encrypted credential storage, authenticated start/callback routes, and encrypted same-session browser binding are implemented on the feature branch. The routes remain unmounted unless all three Meta runtime values are provisioned. Meta app review and live account connection are not complete.
 
 ## Provider flow
 
@@ -10,8 +10,8 @@ Use **Instagram API with Instagram Login / Business Login for Instagram**. Do no
 
 1. A signed-in store administrator starts the connection from the authenticated RINOVYX dashboard.
 2. The server verifies the user's active tenant membership and `marketing.manage` permission.
-3. The server creates a short-lived, single-use OAuth state bound to the tenant and initiating user, persists only its SHA-256 digest, and redirects to the exact Embed URL copied from Meta App Dashboard after validating its host, path, app ID, scope list, response type, and exact HTTPS callback URI. This flow does not send PKCE parameters because support for PKCE is not established by Meta's documented Instagram Business Login contract.
-4. Meta redirects to the registered callback with a one-time authorization code. The callback must require the same authenticated RINOVYX user and consume the state atomically. The callback must not accept tenant or user identity as trusted data from query parameters.
+3. The server creates a short-lived, single-use OAuth state bound to the tenant and initiating user, persists only its SHA-256 digest, and stores an encrypted, HttpOnly, Secure, SameSite=Lax browser-binding cookie containing the tenant, user, state, and verified session binding digest. It redirects to the exact Embed URL copied from Meta App Dashboard after validating its host, path, app ID, scope list, response type, and exact HTTPS callback URI. This flow does not send PKCE parameters because support for PKCE is not established by Meta's documented Instagram Business Login contract.
+4. Meta redirects to the registered callback with a one-time authorization code. The callback requires the same authenticated RINOVYX user and browser session, opens the encrypted browser-binding cookie, verifies the returned state, and consumes the state atomically. It never accepts tenant or user identity as trusted data from query parameters.
 5. The server exchanges the code at `https://api.instagram.com/oauth/access_token` using a server-side POST form, then exchanges the short-lived token at `https://graph.instagram.com/access_token` for a long-lived token.
 6. The server validates the returned Instagram-scoped account ID and granted permissions, encrypts the long-lived token with AES-256-GCM, and stores it only in the tenant-scoped credential vault.
 7. No publishing, messaging, ad spend, or automated outreach occurs merely because the account is connected. Each capability remains separately permission-gated and consent-aware.
