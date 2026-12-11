@@ -90,7 +90,7 @@ export function createPostgresMetaOAuthTransactionRepository(
         throw new Error("Invalid Meta OAuth transaction row.");
       }
       const expiresAt = row.expires_at instanceof Date
-        ? new Date(row.expires_at)
+        ? new Date(row.expires_at.getTime())
         : new Date(row.expires_at);
       if (!Number.isFinite(expiresAt.getTime())) {
         throw new Error("Invalid Meta OAuth transaction expiry.");

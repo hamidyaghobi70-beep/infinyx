@@ -31,7 +31,7 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
           userId: String(values[3]),
           verifier: Buffer.from(values[4] as Buffer),
           redirectUri: String(values[5]),
-          expiresAt: new Date(values[6] as Date),
+          expiresAt: new Date((values[6] as Date).getTime()),
           consumed: false
         };
         return { rows: [{ state_hash: state.stored!.stateHash }] as Row[], rowCount: 1 };
