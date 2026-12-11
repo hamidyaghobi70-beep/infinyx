@@ -33,7 +33,7 @@ export interface MetaInstagramOAuthRouterOptions {
 
 function readTenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
-  if (typeof value !== "string" || !value.trim() || value.length > 256 ||
+  if (typeof value !== "string" || !value.trim() || value !== value.trim() || value.length > 256 ||
       /[\u0000-\u001f\u007f-\u009f]/u.test(value)) {
     response.status(400).json({ error: "invalid_tenant_selector" });
     return null;
@@ -162,6 +162,7 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
     const code = request.query.code;
     if (typeof state !== "string" || !/^[A-Za-z0-9_-]{32,128}$/u.test(state) ||
         typeof code !== "string" || code.length < 1 || code.length > MAX_CODE_LENGTH ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(code) ||
         request.query.error !== undefined) {
       clearBindingCookie(response);
       response.status(400).json({ error: "meta_authorization_rejected" });
