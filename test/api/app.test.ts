@@ -145,6 +145,22 @@ describe("HTTP foundation", () => {
     expect(attempts[5].status).toBe(429);
   });
 
+  it("lets the OIDC BFF own logout when security middleware is configured", async () => {
+    const securedApp = createApiApp({
+      securityBff: (request, response, next) => {
+        if (request.method === "POST" && request.path === "/auth/logout") {
+          response.status(204).end();
+          return;
+        }
+        next();
+      }
+    });
+
+    const response = await request(securedApp).post("/auth/logout");
+
+    expect(response.status).toBe(204);
+  });
+
   it("mounts optional security middleware before the JSON body parser", async () => {
     const securedApp = createApiApp({
       securityBff: (request, response, next) => {
