@@ -23,6 +23,7 @@ on:
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
       - feature/rinovyx-private-demo-panel-v0-1
+      - build/rinovyx-migration-check-on-pilot
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
@@ -41,6 +42,7 @@ on:
       - integration/infinyx-core-runtime-v1
       - security/revocation-038-review-base
       - feature/rinovyx-private-demo-panel-v0-1
+      - build/rinovyx-migration-check-on-pilot
 
 permissions:
   contents: read
