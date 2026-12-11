@@ -47,6 +47,19 @@ describe("Meta Instagram token refresh worker",()=>{
     expect(result.failed).toBe(1);
     expect(finished[0]?.outcome).toBe("failed");
   });
+  it("rejects duplicate lease claims before processing any work",async()=>{
+    const claim={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"};
+    const {port,finished}=makePort([claim,claim]);
+    await expect(runMetaInstagramTokenRefreshWorker({port,now})).rejects.toThrow("Duplicate Meta Instagram refresh claim.");
+    expect(finished).toHaveLength(0);
+  });
+  it("counts a failed lease completion as failed without reporting a rotation",async()=>{
+    const claim={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"};
+    const {port}=makePort([claim]);
+    port.finishClaim=async()=>{throw new Error("sensitive completion detail");};
+    const result=await runMetaInstagramTokenRefreshWorker({port,now,fetcher});
+    expect(result).toEqual({claimed:1,rotated:0,conflicts:0,failed:1});
+  });
   it("enforces batch, concurrency and lease bounds",async()=>{
     const {port}=makePort([]);
     await expect(runMetaInstagramTokenRefreshWorker({port,batchSize:101})).rejects.toThrow();
