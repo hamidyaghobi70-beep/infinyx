@@ -80,6 +80,39 @@ describe("Meta Instagram token refresh worker",()=>{
     const result=await runMetaInstagramTokenRefreshWorker({port,now,fetcher});
     expect(result).toEqual({claimed:1,rotated:0,conflicts:0,failed:1});
   });
+  it("allows the same provider account identifier in different tenants",async()=>{
+    const claims=[
+      {tenantId:"tenant-a",providerAccountId:"shared-account-id",leaseId:"lease-a"},
+      {tenantId:"tenant-b",providerAccountId:"shared-account-id",leaseId:"lease-b"}
+    ];
+    const {port,finished}=makePort(claims);
+    const result=await runMetaInstagramTokenRefreshWorker({port,now,fetcher,concurrency:2});
+    expect(result).toEqual({claimed:2,rotated:2,conflicts:0,failed:0});
+    expect(finished).toHaveLength(2);
+  });
+  it("never exceeds the configured processing concurrency",async()=>{
+    const claims=Array.from({length:5},(_,i)=>({
+      tenantId:`tenant-${i}`,providerAccountId:`account-${i}`,leaseId:`lease-${i}`
+    }));
+    const {port}=makePort(claims);
+    const load=port.loadClaimed.bind(port);
+    let active=0;
+    let maximum=0;
+    port.loadClaimed=async claim=>{
+      active+=1;
+      maximum=Math.max(maximum,active);
+      try {
+        await new Promise(resolve=>setTimeout(resolve,5));
+        return await load(claim);
+      } finally {
+        active-=1;
+      }
+    };
+    const result=await runMetaInstagramTokenRefreshWorker({port,now,fetcher,concurrency:2,batchSize:5});
+    expect(result.rotated).toBe(5);
+    expect(maximum).toBeLessThanOrEqual(2);
+    expect(maximum).toBe(2);
+  });
   it("enforces batch, concurrency and lease bounds",async()=>{
     const {port}=makePort([]);
     await expect(runMetaInstagramTokenRefreshWorker({port,batchSize:101})).rejects.toThrow();
