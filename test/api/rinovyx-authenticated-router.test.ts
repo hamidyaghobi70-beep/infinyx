@@ -115,6 +115,11 @@ describe("RINOVYX authenticated API router", () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ error: "unauthorized" });
+
+    const start = await request(app).post("/api/integrations/meta/instagram/start")
+      .query({ tenantId: "tenant-1" });
+    expect(start.status).toBe(401);
+    expect(start.headers.location).toBeUndefined();
   });
 
   it("fails closed for platform finance routes when the dedicated pool is absent", async () => {
