@@ -1,0 +1,22 @@
+{
+  "id": "/demo",
+  "name": "RINOVYX | Private Demo",
+  "short_name": "RINOVYX",
+  "description": "نسخه آزمایشی خصوصی پنل RINOVYX",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/demo",
+  "scope": "/demo",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090c14",
+  "theme_color": "#090c14",
+  "icons": [
+    {
+      "src": "/demo-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

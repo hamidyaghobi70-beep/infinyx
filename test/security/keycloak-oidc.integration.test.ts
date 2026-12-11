@@ -388,11 +388,17 @@ describe.skipIf(!enabled)("real Keycloak OIDC interoperability", () => {
       expect(decryptSessionTokenBundle(refreshedRow.rows[0]!.encrypted_token_bundle, sessionEncryptionKey).accessToken)
         .toBe(refreshedAccessToken);
 
+      const sessionAfterRefresh = await fetch(`${base}/auth/session`, {
+        headers: { cookie: sessionCookie! }
+      });
+      expect(sessionAfterRefresh.status).toBe(200);
+      expect(await sessionAfterRefresh.json()).toMatchObject({ authenticated: true, userId });
+
       const logout = await fetch(`${base}/auth/logout`, {
         method: "POST",
         headers: { cookie: sessionCookie!, origin: configuration.publicOrigin, "x-infinyx-csrf": session.csrfToken! }
       });
-      expect(logout.status).toBe(204);
+      expect(logout.status, `logout response: ${await logout.clone().text()}`).toBe(204);
       const anonymous = await fetch(`${base}/auth/session`, { headers: { cookie: sessionCookie! } });
       expect(await anonymous.json()).toEqual({ authenticated: false });
       const protectedAfterLogout = await fetch(`${base}/api/protected-test`, { headers: { cookie: sessionCookie! } });

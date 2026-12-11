@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { Script } from "node:vm";
 import request from "supertest";
 import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
+  const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
   it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
@@ -15,14 +17,167 @@ describe("HTTP foundation", () => {
   });
 
 
-  it("serves the isolated platform finance console outside the seller dashboard", async () => {
-    const response = await request(app).get("/platform/finance");
+  it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
+    expect(demoApp.get("trust proxy")).toBe(1);
+  });
+
+  it("fails closed and redirects unauthenticated private demo requests to the login page", async () => {
+    const [unconfigured, login, unauthorizedPage, unauthorizedRoot, health] = await Promise.all([
+      request(app).get("/login"),
+      request(demoApp).get("/login"),
+      request(demoApp).get("/demo"),
+      request(demoApp).get("/"),
+      request(demoApp).get("/health")
+    ]);
+    expect(unconfigured.status).toBe(503);
+    expect(login.status).toBe(200);
+    expect(login.headers["cache-control"]).toBe("no-store");
+    expect(login.text).toContain('action="/auth/login"');
+    expect(unauthorizedPage.status).toBe(302);
+    expect(unauthorizedPage.headers.location).toBe("/login");
+    expect(unauthorizedRoot.status).toBe(302);
+    expect(health.status).toBe(200);
+  });
+
+  it("authenticates with a secure session cookie and protects all demo routes", async () => {
+    const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
+    expect(login.status).toBe(303);
+    expect(login.headers.location).toBe("/demo");
+    const cookie = login.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toContain("__Host-rinovyx_demo_session=");
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("Secure");
+    expect(cookie).toContain("SameSite=Strict");
+    const response = await request(demoApp).get("/demo").set("Cookie", cookie.split(";")[0] ?? "");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain("RINOVYX");
+    expect(response.text).toContain("نسخه نمایشی");
+    expect(response.text).toContain('value="ar"');
+    expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
+    expect(response.text).toContain("productNames");
+    expect(response.text).toContain("product-remove");
+    expect(response.text).toContain("createImageBitmap");
+    expect(response.text).toContain("Premium refinement");
+    expect(response.text).toContain('id="agentObjective"');
+    expect(response.text).toContain('id="agentFormat"');
+    expect(response.text).toContain('id="agentStartDate"');
+    expect(response.text).toContain('data-i18n="calendarTitle"');
+    expect(response.text).toContain("No API or social account is connected");
+    expect(response.text).toContain('const inferred=has("قیمت"');
+    expect(response.text).toContain('id="salesCustomerMessage"');
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+    expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("rejects invalid credentials and cross-origin login attempts", async () => {
+    const [wrongPassword, wrongOrigin] = await Promise.all([
+      request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+        .type("form").send({ username: "rinovyx-demo", password: "wrong" }),
+      request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "https://attacker.test")
+        .type("form").send({ username: "rinovyx-demo", password: "test-secret" })
+    ]);
+    expect(wrongPassword.status).toBe(401);
+    expect(wrongPassword.headers["set-cookie"]).toBeUndefined();
+    expect(wrongOrigin.status).toBe(403);
+  });
+
+  it("serves the installable RINOVYX demo manifest, icon and scoped service worker only with a valid session", async () => {
+    const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
+    const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const [manifest, icon, worker] = await Promise.all([
+      request(demoApp).get("/demo.webmanifest").set("Cookie", cookie),
+      request(demoApp).get("/demo-icon.svg").set("Cookie", cookie),
+      request(demoApp).get("/demo-sw.js").set("Cookie", cookie)
+    ]);
+    expect(manifest.status).toBe(200);
+    expect(manifest.headers["content-type"]).toContain("application/manifest+json");
+    expect(manifest.headers["cache-control"]).toBe("no-store");
+    const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string }> };
+    expect(manifestData.start_url).toBe("/demo");
+    expect(manifestData.display).toBe("standalone");
+    expect(manifestData.icons[0].src).toBe("/demo-icon.svg");
+    expect(icon.status).toBe(200);
+    expect(icon.headers["content-type"]).toContain("image/svg+xml");
+    expect(icon.headers["cache-control"]).toBe("no-store");
+    expect(icon.body.toString("utf8")).toContain("#ff8124");
+    expect(worker.status).toBe(200);
+    expect(worker.headers["content-type"]).toContain("javascript");
+    expect(worker.headers["cache-control"]).toBe("no-store");
+    expect(worker.headers["service-worker-allowed"]).toBe("/demo");
+    expect(worker.text).toContain('"/demo.webmanifest"');
+    expect(worker.text).not.toContain('cache.put("/demo"');
+    expect(worker.text).not.toContain('caches.match("/demo")');
+    expect(worker.text).not.toContain('"/demo",');
+  });
+
+  it("requires a separate finance credential and rejects the store demo session", async () => {
+    const financeApp = createApiApp({
+      demoAccessPassword: "store-secret",
+      demoFinancePassword: "finance-secret",
+      demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes",
+      demoOnly: true
+    });
+    const unauthorized = await request(financeApp).get("/platform/finance");
+    expect(unauthorized.status).toBe(302);
+    expect(unauthorized.headers.location).toBe("/finance/login");
+
+    const storeLogin = await request(financeApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-demo", password: "store-secret" });
+    const storeCookie = (storeLogin.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const deniedStoreAccess = await request(financeApp).get("/platform/finance").set("Cookie", storeCookie);
+    expect(deniedStoreAccess.status).toBe(302);
+    expect(deniedStoreAccess.headers.location).toBe("/finance/login");
+
+    const wrongFinancePassword = await request(financeApp).post("/auth/finance/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-finance", password: "store-secret" });
+    expect(wrongFinancePassword.status).toBe(401);
+
+    const financeLogin = await request(financeApp).post("/auth/finance/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-finance", password: "finance-secret" });
+    expect(financeLogin.status).toBe(303);
+    expect(financeLogin.headers.location).toBe("/platform/finance");
+    const financeCookie = (financeLogin.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    expect(financeCookie).toContain("__Host-rinovyx_finance_session=");
+    const response = await request(financeApp).get("/platform/finance").set("Cookie", financeCookie);
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("امور مالی مستقل پلتفرم");
     expect(response.text).toContain("PLATFORM FINANCE");
     expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("limits repeated demo login attempts independently of the global request budget", async () => {
+    const limitedApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes" });
+    const attempts = [];
+    for (let index = 0; index < 6; index += 1) {
+      attempts.push(await request(limitedApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+        .type("form").send({ username: "rinovyx-demo", password: "wrong" }));
+    }
+    expect(attempts.slice(0, 5).every((response) => response.status === 401)).toBe(true);
+    expect(attempts[5].status).toBe(429);
+  });
+
+  it("lets the OIDC BFF own logout when security middleware is configured", async () => {
+    const securedApp = createApiApp({
+      securityBff: (request, response, next) => {
+        if (request.method === "POST" && request.path === "/auth/logout") {
+          response.status(204).end();
+          return;
+        }
+        next();
+      }
+    });
+
+    const response = await request(securedApp).post("/auth/logout");
+
+    expect(response.status).toBe(204);
   });
 
   it("mounts optional security middleware before the JSON body parser", async () => {
@@ -42,6 +197,34 @@ describe("HTTP foundation", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ bodyParsed: false });
+  });
+
+  it("requires the independent finance session on finance API routes, even in demo-only mode", async () => {
+    const router = express.Router();
+    router.get("/platform/finance/ping", (_req, res) => res.status(200).json({ ok: true }));
+    const financeApiApp = createApiApp({
+      demoAccessPassword: "store-secret",
+      demoFinancePassword: "finance-secret",
+      demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes",
+      demoOnly: true,
+      authenticatedApi: {
+        middleware: (_req, _res, next) => next(),
+        router
+      }
+    });
+
+    const denied = await request(financeApiApp).get("/api/platform/finance/ping");
+    expect(denied.status).toBe(401);
+    expect(denied.body).toEqual({ error: "finance_session_required" });
+
+    const login = await request(financeApiApp).post("/auth/finance/login")
+      .set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-finance", password: "finance-secret" });
+    expect(login.status).toBe(303);
+    const financeCookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const allowed = await request(financeApiApp).get("/api/platform/finance/ping").set("Cookie", financeCookie);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body).toEqual({ ok: true });
   });
 
   it("mounts protected API authentication before the route-owned JSON parser", async () => {
