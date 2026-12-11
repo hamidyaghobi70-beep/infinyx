@@ -114,6 +114,10 @@ try {
               transactionEncryptionKey: Buffer.from(
                 requiredRuntimeValue(config.TRANSACTION_ENCRYPTION_KEY_BASE64, "TRANSACTION_ENCRYPTION_KEY_BASE64"),
                 "base64"
+              ),
+              providerTokenEncryptionKey: Buffer.from(
+                requiredRuntimeValue(config.RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64, "RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64"),
+                "base64"
               )
             }
           }
