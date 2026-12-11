@@ -36,6 +36,15 @@ describe("Meta Instagram authorization URL", () => {
     })).toThrow(MetaInstagramAuthorizationConfigurationError);
   });
 
+  it("requests only basic account scope until separate capabilities are approved", () => {
+    const expanded = embed + "&scope=instagram_business_basic%2Cinstagram_business_manage_messages";
+    expect(() => createMetaInstagramAuthorizationUrl({
+      dashboardEmbedUrl: expanded,
+      expectedRedirectUri: redirectUri,
+      state: "A".repeat(43)
+    })).toThrow(MetaInstagramAuthorizationConfigurationError);
+  });
+
   it("rejects non-numeric app ids and permissions outside the documented Business Login set", () => {
     expect(() => createMetaInstagramAuthorizationUrl({
       dashboardEmbedUrl: embed.replace("123456789012345", "not-numeric"),
