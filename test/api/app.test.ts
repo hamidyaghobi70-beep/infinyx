@@ -116,14 +116,15 @@ describe("HTTP foundation", () => {
   });
 
   it("protects the platform finance console behind the private demo session", async () => {
-    const unauthorized = await request(demoApp).get("/platform/finance");
+    const financeApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes" });
+    const unauthorized = await request(financeApp).get("/platform/finance");
     expect(unauthorized.status).toBe(302);
     expect(unauthorized.headers.location).toBe("/login");
 
-    const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+    const login = await request(financeApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
       .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
     const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
-    const response = await request(demoApp).get("/platform/finance").set("Cookie", cookie);
+    const response = await request(financeApp).get("/platform/finance").set("Cookie", cookie);
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
@@ -135,10 +136,11 @@ describe("HTTP foundation", () => {
 
   it("limits repeated demo login attempts independently of the global request budget", async () => {
     const limitedApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes" });
-    const attempts = await Promise.all(Array.from({ length: 6 }, () =>
-      request(limitedApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
-        .type("form").send({ username: "rinovyx-demo", password: "wrong" })
-    ));
+    const attempts = [];
+    for (let index = 0; index < 6; index += 1) {
+      attempts.push(await request(limitedApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+        .type("form").send({ username: "rinovyx-demo", password: "wrong" }));
+    }
     expect(attempts.slice(0, 5).every((response) => response.status === 401)).toBe(true);
     expect(attempts[5].status).toBe(429);
   });
