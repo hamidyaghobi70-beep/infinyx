@@ -53,6 +53,16 @@ export async function runMetaInstagramTokenRefreshWorker(input: {
         typeof c.leaseId !== "string" || !c.leaseId)) {
     throw new Error("Invalid Meta Instagram refresh claims.");
   }
+  // A malformed adapter must not cause the same lease to be processed twice
+  // in one pass, which could race token refresh and lease completion.
+  const claimKeys = new Set<string>();
+  for (const claim of claims) {
+    const key = JSON.stringify([claim.tenantId, claim.providerAccountId, claim.leaseId]);
+    if (claimKeys.has(key)) {
+      throw new Error("Duplicate Meta Instagram refresh claim.");
+    }
+    claimKeys.add(key);
+  }
   const counts = { rotated: 0, conflicts: 0, failed: 0 };
   let next = 0;
   const runners = Array.from({ length: Math.min(concurrency, claims.length) }, async () => {
