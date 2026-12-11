@@ -109,7 +109,7 @@ A separate draft PR #192 was created from the exact shared base snapshot `800764
 - The checker enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
 - The two conflicting prefix-030 files were confirmed present on the candidate base: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`.
 - Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory.
-- The CI filter correction caused GitHub Actions run 48868505856 to be created for the exact PR #192 head; the run was queued at the time of this update. A terminal CI result is still pending.
+- The CI filter correction caused GitHub Actions run 48868505856 to be created for exact PR #192 head `9cd3ac8d4deeb923a9765ec4d95d277ba6f173ff`. Both Ubuntu matrix jobs (Node 22 and Node 24) reached `npm run db:migrate:check` after successful install, typecheck and build, then failed exactly on duplicate prefix 030. Dependency security audit passed; PostgreSQL RLS, Keycloak and other matrix jobs were still running at the time of this update.
 - If buyer checkout/upload branches are later introduced, the additional 042–049 prefix collisions in Section 2 must also be resolved.
 
 This candidate is validation-only. Its expected duplicate-prefix failure must be treated as a release blocker, not bypassed. The candidate does not establish the authoritative applied migration ledger and does not resolve any collision.
