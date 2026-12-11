@@ -115,16 +115,34 @@ describe("HTTP foundation", () => {
     expect(worker.text).not.toContain('"/demo",');
   });
 
-  it("protects the platform finance console behind the private demo session", async () => {
-    const financeApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes" });
+  it("requires a separate finance credential and rejects the store demo session", async () => {
+    const financeApp = createApiApp({
+      demoAccessPassword: "store-secret",
+      demoFinancePassword: "finance-secret",
+      demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes"
+    });
     const unauthorized = await request(financeApp).get("/platform/finance");
     expect(unauthorized.status).toBe(302);
-    expect(unauthorized.headers.location).toBe("/login");
+    expect(unauthorized.headers.location).toBe("/finance/login");
 
-    const login = await request(financeApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
-      .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
-    const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
-    const response = await request(financeApp).get("/platform/finance").set("Cookie", cookie);
+    const storeLogin = await request(financeApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-demo", password: "store-secret" });
+    const storeCookie = (storeLogin.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const deniedStoreAccess = await request(financeApp).get("/platform/finance").set("Cookie", storeCookie);
+    expect(deniedStoreAccess.status).toBe(302);
+    expect(deniedStoreAccess.headers.location).toBe("/finance/login");
+
+    const wrongFinancePassword = await request(financeApp).post("/auth/finance/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-finance", password: "store-secret" });
+    expect(wrongFinancePassword.status).toBe(401);
+
+    const financeLogin = await request(financeApp).post("/auth/finance/login").set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-finance", password: "finance-secret" });
+    expect(financeLogin.status).toBe(303);
+    expect(financeLogin.headers.location).toBe("/platform/finance");
+    const financeCookie = (financeLogin.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    expect(financeCookie).toContain("__Host-rinovyx_finance_session=");
+    const response = await request(financeApp).get("/platform/finance").set("Cookie", financeCookie);
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
