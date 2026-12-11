@@ -123,7 +123,7 @@ Until the procedure above is completed and separately approved:
 - Head: `aad3ffb644704f11e45dc9c6d471cbe2ad7081af`
 - Changed paths: `.github/workflows/ci.yml`, `package.json`, `scripts/check-migrations.mjs`.
 - The latest validator enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
-- The exact-head GitHub Actions run is 48869250783. Ubuntu Node 22 and Node 24 jobs passed install, typecheck and build, then failed exactly on duplicate prefix 030. Dependency security audit passed. PostgreSQL RLS and Keycloak jobs were still running at the time of this update; terminal results are pending.
+- The exact-head GitHub Actions run is 48869250783. PostgreSQL RLS integration passed (7 test files, 59 tests), and dependency security audit passed. Ubuntu Node 22/24 and Windows Node 22/24 jobs passed install, typecheck and build, then failed exactly on duplicate prefix 030. Keycloak and remaining macOS matrix jobs were still running at the time of this update; terminal results are pending.
 - The PR is validation-only. It does not change migration files, execute migrations, or resolve the migration graph.
 
 Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory. The current candidate's expected duplicate-prefix failure must be treated as a release blocker, not bypassed.
