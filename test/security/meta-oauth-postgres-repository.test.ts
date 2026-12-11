@@ -4,16 +4,19 @@ import { withTenantTransaction, type TenantSqlClient, type TenantSqlPool } from 
 import { createPostgresMetaOAuthTransactionRepository } from "../../src/persistence/meta-oauth-postgres-repository.js";
 import { createRinovyxMetaOAuthAttempt } from "../../src/security/meta-oauth-transaction.js";
 import { consumeMetaOAuthAttempt, persistMetaOAuthAttempt } from "../../src/security/meta-oauth-transaction-store.js";
+import { encryptMetaOAuthCodeVerifier } from "../../src/security/meta-oauth-verifier-crypto.js";
 
 const tenantId = "rinovyx-test-tenant";
 const userId = "11111111-1111-4111-8111-111111111111";
 const now = new Date("2026-12-11T00:00:00.000Z");
+const encryptionKey = Buffer.alloc(32, 7);
+const encryptedVerifier = encryptMetaOAuthCodeVerifier("test-verifier-value", encryptionKey);
 
 function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: readonly unknown[] }[] } {
   const statements: { sql: string; values: readonly unknown[] }[] = [];
   const state: { stored: {
     stateHash: Buffer; provider: string; tenantId: string; userId: string;
-    redirectUri: string; expiresAt: Date; consumed: boolean;
+    redirectUri: string; encryptedCodeVerifier: Buffer; expiresAt: Date; consumed: boolean;
   } | null } = { stored: null };
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values: readonly unknown[] = []) {
@@ -28,7 +31,8 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
           stateHash: Buffer.from(values[0] as Buffer),
           provider: String(values[1]), tenantId: String(values[2]),
           userId: String(values[3]), redirectUri: String(values[4]),
-          expiresAt: new Date((values[5] as Date).getTime()), consumed: false
+          encryptedCodeVerifier: Buffer.from(values[5] as Buffer),
+          expiresAt: new Date((values[6] as Date).getTime()), consumed: false
         };
         return { rows: [{ state_hash: state.stored.stateHash }] as Row[], rowCount: 1 };
       }
@@ -45,6 +49,7 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
         return { rows: [{
           provider: state.stored.provider, tenant_id: state.stored.tenantId,
           initiating_user_id: state.stored.userId, redirect_uri: state.stored.redirectUri,
+          encrypted_code_verifier: state.stored.encryptedCodeVerifier,
           expires_at: state.stored.expiresAt
         }] as Row[], rowCount: 1 };
       }
@@ -75,13 +80,14 @@ async function persistAttempt(pool: TenantSqlPool, attempt = createRinovyxMetaOA
   provider: "instagram_login", tenantId, initiatingUserId: userId, now
 })) {
   await inTenant(pool, repository => persistMetaOAuthAttempt(
-    repository, attempt, "https://app.example.test/api/integrations/meta/callback"
+    repository, attempt, encryptedVerifier,
+    "https://app.example.test/api/integrations/meta/callback"
   ));
   return attempt;
 }
 
 describe("PostgreSQL Meta OAuth repository", () => {
-  it("persists and atomically consumes state using authenticated tenant context", async () => {
+  it("persists the encrypted verifier and atomically consumes state using authenticated tenant context", async () => {
     const { pool, statements } = fakePool();
     const attempt = await persistAttempt(pool);
     const result = await inTenant(pool, repository => consumeMetaOAuthAttempt(repository, {
@@ -92,11 +98,16 @@ describe("PostgreSQL Meta OAuth repository", () => {
     expect(result?.tenantId).toBe(tenantId);
     expect(result?.initiatingUserId).toBe(userId);
     expect(result?.redirectUri).toBe("https://app.example.test/api/integrations/meta/callback");
+    expect(result?.encryptedCodeVerifier).toEqual(encryptedVerifier);
+    expect(result?.encryptedCodeVerifier).not.toEqual(Buffer.from("test-verifier-value"));
+    const insert = statements.find(item => item.sql.startsWith("INSERT INTO rinovyx_meta_oauth_transactions"));
+    expect(insert?.sql).toContain("encrypted_code_verifier");
     const consume = statements.find(item => item.sql.startsWith("UPDATE rinovyx_meta_oauth_transactions"));
     expect(consume?.sql).toContain("consumed_at IS NULL");
     expect(consume?.sql).toContain("expires_at > $5");
     expect(consume?.sql).toContain("tenant_id = $3");
     expect(consume?.sql).toContain("initiating_user_id = $4");
+    expect(consume?.sql).toContain("encrypted_code_verifier");
   });
 
   it("rejects replay after first successful consume", async () => {
