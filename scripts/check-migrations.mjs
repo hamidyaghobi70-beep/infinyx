@@ -91,7 +91,10 @@ for (const [prefix, group] of prefixes) {
   }
 
   for (const expected of approved) {
-    const bytes = readFileSync(path.join(migrationsDir, expected.name));
+    // Git may check out LF blobs as CRLF on Windows (core.autocrlf).
+    // Normalize checkout line endings before reproducing the committed Git blob hash.
+    const source = readFileSync(path.join(migrationsDir, expected.name), "utf8").replace(/\r\n/g, "\n");
+    const bytes = Buffer.from(source, "utf8");
     const actualBlobSha = createHash("sha1")
       .update(Buffer.from(`blob ${bytes.length}`))
       .update(Buffer.from([0]))
