@@ -34,6 +34,7 @@ export async function runMetaInstagramTokenRefreshWorker(input: {
   readonly concurrency?: number;
   readonly leaseSeconds?: number;
   readonly now?: Date;
+  readonly fetcher?: typeof fetch;
 }): Promise<MetaInstagramRefreshWorkerResult> {
   const batchSize = input.batchSize ?? 25;
   const concurrency = input.concurrency ?? 3;
@@ -67,7 +68,8 @@ export async function runMetaInstagramTokenRefreshWorker(input: {
             connection: work.connection,
             encryptionKey: work.encryptionKey,
             persist: work.persist,
-            ...(input.now === undefined ? {} : { now: input.now })
+            ...(input.now === undefined ? {} : { now: input.now }),
+            ...(input.fetcher === undefined ? {} : { fetcher: input.fetcher })
           });
         }
       } catch {
