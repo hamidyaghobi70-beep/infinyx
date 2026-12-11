@@ -9,7 +9,11 @@ export interface MetaInstagramRefreshClaim {
 export interface MetaInstagramRefreshWork {
   readonly connection: MetaProviderConnectionRecord;
   readonly encryptionKey: Buffer;
-  readonly persist: Parameters<typeof refreshAndRotateMetaInstagramConnection>[0]["persist"];
+  /** Must compare-and-set the token while this exact tenant/account lease is still active. */
+  readonly persist: (
+    rotation: Parameters<typeof refreshAndRotateMetaInstagramConnection>[0]["persist"] extends (value: infer T) => Promise<boolean> ? T : never,
+    claim: MetaInstagramRefreshClaim
+  ) => Promise<boolean>;
 }
 export type MetaInstagramRefreshClaimOutcome = MetaInstagramTokenRotationOutcome | "failed";
 export interface MetaInstagramRefreshWorkerPort {
@@ -78,7 +82,9 @@ export async function runMetaInstagramTokenRefreshWorker(input: {
           outcome = await refreshAndRotateMetaInstagramConnection({
             connection: work.connection,
             encryptionKey: work.encryptionKey,
-            persist: work.persist,
+            // Bind persistence to the exact lease returned by claimDue. The adapter
+            // must include this tuple in its database compare-and-set operation.
+            persist: rotation => work.persist(rotation, claim),
             ...(input.now === undefined ? {} : { now: input.now }),
             ...(input.fetcher === undefined ? {} : { fetcher: input.fetcher })
           });
