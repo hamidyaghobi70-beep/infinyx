@@ -152,6 +152,12 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Checkout historical 36-migration baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 8e94176ef9070f5dc2eca4197abf4da37dafd1ce
+          path: historical-snapshot
+          persist-credentials: false
       - name: Provision intended runtime role before migrations
         run: |
           node --input-type=module <<'NODE'
@@ -214,6 +220,84 @@ jobs:
           }
 
           console.log(`Verified ${expectedCount} migration records; second node-pg-migrate run left the ledger unchanged.`);
+          NODE
+      - name: Verify upgrade from historical 36-migration snapshot to current 47
+        run: |
+          node --input-type=module <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          import path from 'node:path';
+          import pg from 'pg';
+
+          const expectedHistoricalCount = 36;
+          const expectedCurrentCount = 47;
+          const adminUrl = new URL(process.env.DATABASE_URL);
+          adminUrl.pathname = '/postgres';
+          const upgradeUrl = new URL(process.env.DATABASE_URL);
+          upgradeUrl.pathname = '/infinyx_upgrade';
+          const admin = new pg.Pool({ connectionString: adminUrl.toString(), max: 1 });
+          try {
+            await admin.query('CREATE DATABASE infinyx_upgrade');
+          } finally {
+            await admin.end();
+          }
+
+          const env = { ...process.env, DATABASE_URL: upgradeUrl.toString() };
+          const run = (command, args) => {
+            const result = spawnSync(command, args, {
+              cwd: process.cwd(),
+              env,
+              encoding: 'utf8',
+              stdio: 'inherit'
+            });
+            if (result.error) throw result.error;
+            if (result.status !== 0) {
+              throw new Error(`Command failed (${result.status}): ${command} ${args.join(' ')}`);
+            }
+          };
+          const readLedger = async () => {
+            const pool = new pg.Pool({ connectionString: upgradeUrl.toString(), max: 1 });
+            try {
+              const result = await pool.query(
+                'SELECT id, name, run_on FROM public.pgmigrations ORDER BY id'
+              );
+              return result.rows;
+            } finally {
+              await pool.end();
+            }
+          };
+
+          run(path.join(process.cwd(), 'node_modules', '.bin', 'node-pg-migrate'), [
+            'up',
+            '--migrations-dir',
+            path.join(process.cwd(), 'historical-snapshot', 'migrations')
+          ]);
+          const historical = await readLedger();
+          if (historical.length !== expectedHistoricalCount ||
+              new Set(historical.map((row) => row.name)).size !== expectedHistoricalCount) {
+            throw new Error(`Historical snapshot did not produce exactly ${expectedHistoricalCount} unique ledger rows; found ${historical.length}.`);
+          }
+
+          run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'db:migrate:up']);
+          const current = await readLedger();
+          const historicalNames = historical.map((row) => row.name);
+          const currentNames = current.map((row) => row.name);
+          if (current.length !== expectedCurrentCount ||
+              new Set(currentNames).size !== expectedCurrentCount ||
+              historicalNames.some((name) => !currentNames.includes(name))) {
+            throw new Error(
+              `Upgrade did not preserve the historical ledger and reach ${expectedCurrentCount} unique rows; found ${current.length}.`
+            );
+          }
+
+          run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'db:migrate:up']);
+          const rerun = await readLedger();
+          const rerunNames = rerun.map((row) => row.name);
+          if (rerun.length !== expectedCurrentCount ||
+              JSON.stringify(rerunNames) !== JSON.stringify(currentNames)) {
+            throw new Error('Second upgrade-path migration run changed the ledger.');
+          }
+
+          console.log(`Verified upgrade path: ${expectedHistoricalCount} historical records -> ${expectedCurrentCount} current records; historical names preserved and rerun was a no-op.`);
           NODE
       - name: Verify migration-time runtime helper grants
         run: |
