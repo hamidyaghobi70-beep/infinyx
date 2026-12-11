@@ -26,6 +26,7 @@ export interface MetaInstagramOAuthRouterOptions {
   readonly redirectUri: string;
   readonly appSecret: string;
   readonly transactionEncryptionKey: Buffer;
+  readonly providerTokenEncryptionKey: Buffer;
   readonly fetcher?: typeof fetch;
   readonly now?: () => Date;
 }
@@ -66,7 +67,9 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
       typeof options.redirectUri !== "string" || options.redirectUri.length > 2048 ||
       typeof options.appSecret !== "string" || options.appSecret.length < 1 ||
       options.appSecret.length > 4096 ||
-      !Buffer.isBuffer(options.transactionEncryptionKey) || options.transactionEncryptionKey.length !== 32) {
+      !Buffer.isBuffer(options.transactionEncryptionKey) || options.transactionEncryptionKey.length !== 32 ||
+      !Buffer.isBuffer(options.providerTokenEncryptionKey) || options.providerTokenEncryptionKey.length !== 32 ||
+      options.providerTokenEncryptionKey.equals(options.transactionEncryptionKey)) {
     throw new TypeError("Invalid Meta Instagram OAuth router configuration.");
   }
 
@@ -205,7 +208,7 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
         now: currentTime
       });
       const encryptedAccessToken = encryptMetaProviderAccessToken(
-        exchanged.accessToken, options.transactionEncryptionKey
+        exchanged.accessToken, options.providerTokenEncryptionKey
       );
       await runAuthorizedTenantOperation({
         pool: tenantPool,
