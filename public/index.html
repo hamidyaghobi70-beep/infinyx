@@ -481,10 +481,24 @@
           if(!suggestion||typeof suggestion.recommendedAction!=="string")throw new Error("invalid_suggestion");
           const priorityLabel={high:"زیاد",normal:"معمولی",low:"کم"}[suggestion.priority]||"نامشخص";
           const list=$("followup-list");
+          const suggestionActions=canManageFollowUps ? [{
+            label:"انتقال پیشنهاد به فرم ثبت",
+            run:()=>{
+              const form=$("followup-form");
+              form.elements.customerId.value=item.customerId;
+              form.elements.title.value=suggestion.suggestedTaskTitle;
+              form.elements.dueAt.value=suggestion.suggestedDueAt;
+              form.elements.notes.value=[suggestion.reason,suggestion.recommendedAction].filter(Boolean).join(" ");
+              form.scrollIntoView({behavior:"smooth",block:"center"});
+              form.elements.title.focus();
+              setFormStatus("followup-status","پیشنهاد داخل فرم قرار گرفت؛ هنوز ذخیره نشده است. برای ثبت نهایی، دکمه «ثبت پیگیری» را خودتان بزنید.","success");
+            }
+          }] : [];
           makeRow(list,suggestion.suggestedTaskTitle,
             item.name+" · اولویت "+priorityLabel+" · موعد پیشنهادی "+dateLabel(suggestion.suggestedDueAt,storeTimezone)+
-            " · "+suggestion.recommendedAction+" · فقط پیشنهاد است؛ هیچ کار یا پیامی ثبت/ارسال نشده.",[]);
-          setFormStatus("followup-status","پیشنهاد پیگیری آماده شد؛ ثبت وظیفه و تماس همچنان با تصمیم فروشنده است.","success");
+            " · "+suggestion.recommendedAction+" · فقط پیشنهاد است؛ هیچ کار یا پیامی ثبت/ارسال نشده.",
+            suggestionActions);
+          setFormStatus("followup-status","پیشنهاد پیگیری آماده شد؛ برای ثبت، آن را به فرم منتقل و ثبت را تأیید کنید.","success");
         }catch{
           setFormStatus("followup-status","پیشنهاد پیگیری تولید نشد؛ دسترسی و اتصال را بررسی کنید.","error");
         }
