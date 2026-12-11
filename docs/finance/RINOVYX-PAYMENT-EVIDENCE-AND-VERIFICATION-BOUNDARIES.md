@@ -91,3 +91,23 @@ If an authoritative independent verification method is not available for the buy
 5. Change commission eligibility to require the approved verification state, not merely the seller assertion.
 6. Keep seller-to-RINOVYX settlement verification as a separate platform-finance workflow.
 7. Run CI and security/integration tests; keep changes in Draft PRs until reviewed and separately approved.
+
+
+## Migration-lineage clarification (verified against current branch refs)
+
+The migration blocker is a cross-PR integration collision, not a content difference between PR #189 and its immediate base branch.
+
+The following independent migration lines use overlapping numeric prefixes:
+
+| Prefix | Buyer-checkout/media line | Subscription line | OFG-02 financial line |
+|---|---|---|---|
+| 047 | `047_rinovyx_buyer_capability_status.cjs` (PR #174/#175 lineage) | `047_rinovyx_subscription_billing_foundation.cjs` (PR #180) | `047_rinovyx_order_financial_snapshots.cjs` |
+| 048 | `048_rinovyx_product_images.cjs` (PR #175) | — | `048_rinovyx_order_financial_evidence.cjs` |
+| 049 | `049_rinovyx_buyer_receipt_upload.cjs` (PR #175) | — | `049_rinovyx_order_financial_consumer_provenance.cjs` |
+
+The buyer-checkout/media and OFG-02 branches cannot be combined unchanged because prefixes 047, 048 and 049 collide. The subscription branch adds a separate 047 collision. Do not rename or renumber any migration until the complete intended branch ancestry and applied migration ledger are established.
+
+A direct content-SHA comparison on PR #189's current head and its immediate base branch found identical files for OFG migrations 047, 048 and 049. Thus those three files are internally consistent across that particular base/head pair; this does not resolve their collisions with PR #174/#175 or PR #180.
+
+The safe next step is a single integration manifest covering the exact intended predecessor PRs and all migration files, followed by reconciliation against a disposable PostgreSQL migration ledger. No production database should be used for this work.
+
