@@ -20,6 +20,7 @@ import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import type { PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
+import { createMetaInstagramOAuthRouter, type MetaInstagramOAuthRouterOptions } from "./meta-instagram-oauth-router.js";
 
 /**
  * Compose the complete manual RINOVYX MVP API under the authenticated /api
@@ -35,7 +36,8 @@ export function createRinovyxAuthenticatedApiRouter(
   mfaPolicy?: PlatformFinanceMfaPolicy,
   productMedia?: RinovyxMediaDependencies,
   platformFinancePool?: Pool,
-  financeMfaAssertionIssuer?: PlatformFinanceMfaAssertionIssuer
+  financeMfaAssertionIssuer?: PlatformFinanceMfaAssertionIssuer,
+  metaInstagramOAuth?: Omit<MetaInstagramOAuthRouterOptions, "pool">
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -52,6 +54,9 @@ export function createRinovyxAuthenticatedApiRouter(
       response.status(503).set("Cache-Control", "no-store, private")
         .json({ error: "platform_finance_unavailable" });
     });
+  }
+  if (metaInstagramOAuth) {
+    router.use("/integrations/meta", createMetaInstagramOAuthRouter({ pool, ...metaInstagramOAuth }));
   }
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
