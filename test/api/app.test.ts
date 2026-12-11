@@ -119,7 +119,8 @@ describe("HTTP foundation", () => {
     const financeApp = createApiApp({
       demoAccessPassword: "store-secret",
       demoFinancePassword: "finance-secret",
-      demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes"
+      demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes",
+      demoOnly: true
     });
     const unauthorized = await request(financeApp).get("/platform/finance");
     expect(unauthorized.status).toBe(302);
