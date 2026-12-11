@@ -27,6 +27,7 @@ function makePool() {
           account_username: "rinovyx",
           encrypted_access_token: Buffer.from("encrypted"),
           granted_scopes: ["instagram_business_basic"],
+          token_issued_at: new Date("2026-12-11T00:00:00.000Z"),
           token_expires_at: new Date("2027-01-01T00:00:00.000Z"),
           connected_by_user_id: userId
         }] as Row[], rowCount: 1 };
@@ -51,6 +52,8 @@ describe("Meta provider connection repository", () => {
         accountUsername: "rinovyx",
         encryptedAccessToken: Buffer.from("encrypted"),
         grantedScopes: ["instagram_business_basic"],
+        tokenIssuedAt: new Date("2026-12-11T00:00:00.000Z"),
+        tokenIssuedAt: new Date("2026-12-11T00:00:00.000Z"),
         tokenExpiresAt: new Date("2027-01-01T00:00:00.000Z"),
         connectedByUserId: userId
       });
