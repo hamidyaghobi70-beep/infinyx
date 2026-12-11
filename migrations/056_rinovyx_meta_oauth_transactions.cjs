@@ -8,11 +8,14 @@ exports.up = pgm => {
       tenant_id text NOT NULL,
       initiating_user_id text NOT NULL,
       redirect_uri text NOT NULL,
+      encrypted_code_verifier bytea NOT NULL,
       expires_at timestamptz NOT NULL,
       consumed_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(),
       CONSTRAINT rinovyx_meta_oauth_state_hash_length
         CHECK (octet_length(state_hash) = 32),
+      CONSTRAINT rinovyx_meta_oauth_verifier_length
+        CHECK (octet_length(encrypted_code_verifier) BETWEEN 29 AND 4125),
       CONSTRAINT rinovyx_meta_oauth_provider
         CHECK (provider IN ('instagram_login', 'messenger_api')),
       CONSTRAINT rinovyx_meta_oauth_tenant_fk
