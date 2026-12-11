@@ -79,6 +79,8 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
   const now = options.now ?? (() => new Date());
 
   router.post("/instagram/start", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store, private");
+    response.setHeader("Referrer-Policy", "no-referrer");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     if (!principal.sessionBindingDigest) { response.status(401).json({ error: "session_binding_required" }); return; }
@@ -139,6 +141,8 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
   });
 
   router.get("/instagram/callback", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store, private");
+    response.setHeader("Referrer-Policy", "no-referrer");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal || !principal.sessionBindingDigest) {
       clearBindingCookie(response);
