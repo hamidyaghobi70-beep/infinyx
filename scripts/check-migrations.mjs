@@ -48,7 +48,7 @@ if (files.length === 0) {
 const prefixes = new Map();
 
 for (const file of files) {
-  const match = /^(\\d{3})_[a-z0-9_]+\\.cjs$/i.exec(file);
+  const match = /^([0-9]{3})_[a-z0-9_]+[.]cjs$/i.exec(file);
   if (!match) {
     console.error(`Invalid migration filename: ${file}`);
     failed = true;
@@ -93,7 +93,8 @@ for (const [prefix, group] of prefixes) {
   for (const expected of approved) {
     const bytes = readFileSync(path.join(migrationsDir, expected.name));
     const actualBlobSha = createHash("sha1")
-      .update(`blob ${bytes.length}\\0`)
+      .update(Buffer.from(`blob ${bytes.length}`))
+      .update(Buffer.from([0]))
       .update(bytes)
       .digest("hex");
 
