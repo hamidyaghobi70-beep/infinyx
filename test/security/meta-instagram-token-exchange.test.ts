@@ -63,7 +63,6 @@ describe("Meta Instagram authorization-code exchange", () => {
       .rejects.toThrow(MetaInstagramTokenExchangeError);
   });
 
-
   it("rejects unknown Instagram permission names even when they share the business prefix", async () => {
     const fetcher: typeof fetch = async () => response({
       access_token: "short-token",
@@ -73,7 +72,8 @@ describe("Meta Instagram authorization-code exchange", () => {
     await expect(exchangeMetaInstagramAuthorizationCode({ ...input, fetcher }))
       .rejects.toThrow(MetaInstagramTokenExchangeError);
   });
-\n  it("rejects ambiguous multi-account token responses", async () => {
+
+  it("rejects ambiguous multi-account token responses", async () => {
     const fetcher: typeof fetch = async () => response({ data: [
       { access_token: "a", user_id: "1", permissions: "instagram_business_basic" },
       { access_token: "b", user_id: "2", permissions: "instagram_business_basic" }
