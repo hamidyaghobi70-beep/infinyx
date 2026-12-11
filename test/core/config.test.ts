@@ -238,7 +238,8 @@ describe("Private Alpha runtime configuration", () => {
       ...base,
       RINOVYX_META_INSTAGRAM_EMBED_URL: "https://www.instagram.com/oauth/authorize?client_id=123&redirect_uri=https%3A%2F%2F127.0.0.1%3A3000%2Fapi%2Fintegrations%2Fmeta%2Finstagram%2Fcallback&response_type=code&scope=instagram_business_basic",
       RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://127.0.0.1:3000/api/integrations/meta/instagram/callback",
-      RINOVYX_META_INSTAGRAM_APP_SECRET: "test-only-meta-secret"
+      RINOVYX_META_INSTAGRAM_APP_SECRET: "test-only-meta-secret",
+      RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 17).toString("base64")
     })).toMatchObject({
       RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://127.0.0.1:3000/api/integrations/meta/instagram/callback"
     });
@@ -247,7 +248,25 @@ describe("Private Alpha runtime configuration", () => {
       ...base,
       RINOVYX_META_INSTAGRAM_EMBED_URL: "https://www.instagram.com/oauth/authorize?client_id=123",
       RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://attacker.invalid/api/integrations/meta/instagram/callback",
+      RINOVYX_META_INSTAGRAM_APP_SECRET: "test-only-meta-secret",
+      RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 17).toString("base64")
+    })).toThrow();
+  });
+
+  it("requires a distinct 32-byte key for Meta provider token encryption", () => {
+    const validMeta = {
+      ...privateRuntimeEnvironment(),
+      RINOVYX_META_INSTAGRAM_EMBED_URL: "https://www.instagram.com/oauth/authorize?client_id=123&redirect_uri=https%3A%2F%2F127.0.0.1%3A3000%2Fapi%2Fintegrations%2Fmeta%2Finstagram%2Fcallback&response_type=code&scope=instagram_business_basic",
+      RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://127.0.0.1:3000/api/integrations/meta/instagram/callback",
       RINOVYX_META_INSTAGRAM_APP_SECRET: "test-only-meta-secret"
+    };
+    expect(() => loadConfig({
+      ...validMeta,
+      RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64: validMeta.TRANSACTION_ENCRYPTION_KEY_BASE64
+    })).toThrow();
+    expect(() => loadConfig({
+      ...validMeta,
+      RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(16, 18).toString("base64")
     })).toThrow();
   });
 
