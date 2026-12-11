@@ -42,7 +42,7 @@ function makePool() {
 describe("Meta provider connection repository", () => {
   it("writes and reads only within the authenticated tenant context", async () => {
     const { pool, statements } = makePool();
-    const principal = createTestPrincipal(userId);
+    const principal = await createTestPrincipal({ issuer: "https://issuer.example", audience: "rinovyx-api", subject: "test-subject", userId });
     const result = await withTenantTransaction(pool, principal, tenantId, async transaction => {
       const repository = createPostgresMetaProviderConnectionRepository(transaction);
       await repository.upsert({
@@ -64,7 +64,7 @@ describe("Meta provider connection repository", () => {
 
   it("rejects a connection attributed to a different user", async () => {
     const { pool } = makePool();
-    const principal = createTestPrincipal(userId);
+    const principal = await createTestPrincipal({ issuer: "https://issuer.example", audience: "rinovyx-api", subject: "test-subject", userId });
     await expect(withTenantTransaction(pool, principal, tenantId, async transaction => {
       const repository = createPostgresMetaProviderConnectionRepository(transaction);
       await repository.upsert({
