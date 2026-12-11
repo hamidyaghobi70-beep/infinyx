@@ -129,6 +129,15 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
           attempt,
           options.redirectUri
         );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action",
+          outcome: "succeeded",
+          correlationId: randomUUID(),
+          actorUserId: principal.userId,
+          tenantId,
+          resourceType: "meta.instagram_authorization",
+          resourceId: attempt.stateHash.toString("hex")
+        }, transaction);
         return true;
       }
     }).then(() => {
