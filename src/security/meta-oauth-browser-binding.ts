@@ -24,7 +24,7 @@ export class MetaOAuthBrowserBindingError extends Error {
 function validText(value: unknown, max: number): value is string {
   return typeof value === "string" && value.length > 0 &&
     value.length <= max && value.trim() === value &&
-    !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value);
+    !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 }
 
 function validate(value: unknown, now: Date): asserts value is MetaOAuthBrowserBinding {
