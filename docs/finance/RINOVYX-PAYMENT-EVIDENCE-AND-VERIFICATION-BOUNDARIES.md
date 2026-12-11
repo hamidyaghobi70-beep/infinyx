@@ -1,0 +1,93 @@
+# RINOVYX Payment Evidence and Verification Boundaries
+
+Status: design specification; not an authorization to enable payment, receipt upload, commission collection, settlement, suspension, or production database changes.
+
+## Purpose
+
+Keep four distinct financial events separate. A record for one event must never be treated as proof of another.
+
+1. Buyer-to-seller payment evidence.
+2. Seller assertion that the buyer's payment was received.
+3. Independent verification of buyer-to-seller receipt, where authoritative evidence and an authorized reviewer exist.
+4. Seller-to-RINOVYX commission settlement and independent verification of that settlement.
+
+## Current implementation findings
+
+The following findings were checked against the current PR #189 head at the time this document was written.
+
+### A. Seller assertion
+
+- `POST /store/orders/:orderId/payment-receipt` records a seller's assertion that the full customer payment was received.
+- The database assigns `received_at`; the route derives a 24-hour due time and writes a commission-suspension outbox item.
+- The response explicitly identifies `assertionType: seller_full_payment`.
+- The outbox item is documented in code as dormant: insertion does not start a worker, scheduler, or automatic suspension.
+- Migration 041 constrains `assertion_type` to `seller_full_payment`, makes the event immutable, and checks order amount/currency. It does not store a buyer-uploaded bank receipt or prove that funds arrived.
+
+### B. Commission assessment
+
+- `POST /commission/orders/:orderId/assess` currently requires a matching row in `rinovyx_order_payment_receipts`.
+- The commission router describes that prerequisite as an explicit seller attestation.
+- Migration 049 adds financial-snapshot provenance and checks that the receipt amount/currency and snapshot match.
+- These checks establish consistency and provenance of the seller assertion; they do not independently verify the buyer's payment.
+- Therefore a seller assertion must not be represented in UI, reporting, audit language, or policy as independent bank verification.
+
+### C. Seller-to-RINOVYX settlement
+
+- The tenant commission route accepts a payment submission against a closed daily commission statement, including amount, currency, optional reference/note, and idempotency key.
+- The platform finance route lists and verifies/rejects those submissions through platform-only permissions and fresh MFA.
+- The legacy tenant-facing verify/reject endpoints are disabled.
+- This platform verification concerns the seller's payment to RINOVYX for commission settlement. It is not verification of the buyer's payment to the seller.
+
+### D. Buyer evidence gap
+
+- The inspected order receipt route accepts an idempotency key and creates a seller assertion; it does not accept a buyer receipt file.
+- No evidence in these inspected routes establishes a complete buyer-upload, private storage, malware scanning with trusted attestation, reviewer retrieval, and independent buyer-payment verification workflow.
+- A screenshot or uploaded receipt image, by itself, is not proof of funds received.
+
+## Required target lifecycle
+
+Use separate records, permissions, state transitions, and audit events for each event:
+
+1. **Buyer evidence submitted** — immutable metadata references a securely stored buyer-provided artifact. Submission is unverified.
+2. **Seller receipt assertion** — immutable statement by an authenticated seller, with actor and server timestamp. It remains an assertion.
+3. **Buyer-payment review** — an authorized independent RINOVYX reviewer records verified, rejected, or disputed, with reviewer identity, timestamp, evidence references, and reason. Only authoritative evidence may support verified status.
+4. **Commission eligibility** — may be assessed only after all existing order/financial-snapshot requirements and the Founder-approved payment-verification policy are met. Do not infer verification from the seller assertion or file upload.
+5. **Seller commission settlement submission** — separate record tied to a closed daily statement.
+6. **Independent settlement verification** — platform finance reviewer with the existing platform permission and MFA verifies/rejects seller-to-RINOVYX settlement. This must never mutate buyer-payment review state.
+
+If an authoritative independent verification method is not available for the buyer-to-seller payment rail, keep the buyer-payment state unverified/disputed and do not finalize commission eligibility under a policy that requires independent verification.
+
+## Security and accounting requirements
+
+- Do not store receipt files in public web roots or expose direct public object URLs.
+- Require private durable storage, strict tenant/order authorization, content-type and size limits, malware scanning, and a verifiable scanner attestation that the application role cannot forge.
+- Preserve original evidence and immutable audit metadata; define retention, deletion, backup, and restore behavior before production use.
+- Enforce idempotency and concurrency at the database boundary.
+- Separate buyer evidence, seller assertions, independent reviews, commission assessments, and seller settlement submissions by type and state.
+- Record actor, role, timestamp, correlation ID, evidence references, decision, and reason for every privileged transition.
+- A receipt image upload must never automatically transition to verified.
+- Do not activate the 24-hour suspension outbox or automatic suspension. Existing policy requires notice/manual independent review; any suspension behavior needs a separate approved implementation.
+- Do not assume unknown tax, shipping, discount, or other financial components are zero. Respect DEC-OFG-03-01 and only issue a COMPLETE snapshot when required evidence is authoritative and complete.
+- Preserve the narrow legacy subtotal-only behavior only with its existing limited meaning.
+
+## Acceptance criteria before any live financial use
+
+- Tests prove a seller assertion alone cannot satisfy an independent-verification requirement.
+- Tests prove buyer evidence upload alone cannot satisfy it either.
+- Tests prove buyer-payment verification and seller-to-RINOVYX settlement verification are separate permissions, tables/states, and audit events.
+- Tests cover cross-tenant access, unauthorized reviewer access, tampered evidence references, replay/idempotency, concurrent review, rejection, dispute, and immutable audit history.
+- Scanner attestation cannot be forged by the normal application database role.
+- Private storage, malware scanning, reviewer retrieval, retention, backup, and restore are operationally tested.
+- Financial snapshot migration ancestry/conflicts are reconciled before adding or applying migrations; do not add a new migration on top of unresolved 048/049 ancestry.
+- Commission rules, payment rail, review authority, dispute handling, refunds/returns, and customer-facing disclosures are explicitly approved before activation.
+- No production DB migration, deployment, payment collection, settlement, or suspension is authorized by this document.
+
+## Immediate implementation order
+
+1. Keep all real payment and suspension actions disabled.
+2. Resolve and document migration ancestry for 048/049 before schema work.
+3. Specify the buyer-evidence storage and reviewer boundary without reusing the seller assertion table as buyer evidence.
+4. Implement independent buyer-payment review and negative tests.
+5. Change commission eligibility to require the approved verification state, not merely the seller assertion.
+6. Keep seller-to-RINOVYX settlement verification as a separate platform-finance workflow.
+7. Run CI and security/integration tests; keep changes in Draft PRs until reviewed and separately approved.
