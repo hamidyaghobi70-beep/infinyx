@@ -4,6 +4,9 @@ import { encryptMetaProviderAccessToken } from "../../src/security/meta-provider
 import { runMetaInstagramTokenRefreshWorker, type MetaInstagramRefreshClaim, type MetaInstagramRefreshWorkerPort } from "../../src/security/meta-instagram-token-refresh-worker.js";
 const key = Buffer.alloc(32, 9);
 const now = new Date("2026-12-12T00:00:00.000Z");
+const fetcher: typeof fetch = async () => new Response(JSON.stringify({
+  access_token: "new-token", token_type: "bearer", expires_in: 60 * 24 * 60 * 60
+}), { status: 200, headers: { "content-type": "application/json" } });
 function makeConnection(c: MetaInstagramRefreshClaim): MetaProviderConnectionRecord {
   return { tenantId:c.tenantId, provider:"instagram_login", providerAccountId:c.providerAccountId,
     accountUsername:null, encryptedAccessToken:encryptMetaProviderAccessToken("old-token",key),
@@ -23,7 +26,7 @@ describe("Meta Instagram token refresh worker",()=>{
   it("processes a bounded batch and records outcomes",async()=>{
     const claims=[{tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"},{tenantId:"tenant-b",providerAccountId:"account-b",leaseId:"lease-b"}];
     const {port,finished}=makePort(claims);
-    const result=await runMetaInstagramTokenRefreshWorker({port,now,concurrency:2,batchSize:10,leaseSeconds:60});
+    const result=await runMetaInstagramTokenRefreshWorker({port,now,fetcher,concurrency:2,batchSize:10,leaseSeconds:60});
     expect(result).toEqual({claimed:2,rotated:2,conflicts:0,failed:0});
     expect(finished).toHaveLength(2);
     expect(finished.every(x=>x.outcome==="rotated")).toBe(true);
