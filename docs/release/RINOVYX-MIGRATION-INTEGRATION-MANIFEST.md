@@ -22,7 +22,7 @@ The V1.0 pilot-capacity feature line is separate from the unresolved payment/fin
 | Pull request | Head branch | Observed head SHA | State at verification | Notes |
 |---|---|---|---|---|
 | #187 | `feature/rinovyx-demo-improvements-v1` | `3a15d3ac4b12cb7e4a470aace5f282adf259d012` | Open, draft; exact-head CI success (9/9 jobs) | Demo product management and security improvements |
-| #189 | `feat/rinovyx-v1-pilot-product-entitlement` | `883df350df4e2b9dc2d6025447e85c156dfa09e6` | Open, draft; exact-head CI success (9/9 jobs) | Seven commits ahead of #187; #187 head is the merge base |
+| #189 | `feat/rinovyx-v1-pilot-product-entitlement` | `2e328c4929e0c326cfbc8ae88cb900ca2a83d465` | Open, draft; latest exact-head CI success (9/9 jobs) | Seven commits ahead of #187 plus demo plan-capacity label correction; #187 head is the merge base |
 | #190 | `docs/rinovyx-payment-evidence-separation` | `1b239b1e53da4e4d92d872537af94d8d816b439f` | Open, draft | Documentation-only payment-evidence boundaries |
 
 A direct comparison of #187 head to #189 head returned `ahead`, seven commits ahead, zero behind, with #187 head as merge base. The comparison reported six incremental paths in #189: the pilot entitlement document, demo UI, store router, product-capacity module, PostgreSQL RLS integration test, and focused product-capacity tests. This establishes ancestry, not merge approval.
@@ -98,18 +98,33 @@ Until the procedure above is completed and separately approved:
 - A successful test suite may skip environment-dependent tests when required secrets or database URLs are absent. Always inspect exact-head job logs and test-environment evidence before treating an integration test as executed.
 - This manifest is a planning aid. It is not a migration plan approval or a production change request.
 
-## 7. Validation-guard candidate added after this inventory
+## 7. Validation-guard candidates and CI findings
 
-A separate draft PR #192 was created from the exact shared base snapshot `800764693450ff7743c718b7a609af6d77f52a77`:
+### PR #192 — direct shared-base diagnostic
 
 - PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/192
-- Branch: `build/rinovyx-complete-migration-check`
-- Latest verified head: `9cd3ac8d4deeb923a9765ec4d95d277ba6f173ff`
-- Changes: add `scripts/check-migrations.mjs`, replace the manually enumerated `db:migrate:check` command, and include the private demo base in CI push/pull-request branch filters.
-- The checker enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
-- The two conflicting prefix-030 files were confirmed present on the candidate base: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`.
-- Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory.
-- The CI filter correction caused GitHub Actions run 48868505856 to be created for exact PR #192 head `9cd3ac8d4deeb923a9765ec4d95d277ba6f173ff`. Both Ubuntu matrix jobs (Node 22 and Node 24) reached `npm run db:migrate:check` after successful install, typecheck and build, then failed exactly on duplicate prefix 030. Dependency security audit passed; PostgreSQL RLS, Keycloak and other matrix jobs were still running at the time of this update.
-- If buyer checkout/upload branches are later introduced, the additional 042–049 prefix collisions in Section 2 must also be resolved.
+- Base snapshot: `800764693450ff7743c718b7a609af6d77f52a77`
+- Latest tested head: `9cd3ac8d4deeb923a9765ec4d95d277ba6f173ff`
+- The full-directory checker ran in GitHub Actions run 48868505856. Both Ubuntu matrix jobs passed install, typecheck and build, then failed at `db:migrate:check` on duplicate prefix 030, as intended.
+- The direct shared-base run also exposed two PostgreSQL RLS integration test failures (`Commission assessment tenant context mismatch`) and one Keycloak integration assertion failure (expected 204, received 401). These occurred on the older shared-base snapshot. The current PR #189 exact-head CI subsequently passed PostgreSQL RLS and Keycloak jobs, so the pilot-line candidate is the appropriate test baseline for the validator.
+- This PR is a diagnostic snapshot, not the preferred integration PR.
 
-This candidate is validation-only. Its expected duplicate-prefix failure must be treated as a release blocker, not bypassed. The candidate does not establish the authoritative applied migration ledger and does not resolve any collision.
+### PR #193 — first stacked pilot candidate
+
+- PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/193
+- It was stacked on the prior PR #189 head `883df350df4e2b9dc2d6025447e85c156dfa09e6`.
+- Its CI run 48868838097 passed PostgreSQL RLS, Keycloak and dependency security audit, while platform matrix jobs failed at the duplicate-prefix check 030.
+- PR #189 advanced after this candidate was created, so PR #193 was superseded by PR #194.
+
+### PR #194 — current stacked pilot validation candidate
+
+- PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/194
+- Base: PR #189 latest head `2e328c4929e0c326cfbc8ae88cb900ca2a83d465`
+- Head: `aad3ffb644704f11e45dc9c6d471cbe2ad7081af`
+- Changed paths: `.github/workflows/ci.yml`, `package.json`, `scripts/check-migrations.mjs`.
+- The latest validator enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
+- The exact-head GitHub Actions run is 48869250783. Ubuntu Node 22 and Node 24 jobs passed install, typecheck and build, then failed exactly on duplicate prefix 030. Dependency security audit passed. PostgreSQL RLS and Keycloak jobs were still running at the time of this update; terminal results are pending.
+- The PR is validation-only. It does not change migration files, execute migrations, or resolve the migration graph.
+
+Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory. The current candidate's expected duplicate-prefix failure must be treated as a release blocker, not bypassed.
+
