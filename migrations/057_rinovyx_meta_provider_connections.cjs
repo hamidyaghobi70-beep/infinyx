@@ -9,7 +9,10 @@ exports.up = pgm => {
       account_username text,
       encrypted_access_token bytea NOT NULL,
       granted_scopes text[] NOT NULL DEFAULT ARRAY[]::text[],
+      token_issued_at timestamptz NOT NULL DEFAULT now(),
       token_expires_at timestamptz NOT NULL,
+      CONSTRAINT rinovyx_meta_connection_token_lifetime
+        CHECK (token_expires_at > token_issued_at),
       connected_by_user_id text NOT NULL,
       connected_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now(),
