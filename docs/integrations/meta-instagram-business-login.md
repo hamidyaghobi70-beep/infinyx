@@ -2,7 +2,7 @@
 
 ## Status
 
-This document defines the server-side integration contract. The token-exchange service, tenant-scoped encrypted credential storage, authenticated start/callback routes, and encrypted same-session browser binding are implemented on the feature branch. The routes remain unmounted unless all three Meta runtime values are provisioned. Meta app review and live account connection are not complete.
+This document defines the server-side integration contract. The token-exchange service, tenant-scoped encrypted credential storage, authenticated start/callback routes, encrypted same-session browser binding, and compare-and-swap token rotation primitive are implemented on the feature branch. The routes remain unmounted unless all three Meta runtime values are provisioned. Meta app review and live account connection are not complete.
 
 ## Provider flow
 
@@ -43,7 +43,7 @@ Do not request legacy scope names or unrelated permissions. Meta's current Busin
 
 - Authorization codes are one-time and short-lived.
 - Short-lived access tokens are exchanged server-side for long-lived tokens.
-- The credential vault records both `token_issued_at` and `token_expires_at`; the database rejects an expiry that is not later than issuance. The refresh primitive rejects calls before 24 hours have elapsed from the recorded issuance time and rejects expired tokens. Long-lived tokens are valid for approximately 60 days. Refresh them with `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=...`; schedule refresh only after the token is at least 24 hours old and before its recorded expiry. The refresh response must be validated and the replacement token encrypted before persistence. The server-side refresh primitive, issuance-time persistence, and fail-closed eligibility tests are present; durable refresh scheduling and atomic credential rotation are not yet wired.
+- The credential vault records both `token_issued_at` and `token_expires_at`; the database rejects an expiry that is not later than issuance. The refresh primitive rejects calls before 24 hours have elapsed from the recorded issuance time and rejects expired tokens. Long-lived tokens are valid for approximately 60 days. Refresh them with `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=...`; schedule refresh only after the token is at least 24 hours old and before its recorded expiry. The refresh response must be validated and the replacement token encrypted before persistence. The server-side refresh primitive, issuance-time persistence, fail-closed eligibility tests, encrypted token replacement, and tenant-scoped compare-and-swap persistence are implemented. The provider request runs outside the database transaction. Durable refresh scheduling and a narrowly privileged worker are not implemented, so refresh is not automatic.
 - Never return tokens or provider error bodies to the browser or logs.
 - Never send the app secret to a browser, Android app, or user.
 - On token exchange or persistence failure, fail closed; require the user to start a new authorization attempt.
