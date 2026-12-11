@@ -4,7 +4,6 @@ const ALLOWED_SCOPES = new Set([
   "instagram_business_content_publish",
   "instagram_business_manage_comments",
   "instagram_business_manage_messages",
-  "instagram_business_manage_insights"
 ]);
 
 export class MetaInstagramAuthorizationConfigurationError extends Error {
@@ -52,7 +51,7 @@ export function createMetaInstagramAuthorizationUrl(input: {
       redirect.protocol !== "https:" || redirect.username || redirect.password ||
       redirect.hash || scopes.length !== 1 || clientIds.length !== 1 ||
       redirectUris.length !== 1 || responseTypes.length !== 1 ||
-      !clientIds[0] || clientIds[0].length > 256 ||
+      !clientIds[0] || !/^[0-9]{1,64}$/u.test(clientIds[0]) ||
       redirectUris[0] !== redirect.href ||
       responseTypes[0] !== "code") {
     throw new MetaInstagramAuthorizationConfigurationError();
