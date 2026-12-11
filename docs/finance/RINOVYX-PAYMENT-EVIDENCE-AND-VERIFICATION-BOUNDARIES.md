@@ -159,3 +159,21 @@ No migration, DDL, database ledger, role/grant, production setting, payment or d
 
 
 **Ownership clarification:** The two prefix-030 files are already present in PR #189's exact base branch at SHA `800764693450ff7743c718b7a609af6d77f52a77`, with the same 47-file migration inventory. PR #189 does not introduce this duplicate; it inherits it. The remediation therefore belongs to the shared migration-bearing base/integration line, not to the pilot-entitlement feature change alone. Keep PR #189's feature work separate from any migration renumbering.
+
+
+## Branch ancestry verification — 2026-12-11 (follow-up)
+
+The PR metadata and commit-compare endpoints were checked again. These are exact commit-graph facts, not assumptions based on PR titles or migration filenames:
+
+| Relationship checked | Result | Meaning |
+|---|---|---|
+| PR #174 head `4b42cd6` vs PR #175 base `0c61a57` | PR #175 base is 44 commits behind PR #174 head | PR #175 is based on an older point; its base does not include the latest PR #174 head. |
+| PR #175 head `67f89ca` vs PR #183 base `07dac10` | PR #183 base is 4 commits behind PR #175 head | PR #183 is also based on an older point of the media branch. |
+| PR #177 head `c7f6ab0` vs PR #180 base `2030826` | PR #180 base is 10 commits behind PR #177 head | PR #180 does not include the latest PR #177 head. |
+| PR #174 head `4b42cd6` vs PR #177 base `4bdc889` | Diverged; merge base `cbbdb70`; 208 commits ahead and 174 behind | Buyer-checkout and hybrid-revenue lines are not a simple linear predecessor chain. |
+
+These results confirm that the PRs cannot be integrated by treating their current base/head labels as a single clean sequence. The branch graph must be frozen and reconciled before choosing a canonical migration set. In particular, a filename inventory from one head must not be treated as the inventory of a future merge candidate.
+
+The private-demo/pilot feature line is different: PR #189 head `883df35` is exactly 7 commits ahead of PR #187 head `3a15d3a`, with PR #187 head as its merge base. Thus PR #189 includes the current PR #187 ancestry. CI run 5723 on PR #189's exact head completed successfully across all 9 jobs, including PostgreSQL RLS, Keycloak/BFF/PostgreSQL interoperability, dependency audit, and platform verification. PR #187's exact current head has a separate run still queued; do not report that run as completed. The successful PR #189 run validates the combined feature head, but does not resolve the unrelated migration-lineage collisions described above.
+
+No branch was retargeted, rebased, merged, or force-updated during this verification. No migration or database was changed.
