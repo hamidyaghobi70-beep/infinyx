@@ -103,7 +103,8 @@ describe("RINOVYX authenticated API router", () => {
         dashboardEmbedUrl: "https://www.instagram.com/oauth/authorize?client_id=123&redirect_uri=https%3A%2F%2Fapp.example.test%2Fapi%2Fintegrations%2Fmeta%2Finstagram%2Fcallback&response_type=code&scope=instagram_business_basic",
         redirectUri: "https://app.example.test/api/integrations/meta/instagram/callback",
         appSecret: "test-only-secret",
-        transactionEncryptionKey: Buffer.alloc(32, 3)
+        transactionEncryptionKey: Buffer.alloc(32, 3),
+        providerTokenEncryptionKey: Buffer.alloc(32, 4)
       }
     );
     const app = express();
