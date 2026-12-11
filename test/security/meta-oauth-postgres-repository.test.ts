@@ -11,10 +11,10 @@ const now = new Date("2026-12-11T00:00:00.000Z");
 
 function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: readonly unknown[] }[] } {
   const statements: { sql: string; values: readonly unknown[] }[] = [];
-  let stored: {
+  const state: { stored: {
     stateHash: Buffer; provider: string; tenantId: string; userId: string;
     verifier: Buffer; redirectUri: string; expiresAt: Date; consumed: boolean;
-  } | null = null;
+  } | null } = { stored: null };
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values: readonly unknown[] = []) {
       statements.push({ sql, values });
@@ -24,7 +24,7 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
         }] as Row[], rowCount: 1 };
       }
       if (sql.startsWith("INSERT INTO rinovyx_meta_oauth_transactions")) {
-        stored = {
+        state.stored = {
           stateHash: Buffer.from(values[0] as Buffer),
           provider: String(values[1]),
           tenantId: String(values[2]),
@@ -34,18 +34,18 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
           expiresAt: new Date(values[6] as Date),
           consumed: false
         };
-        return { rows: [{ state_hash: stored.stateHash }] as Row[], rowCount: 1 };
+        return { rows: [{ state_hash: state.stored!.stateHash }] as Row[], rowCount: 1 };
       }
       if (sql.startsWith("UPDATE rinovyx_meta_oauth_transactions")) {
-        if (!stored || stored.consumed ||
+        if (!state.stored || state.stored.consumed ||
             !stored.stateHash.equals(values[0] as Buffer) ||
-            stored.provider !== values[1] ||
-            stored.tenantId !== values[2] ||
-            stored.userId !== values[3] ||
-            stored.expiresAt <= (values[4] as Date)) {
+            state.stored.provider !== values[1] ||
+            state.stored.tenantId !== values[2] ||
+            state.stored.userId !== values[3] ||
+            state.stored.expiresAt <= (values[4] as Date)) {
           return { rows: [] as Row[], rowCount: 0 };
         }
-        stored.consumed = true;
+        state.stored.consumed = true;
         return { rows: [{
           provider: stored.provider,
           tenant_id: stored.tenantId,

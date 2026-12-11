@@ -24,10 +24,8 @@ exports.up = pgm => {
         CHECK (octet_length(encrypted_code_verifier) BETWEEN 1 AND 4096),
       CONSTRAINT rinovyx_meta_oauth_redirect_uri_https
         CHECK (redirect_uri ~ '^https://' AND position('#' in redirect_uri) = 0),
-      CONSTRAINT rinovyx_meta_oauth_expiry_after_creation
-        CHECK (expires_at > created_at),
-      CONSTRAINT rinovyx_meta_oauth_consumed_after_creation
-        CHECK (consumed_at IS NULL OR consumed_at >= created_at)
+      CONSTRAINT rinovyx_meta_oauth_consumed_before_expiry
+        CHECK (consumed_at IS NULL OR consumed_at < expires_at)
     );
 
     CREATE INDEX rinovyx_meta_oauth_expiry_idx
