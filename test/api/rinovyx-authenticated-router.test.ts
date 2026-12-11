@@ -91,6 +91,31 @@ describe("RINOVYX authenticated API router", () => {
     ]);
   });
 
+  it("mounts Meta OAuth only when explicitly configured and keeps callback authenticated", async () => {
+    const pool = { connect() {}, query() {} } as unknown as Pool;
+    const router = createRinovyxAuthenticatedApiRouter(
+      pool,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        dashboardEmbedUrl: "https://www.instagram.com/oauth/authorize?client_id=123&redirect_uri=https%3A%2F%2Fapp.example.test%2Fapi%2Fintegrations%2Fmeta%2Finstagram%2Fcallback&response_type=code&scope=instagram_business_basic",
+        redirectUri: "https://app.example.test/api/integrations/meta/instagram/callback",
+        appSecret: "test-only-secret",
+        transactionEncryptionKey: Buffer.alloc(32, 3)
+      }
+    );
+    const app = express();
+    app.use("/api", router);
+
+    const response = await request(app).get("/api/integrations/meta/instagram/callback")
+      .query({ state: "A".repeat(43), code: "test-code" });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+  });
+
   it("fails closed for platform finance routes when the dedicated pool is absent", async () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const app = express();
