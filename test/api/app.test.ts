@@ -199,6 +199,34 @@ describe("HTTP foundation", () => {
     expect(response.body).toEqual({ bodyParsed: false });
   });
 
+  it("requires the independent finance session on finance API routes, even in demo-only mode", async () => {
+    const router = express.Router();
+    router.get("/platform/finance/ping", (_req, res) => res.status(200).json({ ok: true }));
+    const financeApiApp = createApiApp({
+      demoAccessPassword: "store-secret",
+      demoFinancePassword: "finance-secret",
+      demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes",
+      demoOnly: true,
+      authenticatedApi: {
+        middleware: (_req, _res, next) => next(),
+        router
+      }
+    });
+
+    const denied = await request(financeApiApp).get("/api/platform/finance/ping");
+    expect(denied.status).toBe(401);
+    expect(denied.body).toEqual({ error: "finance_session_required" });
+
+    const login = await request(financeApiApp).post("/auth/finance/login")
+      .set("Host", "demo.test").set("Origin", "http://demo.test")
+      .type("form").send({ username: "rinovyx-finance", password: "finance-secret" });
+    expect(login.status).toBe(303);
+    const financeCookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const allowed = await request(financeApiApp).get("/api/platform/finance/ping").set("Cookie", financeCookie);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body).toEqual({ ok: true });
+  });
+
   it("mounts protected API authentication before the route-owned JSON parser", async () => {
     let bodyWasParsedBeforeAuthentication = false;
     const router = express.Router();
