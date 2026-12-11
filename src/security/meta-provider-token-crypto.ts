@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
-const MAX_TOKEN_BYTES = 8192;
+const MAX_TOKEN_BYTES = 8163; // Leaves room for the 29-byte version/nonce/tag envelope.
 const AAD = Buffer.from("rinovyx:meta-provider:access-token:v1", "utf8");
 
 /** Encrypt a provider access token for tenant-scoped storage. */
