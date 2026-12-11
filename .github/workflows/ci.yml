@@ -43,6 +43,7 @@ on:
       - security/revocation-038-review-base
       - feature/rinovyx-private-demo-panel-v0-1
       - feat/rinovyx-v1-pilot-product-entitlement
+      - build/rinovyx-migration-check-on-pilot-v2
 
 permissions:
   contents: read
@@ -163,6 +164,56 @@ jobs:
           NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
+      - name: Verify complete migration ledger and rerun idempotency
+        run: |
+          node --input-type=module <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          import pg from 'pg';
+
+          const expectedCount = 47;
+          const readLedger = async () => {
+            const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+            try {
+              const result = await pool.query(
+                'SELECT id, name, run_on FROM public.pgmigrations ORDER BY id'
+              );
+              return result.rows;
+            } finally {
+              await pool.end();
+            }
+          };
+
+          const before = await readLedger();
+          if (before.length !== expectedCount) {
+            throw new Error(`Expected ${expectedCount} migration records after first run, found ${before.length}.`);
+          }
+          const beforeNames = before.map((row) => row.name);
+          if (new Set(beforeNames).size !== expectedCount) {
+            throw new Error('Migration ledger contains duplicate migration names.');
+          }
+
+          const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+          const rerun = spawnSync(command, ['run', 'db:migrate:up'], {
+            encoding: 'utf8',
+            env: process.env,
+            stdio: 'inherit'
+          });
+          if (rerun.error) throw rerun.error;
+          if (rerun.status !== 0) {
+            throw new Error(`Second migration run failed with exit code ${rerun.status}.`);
+          }
+
+          const after = await readLedger();
+          const afterNames = after.map((row) => row.name);
+          if (after.length !== expectedCount ||
+              JSON.stringify(afterNames) !== JSON.stringify(beforeNames)) {
+            throw new Error(
+              `Migration rerun changed the ledger: before=${before.length}, after=${after.length}.`
+            );
+          }
+
+          console.log(`Verified ${expectedCount} migration records; second node-pg-migrate run left the ledger unchanged.`);
+          NODE
       - name: Verify migration-time runtime helper grants
         run: |
           node --input-type=module <<'NODE'
