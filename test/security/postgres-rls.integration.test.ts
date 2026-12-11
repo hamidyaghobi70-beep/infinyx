@@ -1493,6 +1493,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     for (let index = 0; index < assessmentIds.length; index += 1) {
       const assessmentId = assessmentIds[index]!;
       const orderId = randomUUID();
+      const snapshotId = randomUUID();
       const amount = assessmentAmounts[index]!;
       const settlementDate = settlementDates[index]!;
 const fixtureClient = await adminPool.connect();
@@ -1531,7 +1532,7 @@ const fixtureClient = await adminPool.connect();
             other_charge_minor_units, payable_total_minor_units, calculation_version)
          VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, $4::bigint, 0, 0, 0, 0, $4::bigint,
                  'legacy-subtotal-only-v1')`,
-        [randomUUID(), tenantA, orderId, String(Number(amount) * 2)]
+        [snapshotId, tenantA, orderId, String(Number(amount) * 2)]
       );
       await fixtureClient.query(
         `UPDATE orders SET status = 'confirmed', confirmed_at = now()
@@ -1542,6 +1543,16 @@ const fixtureClient = await adminPool.connect();
         `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
           WHERE tenant_id = $1 AND order_id = $2::uuid`,
         [tenantA, orderId]
+      );
+      await fixtureClient.query(
+        `INSERT INTO rinovyx_order_payment_receipts
+           (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+            currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, $4::bigint, 'USD', 2, $5::uuid, $6,
+                 $7::uuid, 'legacy-subtotal-only-v1')`,
+        [randomUUID(), tenantA, orderId, String(Number(amount) * 2), adminUserId,
+         `dispute-receipt-${assessmentId}`, snapshotId]
       );
       await fixtureClient.query("COMMIT");
     } catch (error) {
@@ -1559,9 +1570,12 @@ const fixtureClient = await adminPool.connect();
           `INSERT INTO rinovyx_commission_assessments
              (assessment_id, tenant_id, order_id, campaign_id, currency_code,
               currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
-              commission_minor_units, settlement_date, state)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, $5::bigint, 500, $6::bigint, $7::date, 'payable')`,
-          [assessmentId, tenantA, orderId, campaignId, String(Number(amount) * 2), amount, settlementDate]
+              commission_minor_units, settlement_date, state,
+              financial_snapshot_id, calculation_version)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, $5::bigint, 500, $6::bigint, $7::date, 'payable',
+                   $8::uuid, 'legacy-subtotal-only-v1')`,
+          [assessmentId, tenantA, orderId, campaignId, String(Number(amount) * 2), amount,
+           settlementDate, snapshotId]
         );
         await assessmentClient.query("COMMIT");
       } catch (error) {
@@ -2013,19 +2027,83 @@ const fixtureClient = await adminPool.connect();
     );
     const disputedAssessmentId = randomUUID();
     const disputedOrderId = randomUUID();
+    const disputedSnapshotId = randomUUID();
     const futureAssessmentId = randomUUID();
     const futureOrderId = randomUUID();
+    const futureSnapshotId = randomUUID();
     const nextAssessmentId = randomUUID();
     const nextOrderId = randomUUID();
-    await adminPool.query(
-      `INSERT INTO orders
-         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
-          subtotal_minor_units, total_minor_units, confirmed_at, fulfilled_at, campaign_id)
-       VALUES ($1::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid),
-              ($4::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid),
-              ($5::uuid, $2, 'fulfilled', 'USD', 2, 0, 0, now(), now(), $3::uuid)`,
-      [disputedOrderId, tenantA, campaignId, futureOrderId, nextOrderId]
-    );
+    const nextSnapshotId = randomUUID();
+    const adjustmentProductId = randomUUID();
+    const adjustmentOrderFixtures = [
+      { orderId: disputedOrderId, snapshotId: disputedSnapshotId, assessmentId: disputedAssessmentId, amount: "16000", receiptKey: "adjustment-disputed" },
+      { orderId: futureOrderId, snapshotId: futureSnapshotId, assessmentId: futureAssessmentId, amount: "10000", receiptKey: "adjustment-future" },
+      { orderId: nextOrderId, snapshotId: nextSnapshotId, assessmentId: nextAssessmentId, amount: "4000", receiptKey: "adjustment-next" }
+    ];
+    const adjustmentFixtureClient = await adminPool.connect();
+    try {
+      await adjustmentFixtureClient.query("BEGIN");
+      await adjustmentFixtureClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+      await adjustmentFixtureClient.query(
+        `INSERT INTO products (product_id, tenant_id, name, sku, price_minor_units)
+         VALUES ($1::uuid, $2, 'Adjustment fixture product', $3, 16000)`,
+        [adjustmentProductId, tenantA, "ADJ" + randomUUID().replaceAll("-", "").slice(0, 10)]
+      );
+      for (const fixture of adjustmentOrderFixtures) {
+        await adjustmentFixtureClient.query(
+          `INSERT INTO orders
+             (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+              subtotal_minor_units, total_minor_units, campaign_id)
+           VALUES ($1::uuid, $2, 'draft', 'USD', 2, $3::bigint, $3::bigint, $4::uuid)`,
+          [fixture.orderId, tenantA, fixture.amount, campaignId]
+        );
+        await adjustmentFixtureClient.query(
+          `INSERT INTO order_items
+             (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+              sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
+              currency_code, currency_minor_unit_exponent)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'Adjustment fixture product',
+                   NULL, 1, $5::bigint, $5::bigint, 'USD', 2)`,
+          [randomUUID(), tenantA, fixture.orderId, adjustmentProductId, fixture.amount]
+        );
+        await adjustmentFixtureClient.query(
+          `INSERT INTO rinovyx_order_financial_snapshots
+             (snapshot_id, tenant_id, order_id, currency_code,
+              currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+              discount_minor_units, tax_minor_units, shipping_minor_units,
+              other_charge_minor_units, payable_total_minor_units, calculation_version)
+           VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, $4::bigint, 0, 0, 0, 0, $4::bigint,
+                   'legacy-subtotal-only-v1')`,
+          [fixture.snapshotId, tenantA, fixture.orderId, fixture.amount]
+        );
+        await adjustmentFixtureClient.query(
+          `UPDATE orders SET status = 'confirmed', confirmed_at = now()
+            WHERE tenant_id = $1 AND order_id = $2::uuid`,
+          [tenantA, fixture.orderId]
+        );
+        await adjustmentFixtureClient.query(
+          `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
+            WHERE tenant_id = $1 AND order_id = $2::uuid`,
+          [tenantA, fixture.orderId]
+        );
+        await adjustmentFixtureClient.query(
+          `INSERT INTO rinovyx_order_payment_receipts
+             (receipt_id, tenant_id, order_id, amount_minor_units, currency_code,
+              currency_minor_unit_exponent, recorded_by_user_id, idempotency_key,
+              financial_snapshot_id, calculation_version)
+           VALUES ($1::uuid, $2, $3::uuid, $4::bigint, 'USD', 2, $5::uuid, $6,
+                   $7::uuid, 'legacy-subtotal-only-v1')`,
+          [randomUUID(), tenantA, fixture.orderId, fixture.amount, adminUserId,
+           `${fixture.receiptKey}-${randomUUID()}`, fixture.snapshotId]
+        );
+      }
+      await adjustmentFixtureClient.query("COMMIT");
+    } catch (error) {
+      await adjustmentFixtureClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      adjustmentFixtureClient.release();
+    }
     const disputedStatementId = randomUUID();
     await adminPool.query(
       `INSERT INTO rinovyx_daily_settlement_statements
@@ -2043,11 +2121,13 @@ const fixtureClient = await adminPool.connect();
         `INSERT INTO rinovyx_commission_assessments
            (assessment_id, tenant_id, order_id, campaign_id, currency_code,
             currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
-            commission_minor_units, settlement_date, state)
-         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 16000, 500, 800, '2026-12-03', 'payable'),
-                ($5::uuid, $2, $6::uuid, $4::uuid, 'USD', 2, 10000, 500, 500, '2026-12-04', 'payable'),
-                ($7::uuid, $2, $8::uuid, $4::uuid, 'USD', 2, 4000, 500, 200, '2026-12-05', 'payable')`,
-        [disputedAssessmentId, tenantA, disputedOrderId, campaignId, futureAssessmentId, futureOrderId, nextAssessmentId, nextOrderId]
+            commission_minor_units, settlement_date, state,
+            financial_snapshot_id, calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'USD', 2, 16000, 500, 800, '2026-12-03', 'payable', $9::uuid, 'legacy-subtotal-only-v1'),
+                ($5::uuid, $2, $6::uuid, $4::uuid, 'USD', 2, 10000, 500, 500, '2026-12-04', 'payable', $10::uuid, 'legacy-subtotal-only-v1'),
+                ($7::uuid, $2, $8::uuid, $4::uuid, 'USD', 2, 4000, 500, 200, '2026-12-05', 'payable', $11::uuid, 'legacy-subtotal-only-v1')`,
+        [disputedAssessmentId, tenantA, disputedOrderId, campaignId, futureAssessmentId, futureOrderId,
+         nextAssessmentId, nextOrderId, disputedSnapshotId, futureSnapshotId, nextSnapshotId]
       );
       await assessmentClient.query("COMMIT");
     } catch (error) {
