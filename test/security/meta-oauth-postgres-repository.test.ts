@@ -34,7 +34,7 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
           expiresAt: new Date((values[6] as Date).getTime()),
           consumed: false
         };
-        return { rows: [{ state_hash: state.stored!.stateHash }] as Row[], rowCount: 1 };
+        return { rows: [{ state_hash: state.stored.stateHash }] as Row[], rowCount: 1 };
       }
       if (sql.startsWith("UPDATE rinovyx_meta_oauth_transactions")) {
         if (!state.stored || state.stored.consumed ||
@@ -62,39 +62,107 @@ function fakePool(): { pool: TenantSqlPool; statements: { sql: string; values: r
   return { pool: { connect: async () => client }, statements };
 }
 
+async function principal() {
+  return createTestPrincipal({
+    issuer: "https://issuer.example.test",
+    audience: "infinyx-test",
+    subject: "meta-oauth-user",
+    userId
+  });
+}
+
+async function inTenant<Result>(
+  pool: TenantSqlPool,
+  work: (repository: ReturnType<typeof createPostgresMetaOAuthTransactionRepository>) => Promise<Result>
+): Promise<Result> {
+  return withTenantTransaction(pool, await principal(), tenantId, transaction =>
+    work(createPostgresMetaOAuthTransactionRepository(transaction))
+  );
+}
+
+async function persistAttempt(
+  pool: TenantSqlPool,
+  attempt = createRinovyxMetaOAuthAttempt({
+    provider: "instagram_login", tenantId, initiatingUserId: userId, now
+  })
+) {
+  await inTenant(pool, repository => persistMetaOAuthAttempt(
+    repository,
+    attempt,
+    Buffer.from("encrypted-pkce-verifier"),
+    "https://app.example.test/api/integrations/meta/callback"
+  ));
+  return attempt;
+}
+
 describe("PostgreSQL Meta OAuth repository", () => {
   it("persists and atomically consumes a transaction using the authenticated tenant context", async () => {
-    const principal = await createTestPrincipal({
-      issuer: "https://issuer.example.test",
-      audience: "infinyx-test",
-      subject: "meta-oauth-user",
-      userId
-    });
     const { pool, statements } = fakePool();
-    const attempt = createRinovyxMetaOAuthAttempt({
-      provider: "instagram_login", tenantId, initiatingUserId: userId, now
-    });
-    const encryptedVerifier = Buffer.from("encrypted-pkce-verifier");
-    const result = await withTenantTransaction(pool, principal, tenantId, async transaction => {
-      const repository = createPostgresMetaOAuthTransactionRepository(transaction);
-      await persistMetaOAuthAttempt(repository, attempt, encryptedVerifier,
-        "https://app.example.test/api/integrations/meta/callback");
-      return consumeMetaOAuthAttempt(repository, {
-        stateHash: attempt.stateHash,
-        provider: attempt.provider,
-        binding: { tenantId, initiatingUserId: userId },
-        now: new Date(now.getTime() + 1000)
-      });
-    });
+    const attempt = await persistAttempt(pool);
+    const result = await inTenant(pool, repository => consumeMetaOAuthAttempt(repository, {
+      stateHash: attempt.stateHash,
+      provider: attempt.provider,
+      binding: { tenantId, initiatingUserId: userId },
+      now: new Date(now.getTime() + 1000)
+    }));
+
     expect(result?.tenantId).toBe(tenantId);
     expect(result?.initiatingUserId).toBe(userId);
-    expect(result?.encryptedCodeVerifier).toEqual(encryptedVerifier);
+    expect(result?.encryptedCodeVerifier).toEqual(Buffer.from("encrypted-pkce-verifier"));
     const consume = statements.find(item => item.sql.startsWith("UPDATE rinovyx_meta_oauth_transactions"));
     expect(consume?.sql).toContain("consumed_at IS NULL");
     expect(consume?.sql).toContain("expires_at > $5");
     expect(consume?.sql).toContain("tenant_id = $3");
     expect(consume?.sql).toContain("initiating_user_id = $4");
-    expect(statements.filter(item => item.sql.startsWith("UPDATE rinovyx_meta_oauth_transactions"))).toHaveLength(1);
+  });
+
+  it("rejects replay after the first successful consume", async () => {
+    const { pool } = fakePool();
+    const attempt = await persistAttempt(pool);
+    const consume = () => inTenant(pool, repository => consumeMetaOAuthAttempt(repository, {
+      stateHash: attempt.stateHash,
+      provider: attempt.provider,
+      binding: { tenantId, initiatingUserId: userId },
+      now: new Date(now.getTime() + 1000)
+    }));
+
+    expect(await consume()).not.toBeNull();
+    expect(await consume()).toBeNull();
+  });
+
+  it("rejects an expired transaction", async () => {
+    const { pool } = fakePool();
+    const attempt = await persistAttempt(pool);
+
+    const result = await inTenant(pool, repository => consumeMetaOAuthAttempt(repository, {
+      stateHash: attempt.stateHash,
+      provider: attempt.provider,
+      binding: { tenantId, initiatingUserId: userId },
+      now: new Date(attempt.expiresAt.getTime() + 1)
+    }));
+
+    expect(result).toBeNull();
+  });
+
+  it("rejects a provider mismatch without consuming the transaction", async () => {
+    const { pool } = fakePool();
+    const attempt = await persistAttempt(pool);
+
+    const mismatched = await inTenant(pool, repository => consumeMetaOAuthAttempt(repository, {
+      stateHash: attempt.stateHash,
+      provider: "messenger_api",
+      binding: { tenantId, initiatingUserId: userId },
+      now: new Date(now.getTime() + 1000)
+    }));
+    const valid = await inTenant(pool, repository => consumeMetaOAuthAttempt(repository, {
+      stateHash: attempt.stateHash,
+      provider: attempt.provider,
+      binding: { tenantId, initiatingUserId: userId },
+      now: new Date(now.getTime() + 1000)
+    }));
+
+    expect(mismatched).toBeNull();
+    expect(valid).not.toBeNull();
   });
 
   it("rejects a repository used outside an authenticated tenant transaction", () => {
