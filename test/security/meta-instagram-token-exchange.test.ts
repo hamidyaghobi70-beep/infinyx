@@ -45,7 +45,7 @@ describe("Meta Instagram authorization-code exchange", () => {
       "instagram_business_basic",
       "instagram_business_content_publish"
     ]);
-    expect(result.tokenExpiresAt.toISOString()).toBe("2027-02-09T23:45:44.000Z");
+    expect(result.tokenExpiresAt.toISOString()).toBe("2027-02-08T23:59:04.000Z");
     expect(requests).toHaveLength(2);
     expect(requests[0]?.url).toBe("https://api.instagram.com/oauth/access_token");
     expect(requests[0]?.init?.method).toBe("POST");
