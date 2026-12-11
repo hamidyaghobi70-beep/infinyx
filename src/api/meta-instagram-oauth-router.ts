@@ -10,7 +10,7 @@ import { persistMetaOAuthAttempt, consumeMetaOAuthAttempt } from "../security/me
 import { createMetaInstagramAuthorizationUrl } from "../security/meta-instagram-authorization.js";
 import { exchangeMetaInstagramAuthorizationCode } from "../security/meta-instagram-token-exchange.js";
 import { encryptMetaProviderAccessToken } from "../security/meta-provider-token-crypto.js";
-import { sealMetaOAuthBrowserBinding, openMetaOAuthBrowserBinding } from "../security/meta-oauth-browser-binding.js";
+import { sealMetaOAuthBrowserBinding, openMetaOAuthBrowserBinding, type MetaOAuthBrowserBinding } from "../security/meta-oauth-browser-binding.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
@@ -159,7 +159,7 @@ export function createMetaInstagramOAuthRouter(options: MetaInstagramOAuthRouter
     }
 
     const currentTime = now();
-    let browserBinding;
+    let browserBinding: MetaOAuthBrowserBinding;
     try {
       browserBinding = openMetaOAuthBrowserBinding(sealed, options.transactionEncryptionKey, {
         userId: principal.userId,
