@@ -156,3 +156,6 @@ The PR #175 current branch inventory also includes 050 buyer receipt finance rev
 6. Run full migration-up, a repeat status/idempotency check, PostgreSQL role/RLS tests and exact-head CI on that same candidate SHA.
 
 No migration, DDL, database ledger, role/grant, production setting, payment or deployment was changed by this inventory. All financial and migration execution gates remain closed.
+
+
+**Ownership clarification:** The two prefix-030 files are already present in PR #189's exact base branch at SHA `800764693450ff7743c718b7a609af6d77f52a77`, with the same 47-file migration inventory. PR #189 does not introduce this duplicate; it inherits it. The remediation therefore belongs to the shared migration-bearing base/integration line, not to the pilot-entitlement feature change alone. Keep PR #189's feature work separate from any migration renumbering.
