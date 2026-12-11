@@ -11,6 +11,8 @@ export interface ApiAppOptions {
   /** Optional protected API mount. Its middleware runs before its router/body parsers. */
   /** Private demo password; production reads RINOVYX_DEMO_ACCESS_PASSWORD. */
   readonly demoAccessPassword?: string;
+  /** Separate finance-operator password; never falls back to the store demo password. */
+  readonly demoFinancePassword?: string;
   /** HMAC secret for private demo sessions; production reads RINOVYX_DEMO_SESSION_SECRET. */
   readonly demoSessionSecret?: string;
   /** Restrict every route except /health for a dedicated demo-only Render service. */
@@ -42,21 +44,23 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   const loginRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
   const expectedPassword = options.demoAccessPassword ?? process.env.RINOVYX_DEMO_ACCESS_PASSWORD;
+  const expectedFinancePassword = options.demoFinancePassword ?? process.env.RINOVYX_FINANCE_ACCESS_PASSWORD;
   const sessionSecret = options.demoSessionSecret ?? process.env.RINOVYX_DEMO_SESSION_SECRET;
   const cookieName = "__Host-rinovyx_demo_session";
+  const financeCookieName = "__Host-rinovyx_finance_session";
   const sessionLifetimeSeconds = 8 * 60 * 60;
   const loginPage = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ورود امن | RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080b13;color:#f5f7fb;font-family:Tahoma,Arial,sans-serif;padding:20px}.panel{width:min(100%,420px);padding:30px;border:1px solid #26334b;border-radius:22px;background:#101827;box-shadow:0 24px 80px #0008}h1{font-size:25px;margin:0 0 8px}.sub{color:#a9b4c8;line-height:1.8;margin:0 0 24px}label{display:block;margin:14px 0 7px;color:#cbd5e1}input{width:100%;padding:14px;border-radius:11px;border:1px solid #34445e;background:#080f1d;color:white;font-size:16px}button{width:100%;padding:14px;margin-top:20px;border:0;border-radius:11px;background:#168cff;color:white;font-weight:bold;font-size:16px;cursor:pointer}.mark{color:#ff8124;font-weight:bold;letter-spacing:2px}.hint{font-size:12px;color:#8391a8;margin-top:18px}</style><main class="panel"><div class="mark">RINOVYX</div><h1>ورود به پنل آزمایشی</h1><p class="sub">این محیط خصوصی است. برای ورود، اطلاعات دسترسی را وارد کنید.</p><form method="post" action="/auth/login" autocomplete="on"><label for="username">نام کاربری</label><input id="username" name="username" value="rinovyx-demo" autocomplete="username" required><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">ورود امن</button></form><p class="hint">نشست ورود پس از ۸ ساعت منقضی می‌شود.</p></main></html>`;
-  const signSession = (expiresAt: number): string => {
-    const payload = Buffer.from(JSON.stringify({ sub: "rinovyx-demo", exp: expiresAt })).toString("base64url");
+  const signSession = (expiresAt: number, subject = "rinovyx-demo"): string => {
+    const payload = Buffer.from(JSON.stringify({ sub: subject, exp: expiresAt })).toString("base64url");
     const signature = createHmac("sha256", sessionSecret ?? "").update(payload).digest("base64url");
     return `${payload}.${signature}`;
   };
-  const hasValidSession = (req: express.Request): boolean => {
+  const hasValidSession = (req: express.Request, expectedSubject = "rinovyx-demo", expectedCookieName = cookieName): boolean => {
     if (!sessionSecret || sessionSecret.length < 32) return false;
     const cookieHeader = req.get("cookie") ?? "";
-    const match = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
+    const match = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${expectedCookieName}=`));
     if (!match) return false;
-    const token = match.slice(cookieName.length + 1);
+    const token = match.slice(expectedCookieName.length + 1);
     const separator = token.lastIndexOf(".");
     if (separator <= 0) return false;
     const payload = token.slice(0, separator);
@@ -65,7 +69,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
     try {
       const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; exp?: number };
-      return decoded.sub === "rinovyx-demo" && typeof decoded.exp === "number" && decoded.exp > Math.floor(Date.now() / 1000);
+      return decoded.sub === expectedSubject && typeof decoded.exp === "number" && decoded.exp > Math.floor(Date.now() / 1000);
     } catch { return false; }
   };
   const demoSession: RequestHandler = (req, res, next) => {
@@ -77,10 +81,19 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     if (hasValidSession(req)) { next(); return; }
     res.redirect(302, "/login");
   };
+  const financeSession: RequestHandler = (req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!expectedFinancePassword || !sessionSecret || sessionSecret.length < 32) {
+      res.status(503).send("Independent finance access is not configured");
+      return;
+    }
+    if (hasValidSession(req, "rinovyx-finance", financeCookieName)) { next(); return; }
+    res.redirect(302, "/finance/login");
+  };
   const demoOnly = options.demoOnly ?? process.env.RINOVYX_DEMO_ONLY === "true";
   if (demoOnly) {
     application.use((req, res, next) => {
-      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout") return next();
+      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login") return next();
       return demoSession(req, res, next);
     });
   } else {
@@ -93,6 +106,50 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
       return;
     }
     res.type("html").send(loginPage);
+  });
+  application.get("/finance/login", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!expectedFinancePassword || !sessionSecret || sessionSecret.length < 32) {
+      res.status(503).send("Independent finance access is not configured");
+      return;
+    }
+    res.type("html").send(financeLoginPage);
+  });
+  application.post("/auth/finance/login", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const origin = req.get("origin");
+    const expectedOrigin = `${req.protocol}://${req.get("host")}`;
+    if (!origin || origin !== expectedOrigin) { res.status(403).send("Invalid request origin"); return; }
+    if (!expectedFinancePassword || !sessionSecret || sessionSecret.length < 32) {
+      res.status(503).send("Independent finance access is not configured");
+      return;
+    }
+    const username = typeof req.body?.username === "string" ? req.body.username : "";
+    const suppliedPassword = Buffer.from(typeof req.body?.password === "string" ? req.body.password : "");
+    const configuredPassword = Buffer.from(expectedFinancePassword);
+    const validPassword = suppliedPassword.length === configuredPassword.length && timingSafeEqual(suppliedPassword, configuredPassword);
+    if (username !== "rinovyx-finance" || !validPassword) {
+      res.status(401).type("html").send(financeLoginPage.replace("<h1>ورود مسئول مستقل امور مالی</h1>", "<h1>اطلاعات ورود نادرست است</h1>"));
+      return;
+    }
+    const expiresAt = Math.floor(Date.now() / 1000) + sessionLifetimeSeconds;
+    res.setHeader("Set-Cookie", `${financeCookieName}=${signSession(expiresAt, "rinovyx-finance")}; Path=/; Max-Age=${sessionLifetimeSeconds}; HttpOnly; Secure; SameSite=Strict`);
+    res.redirect(303, "/platform/finance");
+  });
+  application.post("/auth/logout", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res, next) => {
+    if (hasValidSession(req, "rinovyx-finance", financeCookieName)) {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Set-Cookie", `${financeCookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
+      res.redirect(303, "/finance/login");
+      return;
+    }
+    next();
+  });
+  application.post("/auth/finance/logout", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!hasValidSession(req, "rinovyx-finance", financeCookieName)) { res.status(401).end(); return; }
+    res.setHeader("Set-Cookie", `${financeCookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
+    res.redirect(303, "/finance/login");
   });
   application.post("/auth/login", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -167,7 +224,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/demo-sw.js", { root: process.cwd() });
   });
 
-  application.get("/platform/finance", demoSession, (_req, res) => {
+  application.get("/platform/finance", financeSession, (_req, res) => {
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
