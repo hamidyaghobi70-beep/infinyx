@@ -1,13 +1,10 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createRinovyxMetaOAuthAttempt } from "../../src/security/meta-oauth-transaction.js";
-
 describe("RINOVYX Meta OAuth transaction", () => {
-  it("creates a random, hashed state bound to tenant/user without unsupported PKCE parameters", () => {
+  it("creates random hashed state bound to tenant/user without undocumented PKCE", () => {
     const now = new Date("2026-12-11T00:00:00.000Z");
-    const attempt = createRinovyxMetaOAuthAttempt({
-      provider: "instagram_login", tenantId: "tenant-1", initiatingUserId: "user-1", now
-    });
+    const attempt = createRinovyxMetaOAuthAttempt({ provider: "instagram_login", tenantId: "tenant-1", initiatingUserId: "user-1", now });
     expect(attempt.provider).toBe("instagram_login");
     expect(attempt.tenantId).toBe("tenant-1");
     expect(attempt.initiatingUserId).toBe("user-1");
@@ -17,29 +14,16 @@ describe("RINOVYX Meta OAuth transaction", () => {
     expect("codeChallenge" in attempt).toBe(false);
     expect(attempt.expiresAt.toISOString()).toBe("2026-12-11T00:10:00.000Z");
   });
-
   it("uses fresh state for every attempt", () => {
     const input = { provider: "messenger_api" as const, tenantId: "t", initiatingUserId: "u" };
-    expect(createRinovyxMetaOAuthAttempt(input).state)
-      .not.toBe(createRinovyxMetaOAuthAttempt(input).state);
+    expect(createRinovyxMetaOAuthAttempt(input).state).not.toBe(createRinovyxMetaOAuthAttempt(input).state);
   });
-
-  it("rejects invalid provider and unbounded/control-character bindings", () => {
-    expect(() => createRinovyxMetaOAuthAttempt({
-      provider: "unknown" as never, tenantId: "t", initiatingUserId: "u"
-    })).toThrow();
-    expect(() => createRinovyxMetaOAuthAttempt({
-      provider: "instagram_login", tenantId: "t\\n", initiatingUserId: "u"
-    })).toThrow();
-    expect(() => createRinovyxMetaOAuthAttempt({
-      provider: "instagram_login", tenantId: "t", initiatingUserId: ""
-    })).toThrow();
+  it("rejects invalid provider and unsafe bindings", () => {
+    expect(() => createRinovyxMetaOAuthAttempt({ provider: "unknown" as never, tenantId: "t", initiatingUserId: "u" })).toThrow();
+    expect(() => createRinovyxMetaOAuthAttempt({ provider: "instagram_login", tenantId: "t\n", initiatingUserId: "u" })).toThrow();
+    expect(() => createRinovyxMetaOAuthAttempt({ provider: "instagram_login", tenantId: "t", initiatingUserId: "" })).toThrow();
   });
-
   it("rejects an invalid transaction clock", () => {
-    expect(() => createRinovyxMetaOAuthAttempt({
-      provider: "instagram_login", tenantId: "t", initiatingUserId: "u",
-      now: new Date("invalid")
-    })).toThrow();
+    expect(() => createRinovyxMetaOAuthAttempt({ provider: "instagram_login", tenantId: "t", initiatingUserId: "u", now: new Date("invalid") })).toThrow();
   });
 });
