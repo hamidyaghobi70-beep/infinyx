@@ -111,3 +111,48 @@ A direct content-SHA comparison on PR #189's current head and its immediate base
 
 The safe next step is a single integration manifest covering the exact intended predecessor PRs and all migration files, followed by reconciliation against a disposable PostgreSQL migration ledger. No production database should be used for this work.
 
+
+
+## Exact migration inventory and CI-checker gap — 2026-12-11
+
+A fresh GitHub Contents API inventory was taken from the current branch refs. This is a filename inventory only; it does not establish which migrations have been applied to any database.
+
+| PR / branch | Migration files | Duplicate prefixes | Relevant result |
+|---|---:|---|---|
+| PR #174 `feat/rinovyx-buyer-checkout-payments` | 42 | none | Ends at buyer capability migration 047 |
+| PR #175 `feat/rinovyx-product-image-upload` | 46 | none | Adds media/receipt migrations 048–051 on top of the buyer-checkout line |
+| PR #177 `feature/rinovyx-hybrid-revenue-architecture` | 44 | 030 (two files) | Contains both daily settlement ledger and lead conversion tracking as prefix 030 |
+| PR #180 `feature/rinovyx-zarinpal-subscription-verification-adapter` | 45 | 030 (two files) | Inherits the duplicate 030 and adds subscription migration 047 |
+| OFG-02 `feature/rinovyx-ofg-02-calculation-engine` | 47 | 030 (two files) | Contains OFG-02 migrations 047, 048 and 049 |
+| PR #183 audit branch | 45 | none | Contains a generated checker, but it is not present on PR #189's current branch |
+| PR #189 `feat/rinovyx-v1-pilot-product-entitlement` | 47 | 030 (two files) | Includes both 030 files plus OFG-02 migrations 047–049 |
+
+### Newly confirmed blocker on PR #189
+
+PR #189's current tree contains both:
+- `030_rinovyx_daily_settlement_ledger.cjs`
+- `030_rinovyx_lead_conversion_tracking.cjs`
+
+Its current `package.json` `db:migrate:check` script syntax-checks the daily settlement migration but omits the lead-conversion migration. The generated `scripts/check-migrations.mjs` checker from PR #183 is absent from PR #189. Consequently, the successful CI result on PR #189 does **not** establish that its migration manifest has unique numeric prefixes or that every migration is covered by the current syntax-check command.
+
+This is a real migration integration defect, not merely a future-proofing concern. Do not execute `db:migrate:up` or merge this migration-bearing line until the duplicate prefix is resolved using the complete intended ancestry and the checker runs against the exact integrated candidate.
+
+### Prefix collision map
+
+- Prefix 030: two files coexist in PR #177, PR #180, OFG-02 and PR #189.
+- Prefix 047: buyer capability (PR #174/#175), subscription billing (PR #180), and OFG-02 financial snapshots (OFG-02/PR #189) are distinct migrations.
+- Prefix 048: product images (PR #175) and OFG-02 financial evidence are distinct migrations.
+- Prefix 049: buyer receipt upload (PR #175) and OFG-02 consumer provenance are distinct migrations.
+
+The PR #175 current branch inventory also includes 050 buyer receipt finance review and 051 app scan-transition EXECUTE revocation. These must be included in any eventual combined manifest.
+
+### Safe resolution procedure
+
+1. Freeze the exact intended predecessor graph and record each branch head/base SHA.
+2. Determine the canonical order of all intended migrations from that graph; do not select numbers based only on the highest visible prefix.
+3. Check every migration name against the actual migration ledger in a fresh disposable PostgreSQL database and, where applicable, the authoritative applied ledger of any shared non-production environment.
+4. Resolve duplicate prefixes without renaming any migration that may already have been applied. If an identity has been applied, use a reviewed forward-only corrective migration.
+5. Add the generated full-directory checker to the actual integration candidate and make it fail on duplicate prefixes and uncovered files.
+6. Run full migration-up, a repeat status/idempotency check, PostgreSQL role/RLS tests and exact-head CI on that same candidate SHA.
+
+No migration, DDL, database ledger, role/grant, production setting, payment or deployment was changed by this inventory. All financial and migration execution gates remain closed.
