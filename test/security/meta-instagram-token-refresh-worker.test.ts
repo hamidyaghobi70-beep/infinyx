@@ -50,7 +50,14 @@ describe("Meta Instagram token refresh worker",()=>{
   it("rejects duplicate lease claims before processing any work",async()=>{
     const claim={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"};
     const {port,finished}=makePort([claim,claim]);
-    await expect(runMetaInstagramTokenRefreshWorker({port,now})).rejects.toThrow("Duplicate Meta Instagram refresh claim.");
+    await expect(runMetaInstagramTokenRefreshWorker({port,now})).rejects.toThrow("Duplicate Meta Instagram refresh work item.");
+    expect(finished).toHaveLength(0);
+  });
+  it("rejects duplicate account work even when the adapter supplies different lease IDs",async()=>{
+    const first={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-a"};
+    const second={tenantId:"tenant-a",providerAccountId:"account-a",leaseId:"lease-b"};
+    const {port,finished}=makePort([first,second]);
+    await expect(runMetaInstagramTokenRefreshWorker({port,now})).rejects.toThrow("Duplicate Meta Instagram refresh work item.");
     expect(finished).toHaveLength(0);
   });
   it("counts a failed lease completion as failed without reporting a rotation",async()=>{
