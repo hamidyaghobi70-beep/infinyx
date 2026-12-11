@@ -7,6 +7,8 @@ Commercial decision: V1.0 pilot stores pay no monthly subscription. RINOVYX earn
 ## 1. V1.0 commercial rules
 
 - Pilot cohort: up to 10 stores; no setup fee and no monthly subscription during the defined pilot.
+- **Pilot product allowance: up to 20 active products per store for each of the first 10 pilot stores.** This is a temporary, cohort-specific V1.0 pilot entitlement, not a change to the general Free plan and not an unlimited allowance. It applies only to the first 10 stores accepted into the pilot. Any expansion beyond 10 stores or continuation after the pilot requires a separate Founder decision.
+- The ordinary Free plan limit remains 3 active products unless separately changed in a later approved release. Do not silently change Base/Professional/Commercial/Enterprise capacities or prices.
 - Revenue: commission on eligible merchandise sales only, using the approved category rate and an immutable order snapshot.
 - Commission is not based on seller profit. Store discounts do not change the approved commission rate.
 - Commission rates retained from the current approved policy:
@@ -17,7 +19,6 @@ Commercial decision: V1.0 pilot stores pay no monthly subscription. RINOVYX earn
   - Tools/equipment/parts: unresolved; do not activate this category until the Founder approves a rate.
 - No commission is assessed on an order with missing, disputed or unverified financial evidence.
 - Discounts, tax, shipping and other charges must come from authoritative evidence. Unknown values must not be assumed to be zero.
-- Existing plan capacity definitions are not silently changed. The current Free runtime cap is 3 active products; whether the 10 pilot stores receive a larger temporary product quota is an explicit Founder decision before onboarding. Do not imply that no-subscription means unlimited capacity.
 - The previous Base/Professional/Commercial/Enterprise prices remain archived for a later release. V1.0 must not show a purchase flow, request subscription payment, or grant paid entitlements.
 
 ## 2. Scope
@@ -25,7 +26,7 @@ Commercial decision: V1.0 pilot stores pay no monthly subscription. RINOVYX earn
 ### Must ship for a controlled pilot
 
 1. Store access: authenticated, tenant-isolated store account; store can manage only its own records.
-2. Product catalogue: create, edit, archive/restore and display products; enforce the approved active-product cap; validate price/category/availability.
+2. Product catalogue: create, edit, archive/restore and display products; enforce the 20-active-product pilot cap for the first 10 pilot stores only; validate price/category/availability.
 3. Buyer discovery: a shareable product/store page with clear seller identity, product facts, availability, total-price disclosure and contact/privacy boundaries.
 4. Order lifecycle: durable server-side order creation, idempotency, immutable item and financial snapshots, status history and cancellation/dispute states.
 5. Payment evidence: versioned seller payment instructions and buyer disclosure acknowledgement; secure private receipt intake, quarantine, malware scanning and restricted evidence retrieval.
@@ -63,18 +64,17 @@ Existing work in these areas is retained in its branches/PRs; it is not deleted.
 8. **Store and order persistence must be proven.** The currently deployed demo is a PWA/demo panel; demo product data is not evidence of durable production order persistence.
 9. **Demo exposure is not private.** Render service `rinovyx-private-demo-v03` currently has IP allow-list `0.0.0.0/0`; treat it as internet-accessible test software, not a private or production-safe service. Restrict access before using it with real customer/store data.
 10. **Exact-head verification is incomplete.** PR #187 is Draft/Open/Unmerged. Its recorded CI evidence is not complete for the latest verified head. Require fresh exact-head CI and browser E2E before release.
-11. **Commercial capacity needs a pilot decision.** Current Free runtime capacity is 3 active products. Confirm whether this is sufficient for pilot stores or approve a bounded temporary pilot quota before onboarding.
 
 ## 4. Integration order
 
-1. Freeze V1.0 commercial scope: commission-only, no subscription checkout; confirm pilot product quota and unresolved category rate.
+1. Freeze V1.0 commercial scope: commission-only, no subscription checkout; 20 active products per each of the first 10 pilot stores; unresolved category rate remains blocked.
 2. Select one canonical integration base and reconcile ancestry; do not merge parallel divergent PR stacks wholesale.
 3. Reconcile migration inventory and applied-ledger evidence before any schema execution.
 4. Close scanner attestation, private storage, file validation, retention, orphan cleanup and backup/restore controls.
 5. Complete buyer disclosure, seller payment instructions, checkout issuance, order placement and immutable financial snapshots.
 6. Complete independent receipt verification and bridge authoritative bank evidence to immutable seller `received_at`.
 7. Complete commission idempotency, refund/reversal handling, settlement statements and manual overdue review.
-8. Complete store/buyer/finance UI and role/tenant isolation.
+8. Complete store/buyer/finance UI and role/tenant isolation, including pilot-only product quota enforcement.
 9. Run unit, API, security, PostgreSQL/RLS, migration, browser RTL and end-to-end sales-cycle tests on the exact candidate commit.
 10. Run a closed internal rehearsal with synthetic data; then a controlled pilot only after legal/payment/privacy review and separate Founder release approval.
 
@@ -82,7 +82,7 @@ Existing work in these areas is retained in its branches/PRs; it is not deleted.
 
 A V1.0 candidate is not release-ready until all are true:
 
-- A store can securely create and manage its permitted products.
+- Each of the first 10 pilot stores can securely manage no more than 20 active products; the ordinary Free plan remains at 3 unless separately changed.
 - A buyer can see complete, accurate disclosures and place an order once, without duplicate creation.
 - The order stores immutable item, price, category, commission-rate and financial evidence snapshots.
 - Receipt files are private, validated, malware-scanned and cannot be marked clean by the ordinary application role.
