@@ -6,6 +6,7 @@ import {
 
 const input = {
   accessToken: "existing-long-lived-token",
+  tokenIssuedAt: new Date("2026-12-10T00:00:00.000Z"),
   tokenExpiresAt: new Date("2026-12-20T00:00:00.000Z"),
   now: new Date("2026-12-12T00:00:00.000Z")
 };
