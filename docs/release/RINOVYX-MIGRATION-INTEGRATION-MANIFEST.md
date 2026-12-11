@@ -1,3 +1,14 @@
+## 3. Observed branch ancestry constraints
+
+- PR #175 base `0c61a57` and PR #174 head `4b42cd6` share merge base `0c61a57`; PR #175 head is 137 commits ahead of that base, while PR #174 head is 44 commits ahead of it. Comparing the two heads reports a diverged history: 137 commits ahead, 44 behind.
+- PR #183 base `07dac10` is four commits behind PR #175 head `67f89ca`.
+- PR #180 base `2030826` and PR #177 head `c7f6ab0` share merge base `2030826`; PR #180 head is 34 commits ahead of that base, while PR #177 head is 10 commits ahead of it. Comparing the two heads reports a diverged history: 34 commits ahead, 10 behind.
+- PR #174 head `4b42cd6` and PR #177 head `c7f6ab0` are diverged, with merge base `cbbdb70`; the head-to-head comparison reports 545 commits ahead and 174 behind.
+- PR #174 head `4b42cd6` and PR #177 base `4bdc889` were separately observed as diverged, with merge base `cbbdb70`; that comparison reports 208 commits ahead and 174 behind.
+- PR #187/#189 pilot-capacity line remains separate from these payment/finance migration branches. PR #189 is seven commits ahead of #187, with #187 head as merge base.
+
+These are point-in-time observations. Re-fetch branch and PR SHAs before any future integration operation. Do not infer a safe linear order from the largest migration number or from PR creation order.
+
 # RINOVYX Migration Integration Manifest
 
 Status: integration planning only. This document records observed branch snapshots and migration filename collisions. It does not authorize migration execution, database changes, branch retargeting, merge, deployment, or financial activation.
@@ -20,37 +31,44 @@ PR #187's latest exact-head CI run completed successfully across all nine jobs, 
 
 ## 2. Observed migration inventory
 
-The following inventory was observed on the named feature snapshots. It is a filename inventory, not evidence that any migration has been applied to a database.
+The following inventory was obtained directly from the GitHub migration directories at the exact snapshots listed below. It is a filename inventory, not evidence that any migration has been applied to a database.
 
-| Snapshot / feature line | Migration files observed | Filename-prefix finding |
+| Snapshot / feature line | Migration files observed | Important contents |
 |---|---:|---|
-| PR #174 buyer checkout/payments, head `4b42cd6` | 42 | No duplicate prefixes observed; ends at buyer capability 047 |
-| PR #175 product image / buyer receipt, head `67f89ca` | 46 | No duplicate prefixes observed on this snapshot; includes 048–051 |
-| PR #177 hybrid revenue, head `c7f6ab0` | 44 | Duplicate prefix 030 |
-| PR #180 Zarinpal subscription adapter | 45 | Duplicate prefix 030; adds 047 subscription billing foundation |
-| OFG-02 calculation engine | 47 | Duplicate prefix 030; adds 047–049 financial snapshot/evidence/provenance |
-| PR #183 audit branch | 45 | No duplicate prefixes observed on this snapshot; generated checker exists on that branch |
-| PR #189 / its shared migration-bearing base | 47 | Duplicate prefix 030; includes OFG 047–049 |
+| PR #174 buyer checkout/payments, head `4b42cd6` | 42 | Buyer-line migrations 042–047, including capacity, taxonomy, category commission policy, buyer checkout evidence and buyer capability |
+| PR #175 product image / buyer receipt, head `67f89ca` | 46 | Inherits buyer-line 042–047; adds product images 048, buyer receipt upload 049, finance review 050 and scanner privilege revocation 051 |
+| PR #177 hybrid revenue, head `c7f6ab0` | 44 | Contains both 030 files and hybrid-revenue migrations 040–046, including seller full-payment assertion 041 and settlement outbox |
+| PR #180 Zarinpal subscription adapter, head `2708f35` | 45 | Hybrid-revenue line plus 047 subscription billing foundation |
+| OFG-02 / PR #189 shared base, head `8007646` | 47 | Hybrid-revenue line plus 047–049 order financial snapshot/evidence/provenance |
+| PR #183 audit branch, head `868d92a` | 45 | Generated checker exists on this audit branch; it is not present in the PR #189 base |
 
-### Known filename-prefix collisions
+### Complete known filename-prefix collisions across divergent feature lines
 
-| Prefix | Conflicting migration purposes | Observed location |
+| Prefix | Buyer checkout / upload line (#174/#175) | Hybrid / subscription / OFG line (#177/#180/OFG-02) |
 |---|---|---|
-| 030 | Daily settlement ledger vs. lead conversion tracking | Shared migration-bearing base / hybrid revenue line |
-| 047 | Buyer capability vs. subscription billing vs. order financial snapshots | PR #174/#175, PR #180, OFG-02 / PR #189 lineages |
-| 048 | Product images vs. order financial evidence | PR #175 vs. OFG-02 |
-| 049 | Buyer receipt upload vs. financial consumer provenance | PR #175 vs. OFG-02 |
+| 030 | `030_rinovyx_daily_settlement_ledger.cjs` | Both `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs` |
+| 042 | `042_rinovyx_free_active_product_capacity.cjs` | `042_rinovyx_commission_suspension_outbox.cjs` |
+| 043 | `043_rinovyx_product_taxonomy.cjs` | `043_rinovyx_commission_suspension_outbox_guards.cjs` |
+| 044 | `044_rinovyx_category_commission_policy.cjs` | `044_rinovyx_commission_suspension_outbox_claim_guards.cjs` |
+| 045 | `045_rinovyx_net_merchandise_commission_basis.cjs` | `045_rinovyx_commission_suspension_outbox_lease_tokens.cjs` |
+| 046 | `046_rinovyx_buyer_checkout_payment_evidence.cjs` | `046_rinovyx_commission_suspension_outbox_claim_recovery.cjs` |
+| 047 | `047_rinovyx_buyer_capability_status.cjs` | `047_rinovyx_subscription_billing_foundation.cjs` or `047_rinovyx_order_financial_snapshots.cjs` |
+| 048 | `048_rinovyx_product_images.cjs` | `048_rinovyx_order_financial_evidence.cjs` |
+| 049 | `049_rinovyx_buyer_receipt_upload.cjs` | `049_rinovyx_order_financial_consumer_provenance.cjs` |
 
-The duplicate 030 collision is already present in the shared migration-bearing base used by PR #189; PR #189 did not introduce it. The manually enumerated `db:migrate:check` script on that line checks `030_rinovyx_daily_settlement_ledger.cjs` but omits `030_rinovyx_lead_conversion_tracking.cjs`. The generated full-directory checker observed on PR #183 is not present in the PR #189 line. Therefore, passing CI on PR #189 does not establish that every migration is covered or that numeric prefixes are unique.
+The 042–047 collisions are not merely number reuse in unrelated files: the two feature lines implement different domain capabilities under the same migration prefixes. A combined candidate containing both lines would fail the unique-prefix validator for every conflicting prefix. Prefix 030 is additionally duplicated inside the hybrid/OFG line itself.
 
-## 3. Observed branch ancestry constraints
+The buyer-line commission basis migration 045 also changed meaning during development. The older PR #175 base snapshot contains `045_rinovyx_pre_discount_commission_basis.cjs`; PR #174 head and PR #175 head contain `045_rinovyx_net_merchandise_commission_basis.cjs`. The newer version defines commissionable merchandise after store-funded discounts, whereas the older version describes the pre-discount basis. Do not treat those blobs as interchangeable or silently select one without the approved commission policy and applied-ledger evidence.
 
-- PR #175 base `0c61a57` was observed 44 commits behind PR #174 head `4b42cd6`.
-- PR #183 base `07dac10` was observed four commits behind PR #175 head `67f89ca`.
-- PR #180 base `2030826` was observed ten commits behind PR #177 head `c7f6ab0`.
-- PR #174 head `4b42cd6` and PR #177 base `4bdc889` were observed as diverged, with merge base `cbbdb70`; the comparison reported 208 commits ahead and 174 behind.
+### Separate payment-evidence models
 
-These are point-in-time observations. Re-fetch branch and PR SHAs before any future integration operation. Do not infer a safe linear order from the largest migration number or from PR creation order.
+- Buyer checkout line (#174/#175): migration 046 creates seller payment instructions, buyer checkout capability and buyer-submitted receipt evidence; migrations 049/050 add upload and finance-review records. Migration 051 revokes ordinary-app execution on trusted scan transitions until a separately authenticated scanner identity exists.
+- Hybrid-revenue line (#177 and descendants): migration 041 creates an immutable `seller_full_payment` assertion with database-owned `received_at`. It is not the buyer's uploaded receipt and is not independent proof that the buyer paid.
+- PR #175 includes `RINOVYX-BUYER-RECEIPT-SELLER-RECEIPT-TIMESTAMP-BRIDGE-001.md`, explicitly marked integration design only. It states that buyer upload `submitted_at`, scan completion, and finance review `occurred_at` cannot start the seller's 24-hour settlement clock; a separately approved bridge to the seller receipt event is still required.
+
+These are distinct data models and lifecycle events. A successful buyer finance review does not automatically create the seller receipt required by the current 24-hour commission settlement clock. Do not merge these paths by assuming equivalent timestamps or equivalent evidence.
+
+The unique-prefix checker is a repository policy guard. Duplicate prefixes indicate an ambiguous/inconsistent migration lineage for this project; this document does not claim that the migration runner itself necessarily rejects duplicate numeric prefixes. Regardless of runner behavior, the full integration candidate must have an explicit, reviewed order and authoritative migration-ledger reconciliation.
 
 ## 4. Required integration procedure
 
@@ -86,10 +104,12 @@ A separate draft PR #192 was created from the exact shared base snapshot `800764
 
 - PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/192
 - Branch: `build/rinovyx-complete-migration-check`
-- Head: `f27f9f7f98709ad45d3d928316f8090266afff49`
+- Latest verified head after hardening: `ec7e3c80ba562c15a0b2d2bdfd0b6de89bdf5048`
 - Changes: add `scripts/check-migrations.mjs` and replace the manually enumerated `db:migrate:check` command with `node scripts/check-migrations.mjs`.
-- The checker enumerates all `.cjs` files in `migrations/`, validates numbered filenames and JavaScript syntax, and fails when a three-digit numeric prefix is duplicated.
-- The two conflicting prefix-030 files were both confirmed present on the candidate branch: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`.
-- At the time of this update, no GitHub Actions workflow run or commit status had been returned for the PR #192 head. The checker has been committed and the duplicate inputs are confirmed, but its execution result is not yet verified.
+- The checker enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
+- The two conflicting prefix-030 files were confirmed present on the candidate base: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`.
+- Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory.
+- GitHub Actions returned no workflow runs and no commit statuses for the PR #192 head at the time of verification. The fixture tests validate the checker logic but do not substitute for execution against the complete repository or CI.
+- The candidate is based on the OFG/hybrid migration line. If buyer checkout/upload branches are later introduced, the additional 042–049 prefix collisions in Section 2 must also be resolved.
 
 This candidate is validation-only. Its expected duplicate-prefix failure must be treated as a release blocker, not bypassed. The candidate does not establish the authoritative applied migration ledger and does not resolve any collision.
