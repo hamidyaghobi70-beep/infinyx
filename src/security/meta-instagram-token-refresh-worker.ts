@@ -1,0 +1,88 @@
+import type { MetaProviderConnectionRecord } from "../persistence/meta-provider-connection-repository.js";
+import { refreshAndRotateMetaInstagramConnection, type MetaInstagramTokenRotationOutcome } from "./meta-instagram-token-rotation.js";
+
+export interface MetaInstagramRefreshClaim {
+  readonly tenantId: string;
+  readonly providerAccountId: string;
+  readonly leaseId: string;
+}
+export interface MetaInstagramRefreshWork {
+  readonly connection: MetaProviderConnectionRecord;
+  readonly encryptionKey: Buffer;
+  readonly persist: Parameters<typeof refreshAndRotateMetaInstagramConnection>[0]["persist"];
+}
+export type MetaInstagramRefreshClaimOutcome = MetaInstagramTokenRotationOutcome | "failed";
+export interface MetaInstagramRefreshWorkerPort {
+  /** Must atomically claim due credentials across tenants with a bounded lease. */
+  claimDue(input: { readonly limit: number; readonly leaseSeconds: number }): Promise<readonly MetaInstagramRefreshClaim[]>;
+  /** Opens one claim inside its tenant-scoped authorization boundary. */
+  loadClaimed(claim: MetaInstagramRefreshClaim): Promise<MetaInstagramRefreshWork | null>;
+  /** Records a classified outcome and releases the lease atomically; no secrets/errors. */
+  finishClaim(claim: MetaInstagramRefreshClaim, outcome: MetaInstagramRefreshClaimOutcome): Promise<void>;
+}
+export interface MetaInstagramRefreshWorkerResult {
+  readonly claimed: number;
+  readonly rotated: number;
+  readonly conflicts: number;
+  readonly failed: number;
+}
+
+/** One bounded pass. The host supplies durable scheduling, DB leasing and the restricted worker role. */
+export async function runMetaInstagramTokenRefreshWorker(input: {
+  readonly port: MetaInstagramRefreshWorkerPort;
+  readonly batchSize?: number;
+  readonly concurrency?: number;
+  readonly leaseSeconds?: number;
+  readonly now?: Date;
+}): Promise<MetaInstagramRefreshWorkerResult> {
+  const batchSize = input.batchSize ?? 25;
+  const concurrency = input.concurrency ?? 3;
+  const leaseSeconds = input.leaseSeconds ?? 120;
+  if (!input || !input.port ||
+      !Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 100 ||
+      !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 10 ||
+      !Number.isSafeInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 900 ||
+      (input.now !== undefined && (!(input.now instanceof Date) || !Number.isFinite(input.now.getTime())))) {
+    throw new TypeError("Invalid Meta Instagram refresh worker configuration.");
+  }
+  const claims = await input.port.claimDue({ limit: batchSize, leaseSeconds });
+  if (!Array.isArray(claims) || claims.length > batchSize ||
+      claims.some(c => !c || typeof c.tenantId !== "string" || !c.tenantId ||
+        typeof c.providerAccountId !== "string" || !c.providerAccountId ||
+        typeof c.leaseId !== "string" || !c.leaseId)) {
+    throw new Error("Invalid Meta Instagram refresh claims.");
+  }
+  const counts = { rotated: 0, conflicts: 0, failed: 0 };
+  let next = 0;
+  const runners = Array.from({ length: Math.min(concurrency, claims.length) }, async () => {
+    while (next < claims.length) {
+      const claim = claims[next++];
+      if (!claim) continue;
+      let outcome: MetaInstagramRefreshClaimOutcome = "failed";
+      try {
+        const work = await input.port.loadClaimed(claim);
+        if (work && work.connection.tenantId === claim.tenantId &&
+            work.connection.providerAccountId === claim.providerAccountId) {
+          outcome = await refreshAndRotateMetaInstagramConnection({
+            connection: work.connection,
+            encryptionKey: work.encryptionKey,
+            persist: work.persist,
+            ...(input.now === undefined ? {} : { now: input.now })
+          });
+        }
+      } catch {
+        outcome = "failed";
+      }
+      try {
+        await input.port.finishClaim(claim, outcome);
+        if (outcome === "rotated") counts.rotated += 1;
+        else if (outcome === "conflict") counts.conflicts += 1;
+        else counts.failed += 1;
+      } catch {
+        counts.failed += 1;
+      }
+    }
+  });
+  await Promise.all(runners);
+  return Object.freeze({ claimed: claims.length, ...counts });
+}
