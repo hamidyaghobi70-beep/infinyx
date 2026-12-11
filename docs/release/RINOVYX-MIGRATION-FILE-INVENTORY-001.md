@@ -8,11 +8,14 @@ Verified snapshots:
 - **PR175 upload head** — `67f89ca52b3e664c9eb99132f2930083829fc704` (46 migration files)
 - **PR177 hybrid head** — `c7f6ab093f926425d10f1df61841e370bb15dc75` (44 migration files)
 - **PR180 subscription head** — `2708f35403224275de2d672850431fcbec3fbfd3` (45 migration files)
-- **OFG/PR189 shared base** — `800764693450ff7743c718b7a609af6d77f52a77` (47 migration files)
+- **OFG/PR189 shared base (historical snapshot)** — `800764693450ff7743c718b7a609af6d77f52a77` (47 migration files)
+- **PR187 merged base** — `88fa12b827bf65abb8c3221f8058746a34bd361f` (47 migration files; same migration filename set as the historical OFG/PR189 snapshot)
+- **PR189 reconciled head** — `6a044a949f36372ac820e72ffac2f69573fb5f8f` (47 migration files; same migration filename set)
+- **PR194 reconciled head** — `950e7b93e137e40cb4c063dce80f27344eb264fe` (47 migration files; same migration filename set)
 
 The identifiers below are Git blob SHA-1 values returned by GitHub for the exact file contents. They are content fingerprints, not database migration-ledger records. A matching filename with a different blob SHA means the source content differs and must be reconciled before integration.
 
-Total unique migration filenames across the six snapshots: **59**.
+Total unique migration filenames across the six original historical snapshots: **59**. The three subsequently verified pilot-line snapshots above retain the same 47 migration filenames as the historical OFG/PR189 snapshot; they do not add new migration filenames.
 
 | Prefix | Migration filename | Git blob SHA | Snapshot presence |
 |---|---|---|---|
@@ -126,5 +129,5 @@ Total unique migration filenames across the six snapshots: **59**.
 
 - This inventory proves which filenames and Git blob fingerprints exist at the listed commits; it does not prove whether any migration was applied to any database.
 - Never rename or renumber an already-applied migration. Reconcile against the authoritative migration ledger first.
-- The duplicate-prefix validator is a repository policy guard. It intentionally fails the current OFG/hybrid base on prefix 030 and will also expose 042–049 if buyer checkout/upload and hybrid/OFG lines are combined.
+- The duplicate-prefix validator is a repository policy guard. The current pilot-line checker permits only the exact, pinned pair of prefix-030 files and their exact Git blob fingerprints; any other duplicate prefix or content change fails closed. Prefixes 042–049 remain conflicting across the separate buyer checkout/upload and hybrid/OFG feature lines if those branches are combined.
 - Do not infer execution order from filenames alone. The final chain must be derived from reviewed branch ancestry, schema dependencies, and the applied migration ledger.
