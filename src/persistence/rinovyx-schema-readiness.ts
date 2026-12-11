@@ -35,7 +35,8 @@ const REQUIRED_RINOVYX_TABLES = Object.freeze([
   "platform_staff_role_assignments",
   "platform_finance_mfa_signing_keys",
   "platform_finance_mfa_assertion_uses",
-  "rinovyx_meta_oauth_transactions"
+  "rinovyx_meta_oauth_transactions",
+  "rinovyx_meta_provider_connections"
 ] as const);
 
 const REQUIRED_RINOVYX_FUNCTIONS = Object.freeze([
