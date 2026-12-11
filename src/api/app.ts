@@ -93,7 +93,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   const demoOnly = options.demoOnly ?? process.env.RINOVYX_DEMO_ONLY === "true";
   if (demoOnly) {
     application.use((req, res, next) => {
-      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login") return next();
+      if (req.path === "/health" || req.path === "/login" || req.path === "/auth/login" || req.path === "/auth/logout" || req.path === "/finance/login" || req.path === "/auth/finance/login" || req.path === "/platform/finance" || req.path === "/auth/finance/logout") return next();
       return demoSession(req, res, next);
     });
   } else {
@@ -135,15 +135,6 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     const expiresAt = Math.floor(Date.now() / 1000) + sessionLifetimeSeconds;
     res.setHeader("Set-Cookie", `${financeCookieName}=${signSession(expiresAt, "rinovyx-finance")}; Path=/; Max-Age=${sessionLifetimeSeconds}; HttpOnly; Secure; SameSite=Strict`);
     res.redirect(303, "/platform/finance");
-  });
-  application.post("/auth/logout", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res, next) => {
-    if (hasValidSession(req, "rinovyx-finance", financeCookieName)) {
-      res.setHeader("Cache-Control", "no-store");
-      res.setHeader("Set-Cookie", `${financeCookieName}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
-      res.redirect(303, "/finance/login");
-      return;
-    }
-    next();
   });
   application.post("/auth/finance/logout", (req, res) => {
     res.setHeader("Cache-Control", "no-store");
