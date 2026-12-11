@@ -4,7 +4,7 @@ import {
   MetaInstagramAuthorizationConfigurationError
 } from "../../src/security/meta-instagram-authorization.js";
 
-const redirectUri = "https://rinovyx.ir/api/marketing/meta/instagram/callback";
+const redirectUri = "https://rinovyx.ir/api/integrations/meta/instagram/callback";
 const embed = "https://www.instagram.com/oauth/authorize?client_id=123456789012345&redirect_uri=" +
   encodeURIComponent(redirectUri) +
   "&response_type=code&scope=instagram_business_basic";
