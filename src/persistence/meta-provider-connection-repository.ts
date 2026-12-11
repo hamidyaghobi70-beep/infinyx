@@ -64,6 +64,63 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
       );
     },
 
+    /**
+     * Compare-and-swap token rotation. A stale worker cannot overwrite a
+     * newer credential: the tenant, account, old ciphertext, issuance time,
+     * and expiry must all still match in the same UPDATE statement.
+     */
+    rotateAccessToken: async (input: {
+      readonly providerAccountId: string;
+      readonly expectedEncryptedAccessToken: Buffer;
+      readonly expectedTokenIssuedAt: Date;
+      readonly expectedTokenExpiresAt: Date;
+      readonly encryptedAccessToken: Buffer;
+      readonly tokenIssuedAt: Date;
+      readonly tokenExpiresAt: Date;
+    }): Promise<boolean> => {
+      if (!input || typeof input.providerAccountId !== "string" ||
+          input.providerAccountId.length < 1 || input.providerAccountId.length > 256 ||
+          !Buffer.isBuffer(input.expectedEncryptedAccessToken) ||
+          input.expectedEncryptedAccessToken.length < 1 ||
+          input.expectedEncryptedAccessToken.length > 8192 ||
+          !Buffer.isBuffer(input.encryptedAccessToken) ||
+          input.encryptedAccessToken.length < 1 || input.encryptedAccessToken.length > 8192 ||
+          !(input.expectedTokenIssuedAt instanceof Date) ||
+          !Number.isFinite(input.expectedTokenIssuedAt.getTime()) ||
+          !(input.expectedTokenExpiresAt instanceof Date) ||
+          !Number.isFinite(input.expectedTokenExpiresAt.getTime()) ||
+          input.expectedTokenExpiresAt.getTime() <= input.expectedTokenIssuedAt.getTime() ||
+          !(input.tokenIssuedAt instanceof Date) ||
+          !Number.isFinite(input.tokenIssuedAt.getTime()) ||
+          !(input.tokenExpiresAt instanceof Date) ||
+          !Number.isFinite(input.tokenExpiresAt.getTime()) ||
+          input.tokenIssuedAt.getTime() <= input.expectedTokenIssuedAt.getTime() ||
+          input.tokenExpiresAt.getTime() <= input.tokenIssuedAt.getTime()) {
+        throw new TypeError("Invalid Meta provider token rotation.");
+      }
+
+      const rows = await transaction.query<{ provider_account_id: string }>(
+        `UPDATE rinovyx_meta_provider_connections
+            SET encrypted_access_token = $7,
+                token_issued_at = $8,
+                token_expires_at = $9,
+                updated_at = now()
+          WHERE tenant_id = $1
+            AND provider = 'instagram_login'
+            AND provider_account_id = $2
+            AND encrypted_access_token = $3
+            AND token_issued_at = $4
+            AND token_expires_at = $5
+            AND token_expires_at > now()
+          RETURNING provider_account_id`,
+        [context.tenantId, input.providerAccountId,
+         input.expectedEncryptedAccessToken, input.expectedTokenIssuedAt,
+         input.expectedTokenExpiresAt, context.userId,
+         input.encryptedAccessToken, input.tokenIssuedAt, input.tokenExpiresAt]
+      );
+      return rows.length === 1 && rows[0]?.provider_account_id === input.providerAccountId;
+    },
+
     list: async (): Promise<readonly MetaProviderConnectionRecord[]> => {
       const rows = await transaction.query<{
         provider: "instagram_login";
