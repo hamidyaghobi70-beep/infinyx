@@ -185,7 +185,7 @@ async function readImage(file){let source,width,height,release=()=>{};if("create
 const $=id=>document.getElementById(id);
 function t(key){return copy[lang][key]||copy.fa[key]||key}
 const planLimits={free:3,base:30,professional:150,commercial:500,enterprise:2000};
-const planPrices={free:"0",base:"448500",professional:"1048500",commercial:"2235000",enterprise:null,special:null};
+const planPrices={free:"0",base:"448500",professional:"1048500",commercial:"2235000",enterprise:null};
 const planNames={free:{fa:"رایگان",en:"Free",ar:"مجانية"},base:{fa:"پایه",en:"Base",ar:"أساسية"},professional:{fa:"حرفه‌ای",en:"Professional",ar:"احترافية"},commercial:{fa:"تجاری",en:"Commercial",ar:"تجارية"},enterprise:{fa:"سازمانی",en:"Enterprise",ar:"مؤسسية"}};
 function updatePlanPreview(){
  const code=$("demoPlan").value,limit=planLimits[code],count=products.length,price=planPrices[code];
