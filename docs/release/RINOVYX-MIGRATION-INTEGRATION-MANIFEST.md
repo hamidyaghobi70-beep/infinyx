@@ -31,7 +31,7 @@ PR #187's latest exact-head CI run completed successfully across all nine jobs, 
 
 ## 2. Observed migration inventory
 
-The following inventory was obtained directly from the GitHub migration directories at the exact snapshots listed below. It is a filename inventory, not evidence that any migration has been applied to a database.
+The following inventory was obtained directly from the GitHub migration directories at the exact snapshots listed below. It is a filename inventory, not evidence that any migration has been applied to a database. The complete per-file Git blob fingerprint register is in [RINOVYX Migration File Inventory 001](RINOVYX-MIGRATION-FILE-INVENTORY-001.md), covering 59 unique filenames across six snapshots.
 
 | Snapshot / feature line | Migration files observed | Important contents |
 |---|---:|---|
@@ -123,7 +123,7 @@ Until the procedure above is completed and separately approved:
 - Head: `aad3ffb644704f11e45dc9c6d471cbe2ad7081af`
 - Changed paths: `.github/workflows/ci.yml`, `package.json`, `scripts/check-migrations.mjs`.
 - The latest validator enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
-- The exact-head GitHub Actions run is 48869250783. PostgreSQL RLS integration passed (7 test files, 59 tests), and dependency security audit passed. Ubuntu Node 22/24 and Windows Node 22/24 jobs passed install, typecheck and build, then failed exactly on duplicate prefix 030. Keycloak and remaining macOS matrix jobs were still running at the time of this update; terminal results are pending.
+- The exact-head GitHub Actions run is 48869250783. PostgreSQL RLS integration passed (7 test files, 59 tests), Keycloak interoperability passed, and dependency security audit passed. Ubuntu Node 22/24 and Windows Node 22/24 jobs passed install, typecheck and build, then failed exactly on duplicate prefix 030. The two macOS matrix jobs were still running/queued at the time of this update; terminal results are pending.
 - The PR is validation-only. It does not change migration files, execute migrations, or resolve the migration graph.
 
 Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory. The current candidate's expected duplicate-prefix failure must be treated as a release blocker, not bypassed.
