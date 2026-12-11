@@ -28,6 +28,12 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_TOKEN_BYTES = 8163;
 const MAX_TOKEN_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
 const REQUIRED_PERMISSION = "instagram_business_basic";
+const ALLOWED_PERMISSIONS = new Set([
+  "instagram_business_basic",
+  "instagram_business_content_publish",
+  "instagram_business_manage_comments",
+  "instagram_business_manage_messages"
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -141,7 +147,7 @@ export async function exchangeMetaInstagramAuthorizationCode(input: {
     const scopes = shortToken.permissions.split(",").map(scope => scope.trim()).filter(Boolean);
     if (!scopes.includes(REQUIRED_PERMISSION) ||
         new Set(scopes).size !== scopes.length ||
-        scopes.some(scope => !/^instagram_business_[a-z_]{1,64}$/u.test(scope))) {
+        scopes.some(scope => !ALLOWED_PERMISSIONS.has(scope))) {
       throw new MetaInstagramTokenExchangeError();
     }
 
