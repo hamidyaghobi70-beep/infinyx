@@ -227,6 +227,30 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("requires complete Meta Instagram credentials and an exact same-origin callback", () => {
+    const base = privateRuntimeEnvironment();
+    expect(() => loadConfig({
+      ...base,
+      RINOVYX_META_INSTAGRAM_EMBED_URL: "https://www.instagram.com/oauth/authorize?client_id=123&redirect_uri=https%3A%2F%2F127.0.0.1%3A3000%2Fapi%2Fintegrations%2Fmeta%2Finstagram%2Fcallback&response_type=code&scope=instagram_business_basic"
+    })).toThrow();
+
+    expect(loadConfig({
+      ...base,
+      RINOVYX_META_INSTAGRAM_EMBED_URL: "https://www.instagram.com/oauth/authorize?client_id=123&redirect_uri=https%3A%2F%2F127.0.0.1%3A3000%2Fapi%2Fintegrations%2Fmeta%2Finstagram%2Fcallback&response_type=code&scope=instagram_business_basic",
+      RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://127.0.0.1:3000/api/integrations/meta/instagram/callback",
+      RINOVYX_META_INSTAGRAM_APP_SECRET: "test-only-meta-secret"
+    })).toMatchObject({
+      RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://127.0.0.1:3000/api/integrations/meta/instagram/callback"
+    });
+
+    expect(() => loadConfig({
+      ...base,
+      RINOVYX_META_INSTAGRAM_EMBED_URL: "https://www.instagram.com/oauth/authorize?client_id=123",
+      RINOVYX_META_INSTAGRAM_REDIRECT_URI: "https://attacker.invalid/api/integrations/meta/instagram/callback",
+      RINOVYX_META_INSTAGRAM_APP_SECRET: "test-only-meta-secret"
+    })).toThrow();
+  });
+
   it("rejects an OIDC callback outside the configured HTTPS origin", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
