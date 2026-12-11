@@ -7,7 +7,6 @@ exports.up = pgm => {
       provider text NOT NULL,
       tenant_id text NOT NULL,
       initiating_user_id text NOT NULL,
-      encrypted_code_verifier bytea NOT NULL,
       redirect_uri text NOT NULL,
       expires_at timestamptz NOT NULL,
       consumed_at timestamptz,
@@ -20,8 +19,6 @@ exports.up = pgm => {
         FOREIGN KEY (tenant_id) REFERENCES tenants (id) ON DELETE CASCADE,
       CONSTRAINT rinovyx_meta_oauth_user_id_length
         CHECK (char_length(initiating_user_id) BETWEEN 1 AND 256),
-      CONSTRAINT rinovyx_meta_oauth_encrypted_verifier_length
-        CHECK (octet_length(encrypted_code_verifier) BETWEEN 1 AND 4096),
       CONSTRAINT rinovyx_meta_oauth_redirect_uri_https
         CHECK (redirect_uri ~ '^https://' AND position('#' in redirect_uri) = 0),
       CONSTRAINT rinovyx_meta_oauth_consumed_before_expiry

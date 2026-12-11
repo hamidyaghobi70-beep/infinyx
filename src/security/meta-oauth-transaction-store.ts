@@ -5,7 +5,6 @@ export interface MetaOAuthTransactionRecord {
   readonly provider: RinovyxMetaOAuthProvider;
   readonly tenantId: string;
   readonly initiatingUserId: string;
-  readonly encryptedCodeVerifier: Buffer;
   readonly redirectUri: string;
   readonly expiresAt: Date;
 }
@@ -14,7 +13,6 @@ export interface ConsumedMetaOAuthTransaction {
   readonly provider: RinovyxMetaOAuthProvider;
   readonly tenantId: string;
   readonly initiatingUserId: string;
-  readonly encryptedCodeVerifier: Buffer;
   readonly redirectUri: string;
   readonly expiresAt: Date;
 }
@@ -23,7 +21,7 @@ export interface ConsumedMetaOAuthTransaction {
  * Persistence boundary for short-lived OAuth transactions.
  * consume() MUST be implemented as one atomic conditional UPDATE/DELETE in
  * the caller's tenant-scoped transaction. A read followed by a write is not
- * an acceptable implementation because two callbacks could both win.
+ * acceptable because two callbacks could both win.
  */
 export interface MetaOAuthTransactionRepository {
   insert(record: MetaOAuthTransactionRecord): Promise<void>;
@@ -50,24 +48,19 @@ export class MetaOAuthTransactionStoreError extends Error {
 
 function validText(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 &&
-    value.length <= 256 && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
+    value.length <= 256 && !/[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value);
 }
 
-/**
- * Stores only the SHA-256 state digest and an encrypted PKCE verifier.
- * The raw state and verifier must never be persisted or logged.
- */
+/** Stores only the SHA-256 state digest and non-secret transaction binding. */
 export async function persistMetaOAuthAttempt(
   repository: MetaOAuthTransactionRepository,
   attempt: RinovyxMetaOAuthAttempt,
-  encryptedCodeVerifier: Buffer,
   redirectUri: string
 ): Promise<void> {
   if (!repository || typeof repository.insert !== "function" ||
       !attempt || !Buffer.isBuffer(attempt.stateHash) || attempt.stateHash.length !== 32 ||
-      !Buffer.isBuffer(encryptedCodeVerifier) || encryptedCodeVerifier.length < 1 ||
-      encryptedCodeVerifier.length > 4096 ||
       !validText(attempt.tenantId) || !validText(attempt.initiatingUserId) ||
+      !(attempt.expiresAt instanceof Date) || !Number.isFinite(attempt.expiresAt.getTime()) ||
       typeof redirectUri !== "string" || redirectUri.length > 2048) {
     throw new TypeError("Invalid Meta OAuth transaction record.");
   }
@@ -82,7 +75,6 @@ export async function persistMetaOAuthAttempt(
       provider: attempt.provider,
       tenantId: attempt.tenantId,
       initiatingUserId: attempt.initiatingUserId,
-      encryptedCodeVerifier: Buffer.from(encryptedCodeVerifier),
       redirectUri: parsed.toString(),
       expiresAt: new Date(attempt.expiresAt)
     }));
@@ -93,8 +85,8 @@ export async function persistMetaOAuthAttempt(
 
 /**
  * Consumes an OAuth state exactly once, bound to the tenant, initiating user,
- * and provider established before redirect. The callback query must not supply
- * tenant/user IDs. The repository must atomically reject expired/consumed rows.
+ * and provider established before redirect. Callback query data cannot supply
+ * tenant/user identity. The repository atomically rejects expired/consumed rows.
  */
 export async function consumeMetaOAuthAttempt(
   repository: MetaOAuthTransactionRepository,
@@ -126,7 +118,7 @@ export async function consumeMetaOAuthAttempt(
     if (result.provider !== input.provider ||
         result.tenantId !== input.binding.tenantId ||
         result.initiatingUserId !== input.binding.initiatingUserId ||
-        !Buffer.isBuffer(result.encryptedCodeVerifier) ||
+        typeof result.redirectUri !== "string" ||
         !(result.expiresAt instanceof Date) || result.expiresAt.getTime() <= now.getTime()) {
       throw new MetaOAuthTransactionStoreError();
     }
@@ -134,7 +126,6 @@ export async function consumeMetaOAuthAttempt(
       provider: result.provider,
       tenantId: result.tenantId,
       initiatingUserId: result.initiatingUserId,
-      encryptedCodeVerifier: Buffer.from(result.encryptedCodeVerifier),
       redirectUri: result.redirectUri,
       expiresAt: new Date(result.expiresAt)
     });

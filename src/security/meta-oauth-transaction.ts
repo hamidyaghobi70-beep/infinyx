@@ -7,19 +7,14 @@ export interface RinovyxMetaOAuthAttempt {
   /** Raw state is returned once for the authorization URL; persist only stateHash. */
   readonly state: string;
   readonly stateHash: Buffer;
-  /** Encrypt this verifier at rest; never expose it to the browser. */
-  readonly codeVerifier: string;
-  readonly codeChallenge: string;
-  readonly codeChallengeMethod: "S256";
   readonly tenantId: string;
   readonly initiatingUserId: string;
   readonly expiresAt: Date;
 }
 
 const OAUTH_STATE_BYTES = 32;
-const PKCE_VERIFIER_BYTES = 32;
 const STATE_TTL_MS = 10 * 60 * 1000;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;
 
 function validBinding(value: string): boolean {
   return typeof value === "string" && value.length >= 1 &&
@@ -27,9 +22,9 @@ function validBinding(value: string): boolean {
 }
 
 /**
- * Create a short-lived, tenant/user-bound OAuth transaction.
- * The caller must persist stateHash, encrypted codeVerifier, provider,
- * tenant/user IDs and expiry with single-use semantics before redirecting.
+ * Create a short-lived, tenant/user-bound OAuth state transaction.
+ * This flow deliberately does not add PKCE parameters: Meta's Instagram
+ * Business Login documentation does not establish PKCE support.
  */
 export function createRinovyxMetaOAuthAttempt(input: {
   readonly provider: RinovyxMetaOAuthProvider;
@@ -49,18 +44,10 @@ export function createRinovyxMetaOAuthAttempt(input: {
   }
 
   const state = randomBytes(OAUTH_STATE_BYTES).toString("base64url");
-  const codeVerifier = randomBytes(PKCE_VERIFIER_BYTES).toString("base64url");
-  const codeChallenge = createHash("sha256")
-    .update(codeVerifier, "ascii")
-    .digest("base64url");
-
   return Object.freeze({
     provider: input.provider,
     state,
     stateHash: createHash("sha256").update(state, "ascii").digest(),
-    codeVerifier,
-    codeChallenge,
-    codeChallengeMethod: "S256",
     tenantId: input.tenantId,
     initiatingUserId: input.initiatingUserId,
     expiresAt: new Date(now.getTime() + STATE_TTL_MS)
