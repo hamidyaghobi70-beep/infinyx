@@ -1,0 +1,101 @@
+import { getTenantTransactionContext, type TenantTransaction } from "./tenant-transaction.js";
+
+export interface MetaProviderConnectionInput {
+  readonly provider: "instagram_login";
+  readonly providerAccountId: string;
+  readonly accountUsername: string | null;
+  readonly encryptedAccessToken: Buffer;
+  readonly grantedScopes: readonly string[];
+  readonly tokenExpiresAt: Date;
+  readonly connectedByUserId: string;
+}
+
+export interface MetaProviderConnectionRecord extends MetaProviderConnectionInput {
+  readonly tenantId: string;
+}
+
+/**
+ * Tenant-bound persistence for provider credentials. Call only inside a live
+ * authorized tenant transaction; encryption must happen before this boundary.
+ */
+export function createPostgresMetaProviderConnectionRepository(transaction: TenantTransaction) {
+  const context = getTenantTransactionContext(transaction);
+
+  return Object.freeze({
+    upsert: async (input: MetaProviderConnectionInput): Promise<void> => {
+      if (input.provider !== "instagram_login" ||
+          typeof input.providerAccountId !== "string" ||
+          input.providerAccountId.length < 1 || input.providerAccountId.length > 256 ||
+          (input.accountUsername !== null &&
+            (typeof input.accountUsername !== "string" ||
+             input.accountUsername.length < 1 || input.accountUsername.length > 128)) ||
+          !Buffer.isBuffer(input.encryptedAccessToken) ||
+          input.encryptedAccessToken.length < 1 || input.encryptedAccessToken.length > 8192 ||
+          !Array.isArray(input.grantedScopes) || input.grantedScopes.length > 32 ||
+          input.grantedScopes.some(scope => typeof scope !== "string" ||
+            scope.length < 1 || scope.length > 128) ||
+          !(input.tokenExpiresAt instanceof Date) ||
+          !Number.isFinite(input.tokenExpiresAt.getTime()) ||
+          input.connectedByUserId !== context.userId) {
+        throw new TypeError("Invalid Meta provider connection.");
+      }
+
+      await transaction.query(
+        `INSERT INTO rinovyx_meta_provider_connections
+           (tenant_id, provider, provider_account_id, account_username,
+            encrypted_access_token, granted_scopes, token_expires_at,
+            connected_by_user_id, connected_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), now())
+         ON CONFLICT (tenant_id, provider, provider_account_id)
+         DO UPDATE SET account_username = EXCLUDED.account_username,
+                       encrypted_access_token = EXCLUDED.encrypted_access_token,
+                       granted_scopes = EXCLUDED.granted_scopes,
+                       token_expires_at = EXCLUDED.token_expires_at,
+                       connected_by_user_id = EXCLUDED.connected_by_user_id,
+                       updated_at = now()`,
+        [context.tenantId, input.provider, input.providerAccountId,
+         input.accountUsername, input.encryptedAccessToken,
+         [...input.grantedScopes], input.tokenExpiresAt, context.userId]
+      );
+    },
+
+    list: async (): Promise<readonly MetaProviderConnectionRecord[]> => {
+      const rows = await transaction.query<{
+        provider: "instagram_login";
+        provider_account_id: string;
+        account_username: string | null;
+        encrypted_access_token: Buffer;
+        granted_scopes: string[];
+        token_expires_at: Date | string;
+        connected_by_user_id: string;
+      }>(
+        `SELECT provider, provider_account_id, account_username,
+                encrypted_access_token, granted_scopes, token_expires_at,
+                connected_by_user_id
+           FROM rinovyx_meta_provider_connections
+          WHERE tenant_id = $1
+          ORDER BY connected_at DESC, provider_account_id`,
+        [context.tenantId]
+      );
+      return Object.freeze(rows.map(row => {
+        const expiresAt = row.token_expires_at instanceof Date
+          ? new Date(row.token_expires_at) : new Date(row.token_expires_at);
+        if (!Buffer.isBuffer(row.encrypted_access_token) ||
+            !Number.isFinite(expiresAt.getTime()) ||
+            row.provider !== "instagram_login") {
+          throw new Error("Invalid Meta provider connection row.");
+        }
+        return Object.freeze({
+          tenantId: context.tenantId,
+          provider: row.provider,
+          providerAccountId: row.provider_account_id,
+          accountUsername: row.account_username,
+          encryptedAccessToken: Buffer.from(row.encrypted_access_token),
+          grantedScopes: Object.freeze([...row.granted_scopes]),
+          tokenExpiresAt: expiresAt,
+          connectedByUserId: row.connected_by_user_id
+        });
+      }));
+    }
+  });
+}
