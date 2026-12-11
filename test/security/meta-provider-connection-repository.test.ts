@@ -53,7 +53,6 @@ describe("Meta provider connection repository", () => {
         encryptedAccessToken: Buffer.from("encrypted"),
         grantedScopes: ["instagram_business_basic"],
         tokenIssuedAt: new Date("2026-12-11T00:00:00.000Z"),
-        tokenIssuedAt: new Date("2026-12-11T00:00:00.000Z"),
         tokenExpiresAt: new Date("2027-01-01T00:00:00.000Z"),
         connectedByUserId: userId
       });
@@ -76,6 +75,7 @@ describe("Meta provider connection repository", () => {
         accountUsername: null,
         encryptedAccessToken: Buffer.from("encrypted"),
         grantedScopes: [],
+        tokenIssuedAt: new Date("2026-12-11T00:00:00.000Z"),
         tokenExpiresAt: new Date("2027-01-01T00:00:00.000Z"),
         connectedByUserId: "22222222-2222-4222-8222-222222222222"
       });
