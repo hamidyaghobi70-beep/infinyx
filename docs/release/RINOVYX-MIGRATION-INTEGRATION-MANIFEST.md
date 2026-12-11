@@ -104,12 +104,12 @@ A separate draft PR #192 was created from the exact shared base snapshot `800764
 
 - PR: https://github.com/hamidyaghobi70-beep/infinyx/pull/192
 - Branch: `build/rinovyx-complete-migration-check`
-- Latest verified head after hardening: `ec7e3c80ba562c15a0b2d2bdfd0b6de89bdf5048`
-- Changes: add `scripts/check-migrations.mjs` and replace the manually enumerated `db:migrate:check` command with `node scripts/check-migrations.mjs`.
+- Latest verified head: `9cd3ac8d4deeb923a9765ec4d95d277ba6f173ff`
+- Changes: add `scripts/check-migrations.mjs`, replace the manually enumerated `db:migrate:check` command, and include the private demo base in CI push/pull-request branch filters.
 - The checker enumerates every entry in `migrations/`, rejects unexpected non-`.cjs` entries and malformed names, syntax-checks each migration file, and fails on duplicate three-digit prefixes.
 - The two conflicting prefix-030 files were confirmed present on the candidate base: `030_rinovyx_daily_settlement_ledger.cjs` and `030_rinovyx_lead_conversion_tracking.cjs`.
 - Isolated local fixture tests passed for duplicate-prefix rejection, malformed-name rejection, unexpected-extension rejection and a valid single-file directory.
-- GitHub Actions returned no workflow runs and no commit statuses for the PR #192 head at the time of verification. The fixture tests validate the checker logic but do not substitute for execution against the complete repository or CI.
-- The candidate is based on the OFG/hybrid migration line. If buyer checkout/upload branches are later introduced, the additional 042–049 prefix collisions in Section 2 must also be resolved.
+- The CI filter correction caused GitHub Actions run 48868505856 to be created for the exact PR #192 head; the run was queued at the time of this update. A terminal CI result is still pending.
+- If buyer checkout/upload branches are later introduced, the additional 042–049 prefix collisions in Section 2 must also be resolved.
 
 This candidate is validation-only. Its expected duplicate-prefix failure must be treated as a release blocker, not bypassed. The candidate does not establish the authoritative applied migration ledger and does not resolve any collision.
