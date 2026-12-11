@@ -101,9 +101,9 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
 
       const rows = await transaction.query<{ provider_account_id: string }>(
         `UPDATE rinovyx_meta_provider_connections
-            SET encrypted_access_token = $7,
-                token_issued_at = $8,
-                token_expires_at = $9,
+            SET encrypted_access_token = $6,
+                token_issued_at = $7,
+                token_expires_at = $8,
                 updated_at = now()
           WHERE tenant_id = $1
             AND provider = 'instagram_login'
@@ -115,7 +115,7 @@ export function createPostgresMetaProviderConnectionRepository(transaction: Tena
           RETURNING provider_account_id`,
         [context.tenantId, input.providerAccountId,
          input.expectedEncryptedAccessToken, input.expectedTokenIssuedAt,
-         input.expectedTokenExpiresAt, context.userId,
+         input.expectedTokenExpiresAt,
          input.encryptedAccessToken, input.tokenIssuedAt, input.tokenExpiresAt]
       );
       return rows.length === 1 && rows[0]?.provider_account_id === input.providerAccountId;
