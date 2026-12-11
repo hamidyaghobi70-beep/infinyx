@@ -30,6 +30,18 @@ describe("Meta Instagram long-lived token refresh", () => {
     expect(result.tokenExpiresAt.getTime()).toBeGreaterThan(input.tokenExpiresAt.getTime());
   });
 
+  it("rejects refresh before the token is 24 hours old", async () => {
+    let called = false;
+    const fetcher: typeof fetch = async () => {
+      called = true;
+      return new Response("{}");
+    };
+    await expect(refreshMetaInstagramLongLivedToken({
+      ...input, tokenIssuedAt: new Date("2026-12-11T12:00:00.000Z"), fetcher
+    })).rejects.toThrow(MetaInstagramTokenRefreshError);
+    expect(called).toBe(false);
+  });
+
   it("rejects an already expired token before making a request", async () => {
     let called = false;
     const fetcher: typeof fetch = async () => {
