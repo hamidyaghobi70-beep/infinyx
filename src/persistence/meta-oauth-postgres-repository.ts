@@ -56,7 +56,7 @@ export function createPostgresMetaOAuthTransactionRepository(
       if (rows.length !== 1) throw new Error("Meta OAuth transaction insert failed.");
     },
 
-    consume: async (input): Promise<ConsumedMetaOAuthTransaction | null> => {
+    consume: async (input: Parameters<MetaOAuthTransactionRepository["consume"]>[0]): Promise<ConsumedMetaOAuthTransaction | null> => {
       if (input.tenantId !== context.tenantId ||
           input.initiatingUserId !== context.userId) {
         throw new Error("Meta OAuth transaction binding mismatch.");
