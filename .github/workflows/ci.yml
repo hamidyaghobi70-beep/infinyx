@@ -137,8 +137,22 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      postgres-upgrade:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx_upgrade
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx_upgrade"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx
+      UPGRADE_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/infinyx_upgrade
       INFINYX_POSTGRES_INTEGRATION_URL: postgresql://postgres:postgres@localhost:5432/infinyx
       DATABASE_SSL: disable
       NODE_ENV: test
@@ -230,16 +244,7 @@ jobs:
 
           const expectedHistoricalCount = 36;
           const expectedCurrentCount = 47;
-          const adminUrl = new URL(process.env.DATABASE_URL);
-          adminUrl.pathname = '/postgres';
-          const upgradeUrl = new URL(process.env.DATABASE_URL);
-          upgradeUrl.pathname = '/infinyx_upgrade';
-          const admin = new pg.Pool({ connectionString: adminUrl.toString(), max: 1 });
-          try {
-            await admin.query('CREATE DATABASE infinyx_upgrade');
-          } finally {
-            await admin.end();
-          }
+          const upgradeUrl = new URL(process.env.UPGRADE_DATABASE_URL);
 
           const env = { ...process.env, DATABASE_URL: upgradeUrl.toString() };
           const run = (command, args) => {
