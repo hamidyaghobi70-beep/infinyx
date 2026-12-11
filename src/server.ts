@@ -102,7 +102,26 @@ try {
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
       ...(productMedia === undefined ? {} : { productMedia }),
       ...(financePool === undefined ? {} : { platformFinancePool: financePool }),
-      ...(financeMfaAssertionIssuer === undefined ? {} : { financeMfaAssertionIssuer })
+      ...(financeMfaAssertionIssuer === undefined ? {} : { financeMfaAssertionIssuer }),
+      ...(config.RINOVYX_META_INSTAGRAM_EMBED_URL &&
+          config.RINOVYX_META_INSTAGRAM_REDIRECT_URI &&
+          config.RINOVYX_META_INSTAGRAM_APP_SECRET
+        ? {
+            metaInstagramOAuth: {
+              dashboardEmbedUrl: config.RINOVYX_META_INSTAGRAM_EMBED_URL,
+              redirectUri: config.RINOVYX_META_INSTAGRAM_REDIRECT_URI,
+              appSecret: config.RINOVYX_META_INSTAGRAM_APP_SECRET,
+              transactionEncryptionKey: Buffer.from(
+                requiredRuntimeValue(config.TRANSACTION_ENCRYPTION_KEY_BASE64, "TRANSACTION_ENCRYPTION_KEY_BASE64"),
+                "base64"
+              ),
+              providerTokenEncryptionKey: Buffer.from(
+                requiredRuntimeValue(config.RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64, "RINOVYX_META_PROVIDER_TOKEN_ENCRYPTION_KEY_BASE64"),
+                "base64"
+              )
+            }
+          }
+        : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the

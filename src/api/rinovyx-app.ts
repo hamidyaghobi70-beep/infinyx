@@ -5,6 +5,7 @@ import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import type { RinovyxMediaDependencies } from "../storage/rinovyx-media-dependencies.js";
 import type { PlatformFinanceMfaAssertionIssuer } from "../security/platform-finance-mfa-assertion.js";
+import type { MetaInstagramOAuthRouterOptions } from "./meta-instagram-oauth-router.js";
 
 export interface RinovyxAuthenticatedApiAppOptions extends Omit<AuthenticatedApiAppOptions, "router" | "media"> {
   /** Omit until a durable private volume and healthy malware scanner are configured. */
@@ -13,6 +14,8 @@ export interface RinovyxAuthenticatedApiAppOptions extends Omit<AuthenticatedApi
   readonly platformFinancePool?: Pool;
   /** Omit until the database verifier key is provisioned; finance routes then fail closed with 503. */
   readonly financeMfaAssertionIssuer?: PlatformFinanceMfaAssertionIssuer;
+  /** Omit until Meta App Dashboard values and the owner-approved secret are provisioned. */
+  readonly metaInstagramOAuth?: Omit<MetaInstagramOAuthRouterOptions, "pool">;
 }
 
 /**
@@ -31,7 +34,8 @@ export async function createRinovyxAuthenticatedApiApp(
     options.oidc.platformFinanceMfaPolicy,
     options.productMedia,
     options.platformFinancePool,
-    options.financeMfaAssertionIssuer
+    options.financeMfaAssertionIssuer,
+    options.metaInstagramOAuth
   );
   return createAuthenticatedApiApp({
     ...options,
