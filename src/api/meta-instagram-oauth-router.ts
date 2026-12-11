@@ -16,7 +16,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 
-const COOKIE_NAME = "__Host-rinovyx-meta-oauth";
+const COOKIE_NAME = "__Secure-rinovyx-meta-oauth";
 const COOKIE_PATH = "/api/integrations/meta/instagram/callback";
 const MAX_CODE_LENGTH = 4096;
 
