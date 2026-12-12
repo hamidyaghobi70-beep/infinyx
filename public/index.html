@@ -605,7 +605,7 @@
       $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کمیسیون پذیرفته شده است":"پذیرش شرایط کمیسیون";
-      $("commission-policy-accept").disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText;
+      $("commission-policy-accept").disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
     }else{
       $("commission-policy-basis").textContent="اطلاعات شرایط کمیسیون هنوز از سرور دریافت نشده است.";
       $("commission-policy-terms").textContent="";
