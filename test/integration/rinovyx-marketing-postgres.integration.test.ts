@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
@@ -95,6 +96,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxFulfillmentRouter(appPool));
 
     const ownerPrincipal = await createTestPrincipal({
       issuer: "https://issuer.rinovyx.integration.test",
@@ -109,6 +111,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
     ownerApp.use(express.json());
     ownerApp.use(createRinovyxOrderRouter(appPool));
+    ownerApp.use(createRinovyxFulfillmentRouter(appPool));
     ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
