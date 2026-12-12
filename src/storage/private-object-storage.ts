@@ -61,7 +61,7 @@ function canonicalQuery(params: URLSearchParams): string {
 export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
   const endpoint = new URL(config.endpoint);
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
-      endpoint.search || endpoint.hash || !config.bucket ||
+      endpoint.search || endpoint.hash || (endpoint.pathname !== "/" && endpoint.pathname !== "") ||\n      !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u.test(config.bucket) ||
       !config.accessKeyId || !config.secretAccessKey || !config.region) {
     throw new TypeError("Private object storage configuration is invalid.");
   }
