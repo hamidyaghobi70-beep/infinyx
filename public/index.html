@@ -383,6 +383,12 @@
           <div class="mvp-list" id="growth-attribution-list"><div class="empty"><strong>فروشگاه را انتخاب کنید</strong><span>آمار کانال‌های جذب پس از احراز هویت نمایش داده می‌شود.</span></div></div>
           <p class="form-status" id="growth-attribution-status" role="status"></p>
         </article>
+        <article class="panel" style="margin-top:14px">
+          <div class="section-head"><h3>ثبت‌نام‌های موفق از دعوت فروشنده</h3><span>فقط ثبت‌نام تأییدشده؛ بدون پاداش مالی</span></div>
+          <div class="panel-sub">کد دعوت در زمان ساخت فروشگاه ثبت می‌شود. اطلاعات شخصی فروشنده دعوت‌شده به معرف نمایش داده نمی‌شود.</div>
+          <div class="mvp-list" id="growth-referrals-list"><div class="empty"><strong>فروشگاه را انتخاب کنید</strong><span>آمار ثبت‌نام‌های معتبر اینجا نمایش داده می‌شود.</span></div></div>
+          <p class="form-status" id="growth-referrals-status" role="status"></p>
+        </article>
       </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
@@ -430,6 +436,14 @@
     if (response.status === 401) { signedOut(); throw new Error("session_required"); }
     if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
     return payload;
+  }
+  function readSellerReferralCookie() {
+    const match=document.cookie.split(";").map(item=>item.trim()).find(item=>item.startsWith("rinovyx_seller_ref="));
+    if(!match)return null;
+    try{const value=decodeURIComponent(match.slice("rinovyx_seller_ref=".length));return /^[A-F0-9]{16,24}$/.test(value)?value:null;}catch{return null;}
+  }
+  function clearSellerReferralCookie() {
+    document.cookie="rinovyx_seller_ref=; Max-Age=0; Path=/; SameSite=Lax; Secure";
   }
   function setFormStatus(id, text, kind = "") {
     const node = $(id); if (!node) return;
@@ -1170,6 +1184,25 @@
       if(generation===requestGeneration)button.disabled=!selectedTenantId;
     }
   }
+  async function loadGrowthReferrals(tenantId,generation) {
+    const list=$("growth-referrals-list");
+    try{
+      const result=await api("/growth/referrals?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      list.textContent="";
+      const referrals=Array.isArray(result.referrals)?result.referrals:[];
+      if(!referrals.length)showEmpty(list,"هنوز دعوت فروشنده‌ای ثبت نشده است","پس از ساخت لینک دعوت فروشنده، ثبت‌نام‌های موفق در این بخش نمایش داده می‌شوند.");
+      referrals.forEach(item=>makeRow(list,"کد دعوت "+item.code,
+        "ثبت‌نام موفق فروشنده: "+item.successfulSellerSignups+
+        (item.latestConversionAt?" · آخرین ثبت‌نام: "+new Date(item.latestConversionAt).toLocaleString("fa-IR",{timeZone:storeTimezone}):"")));
+      setFormStatus("growth-referrals-status","آمار ثبت‌نام‌های معتبر از API احراز هویت‌شده دریافت شد؛ پاداش مالی محاسبه یا پرداخت نمی‌شود.","success");
+    }catch{
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      showEmpty(list,"آمار دعوت فروشنده در دسترس نیست","مجوز گزارش بازاریابی یا اتصال سرویس را بررسی کنید.");
+      setFormStatus("growth-referrals-status","دریافت آمار دعوت فروشنده انجام نشد.","error");
+    }
+  }
+
   async function loadGrowthLinks(tenantId,generation) {
     populateGrowthProducts();
     $("growth-link-submit").disabled=!["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
@@ -1268,6 +1301,7 @@
       await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
       void loadGrowthLinks(tenantId,generation);
+      void loadGrowthReferrals(tenantId,generation);
       void loadGrowthAttribution(tenantId,generation);
       void loadMarketingPerformance(tenantId,generation);
       void loadAgentAnalysis(tenantId,generation);
@@ -1343,8 +1377,10 @@
       await api("/tenant", "POST", {
         name: String(data.get("name") || ""),
         timezone: String(data.get("timezone") || "UTC"),
-        currencyCode: String(data.get("currencyCode") || "").trim().toUpperCase()
+        currencyCode: String(data.get("currencyCode") || "").trim().toUpperCase(),
+        ...(readSellerReferralCookie() ? { referralCode: readSellerReferralCookie() } : {})
       });
+      clearSellerReferralCookie();
       setFormStatus("workspace-create-status", "فروشگاه ایجاد شد؛ در حال بارگذاری فضای کاری…", "success");
       await loadWorkspaces();
     } catch (error) {
@@ -1353,7 +1389,9 @@
         ? "کد ارز معتبر ISO 4217 وارد کنید."
         : reason === "invalid_store_timezone"
           ? "منطقه زمانی معتبر انتخاب کنید."
-          : "ایجاد فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
+          : reason === "invalid_seller_referral_code"
+            ? "کد دعوت فروشنده معتبر نیست، غیرفعال شده یا منقضی شده است. کد را بررسی کنید."
+            : "ایجاد فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
       setFormStatus("workspace-create-status", message, "error");
     } finally {
       button.disabled = false;
