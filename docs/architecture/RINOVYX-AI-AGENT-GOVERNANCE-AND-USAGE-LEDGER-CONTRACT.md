@@ -39,13 +39,13 @@ The reservation amount is calculated from configured maximum input/output token 
 
 1. `RESERVED`: idempotent reservation and maximum spend have been persisted.
 2. `DISPATCH_AUTHORIZED`: budget check and reservation are committed; dispatch may now be attempted.
-3. `DISPATCHED`: provider dispatch is confirmed.
+3. `DISPATCHED`: the intent to dispatch is durably marked immediately before the network call. This deliberately errs on the side of holding budget if the process crashes before or during the call.
 4. `SETTLED`: validated provider usage and pinned pricing have produced the final cost.
 5. `RELEASED`: the system has authoritative evidence that no billable request was dispatched, or reconciliation proves no billable usage.
 6. `UNKNOWN_OUTCOME`: dispatch may have reached the provider, but the response is ambiguous. The maximum reservation remains held.
 7. `RECONCILIATION_REQUIRED`: provider outcome or cost requires authoritative reconciliation. An actual amount above the reservation is retained as evidence and is not silently accepted as settled.
 
-Retries after dispatch are prohibited unless provider idempotency is explicitly verified. A process timeout, crash, or lost response after dispatch must not release the reservation.
+The transition to `DISPATCHED` must be persisted before the network call. A crash or timeout from either `DISPATCH_AUTHORIZED` or `DISPATCHED` is treated as an ambiguous outcome and must retain the reservation for reconciliation. A reservation may be released automatically only while it is still `RESERVED`, before dispatch authorization. Retries after dispatch are prohibited unless provider idempotency is explicitly verified. A billable provider-cost observation can never be reclassified as not billable.
 
 ## Durable storage requirements before external AI
 
