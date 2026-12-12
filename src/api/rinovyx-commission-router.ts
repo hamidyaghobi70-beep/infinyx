@@ -34,7 +34,7 @@ interface AssessmentRow {
   readonly eligible_net_minor_units: string;
   readonly financial_snapshot_id: string | null;
   readonly calculation_version: string | null;
-  readonly rate_bps: number;
+  readonly rate_bps: number | null;
   readonly commission_minor_units: string;
   readonly settlement_date: string;
   readonly state: string;
