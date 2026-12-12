@@ -121,9 +121,10 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     }
   });
 
-  it("publishes only active, in-stock products and restricts storefront SQL functions to the backend role", async () => {
-    const result = await adminPool.query<{ storefront_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean }>(`
+  it("publishes only available products, rejects unavailable public order items, and restricts storefront SQL functions to the backend role", async () => {
+    const result = await adminPool.query<{ storefront_definition: string; order_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean }>(`
       SELECT pg_get_functiondef('public.rinovyx_get_public_storefront(text)'::regprocedure) AS storefront_definition,
+             pg_get_functiondef('public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)'::regprocedure) AS order_definition,
              EXISTS (
                SELECT 1 FROM pg_proc p
                CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
