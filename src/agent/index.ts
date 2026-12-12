@@ -38,3 +38,9 @@ export {
   type TokenPrice,
   type TokenUsage
 } from "./ai-usage-cost.js";
+export {
+  RinovyxAgentOperationGateway,
+  type RinovyxAgentOperationExecutor,
+  type RinovyxAgentOperationRequest,
+  type RinovyxAgentOperationResult
+} from "./rinovyx-agent-operation-gateway.js";
