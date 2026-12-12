@@ -47,10 +47,10 @@ const CODE = /^[A-Z0-9]{10,24}$/u;
 const CHANNELS = new Set<string>(RINOVYX_GROWTH_CHANNELS);
 
 export function createRinovyxGrowthCode(bytes = 12): string {
-  if (!Number.isInteger(bytes) || bytes < 8 || bytes > 18) {
+  if (!Number.isInteger(bytes) || bytes < 8 || bytes > 12) {
     throw new RangeError("Growth codes require 8 to 18 random bytes.");
   }
-  return randomBytes(bytes).toString("base64url").replace(/-/gu, "A").replace(/_/gu, "B").toUpperCase();
+  return randomBytes(bytes).toString("hex").toUpperCase();
 }
 
 export function hashRinovyxVisitorKey(value: string): string {
@@ -73,7 +73,7 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
   const isInvitation = input.kind === "customer_invite" || input.kind === "seller_invite";
   const host = isInvitation ? origin.hostname : `${input.storeSlug}.${origin.hostname}`;
   const path = input.kind === "product"
-    ? (input.productId && UUID.test(input.productId) ? `/products/${input.productId}` : null)
+    ? (input.productId && UUID.test(input.productId) ? "/" : null)
     : input.kind === "customer_invite" ? "/join/customer"
       : input.kind === "seller_invite" ? "/join/seller" : "/";
   if (!path) throw new TypeError("A valid product identifier is required.");

@@ -14,13 +14,13 @@ const code = "ABCDEFGHJKLMNPQR";
 
 describe("RINOVYX Growth Engine primitives", () => {
   it("creates high-entropy URL-safe codes and hashes visitor keys", () => {
-    expect(createRinovyxGrowthCode()).toMatch(/^[A-Z0-9]{16}$/u);
+    expect(createRinovyxGrowthCode()).toMatch(/^[A-F0-9]{24}$/u);
     expect(createRinovyxGrowthCode()).not.toBe(createRinovyxGrowthCode());
     expect(hashRinovyxVisitorKey(visitorKey)).toMatch(/^[a-f0-9]{64}$/u);
     expect(() => hashRinovyxVisitorKey("short")).toThrow(/visitor key/i);
   });
 
-  it("builds tenant-independent public store, product and invitation links only on HTTPS", () => {
+  it("builds storefront-host-aware public store, product and invitation links only on HTTPS", () => {
     const common = { tenantId, storeSlug: "blue-house", channel: "seller_social" as const };
     expect(buildRinovyxGrowthUrl({ ...common, kind: "store" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
@@ -29,7 +29,7 @@ describe("RINOVYX Growth Engine primitives", () => {
     expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
       .toContain("https://rinovyx.ir/join/seller?");
     expect(() => buildRinovyxGrowthUrl({ ...common, kind: "store" }, "http://rinovyx.ir", code)).toThrow(/HTTPS/u);
-    expect(() => buildRinovyxGrowthUrl({ ...common, kind: "product" }, "https://rinovyx.ir", code)).toThrow(/product identifier/u);
+    expect(buildRinovyxGrowthUrl({ ...common, kind: "product", productId: buyerId }, "https://rinovyx.ir", code))\n      .toContain("#product-00000000-0000-4000-8000-000000000002");
   });
 
   it("returns a safe QR payload and share copy without exposing visitor data", () => {
