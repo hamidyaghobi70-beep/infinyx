@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from "express";
+import { raw, Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
@@ -285,7 +285,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   router.post(
     "/api/public/storefront/orders/receipt-evidence",
     receiptEvidenceRateLimit,
-    express.raw({ type: ["image/jpeg", "image/png", "image/webp", "application/pdf"], limit: "5mb" }),
+    raw({ type: ["image/jpeg", "image/png", "image/webp", "application/pdf"], limit: "5mb" }),
     (request: Request, response: Response): void => {
       response.setHeader("Cache-Control", "no-store");
       response.setHeader("Referrer-Policy", "no-referrer");
@@ -296,7 +296,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         response.status(400).json({ error: "invalid_buyer_receipt_token" });
         return;
       }
-      if (!receiptStorage) {
+      const storage = receiptStorage;
+      if (!storage) {
         response.status(503).json({ error: "private_receipt_storage_not_configured" });
         return;
       }
@@ -335,13 +336,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         const digest = createHash("sha256").update(bytes).digest();
         const cleanup = async (): Promise<void> => {
           try {
-            const deletion = receiptStorage!.createDeleteUrl(objectKey, 60);
+            const deletion = storage.createDeleteUrl(objectKey, 60);
             await fetcher(deletion.url, { method: "DELETE", signal: AbortSignal.timeout(15000) });
           } catch { /* Private orphan cleanup is best-effort; no evidence row is created. */ }
         };
 
         try {
-          const upload = receiptStorage.createUploadUrl(objectKey, 300);
+          const upload = storage.createUploadUrl(objectKey, 300);
           const uploaded = await fetcher(upload.url, {
             method: "PUT",
             headers: { "content-type": contentType },
@@ -350,7 +351,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           });
           if (!uploaded.ok) throw new Error("Private object upload failed.");
 
-          const head = receiptStorage.createHeadUrl(objectKey, 60);
+          const head = storage.createHeadUrl(objectKey, 60);
           const verified = await fetcher(head.url, {
             method: "HEAD",
             signal: AbortSignal.timeout(15000)
