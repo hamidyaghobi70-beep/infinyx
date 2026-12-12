@@ -440,7 +440,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).toHaveBeenNthCalledWith(
       2,
       "SELECT public.rinovyx_record_buyer_receipt_evidence($1::bytea, $2, $3, $4::bigint, $5::bytea)::text AS evidence_id",
-      [expect.any(Buffer), `buyer-receipts/${orderId}/${expect.any(String)}`, "image/png", bytes.length, expect.any(Buffer)]
+      [expect.any(Buffer), expect.stringMatching(/^buyer-receipts\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/u), "image/png", bytes.length, expect.any(Buffer)]
     );
     expect(response.body.status).not.toBe("verified");
   });
