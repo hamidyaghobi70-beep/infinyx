@@ -10,7 +10,7 @@ describe("RINOVYX public storefront host routing", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders a standalone storefront page on its assigned subdomain", async () => {
+  it("renders products without exposing an unmediated checkout form", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
       slug: "atelier",
@@ -35,11 +35,13 @@ describe("RINOVYX public storefront host routing", () => {
     const response = await request(app).get("/").set("Host", "atelier.rinovyx.ir");
 
     expect(response.status).toBe(200);
-    expect(response.headers["content-type"]).toContain("text/html");
     expect(response.text).toContain("Atelier");
     expect(response.text).toContain("Handmade item");
-    expect(response.text).toContain("ثبت درخواست سفارش");
-    expect(response.text).toContain("می‌دانم این فقط درخواست سفارش است");
+    expect(response.text).toContain("ثبت سفارش به‌زودی فعال می‌شود");
+    expect(response.text).toContain("اطلاعات تماس خریدار و فروشنده");
+    expect(response.text).not.toContain("order-form");
+    expect(response.text).not.toContain('name="phone"');
+    expect(response.text).not.toContain("مستقیماً با فروشنده");
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
@@ -88,36 +90,61 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("submits a public order request against the storefront host without trusting forwarded hosts", async () => {
+  it("fails closed for storefront orders until mediated checkout is ready", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: "00000000-0000-4000-8000-000000000001" }] });
+    const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
+
     const response = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", "atelier.rinovyx.ir")
-      .set("X-Forwarded-Host", "other.rinovyx.ir")
       .send({
         name: "Buyer",
         phone: "+44123456789",
-        termsAccepted: true,
-        termsVersion: "storefront-buyer-terms-v1",
-        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 2 }]
+        email: "buyer@example.com",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
       });
 
-    expect(response.status).toBe(201);
-    expect(response.body.status).toBe("submitted_for_seller_review");
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(response.body.receiptConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_public_storefront_order");
-    expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
-    expect(query.mock.calls[0]?.[1]).toHaveLength(8);
-    expect(query.mock.calls[0]?.[1]?.[6]).toMatch(/^[a-f0-9]{64}$/u);
-    expect(query.mock.calls[0]?.[1]?.[6]).not.toBe(response.body.receiptConfirmationToken);
-    expect(query.mock.calls[0]?.[1]?.[7]).toBe("storefront-buyer-terms-v1");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "mediated_checkout_not_ready" });
+    expect(query).not.toHaveBeenCalled();
   });
 
+  it("rejects an empty order request while mediated checkout is unavailable", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({});
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "mediated_checkout_not_ready" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects storefront order submission on an unassigned host", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "attacker.example")
+      .send({ name: "Buyer" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "storefront_not_found" });
+    expect(query).not.toHaveBeenCalled();
+  });
 
   it("confirms buyer receipt using only a valid one-time bearer token", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
@@ -138,46 +165,6 @@ describe("RINOVYX public storefront host routing", () => {
       [expect.any(Buffer)]
     );
     expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
-  });
-
-  it("rejects malformed or contactless order requests before database access", async () => {
-    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-    const response = await request(app)
-      .post("/api/public/storefront/orders")
-      .set("Host", "atelier.rinovyx.ir")
-      .send({
-        name: "Buyer",
-        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
-      });
-
-    expect(response.status).toBe(400);
-    expect(query).not.toHaveBeenCalled();
-  });
-
-  it("rejects an order when buyer terms are not accepted", async () => {
-    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-    const response = await request(app)
-      .post("/api/public/storefront/orders")
-      .set("Host", "atelier.rinovyx.ir")
-      .send({
-        name: "Buyer",
-        phone: "+44123456789",
-        termsAccepted: false,
-        termsVersion: "storefront-buyer-terms-v1",
-        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
-      });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error).toBe("invalid_order_request");
-    expect(query).not.toHaveBeenCalled();
   });
 
   it("fails closed when the database function cannot be reached", async () => {
