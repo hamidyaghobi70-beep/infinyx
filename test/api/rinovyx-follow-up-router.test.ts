@@ -116,7 +116,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.suggestion).toMatchObject({
-      agent: "RINOVYX Acquisition & Follow-up Agent",
+      agent: "RINOVYX Smart Marketing Agent", capability: "recovery",
       sellerApprovalRequired: true, taskCreated: false, messageSent: false
     });
     expect(statements.some(sql => sql.includes("FROM customers c"))).toBe(true);
