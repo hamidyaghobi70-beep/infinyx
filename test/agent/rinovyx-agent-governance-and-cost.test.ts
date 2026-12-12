@@ -10,36 +10,37 @@ import {
   POSTGRES_BIGINT_MAX
 } from "../../src/agent/ai-usage-cost.js";
 
-describe("RINOVYX agent capability catalogue", () => {
-  it("defines the central coordinator and six task-specialist agents", () => {
-    expect(listRinovyxAgentPolicies().map(policy => policy.id)).toEqual([
-      "coordinator", "marketing", "sales", "support", "finance", "analytics", "product"
-    ]);
+describe("RINOVYX single-agent capability catalogue", () => {
+  it("exposes exactly one centrally operated Smart Marketing Agent", () => {
+    expect(listRinovyxAgentPolicies().map(policy => policy.id)).toEqual(["marketing"]);
     expect(getRinovyxAgentPolicy("marketing").label).toBe("عامل بازاریابی هوشمند");
   });
 
-  it("allows marketing drafts but never autonomous publication or messaging", () => {
+  it("allows marketing preparation but not publication, messaging or delegation", () => {
+    expect(authorizeRinovyxAgentOperation("marketing", "marketing.plan").allowed).toBe(true);
     expect(authorizeRinovyxAgentOperation("marketing", "marketing.content_draft").allowed).toBe(true);
-    expect(authorizeRinovyxAgentOperation("marketing", "campaign.publish").allowed).toBe(false);
-    expect(authorizeRinovyxAgentOperation("marketing", "message.send").allowed).toBe(false);
-  });
-
-  it("keeps money movement and sensitive final decisions outside agent authority", () => {
-    for (const operation of [
-      "payout.execute", "refund.execute", "settlement.finalize",
-      "commission_rate.change", "dispute.resolve"
-    ] as const) {
-      expect(authorizeRinovyxAgentOperation("finance", operation).allowed).toBe(false);
+    for (const operation of ["campaign.publish", "message.send", "workflow.delegate"] as const) {
+      expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
     }
   });
 
-  it("marks financial reconciliation proposals for independent finance approval", () => {
-    expect(authorizeRinovyxAgentOperation("finance", "finance.reconciliation.propose"))
-      .toMatchObject({ allowed: true, approval: "independent_finance" });
+  it("does not grant sales, support, finance, analytics or product-specialist capabilities", () => {
+    for (const operation of [
+      "customer.read", "customer.reply_draft", "order.read",
+      "finance.ledger.read", "finance.reconciliation.propose",
+      "analytics.report.read", "product.propose_update"
+    ] as const) {
+      expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
+    }
   });
 
-  it("denies capabilities not explicitly assigned to an agent", () => {
-    expect(authorizeRinovyxAgentOperation("sales", "finance.ledger.read").allowed).toBe(false);
+  it("keeps money movement and final commercial decisions outside agent authority", () => {
+    for (const operation of [
+      "payout.execute", "refund.execute", "settlement.finalize",
+      "commission_rate.change", "dispute.resolve", "price.change"
+    ] as const) {
+      expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
+    }
   });
 
   it("exposes deeply immutable policy data", () => {
