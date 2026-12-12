@@ -6,6 +6,10 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    CREATE UNIQUE INDEX rinovyx_seller_invite_code_global_unique
+      ON public.rinovyx_growth_links (link_code)
+      WHERE link_kind = 'seller_invite' AND channel = 'seller_referral';
+
     CREATE TABLE public.rinovyx_seller_referral_conversions (
       conversion_id uuid PRIMARY KEY,
       referrer_tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
