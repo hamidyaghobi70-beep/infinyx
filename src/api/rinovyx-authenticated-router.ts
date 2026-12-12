@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Pool } from "pg";
 import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
+import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
 import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
@@ -36,6 +37,7 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: Plat
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
+  router.use(createRinovyxGrowthRouter(pool));
   router.use(createRinovyxStoreRouter(pool));
   router.use(createRinovyxCustomerRouter(pool));
   router.use(createRinovyxFollowUpRouter(pool));
