@@ -829,6 +829,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       })
     ]);
 
+    await adminPool.query(
+      `INSERT INTO rinovyx_customer_attributions
+         (attribution_id, tenant_id, customer_id, campaign_id, referral_event_id, referred_at, expires_at)
+       VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+               clock_timestamp(), clock_timestamp() + interval '720 hours')`,
+      [randomUUID(), tenantA, customerId, campaignId, randomUUID()]
+    );
+
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
@@ -1688,6 +1696,9 @@ const fixtureClient = await adminPool.connect();
     const rateTenant = `rate-assessment-${randomUUID()}`;
     const campaignId = randomUUID();
     const orderId = randomUUID();
+    const rateCustomerId = randomUUID();
+    const rateAttributionId = randomUUID();
+    const rateReferralEventId = randomUUID();
     const rateProductId = randomUUID();
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
@@ -1712,6 +1723,11 @@ const fixtureClient = await adminPool.connect();
 const fixtureClient = await adminPool.connect();
     try {
       await fixtureClient.query("BEGIN");
+    await fixtureClient.query(
+      `INSERT INTO customers (customer_id, tenant_id, record_type, name, source)
+       VALUES ($1::uuid, $2, 'customer', 'Rate fixture customer', 'referral')`,
+      [rateCustomerId, rateTenant]
+    );
     await fixtureClient.query(
       `INSERT INTO orders
          (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
@@ -1742,6 +1758,28 @@ const fixtureClient = await adminPool.connect();
       `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
       [rateTenant, orderId]
+    );
+    await fixtureClient.query(
+      `WITH referral AS (
+         SELECT clock_timestamp() - interval '1 hour' AS referred_at
+       )
+       INSERT INTO rinovyx_customer_attributions
+         (attribution_id, tenant_id, customer_id, campaign_id, referral_event_id, referred_at, expires_at)
+       SELECT $1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+              referral.referred_at, referral.referred_at + interval '720 hours'
+         FROM referral`,
+      [rateAttributionId, rateTenant, rateCustomerId, campaignId, rateReferralEventId]
+    );
+    await fixtureClient.query(
+      `UPDATE orders o
+          SET customer_id = $3::uuid, attribution_id = a.attribution_id,
+              attribution_referred_at = a.referred_at,
+              attribution_expires_at = a.expires_at,
+              attribution_qualified_at = o.confirmed_at
+         FROM rinovyx_customer_attributions a
+        WHERE o.tenant_id = $1 AND o.order_id = $2::uuid
+          AND a.tenant_id = o.tenant_id AND a.attribution_id = $4::uuid`,
+      [rateTenant, orderId, rateCustomerId, rateAttributionId]
     );
 
       await fixtureClient.query("COMMIT");
