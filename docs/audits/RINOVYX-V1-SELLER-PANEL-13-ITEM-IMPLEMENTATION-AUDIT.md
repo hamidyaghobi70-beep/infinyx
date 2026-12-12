@@ -10,10 +10,10 @@ Audit baseline: branch `feat/rinovyx-v1-complete-pilot-20261212`, based on the m
 | 4 | Store logo and cover image | No dedicated store-image upload route/schema identified in the inspected seller API and migration set. | Missing/unverified. | Secure image upload, validation, storage policy, ownership checks, safe public rendering and tests. |
 | 5 | Product create/edit/list/archive and images | `src/api/rinovyx-store-router.ts`, migration 023 | Product metadata CRUD/category/price exists. No complete product-image upload path identified. | Complete panel UX, safe image handling and active-product limits. |
 | 6 | Price and product details | `src/api/rinovyx-store-router.ts`, migration 023 | Price/currency/category/name/description/SKU exist in source. | Verify UI, currency display, required-field rules and tests. |
-| 7 | Inventory management | Inspected product schema/API has no stock quantity/reservation lifecycle. | Missing. | Add tenant-scoped stock state, safe concurrent reservation/release, unavailable states and tests. |
+| 7 | Inventory management | Migration 061; `src/api/rinovyx-inventory-router.ts`; `src/api/rinovyx-store-router.ts`; `public/index.html` | Seller can set/read quantity and availability; writes lock the product row and append inventory events. Product creation/list and panel controls are connected. Checkout reservation/decrement is not implemented because public checkout remains disabled. | Add atomic reservation/decrement/release to mediated checkout and concurrency integration tests before enabling checkout. |
 | 8 | Product categories | `src/api/rinovyx-store-router.ts` | Approved category codes are validated in API. | Ensure seller UI exposes all approved categories and maps rates correctly. |
 | 9 | Seller order list/detail/management | `src/api/rinovyx-order-router.ts`, migration 026 | Authenticated seller order API exists. | Complete order panel UX and buyer-safe serialization; reconcile public orders and seller permissions. |
-| 10 | Preparation/dispatch/completion statuses | `src/api/rinovyx-order-router.ts`, order MVP contract | Current lifecycle is draft → confirmed → fulfilled or cancelled. Separate preparation and dispatched states are not represented. | Add validated lifecycle transitions, event history and buyer-visible tracking. |
+| 10 | Preparation/dispatch/completion statuses | Migration 062; `src/api/rinovyx-fulfillment-router.ts`; `src/api/rinovyx-order-router.ts`; `public/index.html` | Seller panel now advances confirmed orders through preparing → dispatched → completed; history is append-only. Completion closes the legacy order lifecycle. Buyer-facing tracking remains unimplemented while public checkout is disabled. | Add buyer-authorized status/history access and full database lifecycle tests. |
 | 11 | Store visit and channel statistics | `src/api/rinovyx-growth-router.ts`, migrations 058–059 | Consent-based landing views and channel aggregation exist. | Complete seller panel presentation, consent withdrawal UX and end-to-end analytics tests. |
 | 12 | Store/product/referral links and QR | `src/api/rinovyx-growth-router.ts`, `src/core/rinovyx-growth-engine.ts` | Seller-owned links, referral link kinds/channels and local QR generation exist. | Verify each link kind/target and panel UX; test seller-invite journey end-to-end. |
 | 13 | Smart Marketing Agent | `src/core/rinovyx-marketing-agent.ts`, agent API and tests | Local deterministic copy generation exists without external AI API spend. | Complete panel UX, use only verified product/store data, retain draft-only/no-auto-publish policy and test. |
@@ -25,6 +25,20 @@ The public storefront currently renders an explicit “checkout coming soon” m
 ## Referral code and channel clarification
 
 The Growth Engine supports `seller_invite` links and `seller_referral` as a channel. That proves a link/channel foundation exists; it does not by itself prove that a referred seller can complete signup, that referral attribution is persisted through onboarding, or that the seller panel reports those outcomes. V1 requires the invite → signup → attribution path and its tests. Referral rewards/payouts remain excluded from V1.
+
+
+
+## Implementation batch 1 — committed on the feature branch
+
+- Migration 061 adds optional stock quantity, availability state, and append-only inventory history.
+- Seller inventory GET/PATCH endpoints enforce authentication, tenant authorization, product-row locking, input validation and security audit.
+- Product creation and listing now include inventory fields; the seller panel can create and edit inventory.
+- The product form and category editor expose the full approved category set rather than the former four-category subset.
+- Migration 062 adds a separate fulfilment lifecycle and append-only event history; the seller panel uses the new progression and cannot use the legacy fulfil endpoint to bypass completion.
+- Existing fulfilled orders are backfilled as completed for the new fulfilment state.
+- API validation tests were added for inventory and fulfilment inputs. These tests have not yet been confirmed passing; CI is running on draft PR #212.
+
+The remaining critical work is still substantial: secure object storage and image upload, atomic inventory reservation/release in checkout, buyer-private order/contact records, mediated public checkout and buyer status access, seller referral conversion attribution, and the complete browser/database end-to-end journey.
 
 ## Verification limits
 
