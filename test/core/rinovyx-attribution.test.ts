@@ -70,6 +70,12 @@ describe("RINOVYX 30-day referral attribution", () => {
     expect(renewed.attributionId).not.toBe(original.attributionId);
   });
 
+  it("rejects malformed or tampered attribution records", () => {
+    const invalid = { ...referral(), expiresAtEpochMs: start + 31 * 24 * 60 * 60 * 1000 };
+    expect(() => isRinovyxOrderWithinAttributionWindow(invalid, start + 1))
+      .toThrowError(RinovyxAttributionError);
+  });
+
   it("rejects invalid identities and timestamps", () => {
     expect(() => createRinovyxReferralAttribution({
       attributionId: "", tenantId: "store-1", customerId: "customer-1",
