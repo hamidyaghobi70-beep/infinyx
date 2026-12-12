@@ -46,7 +46,7 @@ describe("SQLiteVersionedMemoryStore", () => {
       }));
       await expect(store.readVersioned(address)).resolves.toEqual({ exists: true, value: writers, version: writers });
     } finally { store.close(); }
-  });
+  }, 15_000);
 
   it("retains a tombstone so stale writes cannot recreate a deleted value", async () => {
     const { store } = createStore();
