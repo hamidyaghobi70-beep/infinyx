@@ -51,7 +51,7 @@
       box-shadow:0 0 22px rgba(255,105,20,.18),inset 0 0 18px rgba(255,122,26,.10);
       color:#ff8124;
     }
-    .infinity-mark{font-family:Georgia,serif;font-size:34px;line-height:1;text-shadow:0 0 10px rgba(255,112,25,.75),0 0 24px rgba(255,112,25,.35)}
+    .infinity-mark{font-family:Georgia,"Times New Roman",serif;font-size:30px;font-style:italic;font-weight:700;line-height:1;transform:translateX(-1px);text-shadow:0 0 10px rgba(255,112,25,.75),0 0 24px rgba(255,112,25,.35)}
     .brand strong{letter-spacing:2.5px}
     .nav a:hover,.nav a:focus-visible,.nav a.active{background:linear-gradient(90deg,rgba(255,122,26,.13),rgba(67,111,255,.08));color:#fff;box-shadow:inset -3px 0 #ff7a1a}
     .nav-icon,.eyebrow,.stat-icon{color:#ff8735}
@@ -83,7 +83,7 @@
   <div class="layout">
     <aside class="sidebar" aria-label="ناوبری اصلی">
       <a class="brand" href="#overview" aria-label="RINOVYX، صفحه اصلی">
-        <span class="logo" aria-hidden="true"><span class="infinity-mark">∞</span></span>
+        <span class="logo" aria-hidden="true"><span class="infinity-mark" aria-label="R">R</span></span>
         <span><strong>RINOVYX</strong><small>مدیریت هوشمند فروشگاه</small></span>
       </a>
       <div class="nav-label">فضای کاری</div>
@@ -862,7 +862,11 @@
     setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
   }
   async function loadWorkspaces() {
+    const generation = ++requestGeneration;
+    selectedTenantId = null;
+    workspaces = [];
     $("workspace-onboarding").hidden = true;
+    select.disabled = true;
     clearDashboard();
     setState("در حال بررسی نشست", "در حال دریافت فروشگاه‌های مجاز", "فهرست فقط بر اساس عضویت‌های فعال حساب احراز هویت‌شده تهیه می‌شود.");
     try {
@@ -870,10 +874,12 @@
         method: "GET", credentials: "same-origin", cache: "no-store",
         headers: { "Accept": "application/json" }
       });
+      if (generation !== requestGeneration) return;
       if (response.status === 401) return signedOut();
       if (response.status === 503) throw new Error("unavailable");
       if (!response.ok) throw new Error("invalid");
       const body = await response.json();
+      if (generation !== requestGeneration) return;
       if (!body || !Array.isArray(body.workspaces) || body.workspaces.some(item =>
         !item || typeof item.tenantId !== "string" || typeof item.name !== "string")) throw new Error("invalid");
       workspaces = body.workspaces;
@@ -899,6 +905,7 @@
         setState("انتخاب فروشگاه", "یک فروشگاه را انتخاب کنید", "تا پیش از انتخاب صریح شما، اطلاعات هیچ فروشگاهی بارگذاری نمی‌شود.");
       }
     } catch {
+      if (generation !== requestGeneration) return;
       select.disabled = true; clearDashboard(); $("workspace-onboarding").hidden = true;
       setState("سرویس موقتاً در دسترس نیست", "فهرست فروشگاه‌ها دریافت نشد", "هیچ اطلاعات قبلی نگهداری نمی‌شود. بعداً دوباره تلاش کنید.");
     }
