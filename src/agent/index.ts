@@ -44,3 +44,11 @@ export {
   type RinovyxAgentOperationRequest,
   type RinovyxAgentOperationResult
 } from "./rinovyx-agent-operation-gateway.js";
+export {
+  AiUsageReservationTransitionError,
+  createAiUsageReservation,
+  transitionAiUsageReservation,
+  type AiUsageReservation,
+  type AiUsageReservationEvent,
+  type AiUsageReservationState
+} from "./ai-usage-reservation.js";
