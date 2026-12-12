@@ -54,6 +54,8 @@ Remaining acceptance:
 Verified:
 - Public storefront order submission currently returns `503 mediated_checkout_not_ready` and does not write to PostgreSQL.
 - Migrations 064–070 add stock reservation, buyer status access, private buyer-contact separation, legacy-note scrubbing, public availability filtering and restricted SQL function grants.
+- Migration 071 replaces the public order SQL function with a forward-only definition that revalidates explicit product availability and tracked stock quantity inside the transaction; its runtime grant remains restricted to `infinyx_app`.
+- The PostgreSQL security integration test now inspects the installed order function definition and asserts the active-status and sufficient-stock predicates.
 - Inventory and fulfilment APIs and tests exist.
 - The mediated-checkout security gate documents the missing requirements.
 
@@ -107,6 +109,7 @@ Remaining acceptance:
 Verified:
 - CI run `49029893287` for head `3f8dac8516a28df2e8d27e3b1db5ec83382ff1db` completed successfully: all 10 jobs passed, including Node 22/24 platform matrix, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
 - Latest focused CI run `49034736608` for commit `fe37868141df656ded3e8679864fc873281d17a2` also completed successfully (run #6130). This verifies the signer and its tests within the current branch; it does not close the end-to-end receipt upload or checkout gates.
+- Full CI run `49035382855` for the current PR head `b378522eef30be304457dc84ebab652be41522c6` completed successfully (run #6142): all 10 jobs passed, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade to 68 migrations, dependency audit and Keycloak/PostgreSQL BFF interoperability.
 - This CI result applies only to that exact commit; it is not evidence that the outstanding V1 journeys are complete.
 - PR #212 has no unresolved inline review threads at the time of inspection.
 
