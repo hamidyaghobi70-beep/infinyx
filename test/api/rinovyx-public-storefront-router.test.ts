@@ -112,6 +112,23 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("rejects an empty order request while mediated checkout is unavailable", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({});
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "mediated_checkout_not_ready" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("rejects storefront order submission on an unassigned host", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
