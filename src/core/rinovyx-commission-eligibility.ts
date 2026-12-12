@@ -4,6 +4,8 @@ export interface RinovyxCommissionOrderEligibilityInput {
   readonly fulfilledAt: Date | string | null;
   readonly financialSnapshotId: string | null;
   readonly calculationVersion: string | null;
+  readonly orderOrigin: string | null;
+  readonly buyerReceivedAt: Date | string | null;
 }
 
 /**
@@ -17,5 +19,6 @@ export function isRinovyxCommissionOrderEligible(
   return order.status === "fulfilled" &&
     order.fulfilledAt !== null &&
     order.financialSnapshotId !== null &&
-    order.calculationVersion !== null;
+    order.calculationVersion !== null &&
+    (order.orderOrigin !== "storefront" || order.buyerReceivedAt !== null);
 }
