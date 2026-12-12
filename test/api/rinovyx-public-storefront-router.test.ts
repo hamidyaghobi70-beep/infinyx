@@ -7,6 +7,7 @@ import { createApiApp } from "../../src/api/app.js";
 describe("RINOVYX public storefront host routing", () => {
   afterEach(() => {
     delete process.env.RINOVYX_BASE_DOMAIN;
+    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
     vi.restoreAllMocks();
   });
 
@@ -39,6 +40,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("ثبت سفارش به‌زودی فعال می‌شود");
     expect(response.text).toContain("اطلاعات تماس خریدار و فروشنده");
+    expect(response.text).toContain("تنظیمات حریم خصوصی");
+    expect(response.text).toContain("موافقت با تحلیل بازدید");
+    expect(response.text).toContain("عدم موافقت");
     expect(response.text).not.toContain("order-form");
     expect(response.text).not.toContain('name="phone"');
     expect(response.text).not.toContain("مستقیماً با فروشنده");

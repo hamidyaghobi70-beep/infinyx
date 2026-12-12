@@ -26,9 +26,9 @@ describe("RINOVYX Growth Engine primitives", () => {
     expect(buildRinovyxGrowthUrl({ ...common, kind: "store" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
     expect(buildRinovyxGrowthUrl({ ...common, kind: "customer_invite" }, "https://rinovyx.ir", code))
-      .toContain("https://rinovyx.ir/join/customer?");
+      .toContain("https://blue-house.rinovyx.ir/?rvx_ref="
     expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
-      .toContain("https://rinovyx.ir/join/seller?");
+      .toContain("https://blue-house.rinovyx.ir/?rvx_ref="
     expect(() => buildRinovyxGrowthUrl({ ...common, kind: "store" }, "http://rinovyx.ir", code)).toThrow(/HTTPS/u);
     expect(buildRinovyxGrowthUrl({ ...common, kind: "product", productId: buyerId }, "https://rinovyx.ir", code))
       .toContain("#product-00000000-0000-4000-8000-000000000002");

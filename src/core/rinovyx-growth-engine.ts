@@ -71,12 +71,10 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
       origin.search || origin.hash) {
     throw new TypeError("Growth links require a clean HTTPS origin.");
   }
-  const isInvitation = input.kind === "customer_invite" || input.kind === "seller_invite";
-  const host = isInvitation ? origin.hostname : `${input.storeSlug}.${origin.hostname}`;
+  const host = `${input.storeSlug}.${origin.hostname}`;
   const path = input.kind === "product"
     ? (input.productId && UUID.test(input.productId) ? "/" : null)
-    : input.kind === "customer_invite" ? "/join/customer"
-      : input.kind === "seller_invite" ? "/join/seller" : "/";
+    : "/";
   if (!path) throw new TypeError("A valid product identifier is required.");
   const url = new URL(path, `${origin.protocol}//${host}`);
   if (input.kind === "product" && input.productId) url.hash = `product-${input.productId}`;
