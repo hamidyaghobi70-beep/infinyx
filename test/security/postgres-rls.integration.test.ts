@@ -1753,13 +1753,14 @@ const fixtureClient = await adminPool.connect();
       [rateAttributionId, rateTenant, rateCustomerId, campaignId, rateReferralEventId]
     );
     await fixtureClient.query(
-      `UPDATE orders o
-          SET status = 'confirmed', confirmed_at = clock_timestamp(),
+      `WITH confirmation AS (SELECT clock_timestamp() AS confirmed_at)
+       UPDATE orders o
+          SET status = 'confirmed', confirmed_at = confirmation.confirmed_at,
               attribution_id = a.attribution_id,
               attribution_referred_at = a.referred_at,
               attribution_expires_at = a.expires_at,
-              attribution_qualified_at = clock_timestamp()
-         FROM rinovyx_customer_attributions a
+              attribution_qualified_at = confirmation.confirmed_at
+         FROM rinovyx_customer_attributions a, confirmation
         WHERE o.tenant_id = $1 AND o.order_id = $2::uuid
           AND a.tenant_id = o.tenant_id AND a.attribution_id = $3::uuid`,
       [rateTenant, orderId, rateAttributionId]
