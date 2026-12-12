@@ -10,6 +10,38 @@ describe("RINOVYX public storefront host routing", () => {
     vi.restoreAllMocks();
   });
 
+  it("renders a standalone storefront page on its assigned subdomain", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const storefront = {
+      slug: "atelier",
+      name: "Atelier",
+      businessDescription: "Handmade products",
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      products: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        name: "Handmade item",
+        description: "Local craft",
+        priceMinorUnits: "1200000",
+        currencyCode: "IRR",
+        currencyMinorUnitExponent: 0
+      }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ storefront }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app).get("/").set("Host", "atelier.rinovyx.ir");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.text).toContain("Atelier");
+    expect(response.text).toContain("Handmade item");
+    expect(response.text).toContain("ثبت درخواست سفارش");
+    expect(response.text).toContain("ارسال درخواست به معنی تأیید نهایی سفارش");
+  });
+
   it("serves only published storefront data resolved from the direct Host header", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
