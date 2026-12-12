@@ -47,7 +47,7 @@ describe("RINOVYX agent capability catalogue", () => {
     expect(Object.isFrozen(policies)).toBe(true);
     expect(Object.isFrozen(policies[0])).toBe(true);
     expect(Object.isFrozen(policies[0]?.allowedOperations)).toBe(true);
-    expect(() => (policies[0]?.allowedOperations as string[]).push("payout.execute")).toThrow();
+    expect(() => Reflect.apply(Array.prototype.push, policies[0]?.allowedOperations, ["payout.execute"])).toThrow();
   });
 });
 
