@@ -181,7 +181,8 @@ exports.up = pgm => {
       ADD CONSTRAINT order_items_commission_snapshot_pair CHECK (
         (category_code IS NULL AND commission_rate_bps IS NULL AND commission_policy_version IS NULL)
         OR
-        (category_code IS NOT NULL AND commission_rate_bps BETWEEN 1 AND 10000
+        (category_code IS NOT NULL AND commission_rate_bps IS NOT NULL
+          AND commission_rate_bps BETWEEN 1 AND 10000
           AND commission_policy_version IS NOT NULL)
       ),
       ADD CONSTRAINT order_items_commission_policy_fk
