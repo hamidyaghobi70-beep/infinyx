@@ -222,7 +222,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     );
     expect(persisted.rows).toEqual([{
       customer_campaign_id: campaignId,
-      order_campaign_id: campaignId,
+      order_campaign_id: null,
       order_status: "confirmed",
       order_total: "250000"
     }]);
@@ -236,13 +236,8 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       campaignId,
       leads: 1,
       customers: 0,
-      attributedOrders: 1,
-      recordedOrderValuesByCurrency: [{
-        currencyCode: "IRR",
-        currencyMinorUnitExponent: 0,
-        attributedOrders: 1,
-        recordedOrderValueMinorUnits: "250000"
-      }]
+      attributedOrders: 0,
+      recordedOrderValuesByCurrency: []
     });
 
     const audit = await adminPool.query<{ count: string }>(

@@ -18,6 +18,7 @@ const MAX_BIGINT = 9_223_372_036_854_775_807n;
 interface OrderAssessmentRow {
   readonly order_id: string;
   readonly campaign_id: string | null;
+  readonly attribution_id: string | null;
   readonly status: "draft" | "confirmed" | "fulfilled" | "cancelled";
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
@@ -149,7 +150,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           [`rinovyx-service:${tenantId}`]
         );
         const orders = await tx.query<OrderAssessmentRow>(
-          `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id, status,
+          `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id,
+                  attribution_id::text AS attribution_id, status,
                   currency_code, currency_minor_unit_exponent,
                   total_minor_units::text AS total_minor_units, fulfilled_at
              FROM orders
@@ -158,10 +160,12 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const order = orders[0];
         if (!order) return { kind: "not_found" as const };
-        if (order.status !== "fulfilled" || !order.fulfilled_at || !order.campaign_id) {
+        if (order.status !== "fulfilled" || !order.fulfilled_at) {
           return { kind: "not_eligible" as const };
         }
 
+        // Preserve idempotent access to an assessment created before attribution
+        // enforcement. Existing financial records are immutable historical facts.
         const existing = await tx.query<AssessmentRow>(
           `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
                   currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
@@ -172,6 +176,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             FOR UPDATE`, [tenantId, orderId]
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
+        if (!order.attribution_id) return { kind: "not_eligible" as const };
 
         const rateRows = await tx.query<{ rate_bps: number }>(
           `SELECT rate_bps

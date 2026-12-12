@@ -414,23 +414,73 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
+          let rows: readonly { order_id: string }[] = [];
           if (action === "confirm") {
             await assertMerchantCommercialOperationsNotSuspended(tx, tenantId);
+            const locked = await tx.query<{ order_id: string; customer_id: string | null; status: string }>(
+              `SELECT order_id::text AS order_id, customer_id::text AS customer_id, status
+                 FROM orders
+                WHERE tenant_id = $1 AND order_id = $2::uuid
+                FOR UPDATE`,
+              [tenantId, orderId]
+            );
+            const order = locked[0];
+            if (!order || order.status !== "draft") return "not_transitionable" as const;
             const count = await tx.query<{ count: string }>(
               "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
               [tenantId, orderId]
             );
             if (Number(count[0]?.count ?? "0") < 1) return "empty" as const;
+
+            // Use one database-generated instant for both confirmation and referral eligibility.
+            const clock = await tx.query<{ qualified_at: string }>(
+              "SELECT clock_timestamp()::text AS qualified_at"
+            );
+            const qualifiedAt = clock[0]?.qualified_at;
+            if (!qualifiedAt) throw new Error("Database confirmation timestamp unavailable.");
+
+            let attribution: { attribution_id: string; campaign_id: string | null; referred_at: string; expires_at: string } | undefined;
+            if (order.customer_id) {
+              const eligible = await tx.query<{
+                attribution_id: string; campaign_id: string | null; referred_at: string; expires_at: string;
+              }>(
+                `SELECT attribution_id::text AS attribution_id, campaign_id::text AS campaign_id,
+                        referred_at::text AS referred_at, expires_at::text AS expires_at
+                   FROM rinovyx_customer_attributions
+                  WHERE tenant_id = $1 AND customer_id = $2::uuid
+                    AND referred_at <= $3::timestamptz
+                    AND expires_at > $3::timestamptz
+                  ORDER BY referred_at DESC, attribution_id DESC
+                  LIMIT 1`,
+                [tenantId, order.customer_id, qualifiedAt]
+              );
+              attribution = eligible[0];
+            }
+
+            rows = await tx.query<{ order_id: string }>(
+              `UPDATE orders
+                  SET status = 'confirmed', confirmed_at = $1::timestamptz,
+                      campaign_id = $2::uuid, attribution_id = $3::uuid,
+                      attribution_referred_at = $4::timestamptz,
+                      attribution_expires_at = $5::timestamptz,
+                      attribution_qualified_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE $1::timestamptz END,
+                      updated_at = $1::timestamptz
+                WHERE tenant_id = $6 AND order_id = $7::uuid AND status = 'draft'
+                RETURNING order_id::text AS order_id`,
+              [qualifiedAt, attribution?.campaign_id ?? null, attribution?.attribution_id ?? null,
+                attribution?.referred_at ?? null, attribution?.expires_at ?? null,
+                tenantId, orderId]
+            );
+          } else {
+            const column = action === "fulfill" ? "fulfilled_at" : "cancelled_at";
+            const from = action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
+            rows = await tx.query<{ order_id: string }>(
+              `UPDATE orders SET status = $1, ${column} = now(), updated_at = now()
+                WHERE tenant_id = $2 AND order_id = $3::uuid AND status = ANY($4::text[])
+                RETURNING order_id::text AS order_id`,
+              [action === "fulfill" ? "fulfilled" : "cancelled", tenantId, orderId, from]
+            );
           }
-          const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
-          const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
-          const rows = await tx.query<{ order_id: string }>(
-            `UPDATE orders SET status = $1, ${column} = now(), updated_at = now()
-              WHERE tenant_id = $2 AND order_id = $3::uuid AND status = ANY($4::text[])
-              RETURNING order_id::text AS order_id`,
-            [action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled",
-             tenantId, orderId, from]
-          );
           if (rows.length !== 1) return "not_transitionable" as const;
           await recordSecurityAuditEvent(auditSink, {
             type: "privileged.action", outcome: "succeeded", correlationId,
