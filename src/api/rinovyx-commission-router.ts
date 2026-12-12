@@ -27,6 +27,7 @@ interface OrderAssessmentRow {
   readonly financial_snapshot_id: string | null;
   readonly calculation_version: string | null;
   readonly fulfilled_at: Date | string | null;
+  readonly buyer_received_at: Date | string | null;
 }
 interface AssessmentRow {
   readonly assessment_id: string;
@@ -252,7 +253,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                   orders.currency_code, orders.currency_minor_unit_exponent,
                   orders.total_minor_units::text AS total_minor_units,
                   snapshot.snapshot_id::text AS financial_snapshot_id,
-                  snapshot.calculation_version, orders.fulfilled_at
+                  snapshot.calculation_version, orders.fulfilled_at, orders.buyer_received_at
              FROM orders
              LEFT JOIN rinovyx_order_financial_snapshots AS snapshot
                ON snapshot.tenant_id = orders.tenant_id AND snapshot.order_id = orders.order_id
@@ -266,7 +267,9 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           campaignId: order.campaign_id,
           fulfilledAt: order.fulfilled_at,
           financialSnapshotId: order.financial_snapshot_id,
-          calculationVersion: order.calculation_version
+          calculationVersion: order.calculation_version,
+          orderOrigin: order.order_origin,
+          buyerReceivedAt: order.buyer_received_at
         })) {
           return { kind: "not_eligible" as const };
         }
