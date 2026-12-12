@@ -12,7 +12,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-function createCustomerPool(attributable = true) {
+function createCustomerPool(attributable = true, sourceForUpdate = "website") {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
@@ -24,7 +24,7 @@ function createCustomerPool(attributable = true) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
       if (sql.includes("SELECT source FROM customers")) {
-        return { rows: [{ source: "website" }], rowCount: 1 };
+        return { rows: [{ source: sourceForUpdate }], rowCount: 1 };
       }
       if (sql.includes("FROM customers") && sql.includes("ORDER BY created_at DESC")) {
         return { rows: [
@@ -53,6 +53,9 @@ function createCustomerPool(attributable = true) {
             updated_at: new Date("2026-12-12T09:00:00.000Z")
           }
         ], rowCount: 2 };
+      }
+      if (sql.includes("UPDATE customers SET notes")) {
+        return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE customers SET record_type = 'customer'")) {
         return { rows: [{ record_type: "customer" }], rowCount: 1 };
@@ -121,6 +124,22 @@ describe("RINOVYX Lead and Customer API boundary", () => {
       phone: "+44987654321",
       notes: "Seller-entered CRM note"
     });
+  });
+
+  it("binds manual CRM update values instead of interpolating them into SQL", async () => {
+    const { pool, calls } = createCustomerPool(true, "manual");
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000091";
+
+    const response = await request(app).patch("/store/customers/" + customerId)
+      .query({ tenantId }).send({ notes: "Follow up next week", source: "referral" });
+
+    expect(response.status).toBe(200);
+    const update = calls.find(call => call.sql.includes("UPDATE customers SET notes"));
+    expect(update?.sql).toContain("notes = $1");
+    expect(update?.sql).toContain("source = $2");
+    expect(update?.sql).toContain("customer_id = $3::uuid AND tenant_id = $4");
+    expect(update?.values).toEqual(["Follow up next week", "referral", customerId, tenantId]);
   });
 
   it("rejects invalid tenant selectors, filters and customer input before database access", async () => {
