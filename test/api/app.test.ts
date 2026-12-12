@@ -121,9 +121,10 @@ describe("HTTP foundation", () => {
     const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
       .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
     const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
-    const [manifest, icon, worker] = await Promise.all([
+    const [manifest, icon, touchIcon, worker] = await Promise.all([
       request(demoApp).get("/demo.webmanifest").set("Cookie", cookie),
       request(demoApp).get("/demo-icon.svg").set("Cookie", cookie),
+      request(demoApp).get("/demo-apple-touch-icon.png").set("Cookie", cookie),
       request(demoApp).get("/demo-sw.js").set("Cookie", cookie)
     ]);
     expect(manifest.status).toBe(200);
@@ -132,20 +133,30 @@ describe("HTTP foundation", () => {
     const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string }> };
     expect(manifestData.start_url).toBe("/demo");
     expect(manifestData.display).toBe("standalone");
-    expect(manifestData.icons[0].src).toBe("/demo-icon.svg");
+    expect(manifestData.icons[0].src).toBe("/demo-apple-touch-icon.png");
+    expect(manifestData.icons[0].sizes).toBe("180x180");
+    expect(manifestData.icons[0].type).toBe("image/png");
     expect(icon.status).toBe(200);
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
     expect(icon.headers["cache-control"]).toBe("no-store");
     expect(icon.body.toString("utf8")).toContain("#24106c");
     expect(icon.body.toString("utf8")).toContain("#12d9ff");
+    expect(touchIcon.status).toBe(200);
+    expect(touchIcon.headers["content-type"]).toContain("image/png");
+    expect(touchIcon.headers["cache-control"]).toBe("no-store");
+    expect(touchIcon.body.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(worker.status).toBe(200);
     expect(worker.headers["content-type"]).toContain("javascript");
     expect(worker.headers["cache-control"]).toBe("no-store");
     expect(worker.headers["service-worker-allowed"]).toBe("/demo");
     expect(worker.text).toContain('"/demo.webmanifest"');
+    expect(worker.text).toContain('"/demo-apple-touch-icon.png"');
     expect(worker.text).not.toContain('cache.put("/demo"');
     expect(worker.text).not.toContain('caches.match("/demo")');
     expect(worker.text).not.toContain('"/demo",');
+    const unauthenticatedTouchIcon = await request(demoApp).get("/demo-apple-touch-icon.png");
+    expect(unauthenticatedTouchIcon.status).toBe(302);
+    expect(unauthenticatedTouchIcon.headers.location).toBe("/login");
   });
 
   it("requires a separate finance credential and rejects the store demo session", async () => {
