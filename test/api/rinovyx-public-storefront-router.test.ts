@@ -397,7 +397,7 @@ describe("RINOVYX public storefront host routing", () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{ order_status: { orderId, status: "confirmed" } }] })
       .mockResolvedValueOnce({ rows: [{ evidence_id: evidenceId }] });
-    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const fetcherMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PUT") return new Response(null, { status: 200 });
       if (init?.method === "HEAD") return new Response(null, {
         status: 200,
@@ -405,7 +405,8 @@ describe("RINOVYX public storefront host routing", () => {
       });
       if (init?.method === "DELETE") return new Response(null, { status: 204 });
       return new Response(null, { status: 405 });
-    }) as unknown as typeof fetch;
+    });
+    const fetcher = fetcherMock as unknown as typeof fetch;
     const receiptStorage = createPrivateObjectStorage({
       endpoint: "https://storage.example.test", bucket: "private-assets",
       accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
@@ -427,9 +428,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body).toEqual({ evidenceId, status: "submitted_unverified" });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    expect((fetcher.mock.calls[0]?.[1] as RequestInit).method).toBe("PUT");
-    expect((fetcher.mock.calls[1]?.[1] as RequestInit).method).toBe("HEAD");
+    expect(fetcherMock).toHaveBeenCalledTimes(2);
+    expect((fetcherMock.mock.calls[0]?.[1] as RequestInit).method).toBe("PUT");
+    expect((fetcherMock.mock.calls[1]?.[1] as RequestInit).method).toBe("HEAD");
     expect(query).toHaveBeenNthCalledWith(
       1,
       "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
@@ -448,7 +449,7 @@ describe("RINOVYX public storefront host routing", () => {
     const token = "d".repeat(64);
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
     const query = vi.fn().mockResolvedValue({ rows: [{ order_status: { orderId, status: "confirmed" } }] });
-    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const fetcherMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "PUT") return new Response(null, { status: 200 });
       if (init?.method === "HEAD") return new Response(null, {
         status: 200,
@@ -456,7 +457,8 @@ describe("RINOVYX public storefront host routing", () => {
       });
       if (init?.method === "DELETE") return new Response(null, { status: 204 });
       return new Response(null, { status: 405 });
-    }) as unknown as typeof fetch;
+    });
+    const fetcher = fetcherMock as unknown as typeof fetch;
     const receiptStorage = createPrivateObjectStorage({
       endpoint: "https://storage.example.test", bucket: "private-assets",
       accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
@@ -475,8 +477,8 @@ describe("RINOVYX public storefront host routing", () => {
 
     expect(response.status).toBe(502);
     expect(response.body).toEqual({ error: "private_receipt_object_verification_failed" });
-    expect(fetcher).toHaveBeenCalledTimes(3);
-    expect((fetcher.mock.calls[2]?.[1] as RequestInit).method).toBe("DELETE");
+    expect(fetcherMock).toHaveBeenCalledTimes(3);
+    expect((fetcherMock.mock.calls[2]?.[1] as RequestInit).method).toBe("DELETE");
     expect(query).toHaveBeenCalledTimes(1);
   });
 
