@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 
@@ -19,16 +20,39 @@ interface PublicStorefrontRow {
   readonly storefront: Record<string, unknown> | null;
 }
 
+type PrivateReceiptStorage = ReturnType<typeof createPrivateObjectStorage>;
+interface PublicStorefrontRouterOptions {
+  readonly receiptStorage?: PrivateReceiptStorage | null;
+  readonly fetcher?: typeof fetch;
+}
+
+function detectReceiptContentType(bytes: Buffer): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  if (bytes.length >= 5 && bytes.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
+  return null;
+}
+
 /**
  * Public read-only storefront lookup. The database function returns only
  * published, explicitly public profile fields and active product snapshots.
  * Host headers are parsed directly; forwarded-host headers are never trusted.
  */
-export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
+export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicStorefrontRouterOptions = {}): Router {
   if (!pool || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  const fetcher = options.fetcher ?? fetch;
+  let receiptStorage = options.receiptStorage;
+  if (receiptStorage === undefined) {
+    const config = readPrivateObjectStorageConfig();
+    if (config) {
+      try { receiptStorage = createPrivateObjectStorage(config); }
+      catch { receiptStorage = null; }
+    }
+  }
   // Token-protected public endpoints get tighter per-IP budgets than the
   // general API ceiling. A shared store is required when running multiple
   // application instances; the in-memory limiter is for the single-instance
@@ -46,6 +70,13 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     standardHeaders: true,
     legacyHeaders: false,
     handler: (_request, response) => response.status(429).json({ error: "receipt_confirmation_rate_limited" })
+  });
+  const receiptEvidenceRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "receipt_evidence_rate_limited" })
   });
 
 
@@ -249,6 +280,105 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     // and authoritative payment verification are implemented and approved.
     response.status(503).json({ error: "mediated_checkout_not_ready" });
   });
+
+
+  router.post(
+    "/api/public/storefront/orders/receipt-evidence",
+    receiptEvidenceRateLimit,
+    express.raw({ type: ["image/jpeg", "image/png", "image/webp", "application/pdf"], limit: "5mb" }),
+    (request: Request, response: Response): void => {
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("Referrer-Policy", "no-referrer");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      const authorization = request.get("authorization") ?? "";
+      const tokenMatch = /^Bearer ([a-f0-9]{64})$/u.exec(authorization);
+      if (!tokenMatch) {
+        response.status(400).json({ error: "invalid_buyer_receipt_token" });
+        return;
+      }
+      if (!receiptStorage) {
+        response.status(503).json({ error: "private_receipt_storage_not_configured" });
+        return;
+      }
+      const bytes = Buffer.isBuffer(request.body) ? request.body : null;
+      const contentType = (request.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+      const detectedType = bytes ? detectReceiptContentType(bytes) : null;
+      if (!bytes || bytes.length < 1 || bytes.length > 5 * 1024 * 1024 ||
+          !contentType || detectedType !== contentType) {
+        response.status(415).json({ error: "unsupported_or_invalid_receipt_file" });
+        return;
+      }
+
+      const tokenHash = createHash("sha256").update(tokenMatch[1], "utf8").digest();
+      void (async () => {
+        const statusResult = await pool.query<{ order_status: Record<string, unknown> | null }>(
+          "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+          [tokenHash]
+        );
+        const order = statusResult.rows[0]?.order_status ?? null;
+        if (!order) {
+          response.status(404).json({ error: "public_order_not_found" });
+          return;
+        }
+        if (order.status !== "confirmed" && order.status !== "fulfilled") {
+          response.status(409).json({ error: "order_not_ready_for_receipt_evidence" });
+          return;
+        }
+        const orderId = order.orderId;
+        if (typeof orderId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(orderId)) {
+          response.status(404).json({ error: "public_order_not_found" });
+          return;
+        }
+
+        const objectKey = `buyer-receipts/${orderId}/${randomUUID()}`;
+        const digest = createHash("sha256").update(bytes).digest();
+        const cleanup = async (): Promise<void> => {
+          try {
+            const deletion = receiptStorage!.createDeleteUrl(objectKey, 60);
+            await fetcher(deletion.url, { method: "DELETE", signal: AbortSignal.timeout(15000) });
+          } catch { /* Private orphan cleanup is best-effort; no evidence row is created. */ }
+        };
+
+        try {
+          const upload = receiptStorage.createUploadUrl(objectKey, 300);
+          const uploaded = await fetcher(upload.url, {
+            method: "PUT",
+            headers: { "content-type": contentType },
+            body: bytes,
+            signal: AbortSignal.timeout(15000)
+          });
+          if (!uploaded.ok) throw new Error("Private object upload failed.");
+
+          const head = receiptStorage.createHeadUrl(objectKey, 60);
+          const verified = await fetcher(head.url, {
+            method: "HEAD",
+            signal: AbortSignal.timeout(15000)
+          });
+          const storedLength = Number(verified.headers.get("content-length"));
+          const storedType = (verified.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+          if (!verified.ok || storedLength !== bytes.length || storedType !== contentType) {
+            await cleanup();
+            response.status(502).json({ error: "private_receipt_object_verification_failed" });
+            return;
+          }
+
+          const recorded = await pool.query<{ evidence_id: string }>(
+            "SELECT public.rinovyx_record_buyer_receipt_evidence($1::bytea, $2, $3, $4::bigint, $5::bytea)::text AS evidence_id",
+            [tokenHash, objectKey, contentType, bytes.length, digest]
+          );
+          const evidenceId = recorded.rows[0]?.evidence_id;
+          if (typeof evidenceId !== "string") throw new Error("Receipt evidence record was not created.");
+          response.status(202).json({ evidenceId, status: "submitted_unverified" });
+        } catch {
+          await cleanup();
+          response.status(503).json({ error: "private_receipt_submission_unavailable" });
+        }
+      })().catch(() => {
+        response.status(503).json({ error: "private_receipt_submission_unavailable" });
+      });
+    }
+  );
 
   router.post("/api/public/storefront/orders/status", orderStatusRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
