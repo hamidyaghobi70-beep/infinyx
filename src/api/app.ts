@@ -2,6 +2,7 @@ import express, { type Express, type RequestHandler, type Router } from "express
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { rateLimit, type Store } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
+import { RINOVYX_IOS_TOUCH_ICON_BASE64 } from "../assets/rinovyx-ios-touch-icon.js";
 
 export interface ApiAppOptions {
   /** Optional security middleware. Mounted before body parsing by design. */
@@ -103,7 +104,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
       return demoSession(req, res, next);
     });
   } else {
-    application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-sw.js"], demoSession);
+    application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-apple-touch-icon.png", "/demo-sw.js"], demoSession);
   }
   application.get("/login", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -230,6 +231,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.type("image/svg+xml");
     res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/demo-icon.svg", { root: process.cwd() });
+  });
+
+  application.get("/demo-apple-touch-icon.png", (_req, res) => {
+    res.type("image/png");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(Buffer.from(RINOVYX_IOS_TOUCH_ICON_BASE64, "base64"));
   });
 
   application.get("/demo-sw.js", (_req, res) => {
