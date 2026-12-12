@@ -256,9 +256,8 @@
             <p class="mvp-hint">نسخه فعلی از موتور قواعد محلی استفاده می‌کند؛ اتصال هوش مصنوعی خارجی و Meta هنوز فعال نشده است.</p>
           </article>
           <article class="panel">
-            <h3>خروجی عامل</h3><div class="panel-sub">بررسی برنامه و ذخیره آن به‌صورت کمپین پیش‌نویس</div>
-            <div id="marketing-plan-output" class="mvp-list"><div class="empty"><strong>هنوز برنامه‌ای تولید نشده است</strong><span>یک محصول انتخاب و برنامه بازاریابی را تولید کنید.</span></div></div>
-            <button class="action-button" id="marketing-save-draft" type="button" disabled hidden>ذخیره به‌صورت پیش‌نویس کمپین</button>
+            <h3>سه متن پیشنهادی عامل</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
+            <div id="marketing-plan-output" class="mvp-list"><div class="empty"><strong>هنوز متنی تولید نشده است</strong><span>یک محصول انتخاب و دکمه تولید را بزنید.</span></div></div>
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
         </div>
@@ -548,40 +547,56 @@
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
   $("marketing-agent-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!selectedTenantId||!products.length)return;
+    if(!selectedTenantId||!products.length||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole))return;
     const form=$("marketing-agent-form");
     const button=$("marketing-generate");
-    button.disabled=true;currentMarketingPlan=null;
-    $("marketing-save-draft").hidden=true;$("marketing-save-draft").disabled=true;
+    button.disabled=true;
     $("marketing-plan-output").textContent="";
-    setFormStatus("marketing-status","در حال تحلیل اطلاعات محصول…");
+    setFormStatus("marketing-status","در حال ساخت سه متن پیشنهادی با موتور محلی…");
     setFormStatus("marketing-save-status","");
     try{
-      const productId=String(new FormData(form).get("productId")||"");
-      const channel=String(new FormData(form).get("channel")||"instagram");
-      const result=await api("/marketing/agent/plan?tenantId="+encodeURIComponent(selectedTenantId),"POST",{productId,channel});
-      if(!result.plan||!Array.isArray(result.plan.contentVariants))throw new Error("invalid_plan");
-      currentMarketingPlan=result.plan;
+      const data=new FormData(form);
+      const productId=String(data.get("productId")||"");
+      const channel=String(data.get("channel")||"instagram");
+      const result=await api("/marketing/agent/draft?tenantId="+encodeURIComponent(selectedTenantId),"POST",{productId,channel});
+      const draft=result.draft;
+      if(!draft||!Array.isArray(draft.variants)||draft.variants.length!==3||
+        draft.variants.some(item=>typeof item!=="string")||typeof draft.callToAction!=="string"||
+        !Array.isArray(draft.missingInformation)||!Array.isArray(draft.safetyNotes))throw new Error("invalid_draft");
       const output=$("marketing-plan-output");
-      const add=(heading,detail)=>{
+      draft.variants.forEach((variant,index)=>{
         const row=document.createElement("div");row.className="mvp-row";
         const main=document.createElement("div");main.className="mvp-row-main";
-        const title=document.createElement("b");title.textContent=heading;
-        const body=document.createElement("span");body.textContent=detail;
-        main.append(title,body);row.append(main);output.append(row);
-      };
-      add("هدف برنامه",result.plan.objective);
-      add("آمادگی اطلاعات",String(result.plan.readiness.score)+"٪ · "+(result.plan.readiness.missingInputs.length? "موارد ناقص: "+result.plan.readiness.missingInputs.join("، "):"اطلاعات پایه کامل است"));
-      result.plan.contentVariants.forEach((variant,index)=>add("متن پیشنهادی "+(index+1)+" · "+variant.headline,variant.primaryText+"\n\nاقدام پیشنهادی: "+variant.callToAction));
-      add("فرضیه‌های مخاطب",result.plan.audienceHypotheses.join(" · "));
-      add("گام‌های اجرا",result.plan.executionChecklist.join(" · "));
-      add("شاخص‌های سنجش",result.plan.measurement.join(" · "));
-      $("marketing-save-draft").hidden=false;
-      $("marketing-save-draft").disabled=!["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
-      setFormStatus("marketing-status","برنامه تولید شد. پیش از اجرا، اطلاعات و ادعاهای محصول را بررسی کنید.","success");
+        const heading=document.createElement("b");heading.textContent="متن پیشنهادی "+(index+1);
+        const body=document.createElement("span");body.textContent=variant+"\n\n"+draft.callToAction;
+        main.append(heading,body);row.append(main);
+        const actions=document.createElement("div");actions.className="mvp-row-actions";
+        const copyButton=document.createElement("button");copyButton.type="button";copyButton.textContent="کپی متن";
+        copyButton.addEventListener("click",async()=>{
+          try{await navigator.clipboard.writeText(variant+"\n\n"+draft.callToAction);copyButton.textContent="کپی شد";}
+          catch{setFormStatus("marketing-save-status","کپی خودکار در این مرورگر در دسترس نیست؛ متن را انتخاب و دستی کپی کنید.","error");}
+        });
+        actions.append(copyButton);row.append(actions);output.append(row);
+      });
+      if(draft.missingInformation.length){
+        const missing=document.createElement("div");missing.className="mvp-row";
+        const main=document.createElement("div");main.className="mvp-row-main";
+        const heading=document.createElement("b");heading.textContent="اطلاعات ناقص برای تکمیل";
+        const body=document.createElement("span");body.textContent=draft.missingInformation.join("، ");
+        main.append(heading,body);missing.append(main);output.append(missing);
+      }
+      const safety=document.createElement("div");safety.className="mvp-row";
+      const safetyMain=document.createElement("div");safetyMain.className="mvp-row-main";
+      const safetyHeading=document.createElement("b");safetyHeading.textContent="ملاحظات پیش از انتشار";
+      const safetyBody=document.createElement("span");safetyBody.textContent=draft.safetyNotes.join("\n");
+      safetyMain.append(safetyHeading,safetyBody);safety.append(safetyMain);output.append(safety);
+      setFormStatus("marketing-status","سه پیش‌نویس ساخته شد. هیچ کمپین، پیام یا محتوایی ذخیره یا منتشر نشده است.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
-      setFormStatus("marketing-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تولید برنامه انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
+      const message=reason==="marketing.manage"?"این حساب مجوز ساخت پیش‌نویس بازاریابی ندارد.":
+        reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":
+        "تولید متن انجام نشد؛ محصول، دسترسی و اتصال را بررسی کنید.";
+      setFormStatus("marketing-status",message,"error");
     }finally{
       button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
     }
@@ -635,37 +650,13 @@
     setFormStatus("sales-assistant-status","");
   });
   const resetMarketingPlan=()=>{
-    currentMarketingPlan=null;
-    $("marketing-save-draft").hidden=true;
-    $("marketing-save-draft").disabled=true;
     $("marketing-plan-output").textContent="";
-    showEmpty($("marketing-plan-output"),"برنامه‌ای برای محصول انتخاب‌شده نداریم","برای ساخت برنامه جدید، دکمه تولید برنامه بازاریابی را بزنید.");
+    showEmpty($("marketing-plan-output"),"متنی برای محصول انتخاب‌شده نداریم","برای ساخت سه متن جدید، دکمه تولید را بزنید.");
     setFormStatus("marketing-status","");
     setFormStatus("marketing-save-status","");
   };
   $("marketing-product-select").addEventListener("change",resetMarketingPlan);
   $("marketing-agent-form").elements.channel.addEventListener("change",resetMarketingPlan);
-  $("marketing-save-draft").addEventListener("click",async()=>{
-    if(!currentMarketingPlan||!selectedTenantId)return;
-    const button=$("marketing-save-draft");button.disabled=true;
-    setFormStatus("marketing-save-status","در حال ذخیره پیش‌نویس کمپین…");
-    try{
-      const plan=currentMarketingPlan;
-      const product=products.find(item=>item.productId===$("marketing-product-select").value);
-      const contentDraft=plan.contentVariants.map((item,index)=>(index+1)+". "+item.headline+"\n"+item.primaryText+"\nCTA: "+item.callToAction).join("\n\n");
-      const created=await api("/marketing/campaigns?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
-        name:("بازاریابی "+(product?.name||plan.productName)).slice(0,160),
-        objective:plan.objective,channel:plan.channel,contentDraft
-      });
-      const code=created.campaign?.sourceCode;
-      setFormStatus("marketing-save-status",code?"پیش‌نویس ذخیره شد. کد رهگیری کمپین: "+code:"پیش‌نویس ذخیره شد.","success");
-      button.hidden=true;
-      await loadMarketingPerformance(selectedTenantId,requestGeneration);
-    }catch{
-      setFormStatus("marketing-save-status","ذخیره انجام نشد؛ مجوز بازاریابی و وضعیت فروشگاه را بررسی کنید.","error");
-      button.disabled=false;
-    }
-  });
   function formatMarketingMinor(value,exponent){
     try{
       const minor=BigInt(value);
@@ -745,9 +736,10 @@
     ["product-status","customer-status","followup-status","order-status"].forEach(id => setFormStatus(id, ""));
     renderMvpData();
     currentMarketingPlan=null;
-    $("marketing-save-draft").hidden=true;$("marketing-save-draft").disabled=true;
     $("marketing-plan-output").textContent="";
-    showEmpty($("marketing-plan-output"),"هنوز برنامه‌ای تولید نشده است","یک محصول انتخاب و برنامه بازاریابی را تولید کنید.");
+    showEmpty($("marketing-plan-output"),"هنوز متنی تولید نشده است","یک محصول انتخاب و سه متن پیشنهادی را تولید کنید.");
+    setFormStatus("marketing-status","");
+    setFormStatus("marketing-save-status","");
     $("marketing-performance-list").textContent="";
     showEmpty($("marketing-performance-list"),"گزارش هنوز بارگذاری نشده است","پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.");
     setFormStatus("marketing-performance-status","");
