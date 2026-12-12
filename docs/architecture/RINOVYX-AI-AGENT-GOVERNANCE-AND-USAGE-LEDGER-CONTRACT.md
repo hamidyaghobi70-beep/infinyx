@@ -1,33 +1,33 @@
 # RINOVYX AI Agent Governance and Usage Ledger Contract
 
-**Status:** implementation contract draft; source primitives are not production authorization and external model use remains disabled.
+**Status:** implementation contract draft; one bounded marketing agent is the only V1 agent. Source primitives are not production authorization and external model use remains disabled.
 
 ## Operating model
 
-RINOVYX is designed as an AI-operated commerce platform. The coordinator delegates bounded work to six specialist roles:
+RINOVYX operates one centrally managed **Smart Marketing Agent (عامل بازاریابی هوشمند)** for all participating stores. This is one shared agent service, not a collection of seller-owned agents or separate marketing, sales, support, finance, analytics, and product agents.
 
-- Coordinator: workflow delegation only.
-- Marketing: read store/product context, prepare campaign plans and content drafts, read marketing performance.
-- Sales: read permitted product/customer/order context and prepare customer-response drafts.
-- Support: read permitted customer/order context and prepare support-response drafts.
-- Finance: read orders and commission previews, read ledger data, and propose reconciliations.
-- Analytics: read permitted store/product/order/marketing/finance data and prepare reports.
-- Product: read product data and propose product updates.
+The agent operates on behalf of RINOVYX and provides marketing work to each seller through the seller's panel. Every request is scoped to the authenticated store/tenant. The agent may read only that store's approved business and product context; tenant RLS and server-side authorization must prevent cross-store access. The seller receives the service, while RINOVYX controls the agent, its operating limits, and its approved capabilities.
+
+V1 scope is deliberately narrow:
+- prepare simple product marketing copy, captions, and promotional drafts;
+- direct interested buyers to the seller's storefront or product page;
+- provide a simple report from recorded marketing activity where reliable data exists;
+- use deterministic local rules, reusable templates, and caching first.
+
+The agent does not provide professional graphic design or image editing, complex marketing plans, autonomous sales negotiation, customer support, accounting, product management, or separate specialist-agent workflows. These may be considered as later product capabilities, not as additional V1 agents.
 
 The capability catalogue is deny-by-default and immutable at runtime. Application policy does not replace database grants, tenant RLS, or independent platform authorization.
 
 ## Non-autonomous actions
 
-No agent may directly:
-- send a customer message;
-- publish or schedule a campaign;
-- buy paid advertising;
-- change product prices or commission rates;
-- issue refunds or execute payouts;
-- finalize a settlement;
-- resolve a financial dispute.
+The V1 agent may prepare drafts but may not directly:
+- send a customer message or publish/schedule content without verified channel connection and explicit seller authorization;
+- buy paid advertising or exceed a seller-approved budget;
+- change product prices or stock;
+- accept/reject orders, collect payments, issue refunds, or execute payouts;
+- change commission rates, finalize settlements, or resolve disputes.
 
-A product update proposal requires manager approval. A finance reconciliation proposal requires independent finance approval. The current operation gateway returns an approval-required result and does not execute that operation.
+A request outside the marketing role is denied. Approval-gated or consequential actions are not executed by the agent gateway.
 
 ## Cost arithmetic
 
@@ -50,7 +50,6 @@ Retries after dispatch are prohibited unless provider idempotency is explicitly 
 ## Durable storage requirements before external AI
 
 The TypeScript state machine is a pure domain contract; it is not durable storage. Before any provider adapter can be enabled, the database implementation must provide:
-
 - atomic reservation and budget enforcement across concurrent application instances;
 - idempotency uniqueness scoped to tenant and operation class;
 - reservation commit before network dispatch;
