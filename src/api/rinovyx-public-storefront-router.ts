@@ -231,6 +231,33 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     response.status(503).json({ error: "mediated_checkout_not_ready" });
   });
 
+  router.post("/api/public/storefront/orders/status", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 1 ||
+        typeof (body as Record<string, unknown>).token !== "string" ||
+        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
+      response.status(400).json({ error: "invalid_order_status_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256")
+      .update((body as Record<string, unknown>).token as string, "utf8")
+      .digest();
+    void pool.query<{ order_status: Record<string, unknown> | null }>(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [tokenHash]
+    ).then(result => {
+      const orderStatus = result.rows[0]?.order_status ?? null;
+      if (!orderStatus) {
+        response.status(404).json({ error: "public_order_not_found" });
+        return;
+      }
+      response.status(200).json({ order: orderStatus });
+    }).catch(() => response.status(503).json({ error: "public_order_status_unavailable" }));
+  });
+
   router.post("/api/public/storefront/orders/confirm-receipt", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const body: unknown = request.body;
