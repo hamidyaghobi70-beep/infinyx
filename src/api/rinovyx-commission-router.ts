@@ -85,6 +85,101 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
+
+  router.get("/commission/policy", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        const policies = await transaction.query<{
+          policy_version: string; title: string; terms_digest: string; effective_at: Date | string;
+        }>(
+          "SELECT policy_version, title, terms_digest, effective_at FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
+          ["pilot-2026-12-v1"]
+        );
+        if (!policies[0]) return null;
+        const rates = await transaction.query<{ category_code: string; rate_bps: number }>(
+          "SELECT category_code, rate_bps FROM rinovyx_commission_category_rates WHERE policy_version = $1 ORDER BY category_code",
+          [policies[0].policy_version]
+        );
+        const acceptances = await transaction.query<{ accepted_at: Date | string }>(
+          "SELECT accepted_at FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
+          [tenantId, policies[0].policy_version]
+        );
+        return { policy: policies[0], rates, acceptance: acceptances[0] ?? null };
+      }
+    }).then(result => {
+      if (!result) { response.status(404).json({ error: "commission_policy_unavailable" }); return; }
+      response.status(200).json({
+        policy: {
+          version: result.policy.policy_version,
+          title: result.policy.title,
+          termsDigest: result.policy.terms_digest,
+          effectiveAt: result.policy.effective_at instanceof Date
+            ? result.policy.effective_at.toISOString() : new Date(result.policy.effective_at).toISOString(),
+          basis: "درصد کمیسیون از مبلغ واقعی کالای فروخته‌شده پس از تخفیف کالا محاسبه می‌شود؛ هزینه ارسال و مالیات جداگانه در مبنا نیستند. درخواست سفارش به‌تنهایی کمیسیون قطعی ایجاد نمی‌کند.",
+          rates: result.rates.map(item => ({ categoryCode: item.category_code, ratePercent: item.rate_bps / 100 })),
+          acceptedAt: result.acceptance === null ? null :
+            result.acceptance.accepted_at instanceof Date
+              ? result.acceptance.accepted_at.toISOString()
+              : new Date(result.acceptance.accepted_at).toISOString()
+        }
+      });
+    }).catch(error => fail(response, error));
+  });
+
+  router.post("/commission/policy/accept", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const body = bodyObject(request);
+    if (!body || Object.keys(body).length !== 2 ||
+        body.policyVersion !== "pilot-2026-12-v1" ||
+        typeof body.termsDigest !== "string" || !/^[a-f0-9]{64}$/u.test(body.termsDigest) ||
+        !UUID.test(principal.userId)) {
+      response.status(400).json({ error: "invalid_commission_policy_acceptance" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const policies = await transaction.query<{ terms_digest: string }>(
+          "SELECT terms_digest FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
+          [body.policyVersion]
+        );
+        if (!policies[0] || policies[0].terms_digest !== body.termsDigest) return "policy_mismatch" as const;
+        const existing = await transaction.query<{ acceptance_id: string }>(
+          "SELECT acceptance_id::text AS acceptance_id FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
+          [tenantId, body.policyVersion]
+        );
+        if (existing.length) return "already_accepted" as const;
+        await transaction.query(
+          `INSERT INTO rinovyx_store_commission_policy_acceptances
+             (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
+           VALUES ($1::uuid, $2, $3, $4::uuid, $5)`,
+          [randomUUID(), tenantId, body.policyVersion, principal.userId, body.termsDigest]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.commission_policy", resourceId: body.policyVersion
+        }, transaction);
+        return "accepted" as const;
+      }
+    }).then(result => {
+      if (result === "policy_mismatch") response.status(409).json({ error: "commission_policy_changed" });
+      else if (result === "already_accepted") response.status(200).json({ status: "already_accepted" });
+      else response.status(201).json({ status: "accepted" });
+    }).catch(error => fail(response, error));
+  });
+
   // Merchant self-service rate changes are disabled. No commission rate is
   // Founder-approved yet; assessment fails closed until an approved, versioned
   // rule is provisioned through a separately controlled platform workflow.
