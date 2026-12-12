@@ -243,8 +243,10 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         if (eligible > MAX_BIGINT || commission > MAX_BIGINT) {
           return { kind: "amount_out_of_range" as const };
         }
+        const fulfilledAt = order.fulfilled_at;
+        if (fulfilledAt === null) return { kind: "not_eligible" as const };
         const settlementDate = getRinovyxSettlementDate(
-          order.fulfilled_at instanceof Date ? order.fulfilled_at : new Date(order.fulfilled_at)
+          fulfilledAt instanceof Date ? fulfilledAt : new Date(fulfilledAt)
         );
         // Serialize assessment against daily close so a late assessment cannot
         // silently appear after a statement has already been finalized.
