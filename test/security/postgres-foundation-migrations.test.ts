@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
 const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
+const apparelCategoryPolicyMigration = require("../../migrations/056_rinovyx_apparel_bags_category_policy_v2.cjs");
 const financialForwardOnlyMigrations = [
   ["031_settlement_idempotency", require("../../migrations/031_rinovyx_settlement_idempotency_guards.cjs")],
   ["032_commission_disputes", require("../../migrations/032_rinovyx_commission_disputes.cjs")],
@@ -112,4 +113,27 @@ describe("PostgreSQL security foundation migrations", () => {
       expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     }
   });
+
+  it("adds distinct apparel categories and the 0.8-point uplift to every v1 commission rate", () => {
+    const statements: string[] = [];
+    apparelCategoryPolicyMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    for (const code of ["apparel", "bags_shoes", "apparel_bags_shoes"]) {
+      expect(sql).toContain("'" + code + "'");
+    }
+    for (const [code, rate] of [
+      ["jewelry_accessories", 1080], ["apparel", 1080], ["bags_shoes", 1080],
+      ["apparel_bags_shoes", 1080], ["decor_handicrafts_art", 1080],
+      ["cosmetics_personal_care", 880], ["home_kitchen", 880],
+      ["furniture_large_appliances", 680], ["toys_children", 880],
+      ["books_stationery_cultural", 680], ["food_home_made", 480],
+      ["tools_equipment_parts", 780], ["mobile_computer_electronics", 580]
+    ]) {
+      expect(sql).toContain("'pilot-2026-12-v2', '" + code + "', " + rate);
+    }
+    expect(sql).toContain("49a27cca2435acf4e04b3e8454f66555a24b4057f40b09806b79dd9928789812");
+    expect(() => apparelCategoryPolicyMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only.*immutable commission-policy history/i);
+  });
+
 });
