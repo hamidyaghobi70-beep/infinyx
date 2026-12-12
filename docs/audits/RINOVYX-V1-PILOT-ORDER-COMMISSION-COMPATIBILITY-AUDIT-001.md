@@ -88,3 +88,14 @@ The safest next step is a forward-only compatibility slice in the existing draft
 - CI for the reviewed PR head `89d21312a646acfca210a7319c8ce3d76a8179d5`: completed successfully (workflow run #5818).
 - This is baseline CI only. It does not test the compatibility changes described here because those changes have not yet been implemented.
 - No code, schema, migration execution, deployment, merge or financial operation was changed as part of this audit.
+
+
+## Founder direction addendum — single agent and flat 8% commission
+
+- Follow-on product decision: V1 has exactly one Smart Marketing Agent, centrally operated by RINOVYX and exposed to each seller through a tenant-scoped service. Specialist sales, support, finance, analytics and product agents are out of V1 scope.
+- Follow-on commercial decision: V1 pilot commission is a flat 8% (800 bps) on evidenced eligible completed orders recorded through the RINOVYX storefront/order flow, regardless of buyer acquisition source. Sales wholly outside RINOVYX remain outside this calculation.
+- The existing source audit findings about order completion evidence, campaign dependency, seller-attested payment, settlement coupling and commission persistence remain valid because those runtime paths have not yet been changed by this addendum.
+- The existing commission implementation reads a tenant-level rate. This is structurally closer to a flat rate than category-based selection, but the audit does not establish that 800 bps is currently configured or enforced. A code change and regression tests are still required before this 8% policy is operational.
+- The single-agent catalogue and governance contract were updated in follow-on commits. The local orchestrator, other legacy assistant modules and demo UI still require a bounded compatibility pass to ensure they do not expose additional V1 agents.
+- Exact-head CI for commit `d6c74dbb33a95850dd49b2170318a0fe2866e2f1` was observed pending (workflow run #5821) at the time of this addendum. Do not describe it as passed until a completed result is fetched.
+- No migration execution, production database change, deployment, provider activation, paid spend, public activation or merge was performed.
