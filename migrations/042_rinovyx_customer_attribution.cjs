@@ -91,12 +91,23 @@ exports.up = (pgm) => {
 
     CREATE FUNCTION prevent_rinovyx_order_attribution_rewrite()
     RETURNS trigger LANGUAGE plpgsql AS $function$
+    DECLARE
+      expected_campaign_id uuid;
     BEGIN
       IF TG_OP = 'INSERT' THEN
         IF NEW.attribution_id IS NOT NULL THEN
           RAISE EXCEPTION 'Order attribution must be assigned during confirmation';
         END IF;
         RETURN NEW;
+      END IF;
+
+      IF OLD.attribution_id IS NOT NULL AND
+         (NEW.attribution_id, NEW.attribution_referred_at,
+          NEW.attribution_expires_at, NEW.attribution_qualified_at, NEW.campaign_id)
+         IS DISTINCT FROM
+         (OLD.attribution_id, OLD.attribution_referred_at,
+          OLD.attribution_expires_at, OLD.attribution_qualified_at, OLD.campaign_id) THEN
+        RAISE EXCEPTION 'Order attribution snapshot is immutable once assigned';
       END IF;
 
       IF (NEW.attribution_id, NEW.attribution_referred_at,
@@ -117,6 +128,17 @@ exports.up = (pgm) => {
            NEW.confirmed_at < clock_timestamp() - interval '5 seconds' OR
            NEW.confirmed_at > clock_timestamp() THEN
           RAISE EXCEPTION 'Order attribution may only be snapshotted during live confirmation';
+        END IF;
+
+        SELECT campaign_id INTO expected_campaign_id
+          FROM rinovyx_customer_attributions
+         WHERE tenant_id = NEW.tenant_id
+           AND attribution_id = NEW.attribution_id
+           AND customer_id = NEW.customer_id
+           AND referred_at = NEW.attribution_referred_at
+           AND expires_at = NEW.attribution_expires_at;
+        IF NOT FOUND OR expected_campaign_id IS DISTINCT FROM NEW.campaign_id THEN
+          RAISE EXCEPTION 'Order campaign must match its immutable referral attribution';
         END IF;
       END IF;
       RETURN NEW;
