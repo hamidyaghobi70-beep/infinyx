@@ -1,18 +1,12 @@
 /**
- * RINOVYX task-agent policy catalogue.
+ * RINOVYX single-agent capability policy.
  *
- * This is an application-side deny-by-default capability map. It does not
- * grant database permissions and must be mirrored by server/database policy.
- * Agents can prepare work; consequential commercial actions remain gated.
+ * One centrally operated Smart Marketing Agent serves all stores through
+ * tenant-scoped requests. Store separation is enforced by the authenticated
+ * tenant boundary; this catalogue does not grant database permissions.
+ * The agent prepares marketing work only. Consequential actions remain gated.
  */
-export type RinovyxAgentId =
-  | "coordinator"
-  | "marketing"
-  | "sales"
-  | "support"
-  | "finance"
-  | "analytics"
-  | "product";
+export type RinovyxAgentId = "marketing";
 
 export type RinovyxAgentOperation =
   | "store.read"
@@ -55,28 +49,17 @@ function immutablePolicy(policy: RinovyxAgentPolicy): RinovyxAgentPolicy {
 }
 
 const POLICIES: readonly RinovyxAgentPolicy[] = Object.freeze([
-  immutablePolicy({ id: "coordinator", label: "عامل مرکزی", allowedOperations: ["workflow.delegate"] }),
-  immutablePolicy({ id: "marketing", label: "عامل بازاریابی هوشمند", allowedOperations: [
-    "store.read", "product.read", "marketing.plan", "marketing.content_draft",
-    "marketing.performance.read"
-  ] }),
-  immutablePolicy({ id: "sales", label: "عامل فروش هوشمند", allowedOperations: [
-    "store.read", "product.read", "customer.read", "order.read", "customer.reply_draft"
-  ] }),
-  immutablePolicy({ id: "support", label: "عامل پشتیبانی هوشمند", allowedOperations: [
-    "customer.read", "order.read", "customer.reply_draft"
-  ] }),
-  immutablePolicy({ id: "finance", label: "عامل مالی و حسابداری", allowedOperations: [
-    "order.read", "finance.commission.preview", "finance.ledger.read",
-    "finance.reconciliation.propose"
-  ] }),
-  immutablePolicy({ id: "analytics", label: "عامل تحلیل و هوش تجاری", allowedOperations: [
-    "store.read", "product.read", "order.read", "marketing.performance.read",
-    "finance.ledger.read", "analytics.report.read"
-  ] }),
-  immutablePolicy({ id: "product", label: "عامل مدیریت محصولات", allowedOperations: [
-    "product.read", "product.propose_update"
-  ] })
+  immutablePolicy({
+    id: "marketing",
+    label: "عامل بازاریابی هوشمند",
+    allowedOperations: [
+      "store.read",
+      "product.read",
+      "marketing.plan",
+      "marketing.content_draft",
+      "marketing.performance.read"
+    ]
+  })
 ]);
 
 const APPROVALS: Readonly<Partial<Record<RinovyxAgentOperation, RinovyxApprovalClass>>> =
@@ -87,6 +70,7 @@ const APPROVALS: Readonly<Partial<Record<RinovyxAgentOperation, RinovyxApprovalC
   });
 
 const DENIED_OPERATIONS: ReadonlySet<RinovyxAgentOperation> = new Set([
+  "workflow.delegate",
   "message.send",
   "campaign.publish",
   "price.change",
@@ -108,17 +92,17 @@ export function authorizeRinovyxAgentOperation(
   operation: RinovyxAgentOperation
 ): { readonly allowed: boolean; readonly approval: RinovyxApprovalClass; readonly reason: string } {
   if (DENIED_OPERATIONS.has(operation)) {
-    return { allowed: false, approval: "none", reason: "Operation is outside autonomous agent authority." };
+    return { allowed: false, approval: "none", reason: "Operation is outside the single marketing agent's authority." };
   }
   const policy = getRinovyxAgentPolicy(agentId);
   if (!policy.allowedOperations.includes(operation)) {
-    return { allowed: false, approval: "none", reason: "Agent capability is not granted." };
+    return { allowed: false, approval: "none", reason: "Capability is not granted to the Smart Marketing Agent." };
   }
   const approval = APPROVALS[operation] ?? "none";
   return {
     allowed: true,
     approval,
-    reason: approval === "none" ? "Allowed within the agent's bounded role." : "Requires the designated approval before execution."
+    reason: approval === "none" ? "Allowed within the bounded marketing role." : "Requires the designated approval before execution."
   };
 }
 
