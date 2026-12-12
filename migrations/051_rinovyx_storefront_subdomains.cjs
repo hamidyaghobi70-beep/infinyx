@@ -59,7 +59,6 @@ exports.up = pgm => {
             'productId', p.product_id::text,
             'name', p.name,
             'description', p.description,
-            'sku', p.sku,
             'categoryCode', p.category_code,
             'priceMinorUnits', p.price_minor_units::text,
             'currencyCode', t.currency_code,
