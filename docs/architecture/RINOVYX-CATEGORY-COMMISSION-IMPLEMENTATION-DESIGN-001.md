@@ -16,30 +16,32 @@ Scope: category-specific commission calculation for the ten-store pilot. This de
 
 ## 2. Approved pilot rate schedule
 
-Rates are stored as integer basis points and are versioned. The current pilot schedule is:
+Rates are stored as integer basis points and are versioned. The immutable v1 schedule remains historical evidence. The active pilot schedule is policy `pilot-2026-12-v2`, which adds 0.8 percentage points to each v1 rate. It does not rewrite v1 acceptances or order snapshots.
 
-| Category code | Category | Rate |
-| --- | --- | ---: |
-| `jewelry_accessories` | Jewelry and accessories | 10.00% |
-| `apparel_bags_shoes` | Apparel, bags and shoes | 10.00% |
-| `decor_handicrafts_art` | Decor, handicrafts and art | 10.00% |
-| `cosmetics_personal_care` | Cosmetics and personal care | 8.00% |
-| `home_kitchen` | Home and kitchen | 8.00% |
-| `furniture_large_appliances` | Furniture and large appliances | 6.00% |
-| `toys_children` | Toys and children | 8.00% |
-| `books_stationery_cultural` | Books, stationery and cultural goods | 6.00% |
-| `food_home_made` | Food and homemade food | 4.00% |
-| `tools_equipment_parts` | Tools, equipment and parts | 7.00% |
-| `mobile_computer_electronics` | Mobile, computer and electronics | 5.00% |
+| Category code | Category | v1 historical | v2 active |
+| --- | --- | ---: | ---: |
+| `jewelry_accessories` | Jewelry and accessories | 10.0% | 10.8% |
+| `apparel` | Apparel | — | 10.8% |
+| `bags_shoes` | Bags and shoes | — | 10.8% |
+| `apparel_bags_shoes` | Legacy combined apparel, bags and shoes | 10.0% | 10.8% |
+| `decor_handicrafts_art` | Decor, handicrafts and art | 10.0% | 10.8% |
+| `cosmetics_personal_care` | Cosmetics and personal care | 8.0% | 8.8% |
+| `home_kitchen` | Home and kitchen | 8.0% | 8.8% |
+| `furniture_large_appliances` | Furniture and large appliances | 6.0% | 6.8% |
+| `toys_children` | Toys and children | 8.0% | 8.8% |
+| `books_stationery_cultural` | Books, stationery and cultural goods | 6.0% | 6.8% |
+| `food_home_made` | Food and homemade food | 4.0% | 4.8% |
+| `tools_equipment_parts` | Tools, equipment and parts | 7.0% | 7.8% |
+| `mobile_computer_electronics` | Mobile, computer and electronics | 5.0% | 5.8% |
 
-The 8% figure is a portfolio weighted-average target, not a universal category rate. It must never be substituted for a missing category rate.
+The 8% figure in the earlier pilot plan is a historical portfolio planning assumption, not a universal category rate or a constraint on the active v2 schedule. Recalibrate that planning assumption using observed pilot category mix; never substitute it for a category rate.
 
 ## 3. Data model for the forward migration
 
 Additive migration 050 should introduce:
 
 1. `products.category_code` nullable for legacy compatibility, constrained to the approved category taxonomy when non-null.
-2. A versioned platform policy header, e.g. `rinovyx_commission_policy_versions`, and immutable category-rate rows, e.g. `rinovyx_commission_category_rates`. Seed the current approved schedule under one explicit version identifier; never edit a published version in place.
+2. Implemented by forward-only migrations 050 and 056: a versioned platform policy header (`rinovyx_commission_policy_versions`) and immutable category-rate rows (`rinovyx_commission_category_rates`). Policy v2 is additive; published policy versions are never edited in place.
 3. A tenant-scoped immutable seller acceptance record, e.g. `rinovyx_store_commission_policy_acceptances`, recording tenant, policy version, accepting user, accepted timestamp and a digest of the presented terms. A store is not eligible for commission under a policy version until that exact version has been accepted.
 4. `order_items` snapshots for `category_code`, `commission_rate_bps` and `commission_policy_version`. They are captured transactionally when a draft order item is created from a categorized product and the tenant has accepted the matching active policy. Legacy rows remain NULL. Once an order is confirmed, normal order-item immutability protects these values.
 5. A child commission evidence table, e.g. `rinovyx_commission_assessment_items`, keyed to the assessment and order item. It stores category, rate, policy version, item net merchandise basis and the allocated commission amount. The parent assessment remains one row per order, with totals equal to the sum of its children.
