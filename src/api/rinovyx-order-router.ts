@@ -439,12 +439,12 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             const qualifiedAt = clock[0]?.qualified_at;
             if (!qualifiedAt) throw new Error("Database confirmation timestamp unavailable.");
 
-            let attribution: { attribution_id: string; referred_at: string; expires_at: string } | undefined;
+            let attribution: { attribution_id: string; campaign_id: string | null; referred_at: string; expires_at: string } | undefined;
             if (order.customer_id) {
               const eligible = await tx.query<{
-                attribution_id: string; referred_at: string; expires_at: string;
+                attribution_id: string; campaign_id: string | null; referred_at: string; expires_at: string;
               }>(
-                `SELECT attribution_id::text AS attribution_id,
+                `SELECT attribution_id::text AS attribution_id, campaign_id::text AS campaign_id,
                         referred_at::text AS referred_at, expires_at::text AS expires_at
                    FROM rinovyx_customer_attributions
                   WHERE tenant_id = $1 AND customer_id = $2::uuid
@@ -460,14 +460,14 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             rows = await tx.query<{ order_id: string }>(
               `UPDATE orders
                   SET status = 'confirmed', confirmed_at = $1::timestamptz,
-                      attribution_id = $2::uuid,
-                      attribution_referred_at = $3::timestamptz,
-                      attribution_expires_at = $4::timestamptz,
-                      attribution_qualified_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE $1::timestamptz END,
+                      campaign_id = $2::uuid, attribution_id = $3::uuid,
+                      attribution_referred_at = $4::timestamptz,
+                      attribution_expires_at = $5::timestamptz,
+                      attribution_qualified_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE $1::timestamptz END,
                       updated_at = $1::timestamptz
-                WHERE tenant_id = $5 AND order_id = $6::uuid AND status = 'draft'
+                WHERE tenant_id = $6 AND order_id = $7::uuid AND status = 'draft'
                 RETURNING order_id::text AS order_id`,
-              [qualifiedAt, attribution?.attribution_id ?? null,
+              [qualifiedAt, attribution?.campaign_id ?? null, attribution?.attribution_id ?? null,
                 attribution?.referred_at ?? null, attribution?.expires_at ?? null,
                 tenantId, orderId]
             );
