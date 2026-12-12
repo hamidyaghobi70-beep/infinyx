@@ -244,6 +244,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         const products = await tx.query<ProductSnapshotRow>(
           `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
              FROM products WHERE tenant_id = $1 AND archived_at IS NULL
+              AND availability_status = 'active'
               AND product_id = ANY($2::uuid[])`,
           [tenantId, items.map(item => item.productId)]
         );
@@ -356,7 +357,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           const products = await tx.query<ProductSnapshotRow>(
             `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
                FROM products WHERE tenant_id = $1 AND archived_at IS NULL
-                AND product_id = ANY($2::uuid[])`,
+              AND availability_status = 'active'
+              AND product_id = ANY($2::uuid[])`,
             [tenantId, itemsForUpdate.map(item => item.productId)]
           );
           if (products.length !== itemsForUpdate.length) return "products_unavailable" as const;
