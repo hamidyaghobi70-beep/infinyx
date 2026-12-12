@@ -33,7 +33,7 @@ The README on the pilot baseline described an early, no-persistence starter runt
 | #196 — bounded agent governance and AI cost primitives | `feat/rinovyx-automatic-suspension` | Draft; exact-head CI passed. Adds a deny-by-default capability catalogue and exact cost/reservation domain primitives. Reservations are not durable multi-instance accounting; the disabled model port remains the default. |
 | #197 — 30-day referral attribution | `feat/rinovyx-automatic-suspension` | Draft; exact-head CI passed. Adds attribution and buyer identity foundations, but public buyer onboarding and secure referral-token intake are incomplete. |
 
-These PRs are not based on the current pilot integration branch. Their base contains the old automatic-suspension worker and migrations 040/041. The current V0.1 finance policy requires independent manual finance review and does not authorize automatic suspension. Reconcile that policy and remove/supersede the old worker path before integrating this lineage.
+These PRs are not based on the current pilot integration branch. Their base contains the old automatic-suspension worker and migrations 040/041. The approved operating model is fully automated and has no internal human operators. Seller payment evidence, bank-evidence verification, daily settlement and the 24-hour selling suspension must be automated, auditable and fail-closed; no manual finance staff or manual receipt approval is part of the operating model. The old worker path must be reconciled against these exact rules before integrating this lineage.
 
 PR #197 also introduces migrations 042 and 043, while the current pilot line already uses those migration numbers for commission-suspension outbox guards. These are incompatible migration histories, not a simple filename cleanup. Do not combine the branches or execute either migration chain until the complete migration graph and authoritative applied ledgers are reconciled.
 
@@ -80,7 +80,7 @@ Do not force-push, rewrite migration history, retarget stacked PRs blindly, or d
 1. Keep `feature/rinovyx-private-demo-panel-v0-1` as the current pilot integration baseline until a verified successor is selected.
 2. Review PR #189 against the Founder-approved first-ten cohort and product-capacity policy.
 3. Resolve PR #195's historical migration-order failure without bypassing node-pg-migrate's order guard.
-4. Reconcile PR #196 onto the selected pilot baseline and prove the V0.1 no-automatic-suspension policy is enforced in source, migrations, routes and workers.
+4. Reconcile the agent-governance work onto the selected pilot baseline and verify that settlement evidence, 24-hour suspension and all finance transitions follow the fully automated, evidence-backed operating model.
 5. Rebuild PR #197 on the reconciled baseline with globally unique, correctly ordered migration IDs; add buyer onboarding/token-intake and PostgreSQL integration coverage before considering commission eligibility.
 6. Complete private media, payment evidence, privacy and backup/restore gates before enabling those capabilities.
 7. Run exact-head CI, PostgreSQL RLS, OIDC and browser E2E on the final candidate SHA.
