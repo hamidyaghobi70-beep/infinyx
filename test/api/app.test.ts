@@ -26,7 +26,7 @@ describe("HTTP foundation", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("دعوت فروشنده به RINOVYX");
     expect(response.text).toContain("rinovyx_seller_ref");
-    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
