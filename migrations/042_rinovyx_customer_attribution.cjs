@@ -96,9 +96,21 @@ exports.up = (pgm) => {
           NEW.attribution_expires_at, NEW.attribution_qualified_at)
          IS DISTINCT FROM
          (OLD.attribution_id, OLD.attribution_referred_at,
-          OLD.attribution_expires_at, OLD.attribution_qualified_at)
-         AND OLD.attribution_id IS NOT NULL THEN
-        RAISE EXCEPTION 'Order attribution snapshot is immutable once assigned';
+          OLD.attribution_expires_at, OLD.attribution_qualified_at) THEN
+        IF OLD.attribution_id IS NOT NULL THEN
+          RAISE EXCEPTION 'Order attribution snapshot is immutable once assigned';
+        END IF;
+
+        -- The only permitted first assignment is the atomic draft -> confirmed
+        -- transition. The qualification instant must be the same DB timestamp
+        -- persisted as confirmed_at, and cannot be supplied as a backdated value.
+        IF OLD.status <> 'draft' OR NEW.status <> 'confirmed' OR
+           NEW.attribution_id IS NULL OR NEW.confirmed_at IS NULL OR
+           NEW.attribution_qualified_at IS DISTINCT FROM NEW.confirmed_at OR
+           NEW.confirmed_at < clock_timestamp() - interval '5 seconds' OR
+           NEW.confirmed_at > clock_timestamp() THEN
+          RAISE EXCEPTION 'Order attribution may only be snapshotted during live confirmation';
+        END IF;
       END IF;
       RETURN NEW;
     END;
