@@ -1107,6 +1107,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const immutable = await request(app).patch(`/store/orders/${orderId}`)
       .query({ tenantId: tenantA }).send({ notes: "Attempted rewrite" });
     expect(immutable.status).toBe(409);
+    for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
+      const advanced = await request(app)
+        .post(`/store/orders/${orderId}/fulfillment/advance`)
+        .query({ tenantId: tenantA })
+        .send({});
+      expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
+      expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
+    }
+
     const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
