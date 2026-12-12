@@ -12,6 +12,7 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { getCurrencyMetadata } from "../money/iso4217.js";
+import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -406,15 +407,41 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.create",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        // Serialize product creation/restoration per tenant so concurrent
+        // requests cannot exceed the active-product entitlement.
         const stores = await transaction.query<{
+          id: string;
           currency_code: string | null;
           currency_minor_unit_exponent: number | null;
         }>(
-          "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
+          "SELECT id, currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
           [tenantId]
         );
         const store = stores[0];
         if (!store) return { outcome: "not_found" as const };
+        const productLimit = getActiveProductLimit(
+          tenantId,
+          process.env.RINOVYX_PILOT_STORE_IDS
+        );
+        const activeProducts = await transaction.query<{ active_count: number | string }>(
+          "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+          [tenantId]
+        );
+        const activeCount = Number(activeProducts[0]?.active_count ?? 0);
+        if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
+          throw new TenantPersistenceError();
+        }
+        if (activeCount >= productLimit) {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "denied",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "product.capacity"
+          }, transaction);
+          return { outcome: "capacity_reached" as const, productLimit };
+        }
         if (!store.currency_code || store.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
         }
@@ -439,6 +466,10 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       }
     }).then(result => {
       if (result.outcome === "not_found") response.status(404).json({ error: "tenant_not_found" });
+      else if (result.outcome === "capacity_reached") response.status(409).json({
+        error: "active_product_limit_reached",
+        activeProductLimit: result.productLimit
+      });
       else if (result.outcome === "currency_required") response.status(409).json({ error: "store_currency_required" });
       else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });
       else response.status(201).json({ productId });
@@ -588,6 +619,45 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        // Use the same tenant-row lock order as creation to serialize restores.
+        const stores = await transaction.query<{ id: string }>(
+          "SELECT id FROM tenants WHERE id = $1 FOR UPDATE",
+          [tenantId]
+        );
+        if (stores.length !== 1) return "not_found" as const;
+        const current = await transaction.query<{ archived_at: Date | string | null }>(
+          `SELECT archived_at FROM products
+            WHERE tenant_id = $1 AND product_id = $2::uuid
+            FOR UPDATE`,
+          [tenantId, productId]
+        );
+        if (current.length !== 1) return "not_found" as const;
+        if (!archived && current[0]!.archived_at !== null) {
+          const productLimit = getActiveProductLimit(
+            tenantId,
+            process.env.RINOVYX_PILOT_STORE_IDS
+          );
+          const activeProducts = await transaction.query<{ active_count: number | string }>(
+            "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+            [tenantId]
+          );
+          const activeCount = Number(activeProducts[0]?.active_count ?? 0);
+          if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
+            throw new TenantPersistenceError();
+          }
+          if (activeCount >= productLimit) {
+            await recordSecurityAuditEvent(auditSink, {
+              type: "privileged.action",
+              outcome: "denied",
+              correlationId,
+              actorUserId: principal.userId,
+              tenantId,
+              resourceType: "product.capacity",
+              resourceId: productId
+            }, transaction);
+            return "capacity_reached" as const;
+          }
+        }
         const rows = await transaction.query<{ product_id: string }>(
           `UPDATE products
               SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
@@ -597,7 +667,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           RETURNING product_id::text AS product_id`,
           [archived, tenantId, productId]
         );
-        if (rows.length !== 1) return false;
+        if (rows.length !== 1) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -607,10 +677,17 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           resourceType: "product",
           resourceId: productId
         }, transaction);
-        return true;
+        return "updated" as const;
       }
     }).then(updated => {
-      if (!updated) response.status(404).json({ error: "product_not_found" });
+      if (updated === "not_found") response.status(404).json({ error: "product_not_found" });
+      else if (updated === "capacity_reached") response.status(409).json({
+        error: "active_product_limit_reached",
+        activeProductLimit: getActiveProductLimit(
+          tenantId,
+          process.env.RINOVYX_PILOT_STORE_IDS
+        )
+      });
       else response.status(200).json({ status: archived ? "archived" : "restored" });
     }).catch(error => handleOperationError(response, error));
   });
