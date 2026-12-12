@@ -22,6 +22,35 @@ exports.up = pgm => {
       ) THEN
         RAISE EXCEPTION 'Unexpected pilot-2026-12-v2 policy state; refusing to overwrite policy history.';
       END IF;
+
+      IF (
+        SELECT count(*) FROM public.rinovyx_commission_category_rates
+         WHERE policy_version = 'pilot-2026-12-v2'
+      ) <> 13 OR EXISTS (
+        SELECT 1
+          FROM (VALUES
+            ('jewelry_accessories', 1080),
+            ('apparel', 1080),
+            ('bags_shoes', 1080),
+            ('apparel_bags_shoes', 1080),
+            ('decor_handicrafts_art', 1080),
+            ('cosmetics_personal_care', 880),
+            ('home_kitchen', 880),
+            ('furniture_large_appliances', 680),
+            ('toys_children', 880),
+            ('books_stationery_cultural', 680),
+            ('food_home_made', 480),
+            ('tools_equipment_parts', 780),
+            ('mobile_computer_electronics', 580)
+          ) AS expected(category_code, rate_bps)
+          LEFT JOIN public.rinovyx_commission_category_rates actual
+            ON actual.policy_version = 'pilot-2026-12-v2'
+           AND actual.category_code = expected.category_code
+         WHERE actual.category_code IS NULL
+            OR actual.rate_bps IS DISTINCT FROM expected.rate_bps
+      ) THEN
+        RAISE EXCEPTION 'Unexpected pilot-2026-12-v2 category-rate rows; refusing to apply reviewed correction.';
+      END IF;
     END;
     $guard$;
 
