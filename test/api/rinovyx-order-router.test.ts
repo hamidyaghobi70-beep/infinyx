@@ -29,7 +29,7 @@ function createOrderPool(activeSuspension = false) {
         return { rows: [{ qualified_at: "2026-12-12T00:00:00.000Z" }], rowCount: 1 };
       }
       if (sql.includes("FROM rinovyx_customer_attributions")) {
-        return { rows: [{ attribution_id: "00000000-0000-4000-8000-000000000099", referred_at: "2026-12-01T00:00:00.000Z", expires_at: "2026-12-31T00:00:00.000Z" }], rowCount: 1 };
+        return { rows: [{ attribution_id: "00000000-0000-4000-8000-000000000099", campaign_id: campaignId, referred_at: "2026-12-01T00:00:00.000Z", expires_at: "2026-12-31T00:00:00.000Z" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE orders") && sql.includes("attribution_qualified_at")) {
         return { rows: [{ order_id: "00000000-0000-4000-8000-000000000070" }], rowCount: 1 };
@@ -154,6 +154,7 @@ describe("RINOVYX Order API boundary", () => {
     const update = calls.find(call => call.sql.includes("UPDATE orders") && call.sql.includes("attribution_qualified_at"));
     expect(update?.values).toEqual([
       "2026-12-12T00:00:00.000Z",
+      campaignId,
       "00000000-0000-4000-8000-000000000099",
       "2026-12-01T00:00:00.000Z",
       "2026-12-31T00:00:00.000Z",
