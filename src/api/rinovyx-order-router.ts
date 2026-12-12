@@ -260,8 +260,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         await tx.query(
           `INSERT INTO orders
              (order_id, tenant_id, customer_id, campaign_id, status, currency_code,
-              currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8)`,
+              currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes, order_origin)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8, 'merchant_panel')`,
           [orderId, tenantId, customerId, attributedCampaignId, currencyCode, exponent, subtotal.toString(), notes]
         );
         for (const snapshot of snapshots) {
