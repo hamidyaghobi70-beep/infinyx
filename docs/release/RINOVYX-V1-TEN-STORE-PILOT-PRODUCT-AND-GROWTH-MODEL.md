@@ -26,21 +26,26 @@ This is a commission-on-recorded-orders model. RINOVYX does not claim to detect 
 
 ## 3. Category commission schedule and calculation
 
-The pilot working rates below restore the category-based schedule from the pre-correction product decision. The food category reflects the Founder's latest correction from 5% to 4%.
+The active immutable pilot schedule is policy `pilot-2026-12-v2`. By Founder direction, 0.8 percentage points were added to every category rate in v1. The v1 policy remains preserved for historical acceptances and order snapshots; new seller acceptances use v2.
 
-| Product category | Commission |
-|---|---:|
-| Jewelry and accessories | 10% |
-| Apparel, bags and shoes | 10% |
-| Decor, handicrafts and art | 10% |
-| Cosmetics and personal care | 8% |
-| Home, kitchen and ordinary household goods | 8% |
-| Furniture and large household appliances | 6% |
-| Toys and children's products | 8% |
-| Books, stationery and cultural products | 6% |
-| Food and homemade food | 4% |
-| Tools, equipment and parts | 7% |
-| Mobile phones, computers and electronics | 5% |
+| Product category | v1 historical | v2 active |
+|---|---:|---:|
+| Jewelry and accessories | 10.0% | 10.8% |
+| Apparel | New split | 10.8% |
+| Bags and shoes | New split | 10.8% |
+| Decor, handicrafts and art | 10.0% | 10.8% |
+| Cosmetics and personal care | 8.0% | 8.8% |
+| Home, kitchen and ordinary household goods | 8.0% | 8.8% |
+| Furniture and large household appliances | 6.0% | 6.8% |
+| Toys and children's products | 8.0% | 8.8% |
+| Books, stationery and cultural products | 6.0% | 6.8% |
+| Food and homemade food | 4.0% | 4.8% |
+| Tools, equipment and parts | 7.0% | 7.8% |
+| Mobile phones, computers and electronics | 5.0% | 5.8% |
+
+The legacy combined category `apparel_bags_shoes` remains supported at 10.8% in v2 so existing product classifications can be read without rewriting historical data. New products use separate apparel and bags/shoes categories.
+
+The earlier 8% weighted-average figure is a portfolio planning assumption, not a category rate or a guaranteed result. Since v2 raises every category by 0.8 percentage points, recalibrate that planning assumption against the actual pilot category mix; it must not override the active category schedule.
 
 - Use one primary product category for each product. If a product fits multiple categories, the seller-selected primary category and applicable rate must be visible before publication and order placement.
 - Commission is calculated from the evidenced net merchandise amount actually paid after item-level discounts, multiplied by the snapshotted category rate. For quantity-based orders, the eligible item amount reflects unit price × quantity, less evidenced item discounts.
