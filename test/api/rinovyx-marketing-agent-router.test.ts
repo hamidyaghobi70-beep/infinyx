@@ -54,6 +54,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
+            converted_lead_count: "2",
             order_count: "1",
             recorded_order_value: "1250000",
             currency_code: "IRR",
@@ -232,6 +233,20 @@ describe("RINOVYX marketing agent API boundary", () => {
           recordedOrderValueMinorUnits: "2500"
         }
       ]
+    });
+    expect(response.body.analysis).toMatchObject({
+      capability: "analysis",
+      mode: "local_rules_no_external_ai",
+      scope: "latest_100_campaigns",
+      metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
+    });
+    expect(response.body.analysis.findings).toHaveLength(1);
+    expect(response.body.recovery).toMatchObject({
+      capability: "recovery",
+      mode: "local_rules_no_external_ai",
+      unconvertedLeadCount: 2,
+      taskCreated: false,
+      messageSent: false
     });
     expect(response.body.limitations.join(" ")).toContain("not proof of payment");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
