@@ -31,7 +31,7 @@ Verified:
 Remaining acceptance:
 - Complete browser-level first-run onboarding from invitation or sign-up through workspace creation and store publication.
 - Verify tenant ownership, authorization, validation errors, and attribution end to end.
-- Verify the approved 20-active-product limit against the final pilot entitlement contract and test the boundary at 20/21.
+- Capacity implementation is explicit: ordinary Free stores receive 3 active products; only tenant IDs supplied through the trusted server-side `RINOVYX_PILOT_STORE_IDS` allowlist receive the ten-store pilot allowance of 20. The allowlist rejects malformed, duplicate or more-than-10 entries and is never read from a request. Tests cover the default, 20-product pilot grant and fail-closed parsing. Remaining acceptance: verify the actual private-pilot environment config and exercise 3/4 and 20/21 boundaries through the authenticated product API.
 - Confirm the final approved brand assets are used; do not substitute a guessed logo.
 
 ## 3. Private media and buyer receipt evidence — BLOCKED / NOT COMPLETE
@@ -109,8 +109,9 @@ Remaining acceptance:
 Verified:
 - CI run `49029893287` for head `3f8dac8516a28df2e8d27e3b1db5ec83382ff1db` completed successfully: all 10 jobs passed, including Node 22/24 platform matrix, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
 - Latest focused CI run `49034736608` for commit `fe37868141df656ded3e8679864fc873281d17a2` also completed successfully (run #6130). This verifies the signer and its tests within the current branch; it does not close the end-to-end receipt upload or checkout gates.
-- Full CI run `49035382855` for the current PR head `b378522eef30be304457dc84ebab652be41522c6` completed successfully (run #6142): all 10 jobs passed, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade to 68 migrations, dependency audit and Keycloak/PostgreSQL BFF interoperability.
-- This CI result applies only to that exact commit; it is not evidence that the outstanding V1 journeys are complete.
+- Full CI run `49035777288` (run #6149) completed successfully for the exact current PR head `352ee9ec6e455907fe8335458b55e1d79601df05`: all 10 jobs passed. This includes Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
+- The current head also hardens Smart Marketing Agent context selection so drafts are generated only for active, non-archived products with positive tracked stock (or untracked stock). The API tests assert both SQL predicates.
+- A green CI run proves the tested commit only; it does not close the outstanding V1 journeys.
 - PR #212 has no unresolved inline review threads at the time of inspection.
 
 Remaining acceptance:
