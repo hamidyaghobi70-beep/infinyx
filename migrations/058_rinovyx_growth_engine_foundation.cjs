@@ -110,6 +110,9 @@ exports.up = pgm => {
 
     REVOKE ALL ON public.rinovyx_growth_links FROM PUBLIC;
     REVOKE ALL ON public.rinovyx_growth_attribution_events FROM PUBLIC;
+    GRANT SELECT, INSERT ON public.rinovyx_growth_links TO infinyx_app;
+    GRANT UPDATE (disabled_at) ON public.rinovyx_growth_links TO infinyx_app;
+    GRANT SELECT, INSERT ON public.rinovyx_growth_attribution_events TO infinyx_app;
     REVOKE ALL ON FUNCTION public.reject_rinovyx_growth_event_mutation() FROM PUBLIC;
   `);
 };
