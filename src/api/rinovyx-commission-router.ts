@@ -395,8 +395,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                  FROM rinovyx_order_financial_item_allocations
                 WHERE tenant_id = $1 AND order_id = $2::uuid AND snapshot_id = $3::uuid
                   AND calculation_version = $4`,
-              [tenantId, orderId, order.financial_snapshot_id, order.calculation_version,
-             order.order_origin === "storefront" ? "category-commission-v1" : null]
+              [tenantId, orderId, order.financial_snapshot_id, order.calculation_version]
             );
             const itemCounts = await tx.query<{ item_count: string }>(
               `SELECT count(*)::text AS item_count
@@ -472,7 +471,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
             order.currency_minor_unit_exponent, eligible.toString(),
             commissionRateBps, commission.toString(), settlementDate,
-            order.financial_snapshot_id, order.calculation_version]
+            order.financial_snapshot_id, order.calculation_version,
+            order.order_origin === "storefront" ? "category-commission-v1" : null]
         );
         if (!inserted[0]) {
           const raced = await tx.query<AssessmentRow>(
