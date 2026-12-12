@@ -115,6 +115,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.status).toBe(201);
     const customerLookup = calls.find(call => call.sql.includes("FROM customers WHERE tenant_id"));
     expect(customerLookup?.values).toEqual([tenantId, customerId]);
+    const productLookup = calls.find(call => call.sql.includes('FROM products WHERE tenant_id'));
+    expect(productLookup?.sql).toContain("availability_status = 'active'");
     const orderInsert = calls.find(call => call.sql.includes("INSERT INTO orders"));
     expect(orderInsert?.values[1]).toBe(tenantId);
     expect(orderInsert?.values[2]).toBe(customerId);
