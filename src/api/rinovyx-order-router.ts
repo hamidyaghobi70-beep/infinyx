@@ -576,6 +576,13 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             );
             const order = locked[0];
             if (!order || order.status !== "draft") return "not_transitionable" as const;
+            if (order.order_origin === "storefront") {
+              const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+                ? request.body as Record<string, unknown> : null;
+              if (!body || Object.keys(body).length !== 1 || body.confirmSubtotalOnly !== true) {
+                return "financial_scope_ack_required" as const;
+              }
+            }
             const count = await tx.query<{ count: string }>(
               "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
               [tenantId, orderId]
@@ -642,6 +649,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
       }).then(result => {
         if (result === "empty") response.status(409).json({ error: "order_requires_items" });
+        else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else response.status(200).json({ status: action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled" });
       }).catch(error => fail(response, error));
