@@ -104,6 +104,43 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
     }).catch(error => fail(response, error));
   });
 
+  router.get("/growth/referrals", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "marketing.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: tx => tx.query<{
+        link_id: string; link_code: string; conversions: string; latest_conversion_at: Date | string | null;
+      }>(
+        `SELECT link.link_id::text AS link_id, link.link_code,
+                count(conversion.conversion_id)::text AS conversions,
+                max(conversion.converted_at) AS latest_conversion_at
+           FROM rinovyx_growth_links link
+           LEFT JOIN rinovyx_seller_referral_conversions conversion
+             ON conversion.referrer_tenant_id = link.tenant_id
+            AND conversion.link_id = link.link_id
+          WHERE link.tenant_id = $1
+            AND link.link_kind = 'seller_invite'
+            AND link.channel = 'seller_referral'
+          GROUP BY link.link_id, link.link_code, link.created_at
+          ORDER BY link.created_at DESC, link.link_id DESC
+          LIMIT 100`,
+        [tenantId]
+      )
+    }).then(rows => {
+      response.status(200).json({ referrals: rows.map(row => ({
+        linkId: row.link_id,
+        code: row.link_code,
+        successfulSellerSignups: row.conversions,
+        latestConversionAt: row.latest_conversion_at === null ? null : iso(row.latest_conversion_at)
+      })) });
+    }).catch(error => fail(response, error));
+  });
+
   router.get("/growth/links", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
