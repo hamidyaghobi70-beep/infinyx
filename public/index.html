@@ -90,6 +90,7 @@
       <nav class="nav">
         <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
         <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
+         <a href="#storefront-management"><span class="nav-icon">↗</span>فروشگاه مستقل</a>
         <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
@@ -126,6 +127,16 @@
           <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
           <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
         </form>
+      </section>
+      <section id="storefront-management" class="panel" aria-labelledby="storefront-management-title">
+        <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
+        <p class="panel-sub">نشانی هر فروشگاه به شکل نامک.rinovyx.ir است. ابتدا نشانی را ذخیره کنید؛ انتشار فقط پس از تکمیل ارز، پذیرش کمیسیون و دسته‌بندی همه محصولات فعال ممکن است.</p>
+        <form class="mvp-form" id="storefront-form">
+          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
+          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
+        </form>
+        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز نشانی ثبت نشده است</b><span id="storefront-url">پس از ذخیره، پیوند فروشگاه اینجا نمایش داده می‌شود.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-publish">انتشار فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div>
+        <p class="mvp-hint">درخواست سفارش عمومی ابتدا به‌صورت پیش‌نویس برای بررسی فروشنده ثبت می‌شود. RINOVYX وجه خریدار را دریافت نمی‌کند. تا پیش از تأیید فروشنده، پرداخت انجام ندهید.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
         <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
@@ -314,6 +325,7 @@
   let customers = [];
   let followUps = [];
   let orders = [];
+  let storefront = null;
   let currentMarketingPlan = null;
   let activeCommissionSubmission = null;
 
@@ -364,13 +376,16 @@
         api("/store/follow-ups"+query+"&status=open"),api("/store/orders"+query)
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const storefrontResponse=await api("/store/storefront"+query).catch(()=>({storefront:null}));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
+      storefront=storefrontResponse.storefront??null;
       renderMvpData();
       void loadCommissionStatements(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];renderMvpData();
+      products=[];customers=[];followUps=[];orders=[];storefront=null;renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
@@ -521,6 +536,13 @@
       }});
       makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی":""),actions);
     });
+    const storefrontSlugInput=$("storefront-form").elements.slug;
+    storefrontSlugInput.value=storefront?.slug??"";
+    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
+    $("storefront-url").textContent=storefront?.url??"پس از ذخیره نشانی، پیوند اینجا نمایش داده می‌شود.";
+    $("storefront-save").disabled=!selectedTenantId||!canManageBusiness||storefront?.status==="published";
+    $("storefront-publish").disabled=!selectedTenantId||!canManageBusiness||!storefront?.slug||storefront?.status!=="draft";
+    $("storefront-unpublish").disabled=!selectedTenantId||!canManageBusiness||storefront?.status!=="published";
     const currencyReady=typeof storeCurrencyCode==="string"&&storeCurrencyCode.length===3;
     $("product-submit").disabled=!selectedTenantId||!canManageBusiness||!currencyReady;
     $("customer-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!canManageBusiness;
@@ -541,6 +563,37 @@
       finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
+  $("storefront-form").addEventListener("submit",async event=>{
+    event.preventDefault();if(!selectedTenantId)return;
+    const button=$("storefront-save");button.disabled=true;
+    const slug=String(new FormData(event.currentTarget).get("slug")||"").trim();
+    try{
+      await api("/store/storefront?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{slug});
+      await loadDashboard(selectedTenantId);
+      setFormStatus("storefront-status","نشانی فروشگاه ذخیره شد.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const message=reason==="storefront_slug_unavailable"?"این نشانی قبلاً انتخاب شده است."
+        :reason==="storefront_not_editable"?"نشانی فروشگاه منتشرشده از این بخش قابل تغییر نیست."
+        :"ذخیره نشانی انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
+      setFormStatus("storefront-status",message,"error");
+    }finally{button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||storefront?.status==="published";}
+  });
+  $("storefront-publish").addEventListener("click",async()=>{
+    if(!selectedTenantId)return;const button=$("storefront-publish");button.disabled=true;
+    try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
+    catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
+      setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
+    }finally{button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||!storefront?.slug||storefront?.status!=="draft";}
+  });
+  $("storefront-unpublish").addEventListener("click",async()=>{
+    if(!selectedTenantId)return;const button=$("storefront-unpublish");button.disabled=true;
+    try{await api("/store/storefront/unpublish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه از دسترس عمومی خارج شد.","success");}
+    catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
+    finally{button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
+  });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
@@ -726,7 +779,7 @@
     notice.hidden = false;
   };
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
