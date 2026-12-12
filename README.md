@@ -2,17 +2,32 @@
 
 **The Future Is Here — آینده همینجاست**
 
-RINOVYX is a revenue-first platform for small online stores. This repository continues the earlier INFINYX engineering foundation; the GitHub repository name remains `infinyx`.
+RINOVYX is the current product name and continuation of the earlier INFINYX project. The GitHub repository remains `hamidyaghobi70-beep/infinyx`.
 
 ## Current delivery status
 
 **V0.1 — private 10-store pilot preparation. Not production-ready.**
 
-The active pilot integration baseline is `feature/rinovyx-private-demo-panel-v0-1`. It contains the private seller demo and the current RINOVYX application foundation. The default `main` branch is an older INFINYX foundation and is not the current RINOVYX pilot release candidate. Do not deploy from `main` or treat this README branch as production approval.
+The current working integration line is `integration/rinovyx-agent-governance-pilot-20261212` (PR #199), based on the preserved pilot foundation `feature/rinovyx-private-demo-panel-v0-1`. This is the single active RINOVYX code-integration target for the next work batch. The foundation branch is retained as its parent baseline. Do not create parallel RINOVYX integration branches unless a verified dependency requires one.
 
-The current product direction is a tightly scoped first revenue product: store workspace, products, customer/opportunity workflow, order records, seller-facing assistance, campaign-attributed commission and controlled finance review. The V0.1 pilot is commission-first; subscription billing and paid entitlements remain inactive.
+The default `main` branch is an older INFINYX engineering foundation. It is materially diverged from the RINOVYX pilot line and is not a deployment source. Do not merge the pilot line wholesale into `main`.
 
-## Technology
+The first release is a revenue-first, commission-led private pilot: store workspace, product catalogue, purchase/sales opportunities, customer acquisition, order records and controlled finance evidence. Subscription billing remains inactive.
+
+## Repository status and branch discipline
+
+The exact-head audit found **262 branches (71 RINOVYX-named)** and **140 open pull requests**. This is a historical backlog, not permission to merge everything.
+
+- Active code integration: `integration/rinovyx-agent-governance-pilot-20261212`.
+- Preserved pilot parent: `feature/rinovyx-private-demo-panel-v0-1`.
+- Documentation/hygiene proposal: PR #198, stacked on the active integration line.
+- Main-branch landing-page proposal: PR #200; documentation only.
+- Migration validation and referral branches remain blocked pending one reconciled migration lineage.
+- Historical Core Engine, Stage 4, audit and experiment branches are preserved; do not delete them merely due to age.
+
+New RINOVYX changes must branch from the active integration line, include focused tests, and open a Draft PR against that same line. Do not merge, delete branches, rewrite migration history, deploy, or alter persistent data without the relevant Founder authorization.
+
+## Technology and verification
 
 - Node.js `>=22.12`
 - TypeScript strict mode
@@ -20,9 +35,7 @@ The current product direction is a tightly scoped first revenue product: store w
 - PostgreSQL with tenant-scoped transactions and row-level security
 - Vitest, Supertest, Node.js process tests and PostgreSQL integration workflows
 
-## Local verification
-
-Run from a clean checkout:
+From a clean checkout:
 
 ```sh
 nvm use
@@ -37,15 +50,16 @@ PostgreSQL, OIDC/Keycloak and browser end-to-end checks require their dedicated 
 
 ## AI and agent boundary
 
-The first release prioritizes the **Smart Marketing Agent** and seller-reviewed assistance. Deterministic/local planning and draft generation may be used without an external model. The default model port remains disabled.
+The first-release priority is the **Smart Marketing Agent**. Local planning and draft generation remain deterministic and provider-free by default. The agent governance work in PR #199 is a foundation, not a production autonomous workforce. Durable multi-instance AI budget accounting is not complete.
 
-The seven-agent governance work is a draft foundation, not an activated autonomous workforce. AI usage reservations are not yet durable multi-instance accounting. No external AI provider, customer messaging, campaign publishing, ad purchasing, price changes, refunds, payouts, settlement finalization or dispute resolution may be activated by an agent. Do not send customer data to an AI provider until privacy, durable budget enforcement, provider controls, tests and separate Founder approval are complete.
+No external AI provider, customer messaging, campaign publishing, ad purchasing, price changes, refunds, payouts, settlement finalization or dispute resolution may be activated by an agent. Do not send customer data to an AI provider until privacy, durable budget enforcement, provider controls, tests and separate Founder approval are complete.
 
 ## Important project documents
 
 - [RINOVYX V0.1 product roadmap](docs/product/RINOVYX-MVP-PRODUCT-ROADMAP.md)
 - [Integration readiness and execution plan](docs/rinovyx/RINOVYX-V0.1-INTEGRATION-READINESS-AND-EXECUTION-PLAN-001.md)
 - [Repository hygiene and integration status](docs/operations/RINOVYX-REPOSITORY-HYGIENE-AND-INTEGRATION-STATUS-2026-12-12.md)
+- [Migration chain reconciliation](docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md)
 - [Production readiness gates](docs/operations/PRODUCTION-READINESS-GATES.md)
 - [Security baseline](docs/security/security-baseline.md)
 
