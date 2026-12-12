@@ -832,8 +832,9 @@
       makeRow(output,"سفارش‌های ثبت‌شده",String(metrics.orders??"—"));
       makeRow(output,"نرخ تبدیل فرصت به مشتری",basisPoints(metrics.leadToCustomerBasisPoints));
       makeRow(output,"نرخ سفارش به مشتری",basisPoints(metrics.customerToOrderBasisPoints));
-      const amount=metrics.revenueMinorUnits===undefined?"—":formatMarketingMinor(metrics.revenueMinorUnits,result.currencyMinorUnitExponent??0);
-      makeRow(output,"مبلغ ثبت‌شده سفارش‌ها",amount+" "+String(metrics.currencyCode||""));
+      const amount=!metrics.currencyCode||metrics.currencyCode==="XXX"?"ارز پایه ثبت نشده":
+        metrics.revenueMinorUnits===undefined?"—":formatMarketingMinor(metrics.revenueMinorUnits,result.currencyMinorUnitExponent??0)+" "+metrics.currencyCode;
+      makeRow(output,"مبلغ ثبت‌شده سفارش‌ها",amount);
       summary.findings.forEach((finding,index)=>makeRow(output,"یافته "+(index+1),String(finding)));
       if(summary.safetyNotes.length)makeRow(output,"محدودیت تحلیل",summary.safetyNotes.join(" "));
       setFormStatus("agent-analysis-status","تحلیل فقط‌خواندنی از API احراز هویت‌شده دریافت شد.","success");
