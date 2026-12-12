@@ -30,7 +30,7 @@ The referral instant is included; the exact expiry instant is excluded. The conf
 - Referral creation must independently be idempotent by tenant plus referral-event identity and append-only.
 - A referral arriving after the confirmation timestamp cannot retroactively attribute that order.
 - No matching valid attribution means the order may still be confirmed, but its attribution snapshot remains entirely null and it is not eligible for referral commission.
-- A partial snapshot is invalid. The database shape, tenant/customer foreign keys, strict time-window check, and immutable-once-assigned trigger remain authoritative.
+- A partial snapshot is invalid. The database shape, tenant/customer foreign keys, strict time-window check, and trigger enforcement remain authoritative. The trigger rejects snapshots on order insertion, permits first assignment only during a live `draft` → `confirmed` transition using the same database timestamp as `confirmed_at`, and rejects every later rewrite.
 - An order cancelled after confirmation retains its historical provenance for audit; commission eligibility is separately determined by the existing qualifying-order and financial-evidence rules.
 - Existing orders are not backfilled. This decision does not authorize running migrations against any persistent database or deploying the API.
 
