@@ -776,6 +776,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_storefront_slug" });
       return;
     }
+    const slug = body.slug;
     const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
     if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
       response.status(503).json({ error: "storefront_domain_not_configured" });
@@ -793,13 +794,13 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (rows[0].storefront_status !== "draft") return "not_editable" as const;
         const updated = await transaction.query<{ storefront_slug: string }>(
           "UPDATE tenants SET storefront_slug = $1 WHERE id = $2 AND storefront_status = 'draft' RETURNING storefront_slug",
-          [body.slug, tenantId]
+          [slug, tenantId]
         );
         if (updated.length !== 1) return "not_editable" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
-          resourceType: "tenant.storefront", resourceId: body.slug
+          resourceType: "tenant.storefront", resourceId: slug
         }, transaction);
         return "updated" as const;
       }
@@ -808,8 +809,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       else if (result === "not_editable") response.status(409).json({ error: "storefront_not_editable" });
       else response.status(200).json({
         status: "draft",
-        slug: body.slug,
-        url: `https://${body.slug}.${baseDomain}`
+        slug,
+        url: `https://${slug}.${baseDomain}`
       });
     }).catch(error => {
       if (error && typeof error === "object" && "code" in error && error.code === "23505") {
@@ -923,7 +924,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
-          resourceType: "tenant.storefront", resourceId: rows[0]!.storefront_slug ?? undefined
+          resourceType: "tenant.storefront",
+          ...(rows[0]!.storefront_slug ? { resourceId: rows[0]!.storefront_slug } : {})
         }, transaction);
         return true;
       }
