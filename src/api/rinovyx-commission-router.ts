@@ -18,6 +18,7 @@ const MAX_BIGINT = 9_223_372_036_854_775_807n;
 interface OrderAssessmentRow {
   readonly order_id: string;
   readonly campaign_id: string | null;
+  readonly attribution_id: string | null;
   readonly status: "draft" | "confirmed" | "fulfilled" | "cancelled";
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
@@ -149,7 +150,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           [`rinovyx-service:${tenantId}`]
         );
         const orders = await tx.query<OrderAssessmentRow>(
-          `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id, status,
+          `SELECT order_id::text AS order_id, campaign_id::text AS campaign_id,
+                  attribution_id::text AS attribution_id, status,
                   currency_code, currency_minor_unit_exponent,
                   total_minor_units::text AS total_minor_units, fulfilled_at
              FROM orders
@@ -158,7 +160,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const order = orders[0];
         if (!order) return { kind: "not_found" as const };
-        if (order.status !== "fulfilled" || !order.fulfilled_at || !order.campaign_id) {
+        if (order.status !== "fulfilled" || !order.fulfilled_at || !order.attribution_id) {
           return { kind: "not_eligible" as const };
         }
 
