@@ -106,11 +106,23 @@ describe("RINOVYX Store API boundary", () => {
       .patch("/store/products/not-a-uuid")
       .query({ tenantId: "tenant-a" })
       .send({ name: "Updated item" });
+    const invalidCategoryOnCreate = await request(app)
+      .post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Item", price: "10.00", categoryCode: "miscellaneous" });
+    const invalidCategoryOnUpdate = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000002")
+      .query({ tenantId: "tenant-a" })
+      .send({ categoryCode: "miscellaneous" });
 
     expect(price.status).toBe(400);
     expect(price.body).toEqual({ error: "invalid_product_fields" });
     expect(malformedId.status).toBe(400);
     expect(malformedId.body).toEqual({ error: "invalid_product_id" });
+    expect(invalidCategoryOnCreate.status).toBe(400);
+    expect(invalidCategoryOnCreate.body).toEqual({ error: "invalid_product_fields" });
+    expect(invalidCategoryOnUpdate.status).toBe(400);
+    expect(invalidCategoryOnUpdate.body).toEqual({ error: "invalid_product_category" });
   });
 
   it("rejects invalid archive states and unsupported list filters", async () => {
