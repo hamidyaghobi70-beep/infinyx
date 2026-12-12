@@ -28,6 +28,7 @@ interface OrderRow {
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
   readonly fulfilled_at: Date | string | null;
+  readonly buyer_received_at?: Date | string | null;
   readonly cancelled_at: Date | string | null;
   readonly created_at: Date | string;
   readonly updated_at: Date | string;
@@ -83,7 +84,7 @@ function serialize(row: OrderRow) {
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
     total: formatMinor(row.payable_total_minor_units ?? row.subtotal_minor_units, row.currency_minor_unit_exponent),
     notes: row.notes, confirmedAt: iso(row.confirmed_at),
-    fulfilledAt: iso(row.fulfilled_at), cancelledAt: iso(row.cancelled_at),
+    fulfilledAt: iso(row.fulfilled_at), buyerReceivedAt: iso(row.buyer_received_at ?? null), cancelledAt: iso(row.cancelled_at),
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at)
   };
 }
@@ -130,7 +131,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
                   orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                   financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.cancelled_at,
+                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
                   orders.created_at, orders.updated_at
              FROM orders
              LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
@@ -187,7 +188,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
                 orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.cancelled_at,
+                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
                 orders.created_at, orders.updated_at
            FROM orders
            LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
