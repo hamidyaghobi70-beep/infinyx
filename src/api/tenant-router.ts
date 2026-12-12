@@ -29,6 +29,8 @@ interface TenantMemberRow {
 const TENANT_ID_MAX_LENGTH = 256;
 const MEMBERSHIP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
+class InvalidSellerReferralCodeError extends Error {}
+
 function readTenantSelector(request: Request, response: Response): string | null {
   const tenantId = request.query.tenantId;
   if (typeof tenantId !== "string" || tenantId.trim().length === 0 ||
