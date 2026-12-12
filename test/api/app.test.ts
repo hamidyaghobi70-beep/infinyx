@@ -130,7 +130,7 @@ describe("HTTP foundation", () => {
     expect(manifest.status).toBe(200);
     expect(manifest.headers["content-type"]).toContain("application/manifest+json");
     expect(manifest.headers["cache-control"]).toBe("no-store");
-    const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string }> };
+    const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string; sizes?: string; type?: string }> };
     expect(manifestData.start_url).toBe("/demo");
     expect(manifestData.display).toBe("standalone");
     expect(manifestData.icons[0].src).toBe("/demo-apple-touch-icon.png");
