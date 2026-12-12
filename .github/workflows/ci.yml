@@ -27,6 +27,7 @@ on:
       - integration/rinovyx-v1-pilot-product-and-agent-20261212
       - fix/rinovyx-mediated-checkout-fail-closed-20261212
       - fix/rinovyx-forward-migration-order-20261212
+      - feat/rinovyx-growth-engine-v1-20261212
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
