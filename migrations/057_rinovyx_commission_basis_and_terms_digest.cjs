@@ -42,6 +42,17 @@ exports.up = pgm => {
       ADD CONSTRAINT rinovyx_assessment_item_commission_basis_nonnegative
       CHECK (commission_basis_minor_units IS NULL OR commission_basis_minor_units >= 0);
 
+    ALTER TABLE public.rinovyx_commission_assessment_items
+      DROP CONSTRAINT rinovyx_commission_assessment_item_amounts;
+    ALTER TABLE public.rinovyx_commission_assessment_items
+      ADD CONSTRAINT rinovyx_commission_assessment_item_amounts CHECK (
+        eligible_net_minor_units >= 0
+        AND COALESCE(commission_basis_minor_units, eligible_net_minor_units) >= 0
+        AND commission_numerator = COALESCE(commission_basis_minor_units, eligible_net_minor_units)::numeric
+                                      * commission_rate_bps::numeric
+        AND commission_minor_units >= 0
+      );
+
     CREATE OR REPLACE FUNCTION public.validate_rinovyx_commission_assessment_item()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
