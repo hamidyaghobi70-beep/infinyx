@@ -261,9 +261,9 @@ const isStandaloneApp=window.matchMedia("(display-mode: standalone)").matches||n
 const installLabels={fa:"نصب برنامه",en:"Install app",ar:"تثبيت التطبيق"};
 const iosInstallLabels={fa:"افزودن به صفحه اصلی",en:"Add to Home Screen",ar:"إضافة إلى الشاشة الرئيسية"};
 const iosInstallHelp={
- fa:"برای افزودن RINOVYX به صفحه اصلی آیفون یا آیپد:\\n۱) این صفحه را در Safari باز کنید.\\n۲) دکمه اشتراک‌گذاری (Share) را بزنید.\\n۳) گزینه «Add to Home Screen» یا «افزودن به صفحه اصلی» را انتخاب کنید.\\n۴) در پایان Add را بزنید.",
- en:"To add RINOVYX to your iPhone or iPad Home Screen:\\n1) Open this page in Safari.\\n2) Tap Share.\\n3) Choose “Add to Home Screen”.\\n4) Tap Add.",
- ar:"لإضافة RINOVYX إلى الشاشة الرئيسية على iPhone أو iPad:\\n١) افتح الصفحة في Safari.\\n٢) اضغط زر المشاركة (Share).\\n٣) اختر «Add to Home Screen».\\n٤) اضغط Add."
+ fa:"برای افزودن RINOVYX به صفحه اصلی آیفون یا آیپد:\n۱) این صفحه را در Safari باز کنید.\n۲) دکمه اشتراک‌گذاری (Share) را بزنید.\n۳) گزینه «Add to Home Screen» یا «افزودن به صفحه اصلی» را انتخاب کنید.\n۴) در پایان Add را بزنید.",
+ en:"To add RINOVYX to your iPhone or iPad Home Screen:\n1) Open this page in Safari.\n2) Tap Share.\n3) Choose “Add to Home Screen”.\n4) Tap Add.",
+ ar:"لإضافة RINOVYX إلى الشاشة الرئيسية على iPhone أو iPad:\n١) افتح الصفحة في Safari.\n٢) اضغط زر المشاركة (Share).\n٣) اختر «Add to Home Screen».\n٤) اضغط Add."
 };
 function updateInstallLabel(){installButton.textContent=(isIosDevice?iosInstallLabels:installLabels)[lang]||(isIosDevice?iosInstallLabels:installLabels).fa;}
 updateInstallLabel();
