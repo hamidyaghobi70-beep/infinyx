@@ -70,6 +70,9 @@ function createDraftUpdatePool() {
           updated_at: new Date("2026-12-12T00:00:00.000Z")
         }], rowCount: 1 };
       }
+      if (sql.includes("FROM customers WHERE tenant_id")) {
+        return { rows: [{ customer_id: customerId, campaign_id: campaignId }], rowCount: 1 };
+      }
       if (sql.includes("FROM products WHERE tenant_id")) {
         return { rows: [], rowCount: 0 };
       }
