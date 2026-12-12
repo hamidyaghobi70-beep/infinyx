@@ -61,14 +61,17 @@ function iso(value: Date | string): string {
 }
 
 function serialize(row: CustomerRow) {
+  const storefrontOrigin = row.source === "website";
   return {
     customerId: row.customer_id,
     recordType: row.record_type,
     name: row.name,
-    email: row.email,
-    phone: row.phone,
+    // Website-originated buyers are coordinated through RINOVYX; sellers
+    // must not receive their private contact details or free-form contact notes.
+    email: storefrontOrigin ? null : row.email,
+    phone: storefrontOrigin ? null : row.phone,
     source: row.source,
-    notes: row.notes,
+    notes: storefrontOrigin ? null : row.notes,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
