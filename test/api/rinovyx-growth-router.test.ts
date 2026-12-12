@@ -125,7 +125,7 @@ describe("RINOVYX Growth API boundary", () => {
           return { rows: [{ storefront_slug: "shop", storefront_status: "published" }], rowCount: 1 };
         }
         if (sql.includes("FROM products WHERE tenant_id")) {
-          return { rows: [{ product_id }], rowCount: 1 };
+          return { rows: [{ product_id: productId }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO rinovyx_growth_links")) {
           return { rows: [{
