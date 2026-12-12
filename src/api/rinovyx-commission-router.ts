@@ -393,7 +393,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                  FROM rinovyx_order_financial_item_allocations
                 WHERE tenant_id = $1 AND order_id = $2::uuid AND snapshot_id = $3::uuid
                   AND calculation_version = $4`,
-              [tenantId, orderId, order.financial_snapshot_id, order.calculation_version]
+              [tenantId, orderId, order.financial_snapshot_id, order.calculation_version,
+             order.order_origin === "storefront" ? "category-commission-v1" : null]
             );
             const itemCounts = await tx.query<{ item_count: string }>(
               `SELECT count(*)::text AS item_count
@@ -430,13 +431,38 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           return { kind: "settlement_closed" as const };
         }
         const assessmentId = randomUUID();
+        if (order.order_origin === "storefront") {
+          for (const item of categoryItems) {
+            const itemCommission = calculateRinovyxCommissionMinorUnits(
+              BigInt(item.net_minor_units), item.commission_rate_bps
+            );
+            await tx.query(
+              `INSERT INTO rinovyx_commission_assessment_items
+                 (assessment_item_id, tenant_id, assessment_id, order_id, order_item_id,
+                  financial_snapshot_id, calculation_version, commission_calculation_version,
+                  category_code, commission_rate_bps, commission_policy_version,
+                  eligible_net_minor_units, commission_numerator, commission_minor_units)
+               VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7,
+                       'category-commission-v1', $8, $9, $10, $11::bigint,
+                       $12::numeric, $13::bigint)`,
+              [
+                randomUUID(), tenantId, assessmentId, orderId, item.order_item_id,
+                order.financial_snapshot_id, order.calculation_version,
+                item.category_code, item.commission_rate_bps, item.commission_policy_version,
+                item.net_minor_units,
+                (BigInt(item.net_minor_units) * BigInt(item.commission_rate_bps)).toString(),
+                itemCommission.toString()
+              ]
+            );
+          }
+        }
         const inserted = await tx.query<AssessmentRow>(
           `INSERT INTO rinovyx_commission_assessments
              (assessment_id, tenant_id, order_id, campaign_id, currency_code,
               currency_minor_unit_exponent, eligible_net_minor_units, rate_bps,
               commission_minor_units, settlement_date, state,
-              financial_snapshot_id, calculation_version)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', $11::uuid, $12)
+              financial_snapshot_id, calculation_version, commission_calculation_version)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', $11::uuid, $12, $13)
            ON CONFLICT (tenant_id, order_id) DO NOTHING
            RETURNING assessment_id::text AS assessment_id, order_id::text AS order_id,
                      currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
@@ -482,6 +508,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
       if (result.kind === "payment_receipt_required") { response.status(409).json({ error: "payment_receipt_required" }); return; }
       if (result.kind === "financial_evidence_incomplete") { response.status(409).json({ error: "financial_evidence_incomplete" }); return; }
+      if (result.kind === "policy_acceptance_required") { response.status(409).json({ error: "commission_policy_acceptance_required" }); return; }
       if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }
       if (result.kind === "settlement_closed") { response.status(409).json({ error: "settlement_already_closed" }); return; }
       if (result.kind === "amount_out_of_range") { response.status(422).json({ error: "commission_amount_out_of_range" }); return; }
