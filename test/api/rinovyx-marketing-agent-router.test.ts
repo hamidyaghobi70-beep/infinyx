@@ -124,7 +124,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = express();
     app.use(express.json());
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
     expect(response.status).toBe(401);
@@ -132,10 +132,10 @@ describe("RINOVYX marketing agent API boundary", () => {
 
   it("rejects unknown fields and unsupported channels before persistence", async () => {
     const app = await createApp(unavailablePool);
-    const unknown = await request(app).post("/marketing/agent/plan")
+    const unknown = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram", publishNow: true });
-    const unsupported = await request(app).post("/marketing/agent/plan")
+    const unsupported = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "scrape-social" });
     expect(unknown.status).toBe(400);
@@ -144,24 +144,24 @@ describe("RINOVYX marketing agent API boundary", () => {
 
   it("validates a product identifier before database access", async () => {
     const app = await createApp(unavailablePool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId: "not-a-uuid", channel: "instagram" });
     expect(response.status).toBe(400);
   });
 
-  it("generates a local-only plan for an authorized tenant and persists its audit event", async () => {
+  it("generates a local-only marketing draft for an authorized tenant and persists its audit event", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(200);
-    expect(response.body.plan.agent).toBe("RINOVYX AI Marketing Agent");
-    expect(response.body.plan.mode).toBe("local_rules_no_external_ai");
-    expect(response.body.plan.contentVariants).toHaveLength(3);
-    expect(response.body.plan.readiness.score).toBeGreaterThan(0);
+    expect(response.body.draft.agent).toBe("RINOVYX AI Marketing Agent");
+    expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
+    expect(response.body.draft.caption).toContain("محصول آزمایشی");
+    expect(response.body.draft.callToAction).toBeTruthy();
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
@@ -170,7 +170,7 @@ describe("RINOVYX marketing agent API boundary", () => {
   it("denies a viewer permission to generate plans and does not read product data", async () => {
     const { pool, statements } = createMarketingPool("viewer");
     const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
 
@@ -184,7 +184,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const foreignTenantId = "00000000-0000-4000-8000-000000000099";
     const { pool, statements } = createMarketingPool("manager", tenantId);
     const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId: foreignTenantId })
       .send({ productId, channel: "instagram" });
 
