@@ -7,6 +7,7 @@ import { createApiApp } from "../../src/api/app.js";
 describe("RINOVYX public storefront host routing", () => {
   afterEach(() => {
     delete process.env.RINOVYX_BASE_DOMAIN;
+    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
     vi.restoreAllMocks();
   });
 
@@ -39,6 +40,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("ثبت سفارش به‌زودی فعال می‌شود");
     expect(response.text).toContain("اطلاعات تماس خریدار و فروشنده");
+    expect(response.text).toContain("تنظیمات حریم خصوصی");
+    expect(response.text).toContain("موافقت با تحلیل بازدید");
+    expect(response.text).toContain("عدم موافقت");
+    expect(response.text).toContain("تنظیمات حریم خصوصی");
+    expect(response.text).toContain("removeItem(visitorKeyName)");
     expect(response.text).not.toContain("order-form");
     expect(response.text).not.toContain('name="phone"');
     expect(response.text).not.toContain("مستقیماً با فروشنده");
@@ -143,6 +149,130 @@ describe("RINOVYX public storefront host routing", () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "storefront_not_found" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+
+  it("records a consented, pseudonymous landing event and never stores the raw visitor key", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = "ab".repeat(32);
+    const query = vi.fn().mockResolvedValue({ rows: [{ recorded: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const visitorKey = "A".repeat(43);
+    const response = await request(app)
+      .post("/api/public/growth/landing?rvx_ref=ABCDEF0123456789")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        eventId: "00000000-0000-4000-8000-000000000009",
+        visitorKey,
+        analyticsConsent: true,
+        landingPath: "/products/item"
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body).toEqual({ accepted: true });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_record_public_growth_touch($1, $2, $3::uuid, $4, $5) AS recorded",
+      [
+        "atelier", "ABCDEF0123456789", "00000000-0000-4000-8000-000000000009",
+        expect.stringMatching(/^[a-f0-9]{64}$/u), "/products/item"
+      ]
+    );
+    expect(query.mock.calls[0]?.[1]).not.toContain(visitorKey);
+    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+  });
+
+
+  it("serves seller invitation landing only on the platform base domain", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const [valid, spoofed] = await Promise.all([
+      request(app).get("/seller/invite?rvx_store=atelier&rvx_ref=ABCDEF0123456789").set("Host", "rinovyx.ir"),
+      request(app).get("/seller/invite?rvx_store=atelier&rvx_ref=ABCDEF0123456789").set("Host", "attacker.example")
+    ]);
+    expect(valid.status).toBe(200);
+    expect(valid.headers["cache-control"]).toBe("no-store");
+    expect(valid.headers["referrer-policy"]).toBe("no-referrer");
+    expect(valid.headers["x-content-type-options"]).toBe("nosniff");
+    expect(valid.text).toContain("دعوت فروشنده به RINOVYX");
+    expect(valid.text).toContain('href="/auth/login"');
+    expect(valid.text).toContain("removeItem(visitorKeyName)");
+    expect(spoofed.status).toBe(404);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("records a seller-invitation landing on the base host only with a valid store slug", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = "ab".repeat(32);
+    const query = vi.fn().mockResolvedValue({ rows: [{ recorded: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/growth/landing?rvx_ref=ABCDEF0123456789&rvx_store=atelier")
+      .set("Host", "rinovyx.ir")
+      .send({
+        eventId: "00000000-0000-4000-8000-000000000010",
+        visitorKey: "B".repeat(43),
+        analyticsConsent: true,
+        landingPath: "/seller/invite"
+      });
+    expect(response.status).toBe(202);
+    expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+    expect(query.mock.calls[0]?.[1]?.[1]).toBe("ABCDEF0123456789");
+  });
+
+  it("rejects tracking without explicit analytics consent or with unknown fields", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = "ab".repeat(32);
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const common = {
+      eventId: "00000000-0000-4000-8000-000000000009",
+      visitorKey: "A".repeat(43),
+      landingPath: "/"
+    };
+    const [noConsent, extraField] = await Promise.all([
+      request(app).post("/api/public/growth/landing").set("Host", "atelier.rinovyx.ir")
+        .send({ ...common, analyticsConsent: false }),
+      request(app).post("/api/public/growth/landing").set("Host", "atelier.rinovyx.ir")
+        .send({ ...common, analyticsConsent: true, ipAddress: "192.0.2.1" })
+    ]);
+    expect(noConsent.status).toBe(400);
+    expect(extraField.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+  });
+
+  it("rejects malformed referral codes and fails closed when tracking secret is absent", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = "ab".repeat(32);
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const body = {
+      eventId: "00000000-0000-4000-8000-000000000009",
+      visitorKey: "A".repeat(43),
+      analyticsConsent: true,
+      landingPath: "/"
+    };
+    const badCode = await request(app).post("/api/public/growth/landing?rvx_ref=../../admin")
+      .set("Host", "atelier.rinovyx.ir").send(body);
+    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    const missingSecret = await request(app).post("/api/public/growth/landing")
+      .set("Host", "atelier.rinovyx.ir").send(body);
+    expect(badCode.status).toBe(400);
+    expect(missingSecret.status).toBe(503);
     expect(query).not.toHaveBeenCalled();
   });
 
