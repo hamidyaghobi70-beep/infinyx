@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -21,6 +21,7 @@ import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-rout
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
+import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
 import { getRinovyxSettlementCutoff } from "../../src/core/rinovyx-daily-settlement-policy.js";
@@ -299,6 +300,114 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   it("confirms all required private-pilot tables exist after migrations", async () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
+
+  it("records consented public growth visits over HTTP through the app role without weakening tenant RLS", async () => {
+    const slug = `growth-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const linkId = randomUUID();
+    const linkCode = randomBytes(12).toString("hex").toUpperCase();
+    const rawVisitorKey = randomBytes(32).toString("base64url");
+    const firstEventId = randomUUID();
+    const previousDomain = process.env.RINOVYX_BASE_DOMAIN;
+    const previousHmacKey = process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    const hmacKey = randomBytes(32).toString("hex");
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.test";
+    process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = hmacKey;
+    try {
+      await adminPool.query(
+        `UPDATE tenants
+            SET storefront_slug = $2,
+                storefront_status = 'published',
+                storefront_published_at = clock_timestamp()
+          WHERE id = $1`,
+        [tenantA, slug]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_growth_links
+           (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+         VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+        [linkId, tenantA, linkCode, adminUserId]
+      );
+
+      const publicApp = express();
+      publicApp.use(express.json());
+      publicApp.use(createRinovyxPublicStorefrontRouter(appPool));
+      const submitLanding = (eventId: string, analyticsConsent: boolean) =>
+        request(publicApp)
+          .post(`/api/public/growth/landing?rvx_ref=${linkCode}`)
+          .set("Host", `${slug}.rinovyx.test`)
+          .send({
+            eventId,
+            visitorKey: rawVisitorKey,
+            analyticsConsent,
+            landingPath: "/"
+          });
+
+      const first = await submitLanding(firstEventId, true);
+      const duplicate = await submitLanding(firstEventId, true);
+      expect(first.status, JSON.stringify(first.body)).toBe(202);
+      expect(first.body).toEqual({ accepted: true });
+      expect(first.headers["cache-control"]).toBe("no-store");
+      expect(first.headers["referrer-policy"]).toBe("no-referrer");
+      expect(duplicate.status).toBe(202);
+
+      const noConsent = await submitLanding(randomUUID(), false);
+      expect(noConsent.status).toBe(400);
+
+      const persisted = await adminPool.query<{ count: string; channel: string; visitor_hash: string }>(
+        `SELECT count(*)::text AS count, min(channel) AS channel, min(visitor_hash) AS visitor_hash
+           FROM rinovyx_growth_attribution_events
+          WHERE tenant_id = $1 AND event_id = $2::uuid`,
+        [tenantA, firstEventId]
+      );
+      const expectedVisitorHash = createHmac("sha256", Buffer.from(hmacKey, "hex"))
+        .update(rawVisitorKey, "utf8").digest("hex");
+      expect(persisted.rows).toEqual([{
+        count: "1", channel: "seller_social", visitor_hash: expectedVisitorHash
+      }]);
+      expect(persisted.rows[0]?.visitor_hash).not.toBe(rawVisitorKey);
+
+      const reportClient = await appPool.connect();
+      try {
+        await reportClient.query("BEGIN");
+        await reportClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+        const channelReport = await reportClient.query<{
+          channel: string; landing_views: string; unique_visitors: string;
+        }>(
+          `SELECT channel, count(*)::text AS landing_views,
+                  count(DISTINCT visitor_hash)::text AS unique_visitors
+             FROM rinovyx_growth_attribution_events
+            WHERE tenant_id = $1 AND event_type = 'landing_view'
+            GROUP BY channel`,
+          [tenantA]
+        );
+        expect(channelReport.rows).toContainEqual({
+          channel: "seller_social", landing_views: "1", unique_visitors: "1"
+        });
+        await reportClient.query("COMMIT");
+      } finally {
+        reportClient.release();
+      }
+
+      await adminPool.query(
+        "UPDATE rinovyx_growth_links SET disabled_at = clock_timestamp() WHERE link_id = $1::uuid",
+        [linkId]
+      );
+      const rejected = await submitLanding(randomUUID(), true);
+      expect(rejected.status).toBe(404);
+      const afterRejection = await adminPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM rinovyx_growth_attribution_events
+          WHERE tenant_id = $1 AND link_code = $2`,
+        [tenantA, linkCode]
+      );
+      expect(afterRejection.rows[0]?.count).toBe("1");
+    } finally {
+      if (previousDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previousDomain;
+      if (previousHmacKey === undefined) delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+      else process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = previousHmacKey;
+    }
+  }, 15_000);
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
     const rateRuleId = randomUUID();
