@@ -43,7 +43,8 @@ export interface RinovyxAttributionState {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
-const CODE = /^[A-Z0-9]{10,24}$/u;\nconst VISITOR_HASH = /^[a-f0-9]{64}$/u;
+const CODE = /^[A-Z0-9]{10,24}$/u;
+const VISITOR_HASH = /^[a-f0-9]{64}$/u;
 const CHANNELS = new Set<string>(RINOVYX_GROWTH_CHANNELS);
 
 export function createRinovyxGrowthCode(bytes = 12): string {
@@ -77,7 +78,8 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
     : input.kind === "customer_invite" ? "/join/customer"
       : input.kind === "seller_invite" ? "/join/seller" : "/";
   if (!path) throw new TypeError("A valid product identifier is required.");
-  const url = new URL(path, `${origin.protocol}//${host}`);\n  if (input.kind === "product" && input.productId) url.hash = `product-${input.productId}`;
+  const url = new URL(path, `${origin.protocol}//${host}`);
+  if (input.kind === "product" && input.productId) url.hash = `product-${input.productId}`;
   url.searchParams.set("rvx_ref", code);
   url.searchParams.set("rvx_channel", input.channel);
   if (input.referrerId) {
@@ -147,5 +149,7 @@ export function buildRinovyxShareText(storeName: string, url: string): string {
   if (!name || name.length > 120 || parsed.protocol !== "https:" || parsed.username || parsed.password) {
     throw new TypeError("Invalid share content.");
   }
-  return `${name}\nبرای مشاهده محصولات و جزئیات فروشگاه:\n${parsed.toString()}`;
+  return `${name}
+برای مشاهده محصولات و جزئیات فروشگاه:
+${parsed.toString()}`;
 }
