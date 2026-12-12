@@ -32,7 +32,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
       const whole = (minor / scale).toString();
       const fraction = exponent ? "." + (minor % scale).toString().padStart(exponent, "0") : "";
       const price = escapeHtml(whole + fraction + " " + String(product.currencyCode ?? ""));
-      return `<article class="product"><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong></article>`;
+      return `<article class="product" id="product-${escapeHtml(product.productId)}"><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong></article>`;
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
