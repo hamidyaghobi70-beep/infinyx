@@ -463,7 +463,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
                       attribution_id = $2::uuid,
                       attribution_referred_at = $3::timestamptz,
                       attribution_expires_at = $4::timestamptz,
-                      attribution_order_created_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE $1::timestamptz END,
+                      attribution_qualified_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE $1::timestamptz END,
                       updated_at = $1::timestamptz
                 WHERE tenant_id = $5 AND order_id = $6::uuid AND status = 'draft'
                 RETURNING order_id::text AS order_id`,
