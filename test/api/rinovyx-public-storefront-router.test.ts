@@ -342,6 +342,39 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
   });
 
+  it("rate-limits buyer order status token attempts before database lookup", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: null }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const attempts = await Promise.all(Array.from({ length: 11 }, (_, index) =>
+      request(app).post("/api/public/storefront/orders/status").send({ token: String(index).padStart(64, "a") })
+    ));
+    expect(attempts.slice(0, 10).every(response => response.status === 404)).toBe(true);
+    expect(attempts[10]?.status).toBe(429);
+    expect(attempts[10]?.body).toEqual({ error: "order_status_rate_limited" });
+    expect(query).toHaveBeenCalledTimes(10);
+    expect(attempts[10]?.headers["ratelimit-limit"]).toBe("10");
+  });
+
+  it("rate-limits buyer receipt confirmation attempts before database lookup", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: null }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const attempts = await Promise.all(Array.from({ length: 6 }, (_, index) =>
+      request(app).post("/api/public/storefront/orders/confirm-receipt")
+        .set("Host", "atelier.rinovyx.ir")
+        .send({ token: String(index).padStart(64, "b") })
+    ));
+    expect(attempts.slice(0, 5).every(response => response.status === 404)).toBe(true);
+    expect(attempts[5]?.status).toBe(429);
+    expect(attempts[5]?.body).toEqual({ error: "receipt_confirmation_rate_limited" });
+    expect(query).toHaveBeenCalledTimes(5);
+    expect(attempts[5]?.headers["ratelimit-limit"]).toBe("5");
+  });
+
   it("fails closed when the database function cannot be reached", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockRejectedValue(new Error("database unavailable"));

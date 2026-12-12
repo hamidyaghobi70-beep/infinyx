@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { createHash, createHmac } from "node:crypto";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
@@ -28,6 +29,24 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
+  // Token-protected public endpoints get tighter per-IP budgets than the
+  // general API ceiling. A shared store is required when running multiple
+  // application instances; the in-memory limiter is for the single-instance
+  // private pilot and fails closed at the route boundary.
+  const orderStatusRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "order_status_rate_limited" })
+  });
+  const receiptConfirmationRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "receipt_confirmation_rate_limited" })
+  });
 
 
   const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
@@ -231,7 +250,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     response.status(503).json({ error: "mediated_checkout_not_ready" });
   });
 
-  router.post("/api/public/storefront/orders/status", (request: Request, response: Response): void => {
+  router.post("/api/public/storefront/orders/status", orderStatusRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     const body: unknown = request.body;
@@ -258,7 +277,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     }).catch(() => response.status(503).json({ error: "public_order_status_unavailable" }));
   });
 
-  router.post("/api/public/storefront/orders/confirm-receipt", (request: Request, response: Response): void => {
+  router.post("/api/public/storefront/orders/confirm-receipt", receiptConfirmationRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const body: unknown = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
