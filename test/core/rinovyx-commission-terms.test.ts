@@ -13,13 +13,13 @@ describe("RINOVYX commission policy v2 canonical terms", () => {
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V2_TERMS, "utf8").digest("hex")
     );
     expect(RINOVYX_COMMISSION_POLICY_V2_TERMS_DIGEST).toBe(
-      "d148cfb549a80f772512194a69021277faae62202b5be10ef5290da3408e71c4"
+      "2143d86523bb7236f1c3f94ba375325cade1bdf27cc2cc492e263b7a0a7ab2aa"
     );
   });
 
-  it("states the approved pre-discount commission basis and all v2 rates", () => {
+  it("states the approved pre-discount commission basis and every revised v2 rate", () => {
     expect(RINOVYX_COMMISSION_POLICY_V2_TERMS).toContain("تخفیف فروشگاه، کد تخفیف یا کاهش قیمت تبلیغاتی فروشنده، مبلغ مبنای کمیسیون RINOVYX را کاهش نمی‌دهد");
-    for (const rate of ["۱۰٫۸٪", "۸٫۸٪", "۶٫۸٪", "۴٫۸٪", "۷٫۸٪", "۵٫۸٪"]) {
+    for (const rate of ["۱۱٫۹٪", "۱۰٫۹٪", "۸٫۹٪", "۸٫۵٪", "۷٫۵٪", "۷٪", "۵٫۹٪", "۶٫۵٪"]) {
       expect(RINOVYX_COMMISSION_POLICY_V2_TERMS).toContain(rate);
     }
   });
