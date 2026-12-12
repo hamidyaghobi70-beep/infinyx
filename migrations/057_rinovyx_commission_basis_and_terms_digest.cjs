@@ -56,13 +56,16 @@ exports.up = pgm => {
                       WHERE accepted.tenant_id = NEW.tenant_id AND accepted.policy_version = NEW.commission_policy_version) THEN
         RAISE EXCEPTION 'Seller has not accepted the commission policy version' USING ERRCODE = '23514';
       END IF;
-      SELECT order_id, gross_minor_units, calculation_version
+      SELECT order_id,
+             CASE WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'
+                  THEN gross_minor_units ELSE net_merchandise_minor_units END AS commission_basis_minor_units,
+             calculation_version
         INTO allocation_row FROM public.rinovyx_order_financial_item_allocations
        WHERE tenant_id = NEW.tenant_id AND snapshot_id = NEW.financial_snapshot_id
          AND order_item_id = NEW.order_item_id;
       IF NOT FOUND OR allocation_row.order_id <> NEW.order_id
          OR allocation_row.calculation_version <> NEW.calculation_version
-         OR allocation_row.gross_minor_units <> NEW.commission_basis_minor_units THEN
+         OR allocation_row.commission_basis_minor_units <> NEW.commission_basis_minor_units THEN
         RAISE EXCEPTION 'Commission item basis does not match immutable gross merchandise allocation' USING ERRCODE = '23514';
       END IF;
       RETURN NEW;
