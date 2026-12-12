@@ -7,7 +7,7 @@
 
 ## 1. Executive findings
 
-The repository contains 259 branch references, of which 68 have RINOVYX in the branch name. The volume is not itself proof that code is wrong, but it creates substantial risk of duplicate work, stale branches, migration collisions and accidental integration of superseded policy.
+The repository contains 262 branch references, of which 71 have RINOVYX in the branch name. The volume is not itself proof that code is wrong, but it creates substantial risk of duplicate work, stale branches, migration collisions and accidental integration of superseded policy.
 
 The default `main` branch is not the current RINOVYX pilot integration line. The current pilot baseline identified during this audit is `feature/rinovyx-private-demo-panel-v0-1` at `88fa12b827bf65abb8c3221f8058746a34bd361f`, which includes the merged private-demo improvements from PR #187. The pilot line and `main` have materially diverged; do not merge the entire pilot line into `main` as one unreviewed change.
 
@@ -62,7 +62,7 @@ PR #196 is useful as a governance foundation because it explicitly denies autono
 
 ## 5. Repository cleanup policy
 
-The 259 branch references must not be bulk-deleted. Branches may contain unique commits, be the base of another open PR, or preserve important audit evidence.
+The 262 branch references must not be bulk-deleted. Branches may contain unique commits, be the base of another open PR, or preserve important audit evidence.
 
 Use this sequence for any future cleanup:
 
@@ -91,3 +91,48 @@ Do not force-push, rewrite migration history, retarget stacked PRs blindly, or d
 This PR changes documentation only: the root README and this repository status document. It does not change application code, migrations, workflow configuration, secrets, Render settings, database state, customer data, payment behavior or external provider connections.
 
 No branch was deleted. No open PR was closed, retargeted or merged. No migration, deployment, paid test or provider activation was performed. This PR itself is not a release approval.
+
+
+## 8. Exact-head re-audit — 2026-12-12
+
+This section supersedes the older branch/PR counts in Sections 1 and 5.
+
+### Repository snapshot
+
+- Branch references: **262**.
+- Branch names containing `rinovyx`: **71**.
+- Open pull requests: **140** (100 on page 1, 40 on page 2; page 3 empty).
+- Prefix distribution: `docs/` 91, `fix/` 54, `feat/` 37, `feature/` 26, `integration/` 8, `chore/` 7, `test/` 7; remaining prefixes account for 32 branches.
+- The 71 RINOVYX-named branches span multiple competing product, migration, AI, payment, Android, media and documentation lines. Branch count alone does not prove redundancy.
+
+### Default branch health
+
+- Default branch: `main`.
+- Observed main head: `a7b3bd3ae47eafbcb59860211ad06515090e1f00`, last commit dated 2026-12-08.
+- The main branch API reports `protected: true`, but `protection.enabled: false`, no required status checks and no enforcement. This is not effective branch protection.
+- Comparing `main` with the pilot foundation `feature/rinovyx-private-demo-panel-v0-1` reports **diverged**, with the pilot side 2,319 commits ahead and 14 commits behind. Do not attempt a bulk merge or force-update either ref.
+
+### Canonical working line selected for the next RINOVYX batch
+
+- Preserved pilot foundation: `feature/rinovyx-private-demo-panel-v0-1` at `88fa12b827bf65abb8c3221f8058746a34bd361f`.
+- Active working integration successor: `integration/rinovyx-agent-governance-pilot-20261212` at `a677ded731b3b6b5eb426861262f08e32f3b445e`.
+- PR #199 is based directly on the preserved pilot foundation and is **10 commits ahead, 0 behind**. Its exact-head CI run completed 9/9 jobs successfully, including PostgreSQL RLS integration, OIDC/PostgreSQL BFF interoperability, dependency security audit and Node 22/24 verification across Ubuntu, Windows and macOS.
+- PR #198 contains documentation only (README plus this repository status document). Its head is 2 commits ahead and 10 behind the active working integration successor; its changed-file comparison contains only those two documentation files and no application or migration changes. It is therefore safe to stack its documentation review on PR #199.
+- PR #200 is a separate README-only proposal against `main`; it is not a code integration path.
+
+### Disposition and cleanup controls
+
+1. Treat `integration/rinovyx-agent-governance-pilot-20261212` as the single working integration target for the next RINOVYX code batch. Keep the pilot foundation frozen as its parent baseline.
+2. Stack documentation PR #198 on PR #199; do not merge either automatically.
+3. Keep PR #200 as a separate main-branch landing-page proposal. It does not authorize moving the RINOVYX code line into `main`.
+4. Freeze new parallel RINOVYX branches. New RINOVYX work must branch from the selected working integration line and target it with a Draft PR.
+5. Do not bulk-close 140 open PRs or delete 262 branches. The current inventory includes stacked dependencies and audit/migration evidence. A safe cleanup requires mapping every branch to open PR head/base relationships and preserving unique commits before any deletion.
+6. Prioritize the 32 open RINOVYX PRs separately from the older Core Engine/Stage 4 backlog. Resolve or explicitly supersede them in dependency order; do not merge stale branches solely to reduce counts.
+7. No branch protection, repository settings, branch refs, source code, migrations, database, secrets, Render services or external integrations were changed by this re-audit.
+
+### Next controlled cleanup batch
+
+- Retarget PR #198 to the active working integration successor (PR #199 head), because its diff is documentation-only and does not overlap PR #199's ten source/test/documentation files.
+- Update both README proposals to identify the same working integration line and explicitly label `main` as legacy/diverged.
+- After those documentation changes, audit all 32 open RINOVYX PRs by dependency, migration identity and exact-head CI; close only those proven to be duplicate or superseded, and only after their replacement is recorded.
+- Keep all branch deletion and main-branch protection changes as separate, reviewed operations. No force-push or history rewrite is permitted.
