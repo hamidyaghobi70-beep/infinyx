@@ -4,7 +4,7 @@ Audit baseline: branch `feat/rinovyx-v1-complete-pilot-20261212`, based on the m
 
 | # | Required seller-panel capability | Source evidence | Current finding | V1 completion requirement |
 |---:|---|---|---|---|
-| 1 | Seller registration/account | `src/api/tenant-router.ts`, `src/api/rinovyx-workspace-router.ts`, identity/session migrations | Authenticated tenant creation creates the owner membership; workspace listing exists. Registration UX and first-run end-to-end path are not proven complete by API presence alone. | Complete and test signup/login → create seller workspace → owner membership → recovery/session lifecycle. |
+| 1 | Seller registration/account | `src/api/tenant-router.ts`, `src/api/rinovyx-workspace-router.ts`, identity/session migrations | Authenticated tenant creation creates the owner membership. Seller invite code now survives the invite landing → login → first-store creation path and is recorded atomically with onboarding. Full browser/OIDC journey still needs end-to-end verification. | Complete and test signup/login → create seller workspace → owner membership → recovery/session lifecycle and invite attribution. |
 | 2 | Business profile/contact settings | `src/api/rinovyx-store-router.ts`, migration 023 | Read/update API exists for name, description, public email/phone, website, timezone and currency. | Complete seller UI, validation, onboarding and privacy-safe field visibility. |
 | 3 | Store name and unique public address | migrations 051–053; storefront host resolver; release storefront contract | Slug, publication lifecycle and public host lookup exist in source. Hosting/DNS is explicitly not configured by source code. | Complete panel flow and tests; verify deployment configuration later under separate release approval. |
 | 4 | Store logo and cover image | No dedicated store-image upload route/schema identified in the inspected seller API and migration set. | Missing/unverified. | Secure image upload, validation, storage policy, ownership checks, safe public rendering and tests. |
@@ -15,7 +15,7 @@ Audit baseline: branch `feat/rinovyx-v1-complete-pilot-20261212`, based on the m
 | 9 | Seller order list/detail/management | `src/api/rinovyx-order-router.ts`, migration 026 | Authenticated seller order API exists. | Complete order panel UX and buyer-safe serialization; reconcile public orders and seller permissions. |
 | 10 | Preparation/dispatch/completion statuses | Migration 062; `src/api/rinovyx-fulfillment-router.ts`; `src/api/rinovyx-order-router.ts`; `public/index.html` | Seller panel now advances confirmed orders through preparing → dispatched → completed; history is append-only. Completion closes the legacy order lifecycle. Buyer-facing tracking remains unimplemented while public checkout is disabled. | Add buyer-authorized status/history access and full database lifecycle tests. |
 | 11 | Store visit and channel statistics | `src/api/rinovyx-growth-router.ts`, migrations 058–059 | Consent-based landing views and channel aggregation exist. | Complete seller panel presentation, consent withdrawal UX and end-to-end analytics tests. |
-| 12 | Store/product/referral links and QR | `src/api/rinovyx-growth-router.ts`, `src/core/rinovyx-growth-engine.ts` | Seller-owned links, referral link kinds/channels and local QR generation exist. | Verify each link kind/target and panel UX; test seller-invite journey end-to-end. |
+| 12 | Store/product/referral links and QR | `src/api/rinovyx-growth-router.ts`, `src/core/rinovyx-growth-engine.ts`, migration 063, `src/api/tenant-router.ts`, `public/seller-invite.html`, `public/index.html` | Seller-owned links and QR exist. Seller invite code now persists for seven days through login and is attributed only after successful tenant creation; referrer sees aggregate successful signups, not invitee identity. No referral reward/payout is created. | Verify each link kind/target and run the complete invite → login → tenant creation → aggregate report journey in CI/browser tests. |
 | 13 | Smart Marketing Agent | `src/core/rinovyx-marketing-agent.ts`, agent API and tests | Local deterministic copy generation exists without external AI API spend. | Complete panel UX, use only verified product/store data, retain draft-only/no-auto-publish policy and test. |
 
 ## Critical blocker discovered
@@ -36,9 +36,12 @@ The Growth Engine supports `seller_invite` links and `seller_referral` as a chan
 - The product form and category editor expose the full approved category set rather than the former four-category subset.
 - Migration 062 adds a separate fulfilment lifecycle and append-only event history; the seller panel uses the new progression and cannot use the legacy fulfil endpoint to bypass completion.
 - Existing fulfilled orders are backfilled as completed for the new fulfilment state.
-- API validation tests were added for inventory and fulfilment inputs. These tests have not yet been confirmed passing; CI is running on draft PR #212.
+- Migration 063 adds append-only seller referral conversion attribution with globally unique seller-invite codes and no reward/payout logic.
+- Seller invite code is stored in a short-lived first-party cookie, passed through login, and recorded in the same transaction that creates the referred seller's first workspace.
+- The seller panel now reports aggregate successful seller signups by invite code without exposing invitee identity.
+- API validation tests were added for inventory, fulfilment, referral authorization and referral onboarding. These tests have not yet been confirmed passing; CI is running on draft PR #212.
 
-The remaining critical work is still substantial: secure object storage and image upload, atomic inventory reservation/release in checkout, buyer-private order/contact records, mediated public checkout and buyer status access, seller referral conversion attribution, and the complete browser/database end-to-end journey.
+The remaining critical work is still substantial: secure object storage and image upload, atomic inventory reservation/release in checkout, buyer-private order/contact records, mediated public checkout and buyer status access, and the complete browser/database end-to-end journey.
 
 ## Verification limits
 
