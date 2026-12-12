@@ -27,6 +27,7 @@ describe("private S3-compatible object URL signing", () => {
     expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
     expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
     expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[a-f0-9]{64}$/u);
+    expect(url.searchParams.get("X-Amz-Signature")).toBe("3d7f84942db0931de0521c44640b18a35f76c5eb9ea7366eafab6964f9c7aaf7");
     expect(result.expiresAt).toBe("2026-12-13T00:05:00.000Z");
   });
 
