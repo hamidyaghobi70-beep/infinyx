@@ -71,3 +71,11 @@ This audit was performed by source inspection through the repository connector. 
 - The public API accepts only a 64-character bearer token, hashes it before database lookup, disables caching/referrer leakage and fails closed for invalid/expired tokens.
 - API tests cover token validation, hashed-token handling and the response privacy allowlist. Public checkout remains disabled; the token is not issued until the buyer-private checkout and evidence flow are complete.
 - CI run `49024624341` passed all jobs, including 60/60 PostgreSQL RLS tests and historical migration upgrade 36 → 62.
+
+
+## Implementation batch 4 — prevent buyer-source downgrade bypass
+
+- A follow-up review found that the original privacy trigger redacted contact fields while a record remained `source='website'`, but did not prevent a seller-side update from changing the source to `manual` in the same statement. That could allow subsequent edits to repopulate seller-visible contact fields.
+- Migration 067 makes website origin immutable for website-originated buyer records and retains redaction on every update.
+- The PostgreSQL integration test now attempts to restore PII while changing the source to `manual`; it asserts both the source and private placeholder remain unchanged.
+- This closes the identified downgrade path; it does not implement public checkout or buyer receipt uploads.
