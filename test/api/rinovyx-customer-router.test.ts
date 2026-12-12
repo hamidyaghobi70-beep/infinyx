@@ -139,6 +139,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(update?.sql).toContain("notes = $1");
     expect(update?.sql).toContain("source = $2");
     expect(update?.sql).toContain("customer_id = $3::uuid AND tenant_id = $4");
+    expect(update?.sql).not.toMatch(/customer_id = [0-9]+::uuid/);
     expect(update?.values).toEqual(["Follow up next week", "referral", customerId, tenantId]);
   });
 
