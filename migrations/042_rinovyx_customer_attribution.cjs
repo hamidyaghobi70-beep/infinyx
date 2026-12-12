@@ -33,6 +33,7 @@ exports.up = (pgm) => {
 
     ALTER TABLE rinovyx_customer_attributions ENABLE ROW LEVEL SECURITY;
     ALTER TABLE rinovyx_customer_attributions FORCE ROW LEVEL SECURITY;
+    GRANT SELECT ON TABLE rinovyx_customer_attributions TO infinyx_app;
     CREATE POLICY rinovyx_customer_attributions_tenant_scope
       ON rinovyx_customer_attributions
       USING (tenant_id = current_setting('app.tenant_id', true))
