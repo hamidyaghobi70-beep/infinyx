@@ -39,10 +39,14 @@ exports.up = pgm => {
              OR buyer_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'))
          OR (buyer_phone IS NOT NULL AND (buyer_phone <> btrim(buyer_phone)
              OR length(buyer_phone) NOT BETWEEN 1 AND 32))
-         OR (buyer_notes IS NOT NULL AND length(buyer_notes) > 1000)
-         OR jsonb_typeof(requested_items) IS DISTINCT FROM 'array'
-         OR jsonb_array_length(requested_items) NOT BETWEEN 1 AND 50 THEN
+         OR (buyer_notes IS NOT NULL AND length(buyer_notes) > 1000) THEN
         RAISE EXCEPTION 'Invalid public storefront order request' USING ERRCODE = '22023';
+      END IF;
+      IF jsonb_typeof(requested_items) IS DISTINCT FROM 'array' THEN
+        RAISE EXCEPTION 'Public storefront order items must be an array' USING ERRCODE = '22023';
+      END IF;
+      IF jsonb_array_length(requested_items) NOT BETWEEN 1 AND 50 THEN
+        RAISE EXCEPTION 'Public storefront order item count is invalid' USING ERRCODE = '22023';
       END IF;
 
       IF EXISTS (
@@ -77,10 +81,172 @@ exports.up = pgm => {
 
       FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
       LOOP
-        IF jsonb_typeof(item) IS DISTINCT FROM 'object'
-           OR (SELECT count(*) FROM jsonb_object_keys(item)) <> 2
-           OR COALESCE(item ->> 'productId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-           OR COALESCE(item ->> 'quantity', '') !~ '^[1-9][0-9]{0,8}$' THEN
+        IF jsonb_typeof(item) IS DISTINCT FROM 'object' THEN
+          RAISE EXCEPTION 'Public storefront order item must be an object' USING ERRCODE = '22023';
+        END IF;
+        IF (SELECT count(*) FROM jsonb_object_keys(item)) <> 2
+           OR COALESCE(item ->> 'productId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+        item_quantity := (item ->> 'quantity')::integer;
+
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+         FOR SHARE OF p;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Requested product is unavailable or not commission-classified'
+            USING ERRCODE = 'P0002';
+        END IF;
+        order_subtotal := order_subtotal + product_row.price_minor_units::numeric * item_quantity::numeric;
+      END LOOP;
+
+      IF order_subtotal > 9223372036854775807 THEN
+        RAISE EXCEPTION 'Public storefront order total exceeds supported amount' USING ERRCODE = '22003';
+      END IF;
+
+      INSERT INTO public.customers
+        (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+      VALUES
+        (customer_identifier, store_row.id, 'customer', buyer_name, buyer_email, buyer_phone, 'website', buyer_notes);
+
+      INSERT INTO public.orders
+        (order_id, tenant_id, customer_id, status, currency_code,
+         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+         order_origin, notes)
+      VALUES
+        (order_identifier, store_row.id, customer_identifier, 'draft',
+         store_row.currency_code, store_row.currency_minor_unit_exponent,
+         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes);
+
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      LOOP
+        item_quantity := (item ->> 'quantity')::integer;
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+         FOR SHARE OF p;
+
+        INSERT INTO public.order_items
+          (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+           sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
+           currency_code, currency_minor_unit_exponent, category_code,
+           commission_rate_bps, commission_policy_version)
+        VALUES
+          (gen_random_uuid(), store_row.id, order_identifier, product_row.product_id,
+           product_row.name, product_row.sku, item_quantity,
+           product_row.price_minor_units,
+           product_row.price_minor_units * item_quantity,
+           store_row.currency_code, store_row.currency_minor_unit_exponent,
+           product_row.category_code, product_row.rate_bps, accepted_policy_version);
+      END LOOP;
+
+      RETURN order_identifier;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb) TO PUBLIC;
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 052 is forward-only to preserve public order request evidence.');
+};
+
+           OR COALESCE(item ->> 'quantity', '') !~ '^[1-9][0-9]{0,8}
+        item_quantity := (item ->> 'quantity')::integer;
+
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+         FOR SHARE OF p;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Requested product is unavailable or not commission-classified'
+            USING ERRCODE = 'P0002';
+        END IF;
+        order_subtotal := order_subtotal + product_row.price_minor_units::numeric * item_quantity::numeric;
+      END LOOP;
+
+      IF order_subtotal > 9223372036854775807 THEN
+        RAISE EXCEPTION 'Public storefront order total exceeds supported amount' USING ERRCODE = '22003';
+      END IF;
+
+      INSERT INTO public.customers
+        (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+      VALUES
+        (customer_identifier, store_row.id, 'customer', buyer_name, buyer_email, buyer_phone, 'website', buyer_notes);
+
+      INSERT INTO public.orders
+        (order_id, tenant_id, customer_id, status, currency_code,
+         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+         order_origin, notes)
+      VALUES
+        (order_identifier, store_row.id, customer_identifier, 'draft',
+         store_row.currency_code, store_row.currency_minor_unit_exponent,
+         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes);
+
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      LOOP
+        item_quantity := (item ->> 'quantity')::integer;
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+         FOR SHARE OF p;
+
+        INSERT INTO public.order_items
+          (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+           sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
+           currency_code, currency_minor_unit_exponent, category_code,
+           commission_rate_bps, commission_policy_version)
+        VALUES
+          (gen_random_uuid(), store_row.id, order_identifier, product_row.product_id,
+           product_row.name, product_row.sku, item_quantity,
+           product_row.price_minor_units,
+           product_row.price_minor_units * item_quantity,
+           store_row.currency_code, store_row.currency_minor_unit_exponent,
+           product_row.category_code, product_row.rate_bps, accepted_policy_version);
+      END LOOP;
+
+      RETURN order_identifier;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb) TO PUBLIC;
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 052 is forward-only to preserve public order request evidence.');
+};
+ THEN
           RAISE EXCEPTION 'Invalid public storefront order item' USING ERRCODE = '22023';
         END IF;
         item_quantity := (item ->> 'quantity')::integer;
