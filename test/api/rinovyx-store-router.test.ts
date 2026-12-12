@@ -125,6 +125,19 @@ describe("RINOVYX Store API boundary", () => {
     expect(invalidCategoryOnUpdate.body).toEqual({ error: "invalid_product_category" });
   });
 
+  it("rejects invalid inventory quantities during product creation", async () => {
+    const app = await authenticatedApp();
+    const fractional = await request(app).post("/store/products").query({ tenantId: "tenant-a" })
+      .send({ name: "Item", price: "10.00", categoryCode: "apparel", stockQuantity: 1.5 });
+    const negative = await request(app).post("/store/products").query({ tenantId: "tenant-a" })
+      .send({ name: "Item", price: "10.00", categoryCode: "apparel", stockQuantity: -1 });
+    const oversized = await request(app).post("/store/products").query({ tenantId: "tenant-a" })
+      .send({ name: "Item", price: "10.00", categoryCode: "apparel", stockQuantity: 2147483648 });
+    expect(fractional.status).toBe(400);
+    expect(negative.status).toBe(400);
+    expect(oversized.status).toBe(400);
+  });
+
   it("accepts the separate apparel and bags/shoes categories", async () => {
     const app = await authenticatedApp();
     const apparel = await request(app).post("/store/products")
