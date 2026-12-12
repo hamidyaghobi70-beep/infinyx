@@ -519,7 +519,7 @@
       if(canManageBusiness){
         const actions=document.createElement("div");actions.className="mvp-row-actions";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
-        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["bags_shoes","کیف و کفش"],["apparel","پوشاک"]];
+        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["bags_shoes","کیف و کفش"],["apparel","پوشاک"],["apparel_bags_shoes","پوشاک، کیف و کفش (دسته قدیمی)"]];
         categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
         categorySelect.value=productCategoryLabels[item.categoryCode]?item.categoryCode:"";
         const saveCategory=document.createElement("button");saveCategory.type="button";saveCategory.textContent="ذخیره دسته‌بندی";
