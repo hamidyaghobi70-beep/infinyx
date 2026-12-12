@@ -2163,9 +2163,11 @@ const fixtureClient = await adminPool.connect();
     const attribution = await adminPool.query<{
       customer_campaign_id: string | null;
       order_campaign_id: string | null;
+      order_attribution_id: string | null;
     }>(
       `SELECT c.campaign_id::text AS customer_campaign_id,
-              o.campaign_id::text AS order_campaign_id
+              o.campaign_id::text AS order_campaign_id,
+              o.attribution_id::text AS order_attribution_id
          FROM customers c
          JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
         WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
@@ -2174,7 +2176,8 @@ const fixtureClient = await adminPool.connect();
     expect(attribution.rows).toHaveLength(1);
     expect(attribution.rows[0]).toEqual({
       customer_campaign_id: campaignId,
-      order_campaign_id: campaignId
+      order_campaign_id: campaignId,
+      order_attribution_id: null
     });
 
     const secondLead = await request(app)
@@ -2190,9 +2193,11 @@ const fixtureClient = await adminPool.connect();
     const reassignedAttribution = await adminPool.query<{
       customer_campaign_id: string | null;
       order_campaign_id: string | null;
+      order_attribution_id: string | null;
     }>(
       `SELECT c.campaign_id::text AS customer_campaign_id,
-              o.campaign_id::text AS order_campaign_id
+              o.campaign_id::text AS order_campaign_id,
+              o.attribution_id::text AS order_attribution_id
          FROM customers c
          JOIN orders o ON o.tenant_id = c.tenant_id AND o.customer_id = c.customer_id
         WHERE c.tenant_id = $1 AND c.customer_id = $2::uuid`,
@@ -2201,7 +2206,8 @@ const fixtureClient = await adminPool.connect();
     expect(reassignedAttribution.rows).toHaveLength(1);
     expect(reassignedAttribution.rows[0]).toEqual({
       customer_campaign_id: secondCampaignId,
-      order_campaign_id: secondCampaignId
+      order_campaign_id: secondCampaignId,
+      order_attribution_id: null
     });
 
     const crossTenant = await request(app)
