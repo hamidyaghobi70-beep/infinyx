@@ -158,7 +158,7 @@ exports.up = pgm => {
         ON DELETE RESTRICT;
 
     ALTER TABLE public.orders
-      ADD COLUMN order_origin varchar(24) DEFAULT 'merchant_panel',
+      ADD COLUMN order_origin varchar(24),
       ADD CONSTRAINT orders_order_origin_check CHECK (
         order_origin IS NULL OR order_origin IN ('storefront', 'merchant_panel', 'platform_admin', 'import')
       );
@@ -283,7 +283,7 @@ exports.up = pgm => {
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE
-      order_origin text;
+      origin_value text;
       item_count bigint;
       assessment_item_count bigint;
       net_total numeric;
@@ -295,10 +295,10 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Category commission assessment tenant context mismatch'
           USING ERRCODE = '42501';
       END IF;
-      SELECT order_origin INTO order_origin
+      SELECT orders.order_origin INTO origin_value
         FROM public.orders
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
-      IF order_origin IS DISTINCT FROM 'storefront' THEN
+      IF origin_value IS DISTINCT FROM 'storefront' THEN
         RAISE EXCEPTION 'Commission assessment requires proven RINOVYX storefront origin'
           USING ERRCODE = '23514';
       END IF;
