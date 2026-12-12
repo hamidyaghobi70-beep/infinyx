@@ -205,6 +205,11 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
+  application.get("/seller/invite", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile("public/seller-invite.html", { root: process.cwd() });
+  });
+
   application.get("/seller/growth", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/index.html", { root: process.cwd() });
