@@ -1,11 +1,11 @@
 exports.shorthands = undefined;
 
 /**
- * RINOVYX pilot commission policy v2 and distinct apparel categories.
+ * RINOVYX pilot commission policy v2.
  *
- * Forward-only: preserves v1 policy evidence and all existing order-item
- * snapshots. New seller acceptances use v2; apparel and bags/shoes each carry
- * the founder-approved 9.8% rate.
+ * Adds 0.8 percentage points to every immutable v1 category rate and
+ * distinguishes apparel from bags/shoes for new product classification.
+ * Existing v1 policy evidence and order-item snapshots remain unchanged.
  */
 exports.up = pgm => {
   pgm.sql(`
@@ -75,25 +75,26 @@ exports.up = pgm => {
     VALUES (
       'pilot-2026-12-v2',
       'RINOVYX ten-store pilot category commission schedule v2',
-      '713f699dd88273122272d2c0c35268347a58d17ea864f28188cb2555d26bcf77',
+      '49a27cca2435acf4e04b3e8454f66555a24b4057f40b09806b79dd9928789812',
       '2026-12-12T00:00:00Z'
     );
 
     INSERT INTO public.rinovyx_commission_category_rates
       (policy_version, category_code, rate_bps)
     VALUES
-      ('pilot-2026-12-v2', 'jewelry_accessories', 1000),
-      ('pilot-2026-12-v2', 'apparel', 980),
-      ('pilot-2026-12-v2', 'bags_shoes', 980),
-      ('pilot-2026-12-v2', 'decor_handicrafts_art', 1000),
-      ('pilot-2026-12-v2', 'cosmetics_personal_care', 800),
-      ('pilot-2026-12-v2', 'home_kitchen', 800),
-      ('pilot-2026-12-v2', 'furniture_large_appliances', 600),
-      ('pilot-2026-12-v2', 'toys_children', 800),
-      ('pilot-2026-12-v2', 'books_stationery_cultural', 600),
-      ('pilot-2026-12-v2', 'food_home_made', 400),
-      ('pilot-2026-12-v2', 'tools_equipment_parts', 700),
-      ('pilot-2026-12-v2', 'mobile_computer_electronics', 500);
+      ('pilot-2026-12-v2', 'jewelry_accessories', 1080),
+      ('pilot-2026-12-v2', 'apparel', 1080),
+      ('pilot-2026-12-v2', 'bags_shoes', 1080),
+      ('pilot-2026-12-v2', 'apparel_bags_shoes', 1080),
+      ('pilot-2026-12-v2', 'decor_handicrafts_art', 1080),
+      ('pilot-2026-12-v2', 'cosmetics_personal_care', 880),
+      ('pilot-2026-12-v2', 'home_kitchen', 880),
+      ('pilot-2026-12-v2', 'furniture_large_appliances', 680),
+      ('pilot-2026-12-v2', 'toys_children', 880),
+      ('pilot-2026-12-v2', 'books_stationery_cultural', 680),
+      ('pilot-2026-12-v2', 'food_home_made', 480),
+      ('pilot-2026-12-v2', 'tools_equipment_parts', 780),
+      ('pilot-2026-12-v2', 'mobile_computer_electronics', 580);
   `);
 };
 
