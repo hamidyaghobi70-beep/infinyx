@@ -56,6 +56,47 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("submits a public order request against the storefront host without trusting forwarded hosts", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: "00000000-0000-4000-8000-000000000001" }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("X-Forwarded-Host", "other.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 2 }]
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe("submitted_for_seller_review");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_public_storefront_order");
+    expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+  });
+
+  it("rejects malformed or contactless order requests before database access", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
+      });
+
+    expect(response.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("fails closed when the database function cannot be reached", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockRejectedValue(new Error("database unavailable"));
