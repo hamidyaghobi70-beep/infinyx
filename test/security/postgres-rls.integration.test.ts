@@ -829,16 +829,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       })
     ]);
 
-    await adminPool.query(
-      `WITH referral AS (SELECT clock_timestamp() AS referred_at)
-       INSERT INTO rinovyx_customer_attributions
-         (attribution_id, tenant_id, customer_id, campaign_id, referral_event_id, referred_at, expires_at)
-       SELECT $1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-              referral.referred_at, referral.referred_at + interval '720 hours'
-         FROM referral`,
-      [randomUUID(), tenantA, customerId, campaignId, randomUUID()]
-    );
-
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
@@ -1732,10 +1722,10 @@ const fixtureClient = await adminPool.connect();
     );
     await fixtureClient.query(
       `INSERT INTO orders
-         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+         (order_id, tenant_id, customer_id, status, currency_code, currency_minor_unit_exponent,
           subtotal_minor_units, total_minor_units, campaign_id)
-       VALUES ($1::uuid, $2, 'draft', 'USD', 2, 10000, 10000, $3::uuid)`,
-      [orderId, rateTenant, campaignId]
+       VALUES ($1::uuid, $2, $3::uuid, 'draft', 'USD', 2, 10000, 10000, $4::uuid)`,
+      [orderId, rateTenant, rateCustomerId, campaignId]
     );
     await fixtureClient.query(
       `INSERT INTO order_items
@@ -1752,16 +1742,6 @@ const fixtureClient = await adminPool.connect();
       [rateTenant, orderId]
     );
     await fixtureClient.query(
-      `UPDATE orders SET status = 'confirmed', confirmed_at = now()
-        WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [rateTenant, orderId]
-    );
-    await fixtureClient.query(
-      `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
-        WHERE tenant_id = $1 AND order_id = $2::uuid`,
-      [rateTenant, orderId]
-    );
-    await fixtureClient.query(
       `WITH referral AS (
          SELECT clock_timestamp() - interval '1 hour' AS referred_at
        )
@@ -1774,14 +1754,20 @@ const fixtureClient = await adminPool.connect();
     );
     await fixtureClient.query(
       `UPDATE orders o
-          SET customer_id = $3::uuid, attribution_id = a.attribution_id,
+          SET status = 'confirmed', confirmed_at = clock_timestamp(),
+              attribution_id = a.attribution_id,
               attribution_referred_at = a.referred_at,
               attribution_expires_at = a.expires_at,
-              attribution_qualified_at = o.confirmed_at
+              attribution_qualified_at = clock_timestamp()
          FROM rinovyx_customer_attributions a
         WHERE o.tenant_id = $1 AND o.order_id = $2::uuid
-          AND a.tenant_id = o.tenant_id AND a.attribution_id = $4::uuid`,
-      [rateTenant, orderId, rateCustomerId, rateAttributionId]
+          AND a.tenant_id = o.tenant_id AND a.attribution_id = $3::uuid`,
+      [rateTenant, orderId, rateAttributionId]
+    );
+    await fixtureClient.query(
+      `UPDATE orders SET status = 'fulfilled', fulfilled_at = now()
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [rateTenant, orderId]
     );
 
       await fixtureClient.query("COMMIT");
@@ -2493,6 +2479,15 @@ const fixtureClient = await adminPool.connect();
       .send({ recordType: "lead", name: "Campaign-attributed lead", sourceCode });
     expect(lead.status, JSON.stringify(lead.body)).toBe(201);
     const customerId = lead.body.customerId as string;
+    await adminPool.query(
+      `WITH referral AS (SELECT clock_timestamp() - interval '1 second' AS referred_at)
+       INSERT INTO rinovyx_customer_attributions
+         (attribution_id, tenant_id, customer_id, campaign_id, referral_event_id, referred_at, expires_at)
+       SELECT $1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+              referral.referred_at, referral.referred_at + interval '720 hours'
+         FROM referral`,
+      [randomUUID(), tenantA, customerId, campaignId, randomUUID()]
+    );
 
     const order = await request(app).post("/store/orders").query({ tenantId: tenantA })
       .send({ customerId, items: [{ productId, quantity: 1 }] });
