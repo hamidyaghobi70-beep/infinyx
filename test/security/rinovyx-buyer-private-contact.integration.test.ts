@@ -74,4 +74,20 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     `);
     expect(result.rows).toEqual([{ rls_enabled: true, rls_forced: true, can_select: false, can_insert: false, can_update: false }]);
   });
+  it("installs an immutable storefront-origin guard that removes buyer notes from seller-visible orders", async () => {
+    const trigger = await adminPool.query<{ definition: string; function_definition: string }>(`
+      SELECT pg_get_triggerdef(trigger_row.oid) AS definition,
+             pg_get_functiondef(trigger_row.tgfoid) AS function_definition
+        FROM pg_trigger trigger_row
+       WHERE trigger_row.tgrelid = 'public.orders'::regclass
+         AND trigger_row.tgname = 'rinovyx_keep_storefront_order_notes_private'
+         AND NOT trigger_row.tgisinternal
+    `);
+    expect(trigger.rows).toHaveLength(1);
+    expect(trigger.rows[0]!.definition).toContain("BEFORE INSERT OR UPDATE");
+    expect(trigger.rows[0]!.function_definition).toContain("NEW.notes := NULL");
+    expect(trigger.rows[0]!.function_definition).toContain("OLD.order_origin = 'storefront'");
+    expect(trigger.rows[0]!.function_definition).toContain("NEW.order_origin := 'storefront'");
+  });
+
 });

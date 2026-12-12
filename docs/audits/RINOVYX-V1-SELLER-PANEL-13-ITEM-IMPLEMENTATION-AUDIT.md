@@ -79,3 +79,11 @@ This audit was performed by source inspection through the repository connector. 
 - Migration 067 makes website origin immutable for website-originated buyer records and retains redaction on every update.
 - The PostgreSQL integration test now attempts to restore PII while changing the source to `manual`; it asserts both the source and private placeholder remain unchanged.
 - This closes the identified downgrade path; it does not implement public checkout or buyer receipt uploads.
+
+
+## Implementation batch 5 — protect buyer order notes
+
+- Review of the existing public-order database function found that buyer-provided notes were copied both into the private buyer-contact record and into `orders.notes`, which is exposed by seller order APIs.
+- Migration 068 installs a database trigger that nulls notes for storefront-origin orders on insert and update, and prevents changing a storefront order's origin to bypass the rule.
+- Added a PostgreSQL integration assertion that verifies the trigger and its immutable-origin/redaction logic.
+- Public checkout remains disabled. This change protects seller-visible order records but does not implement checkout activation or receipt-file uploads.
