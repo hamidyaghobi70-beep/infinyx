@@ -88,7 +88,7 @@ describe("PostgreSQL security foundation migrations", () => {
       "SET row_security = off",
       "storefront_status = 'published'",
       "disabled_at IS NULL",
-      "expires_at IS NULL OR expires_at > clock_timestamp()",
+      "growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp()",
       "ON CONFLICT (event_id) DO NOTHING",
       "REVOKE ALL ON FUNCTION public.rinovyx_record_public_growth_touch",
       "GRANT EXECUTE ON FUNCTION public.rinovyx_record_public_growth_touch"
