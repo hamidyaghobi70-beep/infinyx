@@ -19,10 +19,10 @@ describe("RINOVYX commission policy", () => {
 
   it("allocates mixed category rates with one order-level half-up rounding", () => {
     const result = allocateRinovyxCategoryCommissionMinorUnits([
-      { itemId: "item-b", eligibleNetMinorUnits: 1n, rateBps: 5_000 },
-      { itemId: "item-a", eligibleNetMinorUnits: 1n, rateBps: 5_000 }
+      { itemId: "item-b", commissionBasisMinorUnits: 1n, rateBps: 5_000 },
+      { itemId: "item-a", commissionBasisMinorUnits: 1n, rateBps: 5_000 }
     ]);
-    expect(result.eligibleNetMinorUnits).toBe(2n);
+    expect(result.commissionBasisMinorUnits).toBe(2n);
     expect(result.commissionMinorUnits).toBe(1n);
     expect(result.items.reduce((total, item) => total + item.commissionMinorUnits, 0n)).toBe(1n);
     expect(result.items.find(item => item.itemId === "item-a")?.commissionMinorUnits).toBe(1n);
@@ -31,8 +31,8 @@ describe("RINOVYX commission policy", () => {
 
   it("preserves exact category numerators and deterministic largest-remainder allocation", () => {
     const result = allocateRinovyxCategoryCommissionMinorUnits([
-      { itemId: "z", eligibleNetMinorUnits: 101n, rateBps: 1_000 },
-      { itemId: "a", eligibleNetMinorUnits: 101n, rateBps: 2_000 }
+      { itemId: "z", commissionBasisMinorUnits: 101n, rateBps: 1_000 },
+      { itemId: "a", commissionBasisMinorUnits: 101n, rateBps: 2_000 }
     ]);
     expect(result.commissionMinorUnits).toBe(30n);
     expect(result.items.map(item => item.commissionNumerator)).toEqual([101_000n, 202_000n]);
@@ -42,8 +42,8 @@ describe("RINOVYX commission policy", () => {
   it("rejects duplicate or invalid category items", () => {
     expect(() => allocateRinovyxCategoryCommissionMinorUnits([])).toThrow(RangeError);
     expect(() => allocateRinovyxCategoryCommissionMinorUnits([
-      { itemId: "same", eligibleNetMinorUnits: 1n, rateBps: 100 },
-      { itemId: "same", eligibleNetMinorUnits: 2n, rateBps: 100 }
+      { itemId: "same", commissionBasisMinorUnits: 1n, rateBps: 100 },
+      { itemId: "same", commissionBasisMinorUnits: 2n, rateBps: 100 }
     ])).toThrow(RangeError);
   });
 
