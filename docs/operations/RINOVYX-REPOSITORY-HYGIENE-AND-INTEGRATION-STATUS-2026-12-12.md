@@ -56,7 +56,7 @@ PR #199 now carries the pilot-aligned governance foundation (ported from PR #196
 - Private product media and buyer receipt uploads require a durable private volume, verified ClamAV scanning, a non-bypassable scanner/verifier database boundary, image normalization, quotas, retention/deletion and backup/restore tests.
 - Buyer payment receipt submission, seller assertion and independent bank-evidence verification are distinct events. The immutable bank transaction `received_at` must be authoritative before a 24-hour settlement due time can be computed.
 - Checkout and buyer onboarding are not complete; buyer/seller privacy and address handoff must be resolved before physical checkout.
-- Paid subscription offers and payment adapters remain draft/non-purchasable for the commission-first V0.1 pilot.
+- Paid subscription offers and ZarinPal subscription-provider PRs #179 and #180 have been closed as deferred; their branches are preserved for a later subscription phase. No subscription billing is active in the commission-first V0.1 pilot.
 - The pilot cohort allowlist is not active; first-ten store IDs must be verified and approved before granting the 20-product pilot capacity.
 - Render services and prior preview deployments are not evidence that the current branch has been deployed or that production readiness gates have passed.
 
@@ -101,7 +101,7 @@ This section supersedes the older branch/PR counts in Sections 1 and 5.
 
 - Branch references: **262**.
 - Branch names containing `rinovyx`: **71**.
-- Open pull requests: **139** (100 on page 1, 39 on page 2; page 3 empty).
+- Open pull requests: **137** (100 on page 1, 37 on page 2; page 3 empty).
 - Prefix distribution: `docs/` 91, `fix/` 54, `feat/` 37, `feature/` 26, `integration/` 8, `chore/` 7, `test/` 7; remaining prefixes account for 32 branches.
 - The 71 RINOVYX-named branches span multiple competing product, migration, AI, payment, Android, media and documentation lines. Branch count alone does not prove redundancy.
 
@@ -127,7 +127,7 @@ This section supersedes the older branch/PR counts in Sections 1 and 5.
 3. Keep PR #200 as a separate main-branch landing-page proposal. It does not authorize moving the RINOVYX code line into `main`.
 4. Freeze new parallel RINOVYX branches. New RINOVYX work must branch from the selected working integration line and target it with a Draft PR.
 5. Do not bulk-close 140 open PRs or delete 262 branches. The current inventory includes stacked dependencies and audit/migration evidence. A safe cleanup requires mapping every branch to open PR head/base relationships and preserving unique commits before any deletion.
-6. Prioritize the 31 open RINOVYX PRs separately from the older Core Engine/Stage 4 backlog. Resolve or explicitly supersede them in dependency order; do not merge stale branches solely to reduce counts.
+6. Prioritize the 29 open RINOVYX PRs separately from the older Core Engine/Stage 4 backlog. Resolve or explicitly supersede them in dependency order; do not merge stale branches solely to reduce counts.
 7. No branch protection, repository settings, branch refs, source code, migrations, database, secrets, Render services or external integrations were changed by this re-audit.
 
 ### Next controlled cleanup batch
@@ -136,3 +136,10 @@ This section supersedes the older branch/PR counts in Sections 1 and 5.
 - Update both README proposals to identify the same working integration line and explicitly label `main` as legacy/diverged.
 - After those documentation changes, audit all 32 open RINOVYX PRs by dependency, migration identity and exact-head CI; close only those proven to be duplicate or superseded, and only after their replacement is recorded.
 - Keep all branch deletion and main-branch protection changes as separate, reviewed operations. No force-push or history rewrite is permitted.
+
+
+### Out-of-scope PR disposition — 2026-12-12
+
+- PR #196 was closed as superseded by PR #199 after verifying all 10 changed paths were ported; its branch remains.
+- PRs #179 and #180 were closed as deferred because subscription billing and the ZarinPal subscription-provider path are outside V0.1; both branches and their unique files remain preserved.
+- These closures reduce the open PR backlog from 140 to 137 and the open RINOVYX PR set from 32 to 29. No branch was deleted and no code was merged.
