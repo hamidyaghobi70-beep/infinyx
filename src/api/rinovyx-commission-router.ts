@@ -317,8 +317,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         }> = [];
 
         if (order.order_origin === "storefront") {
-          if (!order.financial_snapshot_id || !order.calculation_version ||
-              order.calculation_version === "legacy-subtotal-only-v1") {
+          if (!order.financial_snapshot_id || !order.calculation_version) {
             return { kind: "financial_evidence_incomplete" as const };
           }
           const items = await tx.query<{
