@@ -14,6 +14,7 @@ export type RinovyxAgentOperation =
   | "product.propose_update"
   | "customer.read"
   | "customer.reply_draft"
+  | "customer.follow_up.suggest"
   | "order.read"
   | "order.propose_status"
   | "marketing.plan"
@@ -56,7 +57,11 @@ const POLICIES: readonly RinovyxAgentPolicy[] = Object.freeze([
       "store.read",
       "product.read",
       "marketing.content_draft",
-      "marketing.performance.read"
+      "marketing.performance.read",
+      "customer.read",
+      "customer.reply_draft",
+      "customer.follow_up.suggest",
+      "analytics.report.read"
     ]
   })
 ]);
