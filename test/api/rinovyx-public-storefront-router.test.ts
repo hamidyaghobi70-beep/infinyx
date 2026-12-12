@@ -101,6 +101,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         name: "Buyer",
         phone: "+44123456789",
+        termsAccepted: true,
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 2 }]
       });
 
