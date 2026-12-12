@@ -74,20 +74,51 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     `);
     expect(result.rows).toEqual([{ rls_enabled: true, rls_forced: true, can_select: false, can_insert: false, can_update: false }]);
   });
-  it("installs an immutable storefront-origin guard that removes buyer notes from seller-visible orders", async () => {
-    const trigger = await adminPool.query<{ definition: string; function_definition: string }>(`
-      SELECT pg_get_triggerdef(trigger_row.oid) AS definition,
-             pg_get_functiondef(trigger_row.tgfoid) AS function_definition
-        FROM pg_trigger trigger_row
-       WHERE trigger_row.tgrelid = 'public.orders'::regclass
-         AND trigger_row.tgname = 'rinovyx_keep_storefront_order_notes_private'
-         AND NOT trigger_row.tgisinternal
-    `);
-    expect(trigger.rows).toHaveLength(1);
-    expect(trigger.rows[0]!.definition).toContain("BEFORE INSERT OR UPDATE");
-    expect(trigger.rows[0]!.function_definition).toContain("NEW.notes := NULL");
-    expect(trigger.rows[0]!.function_definition).toContain("OLD.order_origin = 'storefront'");
-    expect(trigger.rows[0]!.function_definition).toContain("NEW.order_origin := 'storefront'");
+  it("removes storefront buyer notes on insert and blocks note/source restoration on update", async () => {
+    const tenantId = `buyer-order-notes-${randomUUID()}`;
+    const customerId = randomUUID();
+    const orderId = randomUUID();
+    try {
+      await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [tenantId, "Buyer order notes privacy test"]);
+      await adminPool.query(
+        `INSERT INTO public.customers
+          (customer_id, tenant_id, record_type, name, source)
+         VALUES ($1::uuid, $2, 'customer', 'Test buyer', 'manual')`,
+        [customerId, tenantId]
+      );
+      await adminPool.query(
+        `INSERT INTO public.orders
+          (order_id, tenant_id, customer_id, status, currency_code,
+           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+           order_origin, notes)
+         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                 'storefront', 'private delivery instruction')`,
+        [orderId, tenantId, customerId]
+      );
+      const inserted = await adminPool.query(
+        `SELECT order_origin, notes FROM public.orders
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(inserted.rows).toEqual([{ order_origin: "storefront", notes: null }]);
+
+      await adminPool.query(
+        `UPDATE public.orders
+            SET order_origin = 'merchant_panel', notes = 'attempted seller-visible disclosure'
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      const updated = await adminPool.query(
+        `SELECT order_origin, notes FROM public.orders
+          WHERE tenant_id = $1 AND order_id = $2::uuid`,
+        [tenantId, orderId]
+      );
+      expect(updated.rows).toEqual([{ order_origin: "storefront", notes: null }]);
+    } finally {
+      await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
+    }
   });
 
 });
