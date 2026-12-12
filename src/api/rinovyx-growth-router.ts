@@ -210,6 +210,55 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
     }).catch(error => fail(response, error));
   });
 
+
+  router.get("/growth/links/:linkId/qr", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "private, no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const linkId = request.params.linkId;
+    if (typeof linkId !== "string" || !UUID.test(linkId)) {
+      response.status(400).json({ error: "invalid_growth_link_id" }); return;
+    }
+    const origin = publicOrigin();
+    if (!origin) { response.status(503).json({ error: "growth_links_not_configured" }); return; }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "marketing.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async tx => {
+        const [rows, stores] = await Promise.all([
+          tx.query<LinkRow>(
+            `SELECT link_id::text AS link_id, link_code, link_kind, channel,
+                    product_id::text AS product_id, campaign_code, disabled_at, expires_at, created_at
+               FROM rinovyx_growth_links
+              WHERE tenant_id = $1 AND link_id = $2::uuid
+              LIMIT 1`, [tenantId, linkId]
+          ),
+          tx.query<StoreRow>("SELECT storefront_slug, storefront_status FROM tenants WHERE id = $1", [tenantId])
+        ]);
+        return { row: rows[0] ?? null, slug: stores[0]?.storefront_slug ?? null, status: stores[0]?.storefront_status ?? null };
+      }
+    }).then(result => {
+      const row = result.row;
+      if (!row || !result.slug) { response.status(404).json({ error: "growth_link_not_found" }); return; }
+      if (result.status !== "published") { response.status(409).json({ error: "storefront_not_published" }); return; }
+      if (row.disabled_at !== null ||
+          (row.expires_at !== null && new Date(row.expires_at).getTime() <= Date.now())) {
+        response.status(410).json({ error: "growth_link_inactive" }); return;
+      }
+      const url = buildRinovyxGrowthUrl({
+        tenantId, storeSlug: result.slug, kind: row.link_kind, channel: row.channel,
+        ...(row.product_id ? { productId: row.product_id } : {}),
+        ...(row.campaign_code ? { campaignCode: row.campaign_code } : {})
+      }, origin, row.link_code);
+      response.status(200).type("image/svg+xml")
+        .setHeader("Content-Disposition", "inline; filename=rinovyx-growth-qr.svg");
+      response.send(createRinovyxQrSvg(url));
+    }).catch(error => fail(response, error));
+  });
+
   router.post("/growth/links/:linkId/disable", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { qrcodegen } from "./vendor/qrcodegen.js";
 
 export const RINOVYX_GROWTH_CHANNELS = [
   "seller_social",
@@ -96,10 +97,30 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
 
 export function createRinovyxQrPayload(url: string): { readonly format: "url"; readonly value: string } {
   const parsed = new URL(url);
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.href.length > 2048) {
     throw new TypeError("QR payload must be a safe HTTPS URL.");
   }
   return { format: "url", value: parsed.toString() };
+}
+
+/** Generate a self-contained SVG QR code; no third-party network request is made. */
+export function createRinovyxQrSvg(url: string): string {
+  const safeUrl = createRinovyxQrPayload(url).value;
+  const qr = qrcodegen.QrCode.encodeText(safeUrl, qrcodegen.QrCode.Ecc.MEDIUM);
+  const quietZone = 4;
+  const dimension = qr.size + quietZone * 2;
+  const commands: string[] = [];
+  for (let y = 0; y < qr.size; y += 1) {
+    let x = 0;
+    while (x < qr.size) {
+      if (!qr.getModule(x, y)) { x += 1; continue; }
+      const start = x;
+      while (x < qr.size && qr.getModule(x, y)) x += 1;
+      const run = x - start;
+      commands.push(`M${start + quietZone} ${y + quietZone}h${run}v1h-${run}z`);
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 ${dimension} ${dimension}" role="img" aria-label="RINOVYX growth link QR code" shape-rendering="crispEdges"><rect width="${dimension}" height="${dimension}" fill="#fff"/><path d="${commands.join("")}" fill="#000"/></svg>`;
 }
 
 export function parseRinovyxGrowthTouch(value: {

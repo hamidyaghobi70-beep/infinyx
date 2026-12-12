@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRinovyxGrowthUrl, buildRinovyxShareText, createRinovyxGrowthCode,
-  createRinovyxQrPayload, hashRinovyxVisitorKey, isRinovyxReferralEligible,
+  createRinovyxQrPayload, createRinovyxQrSvg, hashRinovyxVisitorKey, isRinovyxReferralEligible,
   parseRinovyxGrowthTouch, recordRinovyxAttribution
 } from "../../src/core/rinovyx-growth-engine.js";
 
@@ -43,6 +43,11 @@ describe("RINOVYX Growth Engine primitives", () => {
       tenantId, storeSlug: "blue-house", kind: "store", channel: "offline_qr"
     }, "https://rinovyx.ir", code);
     expect(createRinovyxQrPayload(url)).toEqual({ format: "url", value: url });
+    const svg = createRinovyxQrSvg(url);
+    expect(svg).toContain("<svg xmlns=\"http://www.w3.org/2000/svg\"");
+    expect(svg).toContain("shape-rendering=\"crispEdges\"");
+    expect(svg).toMatch(/<path d=\"M[0-9 ]/u);
+    expect(svg).not.toContain(url);
     expect(buildRinovyxShareText("خانه آبی", url)).toContain("خانه آبی");
     expect(() => createRinovyxQrPayload("javascript:alert(1)")).toThrow();
   });

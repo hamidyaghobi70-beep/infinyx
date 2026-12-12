@@ -26,6 +26,23 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX Growth API boundary", () => {
+
+  it("requires authentication and a valid tenant selector for QR retrieval", async () => {
+    const unauthenticated = express();
+    unauthenticated.use(express.json());
+    unauthenticated.use(createRinovyxGrowthRouter(unusedPool as never));
+    const denied = await request(unauthenticated)
+      .get("/growth/links/00000000-0000-4000-8000-000000000001/qr")
+      .query({ tenantId: "tenant-a" });
+
+    const authenticated = await authenticatedApp();
+    const malformedTenant = await request(authenticated)
+      .get("/growth/links/00000000-0000-4000-8000-000000000001/qr")
+      .query({ tenantId: " " });
+    expect(denied.status).toBe(401);
+    expect(malformedTenant.status).toBe(400);
+  });
+
   it("rejects unauthenticated link listing and creation", async () => {
     const app = express();
     app.use(express.json());
