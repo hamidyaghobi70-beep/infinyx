@@ -68,7 +68,7 @@ describe("PostgreSQL security foundation migrations", () => {
       "FORCE ROW LEVEL SECURITY",
       "rinovyx_growth_events_tenant_scope",
       "rinovyx_growth_events_append_only",
-      "REVOKE ALL ON public.rinovyx_growth_attribution_events FROM PUBLIC"
+      "REVOKE ALL ON public.rinovyx_growth_attribution_events FROM PUBLIC",\n      "GRANT SELECT, INSERT ON public.rinovyx_growth_links TO infinyx_app",\n      "GRANT UPDATE (disabled_at) ON public.rinovyx_growth_links TO infinyx_app",\n      "GRANT SELECT, INSERT ON public.rinovyx_growth_attribution_events TO infinyx_app"
     ]) expect(sql).toContain(fragment);
     expect(growthEngineMigration.down).toThrow(/forward-only/u);
   });
