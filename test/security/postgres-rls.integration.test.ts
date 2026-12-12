@@ -300,6 +300,54 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
 
+  it("records public growth attribution through the app role without weakening tenant RLS", async () => {
+    const slug = `growth-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const linkId = randomUUID();
+    const linkCode = randomBytes(12).toString("hex").toUpperCase();
+    const visitorHash = randomBytes(32).toString("hex");
+    const firstEventId = randomUUID();
+    await adminPool.query(
+      `UPDATE tenants
+          SET storefront_slug = $2,
+              storefront_status = 'published',
+              storefront_published_at = clock_timestamp()
+        WHERE id = $1`,
+      [tenantA, slug]
+    );
+    await adminPool.query(
+      `INSERT INTO rinovyx_growth_links
+         (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+       VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+      [linkId, tenantA, linkCode, adminUserId]
+    );
+
+    const record = () => appPool.query<{ recorded: boolean }>(
+      `SELECT public.rinovyx_record_public_growth_touch($1, $2, $3::uuid, $4, $5) AS recorded`,
+      [slug, linkCode, firstEventId, visitorHash, "/"]
+    );
+    const first = await record();
+    const duplicate = await record();
+    expect(first.rows[0]?.recorded).toBe(true);
+    expect(duplicate.rows[0]?.recorded).toBe(true);
+    const persisted = await adminPool.query<{ count: string; channel: string }>(
+      `SELECT count(*)::text AS count, min(channel) AS channel
+         FROM rinovyx_growth_attribution_events
+        WHERE tenant_id = $1 AND event_id = $2::uuid`,
+      [tenantA, firstEventId]
+    );
+    expect(persisted.rows).toEqual([{ count: "1", channel: "seller_social" }]);
+
+    await adminPool.query(
+      "UPDATE rinovyx_growth_links SET disabled_at = clock_timestamp() WHERE link_id = $1::uuid",
+      [linkId]
+    );
+    const rejected = await appPool.query<{ recorded: boolean }>(
+      `SELECT public.rinovyx_record_public_growth_touch($1, $2, $3::uuid, $4, $5) AS recorded`,
+      [slug, linkCode, randomUUID(), visitorHash, "/"]
+    );
+    expect(rejected.rows[0]?.recorded).toBe(false);
+  }, 15_000);
+
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
     const rateRuleId = randomUUID();
     const rateTenant = `rate-rule-${randomUUID()}`;
