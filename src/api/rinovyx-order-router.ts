@@ -414,7 +414,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
-          let rows: Array<{ order_id: string }> = [];
+          let rows: readonly { order_id: string }[] = [];
           if (action === "confirm") {
             await assertMerchantCommercialOperationsNotSuspended(tx, tenantId);
             const locked = await tx.query<{ order_id: string; customer_id: string | null; status: string }>(
