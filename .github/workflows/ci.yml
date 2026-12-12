@@ -26,6 +26,7 @@ on:
       - build/rinovyx-migration-check-on-pilot-v2
       - integration/rinovyx-v1-pilot-product-and-agent-20261212
       - fix/rinovyx-mediated-checkout-fail-closed-20261212
+      - fix/rinovyx-forward-migration-order-20261212
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
@@ -46,6 +47,7 @@ on:
       - feature/rinovyx-private-demo-panel-v0-1
       - feat/rinovyx-v1-pilot-product-entitlement
       - integration/rinovyx-v1-pilot-product-and-agent-20261212
+      - fix/rinovyx-forward-migration-order-20261212
 
 permissions:
   contents: read
@@ -284,7 +286,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 54 migrations
+      - name: Upgrade historical baseline to current 52 migrations
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
@@ -295,7 +297,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 54;
+          const expectedCurrentCount = 52;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
@@ -307,7 +309,7 @@ jobs:
           };
           const historicalNames = readdirSync(path.join(process.cwd(), 'historical-snapshot', 'migrations'))
             .filter((name) => name.endsWith('.cjs'))
-            .map((name) => name.replace(/\\.cjs$/, ''))
+            .map((name) => name.replace(/\.cjs$/, ''))
             .sort();
           if (historicalNames.length !== expectedHistoricalCount ||
               new Set(historicalNames).size !== expectedHistoricalCount) {
@@ -324,7 +326,7 @@ jobs:
           }
           const addedNames = beforeRerun.filter((name) => !historicalNames.includes(name));
           if (addedNames.length !== expectedCurrentCount - expectedHistoricalCount) {
-            throw new Error(`Expected 18 new migration records, found ${addedNames.length}.`);
+            throw new Error(`Expected ${expectedCurrentCount - expectedHistoricalCount} new migration records, found ${addedNames.length}.`);
           }
 
           const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
