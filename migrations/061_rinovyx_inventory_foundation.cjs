@@ -17,10 +17,7 @@ exports.up = pgm => {
       ADD CONSTRAINT products_active_stock_consistency
         CHECK (availability_status <> 'active' OR stock_quantity IS NULL OR stock_quantity > 0),
       ADD CONSTRAINT products_out_of_stock_consistency
-        CHECK (availability_status <> 'out_of_stock' OR stock_quantity IS NOT DISTINCT FROM 0),
-      ADD CONSTRAINT rinovyx_inventory_event_statuses
-        CHECK (previous_availability_status IN ('active', 'out_of_stock', 'inactive') AND
-               new_availability_status IN ('active', 'out_of_stock', 'inactive'));
+        CHECK (availability_status <> 'out_of_stock' OR stock_quantity IS NOT DISTINCT FROM 0);
 
     CREATE INDEX products_tenant_available_idx
       ON public.products (tenant_id, availability_status, created_at DESC)
@@ -42,6 +39,9 @@ exports.up = pgm => {
         REFERENCES public.products(tenant_id, product_id) ON DELETE RESTRICT,
       CONSTRAINT rinovyx_inventory_event_reason
         CHECK (reason IN ('seller_update', 'stock_recount', 'availability_change')),
+      CONSTRAINT rinovyx_inventory_event_statuses
+        CHECK (previous_availability_status IN ('active', 'out_of_stock', 'inactive') AND
+               new_availability_status IN ('active', 'out_of_stock', 'inactive')),
       CONSTRAINT rinovyx_inventory_event_previous_stock
         CHECK (previous_stock_quantity IS NULL OR previous_stock_quantity >= 0),
       CONSTRAINT rinovyx_inventory_event_new_stock
