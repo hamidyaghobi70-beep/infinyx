@@ -182,9 +182,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).catch(error => fail(response, error));
   });
 
-  // Merchant self-service rate changes are disabled. No commission rate is
-  // Founder-approved yet; assessment fails closed until an approved, versioned
-  // rule is provisioned through a separately controlled platform workflow.
+  // Merchant self-service rate changes remain disabled. Sellers can view the
+  // Founder-approved immutable pilot schedule and record explicit acceptance.
   router.post("/commission/rates", (_request: Request, response: Response): void => {
     response.status(404).json({ error: "commission_rate_operation_not_available" });
   });
