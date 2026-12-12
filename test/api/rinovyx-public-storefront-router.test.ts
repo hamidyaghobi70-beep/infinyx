@@ -112,6 +112,23 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("rejects storefront order submission on an unassigned host", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "attacker.example")
+      .send({ name: "Buyer" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "storefront_not_found" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("confirms buyer receipt using only a valid one-time bearer token", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockResolvedValue({ rows: [{ order_id: "00000000-0000-4000-8000-000000000001" }] });
