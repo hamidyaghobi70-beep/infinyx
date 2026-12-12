@@ -135,7 +135,9 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
     if ((kind === "product" && (typeof productId !== "string" || !UUID.test(productId))) ||
         (kind !== "product" && productId !== undefined) ||
         (kind === "campaign" && (typeof campaignCode !== "string" || !/^[A-F0-9]{10,24}$/u.test(campaignCode))) ||
-        (kind !== "campaign" && campaignCode !== undefined)) {
+        (kind !== "campaign" && campaignCode !== undefined) ||
+        (kind === "customer_invite" && channel !== "customer_referral") ||
+        (kind === "seller_invite" && channel !== "seller_referral")) {
       response.status(400).json({ error: "invalid_growth_link_target" }); return;
     }
     const origin = publicOrigin();
@@ -172,11 +174,16 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
         }
         const rows = await tx.query<LinkRow>(
           `INSERT INTO rinovyx_growth_links
-             (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id, product_id, campaign_code)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid, $7::uuid, $8)
+             (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id,
+              referrer_user_id, product_id, campaign_code)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid, $7::uuid, $8::uuid, $9)
            RETURNING link_id::text AS link_id, link_code, link_kind, channel,
                      product_id::text AS product_id, campaign_code, disabled_at, expires_at, created_at`,
-          [linkId, tenantId, code, kind, channel, principal.userId, productId ?? null, campaignCode ?? null]
+          [
+            linkId, tenantId, code, kind, channel, principal.userId,
+            kind === "customer_invite" || kind === "seller_invite" ? principal.userId : null,
+            productId ?? null, campaignCode ?? null
+          ]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,

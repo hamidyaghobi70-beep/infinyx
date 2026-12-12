@@ -52,9 +52,15 @@ describe("RINOVYX Growth API boundary", () => {
       .send({ kind: "store", channel: "direct" });
     const product = await request(app).post("/growth/links").query({ tenantId: "tenant-a" })
       .send({ kind: "product", channel: "seller_social", productId: "not-a-uuid" });
+    const wrongCustomerChannel = await request(app).post("/growth/links").query({ tenantId: "tenant-a" })
+      .send({ kind: "customer_invite", channel: "seller_referral" });
+    const wrongSellerChannel = await request(app).post("/growth/links").query({ tenantId: "tenant-a" })
+      .send({ kind: "seller_invite", channel: "customer_referral" });
     expect(unknown.status).toBe(400);
     expect(direct.status).toBe(400);
     expect(product.status).toBe(400);
+    expect(wrongCustomerChannel.status).toBe(400);
+    expect(wrongSellerChannel.status).toBe(400);
   });
 
   it("fails closed when the public storefront domain is not configured", async () => {
