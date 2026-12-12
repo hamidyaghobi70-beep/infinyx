@@ -23,6 +23,9 @@ function createCustomerPool(attributable = true) {
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
+      if (sql.includes("SELECT source FROM customers")) {
+        return { rows: [{ source: "website" }], rowCount: 1 };
+      }
       if (sql.includes("FROM customers") && sql.includes("ORDER BY created_at DESC")) {
         return { rows: [
           {
@@ -136,6 +139,23 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(email.status).toBe(400);
     expect(source.status).toBe(400);
     expect(fields.status).toBe(400);
+  });
+
+  it("prevents sellers from unredacting or editing website buyer contact data", async () => {
+    const { pool, calls } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000091";
+
+    const sourceChange = await request(app).patch(`/store/customers/${customerId}`)
+      .query({ tenantId }).send({ source: "manual" });
+    const contactChange = await request(app).patch(`/store/customers/${customerId}`)
+      .query({ tenantId }).send({ email: "revealed@example.com" });
+
+    expect(sourceChange.status).toBe(409);
+    expect(contactChange.status).toBe(409);
+    expect(sourceChange.body).toEqual({ error: "website_buyer_data_managed_by_platform" });
+    expect(contactChange.body).toEqual({ error: "website_buyer_data_managed_by_platform" });
+    expect(calls.filter(call => call.sql.includes("UPDATE customers SET")).length).toBe(0);
   });
 
   it("rejects malformed IDs, conversion bodies and archive states", async () => {
