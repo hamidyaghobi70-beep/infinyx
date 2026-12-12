@@ -71,4 +71,24 @@ describe("private S3-compatible object URL signing", () => {
       RINOVYX_OBJECT_STORAGE_REGION: config.region
     })).toEqual(config);
   });
+
+  it("creates a short-lived signed HEAD URL for post-upload object verification", () => {
+    const storage = createPrivateObjectStorage(config);
+    const head = storage.createHeadUrl(
+      "buyer-receipts/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002",
+      60,
+      new Date("2026-12-13T00:00:00.000Z")
+    );
+    const get = storage.createDownloadUrl(
+      "buyer-receipts/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002",
+      60,
+      new Date("2026-12-13T00:00:00.000Z")
+    );
+    const url = new URL(head.url);
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("60");
+    expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[a-f0-9]{64}$/u);
+    expect(head.url).not.toBe(get.url);
+    expect(head.expiresAt).toBe("2026-12-13T00:01:00.000Z");
+  });
+
 });
