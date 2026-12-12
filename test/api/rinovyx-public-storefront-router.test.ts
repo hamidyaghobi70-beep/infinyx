@@ -276,6 +276,51 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("returns privacy-minimized order status using a bearer token without exposing buyer contact details", async () => {
+    const order = {
+      orderId: "00000000-0000-4000-8000-000000000001",
+      status: "confirmed",
+      fulfillmentStatus: "preparing",
+      currencyCode: "IRR",
+      totalMinorUnits: "1200000",
+      items: [{ productName: "Handmade item", quantity: 1, lineTotalMinorUnits: "1200000", currencyCode: "IRR" }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: order }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const token = "b".repeat(64);
+    const response = await request(app)
+      .post("/api/public/storefront/orders/status")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ order });
+    expect(response.body.order).not.toHaveProperty("buyerName");
+    expect(response.body.order).not.toHaveProperty("buyerEmail");
+    expect(response.body.order).not.toHaveProperty("buyerPhone");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [expect.any(Buffer)]
+    );
+    expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
+  });
+
+  it("rejects malformed buyer order status tokens without querying the database", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/status")
+      .send({ token: "not-a-token", unexpected: true });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_order_status_token" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("confirms buyer receipt using only a valid one-time bearer token", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockResolvedValue({ rows: [{ order_id: "00000000-0000-4000-8000-000000000001" }] });
