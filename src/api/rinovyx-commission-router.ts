@@ -69,10 +69,12 @@ function validDate(value: string): boolean {
 
 /**
  * RINOVYX commission runtime foundation.
- * Assessment requires an explicit seller attestation that the customer paid.
- * Only fulfilled, campaign-attributed orders are eligible. Current order schema
- * has no separate tax/shipping fields, so total_minor_units is the merchandise
- * basis for this release. No customer funds are held or transferred here.
+ * Assessment requires a persisted seller-submitted payment receipt event.
+ * Campaign attribution is optional: seller-originated storefront orders are
+ * eligible on the same terms as marketing-attributed orders. Current order
+ * schema has no separate tax/shipping fields, so legacy total_minor_units is
+ * used only under its explicit legacy calculation version. No buyer funds are
+ * held or transferred here.
  */
 export function createRinovyxCommissionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -160,7 +162,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const order = orders[0];
         if (!order) return { kind: "not_found" as const };
-        if (order.status !== "fulfilled" || !order.fulfilled_at || !order.campaign_id ||
+        if (order.status !== "fulfilled" || !order.fulfilled_at ||
             !order.financial_snapshot_id || !order.calculation_version) {
           return { kind: "not_eligible" as const };
         }
