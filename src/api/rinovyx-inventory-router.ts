@@ -98,7 +98,7 @@ export function createRinovyxInventoryRouter(pool: Pool): Router {
         requestedStatus !== "active" && requestedStatus !== "out_of_stock" && requestedStatus !== "inactive") {
       response.status(400).json({ error: "invalid_availability_status" }); return;
     }
-    if (requestedStatus === "out_of_stock" && value.stockQuantity !== undefined && value.stockQuantity !== 0) {
+    if (requestedStatus === "out_of_stock" && value.stockQuantity !== 0) {
       response.status(400).json({ error: "out_of_stock_requires_zero_quantity" }); return;
     }
 
@@ -118,7 +118,7 @@ export function createRinovyxInventoryRouter(pool: Pool): Router {
         if (!before) return "not_found" as const;
         const stock = value.stockQuantity === undefined ? before.stock_quantity : value.stockQuantity as number | null;
         let status: Availability = requestedStatus === undefined ? before.availability_status : requestedStatus;
-        if (stock === 0) status = "out_of_stock";
+        if (stock === 0 && status !== "inactive") status = "out_of_stock";
         else if (status === "out_of_stock" && stock !== 0) status = "active";
         if (before.archived_at !== null && status === "active") return "archived" as const;
         const updated = await tx.query<{
