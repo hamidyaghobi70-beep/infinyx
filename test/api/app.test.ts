@@ -19,6 +19,18 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
+  it("serves the public seller invite landing page and validates its inline script", async () => {
+    const response = await request(app).get("/seller/invite?rvx_ref=ABCDEF0123456789");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain("دعوت فروشنده به RINOVYX");
+    expect(response.text).toContain("rinovyx_seller_ref");
+    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  });
+
   it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
