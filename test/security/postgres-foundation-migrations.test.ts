@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
 const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
 const apparelCategoryPolicyMigration = require("../../migrations/056_rinovyx_apparel_bags_category_policy_v2.cjs");
-const commissionBasisAndTermsMigration = require("../../migrations/057_rinovyx_commission_basis_and_terms_digest.cjs");
+const commissionBasisAndTermsMigration = require("../../migrations/057_rinovyx_commission_basis_and_terms_digest.cjs");\nconst growthEngineMigration = require("../../migrations/058_rinovyx_growth_engine_foundation.cjs");
 const financialForwardOnlyMigrations = [
   ["031_settlement_idempotency", require("../../migrations/031_rinovyx_settlement_idempotency_guards.cjs")],
   ["032_commission_disputes", require("../../migrations/032_rinovyx_commission_disputes.cjs")],
@@ -53,7 +53,25 @@ describe("PostgreSQL security foundation migrations", () => {
     for (const fragment of required) expect(sql).toContain(fragment);
   });
 
-  it("corrects commission v2 to the pre-discount gross basis without rewriting prior values", () => {
+
+  it("creates tenant-isolated, pseudonymous, append-only growth attribution evidence", () => {
+    const statements: string[] = [];
+    growthEngineMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    for (const fragment of [
+      "CREATE TABLE public.rinovyx_growth_links",
+      "CREATE TABLE public.rinovyx_growth_attribution_events",
+      "visitor_hash varchar(64)",
+      "FOREIGN KEY (tenant_id, link_code)",
+      "ENABLE ROW LEVEL SECURITY",
+      "FORCE ROW LEVEL SECURITY",
+      "rinovyx_growth_events_tenant_scope",
+      "rinovyx_growth_events_append_only",
+      "REVOKE ALL ON public.rinovyx_growth_attribution_events FROM PUBLIC"
+    ]) expect(sql).toContain(fragment);
+    expect(growthEngineMigration.down).toThrow(/forward-only/u);
+  });
+\n  it("corrects commission v2 to the pre-discount gross basis without rewriting prior values", () => {
     const statements: string[] = [];
     commissionBasisAndTermsMigration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\\n");
