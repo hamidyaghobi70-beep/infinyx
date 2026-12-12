@@ -546,7 +546,7 @@
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی":""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی · "+(item.buyerReceivedAt?"دریافت خریدار تأیید شد":"منتظر تأیید دریافت خریدار"):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel_bags_shoes:"پوشاک، کیف و کفش",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
