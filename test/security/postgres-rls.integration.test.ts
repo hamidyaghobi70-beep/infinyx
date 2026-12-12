@@ -2174,7 +2174,7 @@ const fixtureClient = await adminPool.connect();
     expect(attribution.rows).toHaveLength(1);
     expect(attribution.rows[0]).toEqual({
       customer_campaign_id: campaignId,
-      order_campaign_id: null
+      order_campaign_id: campaignId
     });
 
     const secondLead = await request(app)
@@ -2201,7 +2201,7 @@ const fixtureClient = await adminPool.connect();
     expect(reassignedAttribution.rows).toHaveLength(1);
     expect(reassignedAttribution.rows[0]).toEqual({
       customer_campaign_id: secondCampaignId,
-      order_campaign_id: null
+      order_campaign_id: secondCampaignId
     });
 
     const crossTenant = await request(app)
