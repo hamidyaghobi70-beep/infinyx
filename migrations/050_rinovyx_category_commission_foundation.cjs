@@ -324,6 +324,13 @@ exports.up = pgm => {
       distinct_rates bigint;
       only_rate integer;
     BEGIN
+      -- Existing settlement and legacy assessment records retain their prior
+      -- bounded semantics. Category evidence is mandatory only for the new
+      -- category-specific calculation version.
+      IF NEW.calculation_version IS DISTINCT FROM 'category-commission-v1' THEN
+        RETURN NEW;
+      END IF;
+
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
         RAISE EXCEPTION 'Category commission assessment tenant context mismatch'
           USING ERRCODE = '42501';
