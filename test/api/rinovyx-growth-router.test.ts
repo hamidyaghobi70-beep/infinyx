@@ -33,10 +33,14 @@ describe("RINOVYX Growth API boundary", () => {
     unauthenticated.use(express.json());
     unauthenticated.use(createRinovyxGrowthRouter(unusedPool as never));
     const denied = await request(unauthenticated).get("/growth/attribution").query({ tenantId: "tenant-a" });
+    const deniedReferrals = await request(unauthenticated).get("/growth/referrals").query({ tenantId: "tenant-a" });
     const authenticated = await authenticatedApp();
     const malformedTenant = await request(authenticated).get("/growth/attribution").query({ tenantId: " " });
+    const malformedReferralTenant = await request(authenticated).get("/growth/referrals").query({ tenantId: " " });
     expect(denied.status).toBe(401);
+    expect(deniedReferrals.status).toBe(401);
     expect(malformedTenant.status).toBe(400);
+    expect(malformedReferralTenant.status).toBe(400);
   });
 
   it("requires authentication and a valid tenant selector for QR retrieval", async () => {
