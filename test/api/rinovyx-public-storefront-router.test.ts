@@ -102,6 +102,7 @@ describe("RINOVYX public storefront host routing", () => {
         name: "Buyer",
         phone: "+44123456789",
         termsAccepted: true,
+        termsVersion: "storefront-buyer-terms-v1",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 2 }]
       });
 
@@ -111,9 +112,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body.receiptConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_public_storefront_order");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
-    expect(query.mock.calls[0]?.[1]).toHaveLength(7);
+    expect(query.mock.calls[0]?.[1]).toHaveLength(8);
     expect(query.mock.calls[0]?.[1]?.[6]).toMatch(/^[a-f0-9]{64}$/u);
     expect(query.mock.calls[0]?.[1]?.[6]).not.toBe(response.body.receiptConfirmationToken);
+    expect(query.mock.calls[0]?.[1]?.[7]).toBe("storefront-buyer-terms-v1");
   });
 
 
