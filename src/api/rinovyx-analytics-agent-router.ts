@@ -75,7 +75,7 @@ function fail(response: Response, error: unknown): void {
   else response.status(500).json({ error: "internal_error" });
 }
 
-/** Read-only, tenant-scoped analytics agent. No external provider or business mutations. */
+/** Read-only analysis capability of the Smart Marketing Agent. No external provider or business mutations. */
 export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
