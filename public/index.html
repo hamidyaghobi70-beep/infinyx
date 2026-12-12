@@ -214,7 +214,7 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="cosmetics_personal_care">زیبایی</option><option value="bags_shoes">کیف و کفش</option><option value="apparel">پوشاک</option></select></label><p class="mvp-hint wide">نرخ کمیسیون پوشاک و کیف‌وکفش ۱۰٫۸٪ است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="jewelry_accessories">جواهرات و اکسسوری</option><option value="apparel">پوشاک</option><option value="bags_shoes">کیف و کفش</option><option value="decor_handicrafts_art">دکور، صنایع‌دستی و هنر</option><option value="cosmetics_personal_care">آرایشی و مراقبت شخصی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="furniture_large_appliances">مبلمان و لوازم بزرگ</option><option value="toys_children">اسباب‌بازی و کودک</option><option value="books_stationery_cultural">کتاب، نوشت‌افزار و فرهنگی</option><option value="food_home_made">مواد غذایی و خوراکی خانگی</option><option value="tools_equipment_parts">ابزار، تجهیزات و قطعات</option><option value="mobile_computer_electronics">موبایل، رایانه و الکترونیک</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">نرخ کمیسیون هر دسته در بخش صورتحساب نمایش داده می‌شود. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -567,17 +567,17 @@
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
     const productList=$("product-list");productList.textContent="";
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
-    const productCategoryLabels={home_kitchen:"خانه و آشپزخانه",cosmetics_personal_care:"زیبایی",bags_shoes:"کیف و کفش",apparel:"پوشاک",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)"};
+    const productCategoryLabels={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
     products.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row";
       const main=document.createElement("div");main.className="mvp-row-main";
       const name=document.createElement("b");name.textContent=item.name;
-      const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price].join(" · ");
+      const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price,item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
       main.append(name,detail);row.append(main);
       if(canManageBusiness){
         const actions=document.createElement("div");actions.className="mvp-row-actions";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
-        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["bags_shoes","کیف و کفش"],["apparel","پوشاک"],["apparel_bags_shoes","پوشاک، کیف و کفش (دسته قدیمی)"]];
+        const categoryOptions=[["","انتخاب دسته‌بندی"],["jewelry_accessories","جواهرات و اکسسوری"],["apparel","پوشاک"],["bags_shoes","کیف و کفش"],["decor_handicrafts_art","دکور، صنایع‌دستی و هنر"],["cosmetics_personal_care","آرایشی و مراقبت شخصی"],["home_kitchen","خانه و آشپزخانه"],["furniture_large_appliances","مبلمان و لوازم بزرگ"],["toys_children","اسباب‌بازی و کودک"],["books_stationery_cultural","کتاب، نوشت‌افزار و فرهنگی"],["food_home_made","مواد غذایی و خوراکی خانگی"],["tools_equipment_parts","ابزار، تجهیزات و قطعات"],["mobile_computer_electronics","موبایل، رایانه و الکترونیک"],["apparel_bags_shoes","پوشاک، کیف و کفش (دسته قدیمی)"]];
         categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
         categorySelect.value=productCategoryLabels[item.categoryCode]?item.categoryCode:"";
         const saveCategory=document.createElement("button");saveCategory.type="button";saveCategory.textContent="ذخیره دسته‌بندی";
@@ -590,6 +590,23 @@
           catch{setFormStatus("product-status","ذخیره دسته‌بندی انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");saveCategory.disabled=false;}
         });
         actions.append(categorySelect,saveCategory);
+        const stockInput=document.createElement("input");stockInput.type="number";stockInput.min="0";stockInput.max="2147483647";stockInput.step="1";stockInput.placeholder="تعداد";stockInput.setAttribute("aria-label","موجودی "+item.name);stockInput.value=item.stockQuantity===null||item.stockQuantity===undefined?"":String(item.stockQuantity);
+        const availabilitySelect=document.createElement("select");availabilitySelect.setAttribute("aria-label","وضعیت موجودی "+item.name);
+        [["active","فعال"],["out_of_stock","ناموجود"],["inactive","غیرفعال"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;availabilitySelect.append(option);});
+        availabilitySelect.value=item.availabilityStatus||"active";
+        const saveInventory=document.createElement("button");saveInventory.type="button";saveInventory.textContent="ذخیره موجودی";
+        saveInventory.addEventListener("click",async()=>{
+          if(!selectedTenantId)return;
+          const raw=stockInput.value.trim();
+          if(raw!==""&&(!/^(0|[1-9][0-9]*)$/u.test(raw)||Number(raw)>2147483647)){setFormStatus("product-status","موجودی باید عدد صحیح صفر یا بیشتر باشد.","error");return;}
+          const stockQuantity=raw===""?null:Number(raw);
+          const availabilityStatus=availabilitySelect.value;
+          if(availabilityStatus==="out_of_stock"&&stockQuantity!==0){setFormStatus("product-status","برای وضعیت ناموجود، تعداد را صفر وارد کنید.","error");return;}
+          saveInventory.disabled=true;
+          try{await api("/store/products/"+encodeURIComponent(item.productId)+"/inventory?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{stockQuantity,availabilityStatus});await loadDashboard(selectedTenantId);setFormStatus("product-status","موجودی و وضعیت محصول ذخیره شد.","success");}
+          catch{setFormStatus("product-status","ذخیره موجودی انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");saveInventory.disabled=false;}
+        });
+        actions.append(stockInput,availabilitySelect,saveInventory);
         const archive=document.createElement("button");archive.type="button";archive.textContent="بایگانی";
         archive.addEventListener("click",async()=>{
           archive.disabled=true;
@@ -643,15 +660,17 @@
         try{if(item.orderOrigin==="storefront"&&!window.confirm("این سفارش با مبنای محدودِ مبلغ کالا تأیید می‌شود؛ هزینه‌های ارسال، مالیات و سایر مبالغ خارج از این snapshot هستند. فقط پس از توافق نهایی با خریدار ادامه دهید."))return;await api("/store/orders/"+encodeURIComponent(item.orderId)+"/confirm?tenantId="+encodeURIComponent(selectedTenantId),"POST",item.orderOrigin==="storefront"?{confirmSubtotalOnly:true}:{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تأیید سفارش انجام نشد.","error");}
       }});
-      if(canManageBusiness && item.status==="confirmed")actions.push({label:"تکمیل سفارش",run:async()=>{
-        try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfill?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
-        catch{setFormStatus("order-status","تکمیل سفارش انجام نشد.","error");}
+      const fulfillment=item.fulfillmentStatus||"not_started";
+      const fulfillmentNext={not_started:{value:"preparing",label:"شروع آماده‌سازی"},preparing:{value:"dispatched",label:"ثبت ارسال"},dispatched:{value:"completed",label:"تکمیل سفارش"}};
+      if(canManageBusiness&&(item.status==="confirmed"||item.status==="fulfilled")&&fulfillmentNext[fulfillment])actions.push({label:fulfillmentNext[fulfillment].label,run:async()=>{
+        try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
+        catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
       if(canManageBusiness && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی · "+(item.buyerReceivedAt?"دریافت خریدار تأیید شد":"منتظر تأیید دریافت خریدار"):""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی · "+(item.buyerReceivedAt?"دریافت خریدار تأیید شد":"منتظر تأیید دریافت خریدار"):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
@@ -741,7 +760,7 @@
     catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
     finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
   });
-  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||"")}));
+  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||""),stockQuantity:String(d.get("stockQuantity")||"").trim()===""?null:Number(d.get("stockQuantity"))}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
