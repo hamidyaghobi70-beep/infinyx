@@ -71,7 +71,7 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
   const host = endpoint.host;
 
   const presign = (
-    method: "PUT" | "GET" | "HEAD",
+    method: "PUT" | "GET" | "HEAD" | "DELETE",
     objectKey: string,
     expiresInSeconds: number,
     now = new Date()
@@ -128,6 +128,9 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
     },
     createHeadUrl(objectKey: string, expiresInSeconds = 60, now?: Date) {
       return presign("HEAD", objectKey, expiresInSeconds, now);
+    },
+    createDeleteUrl(objectKey: string, expiresInSeconds = 60, now?: Date) {
+      return presign("DELETE", objectKey, expiresInSeconds, now);
     }
   };
 }
