@@ -46,7 +46,7 @@ describe("RINOVYX agent operation gateway", () => {
     });
     await expect(gateway.run({
       agentId: "marketing",
-      operation: "marketing.plan",
+      operation: "marketing.content_draft",
       payload: null
     })).resolves.toEqual({ status: "error", code: "OPERATION_FAILED" });
   });
