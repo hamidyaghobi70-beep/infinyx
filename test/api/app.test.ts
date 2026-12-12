@@ -83,6 +83,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('name="apple-mobile-web-app-status-bar-style" content="black-translucent"');
     expect(response.text).toContain("viewport-fit=cover");
     expect(response.text).toContain("Add to Home Screen");
+    expect(response.text).toContain(String.raw`Safari باز کنید.\n۲)`);
     expect(response.text).toContain("navigator.standalone===true");
     expect(response.text).toContain("افزودن به صفحه اصلی");
     expect(response.text).toContain('value="ar"');
