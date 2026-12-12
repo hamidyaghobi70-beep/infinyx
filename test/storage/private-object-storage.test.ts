@@ -47,6 +47,13 @@ describe("private S3-compatible object URL signing", () => {
     }
   );
 
+  it.each([0, 901, 1.5])("rejects an invalid presigned URL lifetime: %s seconds", seconds => {
+    expect(() => createPrivateObjectStorage(config).createUploadUrl(
+      "tenant-opaque/file.webp",
+      seconds
+    )).toThrow();
+  });
+
   it("rejects insecure or malformed provider endpoints", () => {
     expect(() => createPrivateObjectStorage({ ...config, endpoint: "http://storage.example.test" })).toThrow();
     expect(() => createPrivateObjectStorage({ ...config, endpoint: "https://user:pass@storage.example.test" })).toThrow();
