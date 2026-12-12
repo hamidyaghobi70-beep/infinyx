@@ -111,9 +111,14 @@ exports.up = pgm => {
     END;
     $function$;
 
+    DROP TRIGGER rinovyx_commission_policy_versions_immutable
+      ON public.rinovyx_commission_policy_versions;
     UPDATE public.rinovyx_commission_policy_versions
        SET terms_digest = 'd148cfb549a80f772512194a69021277faae62202b5be10ef5290da3408e71c'
      WHERE policy_version = 'pilot-2026-12-v2';
+    CREATE TRIGGER rinovyx_commission_policy_versions_immutable
+      BEFORE UPDATE OR DELETE ON public.rinovyx_commission_policy_versions
+      FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_commission_policy_mutation();
   `);
 };
 
