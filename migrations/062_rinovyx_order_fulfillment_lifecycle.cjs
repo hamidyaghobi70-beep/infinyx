@@ -8,6 +8,14 @@ exports.up = pgm => {
       ADD CONSTRAINT orders_fulfillment_status_check
         CHECK (fulfillment_status IN ('not_started', 'preparing', 'dispatched', 'completed'));
 
+    UPDATE public.orders
+       SET fulfillment_status = 'completed'
+     WHERE status = 'fulfilled';
+
+    ALTER TABLE public.orders
+      ADD CONSTRAINT orders_fulfillment_completed_consistency
+        CHECK (fulfillment_status <> 'completed' OR status = 'fulfilled');
+
     CREATE TABLE public.rinovyx_order_fulfillment_events (
       event_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
