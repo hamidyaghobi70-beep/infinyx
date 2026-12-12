@@ -57,16 +57,17 @@ function nonEmpty(value: string): boolean {
 export function createAiUsageReservation(
   input: Omit<AiUsageReservation, "state" | "actualCostMinorUnits">
 ): AiUsageReservation {
-  for (const [name, value] of Object.entries({
-    reservationId: input.reservationId,
-    tenantId: input.tenantId,
-    operationClass: input.operationClass,
-    idempotencyKey: input.idempotencyKey,
-    providerId: input.providerId,
-    modelId: input.modelId,
-    pricingVersion: input.pricingVersion,
-    currencyCode: input.currencyCode
-  })) {
+  const requiredFields = [
+    ["reservationId", input.reservationId],
+    ["tenantId", input.tenantId],
+    ["operationClass", input.operationClass],
+    ["idempotencyKey", input.idempotencyKey],
+    ["providerId", input.providerId],
+    ["modelId", input.modelId],
+    ["pricingVersion", input.pricingVersion],
+    ["currencyCode", input.currencyCode]
+  ] as const;
+  for (const [name, value] of requiredFields) {
     if (!nonEmpty(value)) throw new AiUsageReservationTransitionError(`INVALID_${name.toUpperCase()}`);
   }
   if (!/^[A-Z]{3}$/.test(input.currencyCode)) {
