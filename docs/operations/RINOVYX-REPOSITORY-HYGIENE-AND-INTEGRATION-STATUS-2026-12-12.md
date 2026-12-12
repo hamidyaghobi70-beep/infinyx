@@ -101,7 +101,7 @@ This section supersedes the older branch/PR counts in Sections 1 and 5.
 
 - Branch references: **262**.
 - Branch names containing `rinovyx`: **71**.
-- Open pull requests: **140** (100 on page 1, 40 on page 2; page 3 empty).
+- Open pull requests: **139** (100 on page 1, 39 on page 2; page 3 empty).
 - Prefix distribution: `docs/` 91, `fix/` 54, `feat/` 37, `feature/` 26, `integration/` 8, `chore/` 7, `test/` 7; remaining prefixes account for 32 branches.
 - The 71 RINOVYX-named branches span multiple competing product, migration, AI, payment, Android, media and documentation lines. Branch count alone does not prove redundancy.
 
@@ -127,7 +127,7 @@ This section supersedes the older branch/PR counts in Sections 1 and 5.
 3. Keep PR #200 as a separate main-branch landing-page proposal. It does not authorize moving the RINOVYX code line into `main`.
 4. Freeze new parallel RINOVYX branches. New RINOVYX work must branch from the selected working integration line and target it with a Draft PR.
 5. Do not bulk-close 140 open PRs or delete 262 branches. The current inventory includes stacked dependencies and audit/migration evidence. A safe cleanup requires mapping every branch to open PR head/base relationships and preserving unique commits before any deletion.
-6. Prioritize the 32 open RINOVYX PRs separately from the older Core Engine/Stage 4 backlog. Resolve or explicitly supersede them in dependency order; do not merge stale branches solely to reduce counts.
+6. Prioritize the 31 open RINOVYX PRs separately from the older Core Engine/Stage 4 backlog. Resolve or explicitly supersede them in dependency order; do not merge stale branches solely to reduce counts.
 7. No branch protection, repository settings, branch refs, source code, migrations, database, secrets, Render services or external integrations were changed by this re-audit.
 
 ### Next controlled cleanup batch
