@@ -20,6 +20,7 @@ interface OrderRow {
   readonly customer_id: string | null;
   readonly campaign_id?: string | null;
   readonly status: OrderStatus;
+  readonly fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
   readonly order_origin?: string | null;
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
@@ -78,7 +79,7 @@ function iso(value: Date | string | null): string | null {
 }
 function serialize(row: OrderRow) {
   return {
-    orderId: row.order_id, customerId: row.customer_id, status: row.status, orderOrigin: row.order_origin ?? null,
+    orderId: row.order_id, customerId: row.customer_id, status: row.status, fulfillmentStatus: row.fulfillment_status, orderOrigin: row.order_origin ?? null,
     currencyCode: row.currency_code,
     currencyMinorUnitExponent: row.currency_minor_unit_exponent,
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
@@ -128,7 +129,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
         const orders = await tx.query<OrderRow>(
-          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
+          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.fulfillment_status, orders.order_origin,
                   orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                   financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                   orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
