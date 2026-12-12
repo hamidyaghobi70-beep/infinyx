@@ -36,7 +36,53 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
-    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت سفارش به‌زودی فعال می‌شود</h2><p>ثبت سفارش تا زمان تکمیل ارتباط امن خریدار و فروشنده، تأیید حساب بانکی فروشنده و سازوکار معتبر تأیید پرداخت غیرفعال است.</p><p>در نسخه نهایی، تمام هماهنگی‌های سفارش از داخل RINOVYX انجام می‌شود و اطلاعات تماس خریدار و فروشنده در اختیار یکدیگر قرار نمی‌گیرد.</p><small>مشاهده محصولات فعال است؛ هیچ سفارش یا پرداختی از این صفحه ثبت نمی‌شود.</small></section></main><script>
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت سفارش به‌زودی فعال می‌شود</h2><p>ثبت سفارش تا زمان تکمیل ارتباط امن خریدار و فروشنده، تأیید حساب بانکی فروشنده و سازوکار معتبر تأیید پرداخت غیرفعال است.</p><p>در نسخه نهایی، تمام هماهنگی‌های سفارش از داخل RINOVYX انجام می‌شود و اطلاعات تماس خریدار و فروشنده در اختیار یکدیگر قرار نمی‌گیرد.</p><small>مشاهده محصولات فعال است؛ هیچ سفارش یا پرداختی از این صفحه ثبت نمی‌شود.</small></section></main><script>
+(function(){
+  var banner=document.getElementById("privacy-consent");
+  var accept=document.getElementById("privacy-accept");
+  var reject=document.getElementById("privacy-reject");
+  var consentKey="rinovyx.analytics.consent.v1";
+  var visitorKeyName="rinovyx.growth.visitor.v1";
+  function track(){
+    try{
+      var visitorKey=localStorage.getItem(visitorKeyName);
+      if(!visitorKey){
+        var bytes=new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        visitorKey=Array.from(bytes,function(value){return value.toString(16).padStart(2,"0");}).join("");
+        localStorage.setItem(visitorKeyName,visitorKey);
+      }
+      var referral=new URLSearchParams(location.search).get("rvx_ref");
+      var endpoint="/api/public/growth/landing"+(referral?"?rvx_ref="+encodeURIComponent(referral):"");
+      fetch(endpoint,{
+        method:"POST",
+        credentials:"omit",
+        headers:{"content-type":"application/json"},
+        keepalive:true,
+        body:JSON.stringify({
+          eventId:crypto.randomUUID(),
+          visitorKey:visitorKey,
+          analyticsConsent:true,
+          landingPath:location.pathname
+        })
+      }).catch(function(){});
+    }catch(_error){}
+  }
+  try{
+    var state=localStorage.getItem(consentKey);
+    if(state==="granted"){track();}
+    else if(state!=="denied"){banner.hidden=false;}
+  }catch(_error){banner.hidden=false;}
+  accept.addEventListener("click",function(){
+    try{localStorage.setItem(consentKey,"granted");}catch(_error){}
+    banner.hidden=true;
+    track();
+  });
+  reject.addEventListener("click",function(){
+    try{localStorage.setItem(consentKey,"denied");}catch(_error){}
+    banner.hidden=true;
+  });
+})();
 </script></html>`;
   };
 
