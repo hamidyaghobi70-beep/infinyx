@@ -535,7 +535,7 @@
     orders.forEach(item=>{
       const actions=[];
       if(canManageBusiness && item.status==="draft")actions.push({label:"تأیید سفارش",run:async()=>{
-        try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/confirm?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
+        try{if(item.orderOrigin==="storefront"&&!window.confirm("این سفارش با مبنای محدودِ مبلغ کالا تأیید می‌شود؛ هزینه‌های ارسال، مالیات و سایر مبالغ خارج از این snapshot هستند. فقط پس از توافق نهایی با خریدار ادامه دهید."))return;await api("/store/orders/"+encodeURIComponent(item.orderId)+"/confirm?tenantId="+encodeURIComponent(selectedTenantId),"POST",item.orderOrigin==="storefront"?{confirmSubtotalOnly:true}:{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تأیید سفارش انجام نشد.","error");}
       }});
       if(canManageBusiness && item.status==="confirmed")actions.push({label:"تکمیل سفارش",run:async()=>{
