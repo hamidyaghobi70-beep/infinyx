@@ -55,7 +55,6 @@ const POLICIES: readonly RinovyxAgentPolicy[] = Object.freeze([
     allowedOperations: [
       "store.read",
       "product.read",
-      "marketing.plan",
       "marketing.content_draft",
       "marketing.performance.read"
     ]
