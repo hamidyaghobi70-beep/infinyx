@@ -13,6 +13,7 @@ import { runAuthorizedTenantOperation } from "../security/authorized-tenant-oper
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
+import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -723,6 +724,100 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       });
       else response.status(200).json({ status: archived ? "archived" : "restored" });
     }).catch(error => handleOperationError(response, error));
+  });
+
+
+  router.get("/store/storefront", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
+    if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
+      response.status(503).json({ error: "storefront_domain_not_configured" });
+      return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          storefront_slug: string | null;
+          storefront_status: "draft" | "published" | "suspended";
+          storefront_published_at: Date | string | null;
+        }>(
+          "SELECT storefront_slug, storefront_status, storefront_published_at FROM tenants WHERE id = $1",
+          [tenantId]
+        );
+        return rows[0] ?? null;
+      }
+    }).then(storefront => {
+      if (!storefront) { response.status(404).json({ error: "tenant_not_found" }); return; }
+      response.status(200).json({
+        storefront: {
+          slug: storefront.storefront_slug,
+          status: storefront.storefront_status,
+          url: storefront.storefront_slug ? `https://${storefront.storefront_slug}.${baseDomain}` : null,
+          publishedAt: storefront.storefront_published_at === null
+            ? null : toIsoString(storefront.storefront_published_at)
+        }
+      });
+    }).catch(error => handleOperationError(response, error));
+  });
+
+  router.patch("/store/storefront", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const body = readBody(request);
+    if (!body || Object.keys(body).length !== 1 || typeof body.slug !== "string" ||
+        !isValidRinovyxStorefrontSlug(body.slug)) {
+      response.status(400).json({ error: "invalid_storefront_slug" });
+      return;
+    }
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
+    if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
+      response.status(503).json({ error: "storefront_domain_not_configured" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{ storefront_status: string }>(
+          "SELECT storefront_status FROM tenants WHERE id = $1 FOR UPDATE", [tenantId]
+        );
+        if (!rows[0]) return "not_found" as const;
+        if (rows[0].storefront_status !== "draft") return "not_editable" as const;
+        const updated = await transaction.query<{ storefront_slug: string }>(
+          "UPDATE tenants SET storefront_slug = $1 WHERE id = $2 AND storefront_status = 'draft' RETURNING storefront_slug",
+          [body.slug, tenantId]
+        );
+        if (updated.length !== 1) return "not_editable" as const;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.storefront", resourceId: body.slug
+        }, transaction);
+        return "updated" as const;
+      }
+    }).then(result => {
+      if (result === "not_found") response.status(404).json({ error: "tenant_not_found" });
+      else if (result === "not_editable") response.status(409).json({ error: "storefront_not_editable" });
+      else response.status(200).json({
+        status: "draft",
+        slug: body.slug,
+        url: `https://${body.slug}.${baseDomain}`
+      });
+    }).catch(error => {
+      if (error && typeof error === "object" && "code" in error && error.code === "23505") {
+        response.status(409).json({ error: "storefront_slug_unavailable" });
+        return;
+      }
+      handleOperationError(response, error);
+    });
   });
 
   return router;
