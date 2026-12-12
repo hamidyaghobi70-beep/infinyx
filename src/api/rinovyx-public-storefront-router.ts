@@ -28,7 +28,7 @@ interface PublicStorefrontRouterOptions {
 
 function detectReceiptContentType(bytes: Buffer): string | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
   if (bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") return "image/webp";
   if (bytes.length >= 5 && bytes.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
   return null;
@@ -334,6 +334,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
 
         const objectKey = `buyer-receipts/${orderId}/${randomUUID()}`;
         const digest = createHash("sha256").update(bytes).digest();
+        const digestHex = digest.toString("hex");
         const cleanup = async (): Promise<void> => {
           try {
             const deletion = storage.createDeleteUrl(objectKey, 60);
@@ -345,7 +346,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           const upload = storage.createUploadUrl(objectKey, 300);
           const uploaded = await fetcher(upload.url, {
             method: "PUT",
-            headers: { "content-type": contentType },
+            headers: { "content-type": contentType, "x-amz-meta-sha256": digestHex },
             body: bytes,
             signal: AbortSignal.timeout(15000)
           });
@@ -358,7 +359,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           });
           const storedLength = Number(verified.headers.get("content-length"));
           const storedType = (verified.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
-          if (!verified.ok || storedLength !== bytes.length || storedType !== contentType) {
+          const storedDigest = verified.headers.get("x-amz-meta-sha256");
+          if (!verified.ok || storedLength !== bytes.length || storedType !== contentType || storedDigest !== digestHex) {
             await cleanup();
             response.status(502).json({ error: "private_receipt_object_verification_failed" });
             return;
