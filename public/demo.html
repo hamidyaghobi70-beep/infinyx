@@ -265,8 +265,9 @@ const iosInstallHelp={
  en:"To add RINOVYX to your iPhone or iPad Home Screen:\\n1) Open this page in Safari.\\n2) Tap Share.\\n3) Choose “Add to Home Screen”.\\n4) Tap Add.",
  ar:"لإضافة RINOVYX إلى الشاشة الرئيسية على iPhone أو iPad:\\n١) افتح الصفحة في Safari.\\n٢) اضغط زر المشاركة (Share).\\n٣) اختر «Add to Home Screen».\\n٤) اضغط Add."
 };
-function updateInstallLabel(){installButton.textContent=(isIosDevice?iosInstallLabels:installLabels)[lang]||iosInstallLabels.fa;}
+function updateInstallLabel(){installButton.textContent=(isIosDevice?iosInstallLabels:installLabels)[lang]||(isIosDevice?iosInstallLabels:installLabels).fa;}
 updateInstallLabel();
+$("language").addEventListener("change",updateInstallLabel);
 if(isIosDevice&&!isStandaloneApp){installButton.hidden=false;}
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;updateInstallLabel();});
 installButton.addEventListener("click",async()=>{
