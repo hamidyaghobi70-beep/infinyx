@@ -4,7 +4,7 @@ import { RinovyxLocalAgentOrchestrator } from "../../src/core/rinovyx-local-agen
 describe("RinovyxLocalAgentOrchestrator", () => {
   const orchestrator = new RinovyxLocalAgentOrchestrator();
 
-  it("routes the single Smart Marketing Agent to the local marketing planner", () => {
+  it("routes the single Smart Marketing Agent to the local marketing draft generator", () => {
     const result = orchestrator.run({
       agent: "marketing",
       context: {
@@ -19,7 +19,7 @@ describe("RinovyxLocalAgentOrchestrator", () => {
       }
     });
     expect(result).toMatchObject({
-      agent: "RINOVYX AI Marketing Agent",
+      agent: "RINOVYX Smart Marketing Agent",
       mode: "local_rules_no_external_ai"
     });
   });
