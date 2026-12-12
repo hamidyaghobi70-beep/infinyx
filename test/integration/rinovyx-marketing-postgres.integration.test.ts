@@ -555,6 +555,15 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .send({});
     expect(confirmed.status).toBe(200);
 
+    for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
+      const advanced = await request(ownerApp)
+        .post(`/store/orders/${orderId}/fulfillment/advance`)
+        .query({ tenantId: tenantId })
+        .send({});
+      expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
+      expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
+    }
+
     const fulfilled = await request(ownerApp)
       .post(`/store/orders/${orderId}/fulfill`)
       .query({ tenantId })
