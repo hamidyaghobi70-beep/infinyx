@@ -237,19 +237,57 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           });
         }
       }
+      const campaignResults = [...campaigns.values()].map(campaign => ({
+        ...campaign,
+        currencyCode: campaign.recordedOrderValuesByCurrency.length === 1
+          ? campaign.recordedOrderValuesByCurrency[0]!.currencyCode : null,
+        currencyMinorUnitExponent: campaign.recordedOrderValuesByCurrency.length === 1
+          ? campaign.recordedOrderValuesByCurrency[0]!.currencyMinorUnitExponent : null,
+        recordedOrderValueMinorUnits: campaign.recordedOrderValuesByCurrency.length === 1
+          ? campaign.recordedOrderValuesByCurrency[0]!.recordedOrderValueMinorUnits : null
+      }));
+      const totals = campaignResults.reduce((result, campaign) => ({
+        leads: result.leads + campaign.leads,
+        customers: result.customers + campaign.customers,
+        convertedLeads: result.convertedLeads + campaign.convertedLeads,
+        attributedOrders: result.attributedOrders + campaign.attributedOrders
+      }), { leads: 0, customers: 0, convertedLeads: 0, attributedOrders: 0 });
+      const findings: string[] = [];
+      if (totals.leads === 0) {
+        findings.push("برای ارزیابی جذب، هنوز سرنخ منتسبی در کمپین‌های بررسی‌شده ثبت نشده است.");
+      } else if (totals.convertedLeads === 0) {
+        findings.push("سرنخ ثبت شده اما تبدیل ثبت‌شده‌ای دیده نمی‌شود؛ کیفیت مخاطب و پیگیری بررسی شود.");
+      } else if (totals.attributedOrders === 0) {
+        findings.push("تبدیل مشتری ثبت شده اما سفارش منتسبی وجود ندارد؛ مسیر خرید و تناسب پیشنهاد بررسی شود.");
+      } else {
+        findings.push("قیف جذب تا سفارش دارای داده ثبت‌شده است؛ عملکرد کمپین‌ها به تفکیک کانال مقایسه شود.");
+      }
+      const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
       return response.status(200).json({
-        campaigns: [...campaigns.values()].map(campaign => ({
-          ...campaign,
-          currencyCode: campaign.recordedOrderValuesByCurrency.length === 1
-            ? campaign.recordedOrderValuesByCurrency[0]!.currencyCode : null,
-          currencyMinorUnitExponent: campaign.recordedOrderValuesByCurrency.length === 1
-            ? campaign.recordedOrderValuesByCurrency[0]!.currencyMinorUnitExponent : null,
-          recordedOrderValueMinorUnits: campaign.recordedOrderValuesByCurrency.length === 1
-            ? campaign.recordedOrderValuesByCurrency[0]!.recordedOrderValueMinorUnits : null
-        })),
+        campaigns: campaignResults,
+        analysis: {
+          capability: "analysis",
+          mode: "local_rules_no_external_ai",
+          scope: "latest_100_campaigns",
+          metrics: totals,
+          findings
+        },
+        recovery: {
+          capability: "recovery",
+          mode: "local_rules_no_external_ai",
+          unconvertedLeadCount: unconvertedLeads,
+          suggestedAction: unconvertedLeads > 0
+            ? "سرنخ‌های تبدیل‌نشده را بررسی و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
+            : "در داده کمپین‌های بررسی‌شده، سرنخ تبدیل‌نشده‌ای ثبت نشده است.",
+          suggestionEndpoint: "/store/follow-ups/agent/suggest",
+          taskCreated: false,
+          messageSent: false
+        },
         limitations: [
+          "تحلیل بر اساس حداکثر ۱۰۰ کمپین اخیر و داده‌های ثبت‌شده همان فروشگاه است.",
           "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
-          "Ad spend and platform-level attribution are not included in this tenant report."
+          "Ad spend and platform-level attribution are not included in this tenant report.",
+          "Recovery counts are not a claim that a lead is stale or ready to buy; each follow-up suggestion requires seller review."
         ]
       });
     }).catch(error => fail(response, error));
