@@ -3,6 +3,7 @@ import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createApiApp } from "../../src/api/app.js";
+import { createPrivateObjectStorage } from "../../src/storage/private-object-storage.js";
 
 describe("RINOVYX public storefront host routing", () => {
   afterEach(() => {
@@ -387,4 +388,97 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ error: "storefront_unavailable" });
   });
+
+  it("uploads buyer receipt bytes privately, verifies the stored object, then records unverified evidence", async () => {
+    const orderId = "00000000-0000-4000-8000-000000000001";
+    const evidenceId = "00000000-0000-4000-8000-000000000003";
+    const token = "c".repeat(64);
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ order_status: { orderId, status: "confirmed" } }] })
+      .mockResolvedValueOnce({ rows: [{ evidence_id: evidenceId }] });
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "PUT") return new Response(null, { status: 200 });
+      if (init?.method === "HEAD") return new Response(null, {
+        status: 200,
+        headers: { "content-length": String(bytes.length), "content-type": "image/png" }
+      });
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      return new Response(null, { status: 405 });
+    }) as unknown as typeof fetch;
+    const receiptStorage = createPrivateObjectStorage({
+      endpoint: "https://storage.example.test", bucket: "private-assets",
+      accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { receiptStorage, fetcher }
+      )
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/receipt-evidence")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Content-Type", "image/png")
+      .send(bytes);
+
+    expect(response.status).toBe(202);
+    expect(response.body).toEqual({ evidenceId, status: "submitted_unverified" });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect((fetcher.mock.calls[0]?.[1] as RequestInit).method).toBe("PUT");
+    expect((fetcher.mock.calls[1]?.[1] as RequestInit).method).toBe("HEAD");
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [expect.any(Buffer)]
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      "SELECT public.rinovyx_record_buyer_receipt_evidence($1::bytea, $2, $3, $4::bigint, $5::bytea)::text AS evidence_id",
+      [expect.any(Buffer), `buyer-receipts/${orderId}/${expect.any(String)}`, "image/png", bytes.length, expect.any(Buffer)]
+    );
+    expect(response.body.status).not.toBe("verified");
+  });
+
+  it("does not record receipt metadata when the provider HEAD verification mismatches", async () => {
+    const orderId = "00000000-0000-4000-8000-000000000001";
+    const token = "d".repeat(64);
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: { orderId, status: "confirmed" } }] });
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "PUT") return new Response(null, { status: 200 });
+      if (init?.method === "HEAD") return new Response(null, {
+        status: 200,
+        headers: { "content-length": String(bytes.length + 1), "content-type": "image/png" }
+      });
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      return new Response(null, { status: 405 });
+    }) as unknown as typeof fetch;
+    const receiptStorage = createPrivateObjectStorage({
+      endpoint: "https://storage.example.test", bucket: "private-assets",
+      accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { receiptStorage, fetcher }
+      )
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/receipt-evidence")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Content-Type", "image/png")
+      .send(bytes);
+
+    expect(response.status).toBe(502);
+    expect(response.body).toEqual({ error: "private_receipt_object_verification_failed" });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect((fetcher.mock.calls[2]?.[1] as RequestInit).method).toBe("DELETE");
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+
 });
