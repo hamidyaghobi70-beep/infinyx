@@ -6,6 +6,19 @@ import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
+  it("serves the authenticated growth-management dashboard route", async () => {
+    const response = await request(app).get("/seller/growth");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain('id="growth-engine"');
+    expect(response.text).toContain('id="growth-link-form"');
+    expect(response.text).toContain('id="growth-link-list"');
+    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  });
+
   it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
