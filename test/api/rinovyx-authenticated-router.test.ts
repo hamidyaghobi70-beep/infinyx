@@ -61,8 +61,6 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
       { path: "/marketing/agent/draft", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
-      { path: "/analytics/agent/summary", methods: ["get"] },
-      { path: "/sales/assistant/reply-suggestion", methods: ["post"] },
       { path: "/commission/policy", methods: ["get"] },
       { path: "/commission/policy/accept", methods: ["post"] },
       { path: "/commission/rates", methods: ["post"] },
@@ -82,6 +80,18 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
       { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
+  });
+
+  it("exposes only the Smart Marketing Agent in the V1 authenticated API", () => {
+    const pool = { connect() {}, query() {} } as unknown as Pool;
+    const router = createRinovyxAuthenticatedApiRouter(pool);
+    const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
+    const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
+
+    expect(paths).toContain("/marketing/agent/draft");
+    expect(paths).toContain("/marketing/agent/performance");
+    expect(paths).not.toContain("/analytics/agent/summary");
+    expect(paths).not.toContain("/sales/assistant/reply-suggestion");
   });
 
   it("rejects a missing pool before composing route handlers", () => {
