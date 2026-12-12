@@ -213,7 +213,7 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="cosmetics_personal_care">زیبایی</option><option value="apparel_bags_shoes">کیف و کفش</option><option value="apparel_bags_shoes">پوشاک</option></select></label><p class="mvp-hint wide">پوشاک و کیف و کفش برای محاسبه کمیسیون در یک گروه مشترک قرار می‌گیرند.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -509,11 +509,39 @@
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
     const productList=$("product-list");productList.textContent="";
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
-    products.forEach(item=>makeRow(productList,item.name,[item.sku||"بدون SKU",item.currencyCode+" "+item.price].join(" · "),
-      (canManageBusiness ? [{label:"بایگانی",run:async()=>{
-        try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
-        catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
-      }}] : [])));
+    const productCategoryLabels={home_kitchen:"خانه و آشپزخانه",cosmetics_personal_care:"زیبایی",apparel_bags_shoes:"پوشاک، کیف و کفش"};
+    products.forEach(item=>{
+      const row=document.createElement("div");row.className="mvp-row";
+      const main=document.createElement("div");main.className="mvp-row-main";
+      const name=document.createElement("b");name.textContent=item.name;
+      const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price].join(" · ");
+      main.append(name,detail);row.append(main);
+      if(canManageBusiness){
+        const actions=document.createElement("div");actions.className="mvp-row-actions";
+        const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
+        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["apparel_bags_shoes","پوشاک، کیف و کفش"]];
+        categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
+        categorySelect.value=productCategoryLabels[item.categoryCode]?item.categoryCode:"";
+        const saveCategory=document.createElement("button");saveCategory.type="button";saveCategory.textContent="ذخیره دسته‌بندی";
+        saveCategory.disabled=!categorySelect.value;
+        categorySelect.addEventListener("change",()=>{saveCategory.disabled=!categorySelect.value||categorySelect.value===item.categoryCode;});
+        saveCategory.addEventListener("click",async()=>{
+          if(!selectedTenantId||!categorySelect.value)return;
+          saveCategory.disabled=true;
+          try{await api("/store/products/"+encodeURIComponent(item.productId)+"?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{categoryCode:categorySelect.value});await loadDashboard(selectedTenantId);setFormStatus("product-status","دسته‌بندی محصول ذخیره شد.","success");}
+          catch{setFormStatus("product-status","ذخیره دسته‌بندی انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");saveCategory.disabled=false;}
+        });
+        actions.append(categorySelect,saveCategory);
+        const archive=document.createElement("button");archive.type="button";archive.textContent="بایگانی";
+        archive.addEventListener("click",async()=>{
+          archive.disabled=true;
+          try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
+          catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
+        });
+        actions.append(archive);row.append(actions);
+      }
+      productList.append(row);
+    });
     const customerList=$("customer-list");customerList.textContent="";
     if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
@@ -646,7 +674,7 @@
     catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
     finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
   });
-  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
+  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||"")}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
