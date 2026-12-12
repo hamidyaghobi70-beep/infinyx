@@ -30,7 +30,7 @@ The README on the pilot baseline described an early, no-persistence starter runt
 
 | PR | Base | Current finding |
 |---|---|---|
-| #196 — bounded agent governance and AI cost primitives | `feat/rinovyx-automatic-suspension` | Draft; exact-head CI passed. Adds a deny-by-default capability catalogue and exact cost/reservation domain primitives. Reservations are not durable multi-instance accounting; the disabled model port remains the default. |
+| #196 — bounded agent governance and AI cost primitives | `feat/rinovyx-automatic-suspension` | Closed as superseded after file-level comparison: all 10 changed paths are present in pilot-aligned PR #199. The original branch and commits are preserved. |
 | #197 — 30-day referral attribution | `feat/rinovyx-automatic-suspension` | Draft; exact-head CI passed. Adds attribution and buyer identity foundations, but public buyer onboarding and secure referral-token intake are incomplete. |
 
 These PRs are not based on the current pilot integration branch. Their base contains the old automatic-suspension worker and migrations 040/041. The approved operating model is fully automated and has no internal human operators. Seller payment evidence, bank-evidence verification, daily settlement and the 24-hour selling suspension must be automated, auditable and fail-closed; no manual finance staff or manual receipt approval is part of the operating model. The old worker path must be reconciled against these exact rules before integrating this lineage.
@@ -41,7 +41,7 @@ PR #197 also introduces migrations 042 and 043, while the current pilot line alr
 
 The current first-release priority is the Smart Marketing Agent, with seller-reviewed assistance. The local marketing planner and draft generation must remain deterministic and provider-free by default.
 
-PR #196 is useful as a governance foundation because it explicitly denies autonomous messaging, campaign publishing, price/commission changes, refunds, payouts, settlement finalization and dispute resolution. However:
+PR #199 now carries the pilot-aligned governance foundation (ported from PR #196) and explicitly denies autonomous messaging, campaign publishing, price/commission changes, refunds, payouts, settlement finalization and dispute resolution. However:
 
 - the capability catalogue and reservation state machine are source-level primitives, not a production multi-agent runtime;
 - AI usage reservations are not yet transactionally durable across multiple application instances;
@@ -90,7 +90,7 @@ Do not force-push, rewrite migration history, retarget stacked PRs blindly, or d
 
 This PR changes documentation only: the root README and this repository status document. It does not change application code, migrations, workflow configuration, secrets, Render settings, database state, customer data, payment behavior or external provider connections.
 
-No branch was deleted. No open PR was closed, retargeted or merged. No migration, deployment, paid test or provider activation was performed. This PR itself is not a release approval.
+No branch was deleted. PR #196 was closed as superseded by PR #199 after confirming all 10 changed paths were ported; its source branch was preserved. PR #198 was retargeted as a documentation-only stack on PR #199. No PR was merged. No migration, deployment, paid test or provider activation was performed. This PR itself is not a release approval.
 
 
 ## 8. Exact-head re-audit — 2026-12-12
