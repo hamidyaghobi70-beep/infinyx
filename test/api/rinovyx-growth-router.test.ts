@@ -168,7 +168,7 @@ describe("RINOVYX Growth API boundary", () => {
     try {
       const response = await request(app).post("/growth/links").query({ tenantId: "00000000-0000-4000-8000-000000000010" })
         .send({ kind: "product", channel: "seller_social", productId });
-      expect(response.status).toBe(201);
+      expect(response.status, JSON.stringify({ body: response.body, statements })).toBe(201);
       const productQuery = statements.find(sql => sql.includes("FROM products WHERE tenant_id"));
       expect(productQuery).toContain("archived_at IS NULL");
       expect(productQuery).toContain("availability_status = 'active'");
