@@ -17,7 +17,7 @@
 ## iOS acceptance checks before pilot
 - Verify installation and launch from the Home Screen on a physical iPhone and iPad using supported Safari versions.
 - Verify standalone display, status-bar appearance, portrait/landscape layout, safe-area insets, keyboard behavior, image selection, and session expiry/logout.
-- Provide a dedicated Apple touch icon in a supported raster format and verify the actual Home Screen icon. The current SVG app icon is not treated as proof of Apple touch-icon compatibility.
+- A dedicated 180×180 PNG Apple touch icon is served at `/demo-apple-touch-icon.png`, referenced by the HTML `apple-touch-icon` link and the web manifest, and protected by the private-demo session. Automated tests verify its PNG signature, content type, manifest declaration, service-worker shell inclusion and unauthenticated redirect. Physical-device verification of the actual Home Screen icon remains outstanding.
 - Verify upload flows, camera/photo-library permissions, deep links, push-notification requirements, and session behavior independently; do not assume Android behavior carries over to iOS.
 - Run authenticated browser/API security tests and verify tenant isolation before connecting real business data.
 
