@@ -30,7 +30,7 @@ The V1 acquisition system is multi-channel. No single channel is treated as the 
 - HTTPS-only public links; validate origin, slug, UUIDs, channel values and referral codes.
 - High-entropy random referral codes; no sequential IDs in public URLs.
 - Tenant isolation enforced by authenticated tenant operations and PostgreSQL RLS.
-- Public tracking endpoints must be rate-limited, bounded, idempotent and resistant to event replay.
+- Public tracking endpoints must be rate-limited, bounded, idempotent and resistant to event replay. Analytics consent can be withdrawn from the storefront privacy settings.
 - No reward ledger credit until a verified order/payment event is consumed transactionally.
 - Do not trust client-supplied order status, payment state, tenant ID, referrer identity or reward amount.
 - QR encodes the same canonical HTTPS URL as a share link; it must not contain buyer data or secrets.
@@ -40,7 +40,7 @@ The V1 acquisition system is multi-channel. No single channel is treated as the 
 
 - Seller creates store and product links and shares them across supported apps.
 - Store and product QR codes resolve to the exact same canonical link and preserve source attribution.
-- Customer referral and seller invitation links are distinct and identify the inviter without exposing private identifiers.
+- Customer referral links resolve to the invited store; seller invitation links resolve to the platform-hosted seller invitation page. Neither URL exposes internal user identifiers.
 - Repeated clicks and repeated webhook deliveries are idempotent.
 - Direct traffic does not overwrite existing non-direct attribution.
 - Self-referral, duplicate reward, unverified payment, cancelled order and refunded order cannot create a reward.

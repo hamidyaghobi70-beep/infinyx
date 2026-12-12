@@ -22,7 +22,6 @@ export interface RinovyxGrowthLinkInput {
   readonly storeSlug: string;
   readonly productId?: string;
   readonly campaignCode?: string;
-  readonly referrerId?: string;
   readonly channel: RinovyxGrowthChannel;
 }
 
@@ -75,19 +74,18 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
       origin.search || origin.hash) {
     throw new TypeError("Growth links require a clean HTTPS origin.");
   }
-  const host = `${input.storeSlug}.${origin.hostname}`;
-  const path = input.kind === "product"
-    ? (input.productId && UUID.test(input.productId) ? "/" : null)
-    : "/";
+  const isSellerInvite = input.kind === "seller_invite";
+  const host = isSellerInvite ? origin.hostname : `${input.storeSlug}.${origin.hostname}`;
+  const path = isSellerInvite ? "/seller/invite"
+    : input.kind === "product"
+      ? (input.productId && UUID.test(input.productId) ? "/" : null)
+      : "/";
   if (!path) throw new TypeError("A valid product identifier is required.");
   const url = new URL(path, `${origin.protocol}//${host}`);
   if (input.kind === "product" && input.productId) url.hash = `product-${input.productId}`;
+  if (isSellerInvite) url.searchParams.set("rvx_store", input.storeSlug);
   url.searchParams.set("rvx_ref", code);
   url.searchParams.set("rvx_channel", input.channel);
-  if (input.referrerId) {
-    if (!UUID.test(input.referrerId)) throw new TypeError("Invalid referrer identifier.");
-    url.searchParams.set("rvx_by", input.referrerId);
-  }
   if (input.campaignCode) {
     if (!CODE.test(input.campaignCode)) throw new TypeError("Invalid campaign code.");
     url.searchParams.set("utm_campaign", input.campaignCode);
