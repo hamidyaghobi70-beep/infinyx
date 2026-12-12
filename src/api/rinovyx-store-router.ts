@@ -820,5 +820,118 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     });
   });
 
+
+  router.post("/store/storefront/publish", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    if (request.body && Object.keys(request.body as object).length > 0) {
+      response.status(400).json({ error: "invalid_publish_request" });
+      return;
+    }
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
+    if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
+      response.status(503).json({ error: "storefront_domain_not_configured" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const stores = await transaction.query<{
+          storefront_slug: string | null;
+          storefront_status: string;
+          currency_code: string | null;
+        }>(
+          "SELECT storefront_slug, storefront_status, currency_code FROM tenants WHERE id = $1 FOR UPDATE",
+          [tenantId]
+        );
+        const store = stores[0];
+        if (!store) return "not_found" as const;
+        if (!store.storefront_slug || !isValidRinovyxStorefrontSlug(store.storefront_slug)) {
+          return "slug_required" as const;
+        }
+        if (store.storefront_status === "published") return "already_published" as const;
+        if (store.storefront_status !== "draft") return "not_publishable" as const;
+        if (!store.currency_code) return "currency_required" as const;
+        const acceptances = await transaction.query<{ policy_version: string }>(
+          "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
+          [tenantId, "pilot-2026-12-v1"]
+        );
+        if (acceptances.length !== 1) return "policy_acceptance_required" as const;
+        const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
+          `SELECT count(*)::int AS active_count,
+                  count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
+             FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
+          [tenantId]
+        );
+        const activeCount = Number(products[0]?.active_count ?? 0);
+        const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
+        if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
+          throw new TenantPersistenceError();
+        }
+        if (activeCount < 1) return "products_required" as const;
+        if (unclassifiedCount > 0) return "product_categories_required" as const;
+        await transaction.query(
+          "UPDATE tenants SET storefront_status = 'published', storefront_published_at = now() WHERE id = $1",
+          [tenantId]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.storefront", resourceId: store.storefront_slug
+        }, transaction);
+        return { outcome: "published" as const, slug: store.storefront_slug };
+      }
+    }).then(result => {
+      if (result === "not_found") response.status(404).json({ error: "tenant_not_found" });
+      else if (result === "slug_required") response.status(409).json({ error: "storefront_slug_required" });
+      else if (result === "already_published") response.status(200).json({ status: "published" });
+      else if (result === "not_publishable") response.status(409).json({ error: "storefront_not_publishable" });
+      else if (result === "currency_required") response.status(409).json({ error: "store_currency_required" });
+      else if (result === "policy_acceptance_required") response.status(409).json({ error: "commission_policy_acceptance_required" });
+      else if (result === "products_required") response.status(409).json({ error: "active_products_required" });
+      else if (result === "product_categories_required") response.status(409).json({ error: "product_categories_required" });
+      else response.status(200).json({
+        status: "published",
+        url: `https://${result.slug}.${baseDomain}`
+      });
+    }).catch(error => handleOperationError(response, error));
+  });
+
+  router.post("/store/storefront/unpublish", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    if (request.body && Object.keys(request.body as object).length > 0) {
+      response.status(400).json({ error: "invalid_unpublish_request" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{ storefront_slug: string | null }>(
+          "UPDATE tenants SET storefront_status = 'draft', storefront_published_at = NULL WHERE id = $1 AND storefront_status = 'published' RETURNING storefront_slug",
+          [tenantId]
+        );
+        if (rows.length !== 1) return false;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.storefront", resourceId: rows[0]!.storefront_slug ?? undefined
+        }, transaction);
+        return true;
+      }
+    }).then(updated => {
+      if (!updated) response.status(409).json({ error: "storefront_not_published" });
+      else response.status(200).json({ status: "draft" });
+    }).catch(error => handleOperationError(response, error));
+  });
+
   return router;
 }
