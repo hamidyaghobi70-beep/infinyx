@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
 const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
 const apparelCategoryPolicyMigration = require("../../migrations/056_rinovyx_apparel_bags_category_policy_v2.cjs");
+const commissionBasisAndTermsMigration = require("../../migrations/057_rinovyx_commission_basis_and_terms_digest.cjs");
 const financialForwardOnlyMigrations = [
   ["031_settlement_idempotency", require("../../migrations/031_rinovyx_settlement_idempotency_guards.cjs")],
   ["032_commission_disputes", require("../../migrations/032_rinovyx_commission_disputes.cjs")],
@@ -50,6 +51,18 @@ describe("PostgreSQL security foundation migrations", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\n");
     for (const fragment of required) expect(sql).toContain(fragment);
+  });
+
+  it("corrects commission v2 to the pre-discount gross basis without rewriting prior values", () => {
+    const statements: string[] = [];
+    commissionBasisAndTermsMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("Cannot correct pilot-2026-12-v2 terms after seller acceptance");
+    expect(sql).toContain("RENAME COLUMN eligible_net_minor_units TO commission_basis_minor_units");
+    expect(sql).toContain("allocation_row.gross_minor_units <> NEW.commission_basis_minor_units");
+    expect(sql).toContain("d148cfb549a80f772512194a69021277faae62202b5be10ef5290da3408e71c4");
+    expect(() => commissionBasisAndTermsMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only/);
   });
 
   it("marks the external-identity session boundary as forward-only", () => {
