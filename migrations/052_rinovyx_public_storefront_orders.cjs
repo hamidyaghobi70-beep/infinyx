@@ -57,7 +57,6 @@ exports.up = pgm => {
          OR (buyer_notes IS NOT NULL AND length(buyer_notes) > 1000)
          OR confirmation_token_hash_hex IS NULL
          OR confirmation_token_hash_hex !~ '^[a-f0-9]{64}
-        RAISE EXCEPTION 'Invalid public storefront order request' USING ERRCODE = '22023';
       END IF;
 
       IF jsonb_typeof(requested_items) IS DISTINCT FROM 'array' THEN
@@ -275,11 +274,12 @@ exports.down = () => {
       INSERT INTO public.orders
         (order_id, tenant_id, customer_id, status, currency_code,
          currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-         order_origin, notes)
+         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at)
       VALUES
         (order_identifier, store_row.id, customer_identifier, 'draft',
          store_row.currency_code, store_row.currency_minor_unit_exponent,
-         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes);
+         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
+         buyer_terms_version, clock_timestamp());
 
       INSERT INTO public.rinovyx_public_order_receipt_confirmations
         (confirmation_id, tenant_id, order_id, token_hash, expires_at)
@@ -320,8 +320,8 @@ exports.down = () => {
     END;
     $function$;
 
-    REVOKE ALL ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text) TO PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text, text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text, text) TO PUBLIC;
   `);
 };
 
