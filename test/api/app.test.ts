@@ -14,7 +14,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('id="growth-engine"');
     expect(response.text).toContain('id="growth-link-form"');
     expect(response.text).toContain('id="growth-link-list"');
-    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
