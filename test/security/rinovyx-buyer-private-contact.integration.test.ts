@@ -191,11 +191,11 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(row.evidence_insert).toBe(false);
     expect(row.history_select).toBe(false);
     expect(row.history_insert).toBe(false);
-    expect(row.function_definition).toMatch(/confirmation\\.token_hash\\s*=\\s*requested_token_hash/iu);
-    expect(row.function_definition).toMatch(/confirmation\\.expires_at\\s*>/iu);
-    expect(row.function_definition).toMatch(/orders\\.status\\s+IN\\s*\\('confirmed',\\s*'fulfilled'\\)/iu);
-    expect(row.function_definition).toMatch(/buyer-receipts\\//iu);
-    expect(row.function_definition).toMatch(/octet_length\\(requested_sha256\\)\\s*=\\s*32/iu);
+    expect(row.function_definition).toMatch(/confirmation\.token_hash\s*=\s*requested_token_hash/iu);
+    expect(row.function_definition).toMatch(/confirmation\.expires_at\s*>/iu);
+    expect(row.function_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
+    expect(row.function_definition).toMatch(/buyer-receipts\//iu);
+    expect(row.function_definition).toMatch(/octet_length\(requested_sha256\)\s*=\s*32/iu);
     expect(row.public_execute).toBe(false);
     expect(row.runtime_execute).toBe(true);
   });
