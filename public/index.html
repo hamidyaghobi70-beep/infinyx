@@ -239,6 +239,13 @@
         <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
         <article class="panel">
           <div class="panel-sub">صورتحساب‌ها بر اساس ارز جداگانه نمایش داده می‌شوند. ثبت سفارش یا مبلغ پورسانت به معنی دریافت وجه نیست.</div>
+          <article class="panel" style="margin-top:14px">
+            <h3>شرایط و نرخ کمیسیون فروشگاه</h3>
+            <p class="panel-sub" id="commission-policy-basis">نرخ‌های رسمی پایلوت پس از بارگذاری اطلاعات نمایش داده می‌شوند.</p>
+            <div class="mvp-list" id="commission-policy-rates"></div>
+            <p class="form-status" id="commission-policy-status" role="status"></p>
+            <button class="action-button" type="button" id="commission-policy-accept">مشاهده و پذیرش شرایط کمیسیون</button>
+          </article>
           <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="commission-statement-status" role="status"></p>
           <div id="commission-payment-form-container" hidden>
@@ -326,6 +333,7 @@
   let followUps = [];
   let orders = [];
   let storefront = null;
+  let commissionPolicy = null;
   let currentMarketingPlan = null;
   let activeCommissionSubmission = null;
 
@@ -376,16 +384,20 @@
         api("/store/follow-ups"+query+"&status=open"),api("/store/orders"+query)
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const storefrontResponse=await api("/store/storefront"+query).catch(()=>({storefront:null}));
+      const [storefrontResponse,policyResponse]=await Promise.all([
+        api("/store/storefront"+query).catch(()=>({storefront:null})),
+        api("/commission/policy"+query).catch(()=>({policy:null}))
+      ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
       storefront=storefrontResponse.storefront??null;
+      commissionPolicy=policyResponse.policy??null;
       renderMvpData();
       void loadCommissionStatements(tenantId,generation);
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];storefront=null;renderMvpData();
+      products=[];customers=[];followUps=[];orders=[];storefront=null;commissionPolicy=null;renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
@@ -536,6 +548,17 @@
       }});
       makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی":""),actions);
     });
+    const policyRates=$("commission-policy-rates");policyRates.textContent="";
+    const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel_bags_shoes:"پوشاک، کیف و کفش",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
+    if(commissionPolicy&&Array.isArray(commissionPolicy.rates)){
+      commissionPolicy.rates.forEach(item=>{const row=document.createElement("div");row.className="mvp-row";const main=document.createElement("div");main.className="mvp-row-main";const name=document.createElement("b");name.textContent=categoryNames[item.categoryCode]||item.categoryCode;const rate=document.createElement("span");rate.textContent=String(item.ratePercent)+"٪";main.append(name,rate);row.append(main);policyRates.append(row);});
+      $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
+      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کمیسیون پذیرفته شده است":"پذیرش شرایط کمیسیون";
+      $("commission-policy-accept").disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt);
+    }else{
+      $("commission-policy-basis").textContent="اطلاعات شرایط کمیسیون هنوز از سرور دریافت نشده است.";
+      $("commission-policy-accept").disabled=true;
+    }
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
@@ -563,6 +586,16 @@
       finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
+  $("commission-policy-accept").addEventListener("click",async()=>{
+    if(!selectedTenantId||!commissionPolicy||!["owner","admin"].includes(selectedWorkspaceRole))return;
+    const button=$("commission-policy-accept");button.disabled=true;
+    try{
+      await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
+      await loadDashboard(selectedTenantId);
+      setFormStatus("commission-policy-status","پذیرش شرایط کمیسیون با موفقیت ثبت شد.","success");
+    }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
+    finally{button.disabled=!selectedTenantId||!commissionPolicy||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy?.acceptedAt);}
+  });
   $("storefront-form").addEventListener("submit",async event=>{
     event.preventDefault();if(!selectedTenantId)return;
     const button=$("storefront-save");button.disabled=true;
@@ -577,7 +610,7 @@
         :reason==="storefront_not_editable"?"نشانی فروشگاه منتشرشده از این بخش قابل تغییر نیست."
         :"ذخیره نشانی انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
       setFormStatus("storefront-status",message,"error");
-    }finally{button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||storefront?.status==="published";}
+    }finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status==="published";}
   });
   $("storefront-publish").addEventListener("click",async()=>{
     if(!selectedTenantId)return;const button=$("storefront-publish");button.disabled=true;
@@ -586,13 +619,13 @@
       const reason=error instanceof Error?error.message:"";
       const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
       setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
-    }finally{button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||!storefront?.slug||storefront?.status!=="draft";}
+    }finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||!storefront?.slug||storefront?.status!=="draft";}
   });
   $("storefront-unpublish").addEventListener("click",async()=>{
     if(!selectedTenantId)return;const button=$("storefront-unpublish");button.disabled=true;
     try{await api("/store/storefront/unpublish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه از دسترس عمومی خارج شد.","success");}
     catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
-    finally{button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
+    finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
   });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
@@ -779,7 +812,7 @@
     notice.hidden = false;
   };
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
