@@ -12,7 +12,7 @@ exports.up = (pgm) => {
       expires_at timestamptz NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now(),
       CONSTRAINT rinovyx_customer_attributions_tenant_fk
-        FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+        FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT,
       CONSTRAINT rinovyx_customer_attributions_customer_fk
         FOREIGN KEY (tenant_id, customer_id)
         REFERENCES customers(tenant_id, customer_id) ON DELETE RESTRICT,
@@ -69,7 +69,8 @@ exports.up = (pgm) => {
       ADD CONSTRAINT orders_attribution_window
       CHECK (
         attribution_id IS NULL OR
-        (attribution_order_created_at >= attribution_referred_at AND
+        (customer_id IS NOT NULL AND
+         attribution_order_created_at >= attribution_referred_at AND
          attribution_order_created_at < attribution_expires_at)
       );
 
