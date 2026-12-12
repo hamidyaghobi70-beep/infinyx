@@ -110,4 +110,71 @@ describe("RINOVYX Growth API boundary", () => {
       else process.env.RINOVYX_BASE_DOMAIN = previous;
     }
   });
+
+  it("only creates product growth links for active products with available stock", async () => {
+    const statements: string[] = [];
+    const client = {
+      query: async (sql: string, values?: readonly unknown[]) => {
+        statements.push(sql);
+        if (sql.includes("FROM tenant_memberships")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT storefront_slug, storefront_status FROM tenants")) {
+          return { rows: [{ storefront_slug: "shop", storefront_status: "published" }], rowCount: 1 };
+        }
+        if (sql.includes("FROM products WHERE tenant_id")) {
+          return { rows: [{ product_id }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO rinovyx_growth_links")) {
+          return { rows: [{
+            link_id: "00000000-0000-4000-8000-000000000031",
+            link_code: "ABCDEF0123456789ABCDEF01",
+            link_kind: "product",
+            channel: "seller_social",
+            product_id: productId,
+            campaign_code: null,
+            disabled_at: null,
+            expires_at: null,
+            created_at: new Date("2026-12-13T00:00:00.000Z")
+          }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release: () => undefined
+    };
+    const pool = {
+      connect: async () => client,
+      query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
+    };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-growth-product-link-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxGrowthRouter(pool as never));
+    const previous = process.env.RINOVYX_BASE_DOMAIN;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.test";
+    try {
+      const response = await request(app).post("/growth/links").query({ tenantId: "00000000-0000-4000-8000-000000000010" })
+        .send({ kind: "product", channel: "seller_social", productId });
+      expect(response.status).toBe(201);
+      const productQuery = statements.find(sql => sql.includes("FROM products WHERE tenant_id"));
+      expect(productQuery).toContain("archived_at IS NULL");
+      expect(productQuery).toContain("availability_status = 'active'");
+      expect(productQuery).toContain("stock_quantity IS NULL OR stock_quantity > 0");
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previous;
+    }
+  });
+
 });
