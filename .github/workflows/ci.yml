@@ -24,6 +24,8 @@ on:
       - integration/infinyx-core-runtime-v1
       - feature/rinovyx-private-demo-panel-v0-1
       - build/rinovyx-migration-check-on-pilot-v2
+      - integration/rinovyx-v1-pilot-product-and-agent-20261212
+      - fix/rinovyx-mediated-checkout-fail-closed-20261212
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
@@ -43,6 +45,7 @@ on:
       - security/revocation-038-review-base
       - feature/rinovyx-private-demo-panel-v0-1
       - feat/rinovyx-v1-pilot-product-entitlement
+      - integration/rinovyx-v1-pilot-product-and-agent-20261212
 
 permissions:
   contents: read
