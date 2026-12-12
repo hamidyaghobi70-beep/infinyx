@@ -25,12 +25,15 @@ describe("RINOVYX single-agent capability catalogue", () => {
     }
   });
 
-  it("keeps recovery and read-only analysis inside one agent without granting independent agents", () => {
+  it("grants analysis, recovery and seller-reviewed reply drafting to the same agent", () => {
     for (const operation of [
-      "customer.read", "customer.reply_draft", "order.read",
-      "finance.ledger.read", "finance.reconciliation.propose",
-      "analytics.report.read", "product.propose_update"
+      "customer.read", "customer.reply_draft", "customer.follow_up.suggest",
+      "analytics.report.read", "marketing.performance.read"
     ] as const) {
+      expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(true);
+    }
+    for (const operation of ["order.read", "finance.ledger.read",
+      "finance.reconciliation.propose", "product.propose_update"] as const) {
       expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
     }
   });
