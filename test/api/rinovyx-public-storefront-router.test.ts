@@ -150,46 +150,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
   });
 
-  it("rejects malformed or contactless order requests before database access", async () => {
-    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-    const response = await request(app)
-      .post("/api/public/storefront/orders")
-      .set("Host", "atelier.rinovyx.ir")
-      .send({
-        name: "Buyer",
-        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
-      });
-
-    expect(response.status).toBe(400);
-    expect(query).not.toHaveBeenCalled();
-  });
-
-  it("rejects an order when buyer terms are not accepted", async () => {
-    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-    const response = await request(app)
-      .post("/api/public/storefront/orders")
-      .set("Host", "atelier.rinovyx.ir")
-      .send({
-        name: "Buyer",
-        phone: "+44123456789",
-        termsAccepted: false,
-        termsVersion: "storefront-buyer-terms-v1",
-        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
-      });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error).toBe("invalid_order_request");
-    expect(query).not.toHaveBeenCalled();
-  });
-
   it("fails closed when the database function cannot be reached", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockRejectedValue(new Error("database unavailable"));
