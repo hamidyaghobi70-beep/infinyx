@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { calculateRinovyxCommissionMinorUnits } from "../core/rinovyx-commission-policy.js";
+import { isRinovyxCommissionOrderEligible } from "../core/rinovyx-commission-eligibility.js";
 import { getRinovyxSettlementDate } from "../core/rinovyx-daily-settlement-policy.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -162,8 +163,13 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         );
         const order = orders[0];
         if (!order) return { kind: "not_found" as const };
-        if (order.status !== "fulfilled" || !order.fulfilled_at ||
-            !order.financial_snapshot_id || !order.calculation_version) {
+        if (!isRinovyxCommissionOrderEligible({
+          status: order.status,
+          campaignId: order.campaign_id,
+          fulfilledAt: order.fulfilled_at,
+          financialSnapshotId: order.financial_snapshot_id,
+          calculationVersion: order.calculation_version
+        })) {
           return { kind: "not_eligible" as const };
         }
 
