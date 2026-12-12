@@ -21,7 +21,7 @@ describe("AI usage reservation state machine", () => {
   it("requires a reservation and dispatch authorization before dispatch", () => {
     const authorized = transitionAiUsageReservation(initial(), { type: "AUTHORIZE_DISPATCH" });
     expect(authorized.state).toBe("DISPATCH_AUTHORIZED");
-    expect(transitionAiUsageReservation(authorized, { type: "CONFIRM_DISPATCH" }).state).toBe("DISPATCHED");
+    expect(transitionAiUsageReservation(authorized, { type: "MARK_DISPATCH_STARTED" }).state).toBe("DISPATCHED");
   });
 
   it("releases only when the request is known not to have been dispatched", () => {
@@ -41,7 +41,7 @@ describe("AI usage reservation state machine", () => {
   it("keeps the reservation unresolved after an ambiguous provider outcome", () => {
     const dispatched = transitionAiUsageReservation(
       transitionAiUsageReservation(initial(), { type: "AUTHORIZE_DISPATCH" }),
-      { type: "CONFIRM_DISPATCH" }
+      { type: "MARK_DISPATCH_STARTED" }
     );
     const unknown = transitionAiUsageReservation(dispatched, { type: "PROVIDER_OUTCOME_UNKNOWN" });
     expect(unknown.state).toBe("UNKNOWN_OUTCOME");
@@ -53,7 +53,7 @@ describe("AI usage reservation state machine", () => {
   it("settles only validated provider, model, pricing version and currency evidence", () => {
     const dispatched = transitionAiUsageReservation(
       transitionAiUsageReservation(initial(), { type: "AUTHORIZE_DISPATCH" }),
-      { type: "CONFIRM_DISPATCH" }
+      { type: "MARK_DISPATCH_STARTED" }
     );
     expect(() => transitionAiUsageReservation(dispatched, {
       type: "SETTLE", providerId: "other", modelId: "model-a",
@@ -68,7 +68,7 @@ describe("AI usage reservation state machine", () => {
   it("does not silently settle an amount above the reserved maximum", () => {
     const dispatched = transitionAiUsageReservation(
       transitionAiUsageReservation(initial(), { type: "AUTHORIZE_DISPATCH" }),
-      { type: "CONFIRM_DISPATCH" }
+      { type: "MARK_DISPATCH_STARTED" }
     );
     expect(transitionAiUsageReservation(dispatched, {
       type: "SETTLE", providerId: "provider-a", modelId: "model-a",
@@ -83,7 +83,7 @@ describe("AI usage reservation state machine", () => {
   });
 
   it("rejects invalid transitions and malformed reservations", () => {
-    expect(() => transitionAiUsageReservation(initial(), { type: "CONFIRM_DISPATCH" }))
+    expect(() => transitionAiUsageReservation(initial(), { type: "MARK_DISPATCH_STARTED" }))
       .toThrowError(AiUsageReservationTransitionError);
     expect(() => createAiUsageReservation({
       reservationId: "", tenantId: "tenant-1", operationClass: "x",
