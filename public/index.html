@@ -550,6 +550,8 @@
     if(!selectedTenantId||!products.length||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole))return;
     const form=$("marketing-agent-form");
     const button=$("marketing-generate");
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
     button.disabled=true;
     $("marketing-plan-output").textContent="";
     setFormStatus("marketing-status","در حال ساخت سه متن پیشنهادی با موتور محلی…");
@@ -558,7 +560,8 @@
       const data=new FormData(form);
       const productId=String(data.get("productId")||"");
       const channel=String(data.get("channel")||"instagram");
-      const result=await api("/marketing/agent/draft?tenantId="+encodeURIComponent(selectedTenantId),"POST",{productId,channel});
+      const result=await api("/marketing/agent/draft?tenantId="+encodeURIComponent(tenantId),"POST",{productId,channel});
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
       const draft=result.draft;
       if(!draft||!Array.isArray(draft.variants)||draft.variants.length!==3||
         draft.variants.some(item=>typeof item!=="string")||typeof draft.callToAction!=="string"||
@@ -598,7 +601,9 @@
         "تولید متن انجام نشد؛ محصول، دسترسی و اتصال را بررسی کنید.";
       setFormStatus("marketing-status",message,"error");
     }finally{
-      button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+      if(generation===requestGeneration&&tenantId===selectedTenantId){
+        button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+      }
     }
   });
   $("sales-assistant-form").addEventListener("submit",async event=>{
