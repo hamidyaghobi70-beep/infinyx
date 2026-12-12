@@ -29,6 +29,15 @@ describe("AI usage reservation state machine", () => {
       .toMatchObject({ state: "RELEASED", actualCostMinorUnits: 0n });
   });
 
+  it("does not release an authorized reservation when dispatch outcome is ambiguous", () => {
+    const authorized = transitionAiUsageReservation(initial(), { type: "AUTHORIZE_DISPATCH" });
+    const unknown = transitionAiUsageReservation(authorized, { type: "PROVIDER_OUTCOME_UNKNOWN" });
+    expect(unknown.state).toBe("UNKNOWN_OUTCOME");
+    expect(unknown.reservedMaximumMinorUnits).toBe(500n);
+    expect(() => transitionAiUsageReservation(authorized, { type: "CONFIRM_NOT_DISPATCHED" }))
+      .toThrowError(AiUsageReservationTransitionError);
+  });
+
   it("keeps the reservation unresolved after an ambiguous provider outcome", () => {
     const dispatched = transitionAiUsageReservation(
       transitionAiUsageReservation(initial(), { type: "AUTHORIZE_DISPATCH" }),
@@ -65,6 +74,12 @@ describe("AI usage reservation state machine", () => {
       type: "SETTLE", providerId: "provider-a", modelId: "model-a",
       pricingVersion: "2026-12-01", currencyCode: "IRR", actualCostMinorUnits: 501n
     })).toMatchObject({ state: "RECONCILIATION_REQUIRED", actualCostMinorUnits: 501n });
+    const overage = transitionAiUsageReservation(dispatched, {
+      type: "SETTLE", providerId: "provider-a", modelId: "model-a",
+      pricingVersion: "2026-12-01", currencyCode: "IRR", actualCostMinorUnits: 501n
+    });
+    expect(() => transitionAiUsageReservation(overage, { type: "RECONCILE_NOT_BILLABLE" }))
+      .toThrowError(AiUsageReservationTransitionError);
   });
 
   it("rejects invalid transitions and malformed reservations", () => {
