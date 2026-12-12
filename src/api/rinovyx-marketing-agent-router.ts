@@ -279,7 +279,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           suggestedAction: unconvertedLeads > 0
             ? "سرنخ‌های تبدیل‌نشده را بررسی و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
             : "در داده کمپین‌های بررسی‌شده، سرنخ تبدیل‌نشده‌ای ثبت نشده است.",
-          suggestionEndpoint: "/store/follow-ups/agent/suggest",
+          suggestionEndpoint: "/marketing/agent/recovery/suggest",
           taskCreated: false,
           messageSent: false
         },
