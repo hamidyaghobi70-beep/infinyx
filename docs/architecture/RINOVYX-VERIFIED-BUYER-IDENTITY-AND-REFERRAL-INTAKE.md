@@ -10,7 +10,7 @@ This avoids relying on an unverified email claim or introducing an SMS/email OTP
 
 ## Data model foundation
 
-Migration 043 adds customers.buyer_user_id, a restrictive FK to users, a per-tenant uniqueness constraint, and a trigger preventing reassignment after the verified identity has been bound. Only customer records can carry this link. Existing seller-created customer records remain unbound.
+Migration 043 adds customers.buyer_user_id, a restrictive FK to users, a per-tenant uniqueness constraint, and a trigger preventing reassignment after the verified identity has been bound. Direct INSERT cannot set this field. The first UPDATE binding also requires the transaction-local app.buyer_identity_binding_user_id setting to equal the target internal user ID; the future referral-intake service must set this only after resolving its trusted authenticated principal. Only customer records can carry this link. Existing seller-created customer records remain unbound.
 
 ## Required next implementation steps
 
