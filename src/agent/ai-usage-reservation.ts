@@ -31,7 +31,7 @@ export interface AiUsageReservation {
 
 export type AiUsageReservationEvent =
   | { readonly type: "AUTHORIZE_DISPATCH" }
-  | { readonly type: "CONFIRM_DISPATCH" }
+  | { readonly type: "MARK_DISPATCH_STARTED" }
   | { readonly type: "CONFIRM_NOT_DISPATCHED" }
   | { readonly type: "PROVIDER_OUTCOME_UNKNOWN" }
   | {
@@ -94,7 +94,7 @@ export function transitionAiUsageReservation(
     case "AUTHORIZE_DISPATCH":
       if (current.state !== "RESERVED") break;
       return next("DISPATCH_AUTHORIZED");
-    case "CONFIRM_DISPATCH":
+    case "MARK_DISPATCH_STARTED":
       if (current.state !== "DISPATCH_AUTHORIZED") break;
       return next("DISPATCHED");
     case "CONFIRM_NOT_DISPATCHED":
