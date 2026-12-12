@@ -100,14 +100,14 @@ document.getElementById("order-form").addEventListener("submit",async event=>{ev
     const value = body as Record<string, unknown>;
     const allowed = new Set(["name", "email", "phone", "notes", "items"]);
     const items = value.items;
+    const buyerEmail = typeof value.email === "string" ? value.email.trim() || null : value.email ?? null;
+    const buyerPhone = typeof value.phone === "string" ? value.phone.trim() || null : value.phone ?? null;
     if (Object.keys(value).some(key => !allowed.has(key)) ||
         typeof value.name !== "string" || value.name.trim().length < 1 ||
         value.name.trim().length > 160 ||
-        (value.email !== undefined && value.email !== null &&
-          (typeof value.email !== "string" || value.email.trim().length < 3 || value.email.trim().length > 254)) ||
-        (value.phone !== undefined && value.phone !== null &&
-          (typeof value.phone !== "string" || value.phone.trim().length < 1 || value.phone.trim().length > 32)) ||
-        (value.email == null && value.phone == null) ||
+        (buyerEmail !== null && (typeof buyerEmail !== "string" || buyerEmail.length < 3 || buyerEmail.length > 254)) ||
+        (buyerPhone !== null && (typeof buyerPhone !== "string" || buyerPhone.length < 1 || buyerPhone.length > 32)) ||
+        (buyerEmail === null && buyerPhone === null) ||
         (value.notes !== undefined && value.notes !== null &&
           (typeof value.notes !== "string" || value.notes.length > 1000)) ||
         !Array.isArray(items) || items.length < 1 || items.length > 50) {
@@ -125,7 +125,7 @@ document.getElementById("order-form").addEventListener("submit",async event=>{ev
           typeof entry.productId !== "string" ||
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(entry.productId) ||
           !Number.isSafeInteger(entry.quantity) || (entry.quantity as number) < 1 ||
-          (entry.quantity as number) > 2147483647 || seen.has(entry.productId)) {
+          (entry.quantity as number) > 999999999 || seen.has(entry.productId)) {
         response.status(400).json({ error: "invalid_order_items" });
         return;
       }
@@ -137,8 +137,8 @@ document.getElementById("order-form").addEventListener("submit",async event=>{ev
       [
         slug,
         value.name.trim(),
-        typeof value.email === "string" ? value.email.trim() : null,
-        typeof value.phone === "string" ? value.phone.trim() : null,
+        buyerEmail,
+        buyerPhone,
         typeof value.notes === "string" ? value.notes.trim() || null : null,
         JSON.stringify(items)
       ]
