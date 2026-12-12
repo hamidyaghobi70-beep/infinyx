@@ -2498,6 +2498,12 @@ const fixtureClient = await adminPool.connect();
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
+    await expect(adminPool.query(
+      `UPDATE orders
+          SET attribution_qualified_at = attribution_qualified_at - interval '1 microsecond'
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantA, orderId]
+    )).rejects.toThrow("Order attribution snapshot is immutable once assigned");
     const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
