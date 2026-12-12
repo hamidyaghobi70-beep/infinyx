@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+// V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
+
 const productId = "00000000-0000-4000-8000-000000000001";
 const tenantId = "00000000-0000-4000-8000-000000000010";
 const userId = "00000000-0000-4000-8000-000000000001";
