@@ -1,0 +1,104 @@
+# RINOVYX V1 — Complete Essential Scope
+
+Status: implementation contract for the private pilot. This document does not authorize production deployment, production database migrations, real payments, or outbound marketing.
+
+## Founder decision
+
+Every capability in this document is mandatory for V1 acceptance. The scope is not limited to the five product pillars previously listed. Implementation may be delivered in safe, reviewable increments, but no item below may be silently deferred or described as complete without passing its acceptance tests.
+
+## Mandatory V1 capabilities
+
+1. **Seller registration and store setup**
+   - Secure sign-up/sign-in through the existing identity boundary.
+   - Create and configure a store profile, slug, description, and essential settings.
+   - Guided first-run setup and clear validation errors.
+   - Enforce tenant membership and store ownership on every operation.
+
+2. **Storefront and product management**
+   - Public, shareable store and product URLs.
+   - Create, edit, publish, unpublish, archive and list products.
+   - Validate name, description, price, currency, category and images.
+   - Enforce the approved free-plan limit of 20 simultaneously active products.
+   - Do not add paid AI image enhancement or unlimited free image processing.
+
+3. **Inventory and availability**
+   - Track stock quantity where the seller enables inventory.
+   - Support available, unavailable and out-of-stock states.
+   - Prevent checkout for inactive or unavailable products.
+   - Make inventory changes safe under concurrent orders.
+
+4. **Zero-external-AI Smart Marketing Agent**
+   - Local deterministic generation of promotional copy and content ideas from verified store/product data.
+   - Suggest product, channel and timing; provide copy-ready drafts and shareable links/QR.
+   - Never invent claims, price, stock, discounts or guarantees.
+   - No automatic publishing, outbound promotional messages or paid AI API in V1.
+
+5. **Growth links, QR and consent-based analytics**
+   - Existing tenant-owned growth links and locally generated QR.
+   - Count views and unique visitors by channel only after explicit analytics consent.
+   - Never equate a view with a registration, order, sale or payment.
+   - Provide consent withdrawal and privacy settings.
+
+6. **Customer checkout and order lifecycle**
+   - Customer can select available products, quantities and submit an order through the public storefront.
+   - Show item totals, shipping/tax treatment, policies and final payable amount before submission.
+   - Keep buyer identity/contact details private from the seller; use mediated order references and approved communication paths.
+   - Provide buyer order reference and status tracking without exposing another customer's data.
+   - No checkout for unavailable products; use idempotency and concurrency-safe stock reservation.
+
+7. **Payment evidence and receipt handling**
+   - Accept receipt evidence through a private, size/type-validated upload path; never expose raw storage paths publicly.
+   - Bind evidence to the correct order and buyer authorization.
+   - Record evidence submission and status changes in an auditable history.
+   - Distinguish buyer-submitted receipt from independently verified payment.
+   - Do not claim automatic bank verification unless a trusted bank/provider integration actually verifies it. No real payment or payout is performed in tests.
+
+8. **Order fulfilment and customer tracking**
+   - Explicit order states and validated transitions: awaiting payment/evidence, under review, payment verified, preparing, dispatched, completed, cancelled/refund review as applicable.
+   - Seller can update fulfilment without receiving buyer private contact information.
+   - Buyer can see current status and permitted history.
+   - Cancellation, complaint and return requests must be recorded and traceable.
+
+9. **Seller finance and commission**
+   - Show gross commission basis, applicable category rate, commission, seller payable balance and settlement history.
+   - Preserve approved category rates and gross-before-store-discount basis; taxes and shipping remain separate.
+   - Enforce 24-hour settlement policy and suspension rules using deterministic, auditable state transitions.
+   - Never initiate real transfers or mark a settlement paid without verified evidence and authorized workflow.
+
+10. **Policies, consent and privacy**
+    - Present buyer-facing terms before checkout and seller terms during onboarding.
+    - Record policy version and consent evidence.
+    - Explain seller responsibility for product promises, quality and fulfilment.
+    - Minimize personal data and prevent seller access to buyer identity/contact data.
+    - Support analytics consent withdrawal.
+
+11. **Support and issue reporting**
+    - Buyer and seller can submit an order/product/account issue.
+    - Provide case reference, status, timestamps and append-only history.
+    - V1 uses a low-cost ticket workflow; no live chat staffing or human support team is assumed.
+
+12. **Security, reliability and recovery**
+    - Enforce authentication, authorization and tenant isolation on all private endpoints.
+    - Apply request limits, input validation, secure upload controls and safe error responses.
+    - Audit security-sensitive, order and financial changes.
+    - Define backup/restore procedure and verify it in a non-production environment.
+    - Include health/readiness checks and safe failure behaviour.
+
+## Explicit V1 exclusions
+
+- Automatic social publishing or outbound promotional messaging.
+- Paid external AI generation or AI image enhancement.
+- Public store directory, advanced search ranking and full SEO engine.
+- Referral rewards, reward ledger and reward payouts.
+- Automated fraud adjudication beyond foundational abuse controls.
+- Unverified attribution of a view to a sale.
+- Real bank transfers or automatic payment confirmation without a trusted provider.
+- Production deployment, production database migration, release or external customer campaign as part of this implementation task.
+
+## Acceptance requirements
+
+- Each mandatory capability has automated unit/API tests; database-backed behaviour has integration tests against an isolated test database.
+- Tests cover authorization failures, cross-tenant access, invalid state transitions, idempotency, concurrency, privacy leakage and failure recovery.
+- A complete test journey must cover seller setup → product publication → public storefront → consent-controlled visit → checkout → receipt evidence → order tracking → commission calculation → simulated settlement.
+- Tests must clearly label simulated payment/settlement. Passing tests do not authorize production use.
+- CI must pass before the implementation PR is considered ready. Any blocked integration or external service dependency must be reported as a blocker, not bypassed.
