@@ -153,4 +153,51 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.order_runtime_execute).toBe(true);
   });
 
+
+  it("keeps buyer receipt evidence private and binds submission to an unexpired buyer token and payable storefront order", async () => {
+    const result = await adminPool.query<{
+      evidence_rls: boolean; evidence_forced: boolean; history_rls: boolean; history_forced: boolean;
+      evidence_select: boolean; evidence_insert: boolean; history_select: boolean; history_insert: boolean;
+      function_definition: string; public_execute: boolean; runtime_execute: boolean;
+    }>(`
+      SELECT evidence.relrowsecurity AS evidence_rls,
+             evidence.relforcerowsecurity AS evidence_forced,
+             history.relrowsecurity AS history_rls,
+             history.relforcerowsecurity AS history_forced,
+             has_table_privilege('infinyx_app', evidence.oid, 'SELECT') AS evidence_select,
+             has_table_privilege('infinyx_app', evidence.oid, 'INSERT') AS evidence_insert,
+             has_table_privilege('infinyx_app', history.oid, 'SELECT') AS history_select,
+             has_table_privilege('infinyx_app', history.oid, 'INSERT') AS history_insert,
+             pg_get_functiondef('public.rinovyx_record_buyer_receipt_evidence(bytea,text,text,bigint,bytea)'::regprocedure) AS function_definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_record_buyer_receipt_evidence(bytea,text,text,bigint,bytea)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_record_buyer_receipt_evidence(bytea,text,text,bigint,bytea)', 'EXECUTE') AS runtime_execute
+        FROM pg_class evidence
+        CROSS JOIN pg_class history
+       WHERE evidence.oid = 'public.rinovyx_private_buyer_receipt_evidence'::regclass
+         AND history.oid = 'public.rinovyx_private_buyer_receipt_evidence_history'::regclass
+    `);
+    expect(result.rows).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row.evidence_rls).toBe(true);
+    expect(row.evidence_forced).toBe(true);
+    expect(row.history_rls).toBe(true);
+    expect(row.history_forced).toBe(true);
+    expect(row.evidence_select).toBe(false);
+    expect(row.evidence_insert).toBe(false);
+    expect(row.history_select).toBe(false);
+    expect(row.history_insert).toBe(false);
+    expect(row.function_definition).toMatch(/confirmation\\.token_hash\\s*=\\s*requested_token_hash/iu);
+    expect(row.function_definition).toMatch(/confirmation\\.expires_at\\s*>/iu);
+    expect(row.function_definition).toMatch(/orders\\.status\\s+IN\\s*\\('confirmed',\\s*'fulfilled'\\)/iu);
+    expect(row.function_definition).toMatch(/buyer-receipts\\//iu);
+    expect(row.function_definition).toMatch(/octet_length\\(requested_sha256\\)\\s*=\\s*32/iu);
+    expect(row.public_execute).toBe(false);
+    expect(row.runtime_execute).toBe(true);
+  });
+
 });
