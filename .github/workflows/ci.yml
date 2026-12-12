@@ -307,7 +307,7 @@ jobs:
           };
           const historicalNames = readdirSync(path.join(process.cwd(), 'historical-snapshot', 'migrations'))
             .filter((name) => name.endsWith('.cjs'))
-            .map((name) => name.replace(/\\.cjs$/, ''))
+            .map((name) => name.replace(/\.cjs$/, ''))
             .sort();
           if (historicalNames.length !== expectedHistoricalCount ||
               new Set(historicalNames).size !== expectedHistoricalCount) {
@@ -324,7 +324,7 @@ jobs:
           }
           const addedNames = beforeRerun.filter((name) => !historicalNames.includes(name));
           if (addedNames.length !== expectedCurrentCount - expectedHistoricalCount) {
-            throw new Error(`Expected 18 new migration records, found ${addedNames.length}.`);
+            throw new Error(`Expected ${expectedCurrentCount - expectedHistoricalCount} new migration records, found ${addedNames.length}.`);
           }
 
           const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
