@@ -229,7 +229,7 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
         }
         if (kind === "product") {
           const products = await tx.query<{ product_id: string }>(
-            "SELECT product_id::text AS product_id FROM products WHERE tenant_id = $1 AND product_id = $2::uuid AND archived_at IS NULL",
+            "SELECT product_id::text AS product_id FROM products WHERE tenant_id = $1 AND product_id = $2::uuid AND archived_at IS NULL AND availability_status = 'active' AND (stock_quantity IS NULL OR stock_quantity > 0)",
             [tenantId, productId]
           );
           if (!products[0]) return { error: "growth_link_target_not_found" } as const;
