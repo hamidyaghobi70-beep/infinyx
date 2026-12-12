@@ -20,7 +20,7 @@ exports.up = pgm => {
       CONSTRAINT rinovyx_commission_policy_title_shape
         CHECK (length(btrim(title)) BETWEEN 1 AND 160),
       CONSTRAINT rinovyx_commission_policy_digest_shape
-        CHECK (terms_digest ~ '^[a-f0-9]{64}
+        CHECK (length(terms_digest) = 64 AND terms_digest ~ '^[a-f0-9]{64}$')
     );
 
     CREATE TABLE public.rinovyx_commission_category_rates (
