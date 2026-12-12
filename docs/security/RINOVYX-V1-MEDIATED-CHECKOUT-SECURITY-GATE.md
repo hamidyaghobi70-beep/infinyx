@@ -1,0 +1,39 @@
+# RINOVYX V1 mediated checkout: security implementation gate
+
+Status: design gate only. This document does not enable checkout, apply a migration, or authorize deployment.
+
+## Verified current behavior
+
+- `POST /api/public/storefront/orders` returns `503 mediated_checkout_not_ready` and does not write to PostgreSQL.
+- Migration 052 contains a public SECURITY DEFINER order-submission function. It currently inserts buyer name, email, phone and notes into the tenant's `customers` row.
+- The authenticated seller customer-list API selects `name, email, phone, notes` from `customers`. Therefore, wiring the existing function directly into the public endpoint would expose buyer contact data to the seller.
+- The public order status function introduced by migration 065 is intentionally privacy-minimized and uses a SHA-256 token hash.
+- Migration 064 provides stock reservations on seller confirmation, but the public order submission path must be integrated with it without creating a partial reservation or overselling.
+- The seller-entered payment receipt endpoint records a seller assertion. It is not independent bank verification and is not buyer receipt-evidence upload.
+
+## Mandatory architecture before checkout can be enabled
+
+1. **Separate buyer identity from seller CRM.** Public checkout must not create a seller-visible `customers` record containing buyer PII. Store buyer name/contact/delivery instructions in a dedicated private table keyed by tenant and order. The table must have forced RLS, no seller-role SELECT grants, no public direct table grants, and narrowly scoped SECURITY DEFINER functions.
+2. **Seller order projection.** Seller order list/detail APIs must return only the operational fields needed to prepare and dispatch the order. They must not join or serialize buyer name, email, phone, address, private notes, bearer tokens or receipt evidence. Seller notes must remain distinct from buyer instructions.
+3. **Buyer-authorized status.** Generate a cryptographically random high-entropy bearer token once, persist only its hash, return the raw token only to the buyer once, rate-limit status lookups, set `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and return only the allowlisted status projection.
+4. **Terms evidence.** Require the current buyer terms version and explicit acceptance at submission. Persist version and timestamp atomically with the order. The UI must show payment, delivery, cancellation, return, complaint, privacy and party-responsibility rules before consent.
+5. **Atomic stock and order creation.** Validate published store, active product, quantity, currency, commission policy acceptance, terms and stock within a single database transaction. Lock product rows consistently. Do not decrement stock at mere draft submission unless an explicit expiring reservation policy is designed and tested. Confirmation must reserve/decrement once; cancellation must release/restore once; repeated requests must be idempotent.
+6. **Payment evidence is not verification.** Buyer-uploaded receipt evidence must be stored privately and associated with the order. Its state must remain `submitted/unverified` until an independent, authoritative bank/payment-provider verification occurs. Never label an uploaded receipt or seller assertion as verified payment.
+7. **No direct buyer-seller contact.** The product must not expose either party's private contact information to the other. Any operational message relay must be platform-mediated, logged, rate-limited and must not reveal direct contact details.
+8. **Abuse and privacy controls.** Apply request-size limits, schema validation, rate limiting, idempotency, token expiry/revocation, audit events without PII, retention/deletion rules, and safe error responses that do not reveal whether a private order exists.
+
+## Required automated acceptance tests
+
+- Public submission rejects malformed/unknown fields, invalid quantities, unpublished stores, inactive products, missing terms acceptance and unclassified commission categories.
+- Public submission never writes buyer PII to `customers`; seller customer list and seller order APIs cannot retrieve private buyer details, including by guessed order/customer IDs.
+- Tenant A cannot read or mutate tenant B's private buyer records or receipt evidence.
+- Raw bearer token is never persisted or logged; only its hash is stored. Status response contains an explicit allowlist and no buyer/seller contact data or payment-verification assertion.
+- Concurrent confirmation of the same order reserves stock exactly once. Concurrent orders cannot oversell tracked inventory. Cancellation releases a reservation exactly once.
+- Buyer receipt upload is private, size/type limited, malware-scanned where supported, and remains unverified until authoritative verification.
+- Terms version and acceptance timestamp are committed atomically with order creation.
+- Every error path rolls back all writes; retry with the same idempotency key cannot create duplicate orders, customers, evidence or stock movements.
+- Full browser tests cover mobile buyer checkout, seller order preparation/dispatch, buyer status lookup, complaint flow and privacy controls.
+
+## Release gate
+
+Keep public checkout fail-closed until all mandatory architecture items and acceptance tests pass in CI and a private staging environment. Do not deploy, migrate a production database, collect real customer data, or accept real payments as part of this work without separate Founder approval.
