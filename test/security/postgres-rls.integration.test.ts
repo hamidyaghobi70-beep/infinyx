@@ -830,10 +830,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     ]);
 
     await adminPool.query(
-      `INSERT INTO rinovyx_customer_attributions
+      `WITH referral AS (SELECT clock_timestamp() AS referred_at)
+       INSERT INTO rinovyx_customer_attributions
          (attribution_id, tenant_id, customer_id, campaign_id, referral_event_id, referred_at, expires_at)
-       VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-               clock_timestamp(), clock_timestamp() + interval '720 hours')`,
+       SELECT $1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+              referral.referred_at, referral.referred_at + interval '720 hours'
+         FROM referral`,
       [randomUUID(), tenantA, customerId, campaignId, randomUUID()]
     );
 
