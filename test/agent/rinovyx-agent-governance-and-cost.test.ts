@@ -41,6 +41,14 @@ describe("RINOVYX agent capability catalogue", () => {
   it("denies capabilities not explicitly assigned to an agent", () => {
     expect(authorizeRinovyxAgentOperation("sales", "finance.ledger.read").allowed).toBe(false);
   });
+
+  it("exposes deeply immutable policy data", () => {
+    const policies = listRinovyxAgentPolicies();
+    expect(Object.isFrozen(policies)).toBe(true);
+    expect(Object.isFrozen(policies[0])).toBe(true);
+    expect(Object.isFrozen(policies[0]?.allowedOperations)).toBe(true);
+    expect(() => (policies[0]?.allowedOperations as string[]).push("payout.execute")).toThrow();
+  });
 });
 
 describe("exact AI usage cost arithmetic", () => {
