@@ -13,16 +13,16 @@ export function resolveRinovyxStorefrontSlug(
   configuredBaseDomain: string | undefined
 ): string | null {
   if (typeof hostHeader !== "string" || typeof configuredBaseDomain !== "string") return null;
-  const baseDomain = configuredBaseDomain.trim().toLowerCase().replace(/\\.$/u, "");
+  const baseDomain = configuredBaseDomain.trim().toLowerCase().replace(/\.$/u, "");
   if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":") ||
-      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(baseDomain)) return null;
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(baseDomain)) return null;
 
   const rawHost = hostHeader.trim().toLowerCase();
-  if (!rawHost || rawHost.length > 300 || /[\\s,/@\\\\]/u.test(rawHost) ||
-      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(rawHost)) return null;
+  if (!rawHost || rawHost.length > 300 || /[\s,/@\\]/u.test(rawHost) ||
+      /[\u0000-\u001f\u007f-\u009f]/u.test(rawHost)) return null;
 
   // Accept an optional numeric port, but never parse userinfo, paths or URLs.
-  const host = rawHost.replace(/:\\d{1,5}$/u, "").replace(/\\.$/u, "");
+  const host = rawHost.replace(/:\d{1,5}$/u, "").replace(/\.$/u, "");
   if (!host || host.includes(":")) return null;
   const suffix = `.${baseDomain}`;
   if (!host.endsWith(suffix)) return null;
