@@ -79,6 +79,12 @@ describe("HTTP foundation", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("RINOVYX");
     expect(response.text).toContain("نسخه نمایشی");
+    expect(response.text).toContain('name="apple-mobile-web-app-capable" content="yes"');
+    expect(response.text).toContain('name="apple-mobile-web-app-status-bar-style" content="black-translucent"');
+    expect(response.text).toContain("viewport-fit=cover");
+    expect(response.text).toContain("Add to Home Screen");
+    expect(response.text).toContain("navigator.standalone===true");
+    expect(response.text).toContain("افزودن به صفحه اصلی");
     expect(response.text).toContain('value="ar"');
     expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
     expect(response.text).toContain("productNames");
