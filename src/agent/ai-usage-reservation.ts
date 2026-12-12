@@ -1,3 +1,5 @@
+import { POSTGRES_BIGINT_MAX } from "./ai-usage-cost.js";
+
 /**
  * Deterministic lifecycle for one AI usage reservation.
  *
@@ -74,7 +76,8 @@ export function createAiUsageReservation(
     throw new AiUsageReservationTransitionError("INVALID_CURRENCY");
   }
   if (typeof input.reservedMaximumMinorUnits !== "bigint" ||
-      input.reservedMaximumMinorUnits < 0n) {
+      input.reservedMaximumMinorUnits < 0n ||
+      input.reservedMaximumMinorUnits > POSTGRES_BIGINT_MAX) {
     throw new AiUsageReservationTransitionError("INVALID_RESERVED_AMOUNT");
   }
   return Object.freeze({ ...input, state: "RESERVED", actualCostMinorUnits: null });
@@ -111,8 +114,12 @@ export function transitionAiUsageReservation(
       if (typeof event.actualCostMinorUnits !== "bigint" || event.actualCostMinorUnits < 0n) {
         throw new AiUsageReservationTransitionError("INVALID_ACTUAL_COST");
       }
+      if (event.actualCostMinorUnits > POSTGRES_BIGINT_MAX) {
+        throw new AiUsageReservationTransitionError("ACTUAL_COST_OUT_OF_RANGE");
+      }
       if (event.actualCostMinorUnits > current.reservedMaximumMinorUnits) {
-        return next("RECONCILIATION_REQUIRED");
+        // Preserve provider evidence while refusing to silently exceed the budget.
+        return next("RECONCILIATION_REQUIRED", event.actualCostMinorUnits);
       }
       return next("SETTLED", event.actualCostMinorUnits);
     case "REQUIRE_RECONCILIATION":
