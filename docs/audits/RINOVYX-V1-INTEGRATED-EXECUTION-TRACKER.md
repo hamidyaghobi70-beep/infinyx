@@ -38,6 +38,8 @@ Remaining acceptance:
 
 Verified:
 - PR #212 explicitly lists provider-backed durable private storage and secure upload flows as outstanding.
+- A provider-neutral S3-compatible SigV4 signer now exists in `src/storage/private-object-storage.ts`, with short-lived PUT/GET URLs, HTTPS endpoint checks, constrained opaque object-key segments, and deterministic signature tests. CI run `49034736608` for commit `fe37868141df656ded3e8679864fc873281d17a2` completed successfully (run #6130).
+- This signer is not yet connected to an authenticated upload/download API, tenant/order authorization, object metadata persistence, or buyer receipt-evidence lifecycle. Therefore private receipt storage remains BLOCKED / NOT COMPLETE.
 - PR #212 explicitly lists the buyer receipt-evidence lifecycle as outstanding.
 - A receipt or seller assertion must not be treated as independent payment verification.
 
@@ -104,6 +106,7 @@ Remaining acceptance:
 
 Verified:
 - CI run `49029893287` for head `3f8dac8516a28df2e8d27e3b1db5ec83382ff1db` completed successfully: all 10 jobs passed, including Node 22/24 platform matrix, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
+- Latest focused CI run `49034736608` for commit `fe37868141df656ded3e8679864fc873281d17a2` also completed successfully (run #6130). This verifies the signer and its tests within the current branch; it does not close the end-to-end receipt upload or checkout gates.
 - This CI result applies only to that exact commit; it is not evidence that the outstanding V1 journeys are complete.
 - PR #212 has no unresolved inline review threads at the time of inspection.
 
