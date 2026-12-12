@@ -16,23 +16,41 @@ The agent is operated by RINOVYX on behalf of stores. It is one shared service w
 
 - No monthly subscription during the 10-store pilot.
 - Seller panel, storefront and basic Smart Marketing Agent service are included without a fixed monthly fee.
-- RINOVYX earns an **8% commission** on eligible completed sales recorded through the RINOVYX storefront/order flow.
-- The same 8% rate applies regardless of whether the buyer came from the seller's Instagram, existing audience, direct traffic, referral or the RINOVYX marketing agent.
+- RINOVYX earns a category-specific commission on eligible completed sales recorded through the RINOVYX storefront/order flow.
+- The applicable category rate is the same regardless of whether the buyer came from the seller's Instagram, existing audience, direct traffic, referral or the RINOVYX marketing agent.
 - A sale completed wholly outside RINOVYX, with no order recorded in the system, is outside this commission calculation.
-- The commission basis, rate and seller acceptance must be shown before store activation. No retroactive rate changes.
+- The commission category, rate, calculation basis and seller acceptance must be shown before store activation. No retroactive rate changes.
+- The 8% figure is a portfolio-level weighted-average revenue target across the actual category mix; it is not a flat rate and must never replace the category rate on an individual order.
 
 This is a commission-on-recorded-orders model. RINOVYX does not claim to detect or charge for every sale a seller makes outside the platform.
 
-## 3. Commission calculation
+## 3. Category commission schedule and calculation
 
-- Commission rate for the V1 pilot: 8% (800 basis points).
-- Calculate commission on the evidenced item amount actually paid after item-level discounts.
+The pilot working rates below restore the category-based schedule from the pre-correction product decision. The food category reflects the Founder's latest correction from 5% to 4%.
+
+| Product category | Commission |
+|---|---:|
+| Jewelry and accessories | 10% |
+| Apparel, bags and shoes | 10% |
+| Decor, handicrafts and art | 10% |
+| Cosmetics and personal care | 8% |
+| Home, kitchen and ordinary household goods | 8% |
+| Furniture and large household appliances | 6% |
+| Toys and children's products | 8% |
+| Books, stationery and cultural products | 6% |
+| Food and homemade food | 4% |
+| Tools, equipment and parts | 7% |
+| Mobile phones, computers and electronics | 5% |
+
+- Use one primary product category for each product. If a product fits multiple categories, the seller-selected primary category and applicable rate must be visible before publication and order placement.
+- Commission is calculated from the evidenced net merchandise amount actually paid after item-level discounts, multiplied by the snapshotted category rate. For quantity-based orders, the eligible item amount reflects unit price × quantity, less evidenced item discounts.
 - Exclude separately stated shipping charges and taxes from the commission base.
 - Unknown financial values remain pending; never treat missing values as zero.
 - Cancelled, unpaid, unfulfilled, undelivered, fully refunded or actively disputed orders do not create final commission.
-- Partial refunds reduce the eligible base proportionally, using auditable adjustments.
-- The applied rate and calculation basis must be snapshotted with the order and must not silently change later.
-- The 8% is gross platform commission revenue, not net profit. Agent, hosting, support, payment-evidence and operating costs must be measured separately.
+- Partial refunds reduce the eligible merchandise base proportionally, using auditable adjustments.
+- The applied category, rate, rate-policy version and calculation basis must be snapshotted with the order and must not silently change later.
+- The 8% weighted-average target is measured as total commission revenue divided by total eligible merchandise value across the portfolio. It is a planning metric, not a per-category rate, a guaranteed outcome or a reason to silently change a seller's rate.
+- Commission is gross platform revenue, not net profit. Agent, hosting, support and operating costs must be measured separately.
 
 ## 4. Simple order lifecycle
 
@@ -106,6 +124,6 @@ The pilot succeeds only if stores actually use their storefronts, the marketing 
 
 ## 10. Release gates
 
-Before public pilot activation, verify the storefront-to-order journey, immutable order snapshots, tenant isolation, 8% commission calculation and reversals, honest payment status, buyer receipt evidence, seller terms, privacy disclosures, audit trail, monitoring, backup/recovery and escalation for fraud/platform misuse.
+Before public pilot activation, verify the storefront-to-order journey, immutable order snapshots, tenant isolation, category-specific commission calculation and reversals, honest payment status, buyer receipt evidence, seller terms, privacy disclosures, audit trail, monitoring, backup/recovery and escalation for fraud/platform misuse.
 
 No merge, production database change, migration execution, Render configuration, provider activation, paid spend, payment operation, deployment or public activation is authorized by this document. Each remains separately approval-gated.
