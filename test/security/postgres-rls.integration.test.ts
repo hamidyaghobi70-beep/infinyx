@@ -1095,9 +1095,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const cancellableConfirmed = await request(app).post(`/store/orders/${cancellableId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(cancellableConfirmed.status).toBe(200);
-    const cancelled = await request(app).post(`/store/orders/${cancellableId}/cancel`)
+    const cancelledReservationOrder = await request(app).post(`/store/orders/${cancellableId}/cancel`)
       .query({ tenantId: tenantA }).send({});
-    expect(cancelled.status).toBe(200);
+    expect(cancelledReservationOrder.status).toBe(200);
     const releasedStock = await adminPool.query<{ stock_quantity: number }>(
       "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
       [tenantA, productId]
