@@ -23,6 +23,34 @@ function createCustomerPool(attributable = true) {
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
+      if (sql.includes("FROM customers") && sql.includes("ORDER BY created_at DESC")) {
+        return { rows: [
+          {
+            customer_id: "00000000-0000-4000-8000-000000000091",
+            record_type: "customer",
+            name: "Website Buyer",
+            email: "buyer@example.com",
+            phone: "+44123456789",
+            source: "website",
+            notes: "contact me at buyer@example.com",
+            archived_at: null,
+            created_at: new Date("2026-12-12T10:00:00.000Z"),
+            updated_at: new Date("2026-12-12T10:00:00.000Z")
+          },
+          {
+            customer_id: "00000000-0000-4000-8000-000000000092",
+            record_type: "customer",
+            name: "Manual Customer",
+            email: "manual@example.com",
+            phone: "+44987654321",
+            source: "manual",
+            notes: "Seller-entered CRM note",
+            archived_at: null,
+            created_at: new Date("2026-12-12T09:00:00.000Z"),
+            updated_at: new Date("2026-12-12T09:00:00.000Z")
+          }
+        ], rowCount: 2 };
+      }
       if (sql.includes("UPDATE customers SET record_type = 'customer'")) {
         return { rows: [{ record_type: "customer" }], rowCount: 1 };
       }
@@ -67,6 +95,29 @@ describe("RINOVYX Lead and Customer API boundary", () => {
       .send({ recordType: "lead", name: "Prospect" });
     expect(listed.status).toBe(401);
     expect(created.status).toBe(401);
+  });
+
+  it("redacts contact details for website-originated buyers in seller CRM responses", async () => {
+    const { pool } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const response = await request(app).get("/store/customers").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.customers).toHaveLength(2);
+    expect(response.body.customers[0]).toMatchObject({
+      name: "Website Buyer",
+      source: "website",
+      email: null,
+      phone: null,
+      notes: null
+    });
+    expect(response.body.customers[1]).toMatchObject({
+      name: "Manual Customer",
+      source: "manual",
+      email: "manual@example.com",
+      phone: "+44987654321",
+      notes: "Seller-entered CRM note"
+    });
   });
 
   it("rejects invalid tenant selectors, filters and customer input before database access", async () => {
