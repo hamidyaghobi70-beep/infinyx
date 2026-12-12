@@ -61,7 +61,7 @@ describe("RINOVYX Growth QR endpoint", () => {
 
     const response = await request(app)
       .get(`/growth/links/${linkId}/qr`)
-      .query({ tenantId: "tenant-a" });
+      .query({ tenantId: "00000000-0000-4000-8000-000000000022" });
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toMatch(/^image\/svg\+xml/u);
