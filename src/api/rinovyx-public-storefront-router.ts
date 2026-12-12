@@ -148,6 +148,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
   router.get("/seller/invite", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
     const rawCode = request.query.rvx_ref;
     const rawSlug = request.query.rvx_store;
     if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN) ||
