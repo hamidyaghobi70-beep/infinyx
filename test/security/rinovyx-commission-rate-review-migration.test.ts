@@ -12,6 +12,10 @@ describe("RINOVYX commission rate review migration 060", () => {
 
     expect(sql).toContain("Cannot correct pilot-2026-12-v2 rates after seller acceptance");
     expect(sql).toContain("d148cfb549a80f772512194a69021277faae62202b5be10ef5290da3408e71c4");
+    expect(sql).toContain("Unexpected pilot-2026-12-v2 category-rate rows");
+    expect(sql).toContain("SELECT count(*) FROM public.rinovyx_commission_category_rates");
+    expect(sql).toContain("actual.rate_bps IS DISTINCT FROM expected.rate_bps");
+    expect(sql).toContain("('food_home_made', 480)");
     expect(sql).toContain("DROP TRIGGER rinovyx_commission_category_rates_immutable");
     expect(sql).toContain("DROP TRIGGER rinovyx_commission_policy_versions_immutable");
     expect(sql).toContain("CREATE TRIGGER rinovyx_commission_category_rates_immutable");
