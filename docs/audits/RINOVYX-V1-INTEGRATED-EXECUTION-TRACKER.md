@@ -41,6 +41,8 @@ Verified:
 - A provider-neutral S3-compatible SigV4 signer now exists in `src/storage/private-object-storage.ts`, with short-lived PUT/GET URLs, HTTPS endpoint checks, constrained opaque object-key segments, and deterministic signature tests. CI run `49034736608` for commit `fe37868141df656ded3e8679864fc873281d17a2` completed successfully (run #6130).
 - This signer is not yet connected to an authenticated upload/download API, tenant/order authorization, object metadata persistence, or buyer receipt-evidence lifecycle. Therefore private receipt storage remains BLOCKED / NOT COMPLETE.
 - PR #212 explicitly lists the buyer receipt-evidence lifecycle as outstanding.
+- Migration 072 adds private buyer receipt-evidence metadata and event history, forced tenant RLS, no direct runtime table privileges, and a narrow token-bound SECURITY DEFINER recording function. The function accepts only unexpired buyer tokens for confirmed/fulfilled storefront orders and validates opaque order-bound object keys, allowed content types, a 5 MiB ceiling and SHA-256 metadata.
+- Migration 072 is a database boundary only: it does not upload bytes, verify that an object exists in storage, expose buyer retrieval, or implement evidence review. The API must call the recording function only after a private-storage upload has been independently checked; until that flow exists, receipt evidence remains BLOCKED / NOT COMPLETE.
 - A receipt or seller assertion must not be treated as independent payment verification.
 
 Remaining acceptance:
@@ -109,7 +111,7 @@ Remaining acceptance:
 Verified:
 - CI run `49029893287` for head `3f8dac8516a28df2e8d27e3b1db5ec83382ff1db` completed successfully: all 10 jobs passed, including Node 22/24 platform matrix, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
 - Latest focused CI run `49034736608` for commit `fe37868141df656ded3e8679864fc873281d17a2` also completed successfully (run #6130). This verifies the signer and its tests within the current branch; it does not close the end-to-end receipt upload or checkout gates.
-- Full CI run `49035777288` (run #6149) completed successfully for the exact current PR head `352ee9ec6e455907fe8335458b55e1d79601df05`: all 10 jobs passed. This includes Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
+- Full CI run `49038686370` (run #6195) completed successfully for exact head `3caf4495ddef505b6f499e43f62d8fadec81f6ab`: all 10 jobs passed, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability. Subsequent migration 072, its integration assertions and the updated 69-migration upgrade check were committed after this run and require a fresh CI result.
 - The current head also hardens Smart Marketing Agent context selection so drafts are generated only for active, non-archived products with positive tracked stock (or untracked stock). The API tests assert both SQL predicates.
 - iPhone/iPad PWA-style installation is now implemented for the authenticated private demo: iOS standalone metadata, a localized Safari “Add to Home Screen” helper (including iPadOS desktop-mode detection), a scoped service worker that caches only the manifest/icon shell, and authenticated asset routes. `test/api/app.test.ts` covers the private route/session, manifest, icon, service-worker scope and the iOS installation instructions. The latest full CI result on the preceding iOS implementation commit passed all 10 jobs; subsequent line-break and regression-test changes are awaiting their own CI run.
 - iOS remains PWA-style, not a native App Store app. The dedicated 180×180 PNG Apple touch icon is implemented and covered by authenticated-route/PNG-signature tests. Physical iPhone/iPad verification of installation, launch, layout, icon rendering and session expiry remains a pilot acceptance item; desktop CI does not prove device-level iOS compatibility.
@@ -122,6 +124,13 @@ Remaining acceptance:
 - Perform non-production backup and restore verification with documented recovery evidence.
 - Verify security controls, rate limits, trusted proxy assumptions, storage failure behavior, audit redaction and cross-tenant isolation.
 - Review the Cloudflare bot's reported failed, not-deployed build for commit `3f8dac8` as a configuration anomaly; do not infer that a production deployment occurred from that bot comment.
+
+## Latest execution update — 2026-12-13
+
+- Added migration 072 for the private buyer receipt-evidence metadata boundary. It is intentionally not described as an upload feature: provider upload, post-upload object verification, buyer-facing retrieval and review-state workflow remain unimplemented.
+- Added PostgreSQL integration assertions for forced RLS, runtime-role table denial, function ACLs, token expiry/order-state binding and metadata validation.
+- Updated historical migration-upgrade CI from 68 to 69 current migrations. The new CI run must pass before this work is accepted.
+- Current policy remains unchanged: public checkout returns 503; no merge, deployment, production migration, real payment or outbound marketing.
 
 ## Global execution and release constraints
 
