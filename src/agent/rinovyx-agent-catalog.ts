@@ -47,29 +47,36 @@ export interface RinovyxAgentPolicy {
   readonly allowedOperations: readonly RinovyxAgentOperation[];
 }
 
+function immutablePolicy(policy: RinovyxAgentPolicy): RinovyxAgentPolicy {
+  return Object.freeze({
+    ...policy,
+    allowedOperations: Object.freeze([...policy.allowedOperations])
+  });
+}
+
 const POLICIES: readonly RinovyxAgentPolicy[] = Object.freeze([
-  { id: "coordinator", label: "عامل مرکزی", allowedOperations: ["workflow.delegate"] },
-  { id: "marketing", label: "عامل بازاریابی هوشمند", allowedOperations: [
+  immutablePolicy({ id: "coordinator", label: "عامل مرکزی", allowedOperations: ["workflow.delegate"] }),
+  immutablePolicy({ id: "marketing", label: "عامل بازاریابی هوشمند", allowedOperations: [
     "store.read", "product.read", "marketing.plan", "marketing.content_draft",
     "marketing.performance.read"
-  ] },
-  { id: "sales", label: "عامل فروش هوشمند", allowedOperations: [
+  ] }),
+  immutablePolicy({ id: "sales", label: "عامل فروش هوشمند", allowedOperations: [
     "store.read", "product.read", "customer.read", "order.read", "customer.reply_draft"
-  ] },
-  { id: "support", label: "عامل پشتیبانی هوشمند", allowedOperations: [
+  ] }),
+  immutablePolicy({ id: "support", label: "عامل پشتیبانی هوشمند", allowedOperations: [
     "customer.read", "order.read", "customer.reply_draft"
-  ] },
-  { id: "finance", label: "عامل مالی و حسابداری", allowedOperations: [
+  ] }),
+  immutablePolicy({ id: "finance", label: "عامل مالی و حسابداری", allowedOperations: [
     "order.read", "finance.commission.preview", "finance.ledger.read",
     "finance.reconciliation.propose"
-  ] },
-  { id: "analytics", label: "عامل تحلیل و هوش تجاری", allowedOperations: [
+  ] }),
+  immutablePolicy({ id: "analytics", label: "عامل تحلیل و هوش تجاری", allowedOperations: [
     "store.read", "product.read", "order.read", "marketing.performance.read",
     "finance.ledger.read", "analytics.report.read"
-  ] },
-  { id: "product", label: "عامل مدیریت محصولات", allowedOperations: [
+  ] }),
+  immutablePolicy({ id: "product", label: "عامل مدیریت محصولات", allowedOperations: [
     "product.read", "product.propose_update"
-  ] }
+  ] })
 ]);
 
 const APPROVALS: Readonly<Partial<Record<RinovyxAgentOperation, RinovyxApprovalClass>>> =
