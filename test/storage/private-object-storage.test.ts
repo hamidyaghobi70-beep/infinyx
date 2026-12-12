@@ -91,4 +91,15 @@ describe("private S3-compatible object URL signing", () => {
     expect(head.expiresAt).toBe("2026-12-13T00:01:00.000Z");
   });
 
+
+  it("creates a signed DELETE URL for private orphan cleanup", () => {
+    const result = createPrivateObjectStorage(config).createDeleteUrl(
+      "buyer-receipts/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002",
+      60,
+      new Date("2026-12-13T00:00:00.000Z")
+    );
+    expect(new URL(result.url).searchParams.get("X-Amz-Expires")).toBe("60");
+    expect(new URL(result.url).searchParams.get("X-Amz-Signature")).toMatch(/^[a-f0-9]{64}$/u);
+  });
+
 });
