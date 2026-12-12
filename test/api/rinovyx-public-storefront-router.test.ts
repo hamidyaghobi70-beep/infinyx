@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
@@ -401,7 +402,7 @@ describe("RINOVYX public storefront host routing", () => {
       if (init?.method === "PUT") return new Response(null, { status: 200 });
       if (init?.method === "HEAD") return new Response(null, {
         status: 200,
-        headers: { "content-length": String(bytes.length), "content-type": "image/png" }
+        headers: { "content-length": String(bytes.length), "content-type": "image/png", "x-amz-meta-sha256": createHash("sha256").update(bytes).digest("hex") }
       });
       if (init?.method === "DELETE") return new Response(null, { status: 204 });
       return new Response(null, { status: 405 });
@@ -453,7 +454,7 @@ describe("RINOVYX public storefront host routing", () => {
       if (init?.method === "PUT") return new Response(null, { status: 200 });
       if (init?.method === "HEAD") return new Response(null, {
         status: 200,
-        headers: { "content-length": String(bytes.length + 1), "content-type": "image/png" }
+        headers: { "content-length": String(bytes.length + 1), "content-type": "image/png", "x-amz-meta-sha256": createHash("sha256").update(bytes).digest("hex") }
       });
       if (init?.method === "DELETE") return new Response(null, { status: 204 });
       return new Response(null, { status: 405 });
