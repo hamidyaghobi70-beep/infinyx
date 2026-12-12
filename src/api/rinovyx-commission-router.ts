@@ -370,7 +370,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           }
           const categoryAllocation = allocateRinovyxCategoryCommissionMinorUnits(items.map(item => ({
             itemId: item.order_item_id,
-            eligibleNetMinorUnits: BigInt(item.commission_basis_minor_units!),
+            commissionBasisMinorUnits: BigInt(item.commission_basis_minor_units!),
             rateBps: item.commission_rate_bps!
           })));
           categoryItems = items.map(item => ({
@@ -381,7 +381,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             commission_basis_minor_units: item.commission_basis_minor_units!,
             commission_minor_units: categoryAllocation.items.find(result => result.itemId === item.order_item_id)!.commissionMinorUnits.toString()
           }));
-          eligible = categoryAllocation.eligibleNetMinorUnits;
+          eligible = categoryAllocation.commissionBasisMinorUnits;
           commission = categoryAllocation.commissionMinorUnits;
           const distinctRates = [...new Set(categoryItems.map(item => item.commission_rate_bps))];
           commissionRateBps = distinctRates.length === 1 ? distinctRates[0]! : null;
