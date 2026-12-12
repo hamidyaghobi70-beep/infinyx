@@ -15,6 +15,16 @@ exports.up = (pgm) => {
     CREATE FUNCTION prevent_rinovyx_customer_buyer_identity_rewrite()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
+      IF TG_OP = 'INSERT' THEN
+        IF NEW.buyer_user_id IS NOT NULL THEN
+          RAISE EXCEPTION 'Verified buyer identity may only be bound by the trusted referral intake';
+        END IF;
+        RETURN NEW;
+      END IF;
+      IF OLD.buyer_user_id IS NULL AND NEW.buyer_user_id IS NOT NULL
+         AND current_setting('app.buyer_identity_binding_user_id', true) IS DISTINCT FROM NEW.buyer_user_id::text THEN
+        RAISE EXCEPTION 'Buyer identity binding requires the trusted referral intake context';
+      END IF;
       IF OLD.buyer_user_id IS NOT NULL
          AND NEW.buyer_user_id IS DISTINCT FROM OLD.buyer_user_id THEN
         RAISE EXCEPTION 'Verified buyer identity binding is immutable';
@@ -27,7 +37,7 @@ exports.up = (pgm) => {
     END;
     $function$;
     CREATE TRIGGER customers_buyer_identity_immutable
-      BEFORE UPDATE ON customers
+      BEFORE INSERT OR UPDATE ON customers
       FOR EACH ROW EXECUTE FUNCTION prevent_rinovyx_customer_buyer_identity_rewrite();
     REVOKE ALL ON FUNCTION prevent_rinovyx_customer_buyer_identity_rewrite() FROM PUBLIC;
   `);
