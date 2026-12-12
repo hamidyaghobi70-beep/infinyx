@@ -26,7 +26,7 @@ describe("RINOVYX Growth Engine primitives", () => {
     expect(buildRinovyxGrowthUrl({ ...common, kind: "store" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
     expect(buildRinovyxGrowthUrl({ ...common, kind: "customer_invite" }, "https://rinovyx.ir", code))
-      .toContain("https://blue-house.rinovyx.ir/?rvx_ref="
+      .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
     expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref="
     expect(() => buildRinovyxGrowthUrl({ ...common, kind: "store" }, "http://rinovyx.ir", code)).toThrow(/HTTPS/u);
