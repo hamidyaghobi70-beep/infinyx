@@ -80,7 +80,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     const app = express();
     app.use(express.json());
     app.use(createRinovyxFollowUpRouter(unusedPool as never));
-    const response = await request(app).post("/store/follow-ups/agent/suggest")
+    const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId: "tenant-a" })
       .send({ customerId: "00000000-0000-4000-8000-000000000002" });
     expect(response.status).toBe(401);
@@ -88,9 +88,9 @@ describe("RINOVYX internal Follow-up API boundary", () => {
 
   it("validates acquisition-agent input before database access", async () => {
     const app = await authenticatedApp();
-    const invalidId = await request(app).post("/store/follow-ups/agent/suggest")
+    const invalidId = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId: "tenant-a" }).send({ customerId: "bad-id" });
-    const unexpected = await request(app).post("/store/follow-ups/agent/suggest")
+    const unexpected = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId: "tenant-a" })
       .send({ customerId: "00000000-0000-4000-8000-000000000002", sendMessage: true });
     expect(invalidId.status).toBe(400);
@@ -111,7 +111,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     });
     app.use(express.json());
     app.use(createRinovyxFollowUpRouter(pool as never));
-    const response = await request(app).post("/store/follow-ups/agent/suggest")
+    const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId }).send({ customerId });
 
     expect(response.status).toBe(200);
@@ -138,7 +138,7 @@ describe("RINOVYX internal Follow-up API boundary", () => {
     });
     app.use(express.json());
     app.use(createRinovyxFollowUpRouter(pool as never));
-    const response = await request(app).post("/store/follow-ups/agent/suggest")
+    const response = await request(app).post("/marketing/agent/recovery/suggest")
       .query({ tenantId: "00000000-0000-4000-8000-000000000099" }).send({ customerId });
 
     expect(response.status).toBe(404);
