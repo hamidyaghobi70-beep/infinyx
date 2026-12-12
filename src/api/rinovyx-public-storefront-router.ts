@@ -310,7 +310,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         return;
       }
 
-      const tokenHash = createHash("sha256").update(tokenMatch[1], "utf8").digest();
+      const buyerToken = tokenMatch[1];
+      if (!buyerToken) { response.status(400).json({ error: "invalid_buyer_receipt_token" }); return; }
+      const tokenHash = createHash("sha256").update(buyerToken, "utf8").digest();
       void (async () => {
         const statusResult = await pool.query<{ order_status: Record<string, unknown> | null }>(
           "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
@@ -335,6 +337,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         const objectKey = `buyer-receipts/${orderId}/${randomUUID()}`;
         const digest = createHash("sha256").update(bytes).digest();
         const digestHex = digest.toString("hex");
+        const uploadBody = new ArrayBuffer(bytes.length);
+        new Uint8Array(uploadBody).set(bytes);
         const cleanup = async (): Promise<void> => {
           try {
             const deletion = storage.createDeleteUrl(objectKey, 60);
@@ -347,7 +351,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           const uploaded = await fetcher(upload.url, {
             method: "PUT",
             headers: { "content-type": contentType, "x-amz-meta-sha256": digestHex },
-            body: bytes,
+            body: uploadBody,
             signal: AbortSignal.timeout(15000)
           });
           if (!uploaded.ok) throw new Error("Private object upload failed.");
