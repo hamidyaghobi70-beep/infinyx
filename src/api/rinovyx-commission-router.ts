@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { calculateRinovyxCommissionMinorUnits } from "../core/rinovyx-commission-policy.js";
+import { allocateRinovyxCategoryCommissionMinorUnits, calculateRinovyxCommissionMinorUnits } from "../core/rinovyx-commission-policy.js";
 import { isRinovyxCommissionOrderEligible } from "../core/rinovyx-commission-eligibility.js";
 import { getRinovyxSettlementDate } from "../core/rinovyx-daily-settlement-policy.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -313,6 +313,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           commission_rate_bps: number;
           commission_policy_version: string;
           net_minor_units: string;
+          commission_minor_units: string;
         }> = [];
 
         if (order.order_origin === "storefront") {
@@ -357,20 +358,21 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           if (acceptedPolicies.length !== policyVersions.length) {
             return { kind: "policy_acceptance_required" as const };
           }
+          const categoryAllocation = allocateRinovyxCategoryCommissionMinorUnits(items.map(item => ({
+            itemId: item.order_item_id,
+            eligibleNetMinorUnits: BigInt(item.net_minor_units!),
+            rateBps: item.commission_rate_bps!
+          })));
           categoryItems = items.map(item => ({
             order_item_id: item.order_item_id,
             category_code: item.category_code!,
             commission_rate_bps: item.commission_rate_bps!,
             commission_policy_version: item.commission_policy_version!,
-            net_minor_units: item.net_minor_units!
+            net_minor_units: item.net_minor_units!,
+            commission_minor_units: categoryAllocation.items.find(result => result.itemId === item.order_item_id)!.commissionMinorUnits.toString()
           }));
-          eligible = 0n;
-          commission = 0n;
-          for (const item of categoryItems) {
-            const itemNet = BigInt(item.net_minor_units);
-            eligible += itemNet;
-            commission += calculateRinovyxCommissionMinorUnits(itemNet, item.commission_rate_bps);
-          }
+          eligible = categoryAllocation.eligibleNetMinorUnits;
+          commission = categoryAllocation.commissionMinorUnits;
           const distinctRates = [...new Set(categoryItems.map(item => item.commission_rate_bps))];
           commissionRateBps = distinctRates.length === 1 ? distinctRates[0]! : null;
         } else {
@@ -433,9 +435,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const assessmentId = randomUUID();
         if (order.order_origin === "storefront") {
           for (const item of categoryItems) {
-            const itemCommission = calculateRinovyxCommissionMinorUnits(
-              BigInt(item.net_minor_units), item.commission_rate_bps
-            );
+            const itemCommission = BigInt(item.commission_minor_units);
             await tx.query(
               `INSERT INTO rinovyx_commission_assessment_items
                  (assessment_item_id, tenant_id, assessment_id, order_id, order_item_id,
