@@ -161,7 +161,16 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
+    expect(response.body.draft.variants).toHaveLength(3);
+    expect(new Set(response.body.draft.variants).size).toBe(3);
+    expect(response.body.draft.variants.every((variant: unknown) =>
+      typeof variant === "string" && variant.includes("محصول آزمایشی")
+    )).toBe(true);
     expect(response.body.draft.callToAction).toBeTruthy();
+    expect(response.body.draft.safetyNotes).toEqual(expect.arrayContaining([
+      expect.stringContaining("پیش‌نویس"),
+      expect.stringContaining("هیچ درخواست یا هزینه‌ای")
+    ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
