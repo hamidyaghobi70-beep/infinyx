@@ -113,7 +113,7 @@ export function createRinovyxFulfillmentRouter(pool: Pool): Router {
         const next = NEXT[order.fulfillment_status];
         if (!next) return "terminal" as const;
         await tx.query(
-          "UPDATE orders SET fulfillment_status = $1, status = CASE WHEN $1 = 'completed' AND status = 'confirmed' THEN 'fulfilled' ELSE status END, fulfilled_at = CASE WHEN $1 = 'completed' AND status = 'confirmed' THEN now() ELSE fulfilled_at END, updated_at = now() WHERE tenant_id = $2 AND order_id = $3::uuid",
+          "UPDATE orders SET fulfillment_status = $1::varchar, status = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN 'fulfilled' ELSE status END, fulfilled_at = CASE WHEN $1::varchar = 'completed' AND status = 'confirmed' THEN now() ELSE fulfilled_at END, updated_at = now() WHERE tenant_id = $2 AND order_id = $3::uuid",
           [next, selectedTenant, orderId]
         );
         await tx.query(
