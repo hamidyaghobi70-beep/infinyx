@@ -2843,6 +2843,14 @@ const fixtureClient = await adminPool.connect();
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
+    for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
+      const advanced = await request(app)
+        .post(`/store/orders/${orderId}/fulfillment/advance`)
+        .query({ tenantId: tenantA })
+        .send({});
+      expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
+      expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
+    }
     const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
