@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxGrowthRouter } from "../../src/api/rinovyx-growth-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+const productId = "00000000-0000-4000-8000-000000000002";
+
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
   query: async () => { throw new Error("Database must not be accessed."); }
