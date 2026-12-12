@@ -144,6 +144,9 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.storefront_definition).toMatch(/availability_status\s*=\s*'active'/iu);
     expect(result.rows[0]!.storefront_definition).toMatch(/stock_quantity\s+IS\s+NULL/iu);
     expect(result.rows[0]!.storefront_definition).toMatch(/stock_quantity\s*>\s*0/iu);
+    expect(result.rows[0]!.order_definition).toMatch(/availability_status\s*=\s*'active'/iu);
+    expect(result.rows[0]!.order_definition).toMatch(/stock_quantity\s+IS\s+NULL/iu);
+    expect(result.rows[0]!.order_definition).toMatch(/stock_quantity\s*>?=\s*item_quantity/iu);
     expect(result.rows[0]!.storefront_public_execute).toBe(false);
     expect(result.rows[0]!.storefront_runtime_execute).toBe(true);
     expect(result.rows[0]!.order_public_execute).toBe(false);
