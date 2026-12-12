@@ -90,6 +90,7 @@ exports.up = pgm => {
       new_evidence_id uuid := gen_random_uuid();
     BEGIN
       IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
+         OR requested_content_type IS NULL
          OR requested_content_type NOT IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
          OR requested_byte_size IS NULL OR requested_byte_size NOT BETWEEN 1 AND 5242880
          OR requested_sha256 IS NULL OR octet_length(requested_sha256) <> 32
