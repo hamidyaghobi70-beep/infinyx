@@ -1,5 +1,5 @@
 import {
-  createRinovyxMarketingPlan,
+  createRinovyxMarketingDraft,
   type RinovyxMarketingProductContext
 } from "./rinovyx-marketing-agent.js";
 
@@ -8,7 +8,7 @@ export interface RinovyxLocalAgentRequest {
   readonly context: RinovyxMarketingProductContext;
 }
 
-export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingPlan>;
+export type RinovyxLocalAgentResult = ReturnType<typeof createRinovyxMarketingDraft>;
 
 /**
  * RINOVYX V1 exposes one centrally operated Smart Marketing Agent.
@@ -20,6 +20,6 @@ export class RinovyxLocalAgentOrchestrator {
     if (!request || typeof request !== "object" || request.agent !== "marketing") {
       throw new TypeError("Only the RINOVYX Smart Marketing Agent is available.");
     }
-    return createRinovyxMarketingPlan(request.context);
+    return createRinovyxMarketingDraft(request.context);
   }
 }
