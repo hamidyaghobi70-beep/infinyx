@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createRinovyxMarketingPlan } from "../../src/core/rinovyx-marketing-agent.js";
+import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const base = {
   storeName: "فروشگاه نمونه",
   businessDescription: "فروش محصولات مراقبت از پوست",
-  websiteUrl: "https://example.test",
+  websiteUrl: "https://example.test/store",
   productName: "کرم مرطوب‌کننده",
   productDescription: "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه.",
   priceMinorUnits: "1250000",
@@ -12,36 +12,49 @@ const base = {
   channel: "instagram" as const
 };
 
-describe("RINOVYX local-first marketing agent", () => {
-  it("creates three distinct content angles without inventing product claims", () => {
-    const plan = createRinovyxMarketingPlan(base);
-    expect(plan.contentVariants).toHaveLength(3);
-    expect(new Set(plan.contentVariants.map(item => item.angle)).size).toBe(3);
-    expect(plan.contentVariants.every(item => item.primaryText.includes(base.productName))).toBe(true);
-    expect(plan.mode).toBe("local_rules_no_external_ai");
+describe("RINOVYX single Smart Marketing Agent", () => {
+  it("creates three distinct local promotional drafts without inventing product claims", () => {
+    const draft = createRinovyxMarketingDraft(base);
+    expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(draft.caption).toContain(base.productName);
+    expect(draft.caption).toContain(base.productDescription);
+    expect(draft.variants).toHaveLength(3);
+    expect(new Set(draft.variants).size).toBe(3);
+    expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
+    expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
+    expect(draft.mode).toBe("local_rules_no_external_ai");
   });
 
-  it("reports missing product and store context and lowers readiness", () => {
-    const complete = createRinovyxMarketingPlan(base);
-    const incomplete = createRinovyxMarketingPlan({
+  it("routes interested customers to the store instead of inviting private messages", () => {
+    const draft = createRinovyxMarketingDraft(base);
+    expect(draft.callToAction).toContain("https://example.test/store");
+    expect(draft.callToAction).not.toContain("پیام بدهید");
+    expect(draft.destinationUrl).toBe("https://example.test/store");
+  });
+
+  it("reports missing or invalid information instead of inventing it", () => {
+    const draft = createRinovyxMarketingDraft({
       ...base, productDescription: null, businessDescription: null,
-      priceMinorUnits: "invalid", currencyCode: null
+      priceMinorUnits: "invalid", currencyCode: null, websiteUrl: "javascript:alert(1)"
     });
-    expect(incomplete.readiness.score).toBeLessThan(complete.readiness.score);
-    expect(incomplete.readiness.missingInputs).toContain("توضیحات دقیق محصول");
-    expect(incomplete.readiness.missingInputs).toContain("قیمت معتبر محصول");
+    expect(draft.missingInformation).toContain("توضیحات محصول");
+    expect(draft.missingInformation).toContain("قیمت معتبر محصول");
+    expect(draft.missingInformation).toContain("لینک معتبر فروشگاه");
+    expect(draft.destinationUrl).toBeNull();
+    expect(draft.variants.join(" ")).not.toContain("تخفیف ویژه");
   });
 
-  it("keeps publishing and paid advertising outside the agent plan", () => {
-    const plan = createRinovyxMarketingPlan(base);
-    expect(plan.safetyNotes.join(" ")).toContain("انتشار");
-    expect(plan.executionChecklist.join(" ")).toContain("تأیید فروشگاه");
+  it("keeps publishing and paid advertising outside the agent", () => {
+    const draft = createRinovyxMarketingDraft(base);
+    expect(draft.safetyNotes.join(" ")).toContain("انتشار");
+    expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح فروشنده");
+    expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
   });
 
   it("removes control characters from untrusted product text", () => {
-    const plan = createRinovyxMarketingPlan({
+    const draft = createRinovyxMarketingDraft({
       ...base, productName: "محصول\u0000 تست"
     });
-    expect(plan.productName).toBe("محصول  تست");
+    expect(draft.productName).toBe("محصول تست");
   });
 });

@@ -34,12 +34,16 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/products", methods: ["post"] },
       { path: "/store/products/:productId", methods: ["patch"] },
       { path: "/store/products/:productId/archive", methods: ["patch"] },
+      { path: "/store/storefront", methods: ["get"] },
+      { path: "/store/storefront", methods: ["patch"] },
+      { path: "/store/storefront/publish", methods: ["post"] },
+      { path: "/store/storefront/unpublish", methods: ["post"] },
       { path: "/store/customers", methods: ["get"] },
       { path: "/store/customers", methods: ["post"] },
       { path: "/store/customers/:customerId", methods: ["patch"] },
       { path: "/store/customers/:customerId/convert", methods: ["post"] },
       { path: "/store/customers/:customerId/archive", methods: ["patch"] },
-      { path: "/store/follow-ups/agent/suggest", methods: ["post"] },
+      { path: "/marketing/agent/recovery/suggest", methods: ["post"] },
       { path: "/store/follow-ups", methods: ["get"] },
       { path: "/store/follow-ups", methods: ["post"] },
       { path: "/store/follow-ups/:followUpId", methods: ["patch"] },
@@ -55,10 +59,12 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/marketing/campaigns", methods: ["post"] },
       { path: "/marketing/campaigns/:campaignId", methods: ["patch"] },
       { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
-      { path: "/marketing/agent/plan", methods: ["post"] },
+      { path: "/marketing/agent/draft", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
-      { path: "/analytics/agent/summary", methods: ["get"] },
-      { path: "/sales/assistant/reply-suggestion", methods: ["post"] },
+      { path: "/marketing/agent/analysis/summary", methods: ["get"] },
+      { path: "/marketing/agent/reply-suggestion", methods: ["post"] },
+      { path: "/commission/policy", methods: ["get"] },
+      { path: "/commission/policy/accept", methods: ["post"] },
       { path: "/commission/rates", methods: ["post"] },
       { path: "/commission/statements", methods: ["get"] },
       { path: "/commission/orders/:orderId/assess", methods: ["post"] },
@@ -76,6 +82,21 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
       { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
     ]);
+  });
+
+  it("exposes only the Smart Marketing Agent in the V1 authenticated API", () => {
+    const pool = { connect() {}, query() {} } as unknown as Pool;
+    const router = createRinovyxAuthenticatedApiRouter(pool);
+    const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
+    const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
+
+    expect(paths).toContain("/marketing/agent/draft");
+    expect(paths).toContain("/marketing/agent/performance");
+    expect(paths).toContain("/marketing/agent/analysis/summary");
+    expect(paths).toContain("/marketing/agent/recovery/suggest");
+    expect(paths).toContain("/marketing/agent/reply-suggestion");
+    expect(paths).not.toContain("/analytics/agent/summary");
+    expect(paths).not.toContain("/sales/assistant/reply-suggestion");
   });
 
   it("rejects a missing pool before composing route handlers", () => {

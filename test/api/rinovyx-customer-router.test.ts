@@ -12,7 +12,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-function createCustomerPool(attributable = true) {
+function createCustomerPool(attributable = true, sourceForUpdate = "website") {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
@@ -22,6 +22,40 @@ function createCustomerPool(attributable = true) {
       }
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
+      }
+      if (sql.includes("SELECT source FROM customers")) {
+        return { rows: [{ source: sourceForUpdate }], rowCount: 1 };
+      }
+      if (sql.includes("FROM customers") && sql.includes("ORDER BY created_at DESC")) {
+        return { rows: [
+          {
+            customer_id: "00000000-0000-4000-8000-000000000091",
+            record_type: "customer",
+            name: "Website Buyer",
+            email: "buyer@example.com",
+            phone: "+44123456789",
+            source: "website",
+            notes: "contact me at buyer@example.com",
+            archived_at: null,
+            created_at: new Date("2026-12-12T10:00:00.000Z"),
+            updated_at: new Date("2026-12-12T10:00:00.000Z")
+          },
+          {
+            customer_id: "00000000-0000-4000-8000-000000000092",
+            record_type: "customer",
+            name: "Manual Customer",
+            email: "manual@example.com",
+            phone: "+44987654321",
+            source: "manual",
+            notes: "Seller-entered CRM note",
+            archived_at: null,
+            created_at: new Date("2026-12-12T09:00:00.000Z"),
+            updated_at: new Date("2026-12-12T09:00:00.000Z")
+          }
+        ], rowCount: 2 };
+      }
+      if (sql.includes("UPDATE customers SET notes")) {
+        return { rows: [{ customer_id: "00000000-0000-4000-8000-000000000091" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE customers SET record_type = 'customer'")) {
         return { rows: [{ record_type: "customer" }], rowCount: 1 };
@@ -69,6 +103,46 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(created.status).toBe(401);
   });
 
+  it("redacts contact details for website-originated buyers in seller CRM responses", async () => {
+    const { pool } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const response = await request(app).get("/store/customers").query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.body.customers).toHaveLength(2);
+    expect(response.body.customers[0]).toMatchObject({
+      name: "Website Buyer",
+      source: "website",
+      email: null,
+      phone: null,
+      notes: null
+    });
+    expect(response.body.customers[1]).toMatchObject({
+      name: "Manual Customer",
+      source: "manual",
+      email: "manual@example.com",
+      phone: "+44987654321",
+      notes: "Seller-entered CRM note"
+    });
+  });
+
+  it("binds manual CRM update values instead of interpolating them into SQL", async () => {
+    const { pool, calls } = createCustomerPool(true, "manual");
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000091";
+
+    const response = await request(app).patch("/store/customers/" + customerId)
+      .query({ tenantId }).send({ notes: "Follow up next week", source: "referral" });
+
+    expect(response.status).toBe(200);
+    const update = calls.find(call => call.sql.includes("UPDATE customers SET notes"));
+    expect(update?.sql).toContain("notes = $1");
+    expect(update?.sql).toContain("source = $2");
+    expect(update?.sql).toContain("customer_id = $3::uuid AND tenant_id = $4");
+    expect(update?.sql).not.toMatch(/customer_id = [0-9]+::uuid/);
+    expect(update?.values).toEqual(["Follow up next week", "referral", customerId, tenantId]);
+  });
+
   it("rejects invalid tenant selectors, filters and customer input before database access", async () => {
     const app = await authenticatedApp();
     const tenant = await request(app).get("/store/customers").query({ tenantId: " " });
@@ -85,6 +159,23 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(email.status).toBe(400);
     expect(source.status).toBe(400);
     expect(fields.status).toBe(400);
+  });
+
+  it("prevents sellers from unredacting or editing website buyer contact data", async () => {
+    const { pool, calls } = createCustomerPool();
+    const app = await appWithPool(pool);
+    const customerId = "00000000-0000-4000-8000-000000000091";
+
+    const sourceChange = await request(app).patch(`/store/customers/${customerId}`)
+      .query({ tenantId }).send({ source: "manual" });
+    const contactChange = await request(app).patch(`/store/customers/${customerId}`)
+      .query({ tenantId }).send({ email: "revealed@example.com" });
+
+    expect(sourceChange.status).toBe(409);
+    expect(contactChange.status).toBe(409);
+    expect(sourceChange.body).toEqual({ error: "website_buyer_data_managed_by_platform" });
+    expect(contactChange.body).toEqual({ error: "website_buyer_data_managed_by_platform" });
+    expect(calls.filter(call => call.sql.includes("UPDATE customers SET")).length).toBe(0);
   });
 
   it("rejects malformed IDs, conversion bodies and archive states", async () => {

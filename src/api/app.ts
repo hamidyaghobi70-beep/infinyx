@@ -17,6 +17,7 @@ export interface ApiAppOptions {
   readonly demoSessionSecret?: string;
   /** Restrict every route except /health for a dedicated demo-only Render service. */
   readonly demoOnly?: boolean;
+  readonly publicRouter?: Router;
   readonly authenticatedApi?: {
     readonly middleware: RequestHandler;
     readonly router: Router;
@@ -198,6 +199,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     );
   }
   application.use(express.json({ limit: "100kb" }));
+  if (options.publicRouter) application.use(options.publicRouter);
 
   application.get("/", (_req, res) => {
     res.sendFile("public/index.html", { root: process.cwd() });

@@ -79,16 +79,16 @@ describe("RINOVYX sales assistant API boundary", () => {
     const app = express();
     app.use(express.json());
     app.use(createRinovyxSalesAssistantRouter(unavailablePool as never));
-    const response = await request(app).post("/sales/assistant/reply-suggestion")
+    const response = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId }).send({ productId });
     expect(response.status).toBe(401);
   });
 
   it("rejects invalid identifiers and unknown fields before database access", async () => {
     const app = await createApp(unavailablePool);
-    const invalidId = await request(app).post("/sales/assistant/reply-suggestion")
+    const invalidId = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId }).send({ productId: "bad" });
-    const unknown = await request(app).post("/sales/assistant/reply-suggestion")
+    const unknown = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId }).send({ productId, sendNow: true });
     expect(invalidId.status).toBe(400);
     expect(unknown.status).toBe(400);
@@ -97,12 +97,13 @@ describe("RINOVYX sales assistant API boundary", () => {
   it("generates an audited tenant-scoped draft without sending a message", async () => {
     const { pool, statements } = createPool();
     const app = await createApp(pool);
-    const response = await request(app).post("/sales/assistant/reply-suggestion")
+    const response = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId })
       .send({ productId, customerMessage: "سلام، قیمت این محصول چقدر است؟", tone: "friendly" });
 
     expect(response.status).toBe(200);
-    expect(response.body.suggestion.agent).toBe("RINOVYX Sales Assistant");
+    expect(response.body.suggestion.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(response.body.suggestion.capability).toBe("sales_reply_draft");
     expect(response.body.suggestion.draftReply).toContain("1250000 IRR");
     expect(response.body.suggestion.sellerReviewRequired).toBe(true);
     expect(response.body.suggestion.externalMessageSent).toBe(false);
@@ -114,7 +115,7 @@ describe("RINOVYX sales assistant API boundary", () => {
   it("does not treat marketing permission as the sales suggestion permission", async () => {
     const { pool, statements } = createPool("viewer");
     const app = await createApp(pool);
-    const response = await request(app).post("/sales/assistant/reply-suggestion")
+    const response = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId }).send({ productId });
 
     expect(response.status).toBe(404);
@@ -125,7 +126,7 @@ describe("RINOVYX sales assistant API boundary", () => {
   it("does not grant sales suggestions to an editor with marketing management", async () => {
     const { pool, statements } = createPool("editor");
     const app = await createApp(pool);
-    const response = await request(app).post("/sales/assistant/reply-suggestion")
+    const response = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId }).send({ productId });
 
     expect(response.status).toBe(404);
@@ -136,7 +137,7 @@ describe("RINOVYX sales assistant API boundary", () => {
   it("denies a viewer and does not read product data", async () => {
     const { pool, statements } = createPool("viewer");
     const app = await createApp(pool);
-    const response = await request(app).post("/sales/assistant/reply-suggestion")
+    const response = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId }).send({ productId });
 
     expect(response.status).toBe(404);
@@ -148,7 +149,7 @@ describe("RINOVYX sales assistant API boundary", () => {
     const foreignTenantId = "00000000-0000-4000-8000-000000000099";
     const { pool, statements } = createPool("manager");
     const app = await createApp(pool);
-    const response = await request(app).post("/sales/assistant/reply-suggestion")
+    const response = await request(app).post("/marketing/agent/reply-suggestion")
       .query({ tenantId: foreignTenantId }).send({ productId });
 
     expect(response.status).toBe(404);

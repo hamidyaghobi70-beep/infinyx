@@ -12,6 +12,8 @@ import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-s
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { getCurrencyMetadata } from "../money/iso4217.js";
+import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
+import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -30,6 +32,7 @@ interface ProductRow {
   readonly name: string;
   readonly description: string | null;
   readonly sku: string | null;
+  readonly category_code: string | null;
   readonly price_minor_units: string;
   readonly archived_at: Date | string | null;
   readonly created_at: Date | string;
@@ -37,6 +40,22 @@ interface ProductRow {
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
 }
+
+const RINOVYX_PRODUCT_CATEGORY_CODES = new Set([
+  "jewelry_accessories",
+  "apparel",
+  "bags_shoes",
+  "apparel_bags_shoes",
+  "decor_handicrafts_art",
+  "cosmetics_personal_care",
+  "home_kitchen",
+  "furniture_large_appliances",
+  "toys_children",
+  "books_stationery_cultural",
+  "food_home_made",
+  "tools_equipment_parts",
+  "mobile_computer_electronics"
+]);
 
 const TENANT_ID_MAX_LENGTH = 256;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -141,6 +160,7 @@ function serializeProduct(row: ProductRow) {
     name: row.name,
     description: row.description,
     sku: row.sku,
+    categoryCode: row.category_code,
     price: formatMinorUnits(row.price_minor_units, row.currency_minor_unit_exponent),
     currencyCode: row.currency_code,
     archivedAt: row.archived_at === null ? null : toIsoString(row.archived_at),
@@ -355,7 +375,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => transaction.query<ProductRow>(
-        `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku,
+        `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
                 p.price_minor_units::text AS price_minor_units, p.archived_at,
                 p.created_at, p.updated_at, t.currency_code,
                 t.currency_minor_unit_exponent
@@ -382,16 +402,22 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = readBody(request);
     if (!body || Object.keys(body).some(key =>
-      !["name", "description", "sku", "price"].includes(key))) {
+      !["name", "description", "sku", "price", "categoryCode"].includes(key))) {
       response.status(400).json({ error: "invalid_product" });
       return;
     }
     const name = optionalText(body.name, 160);
     const description = body.description === undefined ? null : optionalText(body.description, 2000);
     const sku = body.sku === undefined ? null : optionalText(body.sku, 64);
+    const categoryCode = body.categoryCode === undefined || body.categoryCode === null
+      ? null
+      : typeof body.categoryCode === "string" &&
+          RINOVYX_PRODUCT_CATEGORY_CODES.has(body.categoryCode)
+        ? body.categoryCode
+        : undefined;
     if (typeof body.price !== "string" || !/^(0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/u.test(body.price) ||
         name === undefined || name === null ||
-        description === undefined || sku === undefined) {
+        description === undefined || sku === undefined || categoryCode === undefined) {
       response.status(400).json({ error: "invalid_product_fields" });
       return;
     }
@@ -406,15 +432,41 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.create",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        // Serialize product creation/restoration per tenant so concurrent
+        // requests cannot exceed the active-product entitlement.
         const stores = await transaction.query<{
+          id: string;
           currency_code: string | null;
           currency_minor_unit_exponent: number | null;
         }>(
-          "SELECT currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1",
+          "SELECT id, currency_code, currency_minor_unit_exponent FROM tenants WHERE id = $1 FOR UPDATE",
           [tenantId]
         );
         const store = stores[0];
         if (!store) return { outcome: "not_found" as const };
+        const productLimit = getActiveProductLimit(
+          tenantId,
+          process.env.RINOVYX_PILOT_STORE_IDS
+        );
+        const activeProducts = await transaction.query<{ active_count: number | string }>(
+          "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+          [tenantId]
+        );
+        const activeCount = Number(activeProducts[0]?.active_count ?? 0);
+        if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
+          throw new TenantPersistenceError();
+        }
+        if (activeCount >= productLimit) {
+          await recordSecurityAuditEvent(auditSink, {
+            type: "privileged.action",
+            outcome: "denied",
+            correlationId,
+            actorUserId: principal.userId,
+            tenantId,
+            resourceType: "product.capacity"
+          }, transaction);
+          return { outcome: "capacity_reached" as const, productLimit };
+        }
         if (!store.currency_code || store.currency_minor_unit_exponent === null) {
           return { outcome: "currency_required" as const };
         }
@@ -422,9 +474,9 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (priceMinor === null) return { outcome: "invalid_price" as const };
         await transaction.query(
           `INSERT INTO products
-             (product_id, tenant_id, name, description, sku, price_minor_units)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-          [productId, tenantId, name, description, sku, priceMinor.toString()]
+             (product_id, tenant_id, name, description, sku, category_code, price_minor_units)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+          [productId, tenantId, name, description, sku, categoryCode, priceMinor.toString()]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
@@ -439,6 +491,10 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       }
     }).then(result => {
       if (result.outcome === "not_found") response.status(404).json({ error: "tenant_not_found" });
+      else if (result.outcome === "capacity_reached") response.status(409).json({
+        error: "active_product_limit_reached",
+        activeProductLimit: result.productLimit
+      });
       else if (result.outcome === "currency_required") response.status(409).json({ error: "store_currency_required" });
       else if (result.outcome === "invalid_price") response.status(400).json({ error: "invalid_product_price" });
       else response.status(201).json({ productId });
@@ -463,7 +519,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_product" });
       return;
     }
-    const allowed = new Set(["name", "description", "sku", "price"]);
+    const allowed = new Set(["name", "description", "sku", "price", "categoryCode"]);
     const keys = Object.keys(body);
     if (keys.length === 0 || keys.some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_product_fields" });
@@ -499,6 +555,17 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         return;
       }
       pushUpdate("sku", value);
+    }
+    if (Object.hasOwn(body, "categoryCode")) {
+      const value = body.categoryCode === null ? null :
+        typeof body.categoryCode === "string" &&
+          RINOVYX_PRODUCT_CATEGORY_CODES.has(body.categoryCode)
+          ? body.categoryCode : undefined;
+      if (value === undefined) {
+        response.status(400).json({ error: "invalid_product_category" });
+        return;
+      }
+      pushUpdate("category_code", value);
     }
 
     if (Object.hasOwn(body, "price") && (typeof body.price !== "string" ||
@@ -588,6 +655,45 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       permission: "product.update",
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        // Use the same tenant-row lock order as creation to serialize restores.
+        const stores = await transaction.query<{ id: string }>(
+          "SELECT id FROM tenants WHERE id = $1 FOR UPDATE",
+          [tenantId]
+        );
+        if (stores.length !== 1) return "not_found" as const;
+        const current = await transaction.query<{ archived_at: Date | string | null }>(
+          `SELECT archived_at FROM products
+            WHERE tenant_id = $1 AND product_id = $2::uuid
+            FOR UPDATE`,
+          [tenantId, productId]
+        );
+        if (current.length !== 1) return "not_found" as const;
+        if (!archived && current[0]!.archived_at !== null) {
+          const productLimit = getActiveProductLimit(
+            tenantId,
+            process.env.RINOVYX_PILOT_STORE_IDS
+          );
+          const activeProducts = await transaction.query<{ active_count: number | string }>(
+            "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+            [tenantId]
+          );
+          const activeCount = Number(activeProducts[0]?.active_count ?? 0);
+          if (!Number.isSafeInteger(activeCount) || activeCount < 0) {
+            throw new TenantPersistenceError();
+          }
+          if (activeCount >= productLimit) {
+            await recordSecurityAuditEvent(auditSink, {
+              type: "privileged.action",
+              outcome: "denied",
+              correlationId,
+              actorUserId: principal.userId,
+              tenantId,
+              resourceType: "product.capacity",
+              resourceId: productId
+            }, transaction);
+            return "capacity_reached" as const;
+          }
+        }
         const rows = await transaction.query<{ product_id: string }>(
           `UPDATE products
               SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, now())
@@ -597,7 +703,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           RETURNING product_id::text AS product_id`,
           [archived, tenantId, productId]
         );
-        if (rows.length !== 1) return false;
+        if (rows.length !== 1) return "not_found" as const;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -607,11 +713,227 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           resourceType: "product",
           resourceId: productId
         }, transaction);
+        return "updated" as const;
+      }
+    }).then(updated => {
+      if (updated === "not_found") response.status(404).json({ error: "product_not_found" });
+      else if (updated === "capacity_reached") response.status(409).json({
+        error: "active_product_limit_reached",
+        activeProductLimit: getActiveProductLimit(
+          tenantId,
+          process.env.RINOVYX_PILOT_STORE_IDS
+        )
+      });
+      else response.status(200).json({ status: archived ? "archived" : "restored" });
+    }).catch(error => handleOperationError(response, error));
+  });
+
+
+  router.get("/store/storefront", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
+    if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
+      response.status(503).json({ error: "storefront_domain_not_configured" });
+      return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          storefront_slug: string | null;
+          storefront_status: "draft" | "published" | "suspended";
+          storefront_published_at: Date | string | null;
+        }>(
+          "SELECT storefront_slug, storefront_status, storefront_published_at FROM tenants WHERE id = $1",
+          [tenantId]
+        );
+        return rows[0] ?? null;
+      }
+    }).then(storefront => {
+      if (!storefront) { response.status(404).json({ error: "tenant_not_found" }); return; }
+      response.status(200).json({
+        storefront: {
+          slug: storefront.storefront_slug,
+          status: storefront.storefront_status,
+          url: storefront.storefront_slug ? `https://${storefront.storefront_slug}.${baseDomain}` : null,
+          publishedAt: storefront.storefront_published_at === null
+            ? null : toIsoString(storefront.storefront_published_at)
+        }
+      });
+    }).catch(error => handleOperationError(response, error));
+  });
+
+  router.patch("/store/storefront", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const body = readBody(request);
+    if (!body || Object.keys(body).length !== 1 || typeof body.slug !== "string" ||
+        !isValidRinovyxStorefrontSlug(body.slug)) {
+      response.status(400).json({ error: "invalid_storefront_slug" });
+      return;
+    }
+    const slug = body.slug;
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
+    if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
+      response.status(503).json({ error: "storefront_domain_not_configured" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{ storefront_status: string }>(
+          "SELECT storefront_status FROM tenants WHERE id = $1 FOR UPDATE", [tenantId]
+        );
+        if (!rows[0]) return "not_found" as const;
+        if (rows[0].storefront_status !== "draft") return "not_editable" as const;
+        const updated = await transaction.query<{ storefront_slug: string }>(
+          "UPDATE tenants SET storefront_slug = $1 WHERE id = $2 AND storefront_status = 'draft' RETURNING storefront_slug",
+          [slug, tenantId]
+        );
+        if (updated.length !== 1) return "not_editable" as const;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.storefront", resourceId: slug
+        }, transaction);
+        return "updated" as const;
+      }
+    }).then(result => {
+      if (result === "not_found") response.status(404).json({ error: "tenant_not_found" });
+      else if (result === "not_editable") response.status(409).json({ error: "storefront_not_editable" });
+      else response.status(200).json({
+        status: "draft",
+        slug,
+        url: `https://${slug}.${baseDomain}`
+      });
+    }).catch(error => {
+      if (error && typeof error === "object" && "code" in error && error.code === "23505") {
+        response.status(409).json({ error: "storefront_slug_unavailable" });
+        return;
+      }
+      handleOperationError(response, error);
+    });
+  });
+
+
+  router.post("/store/storefront/publish", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    if (request.body && Object.keys(request.body as object).length > 0) {
+      response.status(400).json({ error: "invalid_publish_request" });
+      return;
+    }
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN?.trim().toLowerCase();
+    if (!baseDomain || baseDomain.length > 253 || baseDomain.includes(":")) {
+      response.status(503).json({ error: "storefront_domain_not_configured" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const stores = await transaction.query<{
+          storefront_slug: string | null;
+          storefront_status: string;
+          currency_code: string | null;
+        }>(
+          "SELECT storefront_slug, storefront_status, currency_code FROM tenants WHERE id = $1 FOR UPDATE",
+          [tenantId]
+        );
+        const store = stores[0];
+        if (!store) return "not_found" as const;
+        if (!store.storefront_slug || !isValidRinovyxStorefrontSlug(store.storefront_slug)) {
+          return "slug_required" as const;
+        }
+        if (store.storefront_status === "published") return "already_published" as const;
+        if (store.storefront_status !== "draft") return "not_publishable" as const;
+        if (!store.currency_code) return "currency_required" as const;
+        const acceptances = await transaction.query<{ policy_version: string }>(
+          "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
+          [tenantId, "pilot-2026-12-v2"]
+        );
+        if (acceptances.length !== 1) return "policy_acceptance_required" as const;
+        const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
+          `SELECT count(*)::int AS active_count,
+                  count(*) FILTER (WHERE category_code IS NULL)::int AS unclassified_count
+             FROM products WHERE tenant_id = $1 AND archived_at IS NULL`,
+          [tenantId]
+        );
+        const activeCount = Number(products[0]?.active_count ?? 0);
+        const unclassifiedCount = Number(products[0]?.unclassified_count ?? 0);
+        if (!Number.isSafeInteger(activeCount) || !Number.isSafeInteger(unclassifiedCount)) {
+          throw new TenantPersistenceError();
+        }
+        if (activeCount < 1) return "products_required" as const;
+        if (unclassifiedCount > 0) return "product_categories_required" as const;
+        await transaction.query(
+          "UPDATE tenants SET storefront_status = 'published', storefront_published_at = now() WHERE id = $1",
+          [tenantId]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.storefront", resourceId: store.storefront_slug
+        }, transaction);
+        return { outcome: "published" as const, slug: store.storefront_slug };
+      }
+    }).then(result => {
+      if (result === "not_found") response.status(404).json({ error: "tenant_not_found" });
+      else if (result === "slug_required") response.status(409).json({ error: "storefront_slug_required" });
+      else if (result === "already_published") response.status(200).json({ status: "published" });
+      else if (result === "not_publishable") response.status(409).json({ error: "storefront_not_publishable" });
+      else if (result === "currency_required") response.status(409).json({ error: "store_currency_required" });
+      else if (result === "policy_acceptance_required") response.status(409).json({ error: "commission_policy_acceptance_required" });
+      else if (result === "products_required") response.status(409).json({ error: "active_products_required" });
+      else if (result === "product_categories_required") response.status(409).json({ error: "product_categories_required" });
+      else response.status(200).json({
+        status: "published",
+        url: `https://${result.slug}.${baseDomain}`
+      });
+    }).catch(error => handleOperationError(response, error));
+  });
+
+  router.post("/store/storefront/unpublish", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    if (request.body && Object.keys(request.body as object).length > 0) {
+      response.status(400).json({ error: "invalid_unpublish_request" });
+      return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{ storefront_slug: string | null }>(
+          "UPDATE tenants SET storefront_status = 'draft', storefront_published_at = NULL WHERE id = $1 AND storefront_status = 'published' RETURNING storefront_slug",
+          [tenantId]
+        );
+        if (rows.length !== 1) return false;
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action", outcome: "succeeded", correlationId,
+          actorUserId: principal.userId, tenantId,
+          resourceType: "tenant.storefront",
+          ...(rows[0]!.storefront_slug ? { resourceId: rows[0]!.storefront_slug } : {})
+        }, transaction);
         return true;
       }
     }).then(updated => {
-      if (!updated) response.status(404).json({ error: "product_not_found" });
-      else response.status(200).json({ status: archived ? "archived" : "restored" });
+      if (!updated) response.status(409).json({ error: "storefront_not_published" });
+      else response.status(200).json({ status: "draft" });
     }).catch(error => handleOperationError(response, error));
   });
 

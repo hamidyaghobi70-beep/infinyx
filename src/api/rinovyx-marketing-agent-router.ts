@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { type RinovyxMarketingChannel } from "../core/rinovyx-marketing-agent.js";
+import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -49,8 +50,20 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
   const orchestrator = new RinovyxLocalAgentOrchestrator();
+  const marketingOperationGateway = new RinovyxAgentOperationGateway({
+    execute: async (agentId, operation, payload) => {
+      if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
+          !payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw new TypeError("Invalid marketing agent operation.");
+      }
+      return orchestrator.run({
+        agent: "marketing",
+        context: payload as RinovyxMarketingProductContext
+      });
+    }
+  });
 
-  router.post("/marketing/agent/plan", (request: Request, response: Response): void => {
+  router.post("/marketing/agent/draft", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
@@ -100,21 +113,29 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           currencyCode: row.currency_code,
           channel
         };
-        const plan = orchestrator.run({ agent: "marketing", context });
+        const operationResult = await marketingOperationGateway.run({
+          agentId: "marketing",
+          operation: "marketing.content_draft",
+          payload: context
+        });
+        if (operationResult.status !== "completed") {
+          throw new Error("Marketing agent operation was not authorized.");
+        }
+        const draft = operationResult.value;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
           correlationId,
           actorUserId: principal.userId,
           tenantId,
-          resourceType: "rinovyx.marketing_agent_plan",
+          resourceType: "rinovyx.marketing_agent_draft",
           resourceId: productId
         }, tx);
-        return plan;
+        return draft;
       }
-    }).then(plan => {
-      if (!plan) { response.status(404).json({ error: "active_product_not_found" }); return; }
-      response.status(200).json({ plan });
+    }).then(draft => {
+      if (!draft) { response.status(404).json({ error: "active_product_not_found" }); return; }
+      response.status(200).json({ draft });
     }).catch(error => fail(response, error));
   });
 
@@ -216,19 +237,57 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           });
         }
       }
+      const campaignResults = [...campaigns.values()].map(campaign => ({
+        ...campaign,
+        currencyCode: campaign.recordedOrderValuesByCurrency.length === 1
+          ? campaign.recordedOrderValuesByCurrency[0]!.currencyCode : null,
+        currencyMinorUnitExponent: campaign.recordedOrderValuesByCurrency.length === 1
+          ? campaign.recordedOrderValuesByCurrency[0]!.currencyMinorUnitExponent : null,
+        recordedOrderValueMinorUnits: campaign.recordedOrderValuesByCurrency.length === 1
+          ? campaign.recordedOrderValuesByCurrency[0]!.recordedOrderValueMinorUnits : null
+      }));
+      const totals = campaignResults.reduce((result, campaign) => ({
+        leads: result.leads + campaign.leads,
+        customers: result.customers + campaign.customers,
+        convertedLeads: result.convertedLeads + campaign.convertedLeads,
+        attributedOrders: result.attributedOrders + campaign.attributedOrders
+      }), { leads: 0, customers: 0, convertedLeads: 0, attributedOrders: 0 });
+      const findings: string[] = [];
+      if (totals.leads === 0) {
+        findings.push("برای ارزیابی جذب، هنوز سرنخ منتسبی در کمپین‌های بررسی‌شده ثبت نشده است.");
+      } else if (totals.convertedLeads === 0) {
+        findings.push("سرنخ ثبت شده اما تبدیل ثبت‌شده‌ای دیده نمی‌شود؛ کیفیت مخاطب و پیگیری بررسی شود.");
+      } else if (totals.attributedOrders === 0) {
+        findings.push("تبدیل مشتری ثبت شده اما سفارش منتسبی وجود ندارد؛ مسیر خرید و تناسب پیشنهاد بررسی شود.");
+      } else {
+        findings.push("قیف جذب تا سفارش دارای داده ثبت‌شده است؛ عملکرد کمپین‌ها به تفکیک کانال مقایسه شود.");
+      }
+      const unconvertedLeads = Math.max(0, totals.leads - totals.convertedLeads);
       return response.status(200).json({
-        campaigns: [...campaigns.values()].map(campaign => ({
-          ...campaign,
-          currencyCode: campaign.recordedOrderValuesByCurrency.length === 1
-            ? campaign.recordedOrderValuesByCurrency[0]!.currencyCode : null,
-          currencyMinorUnitExponent: campaign.recordedOrderValuesByCurrency.length === 1
-            ? campaign.recordedOrderValuesByCurrency[0]!.currencyMinorUnitExponent : null,
-          recordedOrderValueMinorUnits: campaign.recordedOrderValuesByCurrency.length === 1
-            ? campaign.recordedOrderValuesByCurrency[0]!.recordedOrderValueMinorUnits : null
-        })),
+        campaigns: campaignResults,
+        analysis: {
+          capability: "analysis",
+          mode: "local_rules_no_external_ai",
+          scope: "latest_100_campaigns",
+          metrics: totals,
+          findings
+        },
+        recovery: {
+          capability: "recovery",
+          mode: "local_rules_no_external_ai",
+          unconvertedLeadCount: unconvertedLeads,
+          suggestedAction: unconvertedLeads > 0
+            ? "سرنخ‌های تبدیل‌نشده را بررسی و برای هر مورد از پیشنهاد پیگیری استفاده کنید."
+            : "در داده کمپین‌های بررسی‌شده، سرنخ تبدیل‌نشده‌ای ثبت نشده است.",
+          suggestionEndpoint: "/marketing/agent/recovery/suggest",
+          taskCreated: false,
+          messageSent: false
+        },
         limitations: [
+          "تحلیل بر اساس حداکثر ۱۰۰ کمپین اخیر و داده‌های ثبت‌شده همان فروشگاه است.",
           "Attributed order value is a recorded order amount, not proof of payment, revenue recognition or profit.",
-          "Ad spend and platform-level attribution are not included in this tenant report."
+          "Ad spend and platform-level attribution are not included in this tenant report.",
+          "Recovery counts are not a claim that a lead is stale or ready to buy; each follow-up suggestion requires seller review."
         ]
       });
     }).catch(error => fail(response, error));

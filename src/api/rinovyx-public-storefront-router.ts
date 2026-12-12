@@ -1,0 +1,125 @@
+import { Router, type Request, type Response } from "express";
+import { createHash } from "node:crypto";
+import type { Pool } from "pg";
+import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
+
+interface PublicStorefrontRow {
+  readonly storefront: Record<string, unknown> | null;
+}
+
+/**
+ * Public read-only storefront lookup. The database function returns only
+ * published, explicitly public profile fields and active product snapshots.
+ * Host headers are parsed directly; forwarded-host headers are never trusted.
+ */
+export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
+  if (!pool || typeof pool.query !== "function") {
+    throw new TypeError("A PostgreSQL pool is required.");
+  }
+  const router = Router();
+
+
+  const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]!);
+
+  const renderStorefront = (storefront: Record<string, unknown>): string => {
+    const products = Array.isArray(storefront.products) ? storefront.products as Record<string, unknown>[] : [];
+    const cards = products.map(product => {
+      const minor = typeof product.priceMinorUnits === "string" ? BigInt(product.priceMinorUnits) : 0n;
+      const exponent = typeof product.currencyMinorUnitExponent === "number" ? product.currencyMinorUnitExponent : 0;
+      const scale = 10n ** BigInt(exponent);
+      const whole = (minor / scale).toString();
+      const fraction = exponent ? "." + (minor % scale).toString().padStart(exponent, "0") : "";
+      const price = escapeHtml(whole + fraction + " " + String(product.currencyCode ?? ""));
+      return `<article class="product"><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong></article>`;
+    }).join("");
+    const description = escapeHtml(storefront.businessDescription);
+    const storeName = escapeHtml(storefront.name);
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت سفارش به‌زودی فعال می‌شود</h2><p>ثبت سفارش تا زمان تکمیل ارتباط امن خریدار و فروشنده، تأیید حساب بانکی فروشنده و سازوکار معتبر تأیید پرداخت غیرفعال است.</p><p>در نسخه نهایی، تمام هماهنگی‌های سفارش از داخل RINOVYX انجام می‌شود و اطلاعات تماس خریدار و فروشنده در اختیار یکدیگر قرار نمی‌گیرد.</p><small>مشاهده محصولات فعال است؛ هیچ سفارش یا پرداختی از این صفحه ثبت نمی‌شود.</small></section></main><script>
+</script></html>`;
+  };
+
+  router.get("/", (request: Request, response: Response, next) => {
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    if (!slug) { next(); return; }
+    response.setHeader("Cache-Control", "no-store");
+    void pool.query<PublicStorefrontRow>(
+      "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
+      [slug]
+    ).then(result => {
+      const storefront = result.rows[0]?.storefront ?? null;
+      if (!storefront) { response.status(404).send("فروشگاه موردنظر در دسترس نیست."); return; }
+      response.type("html").send(renderStorefront(storefront));
+    }).catch(() => response.status(503).send("در حال حاضر نمایش فروشگاه ممکن نیست."));
+  });
+
+  router.get("/api/public/storefront", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Vary", "Host");
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN;
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), baseDomain);
+    if (!slug) {
+      response.status(404).json({ error: "storefront_not_found" });
+      return;
+    }
+
+    void pool.query<PublicStorefrontRow>(
+      "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
+      [slug]
+    ).then(result => {
+      const storefront = result.rows[0]?.storefront ?? null;
+      if (!storefront) {
+        response.status(404).json({ error: "storefront_not_found" });
+        return;
+      }
+      response.status(200).json({ storefront });
+    }).catch(() => {
+      response.status(503).json({ error: "storefront_unavailable" });
+    });
+  });
+
+
+  router.post("/api/public/storefront/orders", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const slug = resolveRinovyxStorefrontSlug(
+      request.get("host"),
+      process.env.RINOVYX_BASE_DOMAIN
+    );
+    if (!slug) {
+      response.status(404).json({ error: "storefront_not_found" });
+      return;
+    }
+
+    // Fail closed until mediated messaging, verified seller receiving accounts,
+    // and authoritative payment verification are implemented and approved.
+    response.status(503).json({ error: "mediated_checkout_not_ready" });
+  });
+
+  router.post("/api/public/storefront/orders/confirm-receipt", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof (body as Record<string, unknown>).token !== "string" ||
+        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
+      response.status(400).json({ error: "invalid_receipt_confirmation_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256")
+      .update((body as Record<string, unknown>).token as string, "utf8")
+      .digest();
+    void pool.query<{ order_id: string | null }>(
+      "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea)::text AS order_id",
+      [tokenHash]
+    ).then(result => {
+      const orderId = result.rows[0]?.order_id;
+      if (!orderId) {
+        response.status(404).json({ error: "receipt_confirmation_unavailable" });
+        return;
+      }
+      response.status(200).json({ orderId, status: "buyer_receipt_confirmed" });
+    }).catch(() => response.status(409).json({ error: "receipt_confirmation_not_ready" }));
+  });
+
+  return router;
+}

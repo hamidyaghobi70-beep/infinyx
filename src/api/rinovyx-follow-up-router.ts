@@ -7,7 +7,7 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
-import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
+import { createRinovyxAcquisitionFollowUpPlan } from "../core/rinovyx-acquisition-follow-up-agent.js";
 
 type FollowUpStatus = "open" | "completed" | "cancelled";
 interface FollowUpRow {
@@ -95,9 +95,8 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
 
-  router.post("/store/follow-ups/agent/suggest", (request: Request, response: Response): void => {
+  router.post("/marketing/agent/recovery/suggest", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
@@ -136,9 +135,7 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
         );
         const row = rows[0];
         if (!row) return null;
-        const plan = orchestrator.run({
-          agent: "acquisition_follow_up",
-          context: {
+        const plan = createRinovyxAcquisitionFollowUpPlan({
             customerName: row.name,
             recordType: row.record_type,
             source: row.source,
@@ -148,7 +145,6 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
             lastCompletedFollowUpAt: row.last_completed_follow_up_at === null
               ? null : iso(row.last_completed_follow_up_at),
             hasOrder: row.has_order
-          }
         });
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,

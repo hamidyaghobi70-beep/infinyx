@@ -106,11 +106,43 @@ describe("RINOVYX Store API boundary", () => {
       .patch("/store/products/not-a-uuid")
       .query({ tenantId: "tenant-a" })
       .send({ name: "Updated item" });
+    const invalidCategoryOnCreate = await request(app)
+      .post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Item", price: "10.00", categoryCode: "miscellaneous" });
+    const invalidCategoryOnUpdate = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000002")
+      .query({ tenantId: "tenant-a" })
+      .send({ categoryCode: "miscellaneous" });
 
     expect(price.status).toBe(400);
     expect(price.body).toEqual({ error: "invalid_product_fields" });
     expect(malformedId.status).toBe(400);
     expect(malformedId.body).toEqual({ error: "invalid_product_id" });
+    expect(invalidCategoryOnCreate.status).toBe(400);
+    expect(invalidCategoryOnCreate.body).toEqual({ error: "invalid_product_fields" });
+    expect(invalidCategoryOnUpdate.status).toBe(400);
+    expect(invalidCategoryOnUpdate.body).toEqual({ error: "invalid_product_category" });
+  });
+
+  it("accepts the separate apparel and bags/shoes categories", async () => {
+    const app = await authenticatedApp();
+    const apparel = await request(app).post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Shirt", price: "10.00", categoryCode: "apparel" });
+    const bagsShoes = await request(app).post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Shoes", price: "10.00", categoryCode: "bags_shoes" });
+    const updateApparel = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000002")
+      .query({ tenantId: "tenant-a" }).send({ categoryCode: "apparel" });
+    const updateBagsShoes = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000003")
+      .query({ tenantId: "tenant-a" }).send({ categoryCode: "bags_shoes" });
+    expect(apparel.status).toBe(503);
+    expect(bagsShoes.status).toBe(503);
+    expect(updateApparel.status).toBe(503);
+    expect(updateBagsShoes.status).toBe(503);
   });
 
   it("rejects invalid archive states and unsupported list filters", async () => {

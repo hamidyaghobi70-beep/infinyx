@@ -32,6 +32,7 @@ const testPlatformFinanceMfaPolicy = {
 };
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
+const originalPilotStoreIds = process.env.RINOVYX_PILOT_STORE_IDS;
 
 postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let adminPool: Pool;
@@ -179,6 +180,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     roleName = `infinyx_test_${randomUUID().replaceAll("-", "")}`;
     const password = randomBytes(32).toString("hex");
     tenantA = `tenant-a-${randomUUID()}`;
+    // The shared tenantA fixture exercises the pilot entitlement in this suite.
+    // Keep the production/default Free limit covered by the focused unit tests.
+    process.env.RINOVYX_PILOT_STORE_IDS = tenantA;
     tenantB = `tenant-b-${randomUUID()}`;
     tenantC = `tenant-c-${randomUUID()}`;
     tenantD = `tenant-d-${randomUUID()}`;
@@ -278,6 +282,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   }, 30_000);
 
   afterAll(async () => {
+    if (originalPilotStoreIds === undefined) delete process.env.RINOVYX_PILOT_STORE_IDS;
+    else process.env.RINOVYX_PILOT_STORE_IDS = originalPilotStoreIds;
     await appPool?.end();
     if (adminPool) {
       // Tenant and governance fixtures are intentionally retained in the
@@ -3095,6 +3101,88 @@ const fixtureClient = await adminPool.connect();
       [suspensionTenant, suspensionId]
     );
     expect(Number(denialCount.rows[0]?.count)).toBe(blockedPermissions.length);
+  });
+
+
+  it("enforces the 20-product pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-pilot-capacity-concurrency",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(appPool));
+
+    const before = await adminPool.query<{ active_count: number | string }>(
+      "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+      [tenantA]
+    );
+    const activeBefore = Number(before.rows[0]?.active_count ?? 0);
+    expect(activeBefore).toBeLessThan(20);
+    const availableSlots = 20 - activeBefore;
+
+    const attempts = await Promise.all(
+      Array.from({ length: availableSlots + 6 }, (_, index) =>
+        request(app)
+          .post("/store/products")
+          .query({ tenantId: tenantA })
+          .send({
+            name: `Concurrent pilot product ${index}`,
+            sku: `PILOT-CONCURRENT-${randomUUID()}`,
+            price: "1.00"
+          })
+      )
+    );
+
+    const created = attempts.filter(result => result.status === 201);
+    const rejected = attempts.filter(result => result.status === 409);
+    expect(created).toHaveLength(availableSlots);
+    expect(rejected).toHaveLength(6);
+    expect(rejected.every(result =>
+      result.body.error === "active_product_limit_reached" &&
+      result.body.activeProductLimit === 20
+    )).toBe(true);
+
+    const archivedProductId = created[0]?.body.productId as string | undefined;
+    expect(archivedProductId).toMatch(/^[0-9a-f-]{36}$/iu);
+
+    const archived = await request(app)
+      .patch(`/store/products/${archivedProductId}/archive`)
+      .query({ tenantId: tenantA })
+      .send({ archived: true });
+    expect(archived.status).toBe(200);
+
+    const replacement = await request(app)
+      .post("/store/products")
+      .query({ tenantId: tenantA })
+      .send({
+        name: "Pilot replacement product",
+        sku: `PILOT-REPLACEMENT-${randomUUID()}`,
+        price: "1.00"
+      });
+    expect(replacement.status).toBe(201);
+
+    const restored = await request(app)
+      .patch(`/store/products/${archivedProductId}/archive`)
+      .query({ tenantId: tenantA })
+      .send({ archived: false });
+    expect(restored.status).toBe(409);
+    expect(restored.body).toEqual({
+      error: "active_product_limit_reached",
+      activeProductLimit: 20
+    });
+
+    const after = await adminPool.query<{ active_count: number | string }>(
+      "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
+      [tenantA]
+    );
+    expect(Number(after.rows[0]?.active_count)).toBe(20);
   });
 
 });

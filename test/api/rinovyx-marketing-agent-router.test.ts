@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+// V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
+
 const productId = "00000000-0000-4000-8000-000000000001";
 const tenantId = "00000000-0000-4000-8000-000000000010";
 const userId = "00000000-0000-4000-8000-000000000001";
@@ -54,6 +56,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
+            converted_lead_count: "2",
             order_count: "1",
             recorded_order_value: "1250000",
             currency_code: "IRR",
@@ -124,7 +127,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = express();
     app.use(express.json());
     app.use(createRinovyxMarketingAgentRouter(unavailablePool as never));
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
     expect(response.status).toBe(401);
@@ -132,10 +135,10 @@ describe("RINOVYX marketing agent API boundary", () => {
 
   it("rejects unknown fields and unsupported channels before persistence", async () => {
     const app = await createApp(unavailablePool);
-    const unknown = await request(app).post("/marketing/agent/plan")
+    const unknown = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram", publishNow: true });
-    const unsupported = await request(app).post("/marketing/agent/plan")
+    const unsupported = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "scrape-social" });
     expect(unknown.status).toBe(400);
@@ -144,24 +147,33 @@ describe("RINOVYX marketing agent API boundary", () => {
 
   it("validates a product identifier before database access", async () => {
     const app = await createApp(unavailablePool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId: "not-a-uuid", channel: "instagram" });
     expect(response.status).toBe(400);
   });
 
-  it("generates a local-only plan for an authorized tenant and persists its audit event", async () => {
+  it("generates a local-only marketing draft for an authorized tenant and persists its audit event", async () => {
     const { pool, statements } = createMarketingPool("manager");
     const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
 
     expect(response.status).toBe(200);
-    expect(response.body.plan.agent).toBe("RINOVYX AI Marketing Agent");
-    expect(response.body.plan.mode).toBe("local_rules_no_external_ai");
-    expect(response.body.plan.contentVariants).toHaveLength(3);
-    expect(response.body.plan.readiness.score).toBeGreaterThan(0);
+    expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
+    expect(response.body.draft.caption).toContain("محصول آزمایشی");
+    expect(response.body.draft.variants).toHaveLength(3);
+    expect(new Set(response.body.draft.variants).size).toBe(3);
+    expect(response.body.draft.variants.every((variant: unknown) =>
+      typeof variant === "string" && variant.includes("محصول آزمایشی")
+    )).toBe(true);
+    expect(response.body.draft.callToAction).toBeTruthy();
+    expect(response.body.draft.safetyNotes).toEqual(expect.arrayContaining([
+      expect.stringContaining("پیش‌نویس"),
+      expect.stringContaining("هیچ درخواست یا هزینه‌ای")
+    ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
@@ -170,7 +182,7 @@ describe("RINOVYX marketing agent API boundary", () => {
   it("denies a viewer permission to generate plans and does not read product data", async () => {
     const { pool, statements } = createMarketingPool("viewer");
     const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
 
@@ -184,7 +196,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     const foreignTenantId = "00000000-0000-4000-8000-000000000099";
     const { pool, statements } = createMarketingPool("manager", tenantId);
     const app = await createApp(pool);
-    const response = await request(app).post("/marketing/agent/plan")
+    const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId: foreignTenantId })
       .send({ productId, channel: "instagram" });
 
@@ -224,6 +236,21 @@ describe("RINOVYX marketing agent API boundary", () => {
         }
       ]
     });
+    expect(response.body.analysis).toMatchObject({
+      capability: "analysis",
+      mode: "local_rules_no_external_ai",
+      scope: "latest_100_campaigns",
+      metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
+    });
+    expect(response.body.analysis.findings).toHaveLength(1);
+    expect(response.body.recovery).toMatchObject({
+      capability: "recovery",
+      mode: "local_rules_no_external_ai",
+      unconvertedLeadCount: 2,
+      taskCreated: false,
+      messageSent: false
+    });
+    expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
     expect(response.body.limitations.join(" ")).toContain("not proof of payment");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
