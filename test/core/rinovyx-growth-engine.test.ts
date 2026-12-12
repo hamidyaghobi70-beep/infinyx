@@ -23,11 +23,11 @@ describe("RINOVYX Growth Engine primitives", () => {
   it("builds tenant-independent public store, product and invitation links only on HTTPS", () => {
     const common = { tenantId, storeSlug: "blue-house", channel: "seller_social" as const };
     expect(buildRinovyxGrowthUrl({ ...common, kind: "store" }, "https://rinovyx.ir", code))
-      .toContain("/store/blue-house?rvx_ref=");
+      .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
     expect(buildRinovyxGrowthUrl({ ...common, kind: "customer_invite" }, "https://rinovyx.ir", code))
-      .toContain("/join/customer?");
+      .toContain("https://rinovyx.ir/join/customer?");
     expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
-      .toContain("/join/seller?");
+      .toContain("https://rinovyx.ir/join/seller?");
     expect(() => buildRinovyxGrowthUrl({ ...common, kind: "store" }, "http://rinovyx.ir", code)).toThrow(/HTTPS/u);
     expect(() => buildRinovyxGrowthUrl({ ...common, kind: "product" }, "https://rinovyx.ir", code)).toThrow(/product identifier/u);
   });
@@ -51,10 +51,10 @@ describe("RINOVYX Growth Engine primitives", () => {
       channel: "customer_referral", occurredAt: new Date("2026-12-12T11:00:00Z")
     });
     const state = recordRinovyxAttribution(null, first);
-    const updated = recordRinovyxAttribution(state, second);
+    const updated = recordRinovyxAttribution(state, second);\n    const direct = parseRinovyxGrowthTouch({\n      eventId: "00000000-0000-4000-8000-000000000007", visitorKey, tenantId,\n      channel: "direct", occurredAt: new Date("2026-12-12T12:00:00Z")\n    });\n    const afterDirect = recordRinovyxAttribution(updated, direct);
     expect(updated.firstTouch).toEqual(first);
     expect(updated.lastNonDirectTouch).toEqual(second);
-    expect(recordRinovyxAttribution(updated, second)).toBe(updated);
+    expect(afterDirect.lastNonDirectTouch).toEqual(second);\n    expect(recordRinovyxAttribution(updated, second)).toBe(updated);
   });
 
   it("does not award referral credit for self-referrals, unpaid, pending or refunded orders", () => {

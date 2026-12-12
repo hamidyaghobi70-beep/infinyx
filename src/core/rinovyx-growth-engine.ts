@@ -8,7 +8,8 @@ export const RINOVYX_GROWTH_CHANNELS = [
   "customer_referral",
   "seller_referral",
   "partner",
-  "offline_qr"
+  "offline_qr",
+  "direct"
 ] as const;
 
 export type RinovyxGrowthChannel = typeof RINOVYX_GROWTH_CHANNELS[number];
@@ -69,13 +70,14 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
       origin.search || origin.hash) {
     throw new TypeError("Growth links require a clean HTTPS origin.");
   }
+  const isInvitation = input.kind === "customer_invite" || input.kind === "seller_invite";
+  const host = isInvitation ? origin.hostname : `${input.storeSlug}.${origin.hostname}`;
   const path = input.kind === "product"
-    ? (input.productId && UUID.test(input.productId) ? `/store/${input.storeSlug}/products/${input.productId}` : null)
+    ? (input.productId && UUID.test(input.productId) ? `/products/${input.productId}` : null)
     : input.kind === "customer_invite" ? "/join/customer"
-      : input.kind === "seller_invite" ? "/join/seller"
-        : input.kind === "campaign" ? `/store/${input.storeSlug}` : `/store/${input.storeSlug}`;
+      : input.kind === "seller_invite" ? "/join/seller" : "/";
   if (!path) throw new TypeError("A valid product identifier is required.");
-  const url = new URL(path, origin);
+  const url = new URL(path, `${origin.protocol}//${host}`);
   url.searchParams.set("rvx_ref", code);
   url.searchParams.set("rvx_channel", input.channel);
   if (input.referrerId) {
@@ -122,11 +124,7 @@ export function recordRinovyxAttribution(
   const acceptedEventIds = [...current.acceptedEventIds, touch.eventId].slice(-100);
   return {
     firstTouch: current.firstTouch,
-    lastNonDirectTouch: touch.channel === "platform_discovery" || touch.channel === "search_engine" ||
-      touch.channel === "seller_social" || touch.channel === "smart_marketing_agent" ||
-      touch.channel === "customer_referral" || touch.channel === "seller_referral" ||
-      touch.channel === "partner" || touch.channel === "offline_qr"
-      ? touch : current.lastNonDirectTouch,
+    lastNonDirectTouch: touch.channel === "direct" ? current.lastNonDirectTouch : touch,
     acceptedEventIds
   };
 }
