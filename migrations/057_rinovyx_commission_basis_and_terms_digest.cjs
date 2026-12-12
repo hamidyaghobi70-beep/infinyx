@@ -16,6 +16,13 @@ exports.up = pgm => {
       ) THEN
         RAISE EXCEPTION 'Cannot correct pilot-2026-12-v2 terms after seller acceptance; create a new policy version instead.';
       END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.rinovyx_commission_policy_versions
+         WHERE policy_version = 'pilot-2026-12-v2'
+           AND terms_digest = '49a27cca2435acf4e04b3e8454f66555a24b4057f40b09806b79dd9928789812'
+      ) THEN
+        RAISE EXCEPTION 'Unexpected pilot-2026-12-v2 policy state; refusing to overwrite policy history.';
+      END IF;
     END;
     $guard$;
 
