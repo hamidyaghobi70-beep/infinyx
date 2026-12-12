@@ -102,7 +102,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           policy_version: string; title: string; terms_digest: string; effective_at: Date | string;
         }>(
           "SELECT policy_version, title, terms_digest, effective_at FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
-          ["pilot-2026-12-v1"]
+          ["pilot-2026-12-v2"]
         );
         if (!policies[0]) return null;
         const rates = await transaction.query<{ category_code: string; rate_bps: number }>(
@@ -142,7 +142,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = bodyObject(request);
     if (!body || Object.keys(body).length !== 2 ||
-        body.policyVersion !== "pilot-2026-12-v1" ||
+        body.policyVersion !== "pilot-2026-12-v2" ||
         typeof body.termsDigest !== "string" || !/^[a-f0-9]{64}$/u.test(body.termsDigest) ||
         !UUID.test(principal.userId)) {
       response.status(400).json({ error: "invalid_commission_policy_acceptance" });
