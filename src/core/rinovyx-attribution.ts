@@ -58,8 +58,8 @@ export function createRinovyxReferralAttribution(input: {
   requiredText(input.tenantId, "tenant_id");
   requiredText(input.customerId, "customer_id");
   requiredText(input.referralId, "referral_id");
-  if (!validTimestamp(input.referredAtEpochMs) ||
-      input.referredAtEpochMs > Number.MAX_SAFE_INTEGER - RINOVYX_ATTRIBUTION_WINDOW_MS) {
+  const expiresAtEpochMs = input.referredAtEpochMs + RINOVYX_ATTRIBUTION_WINDOW_MS;
+  if (!validTimestamp(input.referredAtEpochMs) || !validTimestamp(expiresAtEpochMs)) {
     throw new RinovyxAttributionError("INVALID_REFERRAL_TIMESTAMP");
   }
   return Object.freeze({
@@ -68,7 +68,7 @@ export function createRinovyxReferralAttribution(input: {
     customerId: input.customerId,
     referralId: input.referralId,
     attributedAtEpochMs: input.referredAtEpochMs,
-    expiresAtEpochMs: input.referredAtEpochMs + RINOVYX_ATTRIBUTION_WINDOW_MS
+    expiresAtEpochMs
   });
 }
 
@@ -77,6 +77,16 @@ export function isRinovyxOrderWithinAttributionWindow(
   attribution: RinovyxReferralAttribution,
   orderCreatedAtEpochMs: number
 ): boolean {
+  if (!attribution || typeof attribution !== "object" ||
+      !validTimestamp(attribution.attributedAtEpochMs) ||
+      !validTimestamp(attribution.expiresAtEpochMs) ||
+      attribution.expiresAtEpochMs !== attribution.attributedAtEpochMs + RINOVYX_ATTRIBUTION_WINDOW_MS) {
+    throw new RinovyxAttributionError("INVALID_ATTRIBUTION_RECORD");
+  }
+  requiredText(attribution.attributionId, "attribution_id");
+  requiredText(attribution.tenantId, "tenant_id");
+  requiredText(attribution.customerId, "customer_id");
+  requiredText(attribution.referralId, "referral_id");
   if (!validTimestamp(orderCreatedAtEpochMs)) {
     throw new RinovyxAttributionError("INVALID_ORDER_TIMESTAMP");
   }
