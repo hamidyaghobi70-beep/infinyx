@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 
@@ -132,15 +133,18 @@ document.getElementById("order-form").addEventListener("submit",async event=>{ev
       seen.add(entry.productId);
     }
 
+    const receiptToken = randomBytes(32).toString("hex");
+    const receiptTokenHash = createHash("sha256").update(receiptToken, "utf8").digest("hex");
     void pool.query<{ order_id: string }>(
-      "SELECT public.rinovyx_submit_public_storefront_order($1, $2, $3, $4, $5, $6::jsonb)::text AS order_id",
+      "SELECT public.rinovyx_submit_public_storefront_order($1, $2, $3, $4, $5, $6::jsonb, $7)::text AS order_id",
       [
         slug,
         value.name.trim(),
         buyerEmail,
         buyerPhone,
         typeof value.notes === "string" ? value.notes.trim() || null : null,
-        JSON.stringify(items)
+        JSON.stringify(items),
+        receiptTokenHash
       ]
     ).then(result => {
       const orderId = result.rows[0]?.order_id;
@@ -151,7 +155,8 @@ document.getElementById("order-form").addEventListener("submit",async event=>{ev
       response.status(201).json({
         orderId,
         status: "submitted_for_seller_review",
-        message: "درخواست سفارش ثبت شد؛ نهایی‌شدن سفارش به بررسی و تأیید فروشنده بستگی دارد."
+        receiptConfirmationToken: receiptToken,
+        message: "درخواست سفارش ثبت شد؛ پس از تحویل کالا، برای تأیید دریافت از پیوند امن استفاده کنید."
       });
     }).catch(error => {
       const code = error && typeof error === "object" && "code" in error ? error.code : null;
@@ -165,6 +170,31 @@ document.getElementById("order-form").addEventListener("submit",async event=>{ev
       }
       response.status(503).json({ error: "order_submission_unavailable" });
     });
+  });
+
+  router.post("/api/public/storefront/orders/confirm-receipt", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof (body as Record<string, unknown>).token !== "string" ||
+        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
+      response.status(400).json({ error: "invalid_receipt_confirmation_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256")
+      .update((body as Record<string, unknown>).token as string, "utf8")
+      .digest();
+    void pool.query<{ order_id: string | null }>(
+      "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea)::text AS order_id",
+      [tokenHash]
+    ).then(result => {
+      const orderId = result.rows[0]?.order_id;
+      if (!orderId) {
+        response.status(404).json({ error: "receipt_confirmation_unavailable" });
+        return;
+      }
+      response.status(200).json({ orderId, status: "buyer_receipt_confirmed" });
+    }).catch(() => response.status(409).json({ error: "receipt_confirmation_not_ready" }));
   });
 
   return router;
