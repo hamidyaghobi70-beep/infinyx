@@ -2,7 +2,7 @@ const RESERVED_STORE_SUBDOMAINS = new Set([
   "www", "app", "api", "admin", "support", "mail", "static", "cdn", "status", "auth"
 ]);
 
-const STORE_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/u;
+const STORE_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/u;
 
 /**
  * Resolves only a single, validated store label below the configured base domain.
