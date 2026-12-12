@@ -39,7 +39,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Atelier");
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("ثبت درخواست سفارش");
-    expect(response.text).toContain("ارسال درخواست به معنی تأیید نهایی سفارش");
+    expect(response.text).toContain("می‌دانم این فقط درخواست سفارش است");
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
@@ -107,8 +107,34 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(201);
     expect(response.body.status).toBe("submitted_for_seller_review");
     expect(query).toHaveBeenCalledTimes(1);
+    expect(response.body.receiptConfirmationToken).toMatch(/^[a-f0-9]{64}$/u);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_public_storefront_order");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+    expect(query.mock.calls[0]?.[1]).toHaveLength(7);
+    expect(query.mock.calls[0]?.[1]?.[6]).toMatch(/^[a-f0-9]{64}$/u);
+    expect(query.mock.calls[0]?.[1]?.[6]).not.toBe(response.body.receiptConfirmationToken);
+  });
+
+
+  it("confirms buyer receipt using only a valid one-time bearer token", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: "00000000-0000-4000-8000-000000000001" }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const token = "a".repeat(64);
+    const response = await request(app)
+      .post("/api/public/storefront/orders/confirm-receipt")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe("buyer_receipt_confirmed");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea)::text AS order_id",
+      [expect.any(Buffer)]
+    );
+    expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
   });
 
   it("rejects malformed or contactless order requests before database access", async () => {
