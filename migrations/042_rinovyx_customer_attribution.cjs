@@ -1,0 +1,131 @@
+exports.shorthands = undefined;
+
+exports.up = (pgm) => {
+  pgm.sql(`
+    CREATE TABLE rinovyx_customer_attributions (
+      attribution_id uuid PRIMARY KEY,
+      tenant_id text NOT NULL,
+      customer_id uuid NOT NULL,
+      campaign_id uuid,
+      referral_event_id uuid NOT NULL,
+      referred_at timestamptz NOT NULL,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT rinovyx_customer_attributions_tenant_fk
+        FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+      CONSTRAINT rinovyx_customer_attributions_customer_fk
+        FOREIGN KEY (tenant_id, customer_id)
+        REFERENCES customers(tenant_id, customer_id) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_customer_attributions_campaign_fk
+        FOREIGN KEY (tenant_id, campaign_id)
+        REFERENCES marketing_campaigns(tenant_id, campaign_id) ON DELETE RESTRICT,
+      CONSTRAINT rinovyx_customer_attributions_window
+        CHECK (expires_at = referred_at + interval '720 hours'),
+      CONSTRAINT rinovyx_customer_attributions_identity_unique
+        UNIQUE (tenant_id, attribution_id, customer_id, referred_at, expires_at),
+      CONSTRAINT rinovyx_customer_attributions_event_unique
+        UNIQUE (tenant_id, referral_event_id)
+    );
+
+    CREATE INDEX rinovyx_customer_attributions_customer_latest_idx
+      ON rinovyx_customer_attributions
+      (tenant_id, customer_id, referred_at DESC, attribution_id DESC);
+
+    ALTER TABLE rinovyx_customer_attributions ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE rinovyx_customer_attributions FORCE ROW LEVEL SECURITY;
+    CREATE POLICY rinovyx_customer_attributions_tenant_scope
+      ON rinovyx_customer_attributions
+      USING (tenant_id = current_setting('app.tenant_id', true))
+      WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+
+    CREATE FUNCTION prevent_rinovyx_attribution_mutation()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      RAISE EXCEPTION 'Customer attribution records are append-only';
+    END;
+    $function$;
+
+    CREATE TRIGGER rinovyx_customer_attributions_append_only
+      BEFORE UPDATE OR DELETE ON rinovyx_customer_attributions
+      FOR EACH ROW EXECUTE FUNCTION prevent_rinovyx_attribution_mutation();
+
+    ALTER TABLE orders
+      ADD COLUMN attribution_id uuid,
+      ADD COLUMN attribution_referred_at timestamptz,
+      ADD COLUMN attribution_expires_at timestamptz,
+      ADD COLUMN attribution_order_created_at timestamptz;
+
+    ALTER TABLE orders
+      ADD CONSTRAINT orders_attribution_snapshot_shape
+      CHECK (
+        (attribution_id IS NULL AND attribution_referred_at IS NULL AND
+         attribution_expires_at IS NULL AND attribution_order_created_at IS NULL)
+        OR
+        (attribution_id IS NOT NULL AND attribution_referred_at IS NOT NULL AND
+         attribution_expires_at IS NOT NULL AND attribution_order_created_at IS NOT NULL)
+      );
+
+    ALTER TABLE orders
+      ADD CONSTRAINT orders_attribution_window
+      CHECK (
+        attribution_id IS NULL OR
+        (attribution_order_created_at >= attribution_referred_at AND
+         attribution_order_created_at < attribution_expires_at)
+      );
+
+    ALTER TABLE orders
+      ADD CONSTRAINT orders_attribution_provenance_fk
+      FOREIGN KEY (
+        tenant_id, attribution_id, customer_id,
+        attribution_referred_at, attribution_expires_at
+      )
+      REFERENCES rinovyx_customer_attributions (
+        tenant_id, attribution_id, customer_id, referred_at, expires_at
+      ) ON DELETE RESTRICT;
+
+    CREATE INDEX orders_tenant_attribution_idx
+      ON orders (tenant_id, attribution_id)
+      WHERE attribution_id IS NOT NULL;
+
+    CREATE FUNCTION prevent_rinovyx_order_attribution_rewrite()
+    RETURNS trigger LANGUAGE plpgsql AS $function$
+    BEGIN
+      IF (NEW.attribution_id, NEW.attribution_referred_at,
+          NEW.attribution_expires_at, NEW.attribution_order_created_at)
+         IS DISTINCT FROM
+         (OLD.attribution_id, OLD.attribution_referred_at,
+          OLD.attribution_expires_at, OLD.attribution_order_created_at)
+         AND OLD.attribution_id IS NOT NULL THEN
+        RAISE EXCEPTION 'Order attribution snapshot is immutable once assigned';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    CREATE TRIGGER orders_attribution_snapshot_immutable
+      BEFORE UPDATE ON orders
+      FOR EACH ROW EXECUTE FUNCTION prevent_rinovyx_order_attribution_rewrite();
+
+    REVOKE ALL ON FUNCTION prevent_rinovyx_attribution_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION prevent_rinovyx_order_attribution_rewrite() FROM PUBLIC;
+  `);
+};
+
+exports.down = (pgm) => {
+  pgm.sql(`
+    DROP TRIGGER IF EXISTS orders_attribution_snapshot_immutable ON orders;
+    DROP FUNCTION IF EXISTS prevent_rinovyx_order_attribution_rewrite();
+    DROP INDEX IF EXISTS orders_tenant_attribution_idx;
+    ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_attribution_provenance_fk;
+    ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_attribution_window;
+    ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_attribution_snapshot_shape;
+    ALTER TABLE orders
+      DROP COLUMN IF EXISTS attribution_order_created_at,
+      DROP COLUMN IF EXISTS attribution_expires_at,
+      DROP COLUMN IF EXISTS attribution_referred_at,
+      DROP COLUMN IF EXISTS attribution_id;
+    DROP TRIGGER IF EXISTS rinovyx_customer_attributions_append_only ON rinovyx_customer_attributions;
+    DROP FUNCTION IF EXISTS prevent_rinovyx_attribution_mutation();
+    DROP TABLE IF EXISTS rinovyx_customer_attributions;
+  `);
+};
