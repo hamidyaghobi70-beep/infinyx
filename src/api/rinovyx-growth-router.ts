@@ -5,6 +5,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
   buildRinovyxGrowthUrl,
   createRinovyxGrowthCode,
+  createRinovyxQrSvg,
   type RinovyxGrowthChannel,
   type RinovyxGrowthLinkKind
 } from "../core/rinovyx-growth-engine.js";

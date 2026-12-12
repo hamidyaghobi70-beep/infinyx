@@ -6,7 +6,7 @@ Status: implementation in progress; this document is not a release authorization
 
 The V1 acquisition system is multi-channel. No single channel is treated as the exclusive source of buyers.
 
-1. Seller-owned social distribution: store and product links, share copy, QR payloads (the current core returns a validated URL payload; binary/SVG QR rendering remains a required UI/API deliverable) and source attribution.
+1. Seller-owned social distribution: store and product links, share copy, authenticated SVG QR rendering and source attribution.
 2. Smart Marketing Agent: campaign drafts and attributable campaign links; publishing remains explicitly seller-approved and requires provider authorization.
 3. Platform discovery: public category, product and store discovery.
 4. Search discovery: indexable public pages, canonical URLs, structured metadata and sitemap/robots controls.
@@ -51,4 +51,4 @@ The V1 acquisition system is multi-channel. No single channel is treated as the 
 
 ## Delivery sequencing
 
-Implement and test the common attribution contract first, then persistent tenant-scoped referral/link records and public click ingestion, then seller panel controls and QR rendering, then public discovery/search metadata, then end-to-end private sandbox scenarios. Production deployment, real advertising, payment execution and database migration remain separately gated by Founder approval.
+Implement and test the common attribution contract first, then persistent tenant-scoped referral/link records and public click ingestion, then authenticated seller panel controls and SVG QR rendering, then end-to-end private sandbox scenarios. Production deployment, real advertising, payment execution and database migration remain separately gated by Founder approval.
