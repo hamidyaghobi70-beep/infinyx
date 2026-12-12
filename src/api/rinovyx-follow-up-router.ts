@@ -96,7 +96,7 @@ export function createRinovyxFollowUpRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  router.post("/store/follow-ups/agent/suggest", (request: Request, response: Response): void => {
+  router.post("/marketing/agent/recovery/suggest", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }

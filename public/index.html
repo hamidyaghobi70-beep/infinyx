@@ -94,8 +94,7 @@
         <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
-        <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی</a>
-        <a href="#sales-assistant"><span class="nav-icon">✧</span>پیشنهاد پاسخ مشتری</a>
+        <a href="#marketing-agent"><span class="nav-icon">✦</span>عامل بازاریابی هوشمند</a>
         <a href="#commission-workflow"><span class="nav-icon">٪</span>صورتحساب پورسانت</a>
       </nav>
       <div class="side-note"><b>فضای کاری فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
@@ -214,7 +213,7 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="cosmetics_personal_care">زیبایی</option><option value="bags_shoes">کیف و کفش</option><option value="apparel">پوشاک</option></select></label><p class="mvp-hint wide">نرخ کمیسیون پوشاک و کیف‌وکفش ۱۰٫۸٪ است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -261,7 +260,7 @@
         </article>
       </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
-        <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
+        <div class="section-head"><h2 id="marketing-agent-title">عامل بازاریابی هوشمند RINOVYX</h2><span>برنامه‌ریزی محلی، بدون انتشار خودکار</span></div>
         <div class="mvp-grid">
           <article class="panel">
             <h3>ساخت برنامه بازاریابی محصول</h3>
@@ -287,9 +286,26 @@
           <p class="form-status" id="marketing-performance-status" role="status"></p>
           <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
         </article>
-      </section>
+        <div class="mvp-grid" style="margin-top:14px">
+          <article class="panel">
+            <div class="section-head"><h3>تحلیل عملکرد فروشگاه</h3><button class="retry-button" id="agent-analysis-refresh" type="button" disabled>به‌روزرسانی تحلیل</button></div>
+            <div class="panel-sub">تحلیل فقط‌خواندنی ۳۰ روز اخیر بر اساس اطلاعات ثبت‌شده همین فروشگاه</div>
+            <div class="mvp-list" id="agent-analysis-output"><div class="empty"><strong>تحلیل هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های واقعی از API دریافت می‌شوند.</span></div></div>
+            <p class="form-status" id="agent-analysis-status" role="status"></p>
+            <p class="mvp-hint">مبالغ سفارش اثبات پرداخت، درآمد شناسایی‌شده یا سود نیستند. هزینه تبلیغات و ROAS بدون داده معتبر هزینه محاسبه نمی‌شود.</p>
+          </article>
+          <article class="panel">
+            <h3>پیشنهاد بازیابی فرصت خرید و فروش</h3>
+            <div class="panel-sub">پیشنهاد پیگیری برای یک رکورد؛ بدون ساخت وظیفه یا ارسال پیام</div>
+            <form class="mvp-form" id="agent-recovery-form">
+              <label class="wide">مشتری یا فرصت خرید و فروش<select name="customerId" id="agent-recovery-customer" required><option value="">ابتدا رکورد ثبت کنید</option></select></label>
+              <div class="wide"><button class="action-button" id="agent-recovery-submit" type="submit" disabled>دریافت پیشنهاد پیگیری</button><p class="form-status" id="agent-recovery-status" role="status"></p></div>
+            </form>
+            <div class="mvp-list" id="agent-recovery-output"><div class="empty"><strong>هنوز پیشنهادی دریافت نشده است</strong><span>یک رکورد انتخاب کنید تا عامل پیشنهاد متناسب ارائه کند.</span></div></div>
+          </article>
+        </div>
       <section id="sales-assistant" aria-labelledby="sales-assistant-title">
-        <div class="section-head"><h2 id="sales-assistant-title">عامل بازاریابی — پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
+        <div class="section-head"><h2 id="sales-assistant-title">پیشنهاد پاسخ به مشتری</h2><span>پیشنهاد پاسخ به مشتری، بدون ارسال خودکار</span></div>
         <div class="mvp-grid">
           <article class="panel">
             <h3>تهیه پیش‌نویس پاسخ</h3>
@@ -308,6 +324,7 @@
           </article>
         </div>
         <div class="footnote">این قابلیت صرفاً پیش‌نویس تولید می‌کند. هیچ پیامی برای مشتری ارسال نمی‌شود و هیچ سرویس هوش مصنوعی خارجی فراخوانی نمی‌شود.</div>
+      </section>
       </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
@@ -492,11 +509,39 @@
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
     const productList=$("product-list");productList.textContent="";
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
-    products.forEach(item=>makeRow(productList,item.name,[item.sku||"بدون SKU",item.currencyCode+" "+item.price].join(" · "),
-      (canManageBusiness ? [{label:"بایگانی",run:async()=>{
-        try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
-        catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
-      }}] : [])));
+    const productCategoryLabels={home_kitchen:"خانه و آشپزخانه",cosmetics_personal_care:"زیبایی",bags_shoes:"کیف و کفش",apparel:"پوشاک",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)"};
+    products.forEach(item=>{
+      const row=document.createElement("div");row.className="mvp-row";
+      const main=document.createElement("div");main.className="mvp-row-main";
+      const name=document.createElement("b");name.textContent=item.name;
+      const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price].join(" · ");
+      main.append(name,detail);row.append(main);
+      if(canManageBusiness){
+        const actions=document.createElement("div");actions.className="mvp-row-actions";
+        const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
+        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["bags_shoes","کیف و کفش"],["apparel","پوشاک"],["apparel_bags_shoes","پوشاک، کیف و کفش (دسته قدیمی)"]];
+        categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
+        categorySelect.value=productCategoryLabels[item.categoryCode]?item.categoryCode:"";
+        const saveCategory=document.createElement("button");saveCategory.type="button";saveCategory.textContent="ذخیره دسته‌بندی";
+        saveCategory.disabled=!categorySelect.value;
+        categorySelect.addEventListener("change",()=>{saveCategory.disabled=!categorySelect.value||categorySelect.value===item.categoryCode;});
+        saveCategory.addEventListener("click",async()=>{
+          if(!selectedTenantId||!categorySelect.value)return;
+          saveCategory.disabled=true;
+          try{await api("/store/products/"+encodeURIComponent(item.productId)+"?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{categoryCode:categorySelect.value});await loadDashboard(selectedTenantId);setFormStatus("product-status","دسته‌بندی محصول ذخیره شد.","success");}
+          catch{setFormStatus("product-status","ذخیره دسته‌بندی انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");saveCategory.disabled=false;}
+        });
+        actions.append(categorySelect,saveCategory);
+        const archive=document.createElement("button");archive.type="button";archive.textContent="بایگانی";
+        archive.addEventListener("click",async()=>{
+          archive.disabled=true;
+          try{await api("/store/products/"+encodeURIComponent(item.productId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
+          catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
+        });
+        actions.append(archive);row.append(actions);
+      }
+      productList.append(row);
+    });
     const customerList=$("customer-list");customerList.textContent="";
     if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
@@ -516,6 +561,8 @@
     setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
     setOptions($("sales-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+     setOptions($("agent-recovery-customer"),customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک رکورد انتخاب کنید":"ابتدا رکورد ثبت کنید",x=>x.name);
+     $("agent-recovery-submit").disabled=!selectedTenantId||customers.length===0;
     const followList=$("followup-list");followList.textContent="";
     if(!followUps.length)showEmpty(followList,"پیگیری بازی وجود ندارد","پیگیری جدید از فرم ثبت می‌شود.");
     followUps.forEach(item=>{const customer=customers.find(x=>x.customerId===item.customerId);
@@ -549,7 +596,7 @@
       makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی · "+(item.buyerReceivedAt?"دریافت خریدار تأیید شد":"منتظر تأیید دریافت خریدار"):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
-    const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel_bags_shoes:"پوشاک، کیف و کفش",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
+    const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
     if(commissionPolicy&&Array.isArray(commissionPolicy.rates)){
       commissionPolicy.rates.forEach(item=>{const row=document.createElement("div");row.className="mvp-row";const main=document.createElement("div");main.className="mvp-row-main";const name=document.createElement("b");name.textContent=categoryNames[item.categoryCode]||item.categoryCode;const rate=document.createElement("span");rate.textContent=String(item.ratePercent)+"٪";main.append(name,rate);row.append(main);policyRates.append(row);});
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
@@ -627,7 +674,7 @@
     catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
     finally{button.disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||storefront?.status!=="published";}
   });
-  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||"")}));
+  void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||"")}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
@@ -702,7 +749,7 @@
     $("sales-reply-output").textContent="";
     setFormStatus("sales-assistant-status","در حال تهیه پیش‌نویس پاسخ…");
     try{
-      const result=await api("/sales/assistant/reply-suggestion?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+      const result=await api("/marketing/agent/reply-suggestion?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
         productId:String(data.get("productId")||""),
         customerMessage:String(data.get("customerMessage")||"").trim()||null,
         tone:String(data.get("tone")||"professional")
@@ -735,6 +782,43 @@
       button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
     }
   });
+  $("agent-recovery-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||selectedWorkspaceRole===null)return;
+    const customerId=String(new FormData($("agent-recovery-form")).get("customerId")||"");
+    if(!customerId)return;
+    const button=$("agent-recovery-submit");
+    const generation=requestGeneration;
+    const tenantId=selectedTenantId;
+    button.disabled=true;
+    $("agent-recovery-output").textContent="";
+    setFormStatus("agent-recovery-status","در حال بررسی داده‌های ثبت‌شده…");
+    try{
+      const result=await api("/marketing/agent/recovery/suggest?tenantId="+encodeURIComponent(tenantId),"POST",{customerId});
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const item=result.suggestion;
+      if(!item||typeof item.reason!=="string"||typeof item.recommendedAction!=="string"||
+         typeof item.suggestedDueAt!=="string"||item.taskCreated!==false||item.messageSent!==false)throw new Error("invalid_recovery_suggestion");
+      const output=$("agent-recovery-output");
+      const priority={high:"بالا",normal:"معمولی",low:"پایین"}[item.priority]||"نامشخص";
+      makeRow(output,"اولویت پیشنهادی: "+priority,item.reason);
+      makeRow(output,"اقدام پیشنهادی",item.recommendedAction);
+      makeRow(output,"زمان پیشنهادی",dateLabel(item.suggestedDueAt,storeTimezone));
+      if(Array.isArray(item.safetyNotes)&&item.safetyNotes.length)makeRow(output,"محدودیت‌ها",item.safetyNotes.join(" "));
+      setFormStatus("agent-recovery-status","پیشنهاد آماده شد؛ تصمیم و اقدام نهایی با فروشنده است. هیچ وظیفه یا پیامی ایجاد نشده است.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      setFormStatus("agent-recovery-status",reason==="active_customer_not_found"?"رکورد فعال پیدا نشد؛ فهرست را تازه‌سازی کنید.":"پیشنهاد پیگیری دریافت نشد؛ دسترسی و اتصال را بررسی کنید.","error");
+    }finally{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)button.disabled=!selectedTenantId||customers.length===0;
+    }
+  });
+  $("agent-analysis-refresh").addEventListener("click",()=>loadAgentAnalysis(selectedTenantId));
+  $("agent-recovery-customer").addEventListener("change",()=>{
+    $("agent-recovery-output").textContent="";
+    showEmpty($("agent-recovery-output"),"هنوز پیشنهادی دریافت نشده است","برای رکورد انتخاب‌شده، پیشنهاد پیگیری جدید دریافت کنید.");
+    setFormStatus("agent-recovery-status","");
+  });
   $("sales-product-select").addEventListener("change",()=>{
     $("sales-reply-output").textContent="";
     showEmpty($("sales-reply-output"),"هنوز پاسخی تولید نشده است","برای محصول انتخاب‌شده، پیشنهاد پاسخ جدید بسازید.");
@@ -757,6 +841,38 @@
       const fraction=(minor%scale).toString().padStart(exponent,"0");
       return new Intl.NumberFormat("fa-IR").format(whole)+"."+fraction;
     }catch{return "—";}
+  }
+  async function loadAgentAnalysis(tenantId,generation=requestGeneration){
+    if(!tenantId)return;
+    const button=$("agent-analysis-refresh");
+    button.disabled=true;
+    setFormStatus("agent-analysis-status","در حال دریافت تحلیل ۳۰ روز اخیر…");
+    try{
+      const result=await api("/marketing/agent/analysis/summary?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const summary=result.summary;
+      if(!summary||!summary.metrics||!Array.isArray(summary.findings)||!Array.isArray(summary.safetyNotes))throw new Error("invalid_analysis");
+      const metrics=summary.metrics;
+      const output=$("agent-analysis-output");output.textContent="";
+      const basisPoints=value=>Number.isInteger(value)?(value/100).toLocaleString("fa-IR")+"٪":"—";
+      makeRow(output,"فرصت‌های ثبت‌شده",String(metrics.leads??"—"));
+      makeRow(output,"مشتریان تبدیل‌شده",String(metrics.customers??"—"));
+      makeRow(output,"سفارش‌های ثبت‌شده",String(metrics.orders??"—"));
+      makeRow(output,"نرخ تبدیل فرصت به مشتری",basisPoints(metrics.leadToCustomerBasisPoints));
+      makeRow(output,"نرخ سفارش به مشتری",basisPoints(metrics.customerToOrderBasisPoints));
+      const amount=!metrics.currencyCode||metrics.currencyCode==="XXX"?"ارز پایه ثبت نشده":
+        metrics.revenueMinorUnits===undefined?"—":formatMarketingMinor(metrics.revenueMinorUnits,result.currencyMinorUnitExponent??0)+" "+metrics.currencyCode;
+      makeRow(output,"مبلغ ثبت‌شده سفارش‌ها",amount);
+      summary.findings.forEach((finding,index)=>makeRow(output,"یافته "+(index+1),String(finding)));
+      if(summary.safetyNotes.length)makeRow(output,"محدودیت تحلیل",summary.safetyNotes.join(" "));
+      setFormStatus("agent-analysis-status","تحلیل فقط‌خواندنی از API احراز هویت‌شده دریافت شد.","success");
+    }catch{
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      showEmpty($("agent-analysis-output"),"تحلیل در دسترس نیست","مجوز گزارش‌خوانی یا اتصال سرویس را بررسی کنید.");
+      setFormStatus("agent-analysis-status","دریافت تحلیل انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error");
+    }finally{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)button.disabled=false;
+    }
   }
   async function loadMarketingPerformance(tenantId,generation=requestGeneration){
     if(!tenantId)return;
@@ -935,6 +1051,7 @@
       await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
       void loadMarketingPerformance(tenantId,generation);
+      void loadAgentAnalysis(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
     } catch (error) {
       if (generation !== requestGeneration) return;

@@ -43,6 +43,8 @@ interface ProductRow {
 
 const RINOVYX_PRODUCT_CATEGORY_CODES = new Set([
   "jewelry_accessories",
+  "apparel",
+  "bags_shoes",
   "apparel_bags_shoes",
   "decor_handicrafts_art",
   "cosmetics_personal_care",
@@ -859,7 +861,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (!store.currency_code) return "currency_required" as const;
         const acceptances = await transaction.query<{ policy_version: string }>(
           "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-          [tenantId, "pilot-2026-12-v1"]
+          [tenantId, "pilot-2026-12-v2"]
         );
         if (acceptances.length !== 1) return "policy_acceptance_required" as const;
         const products = await transaction.query<{ active_count: number; unclassified_count: number }>(

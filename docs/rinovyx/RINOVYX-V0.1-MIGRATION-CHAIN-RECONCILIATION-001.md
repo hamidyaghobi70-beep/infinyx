@@ -125,3 +125,14 @@ The earlier proposed sequence (042 capacity, 043 taxonomy, 044 commission, 045 n
 8. Keep every migration forward-only where it owns financial evidence. No production or private-demo database execution is included.
 
 **Current disposition: migration integration is BLOCKED by cross-lineage conflicts and diverged PR ancestry. This is a documentation correction only. It authorizes no code migration, renumbering, database operation, role/grant/RLS change, backfill, merge, release or deployment.**
+
+
+## 7. Forward-order correction — 2026-12-12
+
+The active V1 integration snapshot exposed one additional, narrower ordering defect. The historical baseline at `8e94176ef9070f5dc2eca4197abf4da37dafd1ce` contains 36 migrations, including `030_rinovyx_daily_settlement_ledger` and `031_rinovyx_settlement_idempotency_guards`. The late-added `030_rinovyx_lead_conversion_tracking` was not part of that historical snapshot. Because its filename sorts before an already-applied migration 031, `node-pg-migrate` correctly refuses the upgrade.
+
+The correction moves lead-conversion tracking to `055_rinovyx_lead_conversion_tracking`, after the active sequence through 054. The new migration uses idempotent column/index creation and a guarded constraint creation so a development database that may already contain the old schema change can safely record the forward migration. No previously applied migration body is rewritten.
+
+The exact active source set contains 52 migration files: the 36-file historical baseline plus 16 later migrations (040–055, including the forward correction). The disposable PostgreSQL upgrade gate therefore expects 36 → 52, preserves every historical migration name, and checks that a second run is a no-op.
+
+This correction addresses the late 030 ordering defect only. It does not resolve the separate cross-branch lineage conflicts described in Section 6, authorize migration execution against any persistent database, or approve a production release.

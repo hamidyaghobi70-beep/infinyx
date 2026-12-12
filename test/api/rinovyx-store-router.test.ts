@@ -125,6 +125,26 @@ describe("RINOVYX Store API boundary", () => {
     expect(invalidCategoryOnUpdate.body).toEqual({ error: "invalid_product_category" });
   });
 
+  it("accepts the separate apparel and bags/shoes categories", async () => {
+    const app = await authenticatedApp();
+    const apparel = await request(app).post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Shirt", price: "10.00", categoryCode: "apparel" });
+    const bagsShoes = await request(app).post("/store/products")
+      .query({ tenantId: "tenant-a" })
+      .send({ name: "Shoes", price: "10.00", categoryCode: "bags_shoes" });
+    const updateApparel = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000002")
+      .query({ tenantId: "tenant-a" }).send({ categoryCode: "apparel" });
+    const updateBagsShoes = await request(app)
+      .patch("/store/products/00000000-0000-4000-8000-000000000003")
+      .query({ tenantId: "tenant-a" }).send({ categoryCode: "bags_shoes" });
+    expect(apparel.status).toBe(503);
+    expect(bagsShoes.status).toBe(503);
+    expect(updateApparel.status).toBe(503);
+    expect(updateBagsShoes.status).toBe(503);
+  });
+
   it("rejects invalid archive states and unsupported list filters", async () => {
     const app = await authenticatedApp();
 

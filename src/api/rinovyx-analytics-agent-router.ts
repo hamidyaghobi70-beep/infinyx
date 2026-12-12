@@ -41,7 +41,8 @@ function buildAnalyticsSummary(metrics: AnalyticsMetrics) {
   if (orders > 0n && revenue === 0n) findings.push("سفارش ثبت شده اما مبلغ فروش صفر است؛ داده مالی سفارش‌ها بررسی شود.");
   if (findings.length === 0) findings.push("داده‌های ورودی برای محاسبه اولیه قیف فروش معتبرند؛ نتیجه به همین داده‌های ثبت‌شده محدود است.");
   return {
-    agent: "RINOVYX Analytics Agent",
+    agent: "RINOVYX Smart Marketing Agent",
+    capability: "analysis",
     version: "0.1.0",
     mode: "local_rules_no_external_ai",
     metrics: {
@@ -74,7 +75,7 @@ function fail(response: Response, error: unknown): void {
   else response.status(500).json({ error: "internal_error" });
 }
 
-/** Read-only, tenant-scoped analytics agent. No external provider or business mutations. */
+/** Read-only analysis capability of the Smart Marketing Agent. No external provider or business mutations. */
 export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
@@ -83,7 +84,7 @@ export function createRinovyxAnalyticsAgentRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  router.get("/analytics/agent/summary", (request: Request, response: Response): void => {
+  router.get("/marketing/agent/analysis/summary", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }

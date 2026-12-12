@@ -19,17 +19,21 @@ describe("RINOVYX single-agent capability catalogue", () => {
   it("allows marketing preparation but not publication, messaging or delegation", () => {
     expect(authorizeRinovyxAgentOperation("marketing", "marketing.plan").allowed).toBe(false);
     expect(authorizeRinovyxAgentOperation("marketing", "marketing.content_draft").allowed).toBe(true);
+    expect(authorizeRinovyxAgentOperation("marketing", "marketing.performance.read").allowed).toBe(true);
     for (const operation of ["campaign.publish", "message.send", "workflow.delegate"] as const) {
       expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
     }
   });
 
-  it("does not grant sales, support, finance, analytics or product-specialist capabilities", () => {
+  it("grants analysis, recovery and seller-reviewed reply drafting to the same agent", () => {
     for (const operation of [
-      "customer.read", "customer.reply_draft", "order.read",
-      "finance.ledger.read", "finance.reconciliation.propose",
-      "analytics.report.read", "product.propose_update"
+      "customer.read", "customer.reply_draft", "customer.follow_up.suggest",
+      "analytics.report.read", "marketing.performance.read"
     ] as const) {
+      expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(true);
+    }
+    for (const operation of ["order.read", "finance.ledger.read",
+      "finance.reconciliation.propose", "product.propose_update"] as const) {
       expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
     }
   });

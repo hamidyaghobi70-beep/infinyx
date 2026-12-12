@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+// V1 analysis and recovery are read-only capabilities of the single Smart Marketing Agent.
+
 const productId = "00000000-0000-4000-8000-000000000001";
 const tenantId = "00000000-0000-4000-8000-000000000010";
 const userId = "00000000-0000-4000-8000-000000000001";
@@ -54,6 +56,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             source_code: "ABC12345",
             lead_count: "4",
             customer_count: "2",
+            converted_lead_count: "2",
             order_count: "1",
             recorded_order_value: "1250000",
             currency_code: "IRR",
@@ -233,6 +236,21 @@ describe("RINOVYX marketing agent API boundary", () => {
         }
       ]
     });
+    expect(response.body.analysis).toMatchObject({
+      capability: "analysis",
+      mode: "local_rules_no_external_ai",
+      scope: "latest_100_campaigns",
+      metrics: { leads: 4, customers: 2, convertedLeads: 2, attributedOrders: 3 }
+    });
+    expect(response.body.analysis.findings).toHaveLength(1);
+    expect(response.body.recovery).toMatchObject({
+      capability: "recovery",
+      mode: "local_rules_no_external_ai",
+      unconvertedLeadCount: 2,
+      taskCreated: false,
+      messageSent: false
+    });
+    expect(response.body.recovery.suggestionEndpoint).toBe("/marketing/agent/recovery/suggest");
     expect(response.body.limitations.join(" ")).toContain("not proof of payment");
     expect(statements.some(sql => sql.includes("WITH campaign_scope AS"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");

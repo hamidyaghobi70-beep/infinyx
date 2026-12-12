@@ -66,20 +66,21 @@ describe("RINOVYX analytics agent API boundary", () => {
       connect: async () => { throw new Error("must not connect"); },
       query: async () => { throw new Error("must not query"); }
     }, false);
-    const response = await request(app).get("/analytics/agent/summary").query({ tenantId });
+    const response = await request(app).get("/marketing/agent/analysis/summary").query({ tenantId });
     expect(response.status).toBe(401);
   });
 
   it("returns a deterministic 30-day summary for an authorized viewer without business writes", async () => {
     const { pool, statements } = createAnalyticsPool("viewer");
     const app = await createApp(pool);
-    const response = await request(app).get("/analytics/agent/summary").query({ tenantId });
+    const response = await request(app).get("/marketing/agent/analysis/summary").query({ tenantId });
 
     expect(response.status).toBe(200);
     expect(response.body.windowDays).toBe(30);
     expect(response.body.currencyMinorUnitExponent).toBe(0);
     expect(response.body.summary).toMatchObject({
-      agent: "RINOVYX Analytics Agent",
+      agent: "RINOVYX Smart Marketing Agent",
+      capability: "analysis",
       mode: "local_rules_no_external_ai",
       metrics: {
         leads: "12",
@@ -107,7 +108,7 @@ describe("RINOVYX analytics agent API boundary", () => {
     const foreignTenantId = "00000000-0000-4000-8000-000000000099";
     const { pool, statements } = createAnalyticsPool("manager", tenantId);
     const app = await createApp(pool);
-    const response = await request(app).get("/analytics/agent/summary").query({ tenantId: foreignTenantId });
+    const response = await request(app).get("/marketing/agent/analysis/summary").query({ tenantId: foreignTenantId });
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "tenant_not_found" });

@@ -9,7 +9,8 @@ export interface RinovyxSalesReplyContext {
   readonly tone: RinovyxSalesReplyTone;
 }
 export interface RinovyxSalesReplySuggestion {
-  readonly agent: "RINOVYX Sales Assistant";
+  readonly agent: "RINOVYX Smart Marketing Agent";
+  readonly capability: "sales_reply_draft";
   readonly version: "0.2.0";
   readonly mode: "local_rules_no_external_ai";
   readonly customerIntent: RinovyxSalesCustomerIntent;
@@ -70,7 +71,7 @@ export function createRinovyxSalesReplySuggestion(context: RinovyxSalesReplyCont
   else parts.push("اگر جزئیات دیگری مدنظرتان است، بفرمایید تا دقیق‌تر راهنمایی‌تان کنیم. ");
   parts.push("با احترام، ", storeName);
   return {
-    agent: "RINOVYX Sales Assistant", version: "0.2.0", mode: "local_rules_no_external_ai", customerIntent,
+    agent: "RINOVYX Smart Marketing Agent", capability: "sales_reply_draft", version: "0.2.0", mode: "local_rules_no_external_ai", customerIntent,
     draftReply: parts.join(""), contextUsed, missingDetails,
     suggestedSellerAction: intentPrompts[customerIntent === "none" ? "general" : customerIntent],
     sellerReviewRequired: true, externalMessageSent: false,
