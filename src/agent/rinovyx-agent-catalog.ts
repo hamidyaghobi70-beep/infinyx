@@ -4,7 +4,7 @@
  * One centrally operated Smart Marketing Agent serves all stores through
  * tenant-scoped requests. Store separation is enforced by the authenticated
  * tenant boundary; this catalogue does not grant database permissions.
- * The agent prepares marketing work only. Consequential actions remain gated.
+ * The agent provides marketing, read-only analysis and recovery suggestions. Consequential actions remain gated.
  */
 export type RinovyxAgentId = "marketing";
 
