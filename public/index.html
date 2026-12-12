@@ -242,8 +242,10 @@
             <h3>شرایط و نرخ کمیسیون فروشگاه</h3>
             <p class="panel-sub" id="commission-policy-basis">نرخ‌های رسمی پایلوت پس از بارگذاری اطلاعات نمایش داده می‌شوند.</p>
             <div class="mvp-list" id="commission-policy-rates"></div>
+            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط کمیسیون"></div>
+            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط کمیسیون و نرخ‌ها را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
             <p class="form-status" id="commission-policy-status" role="status"></p>
-            <button class="action-button" type="button" id="commission-policy-accept">مشاهده و پذیرش شرایط کمیسیون</button>
+            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط کمیسیون</button>
           </article>
           <div class="mvp-list" id="commission-statement-list"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="commission-statement-status" role="status"></p>
@@ -600,10 +602,14 @@
     if(commissionPolicy&&Array.isArray(commissionPolicy.rates)){
       commissionPolicy.rates.forEach(item=>{const row=document.createElement("div");row.className="mvp-row";const main=document.createElement("div");main.className="mvp-row-main";const name=document.createElement("b");name.textContent=categoryNames[item.categoryCode]||item.categoryCode;const rate=document.createElement("span");rate.textContent=String(item.ratePercent)+"٪";main.append(name,rate);row.append(main);policyRates.append(row);});
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
+      $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
+      $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کمیسیون پذیرفته شده است":"پذیرش شرایط کمیسیون";
-      $("commission-policy-accept").disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt);
+      $("commission-policy-accept").disabled=!selectedTenantId||!["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText;
     }else{
       $("commission-policy-basis").textContent="اطلاعات شرایط کمیسیون هنوز از سرور دریافت نشده است.";
+      $("commission-policy-terms").textContent="";
+      $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
     }
     const storefrontSlugInput=$("storefront-form").elements.slug;
@@ -633,8 +639,13 @@
       finally{button.disabled=!selectedTenantId||((formId==="product-form"||formId==="order-form")&&(!storeCurrencyCode||(formId==="order-form"&&!products.length)));}
     });
   }
+  $("commission-policy-confirm").addEventListener("change",()=>{
+    $("commission-policy-accept").disabled=!selectedTenantId||!commissionPolicy||!commissionPolicy.termsText||
+      !["owner","admin"].includes(selectedWorkspaceRole)||Boolean(commissionPolicy.acceptedAt)||!$("commission-policy-confirm").checked;
+  });
   $("commission-policy-accept").addEventListener("click",async()=>{
-    if(!selectedTenantId||!commissionPolicy||!["owner","admin"].includes(selectedWorkspaceRole))return;
+    if(!selectedTenantId||!commissionPolicy||!commissionPolicy.termsText||
+       !$("commission-policy-confirm").checked||!["owner","admin"].includes(selectedWorkspaceRole))return;
     const button=$("commission-policy-accept");button.disabled=true;
     try{
       await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
