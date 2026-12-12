@@ -72,7 +72,8 @@ describe("PostgreSQL security foundation migrations", () => {
     ]) expect(sql).toContain(fragment);
     expect(growthEngineMigration.down).toThrow(/forward-only/u);
   });
-\n  it("corrects commission v2 to the pre-discount gross basis without rewriting prior values", () => {
+
+  it("corrects commission v2 to the pre-discount gross basis without rewriting prior values", () => {
     const statements: string[] = [];
     commissionBasisAndTermsMigration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\\n");
