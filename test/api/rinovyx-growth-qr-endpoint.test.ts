@@ -62,14 +62,17 @@ describe("RINOVYX Growth QR endpoint", () => {
     const response = await request(app)
       .get(`/growth/links/${linkId}/qr`)
       .query({ tenantId: "00000000-0000-4000-8000-000000000022" });
+    const svg = Buffer.isBuffer(response.body)
+      ? response.body.toString("utf8")
+      : typeof response.text === "string" ? response.text : "";
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toMatch(/^image\/svg\+xml/u);
     expect(response.headers["content-disposition"]).toContain("rinovyx-growth-qr.svg");
     expect(response.headers["cache-control"]).toBe("private, no-store");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
-    expect(response.text).toContain("<svg xmlns=\"http://www.w3.org/2000/svg\"");
-    expect(response.text).toContain("shape-rendering=\"crispEdges\"");
-    expect(response.text).toMatch(/<path d="M[0-9 ]/u);
+    expect(svg).toContain("<svg xmlns=\"http://www.w3.org/2000/svg\"");
+    expect(svg).toContain("shape-rendering=\"crispEdges\"");
+    expect(svg).toMatch(/<path d="M[0-9 ]/u);
   });
 });
