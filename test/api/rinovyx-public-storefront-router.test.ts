@@ -214,7 +214,8 @@ describe("RINOVYX public storefront host routing", () => {
     const body = {
       eventId: "00000000-0000-4000-8000-000000000009",
       visitorKey: "A".repeat(43),
-      analyticsConsent: true
+      analyticsConsent: true,
+      landingPath: "/"
     };
     const [badCode, missingSecret] = await Promise.all([
       request(app).post("/api/public/growth/landing?rvx_ref=../../admin")
