@@ -121,6 +121,9 @@ export function recordRinovyxAttribution(
   current: RinovyxAttributionState | null,
   touch: RinovyxGrowthTouch
 ): RinovyxAttributionState {
+  if (current && (current.firstTouch.tenantId !== touch.tenantId || current.firstTouch.visitorKey !== touch.visitorKey)) {
+    throw new TypeError("Attribution state cannot cross tenant or visitor boundaries.");
+  }
   if (current?.acceptedEventIds.includes(touch.eventId)) return current;
   if (!current) return { firstTouch: touch, lastNonDirectTouch: touch.channel === "direct" ? null : touch, acceptedEventIds: [touch.eventId] };
   const acceptedEventIds = [...current.acceptedEventIds, touch.eventId].slice(-100);

@@ -17,7 +17,8 @@ describe("RINOVYX Growth Engine primitives", () => {
     expect(createRinovyxGrowthCode()).toMatch(/^[A-F0-9]{24}$/u);
     expect(createRinovyxGrowthCode()).not.toBe(createRinovyxGrowthCode());
     expect(hashRinovyxVisitorKey(visitorKey)).toMatch(/^[a-f0-9]{64}$/u);
-    expect(() => hashRinovyxVisitorKey("short")).toThrow(/visitor key/i);\n    expect(() => createRinovyxGrowthCode(13)).toThrow(/random bytes/i);
+    expect(() => hashRinovyxVisitorKey("short")).toThrow(/visitor key/i);
+    expect(() => createRinovyxGrowthCode(13)).toThrow(/random bytes/i);
   });
 
   it("builds storefront-host-aware public store, product and invitation links only on HTTPS", () => {
@@ -63,7 +64,9 @@ describe("RINOVYX Growth Engine primitives", () => {
     expect(afterDirect.lastNonDirectTouch).toEqual(second);
     const directFirst = recordRinovyxAttribution(null, direct);
     expect(directFirst.lastNonDirectTouch).toBeNull();
-    expect(recordRinovyxAttribution(updated, second)).toBe(updated);\n    expect(() => recordRinovyxAttribution(updated, { ...second, tenantId: buyerId })).toThrow(/tenant or visitor boundaries/i);
+    expect(recordRinovyxAttribution(updated, second)).toBe(updated);
+    expect(() => recordRinovyxAttribution(updated, { ...second, tenantId: buyerId }))
+      .toThrow(/tenant or visitor boundaries/i);
   });
 
   it("does not award referral credit for self-referrals, unpaid, pending or refunded orders", () => {
