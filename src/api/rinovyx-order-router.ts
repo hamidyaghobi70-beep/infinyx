@@ -20,6 +20,7 @@ interface OrderRow {
   readonly customer_id: string | null;
   readonly campaign_id?: string | null;
   readonly status: OrderStatus;
+  readonly order_origin?: string | null;
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
   readonly subtotal_minor_units: string;
@@ -27,6 +28,7 @@ interface OrderRow {
   readonly notes: string | null;
   readonly confirmed_at: Date | string | null;
   readonly fulfilled_at: Date | string | null;
+  readonly buyer_received_at?: Date | string | null;
   readonly cancelled_at: Date | string | null;
   readonly created_at: Date | string;
   readonly updated_at: Date | string;
@@ -76,13 +78,13 @@ function iso(value: Date | string | null): string | null {
 }
 function serialize(row: OrderRow) {
   return {
-    orderId: row.order_id, customerId: row.customer_id, status: row.status,
+    orderId: row.order_id, customerId: row.customer_id, status: row.status, orderOrigin: row.order_origin ?? null,
     currencyCode: row.currency_code,
     currencyMinorUnitExponent: row.currency_minor_unit_exponent,
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
     total: formatMinor(row.payable_total_minor_units ?? row.subtotal_minor_units, row.currency_minor_unit_exponent),
     notes: row.notes, confirmedAt: iso(row.confirmed_at),
-    fulfilledAt: iso(row.fulfilled_at), cancelledAt: iso(row.cancelled_at),
+    fulfilledAt: iso(row.fulfilled_at), buyerReceivedAt: iso(row.buyer_received_at ?? null), cancelledAt: iso(row.cancelled_at),
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at)
   };
 }
@@ -126,10 +128,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
         const orders = await tx.query<OrderRow>(
-          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status,
+          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
                   orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                   financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.cancelled_at,
+                  orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
                   orders.created_at, orders.updated_at
              FROM orders
              LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
@@ -183,10 +185,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: tx => tx.query<OrderRow>(
-        `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status,
+        `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
                 orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
-                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.cancelled_at,
+                orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
                 orders.created_at, orders.updated_at
            FROM orders
            LEFT JOIN rinovyx_order_financial_snapshots AS financial_snapshot
@@ -260,8 +262,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         await tx.query(
           `INSERT INTO orders
              (order_id, tenant_id, customer_id, campaign_id, status, currency_code,
-              currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8)`,
+              currency_minor_unit_exponent, subtotal_minor_units, total_minor_units, notes, order_origin)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'draft', $5, $6, $7, $7, $8, 'merchant_panel')`,
           [orderId, tenantId, customerId, attributedCampaignId, currencyCode, exponent, subtotal.toString(), notes]
         );
         for (const snapshot of snapshots) {
@@ -566,15 +568,22 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           if (action === "confirm") {
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
-              currency_code: string; currency_minor_unit_exponent: number;
+              currency_code: string; currency_minor_unit_exponent: number; order_origin: string | null;
             }>(
               `SELECT status, subtotal_minor_units::text, total_minor_units::text,
-                      currency_code, currency_minor_unit_exponent
+                      currency_code, currency_minor_unit_exponent, order_origin
                  FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE`,
               [tenantId, orderId]
             );
             const order = locked[0];
             if (!order || order.status !== "draft") return "not_transitionable" as const;
+            if (order.order_origin === "storefront") {
+              const body = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+                ? request.body as Record<string, unknown> : null;
+              if (!body || Object.keys(body).length !== 1 || body.confirmSubtotalOnly !== true) {
+                return "financial_scope_ack_required" as const;
+              }
+            }
             const count = await tx.query<{ count: string }>(
               "SELECT count(*)::text AS count FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid",
               [tenantId, orderId]
@@ -592,6 +601,36 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
                order.currency_minor_unit_exponent, order.subtotal_minor_units,
                order.total_minor_units]
             );
+            if (order.order_origin === "storefront") {
+              const items = await tx.query<{
+                order_item_id: string; line_total_minor_units: string;
+              }>(
+                `SELECT order_item_id::text AS order_item_id,
+                        line_total_minor_units::text AS line_total_minor_units
+                   FROM order_items
+                  WHERE tenant_id = $1 AND order_id = $2::uuid
+                  ORDER BY order_item_id ASC`,
+                [tenantId, orderId]
+              );
+              const snapshotId = await tx.query<{ snapshot_id: string }>(
+                "SELECT snapshot_id::text AS snapshot_id FROM rinovyx_order_financial_snapshots WHERE tenant_id = $1 AND order_id = $2::uuid",
+                [tenantId, orderId]
+              );
+              const financialSnapshotId = snapshotId[0]?.snapshot_id;
+              if (!financialSnapshotId) throw new TenantPersistenceError();
+              for (const item of items) {
+                await tx.query(
+                  `INSERT INTO rinovyx_order_financial_item_allocations
+                     (allocation_id, tenant_id, order_id, snapshot_id, order_item_id,
+                      gross_minor_units, discount_minor_units, net_merchandise_minor_units,
+                      currency_code, currency_minor_unit_exponent, calculation_version)
+                   VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
+                           $6::bigint, 0, $6::bigint, $7, $8, 'legacy-subtotal-only-v1')`,
+                  [randomUUID(), tenantId, orderId, financialSnapshotId, item.order_item_id,
+                   item.line_total_minor_units, order.currency_code, order.currency_minor_unit_exponent]
+                );
+              }
+            }
           }
           const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
           const from = action === "confirm" ? ["draft"] : action === "fulfill" ? ["confirmed"] : ["draft", "confirmed"];
@@ -611,6 +650,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
       }).then(result => {
         if (result === "empty") response.status(409).json({ error: "order_requires_items" });
+        else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else response.status(200).json({ status: action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled" });
       }).catch(error => fail(response, error));

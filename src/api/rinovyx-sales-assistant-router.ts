@@ -5,7 +5,7 @@ import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
   type RinovyxSalesReplyTone
 } from "../core/rinovyx-sales-assistant.js";
-import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
+import { createRinovyxSalesReplySuggestion } from "../core/rinovyx-sales-assistant.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
@@ -60,9 +60,8 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
-  const orchestrator = new RinovyxLocalAgentOrchestrator();
 
-  router.post("/sales/assistant/reply-suggestion", (request: Request, response: Response): void => {
+  router.post("/marketing/agent/reply-suggestion", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
@@ -108,9 +107,7 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
         );
         const row = rows[0];
         if (!row) return null;
-        const suggestion = orchestrator.run({
-          agent: "sales",
-          context: {
+        const suggestion = createRinovyxSalesReplySuggestion({
           storeName: row.store_name,
           productName: row.product_name,
           productDescription: row.product_description,
@@ -119,7 +116,6 @@ export function createRinovyxSalesAssistantRouter(pool: Pool): Router {
             : formatPrice(row.price_minor_units, row.currency_minor_unit_exponent, row.currency_code),
           customerMessage: customerMessage as string | null,
           tone: tone as RinovyxSalesReplyTone
-          }
         });
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",

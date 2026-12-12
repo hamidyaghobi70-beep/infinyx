@@ -502,12 +502,12 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
 
   it("creates, activates, attributes and reports a campaign using real PostgreSQL rows", async () => {
     const plan = await request(app)
-      .post("/marketing/agent/plan")
+      .post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "instagram" });
     expect(plan.status).toBe(200);
-    expect(plan.body.plan.mode).toBe("local_rules_no_external_ai");
-    expect(plan.body.plan.contentVariants).toHaveLength(3);
+    expect(plan.body.draft.mode).toBe("local_rules_no_external_ai");
+    expect(plan.body.draft.caption).toBeTruthy();
 
     const created = await request(app)
       .post("/marketing/campaigns")
@@ -516,7 +516,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
         name: "PostgreSQL integration campaign",
         objective: "Verify end-to-end campaign attribution",
         channel: "instagram",
-        contentDraft: plan.body.plan.contentVariants[0]?.text ?? "Integration draft"
+        contentDraft: plan.body.draft.caption ?? "Integration draft"
       });
     expect(created.status).toBe(201);
     const campaignId = created.body.campaign.campaignId as string;

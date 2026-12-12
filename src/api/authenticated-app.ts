@@ -19,6 +19,7 @@ export interface AuthenticatedApiAppOptions {
   /** API resource audience; intentionally distinct from the OIDC web client ID. */
   readonly apiAudience: string;
   readonly router: Router;
+  readonly publicRouter?: Router;
   readonly now?: () => Date;
   readonly refreshObserver?: SessionRefreshObserver;
 }
@@ -64,6 +65,7 @@ export async function createAuthenticatedApiApp(
   return createApiApp({
     rateLimitStore,
     securityBff,
+    ...(options.publicRouter ? { publicRouter: options.publicRouter } : {}),
     authenticatedApi: {
       middleware: sessionAuth,
       router: options.router

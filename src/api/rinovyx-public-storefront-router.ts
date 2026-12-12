@@ -1,0 +1,260 @@
+import { Router, type Request, type Response } from "express";
+import { createHash, createHmac } from "node:crypto";
+import type { Pool } from "pg";
+import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
+
+
+const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
+const GROWTH_LINK_CODE = /^[A-F0-9]{16,24}$/u;
+
+function isRinovyxBaseHost(request: Request, configuredDomain: string | undefined): boolean {
+  if (typeof configuredDomain !== "string" || configuredDomain.length < 1) return false;
+  const host = request.get("host");
+  if (typeof host !== "string") return false;
+  return host.toLowerCase().split(":")[0] === configuredDomain.toLowerCase();
+}
+
+interface PublicStorefrontRow {
+  readonly storefront: Record<string, unknown> | null;
+}
+
+/**
+ * Public read-only storefront lookup. The database function returns only
+ * published, explicitly public profile fields and active product snapshots.
+ * Host headers are parsed directly; forwarded-host headers are never trusted.
+ */
+export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
+  if (!pool || typeof pool.query !== "function") {
+    throw new TypeError("A PostgreSQL pool is required.");
+  }
+  const router = Router();
+
+
+  const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]!);
+
+  const renderStorefront = (storefront: Record<string, unknown>): string => {
+    const products = Array.isArray(storefront.products) ? storefront.products as Record<string, unknown>[] : [];
+    const cards = products.map(product => {
+      const minor = typeof product.priceMinorUnits === "string" ? BigInt(product.priceMinorUnits) : 0n;
+      const exponent = typeof product.currencyMinorUnitExponent === "number" ? product.currencyMinorUnitExponent : 0;
+      const scale = 10n ** BigInt(exponent);
+      const whole = (minor / scale).toString();
+      const fraction = exponent ? "." + (minor % scale).toString().padStart(exponent, "0") : "";
+      const price = escapeHtml(whole + fraction + " " + String(product.currencyCode ?? ""));
+      return `<article class="product" id="product-${escapeHtml(product.productId)}"><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.description)}</p><strong>${price}</strong></article>`;
+    }).join("");
+    const description = escapeHtml(storefront.businessDescription);
+    const storeName = escapeHtml(storefront.name);
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت سفارش به‌زودی فعال می‌شود</h2><p>ثبت سفارش تا زمان تکمیل ارتباط امن خریدار و فروشنده، تأیید حساب بانکی فروشنده و سازوکار معتبر تأیید پرداخت غیرفعال است.</p><p>در نسخه نهایی، تمام هماهنگی‌های سفارش از داخل RINOVYX انجام می‌شود و اطلاعات تماس خریدار و فروشنده در اختیار یکدیگر قرار نمی‌گیرد.</p><small>مشاهده محصولات فعال است؛ هیچ سفارش یا پرداختی از این صفحه ثبت نمی‌شود.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
+(function(){
+  var banner=document.getElementById("privacy-consent");
+  var settings=document.getElementById("privacy-settings");
+  var accept=document.getElementById("privacy-accept");
+  var reject=document.getElementById("privacy-reject");
+  var consentKey="rinovyx.analytics.consent.v1";
+  var visitorKeyName="rinovyx.growth.visitor.v1";
+  function track(){
+    try{
+      var visitorKey=localStorage.getItem(visitorKeyName);
+      if(!visitorKey){
+        var bytes=new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        visitorKey=Array.from(bytes,function(value){return value.toString(16).padStart(2,"0");}).join("");
+        localStorage.setItem(visitorKeyName,visitorKey);
+      }
+      var params=new URLSearchParams(location.search);
+      var referral=params.get("rvx_ref");
+      var storeSlug=params.get("rvx_store");
+      var query=new URLSearchParams();
+      if(referral)query.set("rvx_ref",referral);
+      if(storeSlug)query.set("rvx_store",storeSlug);
+      var endpoint="/api/public/growth/landing"+(query.toString()?"?"+query.toString():"");
+      fetch(endpoint,{
+        method:"POST",
+        credentials:"omit",
+        headers:{"content-type":"application/json"},
+        keepalive:true,
+        body:JSON.stringify({
+          eventId:crypto.randomUUID(),
+          visitorKey:visitorKey,
+          analyticsConsent:true,
+          landingPath:location.pathname
+        })
+      }).catch(function(){});
+    }catch(_error){}
+  }
+  try{
+    var state=localStorage.getItem(consentKey);
+    if(state==="granted"){track();}
+    else if(state!=="denied"){banner.hidden=false;}
+  }catch(_error){banner.hidden=false;}
+  settings.addEventListener("click",function(){banner.hidden=false;});
+  accept.addEventListener("click",function(){
+    try{localStorage.setItem(consentKey,"granted");}catch(_error){}
+    banner.hidden=true;
+    track();
+  });
+  reject.addEventListener("click",function(){
+    try{localStorage.setItem(consentKey,"denied");localStorage.removeItem(visitorKeyName);}catch(_error){}
+    banner.hidden=true;
+  });
+})();
+</script></html>`;
+  };
+
+  router.get("/", (request: Request, response: Response, next) => {
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    if (!slug) { next(); return; }
+    response.setHeader("Cache-Control", "no-store");
+    void pool.query<PublicStorefrontRow>(
+      "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
+      [slug]
+    ).then(result => {
+      const storefront = result.rows[0]?.storefront ?? null;
+      if (!storefront) { response.status(404).send("فروشگاه موردنظر در دسترس نیست."); return; }
+      response.type("html").send(renderStorefront(storefront));
+    }).catch(() => response.status(503).send("در حال حاضر نمایش فروشگاه ممکن نیست."));
+  });
+
+  router.get("/api/public/storefront", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Vary", "Host");
+    const baseDomain = process.env.RINOVYX_BASE_DOMAIN;
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), baseDomain);
+    if (!slug) {
+      response.status(404).json({ error: "storefront_not_found" });
+      return;
+    }
+
+    void pool.query<PublicStorefrontRow>(
+      "SELECT public.rinovyx_get_public_storefront($1) AS storefront",
+      [slug]
+    ).then(result => {
+      const storefront = result.rows[0]?.storefront ?? null;
+      if (!storefront) {
+        response.status(404).json({ error: "storefront_not_found" });
+        return;
+      }
+      response.status(200).json({ storefront });
+    }).catch(() => {
+      response.status(503).json({ error: "storefront_unavailable" });
+    });
+  });
+
+
+
+  router.get("/seller/invite", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const rawCode = request.query.rvx_ref;
+    const rawSlug = request.query.rvx_store;
+    if (!isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN) ||
+        typeof rawCode !== "string" || !GROWTH_LINK_CODE.test(rawCode) ||
+        typeof rawSlug !== "string" || !PUBLIC_STORE_SLUG.test(rawSlug)) {
+      response.status(404).send("دعوت فروشنده معتبر نیست.");
+      return;
+    }
+    response.sendFile("public/seller-invite.html", { root: process.cwd() });
+  });
+
+  router.post("/api/public/growth/landing", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    const baseHost = isRinovyxBaseHost(request, process.env.RINOVYX_BASE_DOMAIN);
+    const hostSlug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    const requestedSlug = request.query.rvx_store;
+    let slug = hostSlug;
+    if (baseHost) {
+      if (typeof requestedSlug !== "string" || !PUBLIC_STORE_SLUG.test(requestedSlug)) {
+        response.status(400).json({ error: "invalid_store_slug" }); return;
+      }
+      slug = requestedSlug;
+    } else if (requestedSlug !== undefined &&
+        (typeof requestedSlug !== "string" || requestedSlug !== hostSlug)) {
+      response.status(400).json({ error: "invalid_store_slug" }); return;
+    }
+    if (!slug) { response.status(404).json({ error: "storefront_not_found" }); return; }
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_growth_event" }); return;
+    }
+    const value = body as Record<string, unknown>;
+    if (Object.keys(value).some(key => !["eventId", "visitorKey", "analyticsConsent", "landingPath"].includes(key)) ||
+        typeof value.eventId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.eventId) ||
+        typeof value.visitorKey !== "string" || !/^[A-Za-z0-9_-]{32,128}$/u.test(value.visitorKey) ||
+        value.analyticsConsent !== true || typeof value.landingPath !== "string" ||
+        value.landingPath.length < 1 || value.landingPath.length > 2048 ||
+        !value.landingPath.startsWith("/") || value.landingPath.startsWith("//") ||
+        value.landingPath.includes("?") || value.landingPath.includes("#") ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(value.landingPath)) {
+      response.status(400).json({ error: "valid_analytics_consent_and_event_required" }); return;
+    }
+    const rawCode = request.query.rvx_ref;
+    if ((baseHost && rawCode === undefined) || (rawCode !== undefined &&
+        (typeof rawCode !== "string" || !GROWTH_LINK_CODE.test(rawCode)))) {
+      response.status(400).json({ error: "invalid_growth_link" }); return;
+    }
+    const secret = process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    if (typeof secret !== "string" || !/^[a-f0-9]{64}$/iu.test(secret)) {
+      response.status(503).json({ error: "growth_tracking_not_configured" }); return;
+    }
+    const visitorHash = createHmac("sha256", Buffer.from(secret, "hex"))
+      .update(value.visitorKey, "utf8").digest("hex");
+    void pool.query<{ recorded: boolean }>(
+      "SELECT public.rinovyx_record_public_growth_touch($1, $2, $3::uuid, $4, $5) AS recorded",
+      [slug, rawCode ?? null, value.eventId, visitorHash, value.landingPath]
+    ).then(result => {
+      if (result.rows[0]?.recorded !== true) {
+        response.status(404).json({ error: "growth_link_or_store_not_found" }); return;
+      }
+      response.status(202).json({ accepted: true });
+    }).catch(() => response.status(503).json({ error: "growth_tracking_unavailable" }));
+  });
+
+  router.post("/api/public/storefront/orders", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const slug = resolveRinovyxStorefrontSlug(
+      request.get("host"),
+      process.env.RINOVYX_BASE_DOMAIN
+    );
+    if (!slug) {
+      response.status(404).json({ error: "storefront_not_found" });
+      return;
+    }
+
+    // Fail closed until mediated messaging, verified seller receiving accounts,
+    // and authoritative payment verification are implemented and approved.
+    response.status(503).json({ error: "mediated_checkout_not_ready" });
+  });
+
+  router.post("/api/public/storefront/orders/confirm-receipt", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof (body as Record<string, unknown>).token !== "string" ||
+        !/^[a-f0-9]{64}$/u.test((body as Record<string, unknown>).token as string)) {
+      response.status(400).json({ error: "invalid_receipt_confirmation_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256")
+      .update((body as Record<string, unknown>).token as string, "utf8")
+      .digest();
+    void pool.query<{ order_id: string | null }>(
+      "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea)::text AS order_id",
+      [tokenHash]
+    ).then(result => {
+      const orderId = result.rows[0]?.order_id;
+      if (!orderId) {
+        response.status(404).json({ error: "receipt_confirmation_unavailable" });
+        return;
+      }
+      response.status(200).json({ orderId, status: "buyer_receipt_confirmed" });
+    }).catch(() => response.status(409).json({ error: "receipt_confirmation_not_ready" }));
+  });
+
+  return router;
+}

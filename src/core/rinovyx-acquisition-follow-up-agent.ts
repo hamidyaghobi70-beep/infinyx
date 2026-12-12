@@ -12,7 +12,8 @@ export interface RinovyxAcquisitionFollowUpContext {
 }
 
 export interface RinovyxAcquisitionFollowUpPlan {
-  readonly agent: "RINOVYX Acquisition & Follow-up Agent";
+  readonly agent: "RINOVYX Smart Marketing Agent";
+  readonly capability: "recovery";
   readonly version: "0.1.0";
   readonly mode: "local_rules_no_external_ai";
   readonly customerName: string;
@@ -90,7 +91,8 @@ export function createRinovyxAcquisitionFollowUpPlan(
 
   const suggestedDueAt = new Date(now + dueInHours * 3_600_000).toISOString();
   return {
-    agent: "RINOVYX Acquisition & Follow-up Agent",
+    agent: "RINOVYX Smart Marketing Agent",
+    capability: "recovery",
     version: "0.1.0",
     mode: "local_rules_no_external_ai",
     customerName: name,

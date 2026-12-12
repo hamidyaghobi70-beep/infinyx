@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
 const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
+const apparelCategoryPolicyMigration = require("../../migrations/056_rinovyx_apparel_bags_category_policy_v2.cjs");
+const commissionBasisAndTermsMigration = require("../../migrations/057_rinovyx_commission_basis_and_terms_digest.cjs");
+const growthEngineMigration = require("../../migrations/058_rinovyx_growth_engine_foundation.cjs");
+const growthIngestionMigration = require("../../migrations/059_rinovyx_growth_public_ingestion.cjs");
 const financialForwardOnlyMigrations = [
   ["031_settlement_idempotency", require("../../migrations/031_rinovyx_settlement_idempotency_guards.cjs")],
   ["032_commission_disputes", require("../../migrations/032_rinovyx_commission_disputes.cjs")],
@@ -49,6 +53,66 @@ describe("PostgreSQL security foundation migrations", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\n");
     for (const fragment of required) expect(sql).toContain(fragment);
+  });
+
+
+  it("creates tenant-isolated, pseudonymous, append-only growth attribution evidence", () => {
+    const statements: string[] = [];
+    growthEngineMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    for (const fragment of [
+      "CREATE TABLE public.rinovyx_growth_links",
+      "CREATE TABLE public.rinovyx_growth_attribution_events",
+      "visitor_hash varchar(64)",
+      "FOREIGN KEY (tenant_id, link_code)",
+      "ENABLE ROW LEVEL SECURITY",
+      "FORCE ROW LEVEL SECURITY",
+      "rinovyx_growth_events_tenant_scope",
+      "rinovyx_growth_events_append_only",
+      "REVOKE ALL ON public.rinovyx_growth_attribution_events FROM PUBLIC",
+      "GRANT SELECT, INSERT ON public.rinovyx_growth_links TO infinyx_app",
+      "GRANT UPDATE (disabled_at) ON public.rinovyx_growth_links TO infinyx_app",
+      "GRANT SELECT, INSERT ON public.rinovyx_growth_attribution_events TO infinyx_app"
+    ]) expect(sql).toContain(fragment);
+    expect(growthEngineMigration.down).toThrow(/forward-only/u);
+  });
+
+
+  it("records public growth events only through a strict, consent-gated, idempotent security-definer function", () => {
+    const statements: string[] = [];
+    growthIngestionMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    for (const fragment of [
+      "rinovyx_record_public_growth_touch",
+      "SECURITY DEFINER",
+      "SET row_security = off",
+      "storefront_status = 'published'",
+      "disabled_at IS NULL",
+      "growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp()",
+      "ON CONFLICT (event_id) DO NOTHING",
+      "REVOKE ALL ON FUNCTION public.rinovyx_record_public_growth_touch",
+      "GRANT EXECUTE ON FUNCTION public.rinovyx_record_public_growth_touch"
+    ]) expect(sql).toContain(fragment);
+    expect(growthIngestionMigration.down).toThrow(/forward-only/u);
+  });
+
+  it("corrects commission v2 to the pre-discount gross basis without rewriting prior values", () => {
+    const statements: string[] = [];
+    commissionBasisAndTermsMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("Cannot correct pilot-2026-12-v2 terms after seller acceptance");
+    expect(sql).toContain("ADD COLUMN commission_basis_minor_units bigint");
+    expect(sql).toContain("SET commission_basis_minor_units = eligible_net_minor_units");
+    expect(sql).toContain("DROP CONSTRAINT rinovyx_commission_assessment_item_amounts");
+    expect(sql).toContain("COALESCE(commission_basis_minor_units, eligible_net_minor_units)");
+    expect(sql).toContain("expected_basis := CASE");
+    expect(sql).toContain("WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'");
+    expect(sql).toContain("allocation_row.net_merchandise_minor_units <> NEW.eligible_net_minor_units");
+    expect(sql).toContain("expected_basis <> NEW.commission_basis_minor_units");
+    expect(sql).toContain("DROP TRIGGER rinovyx_commission_policy_versions_immutable");
+    expect(sql).toContain("d148cfb549a80f772512194a69021277faae62202b5be10ef5290da3408e71c4");
+    expect(() => commissionBasisAndTermsMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only/);
   });
 
   it("marks the external-identity session boundary as forward-only", () => {
@@ -112,4 +176,27 @@ describe("PostgreSQL security foundation migrations", () => {
       expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     }
   });
+
+  it("adds distinct apparel categories and the 0.8-point uplift to every v1 commission rate", () => {
+    const statements: string[] = [];
+    apparelCategoryPolicyMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\n");
+    for (const code of ["apparel", "bags_shoes", "apparel_bags_shoes"]) {
+      expect(sql).toContain("'" + code + "'");
+    }
+    for (const [code, rate] of [
+      ["jewelry_accessories", 1080], ["apparel", 1080], ["bags_shoes", 1080],
+      ["apparel_bags_shoes", 1080], ["decor_handicrafts_art", 1080],
+      ["cosmetics_personal_care", 880], ["home_kitchen", 880],
+      ["furniture_large_appliances", 680], ["toys_children", 880],
+      ["books_stationery_cultural", 680], ["food_home_made", 480],
+      ["tools_equipment_parts", 780], ["mobile_computer_electronics", 580]
+    ]) {
+      expect(sql).toContain("'pilot-2026-12-v2', '" + code + "', " + rate);
+    }
+    expect(sql).toContain("49a27cca2435acf4e04b3e8454f66555a24b4057f40b09806b79dd9928789812");
+    expect(() => apparelCategoryPolicyMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only.*immutable commission-policy history/i);
+  });
+
 });

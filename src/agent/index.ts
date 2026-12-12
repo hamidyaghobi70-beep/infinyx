@@ -22,3 +22,34 @@ export {
 } from "./model-port.js";
 export { AgentOrchestrator } from "./agent-orchestrator.js";
 export { TaskPlanner } from "./task-planner.js";
+
+export {
+  authorizeRinovyxAgentOperation,
+  getRinovyxAgentPolicy,
+  listRinovyxAgentPolicies,
+  type RinovyxAgentId,
+  type RinovyxAgentOperation,
+  type RinovyxAgentPolicy,
+  type RinovyxApprovalClass
+} from "./rinovyx-agent-catalog.js";
+export {
+  calculateAiMaximumReservationMinorUnits,
+  calculateAiUsageCostMinorUnits,
+  POSTGRES_BIGINT_MAX,
+  type TokenPrice,
+  type TokenUsage
+} from "./ai-usage-cost.js";
+export {
+  RinovyxAgentOperationGateway,
+  type RinovyxAgentOperationExecutor,
+  type RinovyxAgentOperationRequest,
+  type RinovyxAgentOperationResult
+} from "./rinovyx-agent-operation-gateway.js";
+export {
+  AiUsageReservationTransitionError,
+  createAiUsageReservation,
+  transitionAiUsageReservation,
+  type AiUsageReservation,
+  type AiUsageReservationEvent,
+  type AiUsageReservationState
+} from "./ai-usage-reservation.js";

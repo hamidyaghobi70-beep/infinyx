@@ -61,14 +61,17 @@ function iso(value: Date | string): string {
 }
 
 function serialize(row: CustomerRow) {
+  const storefrontOrigin = row.source === "website";
   return {
     customerId: row.customer_id,
     recordType: row.record_type,
     name: row.name,
-    email: row.email,
-    phone: row.phone,
+    // Website-originated buyers are coordinated through RINOVYX; sellers
+    // must not receive their private contact details or free-form contact notes.
+    email: storefrontOrigin ? null : row.email,
+    phone: storefrontOrigin ? null : row.phone,
     source: row.source,
-    notes: row.notes,
+    notes: storefrontOrigin ? null : row.notes,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
@@ -241,6 +244,18 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.update", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
+        const existing = await transaction.query<{ source: Source }>(
+          "SELECT source FROM customers WHERE customer_id = $1::uuid AND tenant_id = $2 FOR UPDATE",
+          [id, tenantId]
+        );
+        if (existing.length === 0) return false;
+        const websiteBuyer = existing[0]!.source === "website";
+        if (websiteBuyer && updates.some(item =>
+          item.column === "email" || item.column === "phone" || item.column === "notes" ||
+          (item.column === "source" && item.value !== "website")
+        )) {
+          return "website_buyer_data_managed_by_platform" as const;
+        }
         const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
         const values: unknown[] = updates.map(item => item.value);
         values.push(id, tenantId);
@@ -256,9 +271,14 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
         }, transaction);
         return true;
       }
-    }).then(updated => updated
-      ? response.status(200).json({ status: "updated" })
-      : response.status(404).json({ error: "customer_not_found" }))
+    }).then(updated => {
+      if (updated === "website_buyer_data_managed_by_platform") {
+        return response.status(409).json({ error: "website_buyer_data_managed_by_platform" });
+      }
+      return updated
+        ? response.status(200).json({ status: "updated" })
+        : response.status(404).json({ error: "customer_not_found" });
+    })
       .catch(error => handleError(response, error));
   });
 

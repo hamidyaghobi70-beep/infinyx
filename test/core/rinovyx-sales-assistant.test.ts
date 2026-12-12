@@ -13,7 +13,7 @@ const base = {
 describe("RINOVYX local-first sales assistant", () => {
   it("creates a seller-reviewed draft using only supplied store and product facts", () => {
     const result = createRinovyxSalesReplySuggestion(base);
-    expect(result.agent).toBe("RINOVYX Sales Assistant");
+    expect(result.agent).toBe("RINOVYX Smart Marketing Agent");
     expect(result.version).toBe("0.2.0");
     expect(result.mode).toBe("local_rules_no_external_ai");
     expect(result.draftReply).toContain(base.productName);
