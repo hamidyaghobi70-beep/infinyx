@@ -145,6 +145,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_commission_policy_acceptance" });
       return;
     }
+    const policyVersion = body.policyVersion;
+    const termsDigest = body.termsDigest;
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
@@ -152,24 +154,24 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
       execute: async transaction => {
         const policies = await transaction.query<{ terms_digest: string }>(
           "SELECT terms_digest FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
-          [body.policyVersion]
+          [policyVersion]
         );
-        if (!policies[0] || policies[0].terms_digest !== body.termsDigest) return "policy_mismatch" as const;
+        if (!policies[0] || policies[0].terms_digest !== termsDigest) return "policy_mismatch" as const;
         const existing = await transaction.query<{ acceptance_id: string }>(
           "SELECT acceptance_id::text AS acceptance_id FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-          [tenantId, body.policyVersion]
+          [tenantId, policyVersion]
         );
         if (existing.length) return "already_accepted" as const;
         await transaction.query(
           `INSERT INTO rinovyx_store_commission_policy_acceptances
              (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
            VALUES ($1::uuid, $2, $3, $4::uuid, $5)`,
-          [randomUUID(), tenantId, body.policyVersion, principal.userId, body.termsDigest]
+          [randomUUID(), tenantId, policyVersion, principal.userId, termsDigest]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
-          resourceType: "tenant.commission_policy", resourceId: body.policyVersion
+          resourceType: "tenant.commission_policy", resourceId: policyVersion
         }, transaction);
         return "accepted" as const;
       }
