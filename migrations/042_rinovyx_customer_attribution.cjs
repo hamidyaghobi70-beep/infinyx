@@ -92,6 +92,13 @@ exports.up = (pgm) => {
     CREATE FUNCTION prevent_rinovyx_order_attribution_rewrite()
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
+      IF TG_OP = 'INSERT' THEN
+        IF NEW.attribution_id IS NOT NULL THEN
+          RAISE EXCEPTION 'Order attribution must be assigned during confirmation';
+        END IF;
+        RETURN NEW;
+      END IF;
+
       IF (NEW.attribution_id, NEW.attribution_referred_at,
           NEW.attribution_expires_at, NEW.attribution_qualified_at)
          IS DISTINCT FROM
@@ -117,7 +124,7 @@ exports.up = (pgm) => {
     $function$;
 
     CREATE TRIGGER orders_attribution_snapshot_immutable
-      BEFORE UPDATE ON orders
+      BEFORE INSERT OR UPDATE ON orders
       FOR EACH ROW EXECUTE FUNCTION prevent_rinovyx_order_attribution_rewrite();
 
     REVOKE ALL ON FUNCTION prevent_rinovyx_attribution_mutation() FROM PUBLIC;
