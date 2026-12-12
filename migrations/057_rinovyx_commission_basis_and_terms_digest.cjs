@@ -2,9 +2,9 @@ exports.shorthands = undefined;
 
 /**
  * Forward correction for RINOVYX pilot commission v2.
- * Preserves existing assessment values while naming their actual basis and
- * changes new storefront assessments to the Founder-approved pre-discount basis.
- * Refuses to alter the v2 terms fingerprint after any seller acceptance exists.
+ * Adds an explicit commission basis while preserving the historical net
+ * merchandise evidence columns and values. V1 remains net-of-discount; v2
+ * uses immutable gross merchandise before store-funded discounts.
  */
 exports.up = pgm => {
   pgm.sql(`
@@ -27,15 +27,26 @@ exports.up = pgm => {
     $guard$;
 
     ALTER TABLE public.rinovyx_commission_assessments
-      RENAME COLUMN eligible_net_minor_units TO commission_basis_minor_units;
+      ADD COLUMN commission_basis_minor_units bigint;
+    UPDATE public.rinovyx_commission_assessments
+       SET commission_basis_minor_units = eligible_net_minor_units;
+    ALTER TABLE public.rinovyx_commission_assessments
+      ADD CONSTRAINT rinovyx_assessment_commission_basis_nonnegative
+      CHECK (commission_basis_minor_units IS NULL OR commission_basis_minor_units >= 0);
+
     ALTER TABLE public.rinovyx_commission_assessment_items
-      RENAME COLUMN eligible_net_minor_units TO commission_basis_minor_units;
+      ADD COLUMN commission_basis_minor_units bigint;
+    UPDATE public.rinovyx_commission_assessment_items
+       SET commission_basis_minor_units = eligible_net_minor_units;
+    ALTER TABLE public.rinovyx_commission_assessment_items
+      ADD CONSTRAINT rinovyx_assessment_item_commission_basis_nonnegative
+      CHECK (commission_basis_minor_units IS NULL OR commission_basis_minor_units >= 0);
 
     CREATE OR REPLACE FUNCTION public.validate_rinovyx_commission_assessment_item()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
-    DECLARE item_row record; allocation_row record;
+    DECLARE item_row record; allocation_row record; expected_basis bigint;
     BEGIN
       IF current_setting('app.tenant_id', true) IS DISTINCT FROM NEW.tenant_id THEN
         RAISE EXCEPTION 'Commission assessment item tenant context mismatch' USING ERRCODE = '42501';
@@ -56,17 +67,21 @@ exports.up = pgm => {
                       WHERE accepted.tenant_id = NEW.tenant_id AND accepted.policy_version = NEW.commission_policy_version) THEN
         RAISE EXCEPTION 'Seller has not accepted the commission policy version' USING ERRCODE = '23514';
       END IF;
-      SELECT order_id,
-             CASE WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'
-                  THEN gross_minor_units ELSE net_merchandise_minor_units END AS commission_basis_minor_units,
-             calculation_version
+      SELECT order_id, gross_minor_units, net_merchandise_minor_units, calculation_version
         INTO allocation_row FROM public.rinovyx_order_financial_item_allocations
        WHERE tenant_id = NEW.tenant_id AND snapshot_id = NEW.financial_snapshot_id
          AND order_item_id = NEW.order_item_id;
+      expected_basis := CASE
+        WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'
+          THEN allocation_row.gross_minor_units
+        ELSE allocation_row.net_merchandise_minor_units
+      END;
       IF NOT FOUND OR allocation_row.order_id <> NEW.order_id
          OR allocation_row.calculation_version <> NEW.calculation_version
-         OR allocation_row.commission_basis_minor_units <> NEW.commission_basis_minor_units THEN
-        RAISE EXCEPTION 'Commission item basis does not match immutable gross merchandise allocation' USING ERRCODE = '23514';
+         OR allocation_row.net_merchandise_minor_units <> NEW.eligible_net_minor_units
+         OR (NEW.commission_policy_version = 'pilot-2026-12-v2' AND NEW.commission_basis_minor_units IS NULL)
+         OR (NEW.commission_basis_minor_units IS NOT NULL AND expected_basis <> NEW.commission_basis_minor_units) THEN
+        RAISE EXCEPTION 'Commission item basis does not match immutable OFG-02 item allocation' USING ERRCODE = '23514';
       END IF;
       RETURN NEW;
     END;
@@ -76,8 +91,16 @@ exports.up = pgm => {
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
-    DECLARE origin_value text; item_count bigint; assessment_item_count bigint;
-            basis_total numeric; commission_total numeric; distinct_rates bigint; only_rate integer;
+    DECLARE
+      origin_value text;
+      item_count bigint;
+      assessment_item_count bigint;
+      net_total numeric;
+      basis_total numeric;
+      commission_total numeric;
+      distinct_rates bigint;
+      only_rate integer;
+      missing_v2_basis_count bigint;
     BEGIN
       IF NEW.commission_calculation_version IS DISTINCT FROM 'category-commission-v1' THEN
         RETURN NEW;
@@ -92,19 +115,34 @@ exports.up = pgm => {
       END IF;
       SELECT count(*) INTO item_count FROM public.order_items
        WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id;
-      SELECT count(*), COALESCE(sum(commission_basis_minor_units::numeric), 0),
+      SELECT count(*),
+             COALESCE(sum(eligible_net_minor_units::numeric), 0),
+             COALESCE(sum(COALESCE(commission_basis_minor_units, eligible_net_minor_units)::numeric), 0),
              COALESCE(sum(commission_minor_units::numeric), 0),
-             count(DISTINCT commission_rate_bps), min(commission_rate_bps)
-        INTO assessment_item_count, basis_total, commission_total, distinct_rates, only_rate
+             count(DISTINCT commission_rate_bps),
+             min(commission_rate_bps),
+             count(*) FILTER (WHERE commission_policy_version = 'pilot-2026-12-v2'
+                                AND commission_basis_minor_units IS NULL)
+        INTO assessment_item_count, net_total, basis_total, commission_total,
+             distinct_rates, only_rate, missing_v2_basis_count
         FROM public.rinovyx_commission_assessment_items
        WHERE tenant_id = NEW.tenant_id AND assessment_id = NEW.assessment_id
          AND order_id = NEW.order_id AND financial_snapshot_id = NEW.financial_snapshot_id
          AND calculation_version = NEW.calculation_version
          AND commission_calculation_version = NEW.commission_calculation_version;
       IF item_count < 1 OR assessment_item_count <> item_count
-         OR basis_total <> NEW.commission_basis_minor_units::numeric
-         OR commission_total <> NEW.commission_minor_units::numeric THEN
+         OR net_total <> NEW.eligible_net_minor_units::numeric
+         OR basis_total <> COALESCE(NEW.commission_basis_minor_units, NEW.eligible_net_minor_units)::numeric
+         OR commission_total <> NEW.commission_minor_units::numeric
+         OR missing_v2_basis_count > 0 THEN
         RAISE EXCEPTION 'Category commission assessment does not reconcile to every order item' USING ERRCODE = '23514';
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.rinovyx_commission_assessment_items
+         WHERE tenant_id = NEW.tenant_id AND assessment_id = NEW.assessment_id
+           AND commission_policy_version = 'pilot-2026-12-v2'
+      ) AND NEW.commission_basis_minor_units IS NULL THEN
+        RAISE EXCEPTION 'V2 commission assessment requires an explicit gross commission basis' USING ERRCODE = '23514';
       END IF;
       IF (distinct_rates = 1 AND NEW.rate_bps IS DISTINCT FROM only_rate)
          OR (distinct_rates <> 1 AND NEW.rate_bps IS NOT NULL) THEN
@@ -126,5 +164,5 @@ exports.up = pgm => {
 };
 
 exports.down = () => {
-  throw new Error('Migration 057 is forward-only: it corrects immutable commission-basis semantics and policy evidence.');
+  throw new Error('Migration 057 is forward-only: it corrects commission-basis semantics and policy evidence.');
 };
