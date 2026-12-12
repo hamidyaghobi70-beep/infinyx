@@ -206,7 +206,7 @@ describe("RINOVYX public storefront host routing", () => {
 
   it("rejects malformed referral codes and fails closed when tracking secret is absent", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = "ab".repeat(32);
     const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
@@ -217,12 +217,11 @@ describe("RINOVYX public storefront host routing", () => {
       analyticsConsent: true,
       landingPath: "/"
     };
-    const [badCode, missingSecret] = await Promise.all([
-      request(app).post("/api/public/growth/landing?rvx_ref=../../admin")
-        .set("Host", "atelier.rinovyx.ir").send(body),
-      request(app).post("/api/public/growth/landing")
-        .set("Host", "atelier.rinovyx.ir").send(body)
-    ]);
+    const badCode = await request(app).post("/api/public/growth/landing?rvx_ref=../../admin")
+      .set("Host", "atelier.rinovyx.ir").send(body);
+    delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    const missingSecret = await request(app).post("/api/public/growth/landing")
+      .set("Host", "atelier.rinovyx.ir").send(body);
     expect(badCode.status).toBe(400);
     expect(missingSecret.status).toBe(503);
     expect(query).not.toHaveBeenCalled();
