@@ -117,7 +117,7 @@ describe("PostgreSQL security foundation migrations", () => {
   it("adds distinct apparel categories and the 0.8-point uplift to every v1 commission rate", () => {
     const statements: string[] = [];
     apparelCategoryPolicyMigration.up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     for (const code of ["apparel", "bags_shoes", "apparel_bags_shoes"]) {
       expect(sql).toContain("'" + code + "'");
     }
