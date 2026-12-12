@@ -121,4 +121,32 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     }
   });
 
+  it("publishes only active, in-stock products and restricts storefront SQL functions to the backend role", async () => {
+    const result = await adminPool.query<{ storefront_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean }>(\`
+      SELECT pg_get_functiondef('public.rinovyx_get_public_storefront(text)'::regprocedure) AS storefront_definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_get_public_storefront(text)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS storefront_public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_public_storefront(text)', 'EXECUTE') AS storefront_runtime_execute,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS order_public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)', 'EXECUTE') AS order_runtime_execute
+    \`);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]!.storefront_definition).toMatch(/availability_status\s*=\s*'active'/iu);
+    expect(result.rows[0]!.storefront_definition).toMatch(/stock_quantity\s+IS\s+NULL/iu);
+    expect(result.rows[0]!.storefront_definition).toMatch(/stock_quantity\s*>\s*0/iu);
+    expect(result.rows[0]!.storefront_public_execute).toBe(false);
+    expect(result.rows[0]!.storefront_runtime_execute).toBe(true);
+    expect(result.rows[0]!.order_public_execute).toBe(false);
+    expect(result.rows[0]!.order_runtime_execute).toBe(true);
+  });
+
 });

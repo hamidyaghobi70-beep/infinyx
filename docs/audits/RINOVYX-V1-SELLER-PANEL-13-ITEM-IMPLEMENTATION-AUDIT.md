@@ -94,3 +94,11 @@ This audit was performed by source inspection through the repository connector. 
 - Migration 069 removes previously stored `orders.notes` values from all storefront-origin orders after the write-time guard in migration 068 is installed.
 - This is forward-only because buyer notes may contain personal data; the removed values are not restored by rollback.
 - CI migration-count guard updated to include migration 069.
+
+
+## Implementation batch 7 — public product availability boundary
+
+- Review of the public storefront SQL read function found that it selected all non-archived products, including products marked inactive or out of stock after migration 061.
+- Migration 070 changes public storefront reads to expose only `availability_status='active'` products with either untracked stock (`NULL`) or positive tracked quantity.
+- Public execution of the storefront read and legacy public order-submission SQL functions is revoked; only the backend runtime role `infinyx_app` can execute them. The public HTTP route remains responsible for its own safe mediation and checkout is still disabled.
+- Added PostgreSQL integration assertions for the SQL filter and function privileges; CI migration count updated to 67.
