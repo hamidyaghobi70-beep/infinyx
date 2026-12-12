@@ -16,7 +16,7 @@ The first release is a revenue-first, commission-led private pilot: store worksp
 
 ## Repository status and branch discipline
 
-The exact-head audit found **262 branches (71 RINOVYX-named)** and **139 open pull requests**. This is a historical backlog, not permission to merge everything.
+The exact-head audit found **262 branches (71 RINOVYX-named)** and **137 open pull requests**. This is a historical backlog, not permission to merge everything.
 
 - Active code integration: `integration/rinovyx-agent-governance-pilot-20261212`.
 - Preserved pilot parent: `feature/rinovyx-private-demo-panel-v0-1`.
