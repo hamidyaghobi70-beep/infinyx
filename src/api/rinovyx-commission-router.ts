@@ -34,7 +34,8 @@ interface AssessmentRow {
   readonly assessment_id: string;
   readonly order_id: string;
   readonly currency_code: string;
-  readonly commission_basis_minor_units: string;
+  readonly eligible_net_minor_units: string;
+  readonly commission_basis_minor_units: string | null;
   readonly financial_snapshot_id: string | null;
   readonly calculation_version: string | null;
   readonly rate_bps: number | null;
@@ -282,7 +283,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
 
         const existing = await tx.query<AssessmentRow>(
           `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
-                  currency_code, commission_basis_minor_units::text AS commission_basis_minor_units,
+                  currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
+                  commission_basis_minor_units::text AS commission_basis_minor_units,
                   financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
                   rate_bps, commission_minor_units::text AS commission_minor_units,
                   settlement_date::text AS settlement_date, state
@@ -314,6 +316,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         }
 
         let eligible: bigint;
+        let eligibleNet: bigint;
         let commission: bigint;
         let commissionRateBps: number | null;
         let categoryItems: Array<{
@@ -321,6 +324,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           category_code: string;
           commission_rate_bps: number;
           commission_policy_version: string;
+          eligible_net_minor_units: string;
           commission_basis_minor_units: string;
           commission_minor_units: string;
         }> = [];
@@ -334,11 +338,13 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             category_code: string | null;
             commission_rate_bps: number | null;
             commission_policy_version: string | null;
+            eligible_net_minor_units: string | null;
             commission_basis_minor_units: string | null;
             allocation_calculation_version: string | null;
           }>(
             `SELECT i.order_item_id::text AS order_item_id, i.category_code,
                     i.commission_rate_bps, i.commission_policy_version,
+                    allocation.net_merchandise_minor_units::text AS eligible_net_minor_units,
                     CASE WHEN i.commission_policy_version = 'pilot-2026-12-v2'
                       THEN allocation.gross_minor_units
                       ELSE allocation.net_merchandise_minor_units END::text AS commission_basis_minor_units,
@@ -355,7 +361,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           );
           if (!items.length || items.some(item =>
             !item.category_code || item.commission_rate_bps === null ||
-            !item.commission_policy_version || item.commission_basis_minor_units === null ||
+            !item.commission_policy_version || item.eligible_net_minor_units === null ||
+            item.commission_basis_minor_units === null ||
             item.allocation_calculation_version !== order.calculation_version
           )) return { kind: "financial_evidence_incomplete" as const };
 
@@ -378,10 +385,12 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             category_code: item.category_code!,
             commission_rate_bps: item.commission_rate_bps!,
             commission_policy_version: item.commission_policy_version!,
+            eligible_net_minor_units: item.eligible_net_minor_units!,
             commission_basis_minor_units: item.commission_basis_minor_units!,
             commission_minor_units: categoryAllocation.items.find(result => result.itemId === item.order_item_id)!.commissionMinorUnits.toString()
           }));
           eligible = categoryAllocation.commissionBasisMinorUnits;
+          eligibleNet = items.reduce((total, item) => total + BigInt(item.eligible_net_minor_units!), 0n);
           commission = categoryAllocation.commissionMinorUnits;
           const distinctRates = [...new Set(categoryItems.map(item => item.commission_rate_bps))];
           commissionRateBps = distinctRates.length === 1 ? distinctRates[0]! : null;
@@ -418,6 +427,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             }
             eligible = BigInt(allocations[0].commission_basis_minor_units);
           }
+          eligibleNet = eligible;
           commission = calculateRinovyxCommissionMinorUnits(eligible, legacyRate);
         }
         if (eligible <= 0n || commission <= 0n) return { kind: "not_eligible" as const };
@@ -450,15 +460,15 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                  (assessment_item_id, tenant_id, assessment_id, order_id, order_item_id,
                   financial_snapshot_id, calculation_version, commission_calculation_version,
                   category_code, commission_rate_bps, commission_policy_version,
-                  commission_basis_minor_units, commission_numerator, commission_minor_units)
+                  eligible_net_minor_units, commission_basis_minor_units, commission_numerator, commission_minor_units)
                VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7,
-                       'category-commission-v1', $8, $9, $10, $11::bigint,
-                       $12::numeric, $13::bigint)`,
+                       'category-commission-v1', $8, $9, $10, $11::bigint, $12::bigint,
+                       $13::numeric, $14::bigint)`,
               [
                 randomUUID(), tenantId, assessmentId, orderId, item.order_item_id,
                 order.financial_snapshot_id, order.calculation_version,
                 item.category_code, item.commission_rate_bps, item.commission_policy_version,
-                item.commission_basis_minor_units,
+                item.eligible_net_minor_units, item.commission_basis_minor_units,
                 (BigInt(item.commission_basis_minor_units) * BigInt(item.commission_rate_bps)).toString(),
                 itemCommission.toString()
               ]
@@ -468,18 +478,19 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         const inserted = await tx.query<AssessmentRow>(
           `INSERT INTO rinovyx_commission_assessments
              (assessment_id, tenant_id, order_id, campaign_id, currency_code,
-              currency_minor_unit_exponent, commission_basis_minor_units, rate_bps,
+              currency_minor_unit_exponent, eligible_net_minor_units, commission_basis_minor_units, rate_bps,
               commission_minor_units, settlement_date, state,
               financial_snapshot_id, calculation_version, commission_calculation_version)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8, $9::bigint, $10::date, 'payable', $11::uuid, $12, $13)
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7::bigint, $8::bigint, $9, $10::bigint, $11::date, 'payable', $12::uuid, $13, $14)
            ON CONFLICT (tenant_id, order_id) DO NOTHING
            RETURNING assessment_id::text AS assessment_id, order_id::text AS order_id,
-                     currency_code, commission_basis_minor_units::text AS commission_basis_minor_units,
+                     currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
+                     commission_basis_minor_units::text AS commission_basis_minor_units,
                      financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
                      rate_bps, commission_minor_units::text AS commission_minor_units,
                      settlement_date::text AS settlement_date, state`,
           [assessmentId, tenantId, orderId, order.campaign_id, order.currency_code,
-            order.currency_minor_unit_exponent, eligible.toString(),
+            order.currency_minor_unit_exponent, eligibleNet.toString(), eligible.toString(),
             commissionRateBps, commission.toString(), settlementDate,
             order.financial_snapshot_id, order.calculation_version,
             order.order_origin === "storefront" ? "category-commission-v1" : null]
