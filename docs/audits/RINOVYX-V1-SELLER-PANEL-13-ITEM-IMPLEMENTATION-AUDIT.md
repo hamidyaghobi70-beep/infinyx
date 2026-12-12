@@ -87,3 +87,10 @@ This audit was performed by source inspection through the repository connector. 
 - Migration 068 installs a database trigger that nulls notes for storefront-origin orders on insert and update, and prevents changing a storefront order's origin to bypass the rule.
 - Added a PostgreSQL integration assertion that verifies the trigger and its immutable-origin/redaction logic.
 - Public checkout remains disabled. This change protects seller-visible order records but does not implement checkout activation or receipt-file uploads.
+
+
+## Implementation batch 6 — scrub historical storefront notes
+
+- Migration 069 removes previously stored `orders.notes` values from all storefront-origin orders after the write-time guard in migration 068 is installed.
+- This is forward-only because buyer notes may contain personal data; the removed values are not restored by rollback.
+- CI migration-count guard updated to include migration 069.
