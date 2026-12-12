@@ -1,6 +1,6 @@
 # RINOVYX Order Confirmation as the Attribution Qualification Event
 
-**Status:** Founder-approved domain decision; implementation integration remains pending.
+**Status:** Founder-approved domain decision; order-confirmation snapshot and commission enforcement are implemented on the unmerged feature branch. Secure referral intake and verified identity binding remain incomplete.
 
 ## Decision
 
@@ -36,4 +36,6 @@ The referral instant is included; the exact expiry instant is excluded. The conf
 
 ## Remaining implementation gates
 
-Before the 30-day rule can affect commission calculations, the order confirmation transaction must write the snapshot and commission assessment must require it. Tests must cover confirmation before/at/after expiry, draft creation before expiry followed by confirmation after expiry, confirmation retries, concurrent confirm attempts, no-attribution orders, tenant isolation, and post-confirmation mutation rejection.
+The feature branch now locks the draft, obtains one PostgreSQL confirmation timestamp, resolves an active tenant/customer attribution, and snapshots the immutable provenance in the same transaction. Commission assessment requires the snapshot for new assessments while preserving idempotent access to existing historical assessments. The PostgreSQL integration suite is being extended to exercise the runtime role and attributed commission path.
+
+Before activation, implement secure referral-token intake bound to a verified customer identity, add explicit database tests for the exact start/expiry boundaries, draft-before-expiry/confirm-after-expiry, replay/idempotency, concurrent confirmation, cross-tenant isolation, and post-confirmation mutation rejection. The migration and API remain unmerged and have not been applied to any persistent database.
