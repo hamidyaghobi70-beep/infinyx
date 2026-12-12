@@ -1111,7 +1111,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(immutable.status).toBe(409);
     for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
       const advanced = await request(app)
-        .post(`/api/store/orders/${orderId}/fulfillment/advance`)
+        .post(`/store/orders/${orderId}/fulfillment/advance`)
         .query({ tenantId: tenantA })
         .send({});
       expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
