@@ -35,7 +35,7 @@ describe("RINOVYX commission policy", () => {
       { itemId: "a", eligibleNetMinorUnits: 101n, rateBps: 2_000 }
     ]);
     expect(result.commissionMinorUnits).toBe(30n);
-    expect(result.items.map(item => item.commissionNumerator)).toEqual([1_010n, 2_020n]);
+    expect(result.items.map(item => item.commissionNumerator)).toEqual([101_000n, 202_000n]);
     expect(result.items.reduce((total, item) => total + item.commissionMinorUnits, 0n)).toBe(30n);
   });
 
