@@ -48,7 +48,7 @@ const CHANNELS = new Set<string>(RINOVYX_GROWTH_CHANNELS);
 
 export function createRinovyxGrowthCode(bytes = 12): string {
   if (!Number.isInteger(bytes) || bytes < 8 || bytes > 12) {
-    throw new RangeError("Growth codes require 8 to 18 random bytes.");
+    throw new RangeError("Growth codes require 8 to 12 random bytes.");
   }
   return randomBytes(bytes).toString("hex").toUpperCase();
 }
@@ -77,7 +77,7 @@ export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin:
     : input.kind === "customer_invite" ? "/join/customer"
       : input.kind === "seller_invite" ? "/join/seller" : "/";
   if (!path) throw new TypeError("A valid product identifier is required.");
-  const url = new URL(path, `${origin.protocol}//${host}`);
+  const url = new URL(path, `${origin.protocol}//${host}`);\n  if (input.kind === "product" && input.productId) url.hash = `product-${input.productId}`;
   url.searchParams.set("rvx_ref", code);
   url.searchParams.set("rvx_channel", input.channel);
   if (input.referrerId) {
