@@ -71,7 +71,7 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
   const host = endpoint.host;
 
   const presign = (
-    method: "PUT" | "GET",
+    method: "PUT" | "GET" | "HEAD",
     objectKey: string,
     expiresInSeconds: number,
     now = new Date()
@@ -125,6 +125,9 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
     },
     createDownloadUrl(objectKey: string, expiresInSeconds = 120, now?: Date) {
       return presign("GET", objectKey, expiresInSeconds, now);
+    },
+    createHeadUrl(objectKey: string, expiresInSeconds = 60, now?: Date) {
+      return presign("HEAD", objectKey, expiresInSeconds, now);
     }
   };
 }
