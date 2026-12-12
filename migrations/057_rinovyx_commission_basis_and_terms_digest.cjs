@@ -96,7 +96,8 @@ exports.up = pgm => {
         FROM public.rinovyx_commission_assessment_items
        WHERE tenant_id = NEW.tenant_id AND assessment_id = NEW.assessment_id
          AND order_id = NEW.order_id AND financial_snapshot_id = NEW.financial_snapshot_id
-         AND calculation_version = NEW.calculation_version;
+         AND calculation_version = NEW.calculation_version
+         AND commission_calculation_version = NEW.commission_calculation_version;
       IF item_count < 1 OR assessment_item_count <> item_count
          OR basis_total <> NEW.commission_basis_minor_units::numeric
          OR commission_total <> NEW.commission_minor_units::numeric THEN
