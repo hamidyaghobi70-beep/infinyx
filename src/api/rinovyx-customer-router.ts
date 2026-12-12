@@ -256,12 +256,12 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
         )) {
           return "website_buyer_data_managed_by_platform" as const;
         }
-        const assignments = updates.map((item, index) => `${item.column} = ${index + 1}`);
+        const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
         const values: unknown[] = updates.map(item => item.value);
         values.push(id, tenantId);
         const rows = await transaction.query<{ customer_id: string }>(
           `UPDATE customers SET ${assignments.join(", ")}, updated_at = now()
-            WHERE customer_id = ${values.length - 1}::uuid AND tenant_id = ${values.length}
+            WHERE customer_id = $${values.length - 1}::uuid AND tenant_id = $${values.length}
             RETURNING customer_id::text AS customer_id`, values
         );
         if (rows.length === 0) return false;
