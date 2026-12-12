@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildRinovyxGrowthUrl, buildRinovyxShareText, createRinovyxGrowthCode,
+  createRinovyxQrPayload, hashRinovyxVisitorKey, isRinovyxReferralEligible,
+  parseRinovyxGrowthTouch, recordRinovyxAttribution
+} from "../../src/core/rinovyx-growth-engine.js";
+
+const tenantId = "00000000-0000-4000-8000-000000000001";
+const buyerId = "00000000-0000-4000-8000-000000000002";
+const referrerId = "00000000-0000-4000-8000-000000000003";
+const visitorKey = "00000000-0000-4000-8000-000000000004";
+const eventId = "00000000-0000-4000-8000-000000000005";
+const code = "ABCDEFGHJKLMNPQR";
+
+describe("RINOVYX Growth Engine primitives", () => {
+  it("creates high-entropy URL-safe codes and hashes visitor keys", () => {
+    expect(createRinovyxGrowthCode()).toMatch(/^[A-Z0-9]{16}$/u);
+    expect(createRinovyxGrowthCode()).not.toBe(createRinovyxGrowthCode());
+    expect(hashRinovyxVisitorKey(visitorKey)).toMatch(/^[a-f0-9]{64}$/u);
+    expect(() => hashRinovyxVisitorKey("short")).toThrow(/visitor key/i);
+  });
+
+  it("builds tenant-independent public store, product and invitation links only on HTTPS", () => {
+    const common = { tenantId, storeSlug: "blue-house", channel: "seller_social" as const };
+    expect(buildRinovyxGrowthUrl({ ...common, kind: "store" }, "https://rinovyx.ir", code))
+      .toContain("/store/blue-house?rvx_ref=");
+    expect(buildRinovyxGrowthUrl({ ...common, kind: "customer_invite" }, "https://rinovyx.ir", code))
+      .toContain("/join/customer?");
+    expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
+      .toContain("/join/seller?");
+    expect(() => buildRinovyxGrowthUrl({ ...common, kind: "store" }, "http://rinovyx.ir", code)).toThrow(/HTTPS/u);
+    expect(() => buildRinovyxGrowthUrl({ ...common, kind: "product" }, "https://rinovyx.ir", code)).toThrow(/product identifier/u);
+  });
+
+  it("returns a safe QR payload and share copy without exposing visitor data", () => {
+    const url = buildRinovyxGrowthUrl({
+      tenantId, storeSlug: "blue-house", kind: "store", channel: "offline_qr"
+    }, "https://rinovyx.ir", code);
+    expect(createRinovyxQrPayload(url)).toEqual({ format: "url", value: url });
+    expect(buildRinovyxShareText("خانه آبی", url)).toContain("خانه آبی");
+    expect(() => createRinovyxQrPayload("javascript:alert(1)")).toThrow();
+  });
+
+  it("keeps first touch, updates last eligible touch, and deduplicates events", () => {
+    const first = parseRinovyxGrowthTouch({
+      eventId, visitorKey, tenantId, channel: "seller_social", referralCode: code,
+      referrerId, occurredAt: new Date("2026-12-12T10:00:00Z")
+    });
+    const second = parseRinovyxGrowthTouch({
+      eventId: "00000000-0000-4000-8000-000000000006", visitorKey, tenantId,
+      channel: "customer_referral", occurredAt: new Date("2026-12-12T11:00:00Z")
+    });
+    const state = recordRinovyxAttribution(null, first);
+    const updated = recordRinovyxAttribution(state, second);
+    expect(updated.firstTouch).toEqual(first);
+    expect(updated.lastNonDirectTouch).toEqual(second);
+    expect(recordRinovyxAttribution(updated, second)).toBe(updated);
+  });
+
+  it("does not award referral credit for self-referrals, unpaid, pending or refunded orders", () => {
+    const base = { referrerId, buyerId, orderStatus: "completed", paymentVerified: true, refunded: false };
+    expect(isRinovyxReferralEligible(base)).toBe(true);
+    expect(isRinovyxReferralEligible({ ...base, buyerId: referrerId })).toBe(false);
+    expect(isRinovyxReferralEligible({ ...base, paymentVerified: false })).toBe(false);
+    expect(isRinovyxReferralEligible({ ...base, refunded: true })).toBe(false);
+    expect(isRinovyxReferralEligible({ ...base, orderStatus: "pending" })).toBe(false);
+  });
+});
