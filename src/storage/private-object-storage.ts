@@ -44,9 +44,11 @@ function timestamp(now: Date): { readonly amzDate: string; readonly shortDate: s
 
 function canonicalQuery(params: URLSearchParams): string {
   return [...params.entries()]
-    .sort(([leftKey, leftValue], [rightKey, rightValue]) =>
-      leftKey.localeCompare(rightKey) || leftValue.localeCompare(rightValue)
-    )
+    .sort(([leftKey, leftValue], [rightKey, rightValue]) => {
+      const left = `${leftKey}=${leftValue}`;
+      const right = `${rightKey}=${rightValue}`;
+      return left < right ? -1 : left > right ? 1 : 0;
+    })
     .map(([key, value]) => `${encodePathSegment(key)}=${encodePathSegment(value)}`)
     .join("&");
 }
