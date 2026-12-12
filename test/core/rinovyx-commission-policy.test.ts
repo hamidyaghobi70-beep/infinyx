@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateRinovyxCommissionMinorUnits } from "../../src/core/rinovyx-commission-policy.js";
+import { allocateRinovyxCategoryCommissionMinorUnits, calculateRinovyxCommissionMinorUnits } from "../../src/core/rinovyx-commission-policy.js";
 
 describe("RINOVYX commission policy", () => {
   it("requires the caller to supply the approved rate explicitly", () => {
@@ -14,6 +14,37 @@ describe("RINOVYX commission policy", () => {
   it("rounds half-up once to the nearest minor unit", () => {
     expect(calculateRinovyxCommissionMinorUnits(1n, 5_000)).toBe(1n);
     expect(calculateRinovyxCommissionMinorUnits(1n, 4_999)).toBe(0n);
+  });
+
+
+  it("allocates mixed category rates with one order-level half-up rounding", () => {
+    const result = allocateRinovyxCategoryCommissionMinorUnits([
+      { itemId: "item-b", eligibleNetMinorUnits: 1n, rateBps: 5_000 },
+      { itemId: "item-a", eligibleNetMinorUnits: 1n, rateBps: 5_000 }
+    ]);
+    expect(result.eligibleNetMinorUnits).toBe(2n);
+    expect(result.commissionMinorUnits).toBe(1n);
+    expect(result.items.reduce((total, item) => total + item.commissionMinorUnits, 0n)).toBe(1n);
+    expect(result.items.find(item => item.itemId === "item-a")?.commissionMinorUnits).toBe(1n);
+    expect(result.items.find(item => item.itemId === "item-b")?.commissionMinorUnits).toBe(0n);
+  });
+
+  it("preserves exact category numerators and deterministic largest-remainder allocation", () => {
+    const result = allocateRinovyxCategoryCommissionMinorUnits([
+      { itemId: "z", eligibleNetMinorUnits: 101n, rateBps: 1_000 },
+      { itemId: "a", eligibleNetMinorUnits: 101n, rateBps: 2_000 }
+    ]);
+    expect(result.commissionMinorUnits).toBe(30n);
+    expect(result.items.map(item => item.commissionNumerator)).toEqual([1_010n, 2_020n]);
+    expect(result.items.reduce((total, item) => total + item.commissionMinorUnits, 0n)).toBe(30n);
+  });
+
+  it("rejects duplicate or invalid category items", () => {
+    expect(() => allocateRinovyxCategoryCommissionMinorUnits([])).toThrow(RangeError);
+    expect(() => allocateRinovyxCategoryCommissionMinorUnits([
+      { itemId: "same", eligibleNetMinorUnits: 1n, rateBps: 100 },
+      { itemId: "same", eligibleNetMinorUnits: 2n, rateBps: 100 }
+    ])).toThrow(RangeError);
   });
 
   it("rejects negative bases and invalid rates", () => {
