@@ -59,7 +59,9 @@ describe("PostgreSQL security foundation migrations", () => {
     const sql = statements.join("\\n");
     expect(sql).toContain("Cannot correct pilot-2026-12-v2 terms after seller acceptance");
     expect(sql).toContain("RENAME COLUMN eligible_net_minor_units TO commission_basis_minor_units");
-    expect(sql).toContain("allocation_row.gross_minor_units <> NEW.commission_basis_minor_units");
+    expect(sql).toContain("CASE WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'");
+    expect(sql).toContain("allocation_row.commission_basis_minor_units <> NEW.commission_basis_minor_units");
+    expect(sql).toContain("DROP TRIGGER rinovyx_commission_policy_versions_immutable");
     expect(sql).toContain("d148cfb549a80f772512194a69021277faae62202b5be10ef5290da3408e71c4");
     expect(() => commissionBasisAndTermsMigration.down({ sql: (statement: string) => statements.push(statement) }))
       .toThrow(/forward-only/);
