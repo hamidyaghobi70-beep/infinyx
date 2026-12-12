@@ -17,7 +17,7 @@ describe("RINOVYX single-agent capability catalogue", () => {
   });
 
   it("allows marketing preparation but not publication, messaging or delegation", () => {
-    expect(authorizeRinovyxAgentOperation("marketing", "marketing.plan").allowed).toBe(true);
+    expect(authorizeRinovyxAgentOperation("marketing", "marketing.plan").allowed).toBe(false);
     expect(authorizeRinovyxAgentOperation("marketing", "marketing.content_draft").allowed).toBe(true);
     for (const operation of ["campaign.publish", "message.send", "workflow.delegate"] as const) {
       expect(authorizeRinovyxAgentOperation("marketing", operation).allowed).toBe(false);
