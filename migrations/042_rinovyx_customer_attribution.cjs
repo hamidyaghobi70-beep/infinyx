@@ -53,16 +53,16 @@ exports.up = (pgm) => {
       ADD COLUMN attribution_id uuid,
       ADD COLUMN attribution_referred_at timestamptz,
       ADD COLUMN attribution_expires_at timestamptz,
-      ADD COLUMN attribution_order_created_at timestamptz;
+      ADD COLUMN attribution_qualified_at timestamptz;
 
     ALTER TABLE orders
       ADD CONSTRAINT orders_attribution_snapshot_shape
       CHECK (
         (attribution_id IS NULL AND attribution_referred_at IS NULL AND
-         attribution_expires_at IS NULL AND attribution_order_created_at IS NULL)
+         attribution_expires_at IS NULL AND attribution_qualified_at IS NULL)
         OR
         (attribution_id IS NOT NULL AND attribution_referred_at IS NOT NULL AND
-         attribution_expires_at IS NOT NULL AND attribution_order_created_at IS NOT NULL)
+         attribution_expires_at IS NOT NULL AND attribution_qualified_at IS NOT NULL)
       );
 
     ALTER TABLE orders
@@ -70,8 +70,8 @@ exports.up = (pgm) => {
       CHECK (
         attribution_id IS NULL OR
         (customer_id IS NOT NULL AND
-         attribution_order_created_at >= attribution_referred_at AND
-         attribution_order_created_at < attribution_expires_at)
+         attribution_qualified_at >= attribution_referred_at AND
+         attribution_qualified_at < attribution_expires_at)
       );
 
     ALTER TABLE orders
@@ -92,10 +92,10 @@ exports.up = (pgm) => {
     RETURNS trigger LANGUAGE plpgsql AS $function$
     BEGIN
       IF (NEW.attribution_id, NEW.attribution_referred_at,
-          NEW.attribution_expires_at, NEW.attribution_order_created_at)
+          NEW.attribution_expires_at, NEW.attribution_qualified_at)
          IS DISTINCT FROM
          (OLD.attribution_id, OLD.attribution_referred_at,
-          OLD.attribution_expires_at, OLD.attribution_order_created_at)
+          OLD.attribution_expires_at, OLD.attribution_qualified_at)
          AND OLD.attribution_id IS NOT NULL THEN
         RAISE EXCEPTION 'Order attribution snapshot is immutable once assigned';
       END IF;
@@ -121,7 +121,7 @@ exports.down = (pgm) => {
     ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_attribution_window;
     ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_attribution_snapshot_shape;
     ALTER TABLE orders
-      DROP COLUMN IF EXISTS attribution_order_created_at,
+      DROP COLUMN IF EXISTS attribution_qualified_at,
       DROP COLUMN IF EXISTS attribution_expires_at,
       DROP COLUMN IF EXISTS attribution_referred_at,
       DROP COLUMN IF EXISTS attribution_id;
