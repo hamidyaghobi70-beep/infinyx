@@ -2108,7 +2108,7 @@ const fixtureClient = await adminPool.connect();
     )).rejects.toThrow(/allocations are immutable/u);
   });
 
-  it("propagates an active tenant campaign source from lead to order and rejects another tenant's source", async () => {
+  it("keeps campaign source codes separate from verified referral attribution", async () => {
     const owner = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -2173,7 +2173,7 @@ const fixtureClient = await adminPool.connect();
     expect(attribution.rows).toHaveLength(1);
     expect(attribution.rows[0]).toEqual({
       customer_campaign_id: campaignId,
-      order_campaign_id: campaignId
+      order_campaign_id: null
     });
 
     const secondLead = await request(app)
@@ -2200,7 +2200,7 @@ const fixtureClient = await adminPool.connect();
     expect(reassignedAttribution.rows).toHaveLength(1);
     expect(reassignedAttribution.rows[0]).toEqual({
       customer_campaign_id: secondCampaignId,
-      order_campaign_id: secondCampaignId
+      order_campaign_id: null
     });
 
     const crossTenant = await request(app)
