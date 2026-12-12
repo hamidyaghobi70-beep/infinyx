@@ -377,6 +377,12 @@
             <p class="form-status" id="growth-list-status" role="status"></p>
           </article>
         </div>
+        <article class="panel" style="margin-top:14px">
+          <div class="section-head"><h3>بازدیدهای منتسب به کانال‌ها</h3><button class="retry-button" id="growth-attribution-refresh" type="button" disabled>به‌روزرسانی آمار</button></div>
+          <div class="panel-sub">آمار فقط از بازدیدهایی محاسبه می‌شود که کاربر با تحلیل آن موافقت کرده است؛ بازدید معادل فروش یا سفارش پرداخت‌شده نیست.</div>
+          <div class="mvp-list" id="growth-attribution-list"><div class="empty"><strong>فروشگاه را انتخاب کنید</strong><span>آمار کانال‌های جذب پس از احراز هویت نمایش داده می‌شود.</span></div></div>
+          <p class="form-status" id="growth-attribution-status" role="status"></p>
+        </article>
       </section>
       <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
@@ -1013,7 +1019,10 @@
     setFormStatus("marketing-performance-status","");
     $("growth-link-list").textContent="";
     showEmpty($("growth-link-list"),"فروشگاه را انتخاب کنید","لینک‌های همان فروشگاه پس از احراز هویت نمایش داده می‌شوند.");
-    setFormStatus("growth-link-status","");setFormStatus("growth-list-status","");
+    $("growth-attribution-list").textContent="";
+    showEmpty($("growth-attribution-list"),"فروشگاه را انتخاب کنید","آمار کانال‌های جذب پس از احراز هویت نمایش داده می‌شود.");
+    setFormStatus("growth-link-status","");setFormStatus("growth-list-status","");setFormStatus("growth-attribution-status","");
+    $("growth-attribution-refresh").disabled=true;
     $("growth-link-submit").disabled=true;
     $("marketing-performance-refresh").disabled=true;
     $("sales-reply-output").textContent="";
@@ -1045,6 +1054,7 @@
     search_engine:"موتور جست‌وجو",
     customer_referral:"معرفی مشتری",
     seller_referral:"معرفی فروشنده",
+    direct:"ورود مستقیم",
     partner:"همکار تجاری",
     offline_qr:"QR و معرفی حضوری"
   };
@@ -1116,6 +1126,30 @@
       if(actions.childElementCount)row.append(actions);
       list.append(row);
     });
+  }
+
+  async function loadGrowthAttribution(tenantId,generation) {
+    const list=$("growth-attribution-list");
+    const button=$("growth-attribution-refresh");
+    button.disabled=false;
+    list.textContent="";
+    try{
+      const result=await api("/growth/attribution?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      const channels=Array.isArray(result.channels)?result.channels:[];
+      if(!channels.length)showEmpty(list,"هنوز بازدید رضایت‌داده‌شده‌ای ثبت نشده است","پس از موافقت بازدیدکنندگان با تحلیل آمار، کانال‌ها در اینجا نمایش داده می‌شوند.");
+      channels.forEach(item=>{
+        const label=growthChannelLabels[item.channel]||item.channel;
+        makeRow(list,label,String(item.uniqueVisitors)+" بازدیدکننده یکتا · "+String(item.landingViews)+" بازدید",[]);
+      });
+      setFormStatus("growth-attribution-status","آمار بازدید از رویدادهای ثبت‌شده همین فروشگاه دریافت شد؛ این اعداد فروش یا پرداخت را نشان نمی‌دهند.","success");
+    }catch{
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
+      showEmpty(list,"آمار کانال‌ها در دسترس نیست","مجوز گزارش بازاریابی یا اتصال سرویس را بررسی کنید.");
+      setFormStatus("growth-attribution-status","دریافت آمار انجام نشد.","error");
+    }finally{
+      if(generation===requestGeneration)button.disabled=!selectedTenantId;
+    }
   }
   async function loadGrowthLinks(tenantId,generation) {
     populateGrowthProducts();
@@ -1215,6 +1249,7 @@
       await loadMvpData(tenantId, generation);
       if (generation !== requestGeneration) return;
       void loadGrowthLinks(tenantId,generation);
+      void loadGrowthAttribution(tenantId,generation);
       void loadMarketingPerformance(tenantId,generation);
       void loadAgentAnalysis(tenantId,generation);
       setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
@@ -1306,6 +1341,7 @@
     }
   });
 
+  $("growth-attribution-refresh").addEventListener("click",()=>{if(selectedTenantId)void loadGrowthAttribution(selectedTenantId,requestGeneration);});
   $("growth-link-kind").addEventListener("change",updateGrowthForm);
   updateGrowthForm();
   $("growth-link-form").addEventListener("submit",async event=>{

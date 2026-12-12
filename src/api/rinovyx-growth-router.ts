@@ -73,6 +73,37 @@ export function createRinovyxGrowthRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
+
+  router.get("/growth/attribution", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "marketing.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: tx => tx.query<{
+        channel: string; landing_views: string; unique_visitors: string;
+      }>(
+        `SELECT channel,
+                count(*)::text AS landing_views,
+                count(DISTINCT visitor_hash)::text AS unique_visitors
+           FROM rinovyx_growth_attribution_events
+          WHERE tenant_id = $1 AND event_type = 'landing_view'
+          GROUP BY channel
+          ORDER BY count(*) DESC, channel ASC`,
+        [tenantId]
+      )
+    }).then(channels => {
+      response.status(200).json({ channels: channels.map(item => ({
+        channel: item.channel,
+        landingViews: item.landing_views,
+        uniqueVisitors: item.unique_visitors
+      })) });
+    }).catch(error => fail(response, error));
+  });
+
   router.get("/growth/links", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);

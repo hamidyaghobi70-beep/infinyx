@@ -337,6 +337,28 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     expect(persisted.rows).toEqual([{ count: "1", channel: "seller_social" }]);
 
+    const reportClient = await appPool.connect();
+    try {
+      await reportClient.query("BEGIN");
+      await reportClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+      const channelReport = await reportClient.query<{
+        channel: string; landing_views: string; unique_visitors: string;
+      }>(
+        `SELECT channel, count(*)::text AS landing_views,
+                count(DISTINCT visitor_hash)::text AS unique_visitors
+           FROM rinovyx_growth_attribution_events
+          WHERE tenant_id = $1 AND event_type = 'landing_view'
+          GROUP BY channel`,
+        [tenantA]
+      );
+      expect(channelReport.rows).toContainEqual({
+        channel: "seller_social", landing_views: "1", unique_visitors: "1"
+      });
+      await reportClient.query("COMMIT");
+    } finally {
+      reportClient.release();
+    }
+
     await adminPool.query(
       "UPDATE rinovyx_growth_links SET disabled_at = clock_timestamp() WHERE link_id = $1::uuid",
       [linkId]

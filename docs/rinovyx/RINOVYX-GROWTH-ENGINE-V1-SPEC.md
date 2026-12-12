@@ -46,7 +46,7 @@ The V1 acquisition system is multi-channel. No single channel is treated as the 
 - Self-referral, duplicate reward, unverified payment, cancelled order and refunded order cannot create a reward.
 - Public search pages reveal only published product/store fields.
 - Cross-tenant reads and writes fail closed.
-- Analytics show channel visits and verified conversions separately; visits are never represented as sales.
+- The authenticated seller dashboard reports consented landing views and unique visitors by channel; visits are never represented as sales. Signup and order conversion counts remain unavailable until authoritative conversion events are integrated.
 - Private sandbox fixtures never enter production analytics or financial ledgers.
 
 ## Delivery sequencing

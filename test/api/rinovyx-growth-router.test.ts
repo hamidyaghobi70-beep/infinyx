@@ -27,6 +27,18 @@ async function authenticatedApp() {
 
 describe("RINOVYX Growth API boundary", () => {
 
+
+  it("requires authentication and a valid tenant selector for channel attribution reports", async () => {
+    const unauthenticated = express();
+    unauthenticated.use(express.json());
+    unauthenticated.use(createRinovyxGrowthRouter(unusedPool as never));
+    const denied = await request(unauthenticated).get("/growth/attribution").query({ tenantId: "tenant-a" });
+    const authenticated = await authenticatedApp();
+    const malformedTenant = await request(authenticated).get("/growth/attribution").query({ tenantId: " " });
+    expect(denied.status).toBe(401);
+    expect(malformedTenant.status).toBe(400);
+  });
+
   it("requires authentication and a valid tenant selector for QR retrieval", async () => {
     const unauthenticated = express();
     unauthenticated.use(express.json());
