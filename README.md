@@ -1,22 +1,28 @@
-# INFINYX
+# RINOVYX
 
-**A Universe of Infinite Possibilities**
+**The Future Is Here — آینده همینجاست**
 
-INFINYX is a Modular Autonomous Intelligence Platform. The approved starting point is a TypeScript/Node.js modular monolith, with explicit module boundaries and security controls.
+RINOVYX is a revenue-first platform for small online stores. This repository continues the earlier INFINYX engineering foundation; the GitHub repository name remains `infinyx`.
 
-## Repository status
+## Current delivery status
 
-This branch prepares a restricted, non-production Private Alpha v0.1.0 for architecture validation. It is not a production-ready autonomous-agent platform.
+**V0.1 — private 10-store pilot preparation. Not production-ready.**
 
-- Runtime baseline: Node.js 22+
-- Language: TypeScript (strict mode)
-- HTTP: Express 5
-- Validation: Zod
-- Logging: Pino with sensitive-field redaction
-- Tests: Vitest, Supertest, and Node.js process tests
-- Initial persistence: none
+The active pilot integration baseline is `feature/rinovyx-private-demo-panel-v0-1`. It contains the private seller demo and the current RINOVYX application foundation. The default `main` branch is an older INFINYX foundation and is not the current RINOVYX pilot release candidate. Do not deploy from `main` or treat this README branch as production approval.
 
-## Local installation and execution
+The current product direction is a tightly scoped first revenue product: store workspace, products, customer/opportunity workflow, order records, seller-facing assistance, campaign-attributed commission and controlled finance review. The V0.1 pilot is commission-first; subscription billing and paid entitlements remain inactive.
+
+## Technology
+
+- Node.js `>=22.12`
+- TypeScript strict mode
+- Express 5, Zod and Pino
+- PostgreSQL with tenant-scoped transactions and row-level security
+- Vitest, Supertest, Node.js process tests and PostgreSQL integration workflows
+
+## Local verification
+
+Run from a clean checkout:
 
 ```sh
 nvm use
@@ -25,29 +31,35 @@ npm run typecheck
 npm run build
 npm test
 npm run test:process
-npm start
 ```
 
-The runtime listens on `127.0.0.1:3000` by default. Copy `.env.example` to `.env` only for local configuration. Do not commit real credentials or secrets.
+PostgreSQL, OIDC/Keycloak and browser end-to-end checks require their dedicated CI fixtures and must be evaluated on the exact commit under review. A passing workflow on an earlier SHA is not evidence for a later commit.
 
-## Initial API
+## AI and agent boundary
 
-- `GET /health` — process liveness only; it does not claim readiness, database health, dependency health, or module health.
+The first release prioritizes the **Smart Marketing Agent** and seller-reviewed assistance. Deterministic/local planning and draft generation may be used without an external model. The default model port remains disabled.
 
-Unknown routes return a JSON 404. The initial runtime does not register business modules or expose business operations.
+The seven-agent governance work is a draft foundation, not an activated autonomous workforce. AI usage reservations are not yet durable multi-instance accounting. No external AI provider, customer messaging, campaign publishing, ad purchasing, price changes, refunds, payouts, settlement finalization or dispute resolution may be activated by an agent. Do not send customer data to an AI provider until privacy, durable budget enforcement, provider controls, tests and separate Founder approval are complete.
 
-**Do not expose this server to the public internet.** Authentication, authorization, tenant isolation, durable audit, production secret management, and deployment controls are not implemented.
+## Important project documents
 
-## Architecture and security
-
-- [Architecture overview](docs/architecture/overview.md)
-- [Module boundaries](docs/architecture/module-boundaries.md)
+- [RINOVYX V0.1 product roadmap](docs/product/RINOVYX-MVP-PRODUCT-ROADMAP.md)
+- [Integration readiness and execution plan](docs/rinovyx/RINOVYX-V0.1-INTEGRATION-READINESS-AND-EXECUTION-PLAN-001.md)
+- [Repository hygiene and integration status](docs/operations/RINOVYX-REPOSITORY-HYGIENE-AND-INTEGRATION-STATUS-2026-12-12.md)
+- [Production readiness gates](docs/operations/PRODUCTION-READINESS-GATES.md)
 - [Security baseline](docs/security/security-baseline.md)
-- [Policy cancellation and runtime containment](docs/security/policy-cancellation-runtime-containment.md)
-- [Private Alpha v0.1.0 scope and restrictions](docs/releases/private-alpha-v0.1.0.md)
 
-Agent tool execution is deliberately unavailable. Blockchain functionality, when introduced, must remain read-only in the first release. Financial operations, wallet/private-key operations, privileged module execution, and unrestricted external API access are prohibited.
+## Deployment and data safety
 
-The default policy denies all requests, and the server does not configure an evaluator. The in-process FailClosedPolicyEngine validates and snapshots requests, but cancellation remains cooperative: a delegate that ignores AbortSignal can continue running. ProcessIsolatedPolicyEngine runs a policy module in a separate Node.js child process and can require confirmed process termination before accepting an Allow decision. This is a process boundary, not an operating-system sandbox; filesystem, network, identity, and resource restrictions still require deployment-level controls and independent security review. Do not use this starter runtime for sensitive or production workloads.
+- Do not run migrations against a persistent or production database as part of ordinary CI or branch cleanup.
+- Do not enable buyer checkout, receipt upload, product media upload, settlement workers, subscription payments or external provider integrations until their documented security and operational gates are closed.
+- Private media requires durable private storage, a verified malware scanner, quotas, retention controls and tested backup/restore.
+- The 24-hour seller-payment evidence clock must use authoritative, immutable evidence; do not infer timestamps from upload or review time.
+- Keep demo/sample data visibly separate from real customer and financial records.
+- Never commit API keys, OAuth tokens, passwords, keystores or other credentials.
 
-Shutdown Timeout Contract v6.2 remains outside this release implementation scope and is not changed by this branch.
+## Governance
+
+This branch and its documentation do not authorize merging application work into `main`, running migrations, changing a persistent database, connecting paid/external providers, collecting payments, deploying publicly or activating the pilot. Those actions require their own explicit approval after exact-head verification and release gates.
+
+The canonical domain for RINOVYX is **`rinovyx.ir`**.
