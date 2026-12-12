@@ -90,12 +90,16 @@ The safest next step is a forward-only compatibility slice in the existing draft
 - No code, schema, migration execution, deployment, merge or financial operation was changed as part of this audit.
 
 
-## Founder direction addendum — single agent and flat 8% commission
+## Founder direction addendum — one Smart Marketing Agent and category commissions
 
-- Follow-on product decision: V1 has exactly one Smart Marketing Agent, centrally operated by RINOVYX and exposed to each seller through a tenant-scoped service. Specialist sales, support, finance, analytics and product agents are out of V1 scope.
-- Follow-on commercial decision: V1 pilot commission is a flat 8% (800 bps) on evidenced eligible completed orders recorded through the RINOVYX storefront/order flow, regardless of buyer acquisition source. Sales wholly outside RINOVYX remain outside this calculation.
-- The existing source audit findings about order completion evidence, campaign dependency, seller-attested payment, settlement coupling and commission persistence remain valid because those runtime paths have not yet been changed by this addendum.
-- The existing commission implementation reads a tenant-level rate. This is structurally closer to a flat rate than category-based selection, but the audit does not establish that 800 bps is currently configured or enforced. A code change and regression tests are still required before this 8% policy is operational.
-- The single-agent catalogue and governance contract were updated in follow-on commits. The local orchestrator, other legacy assistant modules and demo UI still require a bounded compatibility pass to ensure they do not expose additional V1 agents.
-- Exact-head CI for commit `d6c74dbb33a95850dd49b2170318a0fe2866e2f1` was observed pending (workflow run #5821) at the time of this addendum. Do not describe it as passed until a completed result is fetched.
+- V1 has exactly one Smart Marketing Agent, centrally operated by RINOVYX and exposed to each seller through a tenant-scoped service. Specialist agents are not part of the V1 product experience.
+- The commercial model is category-based, not a flat 8% rate. The restored pilot working schedule is: jewelry/accessories 10%; apparel/bags/shoes 10%; decor/handicrafts/art 10%; cosmetics/personal care 8%; home/kitchen/ordinary household goods 8%; furniture/large household appliances 6%; toys/children 8%; books/stationery/cultural products 6%; food/home-made food 4% (Founder correction); tools/equipment/parts 7%; mobile/computers/electronics 5%.
+- The 8% figure is only a portfolio-level weighted-average revenue target across the actual category mix. It is not an individual order rate and must not be configured as a universal tenant or platform rate.
+- Commission should scale with the actual eligible merchandise amount: evidenced net unit price multiplied by quantity, less item discounts, then multiplied by the immutable category rate. Separately stated shipping and tax are excluded. Unknown financial components remain pending, not zero.
+- The category and applied rate/version must be snapshotted with each order line. Missing category/rate or financial evidence must fail closed. No retroactive repricing.
+- The existing runtime still reads a tenant-level rate and the current product schema/order snapshots do not yet capture category and applied rate. Therefore the category schedule is a product-policy decision, **not implemented in runtime**.
+- The previously identified compatibility findings remain open: campaign-dependent commission eligibility, seller-attested payment evidence, incomplete buyer delivery/return lifecycle, legacy settlement coupling, and paid subscription enforcement.
+- The single-agent catalogue and governance contract are updated, but the old analytics, sales-assistant and follow-up routes still reference the legacy multi-agent orchestrator. They must be retired from the V1 surface or explicitly isolated as legacy before the one-agent claim is considered enforced.
+- CI for the reviewed head `8b7f9464c56ce52c7cf83a6da13ace6f307a8b43` failed. Type checking fails in the analytics, follow-up and sales-assistant routers and in the local marketing orchestrator. PostgreSQL integration also fails because the marketing integration test still calls the removed `/marketing/agent/plan` endpoint and expects the old plan response. Exact-head CI must pass before this PR is considered merge-ready.
 - No migration execution, production database change, deployment, provider activation, paid spend, public activation or merge was performed.
+
