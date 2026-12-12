@@ -217,6 +217,127 @@ jobs:
       - name: Run real PostgreSQL RLS and session integration tests
         run: npm run test:postgres
 
+  postgres-migration-upgrade:
+    name: PostgreSQL Historical Migration Upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: infinyx_upgrade
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d infinyx_upgrade"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/infinyx_upgrade
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - name: Checkout current pilot migration snapshot
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Checkout historical 36-migration baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 8e94176ef9070f5dc2eca4197abf4da37dafd1ce
+          path: historical-snapshot
+          persist-credentials: false
+      - name: Provision intended runtime role before historical migrations
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+          } finally {
+            await pool.end();
+          }
+          NODE
+      - name: Apply historical 36-migration snapshot
+        run: |
+          ./node_modules/.bin/node-pg-migrate up --migrations-dir historical-snapshot/migrations
+      - name: Verify historical migration ledger
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from 'pg';
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
+            if (result.rowCount !== 36 || new Set(result.rows.map((row) => row.name)).size !== 36) {
+              throw new Error(`Expected 36 unique historical migration records, found ${result.rowCount}.`);
+            }
+            console.log('Historical baseline verified: 36 unique migration records.');
+          } finally {
+            await pool.end();
+          }
+          NODE
+      - name: Upgrade historical baseline to current 54 migrations
+        run: npm run db:migrate:up
+      - name: Verify forward upgrade and rerun idempotency
+        run: |
+          node --input-type=module <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          import { readdirSync } from 'node:fs';
+          import path from 'node:path';
+          import pg from 'pg';
+
+          const expectedHistoricalCount = 36;
+          const expectedCurrentCount = 54;
+          const readLedger = async () => {
+            const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+            try {
+              const result = await pool.query('SELECT name FROM public.pgmigrations ORDER BY id');
+              return result.rows.map((row) => row.name);
+            } finally {
+              await pool.end();
+            }
+          };
+          const historicalNames = readdirSync(path.join(process.cwd(), 'historical-snapshot', 'migrations'))
+            .filter((name) => name.endsWith('.cjs'))
+            .map((name) => name.replace(/\\.cjs$/, ''))
+            .sort();
+          if (historicalNames.length !== expectedHistoricalCount ||
+              new Set(historicalNames).size !== expectedHistoricalCount) {
+            throw new Error('Historical source snapshot does not contain 36 unique migration names.');
+          }
+
+          const beforeRerun = await readLedger();
+          if (beforeRerun.length !== expectedCurrentCount ||
+              new Set(beforeRerun).size !== expectedCurrentCount ||
+              historicalNames.some((name) => !beforeRerun.includes(name))) {
+            throw new Error(
+              `Expected ${expectedCurrentCount} unique current records preserving all historical names; found ${beforeRerun.length}.`
+            );
+          }
+          const addedNames = beforeRerun.filter((name) => !historicalNames.includes(name));
+          if (addedNames.length !== expectedCurrentCount - expectedHistoricalCount) {
+            throw new Error(`Expected 18 new migration records, found ${addedNames.length}.`);
+          }
+
+          const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
+            ['run', 'db:migrate:up'], { env: process.env, stdio: 'inherit' });
+          if (rerun.error) throw rerun.error;
+          if (rerun.status !== 0) throw new Error(`Migration rerun failed with exit code ${rerun.status}.`);
+          const afterRerun = await readLedger();
+          if (JSON.stringify(afterRerun) !== JSON.stringify(beforeRerun)) {
+            throw new Error('Second upgrade-path migration run changed the ordered ledger.');
+          }
+          console.log(`Verified historical upgrade: ${expectedHistoricalCount} -> ${expectedCurrentCount}; all historical names preserved, ${addedNames.length} new migrations applied, second run was a no-op.`);
+          NODE
+
   dependency-security-audit:
     name: Dependency Security Audit
     runs-on: ubuntu-latest
