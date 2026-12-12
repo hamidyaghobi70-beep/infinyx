@@ -1036,7 +1036,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(createRinovyxDashboardRouter(appPool));
 
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
-      .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50" });
+      .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50", stockQuantity: 5 });
     expect(product.status).toBe(201);
     const productId = product.body.productId as string;
 
@@ -1077,6 +1077,45 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
+    const reservedStock = await adminPool.query<{ stock_quantity: number; availability_status: string }>(
+      "SELECT stock_quantity, availability_status FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+      [tenantA, productId]
+    );
+    expect(reservedStock.rows[0]).toEqual({ stock_quantity: 3, availability_status: "active" });
+    const reservation = await adminPool.query<{ quantity: number; released_at: Date | null }>(
+      "SELECT quantity, released_at FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantA, orderId]
+    );
+    expect(reservation.rows).toEqual([{ quantity: 2, released_at: null }]);
+
+    const cancellable = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Reservation release test", items: [{ productId, quantity: 1 }] });
+    expect(cancellable.status).toBe(201);
+    const cancellableId = cancellable.body.orderId as string;
+    const cancellableConfirmed = await request(app).post(`/store/orders/${cancellableId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(cancellableConfirmed.status).toBe(200);
+    const cancelled = await request(app).post(`/store/orders/${cancellableId}/cancel`)
+      .query({ tenantId: tenantA }).send({});
+    expect(cancelled.status).toBe(200);
+    const releasedStock = await adminPool.query<{ stock_quantity: number }>(
+      "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+      [tenantA, productId]
+    );
+    expect(releasedStock.rows[0]?.stock_quantity).toBe(3);
+
+    const excessive = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Insufficient stock test", items: [{ productId, quantity: 4 }] });
+    expect(excessive.status).toBe(201);
+    const excessiveConfirm = await request(app).post(`/store/orders/${excessive.body.orderId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(excessiveConfirm.status).toBe(409);
+    expect(excessiveConfirm.body).toEqual({ error: "insufficient_stock" });
+    const unchangedStock = await adminPool.query<{ stock_quantity: number }>(
+      "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+      [tenantA, productId]
+    );
+    expect(unchangedStock.rows[0]?.stock_quantity).toBe(3);
     const confirmedDashboard = await request(app).get("/store/dashboard").query({ tenantId: tenantA });
     expect(confirmedDashboard.status).toBe(200);
     expect(confirmedDashboard.body.orders.recordedTotals).toEqual([
