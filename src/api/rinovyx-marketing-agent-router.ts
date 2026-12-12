@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { RinovyxAgentOperationGateway } from "../agent/index.js";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
-import { type RinovyxMarketingChannel } from "../core/rinovyx-marketing-agent.js";
+import { type RinovyxMarketingChannel, type RinovyxMarketingProductContext } from "../core/rinovyx-marketing-agent.js";
 import { RinovyxLocalAgentOrchestrator } from "../core/rinovyx-local-agent-orchestrator.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -49,6 +50,18 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
   const orchestrator = new RinovyxLocalAgentOrchestrator();
+  const marketingOperationGateway = new RinovyxAgentOperationGateway({
+    execute: async (agentId, operation, payload) => {
+      if (agentId !== "marketing" || operation !== "marketing.plan" ||
+          !payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw new TypeError("Invalid marketing agent operation.");
+      }
+      return orchestrator.run({
+        agent: "marketing",
+        context: payload as RinovyxMarketingProductContext
+      });
+    }
+  });
 
   router.post("/marketing/agent/plan", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
@@ -100,7 +113,15 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           currencyCode: row.currency_code,
           channel
         };
-        const plan = orchestrator.run({ agent: "marketing", context });
+        const operationResult = await marketingOperationGateway.run({
+          agentId: "marketing",
+          operation: "marketing.plan",
+          payload: context
+        });
+        if (operationResult.status !== "completed") {
+          throw new Error("Marketing agent operation was not authorized.");
+        }
+        const plan = operationResult.value;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
