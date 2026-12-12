@@ -565,6 +565,15 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
+          if (action === "fulfill") {
+            const fulfillment = await tx.query<{ status: OrderStatus; fulfillment_status: string }>(
+              "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
+              [tenantId, orderId]
+            );
+            const current = fulfillment[0];
+            if (!current || current.fulfillment_status !== "completed") return "not_transitionable" as const;
+            if (current.status === "fulfilled") return "updated" as const;
+          }
           if (action === "confirm") {
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
