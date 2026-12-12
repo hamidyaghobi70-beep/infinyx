@@ -41,7 +41,7 @@ describe("private S3-compatible object URL signing", () => {
     expect(result.expiresAt).toBe("2026-12-13T00:02:00.000Z");
   });
 
-  it.each(["../secret", "/absolute/key", "tenant//object", "tenant\\object"])(
+  it.each(["../secret", "/absolute/key", "tenant//object", "tenant\\\\object", "tenant/..", "tenant/has space", "tenant/line\\nbreak", "tenant/" + "x".repeat(129), "x".repeat(513)])(
     "rejects unsafe object key %s",
     key => {
       expect(() => createPrivateObjectStorage(config).createUploadUrl(key)).toThrow();
