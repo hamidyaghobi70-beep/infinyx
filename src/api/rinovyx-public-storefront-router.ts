@@ -80,6 +80,50 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
   });
 
 
+
+  router.post("/api/public/growth/landing", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    const slug = resolveRinovyxStorefrontSlug(request.get("host"), process.env.RINOVYX_BASE_DOMAIN);
+    if (!slug) { response.status(404).json({ error: "storefront_not_found" }); return; }
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_growth_event" }); return;
+    }
+    const value = body as Record<string, unknown>;
+    if (Object.keys(value).some(key => !["eventId", "visitorKey", "analyticsConsent", "landingPath"].includes(key)) ||
+        typeof value.eventId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.eventId) ||
+        typeof value.visitorKey !== "string" || !/^[A-Za-z0-9_-]{32,128}$/u.test(value.visitorKey) ||
+        value.analyticsConsent !== true || typeof value.landingPath !== "string" ||
+        value.landingPath.length < 1 || value.landingPath.length > 2048 ||
+        !value.landingPath.startsWith("/") || value.landingPath.startsWith("//") ||
+        value.landingPath.includes("?") || value.landingPath.includes("#") ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(value.landingPath)) {
+      response.status(400).json({ error: "valid_analytics_consent_and_event_required" }); return;
+    }
+    const secret = process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    if (typeof secret !== "string" || !/^[a-f0-9]{64}$/iu.test(secret)) {
+      response.status(503).json({ error: "growth_tracking_not_configured" }); return;
+    }
+    const rawCode = request.query.rvx_ref;
+    if (rawCode !== undefined &&
+        (typeof rawCode !== "string" || !/^[A-F0-9]{16,24}$/u.test(rawCode))) {
+      response.status(400).json({ error: "invalid_growth_link" }); return;
+    }
+    const visitorHash = createHmac("sha256", Buffer.from(secret, "hex"))
+      .update(value.visitorKey, "utf8").digest("hex");
+    void pool.query<{ recorded: boolean }>(
+      "SELECT public.rinovyx_record_public_growth_touch($1, $2, $3::uuid, $4, $5) AS recorded",
+      [slug, rawCode ?? null, value.eventId, visitorHash, value.landingPath]
+    ).then(result => {
+      if (result.rows[0]?.recorded !== true) {
+        response.status(404).json({ error: "growth_link_or_store_not_found" }); return;
+      }
+      response.status(202).json({ accepted: true });
+    }).catch(() => response.status(503).json({ error: "growth_tracking_unavailable" }));
+  });
+
   router.post("/api/public/storefront/orders", (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     const slug = resolveRinovyxStorefrontSlug(

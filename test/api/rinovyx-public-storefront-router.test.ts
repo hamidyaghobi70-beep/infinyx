@@ -161,7 +161,8 @@ describe("RINOVYX public storefront host routing", () => {
       .send({
         eventId: "00000000-0000-4000-8000-000000000009",
         visitorKey,
-        analyticsConsent: true
+        analyticsConsent: true,
+        landingPath: "/products/item"
       });
 
     expect(response.status).toBe(202);
@@ -172,7 +173,7 @@ describe("RINOVYX public storefront host routing", () => {
       "SELECT public.rinovyx_record_public_growth_touch($1, $2, $3::uuid, $4, $5) AS recorded",
       [
         "atelier", "ABCDEF0123456789", "00000000-0000-4000-8000-000000000009",
-        expect.stringMatching(/^[a-f0-9]{64}$/u), "/api/public/growth/landing"
+        expect.stringMatching(/^[a-f0-9]{64}$/u), "/products/item"
       ]
     );
     expect(query.mock.calls[0]?.[1]).not.toContain(visitorKey);
@@ -188,7 +189,8 @@ describe("RINOVYX public storefront host routing", () => {
     });
     const common = {
       eventId: "00000000-0000-4000-8000-000000000009",
-      visitorKey: "A".repeat(43)
+      visitorKey: "A".repeat(43),
+      landingPath: "/"
     };
     const [noConsent, extraField] = await Promise.all([
       request(app).post("/api/public/growth/landing").set("Host", "atelier.rinovyx.ir")
