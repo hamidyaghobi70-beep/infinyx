@@ -25,10 +25,14 @@ describe("RINOVYX Growth Engine primitives", () => {
     const common = { tenantId, storeSlug: "blue-house", channel: "seller_social" as const };
     expect(buildRinovyxGrowthUrl({ ...common, kind: "store" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
-    expect(buildRinovyxGrowthUrl({ ...common, kind: "customer_invite" }, "https://rinovyx.ir", code))
+    expect(buildRinovyxGrowthUrl({ ...common, kind: "customer_invite", channel: "customer_referral" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref=");
-    expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
+    expect(buildRinovyxGrowthUrl({ ...common, kind: "seller_invite", channel: "seller_referral" }, "https://rinovyx.ir", code))
       .toContain("https://blue-house.rinovyx.ir/?rvx_ref="
+    expect(() => buildRinovyxGrowthUrl({ ...common, kind: "customer_invite" }, "https://rinovyx.ir", code))
+      .toThrow(/Invalid growth-link input/u);
+    expect(() => buildRinovyxGrowthUrl({ ...common, kind: "seller_invite" }, "https://rinovyx.ir", code))
+      .toThrow(/Invalid growth-link input/u);
     expect(() => buildRinovyxGrowthUrl({ ...common, kind: "store" }, "http://rinovyx.ir", code)).toThrow(/HTTPS/u);
     expect(buildRinovyxGrowthUrl({ ...common, kind: "product", productId: buyerId }, "https://rinovyx.ir", code))
       .toContain("#product-00000000-0000-4000-8000-000000000002");

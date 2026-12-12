@@ -63,7 +63,10 @@ export function hashRinovyxVisitorKey(value: string): string {
 
 export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin: string, code: string): string {
   if (!UUID.test(input.tenantId) || !SLUG.test(input.storeSlug) || !CODE.test(code) ||
-      !CHANNELS.has(input.channel) || input.channel === "direct" || !["store", "product", "customer_invite", "seller_invite", "campaign"].includes(input.kind)) {
+      !CHANNELS.has(input.channel) || input.channel === "direct" ||
+      !["store", "product", "customer_invite", "seller_invite", "campaign"].includes(input.kind) ||
+      (input.kind === "customer_invite" && input.channel !== "customer_referral") ||
+      (input.kind === "seller_invite" && input.channel !== "seller_referral")) {
     throw new TypeError("Invalid growth-link input.");
   }
   const origin = new URL(baseOrigin);
