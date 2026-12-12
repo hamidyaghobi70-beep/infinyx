@@ -20,6 +20,7 @@ import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js"
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
@@ -1031,6 +1032,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxFulfillmentRouter(appPool));
     app.use(createRinovyxDashboardRouter(appPool));
 
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
