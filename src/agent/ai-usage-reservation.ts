@@ -98,10 +98,10 @@ export function transitionAiUsageReservation(
       if (current.state !== "DISPATCH_AUTHORIZED") break;
       return next("DISPATCHED");
     case "CONFIRM_NOT_DISPATCHED":
-      if (current.state !== "RESERVED" && current.state !== "DISPATCH_AUTHORIZED") break;
+      if (current.state !== "RESERVED") break;
       return next("RELEASED", 0n);
     case "PROVIDER_OUTCOME_UNKNOWN":
-      if (current.state !== "DISPATCHED") break;
+      if (current.state !== "DISPATCHED" && current.state !== "DISPATCH_AUTHORIZED") break;
       return next("UNKNOWN_OUTCOME");
     case "SETTLE":
       if (current.state !== "DISPATCHED" && current.state !== "UNKNOWN_OUTCOME" &&
@@ -126,7 +126,7 @@ export function transitionAiUsageReservation(
       if (current.state !== "UNKNOWN_OUTCOME") break;
       return next("RECONCILIATION_REQUIRED");
     case "RECONCILE_NOT_BILLABLE":
-      if (current.state !== "RECONCILIATION_REQUIRED") break;
+      if (current.state !== "RECONCILIATION_REQUIRED" || current.actualCostMinorUnits !== null) break;
       return next("RELEASED", 0n);
   }
   throw new AiUsageReservationTransitionError("INVALID_STATE_TRANSITION");
