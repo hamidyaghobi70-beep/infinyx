@@ -7,7 +7,9 @@ describe("RINOVYX commission order eligibility", () => {
     campaignId: "00000000-0000-4000-8000-000000000030",
     fulfilledAt: "2026-12-12T10:00:00.000Z",
     financialSnapshotId: "00000000-0000-4000-8000-000000000040",
-    calculationVersion: "ofg-02-v1"
+    calculationVersion: "ofg-02-v1",
+    orderOrigin: "storefront",
+    buyerReceivedAt: "2026-12-12T11:00:00.000Z"
   };
 
   it("accepts a fulfilled order with complete financial provenance and campaign attribution", () => {
@@ -16,6 +18,11 @@ describe("RINOVYX commission order eligibility", () => {
 
   it("accepts a seller-originated order without campaign attribution", () => {
     expect(isRinovyxCommissionOrderEligible({ ...valid, campaignId: null })).toBe(true);
+  });
+
+  it("requires buyer receipt confirmation for storefront-originated orders", () => {
+    expect(isRinovyxCommissionOrderEligible({ ...valid, buyerReceivedAt: null })).toBe(false);
+    expect(isRinovyxCommissionOrderEligible({ ...valid, orderOrigin: "manual", buyerReceivedAt: null })).toBe(true);
   });
 
   it("does not assess unfulfilled, cancelled or draft orders", () => {
