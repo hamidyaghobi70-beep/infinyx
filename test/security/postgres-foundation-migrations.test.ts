@@ -5,7 +5,8 @@ const require = createRequire(import.meta.url);
 const settlementLedgerMigration = require("../../migrations/030_rinovyx_daily_settlement_ledger.cjs");
 const commissionRateRulesMigration = require("../../migrations/034_rinovyx_store_commission_rate_rules.cjs");
 const apparelCategoryPolicyMigration = require("../../migrations/056_rinovyx_apparel_bags_category_policy_v2.cjs");
-const commissionBasisAndTermsMigration = require("../../migrations/057_rinovyx_commission_basis_and_terms_digest.cjs");\nconst growthEngineMigration = require("../../migrations/058_rinovyx_growth_engine_foundation.cjs");
+const commissionBasisAndTermsMigration = require("../../migrations/057_rinovyx_commission_basis_and_terms_digest.cjs");
+const growthEngineMigration = require("../../migrations/058_rinovyx_growth_engine_foundation.cjs");
 const financialForwardOnlyMigrations = [
   ["031_settlement_idempotency", require("../../migrations/031_rinovyx_settlement_idempotency_guards.cjs")],
   ["032_commission_disputes", require("../../migrations/032_rinovyx_commission_disputes.cjs")],
