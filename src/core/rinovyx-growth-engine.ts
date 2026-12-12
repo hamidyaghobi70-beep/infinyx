@@ -37,7 +37,7 @@ export interface RinovyxGrowthTouch {
 
 export interface RinovyxAttributionState {
   readonly firstTouch: RinovyxGrowthTouch;
-  readonly lastNonDirectTouch: RinovyxGrowthTouch;
+  readonly lastNonDirectTouch: RinovyxGrowthTouch | null;
   readonly acceptedEventIds: readonly string[];
 }
 
@@ -62,7 +62,7 @@ export function hashRinovyxVisitorKey(value: string): string {
 
 export function buildRinovyxGrowthUrl(input: RinovyxGrowthLinkInput, baseOrigin: string, code: string): string {
   if (!UUID.test(input.tenantId) || !SLUG.test(input.storeSlug) || !CODE.test(code) ||
-      !CHANNELS.has(input.channel) || !["store", "product", "customer_invite", "seller_invite", "campaign"].includes(input.kind)) {
+      !CHANNELS.has(input.channel) || input.channel === "direct" || !["store", "product", "customer_invite", "seller_invite", "campaign"].includes(input.kind)) {
     throw new TypeError("Invalid growth-link input.");
   }
   const origin = new URL(baseOrigin);
@@ -120,7 +120,7 @@ export function recordRinovyxAttribution(
   touch: RinovyxGrowthTouch
 ): RinovyxAttributionState {
   if (current?.acceptedEventIds.includes(touch.eventId)) return current;
-  if (!current) return { firstTouch: touch, lastNonDirectTouch: touch, acceptedEventIds: [touch.eventId] };
+  if (!current) return { firstTouch: touch, lastNonDirectTouch: touch.channel === "direct" ? null : touch, acceptedEventIds: [touch.eventId] };
   const acceptedEventIds = [...current.acceptedEventIds, touch.eventId].slice(-100);
   return {
     firstTouch: current.firstTouch,

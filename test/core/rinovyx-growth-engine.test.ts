@@ -54,7 +54,7 @@ describe("RINOVYX Growth Engine primitives", () => {
     const updated = recordRinovyxAttribution(state, second);\n    const direct = parseRinovyxGrowthTouch({\n      eventId: "00000000-0000-4000-8000-000000000007", visitorKey, tenantId,\n      channel: "direct", occurredAt: new Date("2026-12-12T12:00:00Z")\n    });\n    const afterDirect = recordRinovyxAttribution(updated, direct);
     expect(updated.firstTouch).toEqual(first);
     expect(updated.lastNonDirectTouch).toEqual(second);
-    expect(afterDirect.lastNonDirectTouch).toEqual(second);\n    expect(recordRinovyxAttribution(updated, second)).toBe(updated);
+    expect(afterDirect.lastNonDirectTouch).toEqual(second);\n    const directFirst = recordRinovyxAttribution(null, direct);\n    expect(directFirst.lastNonDirectTouch).toBeNull();\n    expect(recordRinovyxAttribution(updated, second)).toBe(updated);
   });
 
   it("does not award referral credit for self-referrals, unpaid, pending or refunded orders", () => {
