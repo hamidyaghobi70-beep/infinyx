@@ -43,7 +43,7 @@ export interface RinovyxAttributionState {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
-const CODE = /^[A-Z0-9]{10,24}$/u;
+const CODE = /^[A-Z0-9]{10,24}$/u;\nconst VISITOR_HASH = /^[a-f0-9]{64}$/u;
 const CHANNELS = new Set<string>(RINOVYX_GROWTH_CHANNELS);
 
 export function createRinovyxGrowthCode(bytes = 12): string {
@@ -103,7 +103,7 @@ export function parseRinovyxGrowthTouch(value: {
   eventId: string; visitorKey: string; tenantId: string; channel: string;
   referralCode?: string | null; referrerId?: string | null; occurredAt: Date;
 }): RinovyxGrowthTouch {
-  if (!UUID.test(value.eventId) || !UUID.test(value.tenantId) || !UUID.test(value.visitorKey) ||
+  if (!UUID.test(value.eventId) || !UUID.test(value.tenantId) || !VISITOR_HASH.test(value.visitorKey) ||
       !CHANNELS.has(value.channel) || !(value.occurredAt instanceof Date) || Number.isNaN(value.occurredAt.getTime())) {
     throw new TypeError("Invalid growth touch.");
   }
