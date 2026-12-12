@@ -62,7 +62,8 @@ describe("PostgreSQL security foundation migrations", () => {
     expect(sql).toContain("SET commission_basis_minor_units = eligible_net_minor_units");
     expect(sql).toContain("DROP CONSTRAINT rinovyx_commission_assessment_item_amounts");
     expect(sql).toContain("COALESCE(commission_basis_minor_units, eligible_net_minor_units)");
-    expect(sql).toContain("CASE WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'");
+    expect(sql).toContain("expected_basis := CASE");
+    expect(sql).toContain("WHEN NEW.commission_policy_version = 'pilot-2026-12-v2'");
     expect(sql).toContain("allocation_row.net_merchandise_minor_units <> NEW.eligible_net_minor_units");
     expect(sql).toContain("expected_basis <> NEW.commission_basis_minor_units");
     expect(sql).toContain("DROP TRIGGER rinovyx_commission_policy_versions_immutable");
