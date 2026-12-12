@@ -64,7 +64,7 @@ describe("AI usage reservation state machine", () => {
     expect(transitionAiUsageReservation(dispatched, {
       type: "SETTLE", providerId: "provider-a", modelId: "model-a",
       pricingVersion: "2026-12-01", currencyCode: "IRR", actualCostMinorUnits: 501n
-    })).toMatchObject({ state: "RECONCILIATION_REQUIRED", actualCostMinorUnits: null });
+    })).toMatchObject({ state: "RECONCILIATION_REQUIRED", actualCostMinorUnits: 501n });
   });
 
   it("rejects invalid transitions and malformed reservations", () => {
@@ -74,6 +74,11 @@ describe("AI usage reservation state machine", () => {
       reservationId: "", tenantId: "tenant-1", operationClass: "x",
       idempotencyKey: "k", providerId: "p", modelId: "m",
       pricingVersion: "v1", currencyCode: "IRR", reservedMaximumMinorUnits: 1n
+    })).toThrowError(AiUsageReservationTransitionError);
+    expect(() => createAiUsageReservation({
+      reservationId: "reservation-2", tenantId: "tenant-1", operationClass: "x",
+      idempotencyKey: "k2", providerId: "p", modelId: "m",
+      pricingVersion: "v1", currencyCode: "IRR", reservedMaximumMinorUnits: 9_223_372_036_854_775_808n
     })).toThrowError(AiUsageReservationTransitionError);
   });
 
