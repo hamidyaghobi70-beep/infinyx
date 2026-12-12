@@ -52,7 +52,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
   const orchestrator = new RinovyxLocalAgentOrchestrator();
   const marketingOperationGateway = new RinovyxAgentOperationGateway({
     execute: async (agentId, operation, payload) => {
-      if (agentId !== "marketing" || operation !== "marketing.plan" ||
+      if (agentId !== "marketing" || operation !== "marketing.content_draft" ||
           !payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new TypeError("Invalid marketing agent operation.");
       }
@@ -63,7 +63,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     }
   });
 
-  router.post("/marketing/agent/plan", (request: Request, response: Response): void => {
+  router.post("/marketing/agent/draft", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantSelector(request, response);
@@ -115,27 +115,27 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
         };
         const operationResult = await marketingOperationGateway.run({
           agentId: "marketing",
-          operation: "marketing.plan",
+          operation: "marketing.content_draft",
           payload: context
         });
         if (operationResult.status !== "completed") {
           throw new Error("Marketing agent operation was not authorized.");
         }
-        const plan = operationResult.value;
+        const draft = operationResult.value;
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
           correlationId,
           actorUserId: principal.userId,
           tenantId,
-          resourceType: "rinovyx.marketing_agent_plan",
+          resourceType: "rinovyx.marketing_agent_draft",
           resourceId: productId
         }, tx);
-        return plan;
+        return draft;
       }
-    }).then(plan => {
-      if (!plan) { response.status(404).json({ error: "active_product_not_found" }); return; }
-      response.status(200).json({ plan });
+    }).then(draft => {
+      if (!draft) { response.status(404).json({ error: "active_product_not_found" }); return; }
+      response.status(200).json({ draft });
     }).catch(error => fail(response, error));
   });
 
