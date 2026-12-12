@@ -14,7 +14,7 @@ const unusedPool = {
   query: async () => { throw new Error("Database must not be accessed."); }
 };
 
-function createOrderPool(activeSuspension = false) {
+function createOrderPool(activeSuspension = false, includeAttribution = true) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
@@ -29,7 +29,7 @@ function createOrderPool(activeSuspension = false) {
         return { rows: [{ qualified_at: "2026-12-12T00:00:00.000Z" }], rowCount: 1 };
       }
       if (sql.includes("FROM rinovyx_customer_attributions")) {
-        return { rows: [{ attribution_id: "00000000-0000-4000-8000-000000000099", campaign_id: campaignId, referred_at: "2026-12-01T00:00:00.000Z", expires_at: "2026-12-31T00:00:00.000Z" }], rowCount: 1 };
+        return { rows: includeAttribution ? [{ attribution_id: "00000000-0000-4000-8000-000000000099", campaign_id: campaignId, referred_at: "2026-12-01T00:00:00.000Z", expires_at: "2026-12-31T00:00:00.000Z" }] : [], rowCount: includeAttribution ? 1 : 0 };
       }
       if (sql.includes("UPDATE orders") && sql.includes("attribution_qualified_at")) {
         return { rows: [{ order_id: "00000000-0000-4000-8000-000000000070" }], rowCount: 1 };
@@ -151,6 +151,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(clock).toBeDefined();
     const lookup = calls.find(call => call.sql.includes("FROM rinovyx_customer_attributions"));
     expect(lookup?.values).toEqual([tenantId, customerId, "2026-12-12T00:00:00.000Z"]);
+    expect(lookup?.sql).toContain("referred_at <= $3::timestamptz");
+    expect(lookup?.sql).toContain("expires_at > $3::timestamptz");
     const update = calls.find(call => call.sql.includes("UPDATE orders") && call.sql.includes("attribution_qualified_at"));
     expect(update?.values).toEqual([
       "2026-12-12T00:00:00.000Z",
@@ -159,6 +161,21 @@ describe("RINOVYX Order API boundary", () => {
       "2026-12-01T00:00:00.000Z",
       "2026-12-31T00:00:00.000Z",
       tenantId,
+      "00000000-0000-4000-8000-000000000070"
+    ]);
+    expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
+  });
+
+  it("confirms an order without commission attribution when no referral is valid", async () => {
+    const { pool, calls } = createOrderPool(false, false);
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000070/confirm")
+      .query({ tenantId });
+    expect(response.status).toBe(200);
+    const update = calls.find(call => call.sql.includes("UPDATE orders") && call.sql.includes("attribution_qualified_at"));
+    expect(update?.values).toEqual([
+      "2026-12-12T00:00:00.000Z", null, null, null, null, tenantId,
       "00000000-0000-4000-8000-000000000070"
     ]);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
