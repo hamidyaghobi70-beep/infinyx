@@ -38,7 +38,7 @@ function signingKey(secret: string, date: string, region: string): Buffer {
 }
 
 function timestamp(now: Date): { readonly amzDate: string; readonly shortDate: string } {
-  const iso = now.toISOString().replace(/[:-]|\.\d{3}/gu, "");
+  const iso = now.toISOString().replace(/[:-]|\\.\\d{3}/gu, "");
   return { amzDate: iso, shortDate: iso.slice(0, 8) };
 }
 
@@ -61,12 +61,13 @@ function canonicalQuery(params: URLSearchParams): string {
 export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
   const endpoint = new URL(config.endpoint);
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
-      endpoint.search || endpoint.hash || (endpoint.pathname !== "/" && endpoint.pathname !== "") ||\n      !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u.test(config.bucket) ||
+      endpoint.search || endpoint.hash || (endpoint.pathname !== "/" && endpoint.pathname !== "") ||
+      !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u.test(config.bucket) ||
       !config.accessKeyId || !config.secretAccessKey || !config.region) {
     throw new TypeError("Private object storage configuration is invalid.");
   }
 
-  const rootPath = endpoint.pathname.replace(/\/$/u, "");
+  const rootPath = endpoint.pathname.replace(/\\/$/u, "");
   const host = endpoint.host;
 
   const presign = (
@@ -75,7 +76,7 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
     expiresInSeconds: number,
     now = new Date()
   ): SignedObjectUrl => {
-    if (!objectKey || objectKey.startsWith("/") || objectKey.includes("\\") ||
+    if (!objectKey || objectKey.startsWith("/") || objectKey.includes("\\\\") ||
         objectKey.split("/").some(part => !part || part === "." || part === "..") ||
         !Number.isInteger(expiresInSeconds) || expiresInSeconds < 1 ||
         expiresInSeconds > MAX_PRESIGN_SECONDS) {
@@ -97,16 +98,16 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
       method,
       path,
       query,
-      `host:${host}\n`,
+      `host:${host}\\n`,
       "host",
       "UNSIGNED-PAYLOAD"
-    ].join("\n");
+    ].join("\\n");
     const stringToSign = [
       AMZ_ALGORITHM,
       amzDate,
       scope,
       createHash("sha256").update(canonicalRequest, "utf8").digest("hex")
-    ].join("\n");
+    ].join("\\n");
     const signature = createHmac("sha256", signingKey(config.secretAccessKey, shortDate, config.region))
       .update(stringToSign, "utf8").digest("hex");
     const url = new URL(endpoint.origin);
