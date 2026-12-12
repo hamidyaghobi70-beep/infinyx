@@ -5,7 +5,7 @@ exports.shorthands = undefined;
  * Additive only; does not configure DNS, TLS, hosting or publish stores.
  */
 exports.up = pgm => {
-  pgm.sql(\`
+  pgm.sql(`
     ALTER TABLE public.tenants
       ADD COLUMN storefront_slug varchar(40),
       ADD COLUMN storefront_status varchar(16) NOT NULL DEFAULT 'draft',
@@ -77,7 +77,7 @@ exports.up = pgm => {
 
     REVOKE ALL ON FUNCTION public.rinovyx_get_public_storefront(text) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_get_public_storefront(text) TO PUBLIC;
-  \`);
+  `);
 };
 
 exports.down = () => {
