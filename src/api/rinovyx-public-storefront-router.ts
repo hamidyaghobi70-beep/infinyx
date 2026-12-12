@@ -148,14 +148,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool): Router {
         /[\u0000-\u001f\u007f-\u009f]/u.test(value.landingPath)) {
       response.status(400).json({ error: "valid_analytics_consent_and_event_required" }); return;
     }
-    const secret = process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
-    if (typeof secret !== "string" || !/^[a-f0-9]{64}$/iu.test(secret)) {
-      response.status(503).json({ error: "growth_tracking_not_configured" }); return;
-    }
     const rawCode = request.query.rvx_ref;
     if (rawCode !== undefined &&
         (typeof rawCode !== "string" || !/^[A-F0-9]{16,24}$/u.test(rawCode))) {
       response.status(400).json({ error: "invalid_growth_link" }); return;
+    }
+    const secret = process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
+    if (typeof secret !== "string" || !/^[a-f0-9]{64}$/iu.test(secret)) {
+      response.status(503).json({ error: "growth_tracking_not_configured" }); return;
     }
     const visitorHash = createHmac("sha256", Buffer.from(secret, "hex"))
       .update(value.visitorKey, "utf8").digest("hex");
