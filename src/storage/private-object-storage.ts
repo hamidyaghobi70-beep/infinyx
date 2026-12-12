@@ -76,8 +76,8 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
     expiresInSeconds: number,
     now = new Date()
   ): SignedObjectUrl => {
-    if (!objectKey || objectKey.startsWith("/") || objectKey.includes("\\") ||
-        objectKey.split("/").some(part => !part || part === "." || part === "..") ||
+    if (!objectKey || Buffer.byteLength(objectKey, "utf8") > 512 || objectKey.startsWith("/") ||
+        objectKey.split("/").some(part => !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(part)) ||
         !Number.isInteger(expiresInSeconds) || expiresInSeconds < 1 ||
         expiresInSeconds > MAX_PRESIGN_SECONDS) {
       throw new TypeError("Private object URL request is invalid.");
