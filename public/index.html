@@ -213,7 +213,7 @@
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="cosmetics_personal_care">زیبایی</option><option value="apparel_bags_shoes">کیف و کفش</option><option value="apparel_bags_shoes">پوشاک</option></select></label><p class="mvp-hint wide">پوشاک و کیف و کفش برای محاسبه کمیسیون در یک گروه مشترک قرار می‌گیرند.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="home_kitchen">خانه و آشپزخانه</option><option value="cosmetics_personal_care">زیبایی</option><option value="bags_shoes">کیف و کفش</option><option value="apparel">پوشاک</option></select></label><p class="mvp-hint wide">نرخ کمیسیون پوشاک و کیف‌وکفش ۱۰٫۸٪ است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -509,7 +509,7 @@
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
     const productList=$("product-list");productList.textContent="";
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
-    const productCategoryLabels={home_kitchen:"خانه و آشپزخانه",cosmetics_personal_care:"زیبایی",apparel_bags_shoes:"پوشاک، کیف و کفش"};
+    const productCategoryLabels={home_kitchen:"خانه و آشپزخانه",cosmetics_personal_care:"زیبایی",bags_shoes:"کیف و کفش",apparel:"پوشاک",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)"};
     products.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row";
       const main=document.createElement("div");main.className="mvp-row-main";
@@ -519,7 +519,7 @@
       if(canManageBusiness){
         const actions=document.createElement("div");actions.className="mvp-row-actions";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
-        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["apparel_bags_shoes","پوشاک، کیف و کفش"]];
+        const categoryOptions=[["","انتخاب دسته‌بندی"],["home_kitchen","خانه و آشپزخانه"],["cosmetics_personal_care","زیبایی"],["bags_shoes","کیف و کفش"],["apparel","پوشاک"]];
         categoryOptions.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;categorySelect.append(option);});
         categorySelect.value=productCategoryLabels[item.categoryCode]?item.categoryCode:"";
         const saveCategory=document.createElement("button");saveCategory.type="button";saveCategory.textContent="ذخیره دسته‌بندی";
@@ -596,7 +596,7 @@
       makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+(item.orderOrigin==="storefront"?" · درخواست از فروشگاه عمومی · "+(item.buyerReceivedAt?"دریافت خریدار تأیید شد":"منتظر تأیید دریافت خریدار"):""),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
-    const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel_bags_shoes:"پوشاک، کیف و کفش",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
+    const categoryNames={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
     if(commissionPolicy&&Array.isArray(commissionPolicy.rates)){
       commissionPolicy.rates.forEach(item=>{const row=document.createElement("div");row.className="mvp-row";const main=document.createElement("div");main.className="mvp-row-main";const name=document.createElement("b");name.textContent=categoryNames[item.categoryCode]||item.categoryCode;const rate=document.createElement("span");rate.textContent=String(item.ratePercent)+"٪";main.append(name,rate);row.append(main);policyRates.append(row);});
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
