@@ -44,6 +44,45 @@ function createOrderPool() {
   };
 }
 
+
+function createDraftUpdatePool() {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM tenant_memberships")) {
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM orders WHERE tenant_id") && sql.includes("FOR UPDATE")) {
+        return { rows: [{
+          order_id: "00000000-0000-4000-8000-000000000050",
+          customer_id: customerId,
+          campaign_id: campaignId,
+          status: "draft",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          subtotal_minor_units: "1250000",
+          notes: null,
+          confirmed_at: null,
+          fulfilled_at: null,
+          cancelled_at: null,
+          created_at: new Date("2026-12-12T00:00:00.000Z"),
+          updated_at: new Date("2026-12-12T00:00:00.000Z")
+        }], rowCount: 1 };
+      }
+      if (sql.includes("FROM products WHERE tenant_id")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) },
+    calls
+  };
+}
+
 async function appWithPool(pool: unknown) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -125,4 +164,20 @@ describe("RINOVYX Order API boundary", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
+
+  it("rejects draft order edits when a requested product is no longer active", async () => {
+    const { pool, calls } = createDraftUpdatePool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .patch("/store/orders/00000000-0000-4000-8000-000000000050")
+      .query({ tenantId })
+      .send({ items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "active_products_required" });
+    const productLookup = calls.find(call => call.sql.includes("FROM products WHERE tenant_id"));
+    expect(productLookup?.sql).toContain("availability_status = 'active'");
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET"))).toBe(false);
+  });
+
 });
