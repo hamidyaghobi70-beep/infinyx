@@ -63,7 +63,7 @@ export function createPrivateObjectStorage(config: PrivateObjectStorageConfig) {
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
       endpoint.search || endpoint.hash || (endpoint.pathname !== "/" && endpoint.pathname !== "") ||
       !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u.test(config.bucket) ||
-      !config.accessKeyId || !config.secretAccessKey || !config.region) {
+      !/^[A-Za-z0-9+=,.@_-]{1,128}$/u.test(config.accessKeyId) || !config.secretAccessKey || !/^[a-z0-9-]{1,64}$/u.test(config.region)) {
     throw new TypeError("Private object storage configuration is invalid.");
   }
 
