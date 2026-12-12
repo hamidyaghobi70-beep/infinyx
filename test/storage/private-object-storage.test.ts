@@ -50,6 +50,7 @@ describe("private S3-compatible object URL signing", () => {
   it("rejects insecure or malformed provider endpoints", () => {
     expect(() => createPrivateObjectStorage({ ...config, endpoint: "http://storage.example.test" })).toThrow();
     expect(() => createPrivateObjectStorage({ ...config, endpoint: "https://user:pass@storage.example.test" })).toThrow();
+    expect(() => createPrivateObjectStorage({ ...config, endpoint: "https://storage.example.test/custom-prefix" })).toThrow();
   });
 
   it("returns no configuration until every secret setting is present", () => {
