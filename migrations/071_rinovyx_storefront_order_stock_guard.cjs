@@ -6,7 +6,7 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
-    CREATE FUNCTION public.rinovyx_submit_public_storefront_order(
+    CREATE OR REPLACE FUNCTION public.rinovyx_submit_public_storefront_order(
       requested_slug text,
       buyer_name text,
       buyer_email text,
@@ -180,7 +180,7 @@ exports.up = pgm => {
     $function$;
 
     REVOKE ALL ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text, text) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text, text) TO PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order(text, text, text, text, text, jsonb, text, text) TO infinyx_app;
   `);
 };
 
