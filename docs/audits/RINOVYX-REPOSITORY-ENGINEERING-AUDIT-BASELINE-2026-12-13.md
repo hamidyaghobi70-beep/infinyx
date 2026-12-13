@@ -455,3 +455,30 @@ PR #212 remains Draft. PR #200 (engineering README/onboarding) remains Draft and
 ### F-10 remediation update — latest V1 code
 
 Migration 081 now removes the old Migration 079 PUBLIC-executable direct-settlement function from both PUBLIC and `infinyx_app`, then exposes the encrypted order-intent and ciphertext-retrieval functions only to `infinyx_app`. Migration 080 also revokes the retired buyer receipt/token functions. The remaining confirmed PUBLIC-executable group in this finding is Migration 075's buyer-order-case functions.
+
+
+### F-23 — Decrypted buyer-contact response does not set an explicit no-store cache policy
+
+**Severity:** P1 privacy hardening  
+**Status:** Confirmed in the active V1 API composition at head `d6807dac0526eee8ec82c826dab0414e25169114`
+
+The authenticated `GET /store/orders/:orderId/buyer-contact` route returns decrypted buyer name, email, phone and notes. The route does not set `Cache-Control: no-store`, and the inspected authenticated app composition does not add a global no-store policy for API responses. The no-store headers found in `src/api/app.ts` are attached to demo/login/finance routes, not this buyer-contact endpoint.
+
+**Risk:** sensitive buyer PII may remain in a browser's private HTTP cache or other local response stores after the seller has navigated away or their access has changed. This does not establish that a shared proxy currently caches the response, but the endpoint should not rely on cache heuristics for private data.
+
+**Required remediation:** set `Cache-Control: no-store` on this endpoint (and review other sensitive API responses for the same policy), add an integration assertion for the header, and ensure the seller UI does not persist the response in local/session storage or analytics.
+
+### F-24 — AES-GCM associated data binds ciphertext to field type, but not to the buyer/order record
+
+**Severity:** P2 cryptographic integrity hardening  
+**Status:** Confirmed in the latest observed encryption implementation
+
+The encryption module now uses AES-256-GCM and binds each field to a purpose label (`name`, `email`, `phone`, `notes`). This correctly prevents a ciphertext from being silently substituted between field types. However, the associated data does not include tenant ID, customer ID, order ID or a stable order-intent identifier.
+
+**Risk:** a database-level row/field swap between two records of the same field type would still authenticate and decrypt successfully, potentially associating one buyer's contact details with another buyer/order. The current table and route tenant checks constrain ordinary application access, but they do not cryptographically bind a ciphertext to its owning record.
+
+**Required remediation:** extend the authenticated encryption context to include stable record identity (at minimum tenant + customer/order identifier, or a stable order-intent digest) as AAD. Ensure the context is supplied consistently during encryption and decryption, and add tests proving that moving ciphertext across tenants, customers, orders or fields fails authentication. This can be implemented before real buyer data is stored; do not perform a casual in-place format change after data exists.
+
+## Latest concurrent V1 snapshot — 2026-12-13 (refresh)
+
+The active V1 branch has advanced to `8eb98ff2a46c2af5818d984915fe5f874ea2a8ea`. The two most recent commits after the last code-verification head are documentation-only: the integrated execution tracker and Iran legal/tax readiness memo. The latest code-bearing head remains `ce888b7b07069f0473b467bc7478dfbfda563ee5`, which passed all 10 CI jobs in run #6660. CI run #6671 was in progress for the latest branch head when observed. PR #212 remains Draft and mergeable according to GitHub at the time of this check.
