@@ -159,3 +159,9 @@ Remaining acceptance:
 - Disabled `POST /commission/suspensions/start` in V0.1 with `404 commission_suspension_not_enabled_in_v01`; the command no longer creates an arrears-based access restriction. The reactivation path remains only as a restoration safeguard for legacy records.
 - Added regression coverage for the disabled start command and documented the policy boundary in the suspension runtime and architecture design records.
 - No suspension worker, scheduler, worker role, claim loop or automatic restriction is implemented or activated. The 24-hour deadline remains a manual finance-review trigger under DEC-FIN-09.
+## Manual finance review queue — 2026-12-13
+
+- Migration 074 adds a read-only platform-finance function that lists due seller receipt events after the database-owned 24-hour deadline. It requires the existing `platform.finance.settlement.read` permission and runs under the dedicated `infinyx_platform_finance_executor` role.
+- `GET /api/platform/finance/commission-reviews` exposes only review identifiers, tenant/order/receipt IDs, receipt time, due time, customer-payment amount/currency, order status and queue state. It exposes no buyer PII or object key and performs no financial or merchant-access mutation.
+- The endpoint is a manual-review aid, not proof of non-payment. Review acknowledgement/resolution and notice delivery are not yet implemented. No worker, scheduler, automatic suspension or access restriction is activated.
+- Migration count is 71. CI run #6275 (`49078153600`) passed all 10 jobs on code head `9254f1c4e662077ea020317ea1ffd3b903833e1e`, including PostgreSQL RLS, migration upgrade, Node 22/24 across Ubuntu/macOS/Windows, dependency audit and Keycloak/PostgreSQL BFF interoperability.
