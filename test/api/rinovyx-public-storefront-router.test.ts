@@ -105,6 +105,47 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("issues an opaque, hashed, tenant-resolved referral proof without analytics consent", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ issued: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ referralCode: "ABCDEF0123456789" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.proof).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_issue_storefront_attribution_proof");
+    expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+    expect(query.mock.calls[0]?.[1]?.[1]).toBe("ABCDEF0123456789");
+    expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^[a-f0-9]{64}$/u);
+    expect(query.mock.calls[0]?.[1]?.[2]).not.toBe(response.body.proof);
+  });
+
+  it("does not issue attribution proofs for invalid referrals or unknown stores", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const [badCode, badHost] = await Promise.all([
+      request(app).post("/api/public/storefront/attribution-proof")
+        .set("Host", "atelier.rinovyx.ir").send({ referralCode: "../../admin" }),
+      request(app).post("/api/public/storefront/attribution-proof")
+        .set("Host", "attacker.example").send({ referralCode: "ABCDEF0123456789" })
+    ]);
+    expect(badCode.status).toBe(404);
+    expect(badHost.status).toBe(404);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("records a consented direct-settlement order intent without processing buyer payment", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
@@ -148,6 +189,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
+    expect(query.mock.calls[0]?.[1]?.[10]).toBeNull();
   });
 
   it("fails closed when buyer contact encryption is not configured", async () => {
