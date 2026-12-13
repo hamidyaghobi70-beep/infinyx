@@ -297,3 +297,20 @@ No migration was run against any database. No merge, deployment, production acti
 - Existing private receipt-storage code and historical migrations remain in the repository for historical compatibility, but these routes are not part of the V1 public buyer journey.
 - Added regression tests confirming the disabled endpoints return 404 and perform no database or storage calls.
 - Public buyer order-status lookup remains separate and privacy-minimized; public order submission itself remains disabled pending the non-payment enquiry/order-intent implementation.
+
+
+## Subscription catalog reconciliation and CI checkpoint — 2026-12-13
+
+- Read the current pricing source of truth: `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md` R0.3.0, catalog `2026-12-10.2`. It defines six Founder-approved design identities: Free, Base, Professional, Commercial, Enterprise and Special, with monthly capacity/price bands. It explicitly prohibits publication or activation until billing, entitlements, legal/accounting review and separate Founder activation approval are complete.
+- The runtime catalog previously contained four obsolete identities (Basic, Professional, Pro, Business). It now matches the six-tier design identities. All six remain `draft`, with null price versions, entitlement versions and effective windows. No price, quota, checkout or billing capability was activated.
+- The old four-plan price anchors and quarterly/semiannual/annual discount proposals in FIN-002 and the subscription billing contract are superseded by pricing policy R0.3.0. The current policy approves monthly design anchors only and no free trial or billing-period discounts.
+- Subscription billing remains NOT IMPLEMENTED / NOT PROVEN: no subscription-specific migration, mounted authenticated subscription API, invoice issuance service, trusted payment provider adapter, refund execution adapter, renewal/expiry worker or paid entitlement activation is present.
+- Latest full CI checkpoint at commit `a2a8e75637dd22e73fb7c88e2b3c01849f8921bc`: all 10 jobs succeeded, including Node 22/24 on Ubuntu, macOS and Windows, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency security audit and Keycloak OIDC/PostgreSQL BFF interoperability.
+
+### Remaining critical release blockers after this checkpoint
+
+1. Public storefront order submission remains disabled with `storefront_order_intent_not_ready`; the non-payment enquiry/order-intent flow and its buyer consent/privacy/idempotency controls are not implemented.
+2. Seller-side order creation currently does not prove category/rate/policy snapshots are populated on order items. Do not claim commission assessment is end-to-end complete.
+3. Commissionability of seller-originated sales outside the public storefront remains an unresolved Founder policy input; do not silently impose commission on those transactions.
+4. Commission revenue payment evidence/reconciliation needs a dedicated workflow distinct from buyer-to-seller attestations. Subscription revenue accounting and billing remain separate and incomplete.
+5. Physical mobile/device acceptance, private object-storage verification if retained, backup/restore evidence, production configuration review and legal/tax review remain outstanding.
