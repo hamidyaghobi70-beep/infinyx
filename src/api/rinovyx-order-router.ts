@@ -103,6 +103,13 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
+  if (process.env.NODE_ENV === "test" && error instanceof Error) {
+    const detail = error as Error & { code?: string; where?: string; table?: string; routine?: string };
+    console.error("RINOVYX order route persistence failure", {
+      message: detail.message, code: detail.code, where: detail.where,
+      table: detail.table, routine: detail.routine
+    });
+  }
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
