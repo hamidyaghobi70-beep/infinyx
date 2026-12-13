@@ -7,17 +7,20 @@ import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limi
 
 const userId = "00000000-0000-4000-8000-000000000001";
 
-async function createApp(authenticated = true, principalUserId = userId) {
+async function createApp(authenticated = true, principalUserIds: string | readonly string[] = userId) {
   const app = express();
   if (authenticated) {
-    const principal = await createTestPrincipal({
+    const ids = typeof principalUserIds === "string" ? [principalUserIds] : [...principalUserIds];
+    const principals = await Promise.all(ids.map((id, index) => createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
-      subject: "rinovyx-companion-test",
-      userId: principalUserId
-    });
-    app.use((_request, response, next) => {
-      response.locals.authenticatedPrincipal = principal;
+      subject: `rinovyx-companion-test-${index}`,
+      userId: id
+    })));
+    const principalByUserId = new Map(ids.map((id, index) => [id, principals[index]]));
+    app.use((request, response, next) => {
+      const requestedUserId = request.header("x-test-user") ?? ids[0];
+      response.locals.authenticatedPrincipal = principalByUserId.get(requestedUserId);
       next();
     });
   }
@@ -75,17 +78,18 @@ describe("RINOVYX local companion API", () => {
   });
 
   it("isolates rate limits between authenticated family accounts sharing an IP", async () => {
-    const firstAccount = await createApp(true, userId);
-    const secondAccount = await createApp(true, "00000000-0000-4000-8000-000000000002");
+    const secondUserId = "00000000-0000-4000-8000-000000000002";
+    const app = await createApp(true, [userId, secondUserId]);
     for (let index = 0; index < 30; index += 1) {
-      const response = await request(firstAccount).post("/companion/turn")
+      const response = await request(app).post("/companion/turn")
         .send({ characterId: "rina", message: "سلام" });
       expect(response.status).toBe(200);
     }
-    const secondAccountResponse = await request(secondAccount).post("/companion/turn")
+    const secondAccountResponse = await request(app).post("/companion/turn")
+      .set("x-test-user", secondUserId)
       .send({ characterId: "ario", message: "سلام" });
     expect(secondAccountResponse.status).toBe(200);
-    const firstAccountResponse = await request(firstAccount).post("/companion/turn")
+    const firstAccountResponse = await request(app).post("/companion/turn")
       .send({ characterId: "rina", message: "سلام" });
     expect(firstAccountResponse.status).toBe(429);
   });
