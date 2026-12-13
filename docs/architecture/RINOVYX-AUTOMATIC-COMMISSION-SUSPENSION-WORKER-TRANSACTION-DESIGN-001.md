@@ -868,3 +868,7 @@ This creates a clock-authority boundary: application-host clock skew or divergen
 **Required tests:** inject application clock skew in both directions and prove it cannot change eligibility; prove decision time is sampled after acquiring the tenant lock; verify cutoff boundaries in Asia/Tehran including date rollover; verify `suspended_at` and `minimum_until` satisfy DB constraints and policy; verify manual and worker paths produce identical outcomes for identical persisted facts and database time.
 
 Status: design finding only. No implementation or migration is authorized by this section.
+
+## Founder policy supersession — DEC-FIN-09 (2026-12-09)
+
+For RINOVYX V0.1, the automatic-suspension proposal in this design is NOT authorized and must not be implemented or activated. The approved policy is a 24-hour due clock followed by manual finance review only; automatic store suspension and automated growth-service restriction are prohibited. Any future access restriction requires a separate Founder decision and operational authorization, valid notice, human review, appeal and restoration safeguards. No worker role, worker process, scheduler, claim loop or suspension action may be provisioned or activated under this V0.1 decision. This addendum supersedes any contrary draft language in this document. The outbox and lease schema remain dormant historical/design infrastructure and are not permission to execute suspension.
