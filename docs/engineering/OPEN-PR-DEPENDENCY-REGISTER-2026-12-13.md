@@ -184,10 +184,10 @@ The isolated PR #221 branch received these additional changes:
 3. Added a PostgreSQL integration test proving that a storefront order with unknown acquisition provenance returns no buyer contact, and assertions that the function definition contains all four provenance gates.
 4. Updated the historical migration workflow's expected count from 79 to 80 for the additional migration.
 
-The new exact head is `55f2a603890c50d599f149010af79fe48b070831`. A fresh PR-event CI run was observed queued on that exact SHA; its results must be checked before claiming validation.
+The first provenance-remediation head `55f2a603890c50d599f149010af79fe48b070831` was superseded by a positive-path test commit. The latest exact head is `652d50309f79bbae4288d81f5443c5a96c4d27c6`; PR-event CI run `49107382790` is queued on that SHA and must complete before validation is claimed.
 
 ### Remaining integration blockers
 
 - PR #220 and PR #221 still each introduce a different migration numbered 082. The collision remains unresolved and must be reconciled once on a combined candidate; Migration 083 does not remove that conflict.
-- The new provenance gate deliberately withholds contact for `rinovyx_agent`, `rinovyx_platform`, `unknown`, and unverified orders. The verified seller-owned path must be exercised in a positive integration test before the security change is considered complete.
+- The new provenance gate deliberately withholds contact for `rinovyx_agent`, `rinovyx_platform`, `unknown`, and unverified orders. The positive PostgreSQL integration test now creates an active seller campaign, records attribution through the trusted SECURITY DEFINER writer, snapshots the verified seller-owned provenance onto an order, and verifies that the getter returns decryptable contact. The same suite also verifies that unknown-provenance orders return no contact. Agent/platform/unknown cases remain fail-closed by the exact-class SQL predicate; the agent/platform positive data writers are not yet implemented.
 - The PR remains Draft. No merge, production migration, deployment, or branch deletion was performed.
