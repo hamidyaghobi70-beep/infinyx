@@ -105,17 +105,16 @@ describe("tenant profile API boundary", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       members: [{
-        membershipId: "00000000-0000-4000-8000-000000000002",
         role: "editor",
         status: "active"
       }]
     });
-    expect(response.body.members[0]).not.toHaveProperty("userId");
-    expect(response.body.members[0]).not.toHaveProperty("generation");
-    expect(response.body.members[0]).not.toHaveProperty("version");
+    for (const field of ["membershipId", "userId", "generation", "version"]) {
+      expect(response.body.members[0]).not.toHaveProperty(field);
+    }
     const listingQuery = statements.find(sql => sql.includes("ORDER BY user_id, generation DESC"));
-    expect(listingQuery).toContain("SELECT membership_id::text AS membership_id, role, status");
-    expect(listingQuery).not.toContain("SELECT membership_id::text AS membership_id, user_id");
+    expect(listingQuery).toContain("SELECT role, status");
+    expect(listingQuery).not.toContain("SELECT membership_id");
   });
 
   it("rejects malformed membership identifiers before database access", async () => {
