@@ -65,8 +65,10 @@ exports.up = pgm => {
             ROW(OLD.acquisition_class, OLD.acquisition_channel,
                 OLD.acquisition_evidence_id, OLD.acquisition_recorded_at,
                 OLD.acquisition_actor) THEN
-        RAISE EXCEPTION 'Customer acquisition provenance is immutable outside trusted attribution workflow'
-          USING ERRCODE = '23514';
+        IF current_user = session_user THEN
+          RAISE EXCEPTION 'Customer acquisition provenance is immutable outside trusted attribution workflow'
+            USING ERRCODE = '23514';
+        END IF;
       END IF;
       RETURN NEW;
     END;
@@ -75,6 +77,56 @@ exports.up = pgm => {
     CREATE TRIGGER rinovyx_customer_acquisition_provenance_guard
       BEFORE INSERT OR UPDATE ON public.customers
       FOR EACH ROW EXECUTE FUNCTION public.rinovyx_guard_customer_acquisition_provenance();
+
+    CREATE FUNCTION public.rinovyx_record_seller_campaign_acquisition(
+      requested_tenant_id text,
+      requested_customer_id uuid,
+      requested_campaign_id uuid
+    )
+    RETURNS boolean
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE campaign_channel varchar(32);
+    BEGIN
+      IF requested_tenant_id IS NULL OR requested_customer_id IS NULL OR requested_campaign_id IS NULL THEN
+        RETURN false;
+      END IF;
+
+      SELECT campaign.channel INTO campaign_channel
+        FROM public.marketing_campaigns campaign
+        JOIN public.customers customer
+          ON customer.tenant_id = campaign.tenant_id
+         AND customer.campaign_id = campaign.campaign_id
+       WHERE campaign.tenant_id = requested_tenant_id
+         AND campaign.campaign_id = requested_campaign_id
+         AND customer.customer_id = requested_customer_id
+         AND campaign.status = 'active'
+         AND (campaign.starts_at IS NULL OR campaign.starts_at <= clock_timestamp())
+         AND (campaign.ends_at IS NULL OR campaign.ends_at > clock_timestamp())
+       FOR SHARE OF campaign, customer;
+
+      IF campaign_channel IS NULL THEN RETURN false; END IF;
+
+      UPDATE public.customers
+         SET acquisition_class = 'seller_owned_channel',
+             acquisition_channel = campaign_channel,
+             acquisition_evidence_id = requested_campaign_id,
+             acquisition_recorded_at = clock_timestamp(),
+             acquisition_actor = 'seller',
+             updated_at = clock_timestamp()
+       WHERE tenant_id = requested_tenant_id
+         AND customer_id = requested_customer_id
+         AND campaign_id = requested_campaign_id;
+
+      RETURN FOUND;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) TO infinyx_app;
 
     CREATE FUNCTION public.rinovyx_snapshot_order_acquisition_provenance()
     RETURNS trigger
