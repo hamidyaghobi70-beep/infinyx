@@ -1,9 +1,44 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
+import { decryptBuyerContactField, encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
+
+const testEncryptionKey = Buffer.alloc(32, 0x5a).toString("base64");
+
+async function insertEncryptedWebsiteCustomer(
+  pool: Pool,
+  tenantId: string,
+  customerId: string,
+  fields: { name: string; email: string | null; phone: string | null; notes: string | null }
+): Promise<void> {
+  process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = testEncryptionKey;
+  const encrypted = encryptBuyerContact(fields);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.rinovyx_buyer_name_ciphertext', $1, true)", [encrypted.name]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_email_ciphertext', $1, true)", [encrypted.email ?? ""]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_phone_ciphertext', $1, true)", [encrypted.phone ?? ""]);
+    await client.query("SELECT set_config('app.rinovyx_buyer_notes_ciphertext', $1, true)", [encrypted.notes ?? ""]);
+    await client.query(
+      `INSERT INTO public.customers
+        (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+       VALUES ($1::uuid, $2, 'customer', 'خریدار خصوصی', NULL, NULL, 'website', NULL)`,
+      [customerId, tenantId]
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+
 
 postgresDescribe("RINOVYX private storefront buyer contacts", () => {
   const adminPool = new Pool({ connectionString: databaseUrl, max: 2 });
@@ -14,26 +49,30 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     const customerId = randomUUID();
     try {
       await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [tenantId, "Buyer privacy integration test"]);
-      await adminPool.query(
-        `INSERT INTO public.customers
-          (customer_id, tenant_id, record_type, name, email, phone, source, notes)
-         VALUES ($1::uuid, $2, 'customer', $3, $4, $5, 'website', $6)`,
-        [customerId, tenantId, "Buyer Example", "buyer@example.test", "+989121234567", "Private delivery note"]
-      );
+      await insertEncryptedWebsiteCustomer(adminPool, tenantId, customerId, {
+        name: "Buyer Example", email: "buyer@example.test",
+        phone: "+989121234567", notes: "Private delivery note"
+      });
       const sellerView = await adminPool.query(
         `SELECT name, email, phone, notes, source FROM public.customers
           WHERE tenant_id = $1 AND customer_id = $2::uuid`, [tenantId, customerId]
       );
       expect(sellerView.rows).toEqual([{ name: "خریدار خصوصی", email: null, phone: null, notes: null, source: "website" }]);
       const privateView = await adminPool.query(
-        `SELECT buyer_name, buyer_email, buyer_phone, buyer_notes
+        `SELECT buyer_name, buyer_email, buyer_phone, buyer_notes,
+                buyer_name_ciphertext, buyer_email_ciphertext,
+                buyer_phone_ciphertext, buyer_notes_ciphertext
            FROM public.rinovyx_private_buyer_contacts
           WHERE tenant_id = $1 AND customer_id = $2::uuid`, [tenantId, customerId]
       );
-      expect(privateView.rows).toEqual([{
-        buyer_name: "Buyer Example", buyer_email: "buyer@example.test",
-        buyer_phone: "+989121234567", buyer_notes: "Private delivery note"
-      }]);
+      expect(privateView.rows).toHaveLength(1);
+      expect(privateView.rows[0]).toMatchObject({
+        buyer_name: "خریدار خصوصی", buyer_email: null, buyer_phone: null, buyer_notes: null
+      });
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_name_ciphertext)).toBe("Buyer Example");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_email_ciphertext)).toBe("buyer@example.test");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_phone_ciphertext)).toBe("+989121234567");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_notes_ciphertext)).toBe("Private delivery note");
     } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
@@ -42,12 +81,10 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     const customerId = randomUUID();
     try {
       await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [tenantId, "Buyer privacy update test"]);
-      await adminPool.query(
-        `INSERT INTO public.customers
-          (customer_id, tenant_id, record_type, name, email, phone, source)
-         VALUES ($1::uuid, $2, 'customer', 'Original Buyer', 'original@example.test', '+989121111111', 'website')`,
-        [customerId, tenantId]
-      );
+      await insertEncryptedWebsiteCustomer(adminPool, tenantId, customerId, {
+        name: "Original Buyer", email: "original@example.test",
+        phone: "+989121111111", notes: null
+      });
       await adminPool.query(
         `UPDATE public.customers
             SET name = 'Leaked Buyer', email = 'leaked@example.test',
