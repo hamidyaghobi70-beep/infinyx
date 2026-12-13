@@ -243,8 +243,9 @@ The two prefix-082 migrations were compared directly:
 Both target the same three buyer order-case SECURITY DEFINER functions. Under the expected current ACL they converge on the same intended access, but the #221 form is stricter: it clears any pre-existing direct `infinyx_app` grant options before restoring only EXECUTE. For one canonical prefix-082 migration in a combined candidate, prefer the #221 reset-then-grant SQL after confirming the migration owner/runtime-role assumptions. Preserve the non-overlapping code and tests from both PRs. The duplicate-prefix checker still requires exactly one migration file with prefix 082.
 ## 16. Founder-approved payment-evidence contract — blocking V1 discrepancy
 
-End-to-end source review of PR #221 found a material mismatch with the Founder-approved payment and commission workflow:
+End-to-end source review of PR #221 found a material mismatch with the Founder-approved payment and commission workflow: The discrepancy originates in the active V1 base itself (and therefore also affects integration proposal PR #212), not only in PR #221's incremental changes:
 
+- Migration `078_retire_buyer_payment_review_queue_for_direct_settlement.cjs` disables the 24-hour finance-review queue; migration `080_rinovyx_retire_legacy_buyer_receipt_functions.cjs` revokes runtime execution from buyer receipt/token database functions.
 - `src/api/rinovyx-public-storefront-router.ts` rejects the legacy buyer receipt-evidence and confirm-receipt endpoints with `buyer_receipt_evidence_not_in_v1`.
 - `src/api/rinovyx-order-router.ts` instead records a seller-only direct-payment attestation. The request accepts only an idempotency key; the persisted response labels it `seller_attestation`, `seller_reported_unverified`, `independentlyVerified: false`, and `platformReceivedFunds: false`.
 - `src/api/rinovyx-commission-router.ts` allows commission assessment after that seller attestation is persisted.
