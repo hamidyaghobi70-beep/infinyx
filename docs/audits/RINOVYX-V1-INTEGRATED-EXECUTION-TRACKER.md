@@ -314,3 +314,15 @@ No migration was run against any database. No merge, deployment, production acti
 3. Commissionability of seller-originated sales outside the public storefront remains an unresolved Founder policy input; do not silently impose commission on those transactions.
 4. Commission revenue payment evidence/reconciliation needs a dedicated workflow distinct from buyer-to-seller attestations. Subscription revenue accounting and billing remain separate and incomplete.
 5. Physical mobile/device acceptance, private object-storage verification if retained, backup/restore evidence, production configuration review and legal/tax review remain outstanding.
+
+
+## Direct-settlement storefront order intent implementation — 2026-12-13
+
+- Implemented migration 079, `rinovyx_submit_direct_settlement_order_intent`, a dedicated public non-payment order-intent function. It creates a seller-side draft order with immutable product/category/rate/policy snapshots under the seller's accepted V3 terms. It does not create buyer receipt tokens, buyer payment evidence, checkout sessions or platform-held funds.
+- Added explicit buyer acceptance of direct seller settlement and a separate affirmative consent to share the buyer's name/contact with the seller. The storefront form discloses that payment happens directly with the seller and that the seller owns fulfilment, payment confirmation and after-sales obligations.
+- Added strict input validation, duplicate product rejection, quantity bounds, stock/availability checks, seller V3 policy acceptance requirement, per-store idempotency locking and request-digest conflict detection.
+- Added a five-request/15-minute per-IP endpoint limiter and no-store/no-referrer response headers. The database idempotency ledger is not directly granted to public roles; access occurs only through the security-definer function.
+- Added regression tests for successful direct-settlement intent submission, required consent, empty payload rejection and host isolation. Updated CI's migration ledger expectation to 76.
+- The storefront UI now allows product selection, quantities and buyer contact details; it does not request or accept payment details or receipts.
+- Seller order intent is persisted as a draft in the existing tenant-scoped order/customer model. No seller notification or new public status/receipt endpoint is added.
+- CI run for this commit is pending; migration 079 has not been applied to any production database. Treat this capability as code-complete only after full CI and PostgreSQL migration/integration jobs pass.
