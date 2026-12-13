@@ -28,17 +28,21 @@ export class PostgresRateLimitStoreError extends Error {
 export class PostgresRateLimitStore implements Store {
   private readonly keyHashSecret: Buffer;
   readonly localKeys = false;
-  readonly prefix = "infinyx-api";
+  readonly prefix: string;
 
   private windowMs = 60_000;
   private nextCleanupAt = 0;
   private cleanupInFlight: Promise<void> | null = null;
 
-  constructor(private readonly pool: Pool, keyHashSecret: Buffer) {
+  constructor(private readonly pool: Pool, keyHashSecret: Buffer, prefix = "infinyx-api") {
     if (!Buffer.isBuffer(keyHashSecret) || keyHashSecret.length !== 32) {
       throw new TypeError("Invalid rate-limit key hashing secret.");
     }
+    if (typeof prefix !== "string" || !/^[a-z0-9-]{1,64}$/u.test(prefix)) {
+      throw new TypeError("Invalid rate-limit namespace.");
+    }
     this.keyHashSecret = Buffer.from(keyHashSecret);
+    this.prefix = prefix;
   }
 
   init(options: Options): void {
