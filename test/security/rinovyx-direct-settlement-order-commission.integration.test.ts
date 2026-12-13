@@ -236,7 +236,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .query({ tenantId });
     // Storefront transport and buyer consent do not prove seller-owned acquisition.
     // This direct-settlement order has unknown provenance and must remain mediated.
-    expect(sellerContact.status).toBe(404);
+    expect(sellerContact.status, JSON.stringify(sellerContact.body)).toBe(404);
     expect(sellerContact.body).toEqual({ error: "buyer_contact_not_available" });
     expect(sellerContact.headers["cache-control"]).toBe("no-store");
 
