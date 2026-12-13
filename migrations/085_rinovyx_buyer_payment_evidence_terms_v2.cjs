@@ -33,7 +33,7 @@ exports.up = pgm => {
         )
       );
 
-    CREATE FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2(
+    CREATE FUNCTION public.rinovyx_submit_storefront_order_intent_v2(
       requested_slug text,
       buyer_name text,
       buyer_email text,
@@ -130,14 +130,14 @@ exports.up = pgm => {
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) FROM PUBLIC, infinyx_app;
 
-    REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2(
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_storefront_order_intent_v2(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2(
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_storefront_order_intent_v2(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) TO infinyx_app;
 
-    COMMENT ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2(
+    COMMENT ON FUNCTION public.rinovyx_submit_storefront_order_intent_v2(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) IS 'V2 buyer terms explicitly require buyer-submitted payment evidence before commission eligibility; token hash is stored, raw token is never persisted.';
   `);
