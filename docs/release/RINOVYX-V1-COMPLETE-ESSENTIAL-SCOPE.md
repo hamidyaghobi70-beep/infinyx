@@ -18,7 +18,7 @@ Every capability in this document is mandatory for V1 acceptance. The scope is n
    - Public, shareable store and product URLs.
    - Create, edit, publish, unpublish, archive and list products.
    - Validate name, description, price, currency, category and images.
-   - Enforce the approved free-plan limit of 20 simultaneously active products.
+   - Enforce the standard Free plan limit of 3 simultaneously active products. The 20-active-product allowance is restricted to explicitly allowlisted private-pilot stores and must never be inferred from a public request.
    - Do not add paid AI image enhancement or unlimited free image processing.
 
 3. **Inventory and availability**
@@ -62,7 +62,7 @@ Every capability in this document is mandatory for V1 acceptance. The scope is n
 9. **Seller finance and commission**
    - Show gross commission basis, applicable category rate, commission, seller payable balance and settlement history.
    - Preserve approved category rates and gross-before-store-discount basis; taxes and shipping remain separate.
-   - Enforce 24-hour settlement policy and suspension rules using deterministic, auditable state transitions.
+   - Calculate the 24-hour review deadline from the immutable database-recorded seller customer-payment receipt timestamp. Expiry routes the obligation to a read-only manual finance review queue only; automatic store suspension and growth-service restriction are prohibited in V0.1.
    - Never initiate real transfers or mark a settlement paid without verified evidence and authorized workflow.
 
 10. **Policies, consent and privacy**
