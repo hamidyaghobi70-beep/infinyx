@@ -285,3 +285,18 @@ Both isolated Browser E2E workflows passed, but the shared-file implementations 
 - `.github/workflows/rinovyx-browser-e2e.yml`: retain the union of the intended push and pull-request branch filters without duplicate entries.
 
 This is a source-level reconciliation recommendation only. No combined browser file has been written. A single Browser E2E and general CI run on the exact combined candidate remains required.
+## 20. Combined technical candidate validation — PR #228
+
+A dedicated candidate branch was created from the latest PR #221 head and composed with PR #220's API/BFF parser-boundary changes and tests, plus PR #223's browser workflow and test improvements. The composition deliberately uses one canonical migration 082 from #221 (the stricter reset-then-grant ACL form) and retains migration 083. The PR #220 migration test was adapted to assert the canonical combined revoke clause.
+
+Candidate PR: [#228 — technical candidate for V1 remediation](https://github.com/hamidyaghobi70-beep/infinyx/pull/228)
+
+- Branch: `integration/rinovyx-v1-technical-candidate-20261213`.
+- Final validated head: `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
+- Compare against active V1: 23 commits ahead, 0 behind; 19 changed files.
+- Migration ledger: 80 numbered migration files, no duplicate prefixes; historical-upgrade expectation is 80.
+- GitHub Actions CI run `49110158147`: **all 10 jobs passed**, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/OIDC/BFF integration.
+- Browser E2E run `49110158169`: **passed**.
+- Separate `Workers Builds: infinyx` check: **failed**. It is an external Cloudflare-provided check, not part of the 10 successful GitHub Actions jobs; no deployment occurred.
+
+This validates the technical composition of the #220/#221/#223 changes on one exact head. It does **not** clear the active V1 payment-evidence/commission-settlement policy blocker documented in Section 16 and Section 18. PR #228 remains Draft and unmerged; no production migration, deployment or financial operation was performed.
