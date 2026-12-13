@@ -78,6 +78,8 @@ async function newPage(workspaceResponse) {
   const apiState = {
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
+    storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
+    storeProfileUpdates: [], members: [{ membershipId: "10000000-0000-4000-8000-000000000101", role: "editor", status: "active", generation: 1 }], memberUpdates: [],
     financeQueue: [
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
@@ -223,7 +225,15 @@ async function newPage(workspaceResponse) {
         status = 403; payload = { error: "csrf_rejected" };
       }
     }
-    if (status === 200 && path === "/api/store/products") {
+    if (status === 200 && path === "/api/store/profile") {
+      if (method === "GET") payload = { store: apiState.storeProfile };
+      else if (method === "PATCH") {
+        const body = request.postDataJSON();
+        apiState.storeProfileUpdates.push(body);
+        Object.assign(apiState.storeProfile, body);
+        payload = { updated: true };
+      } else { status = 405; }
+    } else if (status === 200 && path === "/api/store/products") {
       if (method === "GET") payload = { products: apiState.products };
       else if (method === "POST") {
         const body = request.postDataJSON();
@@ -296,6 +306,27 @@ async function newPage(workspaceResponse) {
       else { item.recordType = "customer"; payload = { status: "converted", recordType: "customer" }; }
     } else if (status === 200) { status = 404; payload = { error: "not_found" }; }
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+  await page.route("**/api/tenant/members**", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ members: apiState.members }) });
+      return;
+    }
+    const match = new URL(request.url()).pathname.match(/\/tenant\/members\/([^/]+)\/status$/u);
+    if (request.method() === "PATCH" && match && request.headers()["x-infinyx-csrf"] === "browser-test-csrf") {
+      const member = apiState.members.find(item => item.membershipId === match[1]);
+      if (!member) {
+        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "membership_not_found" }) });
+        return;
+      }
+      const body = request.postDataJSON();
+      member.status = body.status;
+      apiState.memberUpdates.push({ membershipId: match[1], status: body.status });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "updated" }) });
+      return;
+    }
+    await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
   });
   await page.route("**/api/workspaces", async route => {
     await route.fulfill({
@@ -795,6 +826,35 @@ try {
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
     assert.equal(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).locator('a[href="#order-workflow"]').getAttribute("aria-current"), "location");
+    await test.context.close();
+  }
+
+  // Seller account settings are tenant-scoped and use CSRF-protected mutations.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-settings", name: "فروشگاه تنظیمات", role: "owner" }
+    ] } });
+    const { page, apiState } = test;
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#seller-profile-form [name=name]").waitFor();
+    assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
+    assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
+    await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
+    await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
+    await page.locator("#seller-profile-form button[type=submit]").click();
+    await page.getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    assert.equal(apiState.storeProfileUpdates.length, 1);
+    assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
+    assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
+    assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
+    await page.locator("#seller-members-list").getByRole("button", { name: "تعلیق عضویت" }).click();
+    await page.getByText("وضعیت عضویت این عضو تغییر کند؟").waitFor({ state: "detached" }).catch(() => {});
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.deepEqual(apiState.memberUpdates, [{
+      membershipId: "10000000-0000-4000-8000-000000000101", status: "suspended"
+    }]);
+    assert.match(await page.locator("#seller-members-list").textContent(), /معلق/u);
     await test.context.close();
   }
 
