@@ -301,6 +301,30 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
   });
 
+  it("grants the application role append-only audit access without broad audit reads", async () => {
+    const privileges = await adminPool.query<{
+      can_insert: boolean;
+      can_read_event_id: boolean;
+      can_read_reason: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(`
+      SELECT
+        has_table_privilege('infinyx_app', 'public.security_audit_events', 'INSERT') AS can_insert,
+        has_column_privilege('infinyx_app', 'public.security_audit_events', 'event_id', 'SELECT') AS can_read_event_id,
+        has_column_privilege('infinyx_app', 'public.security_audit_events', 'reason_code', 'SELECT') AS can_read_reason,
+        has_table_privilege('infinyx_app', 'public.security_audit_events', 'UPDATE') AS can_update,
+        has_table_privilege('infinyx_app', 'public.security_audit_events', 'DELETE') AS can_delete
+    `);
+    expect(privileges.rows).toEqual([{
+      can_insert: true,
+      can_read_event_id: true,
+      can_read_reason: false,
+      can_update: false,
+      can_delete: false
+    }]);
+  });
+
   it("records consented public growth visits over HTTP through the app role without weakening tenant RLS", async () => {
     const slug = `growth-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
     const linkId = randomUUID();
