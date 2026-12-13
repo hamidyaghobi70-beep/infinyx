@@ -17,7 +17,7 @@ describe("RINOVYX trusted storefront attribution migration 084", () => {
     expect(sql).toContain("expires_at > issued_at AND expires_at <= issued_at + interval '30 minutes'");
     expect(sql).toContain("consumed_at IS NULL AND consumed_order_id IS NULL");
     expect(sql).toContain("FOR UPDATE OF proof, growth_link");
-    expect(sql).toContain("consumed_order_id = order_identifier");
+    expect(sql).toContain("consumed_order_id = NEW.order_id");
     expect(sql).toContain("rinovyx_issue_storefront_attribution_proof");
   });
 
@@ -41,8 +41,8 @@ describe("RINOVYX trusted storefront attribution migration 084", () => {
   it("preserves the encrypted order path, optional unknown fallback, and forward-only evidence", () => {
     const sql = sqlText();
     expect(sql).toContain("requested_attribution_proof_digest text");
-    expect(sql).toContain("IF requested_attribution_proof_digest IS NOT NULL");
-    expect(sql).toContain("buyer_name_ciphertext");
+    expect(sql).toContain("requested_attribution_proof_digest ~");
+    expect(sql).toContain("public.rinovyx_submit_encrypted_direct_settlement_order_intent(\n        requested_slug, buyer_name, buyer_email, buyer_phone, buyer_notes,");
     expect(sql).toContain("REVOKE ALL ON public.rinovyx_storefront_attribution_proofs FROM PUBLIC, infinyx_app");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
