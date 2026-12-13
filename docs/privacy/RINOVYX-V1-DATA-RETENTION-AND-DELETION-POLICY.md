@@ -12,7 +12,7 @@ This policy sets a data-minimization baseline for V1. It does not claim that the
 2. Contact details are shared with the named store only after the buyer's separate, affirmative contact-sharing consent. That consent is versioned and timestamped.
 3. RINOVYX is not the seller of the goods. The seller receives only the details necessary to respond to the request, fulfil its sale and handle its legal duties.
 4. Do not collect national ID, bank-card data, bank credentials, sensitive personal data, or payment credentials for a buyer-to-seller direct purchase.
-5. Personal identity/contact data must be encrypted at rest and in transit. Field-level encryption with separately managed keys is the target where database/platform encryption alone does not satisfy the applicable requirement. Keys and personal data must never be committed to Git.
+5. Personal identity/contact data must be encrypted at rest and in transit. V1 buyer name, email, phone and notes are now encrypted at the application boundary using AES-256-GCM before database persistence; plaintext customer fields remain redaction placeholders. A consent-gated seller API decrypts only after tenant authorization. The encryption key is a server-only environment secret and is not committed to Git. Production key provisioning, offline recovery, rotation support and independent security validation remain release gates.
 6. Deletion from live systems and preservation of legally required evidence are separate actions. A legal hold must be explicit, scoped, access-restricted and time-bounded.
 7. Financial and consent evidence must not be falsified or silently rewritten. Where contact data can be removed without destroying legally required evidence, remove it and preserve a minimal pseudonymous audit record.
 
@@ -44,7 +44,7 @@ These are conservative V1 product defaults, not a legal opinion. They must be co
 
 ## 4. Required technical controls before launch
 
-- Encrypt customer name, email, phone and free-text notes at rest with managed keys; verify key rotation and recovery.
+- Provision RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY as a server-only secret; verify offline recovery and ensure key loss cannot occur independently of database backup.
 - Keep contact fields out of application logs, analytics events, exception messages, URLs and support diagnostics.
 - Enforce tenant-scoped access and seller-only disclosure after explicit consent.
 - Record consent purpose, exact terms version, timestamp, tenant/store, and contact-sharing scope.
