@@ -29,7 +29,7 @@ export function createBuyerReceiptToken(
   if (!context || typeof context.storefrontSlug !== "string" ||
       !/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u.test(context.storefrontSlug) ||
       typeof context.idempotencyKey !== "string" ||
-      !/^[A-Za-z0-9._:-]{16,128}$/u.test(context.idempotencyKey) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(context.idempotencyKey) ||
       typeof context.requestDigest !== "string" ||
       !/^[a-f0-9]{64}$/u.test(context.requestDigest)) {
     throw new TypeError("Buyer receipt token context is invalid.");
