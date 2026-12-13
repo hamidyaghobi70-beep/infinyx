@@ -348,7 +348,8 @@ This section supersedes older tracker statements that the public order-intent pa
 - Category and rate snapshots are populated on public storefront order items by migration 079 and are carried into the assessment item evidence.
 - Campaign attribution is not a commission eligibility condition.
 - The calculation remains integer IRR with deterministic order-level rounding and item allocation.
-- **Not yet proven:** PostgreSQL end-to-end assessment for mixed categories, discount basis, all approved rates, rounding, replay, seller policy acceptance and immutable snapshot constraints. Seller-originated sales outside the storefront remain a separate policy question and are not silently included.
+- **Verified:** one-category V3 PostgreSQL assessment, accepted seller policy, immutable item/snapshot evidence, seller attestation gate, fulfilled-order eligibility, commission ledger assessment and idempotent replay.
+- **Still outstanding:** mixed-category acceptance, every approved category rate in PostgreSQL, non-zero store-discount evidence and a test proving gross-before-discount commission basis when discounts are introduced. Current storefront confirmation is `legacy-subtotal-only-v1` with zero discount capture; seller-originated sales outside the storefront remain a separate policy question.
 
 ### Track 3 — Commission revenue and reconciliation
 
@@ -361,7 +362,8 @@ This section supersedes older tracker statements that the public order-intent pa
 
 - Added proposed V1 retention/deletion policy with data minimization, separate contact-sharing consent, 30-day abandoned-intent cleanup proposal, 90-day cancelled-order contact cleanup proposal, 180-day post-fulfilment contact cleanup proposal, 12-month security-log proposal and a conditional ten-year financial-record baseline only where legally applicable.
 - The schedule is explicitly provisional; the ten-year baseline is not a blanket requirement to retain all personal data. Online deletion, offline legal preservation, final destruction, encryption and restore-safe tombstones are specified.
-- **Not implemented / not proven:** field-level or otherwise legally sufficient encryption at rest for customer name/email/phone, key management, privacy request workflows, legal-hold archival, deletion jobs, backup tombstone replay and independent security validation. No production purge or retention worker is authorized.
+- **Implemented in code:** buyer name/email/phone/notes are AES-256-GCM encrypted before persistence; plaintext columns are redacted, field-purpose AAD is used, and seller decryption is consent- and tenant-gated.
+- **Not implemented / not proven:** production key provisioning/recovery, multi-key rotation, encryption audit for other personal data/logs, privacy request workflows, legal-hold archival, deletion jobs, backup tombstone replay and independent security validation. No production purge or retention worker is authorized.
 
 ### Track 5 — Iran legal and tax review
 
@@ -371,18 +373,18 @@ This section supersedes older tracker statements that the public order-intent pa
 
 ### Overall disposition
 
-- Track 1: core path implemented; integrated PostgreSQL acceptance test still outstanding.
-- Track 2: policy and deterministic calculation foundations implemented; complete exact-head PostgreSQL assessment coverage outstanding.
-- Track 3: pure matcher and contract implemented; trusted bank adapter and atomic financial posting not implemented.
-- Track 4: proposed policy documented; encryption, deletion and archival controls not implemented.
-- Track 5: preliminary research documented; written Iranian legal/tax opinion not obtained.
+- Track 1: direct-settlement order-to-commission PostgreSQL acceptance passed; seller-panel UI and broader operational acceptance remain.
+- Track 2: V3 policy, category snapshots and one-category commission assessment/replay passed; mixed-category, all-rate and non-zero-discount acceptance remain.
+- Track 3: pure matcher and reconciliation contract implemented; trusted bank adapter, immutable bank-event persistence and atomic automated settlement posting remain blocked.
+- Track 4: proposed retention schedule documented and buyer-contact encryption implemented in code; production key operations, deletion/legal-hold workflows and backup tombstones remain.
+- Track 5: preliminary Iranian legal/tax research documented; written legal/tax opinion and confirmation of operating-person/entity status remain.
 
 **V1 public commercial release remains NO-GO.** No production migration, live bank/provider connection, financial posting, tax invoice issuance, public activation, merge, release or deployment has occurred.
 
 
 ### CI verification after five-track changes
 
-Full CI passed at exact head 5a69246b9231471968bf4ed126566451853e6dd9 (run 49095472207): all 10 jobs succeeded, including Node 22/24 unit/API/build/smoke matrices across Ubuntu, macOS and Windows, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency security audit and Keycloak OIDC/PostgreSQL interoperability. This validates the new eligibility, fulfilment and commission reconciliation unit tests and source changes at that head. It does not close the separate release gates listed above: live bank adapter/persistence, privacy encryption/deletion implementation, written legal/tax opinion and the full end-to-end order-to-ledger acceptance scenario remain outstanding.
+Historical note: the earlier CI result at head `5a69246b9231471968bf4ed126566451853e6dd9` is superseded by the later 2026-12-13 verification section below.
 
 
 ## 2026-12-13 — Direct-settlement E2E, encrypted buyer contact, and release gates
