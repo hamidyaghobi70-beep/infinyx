@@ -307,14 +307,14 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS order_public_execute,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)', 'EXECUTE') AS order_runtime_execute,
-             pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure) AS encrypted_order_definition,
+             pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS encrypted_order_definition,
              EXISTS (
                SELECT 1 FROM pg_proc p
                CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
-               WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure
+               WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS encrypted_order_public_execute,
-             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS encrypted_order_runtime_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)', 'EXECUTE') AS encrypted_order_runtime_execute,
              pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_definition,
              EXISTS (
                SELECT 1 FROM pg_proc p
