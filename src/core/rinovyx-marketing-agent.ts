@@ -44,7 +44,7 @@ export interface RinovyxMarketingQualityCheck {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.9.0";
+  readonly version: "0.10.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -450,7 +450,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.9.0",
+    version: "0.10.0",
     mode: "local_rules_no_external_ai",
     productName: marketingProductName,
     channel: context.channel,
