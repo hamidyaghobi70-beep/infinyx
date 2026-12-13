@@ -56,7 +56,7 @@ export function decryptBuyerContactField(envelope: string | null): string | null
   const iv = Buffer.from(parts[1]!, "base64url");
   const tag = Buffer.from(parts[2]!, "base64url");
   const encrypted = Buffer.from(parts[3]!, "base64url");
-  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES || encrypted.length < 0) {
+  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES) {
     throw new TypeError("Invalid buyer contact ciphertext envelope.");
   }
   const decipher = createDecipheriv("aes-256-gcm", loadKey(), iv);
