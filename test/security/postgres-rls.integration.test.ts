@@ -153,6 +153,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .rejects.toThrow(/permission denied/i);
   }, 30_000);
 
+  it("denies the application group direct access to human payment mutation functions", async () => {
+    const client = await adminPool.connect();
+    try {
+      await client.query("SET ROLE infinyx_app");
+      await expect(client.query(
+        "SELECT public.platform_verify_payment(NULL::uuid, NULL::uuid)"
+      )).rejects.toThrow(/permission denied/i);
+      await expect(client.query(
+        "SELECT public.platform_reject_payment(NULL::uuid, NULL::uuid, 'test')"
+      )).rejects.toThrow(/permission denied/i);
+    } finally {
+      await client.query("RESET ROLE");
+      client.release();
+    }
+  });
+
   afterAll(async () => {
     await appPool?.end();
     if (adminPool) {
