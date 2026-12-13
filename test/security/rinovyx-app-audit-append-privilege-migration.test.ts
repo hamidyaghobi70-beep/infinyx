@@ -11,7 +11,7 @@ describe("application audit append privilege migration 087", () => {
     const sql = statements.join("\\n");
     expect(sql).toContain("GRANT INSERT, SELECT (event_id)");
     expect(sql).toContain("ON public.security_audit_events TO infinyx_app");
-    expect(sql).not.toMatch(/GRANT\\s+(?:ALL|SELECT|UPDATE|DELETE).*security_audit_events/iu);
+    expect(sql).not.toMatch(/GRANT\s+(?:ALL|SELECT|UPDATE|DELETE).*security_audit_events/iu);
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
