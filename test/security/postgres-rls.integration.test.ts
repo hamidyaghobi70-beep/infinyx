@@ -138,6 +138,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
                'apparel_bags_shoes', 'active', 1)`,
       [productId, tenantA]
     );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [tenantB, adminUserId]
+    );
     Object.assign(process.env, storageEnvironment);
 
     const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -257,6 +262,19 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(read.headers["x-content-type-options"]).toBe("nosniff");
       expect(read.headers["content-security-policy"]).toContain("sandbox");
       expect(read.text ?? "").not.toContain("X-Amz-Signature");
+
+      const crossTenantRead = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantB });
+      const crossTenantUpload = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantB })
+        .set("Content-Type", "image/png")
+        .send(png);
+      expect(crossTenantRead.status).toBe(404);
+      expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
+      expect(crossTenantUpload.status).toBe(404);
+      expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
       expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET"]);
     } finally {
       vi.unstubAllGlobals();
