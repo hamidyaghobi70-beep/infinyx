@@ -173,7 +173,8 @@ describe("RINOVYX conversational brand voice", () => {
     expect(beauty.variants[0]).toContain("🧴");
     expect(beauty.variants[0]).toContain("کرم مرطوب‌کننده");
   });
-\n  it("always opens every generated promotional variant with the required greeting", () => {
+
+  it("always opens every generated promotional variant with the required greeting", () => {
     const draft = createRinovyxMarketingDraft(base);
     for (const variant of draft.variants) {
       expect(variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨")).toBe(true);
