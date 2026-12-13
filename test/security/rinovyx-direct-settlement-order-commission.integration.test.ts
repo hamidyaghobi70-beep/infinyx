@@ -123,6 +123,19 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     app.use(createRinovyxFulfillmentRouter(appPool));
     app.use(createRinovyxCommissionRouter(appPool));
 
+    const functionDiagnostics = await admin.query(`
+      SELECT p.pronargs, pg_get_userbyid(p.proowner) AS function_owner,
+             p.prosecdef AS security_definer,
+             has_table_privilege(p.proowner, 'public.orders', 'INSERT') AS owner_can_insert_orders
+        FROM pg_proc p
+       WHERE p.oid IN (
+         'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure,
+         'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+       )
+       ORDER BY p.pronargs
+    `);
+    console.log("RINOVYX encrypted order writer owner diagnostics", functionDiagnostics.rows);
+
     const intent = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", `${slug}.rinovyx.ir`)
