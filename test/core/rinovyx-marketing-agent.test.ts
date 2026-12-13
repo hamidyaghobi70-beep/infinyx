@@ -168,6 +168,42 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
   });
 
+  it("suppresses sensitive claims embedded in product names and store names", () => {
+    const namedClaim = createRinovyxMarketingDraft({
+      ...base,
+      productName: "کرم درمان قطعی"
+    });
+    expect(namedClaim.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(namedClaim.variants.join(" ")).not.toContain("درمان قطعی");
+    expect(namedClaim.callToAction).not.toContain("درمان قطعی");
+    expect(namedClaim.variants.join(" ")).toContain("این محصول");
+
+    const storeClaim = createRinovyxMarketingDraft({
+      ...base,
+      storeName: "فروشگاه با ضمانت صددرصد"
+    });
+    expect(storeClaim.claimReviewReasons.join(" ")).toContain("تضمین");
+    expect(storeClaim.variants.join(" ")).not.toContain("ضمانت صددرصد");
+    expect(storeClaim.variants.join(" ")).toContain("فروشگاه «فروشگاه»");
+  });
+
+  it("screens seller categories and normalizes hidden separators and Persian percentage claims", () => {
+    const categoryClaim = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: "ضد‌دیابت"
+    });
+    expect(categoryClaim.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(categoryClaim.audienceHypotheses.join(" ")).not.toContain("ضد‌دیابت");
+
+    const obfuscatedDescription = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "ضد‌دیابت با اثربخشی ۱۰۰٪ تضمینی برای مصرف روزانه."
+    });
+    expect(obfuscatedDescription.claimReviewReasons).toHaveLength(2);
+    expect(obfuscatedDescription.variants.join(" ")).not.toContain("ضد‌دیابت");
+    expect(obfuscatedDescription.variants.join(" ")).not.toContain("۱۰۰٪");
+  });
+
   it("removes control characters from untrusted product text", () => {
     const draft = createRinovyxMarketingDraft({
       ...base, productName: "محصول\u0000 تست"
