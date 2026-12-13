@@ -106,6 +106,48 @@ exports.up = pgm => {
     GRANT SELECT (evidence_id, tenant_id, order_id, evidence_status, submitted_at)
       ON public.rinovyx_private_buyer_receipt_evidence TO infinyx_app;
 
+    CREATE FUNCTION public.enforce_rinovyx_buyer_payment_evidence_for_commission()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      order_origin_value text;
+    BEGIN
+      SELECT orders.order_origin
+        INTO order_origin_value
+        FROM public.orders
+       WHERE orders.tenant_id = NEW.tenant_id
+         AND orders.order_id = NEW.order_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Commission assessment order not found' USING ERRCODE = '23503';
+      END IF;
+      IF order_origin_value = 'storefront'
+         AND NOT EXISTS (
+           SELECT 1
+             FROM public.rinovyx_private_buyer_receipt_evidence evidence
+            WHERE evidence.tenant_id = NEW.tenant_id
+              AND evidence.order_id = NEW.order_id
+              AND evidence.evidence_status IN ('submitted', 'verified')
+         ) THEN
+        RAISE EXCEPTION 'Buyer payment evidence is required before commission assessment'
+          USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.enforce_rinovyx_buyer_payment_evidence_for_commission()
+      FROM PUBLIC, infinyx_app;
+
+    CREATE TRIGGER rinovyx_commission_requires_buyer_payment_evidence
+      BEFORE INSERT OR UPDATE OF tenant_id, order_id
+      ON public.rinovyx_commission_assessments
+      FOR EACH ROW
+      EXECUTE FUNCTION public.enforce_rinovyx_buyer_payment_evidence_for_commission();
+
     COMMENT ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) IS 'Atomically creates/replays an encrypted direct-settlement order intent and binds its deterministic buyer receipt token hash. Raw token is never stored.';
