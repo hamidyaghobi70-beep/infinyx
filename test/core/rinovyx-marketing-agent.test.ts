@@ -165,6 +165,22 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
   });
 
+  it("does not echo unsafe seller-controlled product names in the API draft identity", () => {
+    const riskyNames = [
+      "کرم اصل و تضمینی",
+      "محصول تماس 09121234567",
+      "محصول با لینک https://seller.example/contact"
+    ];
+    for (const productName of riskyNames) {
+      const draft = createRinovyxMarketingDraft({ ...base, productName });
+      expect(draft.productName).toBe("این محصول");
+      expect(draft.caption).not.toContain(productName);
+      expect(draft.variants.join(" ")).not.toContain(productName);
+      expect(draft.callToAction).not.toContain(productName);
+      expect(draft.reviewStatus).toBe("blocked");
+    }
+  });
+
   it("blocks direct seller contact details and external links from promotional copy", () => {
     const riskyDescriptions = [
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. سفارش با شماره 09121234567 تماس بگیرید.",
@@ -214,6 +230,12 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(drafts[1]!.variants[0]).toContain("معرفی");
     expect(drafts[2]!.variants[0]).toContain("این محصول در فروشگاه");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
+    expect(drafts[0]!.variants[1]).toContain("چه اطلاعاتی واقعاً ثبت شده");
+    expect(drafts[0]!.variants[2]).toContain("درباره فروشگاه");
+    expect(drafts[1]!.variants[1]).toContain("جزئیات ثبت‌شده");
+    expect(drafts[1]!.variants[2]).toContain("پیش از ثبت درخواست خرید");
+    expect(drafts[2]!.variants[1]).toContain("توصیه شخصی فرستنده نیست");
+    expect(drafts[3]!.variants[2]).toContain("شرایط به‌روز");
   });
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
