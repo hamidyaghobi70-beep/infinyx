@@ -161,7 +161,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(assessment.body.assessment).toMatchObject({
       order_id: orderId,
       currency_code: "IRR",
-      commission_calculation_version: "category-commission-v1"
+      state: "payable"
     });
     const expectedCommission = (1_000_000n * BigInt(rateBps) + 5_000n) / 10_000n;
     expect(BigInt(assessment.body.assessment.commission_minor_units)).toBe(expectedCommission);
