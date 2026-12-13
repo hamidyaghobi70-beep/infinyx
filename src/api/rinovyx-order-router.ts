@@ -498,7 +498,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
 
         const inserted = await tx.query<{
-          receipt_id: string; order_id: string; received_at: Date | string; due_at: Date | string;
+          receipt_id: string; order_id: string; received_at: Date | string;
           amount_minor_units: string; currency_code: string;
           currency_minor_unit_exponent: number; idempotency_key: string;
         }>(
