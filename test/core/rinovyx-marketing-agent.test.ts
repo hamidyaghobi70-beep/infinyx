@@ -23,6 +23,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variantAngles).toEqual(["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
+    expect(draft.variants[0]).toContain("معرفی محصول");
+    expect(draft.variants[1]).toContain("راهنمای بررسی");
+    expect(draft.variants[2]).toContain("معرفی فروشگاه");
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
     expect(draft.mode).toBe("local_rules_no_external_ai");
   });
@@ -31,6 +34,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
     expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
+    expect(draft.audienceHypotheses.join(" ")).toContain(base.productName);
+    expect(draft.claimReviewReasons).toHaveLength(0);
+    expect(draft.campaignBrief.messagePillar).toContain(base.productDescription.slice(0, 40));
     expect(draft.contentStrategy).toContain("اینستاگرام");
     expect(draft.campaignBrief.objective).toContain("ویترین رسمی");
     expect(draft.campaignBrief.metricAvailability).toBe("requires_instrumentation");
@@ -38,6 +44,24 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.campaignBrief.experimentHypothesis).toContain("فرضیه");
     expect(draft.readinessScore).toBe(100);
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
+  });
+
+  it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
+    const draft = createRinovyxMarketingDraft({ ...base, productCategory: "مراقبت پوست" });
+    expect(draft.audienceHypotheses[0]).toContain("مراقبت پوست");
+    expect(draft.audienceHypotheses[0]).toContain("فرضیه");
+    expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن|جنسیت|درآمد/u);
+  });
+
+  it("flags medical, guarantee and authenticity claims for evidence review", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "درمان قطعی مشکلات پوستی، تضمین صددرصد و محصول اورجینال."
+    });
+    expect(draft.claimReviewReasons).toHaveLength(3);
+    expect(draft.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(draft.claimReviewReasons.join(" ")).toContain("تضمین");
+    expect(draft.claimReviewReasons.join(" ")).toContain("اصالت");
   });
 
   it("changes execution guidance for each supported channel", () => {
