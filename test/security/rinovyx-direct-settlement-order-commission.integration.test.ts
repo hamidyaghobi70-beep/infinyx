@@ -136,7 +136,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         shareContactWithSeller: true
       });
 
-    expect(intent.status).toBe(201);
+    expect(intent.status, JSON.stringify(intent.body)).toBe(201);
     expect(intent.body).toMatchObject({
       status: "submitted_to_seller",
       buyerPaysSellerDirectly: true,
