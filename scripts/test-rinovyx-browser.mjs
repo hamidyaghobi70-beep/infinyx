@@ -132,6 +132,12 @@ async function newPage(workspaceResponse) {
   let profilePatchStartedResolve;
   const profilePatchStarted = new Promise(resolve => { profilePatchStartedResolve = resolve; });
   const profilePatchGate = new Promise(resolve => { releaseProfilePatch = resolve; });
+  let releaseMemberPatch;
+  let memberPatchStartedResolve;
+  let memberPatchFinishedResolve;
+  const memberPatchStarted = new Promise(resolve => { memberPatchStartedResolve = resolve; });
+  const memberPatchFinished = new Promise(resolve => { memberPatchFinishedResolve = resolve; });
+  const memberPatchGate = new Promise(resolve => { releaseMemberPatch = resolve; });
   const apiState = {
     csrfToken: "browser-test-csrf",
     sessionRequests: 0,
@@ -139,6 +145,11 @@ async function newPage(workspaceResponse) {
     holdNextProfilePatch: false,
     profilePatchStarted,
     releaseProfilePatch: () => releaseProfilePatch(),
+    holdNextMemberPatch: false,
+    memberPatchStarted,
+    memberPatchFinished,
+    releaseMemberPatch: () => releaseMemberPatch(),
+    memberGetRequests: 0,
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
@@ -392,6 +403,7 @@ async function newPage(workspaceResponse) {
   await page.route("**/api/tenant/members**", async route => {
     const request = route.request();
     if (request.method() === "GET") {
+      apiState.memberGetRequests++;
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ members: apiState.members }) });
       return;
     }
@@ -402,10 +414,16 @@ async function newPage(workspaceResponse) {
         await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "membership_not_found" }) });
         return;
       }
+      if (apiState.holdNextMemberPatch) {
+        apiState.holdNextMemberPatch = false;
+        memberPatchStartedResolve();
+        await memberPatchGate;
+      }
       const body = request.postDataJSON();
       member.status = body.status;
       apiState.memberUpdates.push({ membershipId: match[1], status: body.status });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "updated" }) });
+      memberPatchFinishedResolve();
       return;
     }
     await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
@@ -1011,6 +1029,32 @@ try {
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true,
       "a completed request from the previous tenant must not re-enable the current tenant's submit button");
     assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
+    await test.context.close();
+  }
+
+  // A membership action from a previous tenant must not reload the newly selected tenant.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه الف", role: "owner" },
+      { tenantId: "tenant-b", name: "فروشگاه ب", role: "owner" }
+    ] } });
+    const { page, apiState } = test;
+    await page.goto(origin);
+    await page.locator("#workspace-select").selectOption("tenant-a");
+    await page.locator("#seller-members-list .seller-member-row").first().waitFor();
+    apiState.holdNextMemberPatch = true;
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#seller-members-list .seller-member-row").first().getByRole("button", { name: "تعلیق عضویت" }).click();
+    await apiState.memberPatchStarted;
+    await page.locator("#workspace-select").selectOption("tenant-b");
+    await page.locator("#seller-members-list .seller-member-row").first().waitFor();
+    const tenantBMemberReads = apiState.memberGetRequests;
+    apiState.releaseMemberPatch();
+    await apiState.memberPatchFinished;
+    await page.waitForTimeout(100);
+    assert.equal(apiState.memberGetRequests, tenantBMemberReads,
+      "a completed membership action from tenant A must not trigger a redundant reload for tenant B");
+    assert.equal(apiState.memberUpdates.length, 1);
     await test.context.close();
   }
 
