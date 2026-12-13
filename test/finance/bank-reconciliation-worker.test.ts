@@ -4,7 +4,7 @@ import type { VerifiedBankTransaction } from "../../src/finance/bank-reconciliat
 
 const transaction: VerifiedBankTransaction & { readonly postedAt: string } = {
   provider: "bank-melli",
-  destinationAccountFingerprint: "acct-fingerprint-v1",
+  destinationAccountFingerprint: "b".repeat(64),
   externalTransactionId: "trace-001",
   paymentReference: "payment-001",
   amountMinorUnits: "1000",
@@ -23,7 +23,7 @@ describe("bank reconciliation worker boundary", () => {
     expect(query).toHaveBeenCalledOnce();
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_reconcile_bank_transaction");
     expect(query.mock.calls[0]?.[1]).toEqual([
-      "bank-melli", "acct-fingerprint-v1", "trace-001", "payment-001", "1000", "IRR",
+      "bank-melli", "b".repeat(64), "trace-001", "payment-001", "1000", "IRR",
       "2026-12-13T08:30:00.000Z", "2026-12-13T08:31:00.000Z", "a".repeat(64)
     ]);
     expect(result[0]?.outcome).toBe("matched");
