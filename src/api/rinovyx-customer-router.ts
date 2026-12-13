@@ -197,6 +197,15 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
           [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
         );
+        if (campaignId !== null) {
+          const attribution = await transaction.query<{ attributed: boolean }>(
+            "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS attributed",
+            [tenantId, id, campaignId]
+          );
+          if (attribution[0]?.attributed !== true) {
+            throw new Error("trusted_seller_campaign_attribution_failed");
+          }
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
