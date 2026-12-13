@@ -300,19 +300,12 @@ Candidate PR: [#228 — technical candidate for V1 remediation](https://github.c
 - Separate `Workers Builds: infinyx` check: **failed**. It is an external Cloudflare-provided check, not part of the 10 successful GitHub Actions jobs; no successful deployment is evidenced by that failed check.
 
 This validates the technical composition of the #220/#221/#223 changes on one exact head. It does **not** clear the active V1 payment-evidence/commission-settlement policy blocker documented in Section 16 and Section 18. PR #228 remains Draft and unmerged; no production migration, deployment or financial operation was performed.
-## 21. Cloudflare GitHub App check metadata clarification — 2026-12-13
+## 21. Historical Cloudflare check — Founder clarification
 
-The latest `Workers Builds: infinyx` check on PR #228 head `87eaf9b9c09ecb4f3dc64888cc54623953679c5b` was inspected beyond its conclusion field:
+The earlier review interpreted a failed third-party Cloudflare Workers check as a possible production deployment integration. The Founder has clarified that this was a mistaken, incidental integration: Cloudflare was not the project's hosting target, no intended Cloudflare project was configured, and the Cloudflare app has since been uninstalled.
 
-- Check run ID: `151068037987`.
-- GitHub App: `cloudflare-workers-and-pages` (Cloudflare's GitHub App).
-- Check details target: Cloudflare dashboard path `/workers/services/view/infinyx/production/builds/a26f3263-67fe-4f19-8355-eb26f1bd93b6`.
-- Script label: `infinyx`; environment path: `production`.
-- Check conclusion: `failure`.
+The technical candidate source tree contains no Wrangler dependency, Worker entrypoint, Pages configuration or Cloudflare deployment workflow. The failed historical check did not evidence a successful deployment. Cloudflare is not part of the selected hosting architecture and is not a merge or release hold. The selected hosting direction remains Render/Frankfurt, subject to its separate cost and access-control readiness checks.
 
-This is stronger evidence than a generic external status: the Cloudflare GitHub App is connected to the repository and the check metadata references a configured Worker service target named `infinyx` in the `production` namespace. It does **not** establish who created or owns that configuration, whether a live Worker currently serves traffic, or whether this failed build deployed anything. The failed check does not evidence a successful deployment. This conflicts with the earlier assumption that no Cloudflare target exists, so that assumption is withdrawn pending account-owner verification. A recursive source-tree inspection of the technical candidate found no `wrangler.toml`, `wrangler.jsonc`, Cloudflare Worker entrypoint or Pages configuration, and `package.json`/`package-lock.json` contain no Wrangler dependency. The Worker target therefore appears to be configured externally rather than represented by the current repository source; its dashboard build configuration and ownership still require account-side verification.
-
-Do not modify, deploy, disconnect or delete the Cloudflare integration from this repository without explicit Founder direction. The selected hosting target remains Render/Frankfurt; this Cloudflare service target is an unexplained external integration to investigate separately.
 ## 22. PR #143 Core Engine finance and Bank Melli boundary — exact-head review
 
 PR #143 remains Open/Draft/Unmerged on branch `feature/security-foundation-v1-integrated`, based on `release/core-engine-b01-baseline`. Exact head reviewed: `d806c85c32a3dfea19c821e0e7a77ac5f6049a0b`.
@@ -398,14 +391,8 @@ Current constraints:
 
 A read-only service configuration inspection also found that at least one service named as a private demo has an unrestricted all-IPv4 network allowlist. The service has environment-variable names for demo-only mode, demo login password and demo session secret, but their values were deliberately not inspected; therefore application-level authentication enforcement is still unverified. Do not describe that service as network-private or place real customer data in it until the Founder verifies the access controls and approves any remediation. No service configuration, allowlist, deployment or suspension was changed.
 
-## 28. Cloudflare GitHub App deployment hazard — merge hold
+## 28. Cloudflare disposition — closed by Founder clarification
 
-Exact PR #228 head `ca7606a86c082763a0b5fae662d2f1354ed53394` has a failed external check from the installed Cloudflare Workers and Pages GitHub App:
+The Cloudflare Workers check recorded in earlier sections was a mistaken external integration signal. The Founder confirmed Cloudflare is not used for RINOVYX/INFINYX and has uninstalled the app. No Cloudflare Worker, Pages site, Wrangler config or deployment workflow is present in the repository candidate.
 
-- Check name: `Workers Builds: infinyx`.
-- Check run: `151084693972`.
-- Check metadata links to script `infinyx` under the `production` namespace.
-- The GitHub App description explicitly says it automatically deploys code to Cloudflare when a pull request is merged.
-- The check failed; it is not evidence of a successful deployment or live traffic.
-
-This is a potential production-deployment path, not merely an unrelated status badge. It conflicts with the recorded Render hosting choice and the Founder's earlier statement that no Cloudflare project was intentionally created. Actual account ownership and live traffic have not been verified. **Do not merge any PR into the repository** until the Founder verifies the Cloudflare account/script and decides whether the integration should be disconnected/disabled or retained intentionally. The same Cloudflare check has appeared on documentation PRs as well as code PRs, so do not assume a docs-only merge is exempt. No Cloudflare settings, GitHub App installation, service, or deployment have been modified.
+The failed historical check did not establish a successful deployment. It is not a release blocker. Do not reintroduce Cloudflare configuration or deployment workflows; retain the Founder-selected Render hosting direction.
