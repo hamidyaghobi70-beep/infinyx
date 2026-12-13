@@ -169,8 +169,8 @@ export function createRinovyxMarketingDraft(
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات «" + productName + "» هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
-    : "هنوز اطلاعات «" + productName + "» کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
+    ? "توضیحات «" + productName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
+    : "هنوز اطلاعات «" + productName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const greetings: [string, string, string] = [
     "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
@@ -200,7 +200,8 @@ export function createRinovyxMarketingDraft(
     - (businessDescription.length >= 12 ? 0 : 10)
     - (hasValidPrice ? 0 : 15)
     - (hasCurrency ? 0 : 10)
-    - (destinationUrl ? 0 : 30));
+    - (destinationUrl ? 0 : 30)
+    - (claimReviewReasons.length > 0 ? 20 : 0));
   const audienceBasis = productCategory
     ? "دسته ثبت‌شده «" + productCategory + "»"
     : "محصول «" + productName + "» و موضوعی که در توضیحات آن آمده است";
@@ -209,6 +210,9 @@ export function createRinovyxMarketingDraft(
     "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + productName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
+  if (claimReviewReasons.length > 0) {
+    recommendedActions.push("ادعاهای علامت‌گذاری‌شده را با مدارک معتبر بررسی کنید؛ تا آن زمان در محتوای تبلیغاتی استفاده نشوند.");
+  }
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
