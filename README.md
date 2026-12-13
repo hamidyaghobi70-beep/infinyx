@@ -1,8 +1,8 @@
-# INFINYX
+# RINOVYX
 
 **A Universe of Infinite Possibilities**
 
-INFINYX is a Modular Autonomous Intelligence Platform. The approved starting point is a TypeScript/Node.js modular monolith, with explicit module boundaries and security controls.
+RINOVYX is being developed as an AI Business Operating System, built on a modular TypeScript/Node.js architecture with explicit module boundaries and security controls. The approved starting point is a TypeScript/Node.js modular monolith, with explicit module boundaries and security controls.
 
 ## Repository status
 
