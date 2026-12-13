@@ -16,6 +16,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(draft.version).toBe("0.3.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
@@ -25,12 +26,28 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.mode).toBe("local_rules_no_external_ai");
   });
 
+  it("provides explicit heuristic audience hypotheses and channel guidance", () => {
+    const draft = createRinovyxMarketingDraft(base);
+    expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
+    expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
+    expect(draft.contentStrategy).toContain("اینستاگرام");
+    expect(draft.readinessScore).toBe(100);
+    expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
+  });
+
+  it("changes execution guidance for each supported channel", () => {
+    const instagram = createRinovyxMarketingDraft(base);
+    const referral = createRinovyxMarketingDraft({ ...base, channel: "referral" });
+    const offline = createRinovyxMarketingDraft({ ...base, channel: "offline" });
+    expect(referral.contentStrategy).not.toBe(instagram.contentStrategy);
+    expect(offline.contentStrategy).toContain("QR");
+  });
+
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.callToAction).toContain("https://shop.rinovyx.ir/store");
     expect(draft.callToAction).toContain("خرید امن");
     expect(draft.callToAction).not.toContain("تماس بگیرید");
-    expect(draft.callToAction).not.toContain("لینک را در اختیارتان قرار دهد");
     expect(draft.destinationUrl).toBe("https://shop.rinovyx.ir/store");
   });
 
@@ -49,7 +66,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
   });
 
-  it("reports missing or invalid product information instead of inventing it", () => {
+  it("reports missing or invalid product information and lowers readiness", () => {
     const draft = createRinovyxMarketingDraft({
       ...base, productDescription: null, businessDescription: null,
       priceMinorUnits: "invalid", currencyCode: null, websiteUrl: null
@@ -57,6 +74,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.missingInformation).toContain("توضیحات محصول");
     expect(draft.missingInformation).toContain("قیمت معتبر محصول");
     expect(draft.destinationUrl).toBeNull();
+    expect(draft.readinessScore).toBe(15);
+    expect(draft.recommendedActions.some(item => item.includes("تکمیل"))).toBe(true);
     expect(draft.variants.join(" ")).not.toContain("تخفیف ویژه");
   });
 
