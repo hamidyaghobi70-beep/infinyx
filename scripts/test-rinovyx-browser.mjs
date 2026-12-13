@@ -514,7 +514,7 @@ try {
     await page.locator("#order-list").getByText("تحویل تکمیل شده").waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
     assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
-    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).nth(1).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
 
