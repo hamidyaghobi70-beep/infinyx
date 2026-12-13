@@ -165,8 +165,13 @@ exports.up = pgm => {
       matched_payment_submission_id uuid;
       matched_tenant_id text;
     BEGIN
-      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member') THEN
-        RAISE EXCEPTION 'Bank reconciliation service identity required' USING ERRCODE = '42501';
+      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
+         OR EXISTS (
+           SELECT 1 FROM pg_catalog.pg_roles
+            WHERE rolname = session_user
+              AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+         ) THEN
+        RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
       END IF;
       IF p_provider_code IS NULL OR p_provider_code <> btrim(p_provider_code)
          OR length(p_provider_code) NOT BETWEEN 2 AND 64
@@ -321,6 +326,7 @@ exports.up = pgm => {
                                   'verificationMethod', 'bank_api'));
             UPDATE public.rinovyx_bank_transactions
                SET reconciliation_state = 'matched',
+                   unmatched_reason = NULL,
                    tenant_id = payment_row.tenant_id,
                    payment_submission_id = payment_row.payment_submission_id
              WHERE bank_transaction_id = new_transaction_id;
@@ -526,7 +532,7 @@ exports.down = () => {
 
       RETURN jsonb_build_object('kind', result_kind, 'reason', result_reason,
                                 'bankTransactionId', new_transaction_id,
-                                'paymentSubmissionId', payment_row.payment_submission_id);
+                                'paymentSubmissionId', matched_payment_submission_id);
     END;
     $function$;
 
@@ -549,7 +555,7 @@ exports.down = () => {
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) FROM PUBLIC, infinyx_app;
 
-    REVOKE UPDATE, DELETE ON public.rinovyx_bank_transactions,
+    REVOKE DELETE ON public.rinovyx_bank_transactions,
       public.rinovyx_bank_reconciliation_events FROM infinyx_platform_finance_executor;
   `);
 };
