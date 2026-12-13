@@ -5,6 +5,7 @@ import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../s
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createBuyerContactRequestDigest, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
+import { createBuyerReceiptToken } from "../security/rinovyx-buyer-receipt-token.js";
 
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
@@ -87,22 +88,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     handler: (_request, response) => response.status(429).json({ error: "receipt_evidence_rate_limited" })
   });
 
-  // V1 direct settlement: buyer-to-seller payment receipts are not submitted
-  // to or verified by RINOVYX. Keep legacy routes registered below for source
-  // compatibility, but fail closed before they can access storage or the DB.
-  const rejectLegacyBuyerReceiptFlow = (_request: Request, response: Response): void => {
-    response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Referrer-Policy", "no-referrer");
-    response.status(404).json({ error: "buyer_receipt_evidence_not_in_v1" });
-  };
-  const rejectLegacyBuyerTokenFlow = (_request: Request, response: Response): void => {
-    response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Referrer-Policy", "no-referrer");
-    response.status(404).json({ error: "legacy_buyer_token_flow_not_in_v1" });
-  };
-  router.use("/api/public/storefront/orders/receipt-evidence", rejectLegacyBuyerReceiptFlow);
-  router.use("/api/public/storefront/orders/confirm-receipt", rejectLegacyBuyerReceiptFlow);
-  router.use("/api/public/storefront/orders/status", rejectLegacyBuyerTokenFlow);
+  // Buyer payment evidence is a required V1 commission-eligibility prerequisite.
+  // It remains distinct from independent verification of the seller's commission settlement.
 
 
   const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
@@ -433,19 +420,35 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
-    void pool.query<{ result: { orderId: string; replayed: boolean } }>(
-      `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
-        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10
+
+    let buyerReceiptToken: string;
+    try {
+      buyerReceiptToken = createBuyerReceiptToken({
+        storefrontSlug: slug,
+        idempotencyKey: value.idempotencyKey as string,
+        requestDigest
+      }, process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY ?? "");
+    } catch {
+      response.status(503).json({ error: "buyer_receipt_token_unavailable" });
+      return;
+    }
+    const buyerReceiptTokenHashHex = createHash("sha256")
+      .update(buyerReceiptToken, "utf8")
+      .digest("hex");
+
+    void pool.query<{ result: { orderId: string; replayed: boolean; buyerReceiptTokenIssued: boolean } }>(
+      `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token(
+        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11
       ) AS result`,
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         JSON.stringify(items), value.idempotencyKey, requestDigest,
-        value.termsVersion, value.shareContactWithSeller
+        value.termsVersion, value.shareContactWithSeller, buyerReceiptTokenHashHex
       ]
     ).then(result => {
       const outcome = result.rows[0]?.result;
       if (!outcome || typeof outcome.orderId !== "string" ||
-          typeof outcome.replayed !== "boolean") {
+          typeof outcome.replayed !== "boolean" || outcome.buyerReceiptTokenIssued !== true) {
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
       response.status(outcome.replayed ? 200 : 201).json({
@@ -453,6 +456,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         status: "submitted_to_seller",
         paymentRequiredThroughRinovyx: false,
         buyerPaysSellerDirectly: true,
+        buyerReceiptToken,
+        buyerReceiptUploadPath: "/api/public/storefront/orders/receipt-evidence",
         replayed: outcome.replayed
       });
     }).catch(error => {
