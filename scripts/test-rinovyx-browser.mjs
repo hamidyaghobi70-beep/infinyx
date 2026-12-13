@@ -9,8 +9,21 @@ const { chromium } = require(playwrightModule);
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
+const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
+const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
-  const content = new URL(request.url ?? "/", "http://localhost").pathname === "/platform/finance" ? financeHtml : html;
+  const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (pathname === "/rinovyx-seller-panel.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(sellerPanelCss);
+    return;
+  }
+  if (pathname === "/rinovyx-seller-navigation.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(sellerNavigationJs);
+    return;
+  }
+  const content = pathname === "/platform/finance" ? financeHtml : html;
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   response.end(content);
 });
