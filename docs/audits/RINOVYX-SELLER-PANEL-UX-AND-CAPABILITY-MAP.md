@@ -18,8 +18,8 @@ The Smart Marketing Agent remains a native seller capability and is owned by the
 
 - Base: matte black / graphite (#050607, #0d1013, #121619).
 - Primary text: white (#f7f8fa).
-- Accent: restrained electric orange (#ff6a00, #ff7a0a, #f05a00).
-- Use orange for headings, icons, focus, selected navigation, and primary confirmations—not for large luminous surfaces.
+- Accent: restrained cyan (#12d9ff) with a deep-purple secondary glow (#6b4eff), matching the approved RINOVYX silver-white monogram and orbital identity.
+- Use cyan for headings, icons, focus, selected navigation, and primary confirmations; keep purple as a controlled background accent rather than a large luminous surface.
 - Primary confirmation buttons use dark text for contrast.
 - Full RTL layout, responsive desktop/mobile behavior, visible keyboard focus, and reduced-motion support are required.
 
