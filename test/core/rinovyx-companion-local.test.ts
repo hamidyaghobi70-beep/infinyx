@@ -68,6 +68,19 @@ describe("RINOVYX zero-cost local companion responder", () => {
     expect(result.reply).toContain("اطلاعات واقعی");
   });
 
+  it("responds to everyday family topics", () => {
+    const result = respondLocally({ characterId: "rina", message: "مامانم برای خونه یه چیزی لازم داره" });
+    expect(result.intent).toBe("family");
+    expect(result.reply).toContain("عزیزانت");
+  });
+
+  it("responds to work, hobbies, food and planning topics", () => {
+    expect(respondLocally({ characterId: "ario", message: "در محل کار با همکارم مشکل دارم" }).intent).toBe("work");
+    expect(respondLocally({ characterId: "rina", message: "چه فیلمی ببینم؟" }).intent).toBe("hobbies");
+    expect(respondLocally({ characterId: "rina", message: "برای شام چی درست کنم؟" }).intent).toBe("food");
+    expect(respondLocally({ characterId: "ario", message: "برای فردا برنامه می‌خوام" }).intent).toBe("planning");
+  });
+
   it("bounds and safely handles empty input", () => {
     const result = respondLocally({ characterId: "ario", message: "   " });
     expect(result.matched).toBe(false);
@@ -75,9 +88,13 @@ describe("RINOVYX zero-cost local companion responder", () => {
     expect(result.engine).toBe("local-rules");
   });
 
-  it("returns an explicit fallback rather than pretending to understand arbitrary prompts", () => {
-    const result = respondLocally({ characterId: "ario", message: "یک موضوع ناشناخته و نامرتبط" });
-    expect(result.matched).toBe(false);
-    expect(result.intent).toBe("fallback");
+  it("keeps an unknown topic conversational instead of rejecting it as out of scope", () => {
+    const ario = respondLocally({ characterId: "ario", message: "امروز یک اتفاق عجیب برام افتاد" });
+    const rina = respondLocally({ characterId: "rina", message: "امروز یک اتفاق عجیب برام افتاد" });
+    expect(ario.intent).toBe("fallback");
+    expect(rina.intent).toBe("fallback");
+    expect(ario.reply).not.toContain("حیطه من نیست");
+    expect(rina.reply).not.toContain("حیطه من نیست");
+    expect(ario.reply).not.toBe(rina.reply);
   });
 });
