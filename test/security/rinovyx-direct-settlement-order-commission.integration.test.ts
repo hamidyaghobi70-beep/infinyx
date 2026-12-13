@@ -146,7 +146,11 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
              trigger_owner.rolname AS attribution_trigger_owner,
              has_table_privilege(attribution_trigger.proowner, 'public.orders', 'SELECT') AS trigger_can_select_orders,
              has_table_privilege(attribution_trigger.proowner, 'public.customers', 'UPDATE') AS trigger_can_update_customers,
-             has_table_privilege(attribution_trigger.proowner, 'public.rinovyx_storefront_attribution_proofs', 'UPDATE') AS trigger_can_update_proofs
+             has_table_privilege(attribution_trigger.proowner, 'public.rinovyx_storefront_attribution_proofs', 'UPDATE') AS trigger_can_update_proofs,
+             (SELECT role.rolname FROM pg_proc contact_fn JOIN pg_roles role ON role.oid = contact_fn.proowner
+               WHERE contact_fn.oid = 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS contact_owner,
+             (SELECT has_table_privilege(contact_fn.proowner, 'public.orders', 'SELECT') FROM pg_proc contact_fn
+               WHERE contact_fn.oid = 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS contact_can_select_orders
         FROM pg_proc writer
         JOIN pg_class orders_table ON orders_table.oid = 'public.orders'::regclass
         JOIN pg_proc attribution_trigger
