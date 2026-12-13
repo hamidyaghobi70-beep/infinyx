@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 
 export function createBankAccountFingerprint(sheba: string, key: Buffer): string {
-  const normalized = typeof sheba === "string" ? sheba.replace(/\\s+/gu, "").toUpperCase() : "";
+  const normalized = typeof sheba === "string" ? sheba.replace(/\s+/gu, "").toUpperCase() : "";
   if (!/^IR[0-9]{24}$/u.test(normalized) || !Buffer.isBuffer(key) || key.length !== 32) {
     throw new TypeError("A valid Iranian IBAN and 32-byte fingerprint key are required.");
   }
