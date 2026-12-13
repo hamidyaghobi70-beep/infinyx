@@ -16,7 +16,16 @@ const priorEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
 
 postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL acceptance", () => {
   const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-  afterAll(async () => { await admin.end(); });
+  let appPool: Pool | null = null;
+  let appRoleName: string | null = null;
+  afterAll(async () => {
+    await appPool?.end();
+    if (appRoleName) {
+      await admin.query(`REVOKE infinyx_app FROM ${appRoleName}`).catch(() => undefined);
+      await admin.query(`DROP ROLE IF EXISTS ${appRoleName}`).catch(() => undefined);
+    }
+    await admin.end();
+  });
   afterEach(() => {
     if (priorBaseDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
     else process.env.RINOVYX_BASE_DOMAIN = priorBaseDomain;
@@ -90,16 +99,29 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       acceptanceClient.release();
     }
 
+    appRoleName = `rinovyx_direct_${randomUUID().replaceAll("-", "")}`;
+    const appPassword = randomBytes(32).toString("hex");
+    await admin.query(
+      `CREATE ROLE ${appRoleName} LOGIN PASSWORD '${appPassword}'
+       NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await admin.query(`GRANT USAGE ON SCHEMA public TO ${appRoleName}`);
+    await admin.query(`GRANT infinyx_app TO ${appRoleName}`);
+    const appUrl = new URL(databaseUrl!);
+    appUrl.username = appRoleName;
+    appUrl.password = appPassword;
+    appPool = new Pool({ connectionString: appUrl.toString(), max: 4 });
+
     const app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxPublicStorefrontRouter(admin));
-    app.use(createRinovyxOrderRouter(admin));
-    app.use(createRinovyxFulfillmentRouter(admin));
-    app.use(createRinovyxCommissionRouter(admin));
+    app.use(createRinovyxPublicStorefrontRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxFulfillmentRouter(appPool));
+    app.use(createRinovyxCommissionRouter(appPool));
 
     const intent = await request(app)
       .post("/api/public/storefront/orders")
