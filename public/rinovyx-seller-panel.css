@@ -248,3 +248,8 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 .seller-product-cancel{min-height:42px;padding:9px 14px;border:1px solid #424950;border-radius:9px;background:#15191c;color:#fff;font-size:11px;cursor:pointer}
 .seller-product-cancel:hover{border-color:var(--rvx-orange)}
 @media(max-width:520px){.seller-product-edit-form{grid-template-columns:minmax(0,1fr)}.seller-product-edit-form textarea,.seller-product-edit-actions{grid-column:1}}
+
+
+/* Keep the product controls and the disclosure panel on separate flex rows. */
+.seller-product-row{flex-wrap:wrap}
+.seller-product-row .seller-product-edit{flex:1 1 100%;min-width:0}
