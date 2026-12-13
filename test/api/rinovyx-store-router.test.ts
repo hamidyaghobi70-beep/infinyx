@@ -79,6 +79,23 @@ describe("RINOVYX Store API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_product_image_content" });
   });
 
+
+  it("fails closed until private object storage is explicitly attested", async () => {
+    const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    try {
+      const app = await authenticatedApp();
+      const response = await request(app)
+        .get("/store/products/00000000-0000-4000-8000-000000000002/image")
+        .query({ tenantId: "tenant-a" });
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+    }
+  });
+
   it("rejects unauthenticated product image reads and uploads", async () => {
     const app = express();
     app.use(express.json());
