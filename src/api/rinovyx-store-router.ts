@@ -100,6 +100,8 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
 }
 
 function createProductImageStorage() {
+  // Fail closed until an operator has verified the provider bucket is private.
+  if (process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED !== "true") return null;
   const configuration = readPrivateObjectStorageConfig();
   if (!configuration) return null;
   try { return createPrivateObjectStorage(configuration); }
