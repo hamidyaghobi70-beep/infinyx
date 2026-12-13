@@ -141,6 +141,7 @@ exports.up = pgm => {
       accepted_policy_version text;
       prior_intent record;
       attribution_row record;
+      attribution_valid boolean := false;
     BEGIN
       IF requested_slug IS NULL OR requested_slug !~ '^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$'
          OR buyer_name IS NULL
@@ -215,6 +216,9 @@ exports.up = pgm => {
            AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
            AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
          FOR UPDATE OF proof, growth_link;
+        IF FOUND THEN
+          attribution_valid := true;
+        END IF;
         -- Keep the proof row locked; mark it consumed only after the order exists.
       END IF;
 
@@ -279,7 +283,7 @@ exports.up = pgm => {
       PERFORM set_config('app.rinovyx_buyer_phone_ciphertext', '', true);
       PERFORM set_config('app.rinovyx_buyer_notes_ciphertext', '', true);
 
-      IF attribution_row.link_id IS NOT NULL THEN
+      IF attribution_valid THEN
         UPDATE public.customers
            SET acquisition_class = 'seller_owned_channel',
                acquisition_channel = CASE attribution_row.channel
