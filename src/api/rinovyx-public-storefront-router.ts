@@ -94,8 +94,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     response.setHeader("Referrer-Policy", "no-referrer");
     response.status(404).json({ error: "buyer_receipt_evidence_not_in_v1" });
   };
+  const rejectLegacyBuyerTokenFlow = (_request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.status(404).json({ error: "legacy_buyer_token_flow_not_in_v1" });
+  };
   router.use("/api/public/storefront/orders/receipt-evidence", rejectLegacyBuyerReceiptFlow);
   router.use("/api/public/storefront/orders/confirm-receipt", rejectLegacyBuyerReceiptFlow);
+  router.use("/api/public/storefront/orders/status", rejectLegacyBuyerTokenFlow);
 
 
   const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
