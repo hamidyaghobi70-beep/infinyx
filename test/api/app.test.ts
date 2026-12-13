@@ -21,7 +21,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("X-Infinyx-CSRF");
     expect(response.text).not.toContain("localStorage");
     expect(response.text).not.toContain("sessionStorage");
-    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
