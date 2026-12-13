@@ -330,9 +330,11 @@
       const row = create("article", "seller-member-row");
       const details = create("div", "seller-member-details");
       details.append(
-        create("strong", "", (roles[member.role] || "عضو") + " · " + (statuses[member.status] || member.status)),
-        create("span", "", "نسل عضویت: " + String(member.generation ?? "—"))
+        create("strong", "", (roles[member.role] || "عضو") + " · " + (statuses[member.status] || member.status))
       );
+      if (typeof member.userId === "string" && member.userId.length >= 8) {
+        details.append(create("span", "", "شناسه عضو: " + member.userId.slice(0, 8)));
+      }
       row.append(details);
       const isSelf = typeof selfMembershipId === "string" && member.membershipId === selfMembershipId;
       if (canManageMembers && !isSelf && member.role !== "owner" && member.status !== "removed") {
