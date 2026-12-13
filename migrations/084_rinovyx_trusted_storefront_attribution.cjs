@@ -252,6 +252,11 @@ exports.up = pgm => {
     GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
       text, text, text, text, text, jsonb, text, text, text, boolean
     ) TO infinyx_app;
+    -- The wrapper is SECURITY DEFINER; grant its migration-time owner the
+    -- ability to delegate to the underlying encrypted writer.
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) TO CURRENT_USER;
     REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) FROM PUBLIC;
