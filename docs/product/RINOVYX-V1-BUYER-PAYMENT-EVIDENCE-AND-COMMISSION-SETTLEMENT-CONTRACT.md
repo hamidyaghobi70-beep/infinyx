@@ -1,21 +1,21 @@
 # RINOVYX V1 — Buyer Payment Evidence and Merchant Commission Settlement Contract
 
 - Document ID: RINOVYX-FINANCE-CONTRACT-001
-- Status: Engineering decision record — implementation required; not production-authorized
+- Status: Alternative policy proposal — NOT Founder-approved; not production-authorized
 - Target: V1 technical candidate based on PR #228
 - Scope: buyer-to-seller direct payment evidence, commission eligibility, merchant-to-RINOVYX settlement, finance verification and suspension
 - Money custody: RINOVYX does not hold buyer funds or initiate transfers in this V1 flow
 
 ## 1. Purpose and non-negotiable separation
 
-The current V1 direct-settlement implementation removed the buyer receipt path and substitutes a seller-only payment attestation. That is not the Founder-approved product contract.
+The current V1 policy document (RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md) explicitly describes seller attestation as the sale/commission accounting event and prohibits automatic suspension in V1. This document explores a different buyer-evidence model as an alternative proposal. It is not evidence of Founder approval and must not supersede R0.2 or be integrated until the Founder explicitly resolves the conflict.
 
 The V1 financial flow contains two different payments and two different evidence events:
 
 1. **Buyer pays the seller directly.** The buyer then submits payment evidence to RINOVYX. Without buyer-submitted evidence, the sale must not be registered as commission-eligible.
 2. **Seller pays RINOVYX the accrued commission.** The seller submits a settlement request/payment reference. An independent RINOVYX finance operator verifies the incoming transfer to the RINOVYX Sheba account. Seller confirmation alone never settles the commission payable.
 
-These events must never be conflated. A buyer receipt image is buyer-submitted evidence of a buyer-to-seller payment claim; it is not proof that RINOVYX received money. A seller's statement that the buyer paid is not a substitute for buyer evidence. A seller's claim that commission was paid is not independent finance verification.
+Under this alternative proposal, these events must never be conflated. A buyer receipt image is buyer-submitted evidence of a buyer-to-seller payment claim; it is not proof that RINOVYX received money. A seller's statement that the buyer paid is not a substitute for buyer evidence. A seller's claim that commission was paid is not independent finance verification.
 
 RINOVYX does not collect buyer money, create a buyer wallet, initiate payouts, or permit a seller to mark its own commission payable as independently verified.
 
@@ -156,4 +156,4 @@ As of the candidate source review:
 - The private receipt storage adapter is injectable, but deployment configuration and durable storage have not been verified.
 - No production migration, bank connection, financial execution, merge or deployment has been performed.
 
-This record defines the engineering target; it does not authorize live financial operations or a production rollout.
+This record defines an alternative engineering proposal only. It does not change the current V1 policy, establish Founder approval, or authorize implementation integration, live financial operations or a production rollout.
