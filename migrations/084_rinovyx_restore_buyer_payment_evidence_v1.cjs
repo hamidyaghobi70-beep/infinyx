@@ -101,6 +101,9 @@ exports.up = pgm => {
       public.rinovyx_get_buyer_receipt_evidence(bytea, uuid)
       TO infinyx_app;
 
+    GRANT SELECT (evidence_id, tenant_id, order_id, evidence_status, submitted_at)
+      ON public.rinovyx_private_buyer_receipt_evidence TO infinyx_app;
+
     COMMENT ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) IS 'Atomically creates/replays an encrypted direct-settlement order intent and binds its deterministic buyer receipt token hash. Raw token is never stored.';
