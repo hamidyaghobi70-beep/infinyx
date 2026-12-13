@@ -253,7 +253,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO tenant_memberships
          (tenant_id, user_id, internal_user_id, role, generation, status)
        VALUES ($1, $2::text, $3::uuid, 'viewer', 1, 'active'),
-              ($4, $2::text, $3::uuid, 'viewer', 1, 'suspended'),
+              ($4, $2::text, $3::uuid, 'viewer', 1, 'active'),
               ($4, $2::text, $3::uuid, 'viewer', 2, 'removed')`,
       [tenantC, targetUserId, targetUserId, tenantD]
     );
@@ -1320,6 +1320,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const bWorkspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), userB);
     expect(bWorkspaces.map(item => item.tenantId)).toEqual([tenantC]);
+    await expect(withTenantTransaction(
+      createTenantSqlPool(appPool), userB, tenantD,
+      transaction => transaction.query("SELECT 1")
+    )).rejects.toBeInstanceOf(TenantAuthorizationError);
 
     // With no transaction-local user context, the user-directory policies
     // expose no membership or Store rows to the NOBYPASSRLS application role.
