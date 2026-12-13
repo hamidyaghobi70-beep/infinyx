@@ -2,7 +2,7 @@ exports.shorthands = undefined;
 
 /**
  * Private seller product-image metadata. Objects remain in a private bucket;
- * only the authenticated tenant API may issue short-lived read URLs.
+ * only the authenticated tenant API may retrieve and proxy the private objects.
  */
 exports.up = pgm => {
   pgm.sql(`
