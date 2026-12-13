@@ -248,37 +248,25 @@ After the audited source snapshot, the active V1 branch advanced from `3c4064fe1
 This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
 
 
-### F-10 — SECURITY DEFINER functions deliberately grant execution to PUBLIC
+### F-10 — Remaining SECURITY DEFINER functions deliberately grant execution to PUBLIC
 
 **Severity:** P1 security-design review  
-**Status:** Confirmed configuration; intent is partly codified, but the threat-model justification is not established by the inspected evidence.
+**Status:** Partially remediated by Migration 080; two active function groups remain.
 
-Three migration areas revoke execution from PUBLIC and then grant it back to PUBLIC:
+At the earlier audited V1 snapshot, migrations 065, 075 and 079 revoked execution from PUBLIC and then granted it back to PUBLIC for SECURITY DEFINER functions (with `row_security = off`).
 
-- Migration 065: `rinovyx_get_public_order_status(bytea)`;
+The latest observed V1 head `cc75740627a87d65c3f96d6cfd71539c96de6e42` now includes Migration 080, which revokes PUBLIC and `infinyx_app` execution from the legacy functions in migrations 052, 054, 065, 072 and 073. This removes the old public order-submit, buyer receipt confirmation, buyer token status and buyer receipt-evidence database capabilities.
+
+Two active groups remain with PUBLIC execution:
+
 - Migration 075: `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`;
 - Migration 079: `rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)`.
 
-These functions are declared `SECURITY DEFINER`; the inspected definitions also set `row_security = off`. They read or mutate buyer/order/customer-related data using token-bound or public-storefront inputs. The public HTTP routes invoke them through the server-side PostgreSQL pool.
+These are SECURITY DEFINER functions; the inspected definitions set `row_security = off`. They are called by public HTTP routes through the server-side PostgreSQL pool. The Migration 075 static test explicitly asserts PUBLIC execution, so this is a deliberate policy choice, not merely an accidental grant. PostgreSQL's PUBLIC pseudo-role includes every database role, not just anonymous HTTP visitors. The repository separately provisions `infinyx_app`, and comparable SECURITY DEFINER functions in migrations 063, 070–074 and 076 use that narrower application role.
 
-The grant appears intentional for at least Migration 075: `test/security/rinovyx-buyer-order-cases-migration.test.ts` explicitly asserts that the buyer-case status function is executable by PUBLIC. However, PostgreSQL's PUBLIC pseudo-role includes every database role, not just anonymous HTTP visitors. The repository separately provisions `infinyx_app` as its intended application role, and comparable SECURITY DEFINER functions in migrations 063, 070–074 and 076 are explicitly granted to `infinyx_app`.
+**Risk:** any database role with a database connection may invoke these token-bound/public-storefront functions under the function owner's authority, even when that caller does not otherwise have underlying table privileges or RLS access. The functions still validate their token/storefront inputs; this finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass.
 
-**Risk:** any database role with a connection to the database may be able to invoke these privileged functions under the function owner's authority, even when that caller does not otherwise have the underlying table privileges or RLS access. Token-bound functions still require a valid bearer-token hash; the finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass. The key issue is whether every database role is intentionally trusted to exercise these token-scoped capabilities.
-
-**Required remediation:** obtain an explicit threat-model decision for the PUBLIC grants. Prefer revoking PUBLIC execution and granting EXECUTE only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete database-role trust boundary and add PostgreSQL tests proving exactly which roles can execute each function. Test both the intended HTTP flow and denial for any untrusted database role. Do not rely solely on mocked API tests for this boundary.
-
-
-## Concurrent V1 development delta — 2026-12-13
-
-The active V1 branch continued receiving commits while this audit was being written. The audit did not edit or rebase that branch.
-
-- Commit `894d6a31e3c69559bf34012cba6001deedbbfd81` changed commission eligibility so V1 direct-settlement orders no longer require `buyer_received_at`; fulfilment and immutable financial provenance remain mandatory.
-- The commission API still separately requires a persisted row in `rinovyx_order_payment_receipts`. The seller endpoint labels this as a `seller_attestation`, `seller_reported_unverified`, `buyer_to_seller_direct` event, and its permission is owner-only. Thus the change removes buyer-receipt confirmation as a prerequisite; it does not remove the seller's explicit, unverified attestation gate.
-- Commit `1c9881dc984618352665b6a7c1d13a4ade48211f` updated the eligibility regression test to match that rule. Its CI run #6563 was cancelled after the branch advanced again.
-- The latest observed V1 head is `5a69246b9231471968bf4ed126566451853e6dd9`. Its latest commit changes only the integrated execution tracker; PR #212 currently lists 103 changed files and remains Draft. A new CI run #6583 was queued for that head at the time of this observation.
-
-**Review requirement:** confirm the commission rule against the current founder-approved commercial policy before accepting the change. The seller attestation is explicitly unverified and must not be described as independent payment verification or as evidence that RINOVYX received funds. The current head's queued CI result must be checked before relying on it.
-
+**Required remediation:** obtain an explicit threat-model decision for the remaining PUBLIC grants. Prefer revoking PUBLIC execution and granting only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete DB-role trust boundary and add PostgreSQL tests proving exactly which roles may execute each function. The latest direct-settlement integration test uses an admin pool, so it does not by itself prove least-privilege runtime grants.
 
 ### F-11 — Agent platform foundations are not equivalent to a live multi-agent AI system
 
@@ -297,7 +285,7 @@ The catalog's approval map also contains entries for `product.propose_update` an
 ### F-12 — Authenticated app composition intercepts the public `/api/public/*` routes
 
 **Severity:** P1 functional/integration defect  
-**Status:** Confirmed by route and middleware composition at V1 head `5a69246b9231471968bf4ed126566451853e6dd9`
+**Status:** Confirmed in the latest observed V1 composition (`cc75740627a87d65c3f96d6cfd71539c96de6e42`)
 
 `createRinovyxAuthenticatedApiApp()` passes both an authenticated router and a separate public router to `createAuthenticatedApiApp()`. In `createApiApp()`, the authenticated middleware is mounted first on the entire `/api` prefix:
 
@@ -305,24 +293,32 @@ The catalog's approval map also contains entries for `product.propose_update` an
 
 Only after that middleware does the app mount the general JSON parser and `options.publicRouter`. The public storefront and buyer-order-case routers define endpoints under `/api/public/...`. The inspected `createWebSessionAuthMiddleware()` does not exempt `/api/public`; it immediately returns 401 when no web-session cookie is present.
 
-Therefore, when the documented authenticated app factory is used, unauthenticated public storefront/order-intent and buyer case requests are intercepted by session authentication before reaching the public router. The route-level tests use `createApiApp({ publicRouter })` without `authenticatedApi`, and the `rinovyx-app` composition test only validates configuration; the inspected tests do not cover the combined public + authenticated composition.
+The server composition makes the impact clear:
 
-**Required remediation:** correct the route ordering or explicitly separate the public and authenticated API prefixes while preserving the security-BFF-before-body-parser rule and the authenticated middleware-before-protected-body-parser rule. Add composition-level tests that call public endpoints without a session and protected endpoints without a session, proving public routes succeed only under their intended token/rate-limit controls and protected routes remain 401/CSRF-gated.
+- Default startup uses `app` from `src/api/app.ts` without a public router.
+- When `RINOVYX_AUTHENTICATED_API_ENABLED` is enabled, `src/server.ts` uses `createRinovyxAuthenticatedApiApp()`, which mounts the public router—but the earlier `/api` session middleware intercepts its requests before they reach it.
 
+Therefore, the inspected server composition has no mode in which the public storefront/order-intent and buyer-case API routes are both mounted and reachable without an OIDC web session. The route-level tests mount the public router alone. The newer direct-settlement PostgreSQL integration test also mounts the public router directly, not through `createRinovyxAuthenticatedApiApp()`; it does not cover this composition defect.
 
-### F-13 — Retired buyer receipt-confirmation function remains executable by PUBLIC
+**Required remediation:** mount public routes before the protected `/api` middleware, or explicitly separate public and authenticated API prefixes. Preserve the security-BFF-before-body-parser rule and the authenticated middleware-before-protected-body-parser rule. Add a composition-level test proving public endpoints work without a web session under their own token/rate-limit controls, while protected endpoints remain 401/CSRF-gated.
 
-**Severity:** P1 security and lifecycle inconsistency  
-**Status:** Confirmed in the inspected V1 source/migration set
+### F-13 — Legacy buyer receipt/token functions: privilege revocation added, pending verification
 
-Migration 054 creates `public.rinovyx_confirm_public_order_receipt(bytea)` as a `SECURITY DEFINER` function with `row_security = off`. It revokes execution from PUBLIC and immediately grants it back to PUBLIC. The function can set `orders.buyer_received_at` for a fulfilled order when supplied with a valid, unexpired buyer token hash.
+**Severity:** P1 security/lifecycle issue  
+**Status:** Remediation present in the latest V1 head; not yet validated by a completed CI run.
 
-The V1 public storefront router now registers an early fail-closed middleware for `/api/public/storefront/orders/confirm-receipt`, returning 404 before the legacy handler can run. However, the inspected migrations 055–079 do not revoke execution from the database function, and the current test tree has no dedicated migration/privilege test for Migration 054.
+At the earlier snapshot, Migration 054's `rinovyx_confirm_public_order_receipt(bytea)` remained SECURITY DEFINER, `row_security = off` and executable by PUBLIC even though the V1 public router returned 404 for the legacy confirmation route. Migration 065's buyer token status function and the older buyer receipt-evidence functions had similar public grants.
 
-**Risk:** the HTTP capability is retired, but the privileged database capability remains available to every database role. A database role that possesses a valid buyer token can still invoke the SECURITY DEFINER function directly and mutate buyer-receipt state outside the intended V1 API boundary.
+The latest observed V1 head includes Migration 080, `080_rinovyx_retire_legacy_buyer_receipt_functions.cjs`, which revokes execution from both PUBLIC and `infinyx_app` for:
+- `rinovyx_submit_public_storefront_order(...)`;
+- `rinovyx_confirm_public_order_receipt(bytea)`;
+- `rinovyx_get_public_order_status(bytea)`;
+- `rinovyx_record_buyer_receipt_evidence(...)`;
+- `rinovyx_get_buyer_receipt_evidence(bytea, uuid)`.
 
-**Required remediation:** explicitly revoke PUBLIC execution on `rinovyx_confirm_public_order_receipt(bytea)` in a new forward-only migration. Because the V1 HTTP route is deliberately disabled, do not grant the function to the application role unless a future approved feature re-enables it. Add a PostgreSQL privilege test proving PUBLIC and the runtime role cannot execute the retired function, and retain the HTTP 404 regression test.
+The latest API test changes also assert that the legacy buyer status route returns 404. This is a sound forward-only retirement direction and preserves historical data while removing the obsolete execution paths.
 
+**Remaining verification:** the latest V1 head's CI run #6604 was still in progress when recorded. Earlier green run #6583 predates Migration 080 and cannot validate it. No dedicated static privilege test for Migration 080 was found in the inspected test tree. Add assertions that PUBLIC and the runtime role cannot execute each retired function, then require a successful PostgreSQL historical-upgrade run on the exact latest head.
 
 ### F-14 — Tenant invitation acceptance is a dormant foundation with an incomplete database privilege path
 
@@ -336,3 +332,12 @@ The application contains `withInvitationTenantTransaction()`, which calls this f
 **Impact:** this is not evidence of a currently mounted route outage. It is an incomplete/dormant feature boundary. If invitation acceptance is later wired through the existing helper using the normal application database role, the lookup call is expected to fail with a function permission error unless a deliberate grant is added.
 
 **Required remediation:** either keep invitation acceptance explicitly out of the V1 supported scope and mark the helper/schema as dormant, or complete the route, grant EXECUTE only to the approved application role, and add PostgreSQL integration tests for token lookup, expiry, tenant binding, membership creation, replay and audit behavior. Do not grant the function back to PUBLIC merely to make the helper work.
+
+
+## Latest concurrent V1 update — 2026-12-13
+
+The active V1 branch continued to advance during the audit. The latest observed head is `cc75740627a87d65c3f96d6cfd71539c96de6e42`; PR #212 remains Draft, lists 105 changed files, and GitHub currently reports it mergeable. CI run #6604 is in progress. The preceding run #6598 was cancelled, and the earlier successful run #6583 applies only to SHA `5a69246b9231471968bf4ed126566451853e6dd9`, before Migration 080.
+
+The latest branch changes include Migration 080's revocation of legacy buyer receipt/token functions, route-level retirement of the legacy buyer token status flow, and a PostgreSQL direct-settlement order-to-commission acceptance test. These are concurrent project changes; this audit did not edit or rebase the active V1 branch or any Haniyeh-labelled branch.
+
+The current V1 code still has the public-router/session-auth ordering defect described in F-12. Migration 080 addresses the retired-function issue in F-13, but its exact-head CI and privilege behavior still need verification.
