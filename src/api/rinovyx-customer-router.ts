@@ -65,21 +65,21 @@ function iso(value: Date | string): string {
 }
 
 function serialize(row: CustomerRow) {
-  const storefrontOrigin = row.source === "website";
+  const verifiedSellerOwned = row.acquisition_class === "seller_owned_channel";
   return {
     customerId: row.customer_id,
     recordType: row.record_type,
     name: row.name,
-    // Website-originated buyers are coordinated through RINOVYX; sellers
-    // must not receive their private contact details or free-form contact notes.
-    email: storefrontOrigin ? null : row.email,
-    phone: storefrontOrigin ? null : row.phone,
+    // Only verified seller-owned acquisition may expose seller CRM contact data.
+    // Agent, platform, unknown and legacy/unverified provenance stay private.
+    email: verifiedSellerOwned ? row.email : null,
+    phone: verifiedSellerOwned ? row.phone : null,
     source: row.source,
     acquisitionClass: row.acquisition_class ?? "unknown",
     acquisitionChannel: row.acquisition_channel ?? null,
     acquisitionActor: row.acquisition_actor ?? "unverified",
     acquisitionRecordedAt: row.acquisition_recorded_at == null ? null : iso(row.acquisition_recorded_at),
-    notes: storefrontOrigin ? null : row.notes,
+    notes: verifiedSellerOwned ? row.notes : null,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
