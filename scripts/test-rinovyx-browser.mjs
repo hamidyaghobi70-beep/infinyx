@@ -133,6 +133,9 @@ async function newPage(workspaceResponse) {
   const profilePatchStarted = new Promise(resolve => { profilePatchStartedResolve = resolve; });
   const profilePatchGate = new Promise(resolve => { releaseProfilePatch = resolve; });
   const apiState = {
+    csrfToken: "browser-test-csrf",
+    sessionRequests: 0,
+    rejectNextStoreWriteAsUnauthenticated: false,
     holdNextProfilePatch: false,
     profilePatchStarted,
     releaseProfilePatch: () => releaseProfilePatch(),
@@ -153,8 +156,9 @@ async function newPage(workspaceResponse) {
   };
   for (const item of apiState.financeQueue) apiState.financeDetails[item.paymentSubmissionId] = { ...item };
   await page.route("**/auth/session", async route => {
+    apiState.sessionRequests++;
     await route.fulfill({ status: 200, contentType: "application/json",
-      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+      body: JSON.stringify({ authenticated: true, csrfToken: apiState.csrfToken }) });
   });
   await page.route("**/api/platform/finance/**", async route => {
     const request = route.request();
@@ -286,7 +290,10 @@ async function newPage(workspaceResponse) {
     let payload = {};
     if (method !== "GET") {
       apiState.mutationHeaders.push(request.headers()["x-infinyx-csrf"] ?? "");
-      if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+      if (apiState.rejectNextStoreWriteAsUnauthenticated) {
+        apiState.rejectNextStoreWriteAsUnauthenticated = false;
+        status = 401; payload = { error: "unauthorized" };
+      } else if (request.headers()["x-infinyx-csrf"] !== apiState.csrfToken) {
         status = 403; payload = { error: "csrf_rejected" };
       }
     }
@@ -955,6 +962,29 @@ try {
     }]);
     await page.locator("#seller-members-list").getByText(/ویرایشگر.*معلق/u).waitFor();
     assert.match(await page.locator("#seller-members-list").textContent(), /معلق/u);
+    await test.context.close();
+  }
+
+  // A rejected seller session invalidates the cached CSRF token before the next write.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه الف", role: "owner" }
+    ] } });
+    const { page, apiState } = test;
+    await page.goto(origin);
+    await page.locator("#workspace-select").selectOption("tenant-a");
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    apiState.rejectNextStoreWriteAsUnauthenticated = true;
+    await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
+    await page.locator("#seller-profile-form button[type=submit]").click();
+    await page.locator("#seller-profile-status").getByText("ذخیره انجام نشد", { exact: false }).waitFor();
+    assert.equal(apiState.sessionRequests, 1);
+    await page.locator("#seller-profile-form [name=name]").fill("تلاش دوم");
+    await page.locator("#seller-profile-form button[type=submit]").click();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    assert.equal(apiState.sessionRequests, 2,
+      "the next write must fetch a fresh CSRF token after a 401 response");
+    assert.equal(apiState.storeProfileUpdates.length, 1);
     await test.context.close();
   }
 
