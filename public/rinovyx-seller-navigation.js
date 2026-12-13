@@ -75,7 +75,7 @@
 
     const membersPanel = create("article", "panel");
     membersPanel.append(create("h3", "", "اعضای فضای کاری"));
-    membersPanel.append(create("p", "panel-sub", "وضعیت عضویت‌ها از سرور دریافت می‌شود. تغییر وضعیت مالک یا تغییر عضویت خودتان توسط این ابزار مجاز نیست."));
+    membersPanel.append(create("p", "panel-sub", "نقش و وضعیت اعضا نمایش داده می‌شود. مدیریت فردی پس از فراهم‌شدن نام معتبر و قابل‌تشخیص هر عضو فعال خواهد شد."));
     const membersList = create("div", "seller-members-list");
     membersList.id = "seller-members-list";
     membersList.append(create("div", "empty", "برای مشاهده اعضا، یک فروشگاه انتخاب کنید."));
