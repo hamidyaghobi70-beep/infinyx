@@ -255,13 +255,31 @@ async function newPage(workspaceResponse) {
         apiState.orders.push(order); status = 201; payload = { orderId: order.orderId, status: "draft" };
       } else { status = 405; }
     } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
-      /\/(confirm|fulfill|cancel)$/u.test(path)) {
+      path.endsWith("/fulfillment/advance")) {
+      const id = path.split("/")[4];
+      const item = apiState.orders.find(value => value.orderId === id);
+      const next = item && ({
+        not_started: "preparing", preparing: "dispatched", dispatched: "completed"
+      })[item.fulfillmentStatus ?? "not_started"];
+      if (!item) { status = 404; payload = { error: "order_not_found" }; }
+      else if (!next) { status = 409; payload = { error: "fulfillment_already_completed" }; }
+      else {
+        item.fulfillmentStatus = next;
+        if (next === "completed") item.status = "fulfilled";
+        payload = { fulfillmentStatus: next };
+      }
+    } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
+      /\\/(confirm|fulfill|cancel)$/u.test(path)) {
       const id = path.split("/")[4];
       const action = path.split("/")[5];
       const item = apiState.orders.find(value => value.orderId === id);
       const nextStatus = action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled";
       if (!item) { status = 404; payload = { error: "order_not_found" }; }
-      else { item.status = nextStatus; payload = { status: nextStatus }; }
+      else {
+        item.status = nextStatus;
+        if (action === "confirm" && !item.fulfillmentStatus) item.fulfillmentStatus = "not_started";
+        payload = { status: nextStatus };
+      }
     } else if (status === 200 && path.includes("/convert") && method === "POST") {
       const id = path.split("/")[4];
       const item = apiState.customers.find(value => value.customerId === id);
@@ -490,11 +508,18 @@ try {
     assert.equal(apiState.followUps[1].status, "cancelled");
 
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
-    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    await page.getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).click();
+    await page.getByRole("button", { name: "ثبت ارسال" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
     assert.equal(apiState.orders[0].status, "fulfilled");
+    assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
