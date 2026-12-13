@@ -671,7 +671,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           resourceId: "invoice-1",
           reasonCode: "permission_missing"
         }, transaction);
-        expect(tenantEvent.eventId).toMatch(UUID);
+        expect(tenantEvent.eventId).toMatch(/^[0-9a-f-]{36}$/iu);
         await expect(recordSecurityAuditEvent(auditSink, {
           type: "authorization.denied",
           outcome: "denied",
