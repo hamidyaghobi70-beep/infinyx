@@ -8,7 +8,7 @@ describe("RINOVYX buyer receipt token derivation", () => {
   const key = Buffer.alloc(32, 0x6b).toString("base64");
   const context = {
     storefrontSlug: "atelier",
-    idempotencyKey: "order-intent-key-000001",
+    idempotencyKey: "00000000-0000-4000-8000-000000000001",
     requestDigest: "a".repeat(64)
   };
 
@@ -27,7 +27,7 @@ describe("RINOVYX buyer receipt token derivation", () => {
   it("binds the token to storefront, idempotency key, request digest and secret", () => {
     const first = createBuyerReceiptToken(context, key);
     expect(createBuyerReceiptToken({ ...context, storefrontSlug: "other-store" }, key)).not.toBe(first);
-    expect(createBuyerReceiptToken({ ...context, idempotencyKey: "order-intent-key-000002" }, key)).not.toBe(first);
+    expect(createBuyerReceiptToken({ ...context, idempotencyKey: "00000000-0000-4000-8000-000000000002" }, key)).not.toBe(first);
     expect(createBuyerReceiptToken({ ...context, requestDigest: "b".repeat(64) }, key)).not.toBe(first);
     expect(createBuyerReceiptToken(context, Buffer.alloc(32, 0x6c).toString("base64"))).not.toBe(first);
   });
