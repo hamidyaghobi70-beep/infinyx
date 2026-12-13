@@ -17,7 +17,7 @@ describe("application merchant suspension lookup migration 088", () => {
     expect(sql).toContain("suspension.lifted_at IS NULL");
     expect(sql).toContain("FOR SHARE");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.infinyx_get_active_merchant_suspension(text) TO infinyx_app");
-    expect(sql).not.toMatch(/GRANT\\s+SELECT\\s+ON\\s+public\\.rinovyx_merchant_service_suspensions/iu);
+    expect(sql).not.toMatch(/GRANT\s+SELECT\s+ON\s+public\.rinovyx_merchant_service_suspensions/iu);
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
