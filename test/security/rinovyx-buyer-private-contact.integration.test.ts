@@ -84,6 +84,79 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
+  it("allows contact retrieval only for verified seller-owned acquisition snapshots", async () => {
+    const tenantId = `buyer-contact-seller-owned-${randomUUID()}`;
+    const customerId = randomUUID();
+    const campaignId = randomUUID();
+    const orderId = randomUUID();
+    const sourceCode = `TEST${randomUUID().replace(/-/gu, "").slice(0, 12).toUpperCase()}`;
+    try {
+      await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [
+        tenantId, "Verified seller-owned buyer contact integration test"
+      ]);
+      await adminPool.query(
+        `INSERT INTO public.marketing_campaigns
+          (campaign_id, tenant_id, name, objective, channel, status, source_code)
+         VALUES ($1::uuid, $2, 'Verified seller campaign', 'Prove seller-owned acquisition', 'instagram', 'active', $3)`,
+        [campaignId, tenantId, sourceCode]
+      );
+      await insertEncryptedWebsiteCustomer(adminPool, tenantId, customerId, {
+        name: "Seller-Owned Buyer",
+        email: "seller-owned@example.test",
+        phone: "+989120000098",
+        notes: "Seller-owned contact"
+      });
+      await adminPool.query(
+        "UPDATE public.customers SET campaign_id = $1::uuid WHERE tenant_id = $2 AND customer_id = $3::uuid",
+        [campaignId, tenantId, customerId]
+      );
+      const attribution = await adminPool.query(
+        "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS recorded",
+        [tenantId, customerId, campaignId]
+      );
+      expect(attribution.rows).toEqual([{ recorded: true }]);
+
+      await adminPool.query(
+        `INSERT INTO public.orders
+          (order_id, tenant_id, customer_id, status, currency_code,
+           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+           order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+        [orderId, tenantId, customerId]
+      );
+
+      const client = await adminPool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+        const result = await client.query(
+          "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
+          [tenantId, orderId]
+        );
+        expect(result.rows).toHaveLength(1);
+        expect(result.rows[0]!.contact).toMatchObject({
+          name: expect.any(String),
+          email: expect.any(String),
+          phone: expect.any(String),
+          notes: expect.any(String)
+        });
+        expect(decryptBuyerContactField(result.rows[0]!.contact.name, "name")).toBe("Seller-Owned Buyer");
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    } finally {
+      await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.marketing_campaigns WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
+    }
+  });
+
   it("withholds storefront buyer contact when acquisition provenance is unknown", async () => {
     const tenantId = `buyer-contact-provenance-${randomUUID()}`;
     const customerId = randomUUID();
