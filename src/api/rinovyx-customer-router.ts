@@ -164,48 +164,15 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        let campaignId: string | null = null;
-        if (sourceCode !== null) {
-          // Serialize attributed acquisition against suspension enforcement.
-          // Manual customer records remain available while suspended.
-          await transaction.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            ["rinovyx-service:" + tenantId]
-          );
-          const activeSuspensions = await transaction.query<{ suspension_id: string }>(
-            `SELECT suspension_id::text AS suspension_id
-               FROM rinovyx_merchant_service_suspensions
-              WHERE tenant_id = $1 AND lifted_at IS NULL
-              LIMIT 1 FOR SHARE`, [tenantId]
-          );
-          if (activeSuspensions.length > 0) return "merchant_suspended" as const;
-          const campaigns = await transaction.query<{ campaign_id: string }>(
-            `SELECT campaign_id::text AS campaign_id
-               FROM marketing_campaigns
-              WHERE tenant_id = $1 AND source_code = $2 AND status = $3
-                AND (starts_at IS NULL OR starts_at <= now())
-                AND (ends_at IS NULL OR ends_at > now())
-              FOR SHARE`,
-            [tenantId, sourceCode, "active"]
-          );
-          if (campaigns.length !== 1) return "campaign_not_attributable" as const;
-          campaignId = campaigns[0]!.campaign_id;
-        }
+        // Seller-entered CRM codes are assertions, not independent referral
+        // evidence. Do not create a campaign attribution from this form.
+        if (sourceCode !== null) return "campaign_not_attributable" as const;
         await transaction.query(
           `INSERT INTO customers
-             (customer_id, tenant_id, record_type, name, email, phone, source, notes, campaign_id)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
-          [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
+             (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
+          [id, tenantId, body.recordType, name, email, phone, source, notes]
         );
-        if (campaignId !== null) {
-          const attribution = await transaction.query<{ attributed: boolean }>(
-            "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS attributed",
-            [tenantId, id, campaignId]
-          );
-          if (attribution[0]?.attributed !== true) {
-            throw new Error("trusted_seller_campaign_attribution_failed");
-          }
-        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
