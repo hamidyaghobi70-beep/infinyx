@@ -248,12 +248,12 @@ After the audited source snapshot, the active V1 branch advanced from `3c4064fe1
 This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
 
 
-### F-10 — Multiple SECURITY DEFINER public-access functions are executable by PUBLIC
+### F-10 — SECURITY DEFINER functions deliberately grant execution to PUBLIC
 
-**Severity:** P1  
-**Status:** Confirmed in audited V1 head `b02b87a198242b52d4300eeb751a209ba2dcb86b`
+**Severity:** P1 security-design review  
+**Status:** Confirmed configuration; intent is partly codified, but the threat-model justification is not established by the inspected evidence.
 
-Three migration areas explicitly revoke function execution from PUBLIC and then grant it back to PUBLIC:
+Three migration areas revoke execution from PUBLIC and then grant it back to PUBLIC:
 
 - Migration 065: `rinovyx_get_public_order_status(bytea)`;
 - Migration 075: `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`;
@@ -261,8 +261,8 @@ Three migration areas explicitly revoke function execution from PUBLIC and then 
 
 These functions are declared `SECURITY DEFINER`; the inspected definitions also set `row_security = off`. They read or mutate buyer/order/customer-related data using token-bound or public-storefront inputs. The public HTTP routes invoke them through the server-side PostgreSQL pool.
 
-The repository already establishes `infinyx_app` as the intended application role. Other comparable SECURITY DEFINER functions in migrations 063, 070–074 and 076 are explicitly granted to `infinyx_app`, not PUBLIC. This makes the grants in 065, 075 and 079 inconsistent with the repository's narrower privilege pattern.
+The grant appears intentional for at least Migration 075: `test/security/rinovyx-buyer-order-cases-migration.test.ts` explicitly asserts that the buyer-case status function is executable by PUBLIC. However, PostgreSQL's PUBLIC pseudo-role includes every database role, not just anonymous HTTP visitors. The repository separately provisions `infinyx_app` as its intended application role, and comparable SECURITY DEFINER functions in migrations 063, 070–074 and 076 are explicitly granted to `infinyx_app`.
 
-**Risk:** any database role with a connection to the database may be able to invoke these privileged functions under the function owner's authority, even when that caller does not otherwise have the underlying table privileges or RLS access. Token-bound functions still require a valid bearer-token hash; the finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass.
+**Risk:** any database role with a connection to the database may be able to invoke these privileged functions under the function owner's authority, even when that caller does not otherwise have the underlying table privileges or RLS access. Token-bound functions still require a valid bearer-token hash; the finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass. The key issue is whether every database role is intentionally trusted to exercise these token-scoped capabilities.
 
-**Required remediation:** revoke PUBLIC execution and grant EXECUTE only to the explicitly approved application runtime role (expected to be `infinyx_app`, subject to deployment-role verification). Add PostgreSQL privilege assertions proving PUBLIC cannot execute each function while the runtime role can. Exercise the public HTTP routes through the intended runtime role and run the complete migration/RLS suite. Do not rely solely on mocked API tests for this boundary.
+**Required remediation:** obtain an explicit threat-model decision for the PUBLIC grants. Prefer revoking PUBLIC execution and granting EXECUTE only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete database-role trust boundary and add PostgreSQL tests proving exactly which roles can execute each function. Test both the intended HTTP flow and denial for any untrusted database role. Do not rely solely on mocked API tests for this boundary.
