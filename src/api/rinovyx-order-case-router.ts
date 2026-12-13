@@ -116,6 +116,8 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_order_case_response" }); return;
     }
     const responseCode = (body as Record<string, string>).responseCode;
+    const eventCode = EVENT_BY_RESPONSE[responseCode];
+    if (!eventCode) { response.status(400).json({ error: "invalid_order_case_response" }); return; }
     const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
@@ -142,7 +144,7 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
           `INSERT INTO rinovyx_public_order_case_events
              (event_id, tenant_id, case_id, actor_kind, actor_user_id, event_code)
            VALUES ($1::uuid, $2, $3::uuid, 'seller', $4::uuid, $5)`,
-          [randomUUID(), tenantId, caseId, principal.userId, EVENT_BY_RESPONSE[responseCode]]
+          [randomUUID(), tenantId, caseId, principal.userId, eventCode]
         );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
