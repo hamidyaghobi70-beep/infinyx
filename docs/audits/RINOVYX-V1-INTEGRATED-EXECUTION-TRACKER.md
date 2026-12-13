@@ -326,3 +326,55 @@ No migration was run against any database. No merge, deployment, production acti
 - The storefront UI now allows product selection, quantities and buyer contact details; it does not request or accept payment details or receipts.
 - Seller order intent is persisted as a draft in the existing tenant-scoped order/customer model. No seller notification or new public status/receipt endpoint is added.
 - Full CI passed at code head `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126` (run `49094582449`): all 10 jobs succeeded, including Node 22/24 on Ubuntu, macOS and Windows, migration-source validation, historical PostgreSQL migration upgrade, PostgreSQL RLS integration, dependency security audit and Keycloak/PostgreSQL interoperability. Migration 079 has not been applied to any production database.
+
+
+## Five-track V1 completion execution — 2026-12-13 (current disposition)
+
+This section supersedes older tracker statements that the public order-intent path was still disabled. It records the current code/docs work and the remaining evidence gates.
+
+### Track 1 — Order → seller confirmation → fulfilment → seller payment attestation → commission eligibility
+
+- Public storefront non-payment order intent is implemented by migration 079 and the storefront router. It records a seller-directed draft order with product/category/rate/policy snapshots, explicit buyer direct-settlement acceptance, separate contact-sharing consent, stock validation and idempotency.
+- Seller confirmation remains a distinct authenticated action and requires the explicit subtotal-only financial-scope acknowledgement for storefront orders.
+- Seller fulfilment progresses through preparing → dispatched → completed; completion marks the order fulfilled. Added a router test for the full fulfilment progression and terminal replay rejection.
+- Seller payment receipt endpoint records only seller-reported, unverified direct-payment attestation; it does not receive buyer funds or independently verify them.
+- Commission assessment requires the persisted seller attestation, accepted policy, fulfilment, immutable financial snapshot and category/rate item snapshots.
+- Fixed an eligibility defect: V1 direct settlement does not require buyer-received confirmation as a proxy for buyer payment. The commission API still separately requires the seller's persisted direct-payment attestation. Added a regression test for fulfilled orders without buyer-receipt confirmation.
+- **Not yet proven:** one end-to-end PostgreSQL scenario spanning public intent, seller confirmation, fulfilment, seller attestation, commission assessment, statement close and ledger posting. Current router tests/mocks and pure domain tests are not a substitute for this integrated PostgreSQL acceptance test.
+
+### Track 2 — Commission calculation and sale policy
+
+- The accepted V1 seller policy remains immutable V3, carrying forward the reviewed category rate schedule and gross-before-store-discount basis.
+- Category and rate snapshots are populated on public storefront order items by migration 079 and are carried into the assessment item evidence.
+- Campaign attribution is not a commission eligibility condition.
+- The calculation remains integer IRR with deterministic order-level rounding and item allocation.
+- **Not yet proven:** PostgreSQL end-to-end assessment for mixed categories, discount basis, all approved rates, rounding, replay, seller policy acceptance and immutable snapshot constraints. Seller-originated sales outside the storefront remain a separate policy question and are not silently included.
+
+### Track 3 — Commission revenue and reconciliation
+
+- Seller commission payment submissions remain submitted claims; tenant-facing verify/reject endpoints remain disabled.
+- Added a deterministic pure bank-feed reconciliation matcher requiring exact reference, configured platform account, verified feed authenticity, exact integer IRR amount/currency and one-time transaction allocation. Added unit tests for exact match, missing/duplicate reference, wrong account, unverified evidence, amount/currency mismatch and duplicate transaction allocation.
+- Added the commission revenue reconciliation contract. It defines the required atomic posting of bank evidence, payment-submission state, daily statement state and settlement_verified ledger entry.
+- **Not implemented / not proven:** live trusted bank feed adapter, platform-only persistence/reconciliation service, immutable bank-event table/unique constraints, atomic database posting, actual platform finance role/RLS tests and PostgreSQL crash/replay acceptance. Pure matching is not bank verification. The no-human operating model makes automated bank-feed capability a release blocker; no provider/account was connected.
+
+### Track 4 — Data retention and deletion
+
+- Added proposed V1 retention/deletion policy with data minimization, separate contact-sharing consent, 30-day abandoned-intent cleanup proposal, 90-day cancelled-order contact cleanup proposal, 180-day post-fulfilment contact cleanup proposal, 12-month security-log proposal and a conditional ten-year financial-record baseline only where legally applicable.
+- The schedule is explicitly provisional; the ten-year baseline is not a blanket requirement to retain all personal data. Online deletion, offline legal preservation, final destruction, encryption and restore-safe tombstones are specified.
+- **Not implemented / not proven:** field-level or otherwise legally sufficient encryption at rest for customer name/email/phone, key management, privacy request workflows, legal-hold archival, deletion jobs, backup tombstone replay and independent security validation. No production purge or retention worker is authorized.
+
+### Track 5 — Iran legal and tax review
+
+- Added a preliminary Iran-specific legal/tax issue-spotting memo. It separates seller-to-customer sales from RINOVYX commission and subscription revenue, identifies natural-person taxpayer registration as a distinct question from company incorporation, and records invoice/Taxpayer System questions.
+- Reviewed the Electronic Commerce Law consumer disclosure requirements and personal-data rules, the Article 169 implementing regulation, Direct Taxes Act Article 95, Commercial Code Article 13, and VAT eleventh call circular 200/1405/67 (effective 1405/10/01 for the described voluntary cohort; prior calls remain applicable to already-covered persons).
+- **Not legal/tax clearance:** written advice is still required for the actual operating person/entity, taxpayer registration, commission characterization, VAT and invoice treatment, seller obligations, platform role, retention periods and any required license/permit. No statutory tax invoice or tax-system submission is enabled.
+
+### Overall disposition
+
+- Track 1: core path implemented; integrated PostgreSQL acceptance test still outstanding.
+- Track 2: policy and deterministic calculation foundations implemented; complete exact-head PostgreSQL assessment coverage outstanding.
+- Track 3: pure matcher and contract implemented; trusted bank adapter and atomic financial posting not implemented.
+- Track 4: proposed policy documented; encryption, deletion and archival controls not implemented.
+- Track 5: preliminary research documented; written Iranian legal/tax opinion not obtained.
+
+**V1 public commercial release remains NO-GO.** No production migration, live bank/provider connection, financial posting, tax invoice issuance, public activation, merge, release or deployment has occurred.
