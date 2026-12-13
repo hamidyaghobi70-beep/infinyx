@@ -1,11 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createApiApp } from "../../src/api/app.js";
 
 describe("RINOVYX public storefront host routing", () => {
+  beforeEach(() => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
+  });
+
   afterEach(() => {
+    delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
     delete process.env.RINOVYX_BASE_DOMAIN;
     delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
     vi.restoreAllMocks();
@@ -134,10 +139,39 @@ describe("RINOVYX public storefront host routing", () => {
       replayed: false
     });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_direct_settlement_order_intent");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+    expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]+$/u);
+    expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
+    expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\\./u);
+    expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\\./u);
+    expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\\./u);
     expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
+  });
+
+  it("fails closed when buyer contact encryption is not configured", async () => {
+    delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-key-000004",
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true
+      });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "buyer_contact_encryption_unavailable" });
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("rejects an empty order intent before database access", async () => {
