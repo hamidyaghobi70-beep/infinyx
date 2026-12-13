@@ -219,57 +219,106 @@
     return payload;
   }
   const valueOf = (form, name) => String(new FormData(form).get(name) || "").trim();
+  const selectedWorkspaceOption = () => workspaceSelect?.selectedOptions?.[0] ?? null;
+  const hasWorkspaceCapability = key => selectedWorkspaceOption()?.dataset[key] === "true";
+  const currentMembershipId = () => selectedWorkspaceOption()?.dataset.membershipId || null;
+  const clearProfileFields = () => {
+    profileForm?.reset();
+    if (!profileForm) return;
+    profileForm.querySelectorAll("input,select,textarea").forEach(control => { control.disabled = true; });
+    const save = profileForm.querySelector('button[type="submit"]');
+    if (save) save.disabled = true;
+  };
+
   async function loadSellerSettings() {
     const tenantId = workspaceSelect?.value;
-    if (!tenantId || !profileForm) return;
-    activeTenantId = tenantId;
     const generation = ++settingsGeneration;
+    if (!tenantId || !profileForm) {
+      activeTenantId = null;
+      clearProfileFields();
+      setStatus(profileStatus, "برای مشاهده تنظیمات، ابتدا یک فروشگاه انتخاب کنید.");
+      setStatus(membersStatus, "");
+      membersList?.replaceChildren(create("div", "empty", "برای مشاهده اعضا، ابتدا یک فروشگاه انتخاب کنید."));
+      return;
+    }
+
+    activeTenantId = tenantId;
+    const canManageSettings = hasWorkspaceCapability("canManageStoreSettings");
+    const canReadMembers = hasWorkspaceCapability("canReadMembers");
+    const canManageMembers = hasWorkspaceCapability("canManageMembers");
+    const selfMembershipId = currentMembershipId();
+    clearProfileFields();
     setStatus(profileStatus, "در حال دریافت اطلاعات فروشگاه…");
     setStatus(membersStatus, "");
     membersList.replaceChildren(create("div", "empty", "در حال دریافت فهرست اعضا…"));
-    try {
-      const [profileResult, memberResult] = await Promise.allSettled([
-        settingsRequest(tenantPath("/store/profile")),
-        settingsRequest(tenantPath("/tenant/members"))
-      ]);
-      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
-      if (profileResult.status === "fulfilled" && profileResult.value.store) {
-        const store = profileResult.value.store;
-        for (const [key, value] of Object.entries({
-          name: store.name,
-          businessDescription: store.businessDescription,
-          publicBusinessEmail: store.publicBusinessEmail,
-          publicBusinessPhone: store.publicBusinessPhone,
-          websiteUrl: store.websiteUrl,
-          currencyCode: store.currencyCode,
-          timezone: store.timezone
-        })) {
-          const input = profileForm.elements.namedItem(key);
-          if (input && key === "timezone" && value && !Array.from(input.options).some(option => option.value === value)) {
-            const option = create("option", "", String(value));
-            option.value = String(value);
-            input.append(option);
-          }
-          if (input) input.value = value ?? "";
+
+    const memberRequest = canReadMembers
+      ? settingsRequest(tenantPath("/tenant/members"))
+      : Promise.resolve(null);
+    const [profileResult, memberResult] = await Promise.allSettled([
+      settingsRequest(tenantPath("/store/profile")),
+      memberRequest
+    ]);
+    if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+
+    if (profileResult.status === "fulfilled" && profileResult.value?.store) {
+      const store = profileResult.value.store;
+      for (const [key, value] of Object.entries({
+        name: store.name,
+        businessDescription: store.businessDescription,
+        publicBusinessEmail: store.publicBusinessEmail,
+        publicBusinessPhone: store.publicBusinessPhone,
+        websiteUrl: store.websiteUrl,
+        currencyCode: store.currencyCode,
+        timezone: store.timezone
+      })) {
+        const input = profileForm.elements.namedItem(key);
+        if (input && key === "timezone" && value && !Array.from(input.options).some(option => option.value === value)) {
+          const option = create("option", "", String(value));
+          option.value = String(value);
+          input.append(option);
         }
-        setStatus(profileStatus, "اطلاعات فروشگاه بارگذاری شد.");
-      } else {
-        const error = profileResult.status === "rejected" ? profileResult.reason : null;
-        setStatus(profileStatus, error?.message === "request_failed" ? "دریافت اطلاعات ممکن نشد؛ دسترسی و اتصال را بررسی کنید." : "برای مشاهده اطلاعات فروشگاه مجوز کافی وجود ندارد.", "error");
+        if (input) input.value = value ?? "";
       }
-      if (memberResult.status === "fulfilled" && Array.isArray(memberResult.value.members)) {
-        renderMembers(memberResult.value.members, generation, tenantId);
-      } else {
-        membersList.replaceChildren(create("div", "empty", "فهرست اعضا برای این نقش قابل مشاهده نیست."));
-        const error = memberResult.status === "rejected" ? memberResult.reason : null;
-        setStatus(membersStatus, error?.message === "request_failed" ? "دریافت اعضا انجام نشد." : "مجوز مشاهده اعضای فضای کاری در دسترس نیست.", "error");
+      profileForm.querySelectorAll("input,select,textarea").forEach(control => {
+        control.disabled = !canManageSettings;
+      });
+      const currencyField = profileForm.elements.namedItem("currencyCode");
+      if (currencyField) {
+        currencyField.readOnly = true;
+        currencyField.disabled = !canManageSettings;
       }
-    } catch {
-      if (generation !== settingsGeneration) return;
-      setStatus(profileStatus, "اتصال برقرار نشد؛ دوباره تلاش کنید.", "error");
+      const save = profileForm.querySelector('button[type="submit"]');
+      if (save) save.disabled = !canManageSettings;
+      setStatus(profileStatus, canManageSettings
+        ? "اطلاعات فروشگاه بارگذاری شد."
+        : "اطلاعات فروشگاه فقط برای مشاهده در دسترس است؛ تغییرات نیازمند مجوز مدیر یا مالک است.");
+    } else {
+      clearProfileFields();
+      const error = profileResult.status === "rejected" ? profileResult.reason : null;
+      setStatus(profileStatus, error?.message === "request_failed"
+        ? "دریافت اطلاعات ممکن نشد؛ اتصال را بررسی کنید."
+        : "برای مشاهده اطلاعات فروشگاه، عضویت فعال و مجوز خواندن لازم است.", "error");
+    }
+
+    if (!canReadMembers) {
+      membersList.replaceChildren(create("div", "empty", "فهرست اعضا برای نقش فعلی قابل مشاهده نیست."));
+      setStatus(membersStatus, "مجوز مشاهده اعضای فضای کاری در دسترس نیست.");
+    } else if (memberResult.status === "fulfilled" && Array.isArray(memberResult.value?.members)) {
+      renderMembers(memberResult.value.members, generation, tenantId, canManageMembers, selfMembershipId);
+      setStatus(membersStatus, canManageMembers
+        ? "مدیریت عضویت‌ها بر اساس مجوزهای این فضای کاری انجام می‌شود."
+        : "شما امکان تغییر وضعیت اعضا را ندارید؛ این بخش فقط برای مشاهده است.");
+    } else {
+      membersList.replaceChildren(create("div", "empty", "فهرست اعضا دریافت نشد."));
+      const error = memberResult.status === "rejected" ? memberResult.reason : null;
+      setStatus(membersStatus, error?.message === "request_failed"
+        ? "دریافت اعضا انجام نشد."
+        : "مجوز مشاهده اعضای فضای کاری در دسترس نیست.", "error");
     }
   }
-  function renderMembers(members, generation, tenantId) {
+
+  function renderMembers(members, generation, tenantId, canManageMembers, selfMembershipId) {
     membersList.replaceChildren();
     if (!members.length) {
       membersList.append(create("div", "empty", "عضوی برای نمایش وجود ندارد."));
@@ -285,7 +334,8 @@
         create("span", "", "نسل عضویت: " + String(member.generation ?? "—"))
       );
       row.append(details);
-      if (member.role !== "owner" && member.status !== "removed") {
+      const isSelf = typeof selfMembershipId === "string" && member.membershipId === selfMembershipId;
+      if (canManageMembers && !isSelf && member.role !== "owner" && member.status !== "removed") {
         const actions = create("div", "seller-member-actions");
         const transitions = member.status === "active"
           ? [["suspended", "تعلیق عضویت"], ["removed", "حذف عضویت"]]
@@ -316,7 +366,9 @@
   }
   profileForm?.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!activeTenantId) return;
+    if (!activeTenantId || !hasWorkspaceCapability("canManageStoreSettings")) return;
+    const tenantId = activeTenantId;
+    const generation = settingsGeneration;
     const button = profileForm.querySelector('button[type="submit"]');
     button.disabled = true;
     setStatus(profileStatus, "در حال ذخیره تغییرات…");
@@ -330,17 +382,17 @@
       timezone: valueOf(profileForm, "timezone")
     };
     try {
-      await settingsRequest(tenantPath("/store/profile"), "PATCH", body);
-      setStatus(profileStatus, "اطلاعات فروشگاه با موفقیت ذخیره شد.", "success");
+      await settingsRequest("/store/profile?tenantId=" + encodeURIComponent(tenantId), "PATCH", body);
+      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, "اطلاعات فروشگاه با موفقیت ذخیره شد.", "success");
     } catch (error) {
       const message = error?.message === "invalid_store_currency" ? "کد ارز معتبر نیست."
         : error?.message === "invalid_website_url" ? "نشانی وب‌سایت باید با http یا https و بدون اطلاعات ورود باشد."
         : error?.message === "invalid_store_timezone" ? "منطقه زمانی معتبر انتخاب کنید."
         : error?.message === "tenant_settings_manage_denied" ? "نقش شما اجازه تغییر تنظیمات فروشگاه را ندارد."
         : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت مالی قفل شده باشد.";
-      setStatus(profileStatus, message, "error");
+      if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, message, "error");
     } finally {
-      button.disabled = false;
+      button.disabled = !hasWorkspaceCapability("canManageStoreSettings");
     }
   });
   workspaceSelect?.addEventListener("change", loadSellerSettings);
