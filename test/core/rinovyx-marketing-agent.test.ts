@@ -58,6 +58,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "https://seller.example/store",
       "http://shop.rinovyx.ir/store",
       "https://shop.rinovyx.ir.attacker.example/store",
+      "https://a.b.rinovyx.ir/store",
+      "https://api.rinovyx.ir/store",
+      "https://www.rinovyx.ir/store",
       "https://user:pass@shop.rinovyx.ir/store",
       "javascript:alert(1)"
     ]) {
