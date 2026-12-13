@@ -10,6 +10,39 @@ const unusedPool = {
 };
 
 describe("RINOVYX workspace discovery API", () => {
+
+  it("returns workspace capabilities from the server-side role policy", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.rinovyx.test", audience: "rinovyx-api",
+      subject: "workspace-capabilities-test", userId: "10000000-0000-4000-8000-000000000001"
+    });
+    const rows = [
+      { tenant_id: "store-owner", membership_id: "00000000-0000-4000-8000-000000000001", role: "owner", generation: 1, version: "1", name: "Owner store" },
+      { tenant_id: "store-manager", membership_id: "00000000-0000-4000-8000-000000000002", role: "manager", generation: 1, version: "1", name: "Manager store" },
+      { tenant_id: "store-viewer", membership_id: "00000000-0000-4000-8000-000000000003", role: "viewer", generation: 1, version: "1", name: "Viewer store" }
+    ];
+    const client = {
+      async query(sql: string) {
+        return { rows: sql.startsWith("SELECT membership.tenant_id") ? rows : [], rowCount: rows.length };
+      },
+      release() {}
+    };
+    const pool = { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use("/api", createRinovyxWorkspaceRouter(pool as never));
+    const response = await request(app).get("/api/workspaces");
+    expect(response.status).toBe(200);
+    expect(response.body.workspaces.map((workspace: { capabilities: unknown }) => workspace.capabilities)).toEqual([
+      { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true },
+      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false },
+      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false }
+    ]);
+  });
+
   it("requires a trusted authenticated principal and disables caching", async () => {
     const app = express();
     app.use("/api", createRinovyxWorkspaceRouter(unusedPool as never));
