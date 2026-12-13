@@ -368,16 +368,23 @@ Migration 081 aborts if `rinovyx_private_buyer_contacts` contains any rows. This
 
 **Required remediation:** before any environment with existing buyer contacts is upgraded, prepare an offline encryption-and-verification procedure with row counts, integrity checks, rollback/recovery evidence and an explicit data-owner approval. Confirm that backups and the corresponding encryption key are recoverable together.
 
-### F-18 — Browser E2E workflow does not cover the active V1 integration PR target
+### F-18 — Browser E2E workflow did not cover the active V1 feature/integration branches
 
 **Severity:** P2 test-coverage gap  
-**Status:** Confirmed in workflow trigger configuration
+**Status:** Remediated in PR #223; exact Browser E2E and full CI passed.
 
-The main CI workflow includes the active V1 feature branch for push validation and the integration branch as a pull-request target. The separate `.github/workflows/rinovyx-browser-e2e.yml` workflow does not list the active V1 feature branch or its integration target in either its push or pull-request filters.
+The dedicated `.github/workflows/rinovyx-browser-e2e.yml` workflow now includes the active V1 feature branch and its integration target in both push and pull-request filters. A dedicated remediation branch was used to verify the workflow before merge.
 
-Consequently, PR #212 can receive a green main CI run without automatically running the dedicated browser E2E workflow against the current V1 integration candidate. The workflow currently targets older product/security branches.
+Enabling the workflow exposed stale assumptions in the browser suite and one real mobile UI defect:
+- The campaign funnel assertion expected the old label `سرنخ` while the dashboard correctly renders `فرصت`.
+- The product creation scenario omitted the required category selection.
+- The E2E mock intercepted a retired sales endpoint instead of the current marketing reply-suggestion endpoint.
+- The mock and test expected a direct order status transition to `fulfilled`, while the application correctly models fulfilment as separate staged state: `not_started → preparing → dispatched → completed`.
+- The mobile product action row did not wrap its controls, producing horizontal overflow at a 375px viewport. The UI now wraps and constrains these controls; the overflow assertion remains enabled and strict.
 
-**Required remediation:** deliberately add the active V1 feature/integration branch patterns to the browser E2E workflow, or replace the branch allowlist with a controlled path/label-based trigger. Verify the browser suite runs on the exact candidate SHA and produces an actionable required check.
+Both Browser E2E runs passed on exact head `6e5f9e32f8f47764fd9b1b677012f5ed3a1fb6c0` (runs #49104088694 and #49104099618). Full CI run #49104099639 passed all 10 jobs, including the Node 22/24 cross-platform matrix, PostgreSQL RLS, 79-migration historical upgrade, dependency audit and Keycloak/OIDC integration.
+
+**Residual control:** retain the workflow filters and browser assertions; ensure the integration candidate SHA receives the browser E2E check before promotion.
 
 ### F-19 — Repository governance has substantial branch and pull-request accumulation
 
@@ -511,3 +518,8 @@ PR #222 updates the root environment template and staging operations guide, and 
 ## PR #221 final exact-head validation update
 
 The buyer-contact remediation PR advanced to head `9defc7d4f172649c2c674e3fcb31c4d859c2949e` to reconcile the key-operations runbook with the implementation. A fresh full CI run **#49102279964** passed all 10 jobs on that exact head. PR #221 remains Draft, open and mergeable; it is not merged or deployed and remains pending independent second review.
+
+
+## Browser E2E and mobile UX remediation — PR #223 (2026-12-13)
+
+PR #223 resolves F-18 and corrects stale browser test contracts, while fixing the real mobile horizontal-overflow defect in the product action controls. Exact head `6e5f9e32f8f47764fd9b1b677012f5ed3a1fb6c0` passed both Browser E2E runs (#49104088694, #49104099618) and all 10 full CI jobs in run #49104099639. PR #223 remains Draft and unmerged.
