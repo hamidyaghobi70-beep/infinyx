@@ -742,8 +742,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA });
     expect(listed.status).toBe(200);
     expect(listed.body.members).toEqual(expect.arrayContaining([
-      expect.objectContaining({ membershipId: targetMembershipId, userId: targetUserId, role: "viewer", status: "active" })
+      expect.objectContaining({ role: "viewer", status: "active" })
     ]));
+    for (const member of listed.body.members) {
+      expect(member).not.toHaveProperty("membershipId");
+      expect(member).not.toHaveProperty("userId");
+      expect(member).not.toHaveProperty("generation");
+      expect(member).not.toHaveProperty("version");
+    }
 
     const suspended = await request(app)
       .patch(`/tenant/members/${targetMembershipId}/status`)
