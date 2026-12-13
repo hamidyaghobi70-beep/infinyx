@@ -28,6 +28,7 @@ describe("RINOVYX buyer contact encryption", () => {
     expect(encrypted.name).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(encrypted.name).not.toContain(fields.name);
     expect(decryptBuyerContactField(encrypted.name, "name")).toBe(fields.name);
+    expect(() => decryptBuyerContactField(encrypted.name, "email")).toThrow();
     expect(decryptBuyerContactField(encrypted.email, "email")).toBe(fields.email);
     expect(decryptBuyerContactField(encrypted.phone, "phone")).toBe(fields.phone);
     expect(decryptBuyerContactField(encrypted.notes, "notes")).toBe("");
