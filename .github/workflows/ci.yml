@@ -29,6 +29,7 @@ on:
       - fix/rinovyx-forward-migration-order-20261212
       - feat/rinovyx-growth-engine-v1-20261212
       - feat/rinovyx-v1-complete-pilot-20261212
+      - feat/rinovyx-seller-onboarding-flow-20261213
   pull_request:
     branches:
       - feature/security-foundation-v1-integrated
