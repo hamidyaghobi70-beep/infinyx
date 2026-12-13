@@ -718,6 +718,42 @@ try {
     await test.context.close();
   }
 
+  // Contextual seller help must be discoverable, keyboard-operable and viewport-safe.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-help", name: "فروشگاه راهنما", role: "owner" }
+    ] } });
+    const { page } = test;
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    assert.ok(await page.locator(".context-help-trigger:visible").count() > 0,
+      "visible contextual help triggers must be attached to seller sections");
+    await page.locator("#seller-help-open").click();
+    await page.locator("#seller-help-panel").waitFor({ state: "visible" });
+    assert.match(await page.locator("#seller-help-copy").textContent(), /داشبورد|فروشگاه|محصول/u);
+    await page.keyboard.press("Escape");
+    await page.locator("#seller-help-panel").waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "seller-help-open",
+      "Escape must close the help panel and restore focus");
+    const contextualTrigger = page.locator(".context-help-trigger:visible").first();
+    await contextualTrigger.click();
+    await page.locator("#seller-help-panel").waitFor({ state: "visible" });
+    assert.ok(await page.locator("#seller-help-copy").textContent(),
+      "section help must render contextual guidance");
+    await page.locator("#seller-help-close").click();
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("context-help-trigger")), true,
+      "closing contextual help must restore focus to the originating section trigger");
+    await contextualTrigger.click();
+    await page.locator("#seller-help-panel").waitFor({ state: "visible" });
+    await page.setViewportSize({ width: 375, height: 812 });
+    const helpBounds = await page.locator("#seller-help-panel").boundingBox();
+    assert.ok(helpBounds && helpBounds.x >= 0 && helpBounds.x + helpBounds.width <= 376,
+      "the help panel must remain inside the horizontal mobile viewport");
+    assert.ok(helpBounds && helpBounds.y >= 0 && helpBounds.y + helpBounds.height <= 813,
+      "the help panel must remain inside the vertical mobile viewport");
+    await test.context.close();
+  }
+
   console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();

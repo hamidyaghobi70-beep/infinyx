@@ -77,7 +77,174 @@
     }
 
   
-</style>
+
+/* Seller experience refinement: premium, calm, task-first and responsive. */
+:root{--seller-accent:#ff8a36;--seller-accent-soft:rgba(255,138,54,.12);--seller-border:rgba(148,163,184,.16)}
+html{scroll-padding-top:28px}
+body{background:radial-gradient(ellipse at 88% -18%,rgba(255,122,26,.17),transparent 38%),radial-gradient(ellipse at 8% 30%,rgba(83,111,190,.10),transparent 34%),#080b13}
+.layout{grid-template-columns:260px minmax(0,1fr)}
+.sidebar{background:rgba(9,12,20,.96);border-left:1px solid var(--seller-border)}
+.brand{padding-bottom:34px}.brand strong{font-size:19px;letter-spacing:2.8px}
+.nav{gap:7px}.nav a{min-height:44px;padding:12px 13px;border:1px solid transparent}
+.nav a:hover,.nav a:focus-visible{border-color:rgba(255,138,54,.2)}
+main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions{flex-wrap:wrap}
+.auth-entry{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border:1px solid rgba(255,138,54,.5);border-radius:12px;background:linear-gradient(120deg,rgba(132,58,20,.55),rgba(47,29,25,.75));color:#ffe2cc;font-size:12px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.18);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.auth-entry:hover{transform:translateY(-1px);border-color:#ff9b55;background:linear-gradient(120deg,rgba(155,66,21,.7),rgba(59,34,27,.85))}
+.auth-entry[hidden]{display:none}.auth-entry .auth-entry-icon{font-size:16px;color:#ffad70}
+.heading{margin-bottom:20px}.heading h1{letter-spacing:-.5px}
+.notice{border-radius:16px;padding:16px 18px;box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.seller-quickstart{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr);gap:20px;align-items:center;margin:0 0 24px;padding:22px;border:1px solid rgba(255,138,54,.23);border-radius:20px;background:linear-gradient(115deg,rgba(49,30,24,.76),rgba(17,22,35,.94) 56%,rgba(19,27,45,.92));box-shadow:0 18px 48px rgba(0,0,0,.18)}
+.seller-quickstart .eyebrow{font-size:10px;letter-spacing:1.6px}
+.seller-quickstart h2{margin:8px 0 7px;font-size:20px;line-height:1.6}
+.seller-quickstart p{margin:0;color:#b5bdcc;font-size:12px;line-height:2}
+.seller-quickstart-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.seller-quickstart-actions a{display:flex;min-height:82px;flex-direction:column;justify-content:center;gap:8px;padding:13px;border:1px solid var(--seller-border);border-radius:14px;background:rgba(7,11,19,.48);color:#e9edf5;font-size:12px;font-weight:700;line-height:1.7;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.seller-quickstart-actions a span{color:#ffad70;font-size:10px;font-weight:600}
+.seller-quickstart-actions a:hover{transform:translateY(-2px);border-color:rgba(255,138,54,.48);background:rgba(255,138,54,.08)}
+.panel,.stat{border-color:var(--seller-border);box-shadow:0 14px 36px rgba(0,0,0,.16)}
+.panel{padding:21px;border-radius:19px}.panel h2{font-size:17px;margin:0 0 6px}.panel h3{font-size:14px}
+.section-head{margin:30px 0 14px}.section-head h2{font-size:16px}
+.mvp-form{gap:14px;margin-top:18px}.mvp-form label{gap:8px;color:#d0d6e2;font-size:12px;font-weight:600}
+.mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{min-height:44px;padding:12px 13px;border:1px solid #354057;border-radius:11px;background:#0c1220;color:#f4f6fb;font:inherit;font-size:13px;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.mvp-form textarea{min-height:92px;line-height:1.9}.mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#718096}
+.mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,.workspace-control select:focus{outline:none;border-color:#ff9a54;box-shadow:0 0 0 3px rgba(255,138,54,.13);background:#101827}
+.action-button{min-height:44px;padding:11px 18px;border-radius:11px;font-size:12px;font-weight:700}
+.action-button:focus-visible,.auth-entry:focus-visible,.seller-quickstart-actions a:focus-visible{outline:2px solid #ffad70;outline-offset:3px}
+.mvp-row{padding:14px;border-radius:13px}.mvp-row-actions button{min-height:36px;border-radius:9px}
+.stat{padding:19px;border-radius:17px}.stat-value{font-size:29px}.empty{padding:42px 18px}
+.form-status{font-size:11px;line-height:1.9}
+@media(max-width:980px){.layout{grid-template-columns:220px minmax(0,1fr)}.seller-quickstart{grid-template-columns:1fr}.seller-quickstart-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.layout{display:block}.sidebar{padding:10px 12px}.brand{padding-bottom:9px}.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%;justify-content:space-between}.seller-quickstart{padding:17px}.seller-quickstart-actions{grid-template-columns:1fr}.seller-quickstart-actions a{min-height:58px}.panel{padding:16px}}
+@media(max-width:420px){.top-actions{align-items:stretch}.auth-entry{flex:1}.profile{display:none}.seller-quickstart h2{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.auth-entry,.seller-quickstart-actions a{transition:none}}
+
+  
+/* Contextual seller help — calm electric-orange, accessible and responsive */
+
+/* High-contrast help panel: prevent inherited dark text on the dark surface. */
+.seller-help-panel{background:#000!important;color:#fff!important}
+.seller-help-panel .seller-help-head h2{color:#fff!important}
+.seller-help-panel .seller-help-copy,
+.seller-help-panel .seller-help-copy p,
+.seller-help-panel .seller-help-copy li{color:#fff!important}
+.seller-help-panel .seller-help-links a{color:#fff!important;background:#111!important;border-color:#444!important}
+.seller-help-panel .seller-help-close{color:#fff!important}
+
+.context-help-trigger{display:inline-grid;place-items:center;flex:0 0 25px;width:25px;height:25px;margin-inline-start:8px;padding:0;border:1px solid rgba(242,122,45,.42);border-radius:50%;background:rgba(242,122,45,.08);color:#f4a06c;font-size:13px;font-weight:800;line-height:1;cursor:pointer;vertical-align:middle;transition:background .16s ease,border-color .16s ease}
+.context-help-trigger:hover,.context-help-trigger:focus-visible{background:rgba(242,122,45,.16);border-color:#f28a48;outline:2px solid rgba(242,122,45,.22);outline-offset:2px}
+.context-help-trigger:focus:not(:focus-visible){outline:none}
+.seller-help-fab{position:fixed;z-index:90;inset:auto 22px 22px auto;display:flex;align-items:center;gap:9px;min-height:46px;padding:0 16px;border:1px solid rgba(242,122,45,.42);border-radius:999px;background:#171a20;color:#ffd9c2;box-shadow:0 8px 26px rgba(0,0,0,.28);font-weight:700;cursor:pointer}
+.seller-help-fab .help-glyph{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:rgba(242,122,45,.14);color:#ff9b60}
+.seller-help-fab:hover,.seller-help-fab:focus-visible{border-color:#f28a48;background:#20232a;outline:2px solid rgba(242,122,45,.2);outline-offset:2px}
+.seller-help-panel{position:fixed;z-index:100;inset:auto 22px 80px auto;width:min(380px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;padding:20px;border:1px solid #343943;border-radius:18px;background:#151820;color:#f4f5f7;box-shadow:0 18px 54px rgba(0,0,0,.46)}
+.seller-help-panel[hidden]{display:none}
+.seller-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.seller-help-head h2{margin:0;font-size:17px}
+.seller-help-close{width:34px;height:34px;border:1px solid #414651;border-radius:10px;background:#20242c;color:#fff;cursor:pointer}
+.seller-help-copy{color:#c3c8d1;font-size:13px;line-height:1.9}
+.seller-help-copy p{margin:0 0 10px}
+.seller-help-copy ol,.seller-help-copy ul{margin:8px 0;padding-inline-start:22px}
+.seller-help-copy li{margin:5px 0}
+.seller-help-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
+.seller-help-links a{padding:10px;border:1px solid #353b46;border-radius:10px;background:#1b2029;color:#f3b18a;font-size:12px;text-align:center}
+.seller-help-links a:hover{border-color:rgba(242,122,45,.5);background:rgba(242,122,45,.08)}
+@media(max-width:640px){.seller-help-fab{inset:auto 14px 14px auto}.seller-help-panel{inset:auto 14px 70px 14px;width:auto;max-height:70vh}.context-help-trigger{width:27px;height:27px}}
+@media(prefers-reduced-motion:reduce){.context-help-trigger,.seller-help-fab{transition:none}}
+
+
+
+    /* RINOVYX premium visual system — matte black, pure white, restrained electric orange. */
+    :root{
+      color-scheme:dark;
+      --rinovyx-black:#050607;
+      --rinovyx-surface:#0c0e11;
+      --rinovyx-surface-raised:#121519;
+      --rinovyx-line:#292e34;
+      --rinovyx-white:#fff;
+      --rinovyx-orange:#ff6a00;
+      --rinovyx-orange-hot:#ff7a0a;
+      --rinovyx-orange-deep:#f05a00;
+      --rinovyx-orange-glow:rgba(255,106,0,.18);
+    }
+    html,body{background:var(--rinovyx-black);color:var(--rinovyx-white)}
+    body{
+      background:radial-gradient(ellipse at 92% -16%,rgba(255,106,0,.075),transparent 34%),var(--rinovyx-black);
+    }
+    .layout{background:transparent}
+    .sidebar{background:#050607;border-color:var(--rinovyx-line)}
+    .brand strong{color:#fff!important;text-shadow:none!important;letter-spacing:2.4px}
+    .brand small,.crumb,.profile,.nav a,.nav-label,.heading p,.section-head span,
+    .stat-label,.stat-foot,.panel p,.panel-sub,.notice p,.follow-row span,.follow-row b,
+    .mvp-form label,.mvp-row-main span,.empty,.empty strong,.form-status,.seller-quickstart p{
+      color:#fff!important;
+    }
+    .nav a{border-color:transparent;background:transparent}
+    .nav a:hover,.nav a:focus-visible{background:#111418;border-color:rgba(255,106,0,.28)}
+    .nav a.active{background:rgba(255,106,0,.09);border-color:rgba(255,106,0,.24);box-shadow:inset -3px 0 #ff6a00}
+    .nav-icon,.stat-icon,.avatar,.auth-entry .auth-entry-icon,.context-help-trigger,
+    .seller-help-fab .help-glyph,.notice-mark{color:#ff6a00!important}
+    .heading h1,.section-head h2,.panel h2,.panel h3,.table-title h3,
+    .seller-quickstart h2,.seller-help-head h2,.notice b,.nav-label{
+      color:#ff6a00!important;
+      text-shadow:0 0 16px rgba(255,106,0,.10);
+    }
+    .eyebrow,.totals b,.seller-quickstart .eyebrow{color:#ff6a00!important}
+    .panel,.stat,.notice,.seller-quickstart{
+      background:#0c0e11;
+      border:1px solid #292e34;
+      box-shadow:0 14px 36px rgba(0,0,0,.24);
+    }
+    .seller-quickstart{
+      background:linear-gradient(115deg,#17100c 0%,#0c0e11 58%,#101317 100%);
+      border-color:rgba(255,106,0,.28);
+    }
+    .seller-quickstart-actions a,.mvp-row,.follow-row{
+      background:#101317;color:#fff;border-color:#292e34;
+    }
+    .seller-quickstart-actions a span{color:#ff6a00}
+    .seller-quickstart-actions a:hover{border-color:#ff6a00;background:#17110d}
+    .mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{
+      background:#080a0c;color:#fff;border-color:#343a41;
+    }
+    .mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#fff;opacity:.72}
+    .mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,.workspace-control select:focus{
+      outline:none;border-color:#ff6a00;box-shadow:0 0 0 3px rgba(255,106,0,.16);background:#0d1013;
+    }
+    .action-button{
+      border:1px solid #ff8126!important;
+      background:linear-gradient(135deg,#ff7a0a 0%,#f05a00 100%)!important;
+      color:#050607!important;font-weight:800!important;
+      box-shadow:0 4px 14px rgba(255,106,0,.17)!important;
+    }
+    .action-button:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 6px 18px rgba(255,106,0,.23)!important}
+    .action-button:disabled{background:#493323!important;border-color:#76502f!important;color:#fff!important;box-shadow:none!important}
+    .action-button:focus-visible,.auth-entry:focus-visible,.retry-button:focus-visible,
+    .seller-quickstart-actions a:focus-visible,.context-help-trigger:focus-visible{
+      outline:2px solid #ff944d;outline-offset:3px;
+    }
+    .auth-entry{background:#15100c;border-color:rgba(255,106,0,.55);color:#fff}
+    .auth-entry:hover{border-color:#ff6a00;background:#20130b}
+    .stat-icon{background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.28)}
+    .mvp-row-actions button,.retry-button{
+      background:#15181c;border-color:#343a41;color:#fff;
+    }
+    .mvp-row-actions button:hover,.retry-button:hover{border-color:#ff6a00}
+    .seller-help-fab{background:#0c0e11;border-color:rgba(255,106,0,.5);color:#fff}
+    .seller-help-fab:hover{border-color:#ff6a00}
+    .context-help-trigger{background:rgba(255,106,0,.10);border-color:rgba(255,106,0,.55)}
+    .seller-help-panel{background:#000!important;color:#fff!important;border-color:#343434}
+    .seller-help-panel .seller-help-head h2,.seller-help-panel .seller-help-copy,
+    .seller-help-panel .seller-help-copy p,.seller-help-panel .seller-help-copy li,
+    .seller-help-panel .seller-help-links a,.seller-help-panel .seller-help-close{color:#fff!important}
+    .seller-help-panel .seller-help-links a{background:#111!important;border-color:#444!important}
+    .seller-help-panel .seller-help-links a:hover{border-color:#ff6a00!important}
+    .form-status[data-kind="error"]{color:#ff8b8b!important}
+    .form-status[data-kind="success"]{color:#fff!important}
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    }
+
+  </style>
 </head>
 <body>
   <div class="layout">
@@ -104,6 +271,7 @@
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>ورود امن / شروع فروشندگی</span></a>
           <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
@@ -117,6 +285,14 @@
           <span class="notice-mark" aria-hidden="true">!</span>
           <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
         </div>
+        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع سریع فروشندگی">
+          <div><div class="eyebrow">SELLER QUICK START</div><h2>فروشگاهت را ساده و حرفه‌ای راه‌اندازی کن</h2><p>از ورود امن شروع کن، فضای کاری خودت را بساز و بعد محصولات و ویترین فروشگاهت را تکمیل کن.</p></div>
+          <div class="seller-quickstart-actions">
+            <a href="/auth/login"><span>مرحله ۱</span>ورود امن / شروع حساب</a>
+            <a href="#workspace-onboarding"><span>مرحله ۲</span>ساخت فضای کاری</a>
+            <a href="#product-workflow"><span>مرحله ۳</span>افزودن محصولات</a>
+          </div>
+        </section>
       </section>
       <section id="workspace-onboarding" class="panel" hidden aria-labelledby="workspace-onboarding-title">
         <h2 id="workspace-onboarding-title">ساخت فروشگاه جدید</h2>
@@ -1143,6 +1319,10 @@
     title.textContent = heading;
     message.textContent = detail;
     notice.hidden = false;
+    const authEntry = $("auth-entry");
+    if (authEntry) authEntry.hidden = name === "متصل";
+    const quickstart = $("seller-quickstart");
+    if (quickstart) quickstart.hidden = name === "متصل";
   };
   const clearDashboard = () => {
     products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
@@ -1559,6 +1739,71 @@
   });
   loadWorkspaces();
 })();
+
 </script>
+
+  <button type="button" class="seller-help-fab" id="seller-help-open" aria-haspopup="dialog" aria-controls="seller-help-panel">
+    <span class="help-glyph" aria-hidden="true">؟</span><span>راهنمای پنل</span>
+  </button>
+  <aside class="seller-help-panel" id="seller-help-panel" role="dialog" aria-modal="false" aria-labelledby="seller-help-title" hidden>
+    <div class="seller-help-head"><h2 id="seller-help-title">راهنمای RINOVYX</h2><button type="button" class="seller-help-close" id="seller-help-close" aria-label="بستن راهنما">×</button></div>
+    <div class="seller-help-copy" id="seller-help-copy" aria-live="polite"></div>
+    <nav class="seller-help-links" aria-label="رفتن به بخش‌های پنل">
+      <a href="#product-workflow">محصولات</a><a href="#storefront-management">فروشگاه</a>
+      <a href="#order-workflow">سفارش‌ها</a><a href="#marketing-agent">بازاریابی</a>
+    </nav>
+  </aside>
+
+<script>
+  // Accessible, contextual seller guidance. All content is static and contains no customer data.
+  (() => {
+    const guides = {
+      overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
+      "workspace-onboarding": ["ساخت فضای کاری", "فضای کاری همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
+      "storefront-management": ["تنظیم و انتشار فروشگاه", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کنید. انتشار فقط وقتی فعال می‌شود که پیش‌نیازهای نمایش فروشگاه تکمیل شده باشند. سفارش عمومی در نسخه فعلی غیرفعال است.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویسید.", "شرایط کمیسیون و تنظیمات لازم را تکمیل کنید.", "قبل از انتشار، محصولات فعال و دسته‌بندی آن‌ها را بازبینی کنید."]],
+      customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی فضای کاری خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
+      "acquisition-performance": ["عملکرد جذب و تبدیل", "این بخش نشان می‌دهد فرصت‌های ثبت‌شده چگونه به مشتری تبدیل شده‌اند. منبع جذب به‌تنهایی اثبات انتساب نیست؛ برای انتساب معتبر باید کد کمپین معتبر وجود داشته باشد."],
+      orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
+      followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی ارسال پیام خودکار نیست."],
+      "product-workflow": ["مدیریت محصولات", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["نام محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
+      "customer-workflow": ["مشتریان و فرصت‌های فروش", "اطلاعات مشتری را فقط در صورت داشتن مجوز و مبنای مناسب ثبت کنید. منبع جذب و کد کمپین را دقیق وارد کنید؛ اطلاعات تماس محافظت‌شده ممکن است برای برخی رکوردها قابل نمایش نباشد."],
+      "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با منطقه زمانی مشخص وارد کنید و یادداشت داخلی را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
+      "order-workflow": ["ثبت سفارش دستی", "ثبت سفارش دستی یک رکورد عملیاتی ایجاد می‌کند و به معنی دریافت وجه نیست. محصول و تعداد را با دقت انتخاب کنید و پیش از تأیید، اطلاعات را بازبینی کنید."],
+      "commission-workflow": ["صورتحساب پورسانت", "نرخ‌ها و شرایط کمیسیون را کامل بخوانید. مبالغ و درخواست بررسی واریز، تأیید پرداخت محسوب نمی‌شوند؛ تأیید نهایی باید توسط مسئول مالی مجاز انجام شود."],
+      "marketing-agent": ["عامل بازاریابی هوشمند", "برای دریافت پیشنهاد، یک محصول واقعی و کانال بازاریابی را انتخاب کنید. متن‌ها پیش‌نویس هستند؛ قبل از استفاده، ادعاها، قیمت و موجودی را بررسی کنید. انتشار خودکار انجام نمی‌شود."],
+      "sales-assistant": ["پیشنهاد پاسخ به مشتری", "محصول و لحن پاسخ را انتخاب کنید. اگر پیام مشتری را وارد می‌کنید، فقط اطلاعات لازم را بنویسید. خروجی پیش‌نویس است و باید پیش از ارسال بازبینی شود."],
+      "growth-engine": ["رشد و معرفی فروشگاه", "لینک‌های قابل رهگیری را برای محصول یا کمپین بسازید. مقصد باید با سیاست دامنه مجاز سازگار باشد. ساخت لینک به معنی انتشار تبلیغ یا ارسال پیام نیست."]
+    };
+    const panel=document.getElementById("seller-help-panel"),title=document.getElementById("seller-help-title"),copy=document.getElementById("seller-help-copy"),close=document.getElementById("seller-help-close"),open=document.getElementById("seller-help-open");
+    if(!panel||!title||!copy||!close||!open)return;
+    let returnFocusTarget=open;
+    const render=(key,trigger=open)=>{
+      returnFocusTarget=trigger;
+      const data=guides[key]||["راهنمای این بخش","از توضیح کنار عنوان و پیام‌های داخل فرم برای تکمیل این قسمت استفاده کنید. اگر داده‌ای نمایش داده نمی‌شود، ابتدا اتصال حساب و انتخاب فروشگاه را بررسی کنید."];
+      title.textContent=data[0];copy.replaceChildren();
+      const p=document.createElement("p");p.textContent=data[1];copy.append(p);
+      if(Array.isArray(data[2])&&data[2].length){const list=document.createElement("ol");data[2].forEach(item=>{const li=document.createElement("li");li.textContent=item;list.append(li)});copy.append(list)}
+      panel.hidden=false;close.focus();
+    };
+    const dismiss=()=>{
+      panel.hidden=true;
+      (returnFocusTarget?.isConnected?returnFocusTarget:open).focus();
+    };
+    const attach=(heading)=>{
+      if(heading.querySelector(":scope > .context-help-trigger"))return;
+      const section=heading.closest("section[id]"),key=section?.id||"overview";
+      const button=document.createElement("button");button.type="button";button.className="context-help-trigger";button.textContent="?";
+      button.setAttribute("aria-label","راهنمای "+(guides[key]?.[0]||heading.textContent.trim()));
+      button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","seller-help-panel");
+      button.addEventListener("click",()=>render(key,button));heading.append(button);
+    };
+    document.querySelectorAll("section[id] > h2, .section-head h2, article.panel > h3").forEach(attach);
+    open.addEventListener("click",()=>render("overview",open));
+    close.addEventListener("click",dismiss);
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!panel.hidden)dismiss()});
+    panel.querySelectorAll("a[href^='#']").forEach(link=>link.addEventListener("click",()=>{panel.hidden=true}));
+  })();
+</script>
+
 </body>
 </html>
