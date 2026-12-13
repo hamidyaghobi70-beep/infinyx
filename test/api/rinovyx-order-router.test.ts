@@ -86,6 +86,54 @@ function createDraftUpdatePool() {
   };
 }
 
+function createSellerPaymentAttestationPool() {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const receiptId = "00000000-0000-4000-8000-000000000060";
+  const orderId = "00000000-0000-4000-8000-000000000050";
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM tenant_memberships")) {
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM orders") && sql.includes("FOR UPDATE OF orders")) {
+        return { rows: [{
+          status: "confirmed",
+          total_minor_units: "1250000",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          financial_snapshot_id: "00000000-0000-4000-8000-000000000051",
+          calculation_version: "ofg-02-v1",
+          payable_total_minor_units: "1250000"
+        }], rowCount: 1 };
+      }
+      if (sql.includes("FROM rinovyx_order_payment_receipts")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("INSERT INTO rinovyx_order_payment_receipts")) {
+        return { rows: [{
+          receipt_id: receiptId,
+          order_id: orderId,
+          received_at: new Date("2026-12-13T09:00:00.000Z"),
+          amount_minor_units: "1250000",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          idempotency_key: values[7]
+        }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) },
+    calls
+  };
+}
+
 async function appWithPool(pool: unknown) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -139,6 +187,29 @@ describe("RINOVYX Order API boundary", () => {
     expect(forgedCampaign.status).toBe(400);
     expect(forgedCampaign.body).toEqual({ error: "invalid_order_fields" });
     expect(malformed.status).toBe(400);
+  });
+
+  it("records direct buyer-to-seller payment only as an unverified seller attestation", async () => {
+    const { pool, calls } = createSellerPaymentAttestationPool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/payment-receipt")
+      .query({ tenantId })
+      .send({ idempotencyKey: "seller-payment-attest-0001" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.receipt).toMatchObject({
+      assertionType: "seller_full_payment",
+      evidenceType: "seller_attestation",
+      verificationState: "seller_reported_unverified",
+      fundsFlow: "buyer_to_seller_direct",
+      independentlyVerified: false,
+      platformReceivedFunds: false,
+      reviewDueAt: null,
+      dueAt: null
+    });
+    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("rinovyx_commission_suspension_outbox"))).toBe(false);
   });
 
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
