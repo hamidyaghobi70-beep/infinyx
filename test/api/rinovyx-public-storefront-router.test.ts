@@ -13,7 +13,7 @@ describe("RINOVYX public storefront host routing", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders products without exposing an unmediated checkout form", async () => {
+  it("renders products with explicit direct buyer-to-seller payment disclosure", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
       slug: "atelier",
@@ -40,8 +40,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Atelier");
     expect(response.text).toContain("Handmade item");
-    expect(response.text).toContain("ثبت سفارش به‌زودی فعال می‌شود");
-    expect(response.text).toContain("اطلاعات تماس خریدار و فروشنده");
+    expect(response.text).toContain("خرید مستقیم از فروشنده");
+    expect(response.text).toContain("RINOVYX پرداخت خرید را دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
     expect(response.text).toContain("عدم موافقت");
@@ -49,7 +49,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("removeItem(visitorKeyName)");
     expect(response.text).not.toContain("order-form");
     expect(response.text).not.toContain('name="phone"');
-    expect(response.text).not.toContain("مستقیماً با فروشنده");
+    expect(response.text).toContain("مبلغ کالا را مستقیم به فروشنده بپردازید");
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
