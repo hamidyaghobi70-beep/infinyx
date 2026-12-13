@@ -302,6 +302,11 @@ async function newPage(workspaceResponse) {
       const id = path.split("/")[4];
       apiState.products = apiState.products.filter(item => item.productId !== id);
       payload = { status: "archived" };
+    } else if (status === 200 && path.startsWith("/api/store/products/") && method === "PATCH") {
+      const id = path.split("/")[4];
+      const product = apiState.products.find(item => item.productId === id);
+      if (!product) { status = 404; payload = { error: "product_not_found" }; }
+      else { Object.assign(product, request.postDataJSON()); payload = { status: "updated" }; }
     } else if (status === 200 && path === "/api/store/customers") {
       if (method === "GET") payload = { customers: apiState.customers };
       else if (method === "POST") {
@@ -497,7 +502,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).click();
     await page.locator("#order-list").getByText("تأییدشده").waitFor();
     assert.equal(test.apiState.orders[0].status, "confirmed");
-    assert.equal(test.apiState.mutationHeaders.length, 5);
+    assert.equal(test.apiState.mutationHeaders.length, 6);
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
     const localizedDate = await page.locator("#recent-orders tr td").nth(3).textContent();
     assert.ok(localizedDate && localizedDate !== "—", "order timestamps must render in the Store timezone");
@@ -507,6 +512,19 @@ try {
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
+
+    await page.locator("#product-list").getByText("ویرایش مشخصات محصول").click();
+    await page.locator("#product-list [name=name]").fill("محصول ویرایش‌شده");
+    await page.locator("#product-list [name=sku]").fill("SKU-EDITED");
+    await page.locator("#product-list [name=description]").fill("توضیحات به‌روزشده");
+    await page.locator("#product-list [name=price]").fill("21.00");
+    await page.locator("#product-list").getByRole("button", { name: "ذخیره مشخصات" }).click();
+    await page.locator("#product-list").getByText(/محصول ویرایش‌شده/u).waitFor();
+    assert.equal(test.apiState.products[0].name, "محصول ویرایش‌شده");
+    assert.equal(test.apiState.products[0].sku, "SKU-EDITED");
+    assert.equal(test.apiState.products[0].price, "21.00");
+    assert.equal(test.apiState.products[0].description, "توضیحات به‌روزشده");
+
 
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
