@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { reconcileAuthenticatedBankFeedPage } from "../../src/finance/bank-reconciliation-worker.js";
+import { PostgresBankFeedCursorStore, reconcileAuthenticatedBankFeedPage, runBankReconciliationCycle } from "../../src/finance/bank-reconciliation-worker.js";
 import type { VerifiedBankTransaction } from "../../src/finance/bank-reconciliation.js";
 
 const transaction: VerifiedBankTransaction & { readonly postedAt: string } = {
@@ -43,5 +43,46 @@ describe("bank reconciliation worker boundary", () => {
       providerCode: "bank-melli", transactions: [{ ...transaction, amountMinorUnits: "01" }], nextCursor: null
     })).rejects.toThrow();
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+it("loads and advances the opaque cursor only through restricted database functions", async () => {
+  const query = vi.fn()
+    .mockResolvedValueOnce({ rows: [{ cursor: "cursor-1" }] })
+    .mockResolvedValueOnce({ rows: [] });
+  const store = new PostgresBankFeedCursorStore({ query } as never, "a".repeat(64));
+  expect(await store.load("bank-melli")).toBe("cursor-1");
+  await store.save("bank-melli", "cursor-2");
+  expect(query).toHaveBeenNthCalledWith(1,
+    "SELECT public.rinovyx_get_bank_feed_cursor($1, $2) AS cursor",
+    ["bank-melli", "a".repeat(64)]);
+  expect(query).toHaveBeenNthCalledWith(2,
+    "SELECT public.rinovyx_advance_bank_feed_cursor($1, $2, $3)",
+    ["bank-melli", "a".repeat(64), "cursor-2"]);
+});
+
+it("processes a page before advancing the cursor and reports reconciliation totals", async () => {
+  const order: string[] = [];
+  const query = vi.fn(async () => {
+    order.push("reconcile");
+    return { rows: [{ result: { kind: "matched", bankTransactionId: "bank-tx-1" } }] };
+  });
+  const adapter = {
+    fetchPostedTransactions: vi.fn(async (cursor: string | null) => {
+      expect(cursor).toBe("cursor-1");
+      return { providerCode: "bank-melli", transactions: [transaction], nextCursor: "cursor-2" };
+    })
+  };
+  const cursorStore = {
+    load: vi.fn(async () => "cursor-1"),
+    save: vi.fn(async () => { order.push("advance"); })
+  };
+  const result = await runBankReconciliationCycle(
+    "bank-melli", adapter, cursorStore, { query } as never
+  );
+  expect(order).toEqual(["reconcile", "advance"]);
+  expect(result).toMatchObject({
+    providerCode: "bank-melli", processedCount: 1, matchedCount: 1,
+    unmatchedCount: 0, duplicateCount: 0, nextCursor: "cursor-2"
   });
 });
