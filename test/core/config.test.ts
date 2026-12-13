@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,7 +25,8 @@ function privateRuntimeEnvironment() {
     API_AUDIENCE: "https://rinovyx-api.private",
     SESSION_ENCRYPTION_KEY_BASE64: testKey,
     TRANSACTION_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 8).toString("base64"),
-    RATE_LIMIT_HASH_KEY_BASE64: Buffer.alloc(32, 9).toString("base64")
+    RATE_LIMIT_HASH_KEY_BASE64: Buffer.alloc(32, 9).toString("base64"),
+    RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: Buffer.alloc(32, 10).toString("base64")
   };
 }
 
@@ -46,6 +48,34 @@ function privateStagingEnvironment() {
 }
 
 describe("Private Alpha runtime configuration", () => {
+  it("documents the complete private runtime and buyer-contact secret contract in .env.example", () => {
+    const template = readFileSync(new URL("../../.env.example", import.meta.url), "utf8");
+    for (const setting of [
+      "AUDIT_DB_PATH",
+      "RINOVYX_DEPLOYMENT_ENV",
+      "RINOVYX_AUTHENTICATED_API_ENABLED",
+      "DATABASE_URL",
+      "DATABASE_SSL",
+      "DATABASE_SSL_CA",
+      "DATABASE_SSL_SERVERNAME",
+      "OIDC_ISSUER",
+      "OIDC_CLIENT_ID",
+      "OIDC_CLIENT_SECRET",
+      "OIDC_REDIRECT_URI",
+      "PUBLIC_ORIGIN",
+      "OIDC_MFA_REQUIRED_ACR",
+      "OIDC_MFA_REQUIRED_AMR",
+      "OIDC_MFA_MAX_AGE_SECONDS",
+      "API_AUDIENCE",
+      "SESSION_ENCRYPTION_KEY_BASE64",
+      "TRANSACTION_ENCRYPTION_KEY_BASE64",
+      "RATE_LIMIT_HASH_KEY_BASE64",
+      "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY"
+    ]) {
+      expect(template, `.env.example must document ${setting}`).toContain(setting);
+    }
+  });
+
   it("requires an explicitly configured absolute Audit database path", () => {
     expect(() => loadConfig({})).toThrow();
     expect(() => loadConfig({ AUDIT_DB_PATH: "relative/audit.sqlite" })).toThrow();
@@ -169,12 +199,31 @@ describe("Private Alpha runtime configuration", () => {
       ...privateRuntimeEnvironment(),
       RATE_LIMIT_HASH_KEY_BASE64: Buffer.alloc(16, 1).toString("base64")
     })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: "not-a-key"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: Buffer.alloc(16, 2).toString("base64")
+    })).toThrow();
   });
 
-  it("requires independent session, transaction and rate-limit keys", () => {
+  it("requires independent session, transaction, rate-limit and buyer-contact keys", () => {
     expect(() => loadConfig({
       ...privateRuntimeEnvironment(),
       TRANSACTION_ENCRYPTION_KEY_BASE64: testKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: testKey
+    })).toThrow();
+  });
+
+  it("requires buyer-contact encryption before authenticated runtime activation", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: undefined
     })).toThrow();
   });
 

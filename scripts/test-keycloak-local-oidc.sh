@@ -281,6 +281,7 @@ NODE
   SESSION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
   TRANSACTION_ENCRYPTION_KEY_BASE64="$(openssl rand -base64 32)" \
   RATE_LIMIT_HASH_KEY_BASE64="$(openssl rand -base64 32)" \
+  RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
   NODE_EXTRA_CA_CERTS="$tmp_dir/localhost.crt" \
   node dist/server.js >"$tmp_dir/authenticated-runtime.log" 2>&1 &
   runtime_pid=$!
