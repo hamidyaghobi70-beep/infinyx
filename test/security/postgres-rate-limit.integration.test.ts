@@ -16,8 +16,8 @@ function makeStore(windowMs = 60_000) {
   return store;
 }
 
-function keyHash(key: string): Buffer {
-  return createHmac("sha256", rateLimitHashKey).update(key, "utf8").digest();
+function keyHash(key: string, prefix = "infinyx-api"): Buffer {
+  return createHmac("sha256", rateLimitHashKey).update(prefix, "utf8").update("\0").update(key, "utf8").digest();
 }
 
 suite("PostgreSQL shared rate-limit store integration", () => {
@@ -56,6 +56,24 @@ suite("PostgreSQL shared rate-limit store integration", () => {
     await expect(first.get(key)).resolves.toMatchObject({ totalHits: 21 });
     await first.resetKey(key);
     await expect(second.get(key)).resolves.toBeUndefined();
+  });
+
+  it("isolates counters across namespaces while sharing counters within a namespace", async () => {
+    const key = `shared-client-${randomUUID()}`;
+    const defaultStore = makeStore();
+    const companionStore = new PostgresRateLimitStore(pool, rateLimitHashKey, "rinovyx-companion");
+    companionStore.init({ windowMs: 60_000 } as Options);
+
+    await expect(defaultStore.increment(key)).resolves.toMatchObject({ totalHits: 1 });
+    await expect(defaultStore.increment(key)).resolves.toMatchObject({ totalHits: 2 });
+    await expect(companionStore.increment(key)).resolves.toMatchObject({ totalHits: 1 });
+    await expect(companionStore.increment(key)).resolves.toMatchObject({ totalHits: 2 });
+    await expect(defaultStore.get(key)).resolves.toMatchObject({ totalHits: 2 });
+    await expect(companionStore.get(key)).resolves.toMatchObject({ totalHits: 2 });
+
+    await pool.query("DELETE FROM api_rate_limit_counters WHERE key_hash = ANY($1::bytea[])", [
+      [keyHash(key), keyHash(key, "rinovyx-companion")]
+    ]);
   });
 
   it("starts a fresh window after expiry and removes stale rows in bounded cleanup", async () => {

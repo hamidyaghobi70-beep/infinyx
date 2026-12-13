@@ -1,6 +1,8 @@
 import { Router } from "express";
+import type { Store } from "express-rate-limit";
 import type { Pool } from "pg";
 import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
+import { createRinovyxCompanionRouter } from "./rinovyx-companion-router.js";
 import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
@@ -31,12 +33,14 @@ import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
  * through createAuthenticatedApiApp so session authentication and CSRF run
  * before route handlers and request-body parsing.
  */
-export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: PlatformFinanceMfaPolicy): Router {
+export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: PlatformFinanceMfaPolicy, companionRateLimitStore?: Store): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
+  // Companion turns are authenticated and CSRF-protected by the parent /api boundary.
+  router.use(createRinovyxCompanionRouter(companionRateLimitStore));
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
