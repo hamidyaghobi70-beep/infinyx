@@ -104,6 +104,45 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.recommendedActions.join(" ")).not.toContain("عملکرد محتوا را فقط با داده‌های واقعی");
   });
 
+  it("stays deterministic and evidence-bounded across product categories and channels", () => {
+    const products = [
+      {
+        productName: "کیف پارچه‌ای",
+        productCategory: "کیف و اکسسوری",
+        productDescription: "کیف پارچه‌ای با ابعاد ۳۰ در ۲۰ سانتی‌متر و بند قابل تنظیم."
+      },
+      {
+        productName: "مربای خانگی",
+        productCategory: "مواد غذایی",
+        productDescription: "مربای خانگی تهیه‌شده از میوه‌های ثبت‌شده در توضیحات محصول."
+      },
+      {
+        productName: "دفتر خط‌دار",
+        productCategory: "نوشت‌افزار",
+        productDescription: "دفتر خط‌دار با جلد مقوایی و ۸۰ برگ."
+      },
+      {
+        productName: "چراغ مطالعه",
+        productCategory: "خانه و روشنایی",
+        productDescription: "چراغ مطالعه با پایه قابل تنظیم و بدنه فلزی."
+      }
+    ] as const;
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    for (const product of products) {
+      for (const channel of channels) {
+        const context = { ...base, ...product, channel };
+        const first = createRinovyxMarketingDraft(context);
+        const second = createRinovyxMarketingDraft(context);
+        expect(first).toEqual(second);
+        expect(first.variants).toHaveLength(3);
+        expect(first.variants.every(variant => variant.includes(product.productName))).toBe(true);
+        expect(first.variants.every(variant => variant.includes(product.productDescription))).toBe(true);
+        expect(first.destinationUrl).toBe("https://shop.rinovyx.ir/");
+        expect(first.variants.join(" ")).not.toMatch(/بهترین|پرفروش|تضمینی|تخفیف ویژه|ارسال رایگان|درمان قطعی/u);
+      }
+    }
+  });
+
   it("blocks direct seller contact details and external links from promotional copy", () => {
     const riskyDescriptions = [
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. سفارش با شماره 09121234567 تماس بگیرید.",
