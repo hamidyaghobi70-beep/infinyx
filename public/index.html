@@ -584,6 +584,9 @@
   });
 
   async function loadOrderCases(orderId) {
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    if(!tenantId)return;
     const panel=$("order-case-panel");
     const list=$("order-case-list");
     panel.hidden=false;
@@ -591,7 +594,8 @@
     list.textContent="";
     setFormStatus("order-case-status","در حال دریافت پرونده‌های خریدار…");
     try {
-      const result=await api("/store/orders/"+encodeURIComponent(orderId)+"/customer-cases?tenantId="+encodeURIComponent(selectedTenantId));
+      const result=await api("/store/orders/"+encodeURIComponent(orderId)+"/customer-cases?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       const cases=Array.isArray(result.cases)?result.cases:[];
       const typeLabels={cancellation:"درخواست لغو",return:"درخواست مرجوعی",complaint:"شکایت"};
       const reasonLabels={changed_mind:"تغییر تصمیم",duplicate_order:"سفارش تکراری",wrong_item:"کالای اشتباه",damaged_item:"کالای آسیب‌دیده",not_as_described:"مغایرت با توضیحات",delivery_issue:"مشکل ارسال",product_quality:"کیفیت محصول",seller_promise:"مغایرت با وعده فروشنده",other:"سایر"};
@@ -607,7 +611,7 @@
           [["received","ثبت دریافت"],["reviewing","در حال بررسی"],["need_buyer_action","درخواست اقدام خریدار"],["cannot_process","عدم امکان انجام"],["closed_no_order_change","بستن پرونده بدون تغییر سفارش"]].forEach(([code,label])=>{
             actions.push({label,run:async()=>{
               try{
-                await api("/store/orders/"+encodeURIComponent(orderId)+"/customer-cases/"+encodeURIComponent(item.caseId)+"/respond?tenantId="+encodeURIComponent(selectedTenantId),"POST",{responseCode:code});
+                await api("/store/orders/"+encodeURIComponent(orderId)+"/customer-cases/"+encodeURIComponent(item.caseId)+"/respond?tenantId="+encodeURIComponent(tenantId),"POST",{responseCode:code});
                 await loadOrderCases(orderId);
               }catch{setFormStatus("order-case-status","ثبت پاسخ پرونده انجام نشد.","error");}
             }});
@@ -618,6 +622,7 @@
       setFormStatus("order-case-status",cases.length+" پرونده بارگذاری شد.","success");
       panel.scrollIntoView({behavior:"smooth",block:"start"});
     }catch{
+      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       showEmpty(list,"پرونده‌ها در دسترس نیستند","مجوز سفارش‌خوانی یا اتصال سرویس را بررسی کنید.");
       setFormStatus("order-case-status","دریافت پرونده‌ها انجام نشد.","error");
     }
