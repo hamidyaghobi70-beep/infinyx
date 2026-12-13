@@ -195,6 +195,13 @@ exports.up = pgm => {
       IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32 THEN
         RETURN NULL;
       END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.rinovyx_public_order_receipt_confirmations confirmation
+         WHERE confirmation.token_hash = requested_token_hash
+           AND confirmation.expires_at > clock_timestamp()
+      ) THEN
+        RETURN NULL;
+      END IF;
       SELECT jsonb_build_object(
         'cases', COALESCE(jsonb_agg(
           jsonb_build_object(
