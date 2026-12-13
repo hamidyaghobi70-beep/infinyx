@@ -32,8 +32,7 @@ export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
     private readonly accountFingerprint: string
   ) {
     if (!servicePool || typeof servicePool.query !== "function" ||
-        typeof accountFingerprint !== "string" || accountFingerprint.length < 32 ||
-        accountFingerprint.length > 128) {
+        !/^[a-f0-9]{64}$/u.test(accountFingerprint)) {
       throw new TypeError("Invalid bank feed cursor store configuration.");
     }
   }
@@ -164,8 +163,7 @@ export async function reconcileAuthenticatedBankFeedPage(
  * Pulls one provider page, persists every transaction idempotently, then
  * advances the opaque provider cursor. If cursor persistence fails, replaying
  * the page is safe because the database enforces provider transaction identity.
- * The scheduler must ensure only one active poller per provider/account until
- * a provider-specific distributed lease is implemented.
+ * A database-backed expiring lease serializes cycles across worker instances.
  */
 export async function runBankReconciliationCycle(
   providerCode: string,
