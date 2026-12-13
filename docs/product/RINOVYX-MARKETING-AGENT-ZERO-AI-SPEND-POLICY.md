@@ -36,7 +36,7 @@ This is a zero-AI-spend constraint. It is not a claim that hosting, database, do
 
 ## V0.1 capability statement
 
-The agent is a local-first marketing planning and campaign-attribution assistant. It can create structured content drafts from store/product facts, produce audience hypotheses, propose checklists and KPIs, and report attributed outcomes. It must not be described as using an external generative AI model in this release.
+The implemented agent is currently a local-first marketing content-drafting and campaign-reporting assistant. It can create structured content drafts from store/product facts and report outcomes already recorded in RINOVYX. It does not yet autonomously discover or contact prospects, ingest social-platform leads, create agent-originated customer records, or execute customer follow-up. Do not market the current endpoint as an autonomous acquisition agent. The intended distinction between seller-owned and RINOVYX-agent acquisition, including contact mediation and trusted provenance requirements, is specified in `docs/architecture/RINOVYX-ACQUISITION-PROVENANCE-AND-CONTACT-MEDIATION-ADR-001.md`. Until that end-to-end path is implemented, unknown/public-storefront provenance remains private and public checkout stays disabled. The implementation must not be described as using an external generative AI model in this release.
 
 ## Verification checklist
 

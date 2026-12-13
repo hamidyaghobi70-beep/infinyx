@@ -8,6 +8,7 @@ import { createRinovyxMarketingRouter } from "../../src/api/rinovyx-marketing-ro
 import { createRinovyxMarketingAgentRouter } from "../../src/api/rinovyx-marketing-agent-router.js";
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
@@ -95,6 +96,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     app.use(createRinovyxMarketingAgentRouter(appPool));
     app.use(createRinovyxCustomerRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxFulfillmentRouter(appPool));
 
     const ownerPrincipal = await createTestPrincipal({
       issuer: "https://issuer.rinovyx.integration.test",
@@ -109,6 +111,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
     ownerApp.use(express.json());
     ownerApp.use(createRinovyxOrderRouter(appPool));
+    ownerApp.use(createRinovyxFulfillmentRouter(appPool));
     ownerApp.use(createRinovyxCommissionRouter(appPool));
   }, 30_000);
 
@@ -123,7 +126,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     }
   });
 
-  it("records seller-confirmed full payment with database time, 24-hour due time and immutable idempotency", async () => {
+  it("records seller-reported direct payment attestation without platform review scheduling", async () => {
     const created = await request(ownerApp)
       .post("/store/orders")
       .query({ tenantId })
@@ -149,8 +152,15 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       currencyCode: "IRR",
       assertionType: "seller_full_payment"
     });
-    expect(new Date(first.body.receipt.dueAt).getTime() - new Date(first.body.receipt.receivedAt).getTime())
-      .toBe(24 * 60 * 60 * 1000);
+    expect(first.body.receipt).toMatchObject({
+      evidenceType: "seller_attestation",
+      verificationState: "seller_reported_unverified",
+      fundsFlow: "buyer_to_seller_direct",
+      independentlyVerified: false,
+      platformReceivedFunds: false,
+      reviewDueAt: null,
+      dueAt: null
+    });
 
     const replay = await request(ownerApp)
       .post(`/store/orders/${orderId}/payment-receipt`)
@@ -160,7 +170,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     expect(replay.body.replayed).toBe(true);
     expect(replay.body.receipt.receiptId).toBe(first.body.receipt.receiptId);
     expect(replay.body.receipt.receivedAt).toBe(first.body.receipt.receivedAt);
-    expect(replay.body.receipt.dueAt).toBe(first.body.receipt.dueAt);
+    expect(replay.body.receipt.dueAt).toBeNull();
 
     const conflictingKey = `receipt-${randomUUID()}`;
     const conflict = await request(ownerApp)
@@ -188,21 +198,30 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       recorded_by_user_id: ownerUserId,
       amount_minor_units: "125000"
     });
-    const outbox = await adminPool.query<{
-      state: string; due_at: Date | string; next_attempt_at: Date | string; attempt_count: number;
-    }>(
-      `SELECT state, due_at, next_attempt_at, attempt_count
-         FROM rinovyx_commission_suspension_outbox
+    const outbox = await adminPool.query(
+      `SELECT job_id FROM rinovyx_commission_suspension_outbox
         WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
       [tenantId, first.body.receipt.receiptId]
     );
-    expect(outbox.rows).toHaveLength(1);
-    expect(outbox.rows[0].state).toBe("pending");
-    expect(outbox.rows[0].attempt_count).toBe(0);
-    expect(new Date(outbox.rows[0].due_at).getTime())
-      .toBe(new Date(first.body.receipt.dueAt).getTime());
-    expect(new Date(outbox.rows[0].next_attempt_at).getTime())
-      .toBe(new Date(first.body.receipt.dueAt).getTime());
+    expect(outbox.rows).toHaveLength(0);
+
+    // The historical outbox's lease guards remain tested using an isolated
+    // fixture. The live seller attestation above must not enqueue this work.
+    const fixtureJobId = randomUUID();
+    const receiptDeadline = await adminPool.query<{ due_at: Date | string }>(
+      `SELECT (received_at + interval '24 hours')::text AS due_at
+         FROM rinovyx_order_payment_receipts
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    );
+    const fixtureDueAt = receiptDeadline.rows[0]?.due_at;
+    expect(fixtureDueAt).toBeTruthy();
+    await adminPool.query(
+      `INSERT INTO rinovyx_commission_suspension_outbox
+        (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
+       VALUES ($1::uuid, $2, $3::uuid, $4::timestamptz, $4::timestamptz)`,
+      [fixtureJobId, tenantId, first.body.receipt.receiptId, fixtureDueAt]
+    );
     await expect(adminPool.query(
       `UPDATE rinovyx_order_payment_receipts SET amount_minor_units = 1
         WHERE tenant_id = $1 AND order_id = $2::uuid`,
@@ -554,6 +573,15 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
       .query({ tenantId })
       .send({});
     expect(confirmed.status).toBe(200);
+
+    for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
+      const advanced = await request(ownerApp)
+        .post(`/store/orders/${orderId}/fulfillment/advance`)
+        .query({ tenantId: tenantId })
+        .send({});
+      expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
+      expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
+    }
 
     const fulfilled = await request(ownerApp)
       .post(`/store/orders/${orderId}/fulfill`)

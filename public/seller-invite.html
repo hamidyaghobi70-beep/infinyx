@@ -23,7 +23,7 @@ h1{font-size:clamp(24px,4vw,34px);margin:20px 0 12px}p{color:#655d70;line-height
 <h1>دعوت فروشنده به RINOVYX</h1>
 <p>یکی از فروشندگان فعال در RINOVYX شما را دعوت کرده است. با ساخت حساب و ایجاد فضای کاری، می‌توانید فروشگاه مستقل خود را راه‌اندازی و محصولاتتان را آنلاین معرفی کنید.</p>
 <a class="action" href="/auth/login">ورود یا ساخت حساب و شروع فروشگاه</a>
-<p class="note">ثبت‌نام و ایجاد فروشگاه پس از ورود و تکمیل اطلاعات فضای کاری انجام می‌شود. این دعوت به‌تنهایی هیچ تعهد مالی یا پاداشی ایجاد نمی‌کند.</p>
+<p class="note">ثبت‌نام و ایجاد فروشگاه پس از ورود و تکمیل اطلاعات فضای کاری انجام می‌شود. کد دعوت برای ثبت منبع معرفی تا ۷ روز در همین مرورگر نگهداری می‌شود؛ این دعوت تعهد مالی یا پاداشی ایجاد نمی‌کند.</p>
 <button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button>
 </main>
 <aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی">
@@ -38,6 +38,10 @@ h1{font-size:clamp(24px,4vw,34px);margin:20px 0 12px}p{color:#655d70;line-height
   var settings=document.getElementById("privacy-settings");
   var accept=document.getElementById("privacy-accept");
   var reject=document.getElementById("privacy-reject");
+  var referralCode=new URLSearchParams(location.search).get("rvx_ref");
+  if(typeof referralCode==="string"&&/^[A-F0-9]{16,24}$/.test(referralCode)){
+    try{document.cookie="rinovyx_seller_ref="+encodeURIComponent(referralCode)+"; Max-Age=604800; Path=/; SameSite=Lax; Secure";}catch(_error){}
+  }
   var consentKey="rinovyx.analytics.consent.v1";
   var visitorKeyName="rinovyx.growth.visitor.v1";
   function track(){

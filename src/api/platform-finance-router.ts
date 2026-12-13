@@ -119,6 +119,21 @@ export function createPlatformFinanceRouter(
   if (mfaPolicy !== undefined) validatePlatformFinanceMfaPolicy(mfaPolicy);
   const router = Router();
 
+  router.get("/finance/commission-reviews", (request: Request, response: Response): void => {
+    void withPlatformTransaction(
+      pool, request, response, "platform.finance.settlement.read",
+      async client => {
+        const result = await client.query<{ result: unknown }>(
+          "SELECT public.platform_list_due_commission_reviews($1::uuid) AS result",
+          [getAuthenticatedPrincipal(request)!.userId]
+        );
+        return result.rows[0]?.result ?? [];
+      }
+    ).then(reviews => {
+      if (reviews !== null) response.status(200).json({ reviews });
+    });
+  });
+
   router.get("/finance/settlements", (request: Request, response: Response): void => {
     void withPlatformTransaction(
       pool, request, response, "platform.finance.settlement.read",

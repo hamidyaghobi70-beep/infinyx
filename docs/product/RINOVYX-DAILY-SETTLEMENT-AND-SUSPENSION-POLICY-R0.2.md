@@ -3,22 +3,21 @@
 - Document ID: RINOVYX-SETTLEMENT-POLICY-001
 - Revision: R0.2
 - Supersedes: R0.1
-- Status: FOUNDER-DIRECTED PRODUCT POLICY — DRAFT FOR CONTRACT / LEGAL / ACCOUNTING REVIEW
+- Status: FOUNDER-DIRECTED PRODUCT POLICY — DEC-FIN-09 CONTROLS V0.1; CONTRACT / LEGAL / ACCOUNTING REVIEW REQUIRED
 - Time zone: Asia/Tehran
 - Runtime status: PRIVATE MVP PARTIALLY IMPLEMENTED — MANUAL ROUTES, POSTGRESQL RLS, LEDGER AND INTEGRATION TESTS; PRIVATE STAGING NOT PROVISIONED
 - Financial execution: NOT AUTHORIZED
 
 ## 1. Daily settlement window
 
-RINOVYX uses one fixed Tehran calendar-day settlement window, not a rolling 24-hour timer per order.
+RINOVYX groups commission statements by Tehran calendar date and currency for clear reporting, but the payment due clock is a rolling 24 elapsed hours from each valid, immutable, database-recorded seller customer-payment receipt timestamp.
 
-- Opens at 00:00:00 Asia/Tehran, inclusive.
-- Closes at 00:00:00 Asia/Tehran on the following calendar day, exclusive.
-- Sales at 13:00, 16:00 and 18:00 are grouped into the same daily merchant statement.
-- The merchant is not asked to pay after each individual order.
-- During the day, the merchant sees an accumulating statement and receives a small number of scheduled, respectful reminders.
-- A reminder does not pause marketing or sales support.
-- At the cutoff, the day's statement is closed and the full undisputed balance becomes due.
+- The database records `received_at`; the due instant is `received_at + interval '24 hours'`. The client cannot supply or alter either timestamp.
+- Sales received at different times may appear in the same Tehran-day statement, while each eligible commission obligation retains its own due instant.
+- The merchant is not asked to pay immediately after each order; the 24-hour period begins from the recorded receipt event.
+- The merchant sees an accumulating statement and the exact due instant for each eligible obligation.
+- Reminders, if enabled, are scheduled relative to the persisted due instant and do not pause marketing or sales support.
+- Statement grouping never moves, shortens or resets an individual obligation's 24-hour due clock.
 
 All statement totals are separated by currency. No implicit FX conversion is allowed.
 
@@ -27,9 +26,9 @@ All statement totals are separated by currency. No implicit FX conversion is all
 For the first release, a sale enters the daily commission statement only after:
 1. The order is confirmed and attributable to RINOVYX.
 2. The merchant confirms receipt of the customer's payment, or an explicitly approved reliable evidence source confirms it.
-3. The eligible net merchandise basis can be calculated from the immutable order snapshot.
+3. The eligible gross merchandise basis before store-funded discounts can be calculated from the immutable order snapshot.
 
-No commission percentage has been approved by Founder. The 5% (500 basis points) figure in earlier drafts is provisional only and is not an authoritative rate. Runtime assessment must fail closed until a Founder-approved flat rate is recorded as an active, versioned rule; no assessment or commission ledger entry may be created without it.
+For the V2 pilot, the Founder-approved category rates are recorded in `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md` and the immutable `pilot-2026-12-v2` policy version. Commission is calculated from each order item's gross merchandise amount before store-funded discounts; separately identified tax, shipping, delivery and payment fees are excluded. Runtime assessment must fail closed unless the seller has accepted the exact active, versioned V2 terms and each order item has a matching immutable category/rate snapshot.
 
 Commission is calculated per eligible order in integer minor units using half-up rounding. The basis excludes tax, shipping, delivery and separately stated payment fees, and excludes cancelled, duplicate, non-attributable and unpaid orders.
 
@@ -40,25 +39,24 @@ A later return, refund or chargeback creates a linked adjustment in a later stat
 - The daily statement is continuously visible to the merchant.
 - Reminders are scheduled at configured times (initial proposal: 18:00, 21:00 and 23:30 Tehran time).
 - Reminders are idempotent and do not create a new payable or duplicate ledger entry.
-- The merchant pays the full undisputed daily amount by the 00:00 cutoff.
-- A submitted screenshot or payment reference is not proof of receipt.
-- Only an independent RINOVYX platform finance verifier, different from the submitter, may verify a payment after human bank reconciliation and fresh provider-verified MFA. Tenant owners and administrators cannot verify or reject platform payments. Legacy tenant verification/rejection routes are disabled.
-- Partial payments remain recorded but do not settle the statement or prevent suspension unless a separately approved contract rule says otherwise.
+- Each eligible commission obligation becomes due 24 elapsed hours after its database-recorded customer-payment receipt timestamp.
+- A submitted screenshot or payment reference is a claim, not proof of receipt.
+- Only an independent RINOVYX platform finance verifier, different from the submitter, may verify a merchant-to-platform settlement after bank reconciliation and fresh provider-verified MFA. Tenant owners and administrators cannot verify or reject platform settlement claims. Legacy tenant verification/rejection routes are disabled.
+- Partial payments remain recorded and are reconciled only to the verified amount; an unresolved or ambiguous payment outcome remains unresolved.
+- Expiry of the 24-hour due clock routes the obligation to manual finance review; it does not automatically suspend the store.
 
-## 4. Suspension — minimum 24 elapsed hours
+## 4. Overdue finance review — no automatic suspension in V0.1
 
-If any undisputed amount remains unpaid at the daily cutoff:
+The 24-hour deadline is a review trigger, not an authorization to suspend a store.
 
-1. The merchant's new RINOVYX growth services are suspended from the next settlement day.
-2. The minimum suspension period is 24 elapsed hours from the cutoff instant.
-3. Payment during those 24 hours does not shorten the minimum suspension period.
-4. Reactivation requires BOTH:
-   - the minimum 24-hour period has elapsed; and
-   - all undisputed overdue statements have been verified as paid.
-5. If payment is still outstanding after the minimum period, suspension continues until verified payment.
-6. Reactivation is an audited, idempotent state transition.
+1. The due clock is derived from the immutable, database-owned seller customer-payment receipt timestamp.
+2. At expiry, the overdue item is routed to manual finance review with its statement, currency, payment claims, dispute state and audit evidence.
+3. A seller assertion, buyer-uploaded screenshot, payment reference or elapsed deadline is not by itself proof that a commission balance is unpaid or payable.
+4. Only trusted finance verification may settle a payment claim. Ambiguous payment outcomes remain unresolved; disputed amounts are excluded from enforcement while the undisputed amount remains reviewable.
+5. **Automatic store suspension and automatic growth-service restriction are prohibited in V0.1.** No worker or scheduler may suspend a merchant.
+6. Any future access restriction requires a separate Founder decision and operational authorization, valid notice, human review, appeal and a documented restoration mechanism.
 
-Suspension blocks new campaign activation/execution, new RINOVYX-sourced acquisition and new commission-generating services. It does not delete the merchant's data or block dashboard access, statements, payment submission, support, disputes, existing customer orders or the merchant's own fulfilment obligations.
+The merchant retains dashboard access, statements, payment submission, support, dispute handling, existing customer orders and fulfilment obligations. No data or records may be deleted because of an overdue balance.
 
 ## 5. Failure and dispute handling
 
@@ -100,3 +98,14 @@ Founder approval of the commission percentage and calculation basis, merchant co
 10. RLS prevents cross-tenant reads and writes.
 11. Duplicate close jobs and commands are idempotent.
 12. Scheduler and payment-verification failures do not create false suspensions.
+
+
+## Founder-approved V1 direct settlement and revenue scope (2026-12-13)
+
+This policy must be read under the approved direct-settlement model:
+- Buyer pays seller directly. RINOVYX does not collect, hold, route, verify, refund or disburse buyer purchase money.
+- The seller's recorded customer-payment receipt is a seller attestation used as a sale/commission accounting event; it is not a bank verification performed by RINOVYX.
+- RINOVYX receives only its own commission payments from sellers and subscription fees from subscribers. Commission and subscription receipts must remain separate.
+- Any 24-hour deadline is a manual finance-review trigger only. Automatic store suspension and automatic growth-service restriction are prohibited for V0.1/V1 unless a later Founder decision explicitly changes this policy.
+- The acceptance criteria in this historical R0.2 draft that describe automatic suspension, minimum suspension duration, or automatic reactivation are superseded and are not V1 requirements.
+- This document does not authorize live bank integrations, real transfers, production activation or public launch.

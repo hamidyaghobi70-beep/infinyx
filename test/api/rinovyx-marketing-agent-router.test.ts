@@ -175,6 +175,8 @@ describe("RINOVYX marketing agent API boundary", () => {
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
+    expect(statements.some(sql => sql.includes("p.availability_status = 'active'"))).toBe(true);
+    expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
   });

@@ -1,8 +1,9 @@
-import type { Express } from "express";
+import { Router, type Express } from "express";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
+import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router">;
 
@@ -18,5 +19,8 @@ export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
   const router = createRinovyxAuthenticatedApiRouter(options.pool, options.oidc.platformFinanceMfaPolicy);
-  return createAuthenticatedApiApp({ ...options, router, publicRouter: createRinovyxPublicStorefrontRouter(options.pool) });
+  const publicRouter = Router();
+  publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
+  publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
+  return createAuthenticatedApiApp({ ...options, router, publicRouter });
 }

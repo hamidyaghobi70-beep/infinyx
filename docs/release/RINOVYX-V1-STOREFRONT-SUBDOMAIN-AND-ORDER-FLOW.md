@@ -18,12 +18,12 @@ The slug is tenant-owned, unique, and cannot use platform-reserved labels such a
 - Public catalog API: `GET /api/public/storefront`.
 - Public order request: `POST /api/public/storefront/orders`.
 - Public order requests are created as seller-review drafts, with customer contact and item price/category/policy snapshots. They do not confirm a sale, collect buyer funds, or create a commission assessment.
-- Seller order records expose `orderOrigin=storefront` so public requests are distinguishable from orders manually entered in the seller panel.
+- Seller order records expose `orderOrigin=storefront` so public requests are distinguishable from orders manually entered in the seller panel. `orderOrigin` describes the order transport path; it is not proof of acquisition ownership. Acquisition provenance is a separate dimension and must follow the ADR linked below.
 - Commission assessment for storefront orders uses the category rate frozen on each order item and reconciles each item against OFG-02 financial allocations and payment receipt evidence.
 
 ## Public order rules shown to buyers
 
-The storefront identifies the submission as a request, not an accepted order or payment. Buyers are told to confirm the final price, shipping cost and timing, cancellation/return terms, warranty, and complaint handling directly with the seller before paying. RINOVYX does not receive buyer funds. The seller remains responsible for product claims, final pricing, payment collection, fulfillment, returns, refunds, and after-sales service.
+The storefront must identify the submission as a request, not an accepted order or payment. Contact rules depend on acquisition provenance, not merely on the fact that an order used the storefront. For a verified seller-owned acquisition, the seller may continue direct communication through the seller's own channel, subject to applicable consent and privacy requirements; the storefront must not imply that this relationship is universally blocked. For a RINOVYX-agent or RINOVYX-platform acquisition, RINOVYX mediates buyer communication, order updates, support, complaints and follow-up, and the seller must not receive buyer private contact details. Unknown or conflicting provenance uses the more protective mediated posture. See `docs/architecture/RINOVYX-ACQUISITION-PROVENANCE-AND-CONTACT-MEDIATION-ADR-001.md`. The buyer may pay the seller directly only through verified seller receiving instructions presented in the RINOVYX flow; RINOVYX does not custody buyer funds. The seller remains responsible for product claims, final pricing, receiving customer payment, fulfillment, returns, refunds and after-sales service.
 
 ## Required hosting configuration — not yet applied
 
@@ -42,3 +42,37 @@ No DNS record, Render custom domain, production environment variable, migration,
 - Migration 053 separates OFG-02 financial calculation version from the commission algorithm version, allowing category commission evidence to reconcile without rewriting financial snapshot provenance.
 
 These migrations have not been executed against production.
+
+
+## Checkout activation blockers — reaffirmed 2026-12-13
+
+Public order submission remains fail-closed with `503 mediated_checkout_not_ready`. It must not be enabled until all of the following are implemented and verified in private staging:
+
+1. Platform-mediated buyer/seller communication and delivery-information exchange with no direct contact disclosure.
+2. Seller receiving-account onboarding, ownership verification and versioned payment instructions; unverified account details must never be shown to buyers.
+3. An authoritative, independently verifiable source for customer-to-seller payment confirmation. An uploaded image or seller assertion alone is not verification.
+4. Idempotent buyer order submission and recoverable buyer access token delivery.
+5. End-to-end receipt evidence upload, status, review and secure retrieval tied to the same buyer-authorized order.
+6. Full cancellation, return, refund, complaint, inventory and privacy acceptance tests.
+
+No public checkout, real payment collection or production activation is authorized by this document.
+
+
+## Founder-approved V1 direct settlement override (2026-12-13)
+
+This decision supersedes older mediated-checkout and verified-seller-bank-instruction language in this document.
+
+- The storefront is a catalog and enquiry/order-intent surface; it does not collect or process product payments.
+- Buyer and seller agree and settle the product transaction directly, outside RINOVYX. The seller owns all payment collection, confirmation, delivery, cancellation, returns and refunds.
+- RINOVYX records only the sale facts needed for commission calculation and audit, with clear seller-reported provenance. It does not verify or guarantee buyer-to-seller payment.
+- Seller commission payments and subscription fees are the only payment classes payable to RINOVYX. They are platform revenue, not customer purchase funds.
+- Do not display unverified seller bank details as platform-approved instructions. Do not create buyer receipt upload or buyer-payment verification as a V1 launch dependency.
+- The existing public order endpoint's fail-closed response remains in place until its behavior is re-scoped and tested as a non-payment enquiry/order-intent path. Do not enable it merely by removing the 503.
+- The seller receiving-account onboarding, buyer payment verification, buyer receipt handling, seller payout and mediated buyer/seller payment flow described in superseded sections are not V1 requirements under this decision.
+
+
+## V1 direct-settlement order-intent implementation (2026-12-13)
+
+The public `POST /api/public/storefront/orders` endpoint now records a non-payment seller-directed order intent. It requires the buyer to accept direct seller settlement and separately consent to sharing the submitted name/contact details with that seller. The server validates selected active products, quantities, stock, the seller's accepted V3 terms and a request idempotency key. The database creates a draft storefront order and immutable product/category/commission-policy snapshots.
+
+This endpoint does not initiate payment, receive buyer funds, create buyer receipt evidence, issue a buyer receipt token, or trigger a platform financial review. The buyer pays the seller directly outside RINOVYX. Seller confirmation, fulfilment and seller-reported payment attestation remain distinct subsequent actions. The current rate limiter is process-local and is not suitable for multi-instance public production; a shared limiter is still a release requirement.

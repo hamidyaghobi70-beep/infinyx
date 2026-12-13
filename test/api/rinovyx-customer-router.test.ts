@@ -20,6 +20,9 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
       if (sql.includes("FROM tenant_memberships")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
+      if (sql.includes("rinovyx_record_seller_campaign_acquisition")) {
+        return { rows: [{ attributed: true }], rowCount: 1 };
+      }
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
@@ -103,7 +106,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(created.status).toBe(401);
   });
 
-  it("redacts contact details for website-originated buyers in seller CRM responses", async () => {
+  it("redacts contact details unless seller-owned acquisition is verified", async () => {
     const { pool } = createCustomerPool();
     const app = await appWithPool(pool);
     const response = await request(app).get("/store/customers").query({ tenantId });
@@ -113,6 +116,9 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(response.body.customers[0]).toMatchObject({
       name: "Website Buyer",
       source: "website",
+      acquisitionClass: "unknown",
+      acquisitionChannel: null,
+      acquisitionActor: "unverified",
       email: null,
       phone: null,
       notes: null
@@ -120,9 +126,12 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(response.body.customers[1]).toMatchObject({
       name: "Manual Customer",
       source: "manual",
-      email: "manual@example.com",
-      phone: "+44987654321",
-      notes: "Seller-entered CRM note"
+      acquisitionClass: "unknown",
+      acquisitionChannel: null,
+      acquisitionActor: "unverified",
+      email: null,
+      phone: null,
+      notes: null
     });
   });
 
@@ -154,11 +163,14 @@ describe("RINOVYX Lead and Customer API boundary", () => {
       .send({ recordType: "lead", name: "Prospect", source: "scraped" });
     const fields = await request(app).post("/store/customers").query({ tenantId: "tenant-a" })
       .send({ recordType: "lead", name: "Prospect", instagramMessages: [] });
+    const forgedProvenance = await request(app).post("/store/customers").query({ tenantId: "tenant-a" })
+      .send({ recordType: "lead", name: "Prospect", acquisitionClass: "seller_owned_channel" });
     expect(tenant.status).toBe(400);
     expect(filter.status).toBe(400);
     expect(email.status).toBe(400);
     expect(source.status).toBe(400);
     expect(fields.status).toBe(400);
+    expect(forgedProvenance.status).toBe(400);
   });
 
   it("prevents sellers from unredacting or editing website buyer contact data", async () => {
@@ -202,6 +214,8 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     const insert = calls.find(call => call.sql.includes("INSERT INTO customers"));
     expect(insert?.values[1]).toBe(tenantId);
     expect(insert?.values[8]).toBe(campaignId);
+    const trustedAttribution = calls.find(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"));
+    expect(trustedAttribution?.values).toEqual([tenantId, expect.any(String), campaignId]);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 

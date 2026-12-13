@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxGrowthRouter } from "../../src/api/rinovyx-growth-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
+const productId = "00000000-0000-4000-8000-000000000002";
+
 const unusedPool = {
   connect: async () => { throw new Error("Database must not be accessed."); },
   query: async () => { throw new Error("Database must not be accessed."); }
@@ -33,10 +35,14 @@ describe("RINOVYX Growth API boundary", () => {
     unauthenticated.use(express.json());
     unauthenticated.use(createRinovyxGrowthRouter(unusedPool as never));
     const denied = await request(unauthenticated).get("/growth/attribution").query({ tenantId: "tenant-a" });
+    const deniedReferrals = await request(unauthenticated).get("/growth/referrals").query({ tenantId: "tenant-a" });
     const authenticated = await authenticatedApp();
     const malformedTenant = await request(authenticated).get("/growth/attribution").query({ tenantId: " " });
+    const malformedReferralTenant = await request(authenticated).get("/growth/referrals").query({ tenantId: " " });
     expect(denied.status).toBe(401);
+    expect(deniedReferrals.status).toBe(401);
     expect(malformedTenant.status).toBe(400);
+    expect(malformedReferralTenant.status).toBe(400);
   });
 
   it("requires authentication and a valid tenant selector for QR retrieval", async () => {
@@ -106,4 +112,71 @@ describe("RINOVYX Growth API boundary", () => {
       else process.env.RINOVYX_BASE_DOMAIN = previous;
     }
   });
+
+  it("only creates product growth links for active products with available stock", async () => {
+    const statements: string[] = [];
+    const client = {
+      query: async (sql: string, values?: readonly unknown[]) => {
+        statements.push(sql);
+        if (sql.includes("FROM tenant_memberships")) {
+          return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT storefront_slug, storefront_status FROM tenants")) {
+          return { rows: [{ storefront_slug: "shop", storefront_status: "published" }], rowCount: 1 };
+        }
+        if (sql.includes("FROM products WHERE tenant_id")) {
+          return { rows: [{ product_id: productId }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO rinovyx_growth_links")) {
+          return { rows: [{
+            link_id: "00000000-0000-4000-8000-000000000031",
+            link_code: "ABCDEF0123456789ABCDEF01",
+            link_kind: "product",
+            channel: "seller_social",
+            product_id: productId,
+            campaign_code: null,
+            disabled_at: null,
+            expires_at: null,
+            created_at: new Date("2026-12-13T00:00:00.000Z")
+          }], rowCount: 1 };
+        }
+        if (sql.includes("INSERT INTO security_audit_events")) {
+          return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release: () => undefined
+    };
+    const pool = {
+      connect: async () => client,
+      query: async (sql: string, values?: readonly unknown[]) => client.query(sql, values)
+    };
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "rinovyx-growth-product-link-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createRinovyxGrowthRouter(pool as never));
+    const previous = process.env.RINOVYX_BASE_DOMAIN;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.test";
+    try {
+      const response = await request(app).post("/growth/links").query({ tenantId: "00000000-0000-4000-8000-000000000010" })
+        .send({ kind: "product", channel: "seller_social", productId });
+      expect(response.status, JSON.stringify({ body: response.body, statements })).toBe(201);
+      const productQuery = statements.find(sql => sql.includes("FROM products WHERE tenant_id"));
+      expect(productQuery).toContain("archived_at IS NULL");
+      expect(productQuery).toContain("availability_status = 'active'");
+      expect(productQuery).toContain("stock_quantity IS NULL OR stock_quantity > 0");
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
+      else process.env.RINOVYX_BASE_DOMAIN = previous;
+    }
+  });
+
 });

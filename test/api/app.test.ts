@@ -19,6 +19,36 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
+  it("serves the public seller invite landing page and validates its inline script", async () => {
+    const response = await request(app).get("/seller/invite?rvx_ref=ABCDEF0123456789");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.text).toContain("دعوت فروشنده به RINOVYX");
+    expect(response.text).toContain("rinovyx_seller_ref");
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  });
+
+
+  it("serves the buyer order-support page with no-store and no-referrer protections", async () => {
+    const response = await request(app).get("/order-support");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.text).toContain("پیگیری و درخواست مربوط به سفارش");
+    expect(response.text).toContain("Authorization");
+    expect(response.text).toContain("withdraw_request");
+    expect(response.text).toContain("closed_no_order_change");
+    expect(response.text).not.toContain("localStorage");
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  });
+
   it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
@@ -67,6 +97,13 @@ describe("HTTP foundation", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("RINOVYX");
     expect(response.text).toContain("نسخه نمایشی");
+    expect(response.text).toContain('name="apple-mobile-web-app-capable" content="yes"');
+    expect(response.text).toContain('name="apple-mobile-web-app-status-bar-style" content="black-translucent"');
+    expect(response.text).toContain("viewport-fit=cover");
+    expect(response.text).toContain("Add to Home Screen");
+    expect(response.text).toContain(String.raw`Safari باز کنید.\n۲)`);
+    expect(response.text).toContain("navigator.standalone===true");
+    expect(response.text).toContain("افزودن به صفحه اصلی");
     expect(response.text).toContain('value="ar"');
     expect(response.text).toContain("هیچ اطلاعاتی به سرور ارسال نمی‌شود");
     expect(response.text).toContain("productNames");
@@ -102,30 +139,42 @@ describe("HTTP foundation", () => {
     const login = await request(demoApp).post("/auth/login").set("Host", "demo.test").set("Origin", "http://demo.test")
       .type("form").send({ username: "rinovyx-demo", password: "test-secret" });
     const cookie = (login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
-    const [manifest, icon, worker] = await Promise.all([
+    const [manifest, icon, touchIcon, worker] = await Promise.all([
       request(demoApp).get("/demo.webmanifest").set("Cookie", cookie),
       request(demoApp).get("/demo-icon.svg").set("Cookie", cookie),
+      request(demoApp).get("/demo-apple-touch-icon.png").set("Cookie", cookie),
       request(demoApp).get("/demo-sw.js").set("Cookie", cookie)
     ]);
     expect(manifest.status).toBe(200);
     expect(manifest.headers["content-type"]).toContain("application/manifest+json");
     expect(manifest.headers["cache-control"]).toBe("no-store");
-    const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string }> };
+    const manifestData = JSON.parse(manifest.text) as { start_url: string; display: string; icons: Array<{ src: string; sizes?: string; type?: string }> };
     expect(manifestData.start_url).toBe("/demo");
     expect(manifestData.display).toBe("standalone");
-    expect(manifestData.icons[0].src).toBe("/demo-icon.svg");
+    expect(manifestData.icons[0].src).toBe("/demo-apple-touch-icon.png");
+    expect(manifestData.icons[0].sizes).toBe("180x180");
+    expect(manifestData.icons[0].type).toBe("image/png");
     expect(icon.status).toBe(200);
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
     expect(icon.headers["cache-control"]).toBe("no-store");
-    expect(icon.body.toString("utf8")).toContain("#ff8124");
+    expect(icon.body.toString("utf8")).toContain("#24106c");
+    expect(icon.body.toString("utf8")).toContain("#12d9ff");
+    expect(touchIcon.status).toBe(200);
+    expect(touchIcon.headers["content-type"]).toContain("image/png");
+    expect(touchIcon.headers["cache-control"]).toBe("no-store");
+    expect(touchIcon.body.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(worker.status).toBe(200);
     expect(worker.headers["content-type"]).toContain("javascript");
     expect(worker.headers["cache-control"]).toBe("no-store");
     expect(worker.headers["service-worker-allowed"]).toBe("/demo");
     expect(worker.text).toContain('"/demo.webmanifest"');
+    expect(worker.text).toContain('"/demo-apple-touch-icon.png"');
     expect(worker.text).not.toContain('cache.put("/demo"');
     expect(worker.text).not.toContain('caches.match("/demo")');
     expect(worker.text).not.toContain('"/demo",');
+    const unauthenticatedTouchIcon = await request(demoApp).get("/demo-apple-touch-icon.png");
+    expect(unauthenticatedTouchIcon.status).toBe(302);
+    expect(unauthenticatedTouchIcon.headers.location).toBe("/login");
   });
 
   it("requires a separate finance credential and rejects the store demo session", async () => {

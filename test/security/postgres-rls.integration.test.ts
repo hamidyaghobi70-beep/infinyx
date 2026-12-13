@@ -20,11 +20,11 @@ import { createRinovyxStoreRouter } from "../../src/api/rinovyx-store-router.js"
 import { createRinovyxCustomerRouter } from "../../src/api/rinovyx-customer-router.js";
 import { createRinovyxFollowUpRouter } from "../../src/api/rinovyx-follow-up-router.js";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { createRinovyxFulfillmentRouter } from "../../src/api/rinovyx-fulfillment-router.js";
 import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-router.js";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
-import { getRinovyxSettlementCutoff } from "../../src/core/rinovyx-daily-settlement-policy.js";
 
 const testPlatformFinanceMfaPolicy = {
   requiredAcr: "urn:rinovyx:loa:2",
@@ -205,6 +205,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
     await adminPool.query("GRANT INSERT ON TABLE rinovyx_financial_ledger TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
+    await adminPool.query("GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT ON TABLE rinovyx_daily_settlement_items TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_assessments TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_disputes TO " + roleName);
@@ -933,9 +934,57 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(listed.body.customers).toEqual(expect.arrayContaining([
       expect.objectContaining({
         customerId, recordType: "lead", source: "instagram",
-        email: "prospect@example.test", name: "Sample prospect"
+        acquisitionClass: "unknown", acquisitionActor: "unverified",
+        email: null, phone: null, notes: null, name: "Sample prospect"
       })
     ]));
+    const campaignId = randomUUID();
+    const campaignSourceCode = "SELLER" + randomBytes(4).toString("hex").toUpperCase();
+    await adminPool.query(
+      "INSERT INTO marketing_campaigns (campaign_id, tenant_id, name, objective, channel, status, source_code) VALUES ($1::uuid, $2, 'Seller Instagram campaign', 'Seller-owned channel attribution', 'instagram', 'active', $3)",
+      [campaignId, tenantA, campaignSourceCode]
+    );
+    const sellerLead = await request(app)
+      .post("/store/customers").query({ tenantId: tenantA })
+      .send({ recordType: "lead", name: "Seller-owned Instagram prospect", email: "seller-prospect@example.test", phone: "+441111111111", source: "instagram", sourceCode: campaignSourceCode });
+    expect(sellerLead.status).toBe(201);
+    const attributedList = await request(app).get("/store/customers").query({ tenantId: tenantA });
+    expect(attributedList.body.customers).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        customerId: sellerLead.body.customerId, acquisitionClass: "seller_owned_channel",
+        acquisitionChannel: "instagram", acquisitionActor: "seller",
+        email: "seller-prospect@example.test", phone: "+441111111111"
+      })
+    ]));
+    const attributedPersisted = await adminPool.query(
+      "SELECT acquisition_class, acquisition_channel, acquisition_actor, acquisition_evidence_id::text FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
+      [tenantA, sellerLead.body.customerId]
+    );
+    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "seller_owned_channel", acquisition_channel: "instagram", acquisition_actor: "seller", acquisition_evidence_id: campaignId }]);
+    const orderApp = express();
+    orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    orderApp.use(express.json());
+    orderApp.use(createRinovyxStoreRouter(appPool));
+    orderApp.use(createRinovyxOrderRouter(appPool));
+    const product = await request(orderApp).post("/store/products").query({ tenantId: tenantA })
+      .send({ name: "Provenance snapshot item", sku: "PROV-" + randomUUID().slice(0, 8), price: "12.50", stockQuantity: 2 });
+    expect(product.status).toBe(201);
+    const provenanceOrder = await request(orderApp).post("/store/orders").query({ tenantId: tenantA })
+      .send({ customerId: sellerLead.body.customerId, items: [{ productId: product.body.productId, quantity: 1 }] });
+    expect(provenanceOrder.status).toBe(201);
+    const orderRows = await adminPool.query(
+      "SELECT acquisition_class_snapshot, acquisition_channel_snapshot, acquisition_actor_snapshot FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantA, provenanceOrder.body.orderId]
+    );
+    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "seller_owned_channel", acquisition_channel_snapshot: "instagram", acquisition_actor_snapshot: "seller" }]);
+    await expect(withTenantTransaction(
+      createTenantSqlPool(appPool), principal, tenantA,
+      transaction => transaction.query("UPDATE customers SET acquisition_class = 'rinovyx_agent' WHERE tenant_id = $1 AND customer_id = $2::uuid", [tenantA, sellerLead.body.customerId])
+    )).rejects.toThrow("Tenant persistence operation failed.");
+    // Delete the draft order first so its cascading item deletion observes no parent order;
+    // deleting items independently violates the deferred exact-total consistency trigger.
+    await adminPool.query("DELETE FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid", [tenantA, provenanceOrder.body.orderId]);
+    // Keep the product fixture: its append-only inventory event is intentionally retained.
 
     const otherTenant = await request(app).get("/store/customers").query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
@@ -1031,10 +1080,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use(express.json());
     app.use(createRinovyxStoreRouter(appPool));
     app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxFulfillmentRouter(appPool));
     app.use(createRinovyxDashboardRouter(appPool));
 
     const product = await request(app).post("/store/products").query({ tenantId: tenantA })
-      .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50" });
+      .send({ name: "Snapshot item", sku: "ORDER-SNAPSHOT", price: "12.50", stockQuantity: 5 });
     expect(product.status).toBe(201);
     const productId = product.body.productId as string;
 
@@ -1075,6 +1125,45 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
+    const reservedStock = await adminPool.query<{ stock_quantity: number; availability_status: string }>(
+      "SELECT stock_quantity, availability_status FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+      [tenantA, productId]
+    );
+    expect(reservedStock.rows[0]).toEqual({ stock_quantity: 3, availability_status: "active" });
+    const reservation = await adminPool.query<{ quantity: number; released_at: Date | null }>(
+      "SELECT quantity, released_at FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantA, orderId]
+    );
+    expect(reservation.rows).toEqual([{ quantity: 2, released_at: null }]);
+
+    const cancellable = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Reservation release test", items: [{ productId, quantity: 1 }] });
+    expect(cancellable.status).toBe(201);
+    const cancellableId = cancellable.body.orderId as string;
+    const cancellableConfirmed = await request(app).post(`/store/orders/${cancellableId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(cancellableConfirmed.status).toBe(200);
+    const cancelledReservationOrder = await request(app).post(`/store/orders/${cancellableId}/cancel`)
+      .query({ tenantId: tenantA }).send({});
+    expect(cancelledReservationOrder.status).toBe(200);
+    const releasedStock = await adminPool.query<{ stock_quantity: number }>(
+      "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+      [tenantA, productId]
+    );
+    expect(releasedStock.rows[0]?.stock_quantity).toBe(3);
+
+    const excessive = await request(app).post("/store/orders").query({ tenantId: tenantA })
+      .send({ notes: "Insufficient stock test", items: [{ productId, quantity: 4 }] });
+    expect(excessive.status).toBe(201);
+    const excessiveConfirm = await request(app).post(`/store/orders/${excessive.body.orderId}/confirm`)
+      .query({ tenantId: tenantA }).send({});
+    expect(excessiveConfirm.status).toBe(409);
+    expect(excessiveConfirm.body).toEqual({ error: "insufficient_stock" });
+    const unchangedStock = await adminPool.query<{ stock_quantity: number }>(
+      "SELECT stock_quantity FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+      [tenantA, productId]
+    );
+    expect(unchangedStock.rows[0]?.stock_quantity).toBe(3);
     const confirmedDashboard = await request(app).get("/store/dashboard").query({ tenantId: tenantA });
     expect(confirmedDashboard.status).toBe(200);
     expect(confirmedDashboard.body.orders.recordedTotals).toEqual([
@@ -1107,6 +1196,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const immutable = await request(app).patch(`/store/orders/${orderId}`)
       .query({ tenantId: tenantA }).send({ notes: "Attempted rewrite" });
     expect(immutable.status).toBe(409);
+    for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
+      const advanced = await request(app)
+        .post(`/store/orders/${orderId}/fulfillment/advance`)
+        .query({ tenantId: tenantA })
+        .send({});
+      expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
+      expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
+    }
+
     const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
@@ -1402,7 +1500,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the complete manual suspension, payment and reactivation path under real PostgreSQL RLS", async () => {
+  it("keeps arrears-based suspension disabled while preserving verified settlement under real PostgreSQL RLS", async () => {
     const statementId = randomUUID();
     await adminPool.query(
       `INSERT INTO rinovyx_daily_settlement_statements
@@ -1429,41 +1527,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
-    expect(start.status).toBe(200);
-    expect(start.body.suspended).toBe(true);
-    expect(start.body.idempotent).toBe(false);
-    const suspensionTiming = await adminPool.query<{ suspended_at: Date; cutoff_at: Date; minimum_until: Date }>(
-      `SELECT suspended_at, cutoff_at, minimum_until
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
+    expect(start.status).toBe(404);
+    expect(start.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
+    const noSuspension = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1", [tenantA]
     );
-    expect(suspensionTiming.rows).toHaveLength(1);
-    expect(suspensionTiming.rows[0]!.minimum_until.getTime() -
-      suspensionTiming.rows[0]!.cutoff_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
-    // This historical settlement date proves that a command run more than
-    // 24 hours after cutoff remains valid without shifting the policy clock.
-    expect(suspensionTiming.rows[0]!.suspended_at.getTime())
-      .toBeGreaterThan(suspensionTiming.rows[0]!.minimum_until.getTime());
-
-    const repeatedStart = await request(app).post("/api/commission/suspensions/start")
-      .query({ tenantId: tenantA }).send({});
-    expect(repeatedStart.status).toBe(200);
-    expect(repeatedStart.body.idempotent).toBe(true);
-    expect(repeatedStart.body.suspensionId).toBe(start.body.suspensionId);
-
+    expect(noSuspension.rows[0]?.count).toBe(0);
     const statements = await request(app).get("/api/commission/statements")
       .query({ tenantId: tenantA });
     expect(statements.status).toBe(200);
     expect(statements.body.statements).toEqual(expect.arrayContaining([
       expect.objectContaining({ statement_id: statementId })
     ]));
-
-    const blockedCampaign = await request(app).post("/api/marketing/campaigns")
-      .query({ tenantId: tenantA })
-      .send({ name: "Suspended campaign", objective: "Test suspension enforcement", channel: "instagram" });
-    expect(blockedCampaign.status).toBe(423);
-    expect(blockedCampaign.body).toEqual({ error: "merchant_suspended" });
 
     const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(dashboard.status).toBe(200);
@@ -1526,6 +1601,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     verifierApp.use(express.json());
     verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
+    const commissionReviews = await request(verifierApp)
+      .get("/api/platform/finance/commission-reviews");
+    expect(commissionReviews.status).toBe(200);
+    expect(Array.isArray(commissionReviews.body.reviews)).toBe(true);
+    for (const review of commissionReviews.body.reviews as Record<string, unknown>[]) {
+      expect(review).not.toHaveProperty("buyerName");
+      expect(review).not.toHaveProperty("buyerEmail");
+      expect(review).not.toHaveProperty("buyerPhone");
+      expect(review).not.toHaveProperty("objectKey");
+    }
+
     const paymentQueue = await request(verifierApp)
       .get("/api/platform/finance/payment-submissions");
     expect(paymentQueue.status).toBe(200);
@@ -1552,29 +1638,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(repeatedPayment.body.idempotent).toBe(true);
     expect(repeatedPayment.body.verificationRequired).toBe(false);
 
-    // The requested settlement cutoff is historical in this integration
-    // scenario, so its cutoff-anchored 24-hour minimum has already elapsed.
-    // Once payment is verified, reactivation must therefore succeed.
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
-    expect(reactivated.status).toBe(200);
-    expect(reactivated.body.reactivated).toBe(true);
-
-    const campaignAfterReactivation = await request(app).post("/api/marketing/campaigns")
-      .query({ tenantId: tenantA })
-      .send({ name: "Reactivated campaign", objective: "Test resumed service", channel: "instagram" });
-    expect(campaignAfterReactivation.status).toBe(201);
-
-    const persisted = await adminPool.query(
-      `SELECT suspension_id::text AS suspension_id, lifted_at
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
+    expect(reactivated.status).toBe(409);
+    expect(reactivated.body).toEqual({ error: "merchant_not_suspended" });
+    const finalSuspensionCount = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1", [tenantA]
     );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]!.lifted_at).not.toBeNull();
+    expect(finalSuspensionCount.rows[0]?.count).toBe(0);
   });
-
 
   it("freezes disputed commissions, restricts review to owners, and keeps approval financially inert", async () => {
     const submitterId = randomUUID();
@@ -1918,7 +1990,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("does not suspend a store for a fully disputed statement balance", async () => {
+  it("keeps arrears-based suspension disabled even for a fully disputed statement balance", async () => {
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
@@ -1951,8 +2023,8 @@ const fixtureClient = await adminPool.connect();
       .post("/api/commission/suspensions/start")
       .query({ tenantId: tenantB })
       .send({});
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "no_undisputed_overdue_balance" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
 
     const suspensions = await adminPool.query(
       `SELECT count(*)::int AS count
@@ -2834,6 +2906,14 @@ const fixtureClient = await adminPool.connect();
     const confirmed = await request(app).post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId: tenantA }).send({});
     expect(confirmed.status).toBe(200);
+    for (const expectedFulfillmentStatus of ["preparing", "dispatched", "completed"]) {
+      const advanced = await request(app)
+        .post(`/api/store/orders/${orderId}/fulfillment/advance`)
+        .query({ tenantId: tenantA })
+        .send({});
+      expect(advanced.status, JSON.stringify(advanced.body)).toBe(200);
+      expect(advanced.body.fulfillmentStatus).toBe(expectedFulfillmentStatus);
+    }
     const fulfilled = await request(app).post(`/store/orders/${orderId}/fulfill`)
       .query({ tenantId: tenantA }).send({});
     expect(fulfilled.status).toBe(200);
@@ -3045,7 +3125,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("anchors suspension to the latest unpaid statement and enforces the full 24 hours", async () => {
+  it("does not create arrears-based suspensions in V0.1 when overdue statements exist", async () => {
     const suspensionTenant = `suspension-${randomUUID()}`;
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
@@ -3101,23 +3181,14 @@ const fixtureClient = await adminPool.connect();
       .post("/api/commission/suspensions/start")
       .query({ tenantId: suspensionTenant })
       .send({});
-    expect(started.status, JSON.stringify(started.body)).toBe(200);
-    expect(started.body.suspended).toBe(true);
+    expect(started.status).toBe(404);
+    expect(started.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
 
-    const persisted = await adminPool.query<{
-      statement_id: string; cutoff_at: Date; minimum_until: Date;
-    }>(
-      `SELECT statement_id::text AS statement_id, cutoff_at, minimum_until
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND lifted_at IS NULL`,
+    const persisted = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
       [suspensionTenant]
     );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]!.statement_id).toBe(latestStatementId);
-    const expectedCutoff = getRinovyxSettlementCutoff(latestDate);
-    expect(new Date(persisted.rows[0]!.cutoff_at).getTime()).toBe(expectedCutoff.getTime());
-    expect(new Date(persisted.rows[0]!.minimum_until).getTime())
-      .toBe(expectedCutoff.getTime() + 24 * 60 * 60 * 1000);
+    expect(persisted.rows[0]?.count).toBe(0);
   });
 
   it("blocks every configured commercial-write permission for a suspended tenant under real PostgreSQL RLS", async () => {

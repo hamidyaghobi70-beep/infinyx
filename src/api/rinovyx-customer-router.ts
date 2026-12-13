@@ -18,6 +18,10 @@ interface CustomerRow {
   readonly email: string | null;
   readonly phone: string | null;
   readonly source: Source;
+  readonly acquisition_class?: "seller_owned_channel" | "rinovyx_agent" | "rinovyx_platform" | "unknown";
+  readonly acquisition_channel?: string | null;
+  readonly acquisition_actor?: string;
+  readonly acquisition_recorded_at?: Date | string | null;
   readonly notes: string | null;
   readonly archived_at: Date | string | null;
   readonly created_at: Date | string;
@@ -61,17 +65,21 @@ function iso(value: Date | string): string {
 }
 
 function serialize(row: CustomerRow) {
-  const storefrontOrigin = row.source === "website";
+  const verifiedSellerOwned = row.acquisition_class === "seller_owned_channel";
   return {
     customerId: row.customer_id,
     recordType: row.record_type,
     name: row.name,
-    // Website-originated buyers are coordinated through RINOVYX; sellers
-    // must not receive their private contact details or free-form contact notes.
-    email: storefrontOrigin ? null : row.email,
-    phone: storefrontOrigin ? null : row.phone,
+    // Only verified seller-owned acquisition may expose seller CRM contact data.
+    // Agent, platform, unknown and legacy/unverified provenance stay private.
+    email: verifiedSellerOwned ? row.email : null,
+    phone: verifiedSellerOwned ? row.phone : null,
     source: row.source,
-    notes: storefrontOrigin ? null : row.notes,
+    acquisitionClass: row.acquisition_class ?? "unknown",
+    acquisitionChannel: row.acquisition_channel ?? null,
+    acquisitionActor: row.acquisition_actor ?? "unverified",
+    acquisitionRecordedAt: row.acquisition_recorded_at == null ? null : iso(row.acquisition_recorded_at),
+    notes: verifiedSellerOwned ? row.notes : null,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
@@ -115,7 +123,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: transaction => transaction.query<CustomerRow>(
-        `SELECT customer_id::text AS customer_id, record_type, name, email, phone, source, notes,
+        `SELECT customer_id::text AS customer_id, record_type, name, email, phone, source,\n                acquisition_class, acquisition_channel, acquisition_actor, acquisition_recorded_at, notes,
                 archived_at, created_at, updated_at
            FROM customers
           WHERE tenant_id = $1 AND ($2::boolean OR archived_at IS NULL)
@@ -189,6 +197,15 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
           [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
         );
+        if (campaignId !== null) {
+          const attribution = await transaction.query<{ attributed: boolean }>(
+            "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS attributed",
+            [tenantId, id, campaignId]
+          );
+          if (attribution[0]?.attributed !== true) {
+            throw new Error("trusted_seller_campaign_attribution_failed");
+          }
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id

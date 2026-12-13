@@ -34,6 +34,8 @@ interface ProductRow {
   readonly sku: string | null;
   readonly category_code: string | null;
   readonly price_minor_units: string;
+  readonly stock_quantity: number | null;
+  readonly availability_status: "active" | "out_of_stock" | "inactive";
   readonly archived_at: Date | string | null;
   readonly created_at: Date | string;
   readonly updated_at: Date | string;
@@ -163,6 +165,9 @@ function serializeProduct(row: ProductRow) {
     categoryCode: row.category_code,
     price: formatMinorUnits(row.price_minor_units, row.currency_minor_unit_exponent),
     currencyCode: row.currency_code,
+    stockQuantity: row.stock_quantity,
+    availabilityStatus: row.archived_at !== null ? "inactive" : row.availability_status,
+    stockTrackingEnabled: row.stock_quantity !== null,
     archivedAt: row.archived_at === null ? null : toIsoString(row.archived_at),
     createdAt: toIsoString(row.created_at),
     updatedAt: toIsoString(row.updated_at)
@@ -376,8 +381,8 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => transaction.query<ProductRow>(
         `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
-                p.price_minor_units::text AS price_minor_units, p.archived_at,
-                p.created_at, p.updated_at, t.currency_code,
+                p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
+                p.archived_at, p.created_at, p.updated_at, t.currency_code,
                 t.currency_minor_unit_exponent
            FROM products p
            JOIN tenants t ON t.id = p.tenant_id
@@ -402,7 +407,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = readBody(request);
     if (!body || Object.keys(body).some(key =>
-      !["name", "description", "sku", "price", "categoryCode"].includes(key))) {
+      !["name", "description", "sku", "price", "categoryCode", "stockQuantity"].includes(key))) {
       response.status(400).json({ error: "invalid_product" });
       return;
     }
@@ -415,9 +420,15 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           RINOVYX_PRODUCT_CATEGORY_CODES.has(body.categoryCode)
         ? body.categoryCode
         : undefined;
+    const stockQuantity = body.stockQuantity === undefined || body.stockQuantity === null
+      ? null
+      : Number.isSafeInteger(body.stockQuantity) && (body.stockQuantity as number) >= 0 &&
+          (body.stockQuantity as number) <= 2147483647
+        ? body.stockQuantity as number
+        : undefined;
     if (typeof body.price !== "string" || !/^(0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?$/u.test(body.price) ||
         name === undefined || name === null ||
-        description === undefined || sku === undefined || categoryCode === undefined) {
+        description === undefined || sku === undefined || categoryCode === undefined || stockQuantity === undefined) {
       response.status(400).json({ error: "invalid_product_fields" });
       return;
     }
@@ -474,10 +485,23 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (priceMinor === null) return { outcome: "invalid_price" as const };
         await transaction.query(
           `INSERT INTO products
-             (product_id, tenant_id, name, description, sku, category_code, price_minor_units)
-           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
-          [productId, tenantId, name, description, sku, categoryCode, priceMinor.toString()]
+             (product_id, tenant_id, name, description, sku, category_code, price_minor_units,
+              stock_quantity, availability_status)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [productId, tenantId, name, description, sku, categoryCode, priceMinor.toString(),
+           stockQuantity, stockQuantity === 0 ? "out_of_stock" : "active"]
         );
+        if (stockQuantity !== null) {
+          await transaction.query(
+            `INSERT INTO rinovyx_inventory_events
+               (event_id, tenant_id, product_id, actor_user_id,
+                previous_stock_quantity, new_stock_quantity,
+                previous_availability_status, new_availability_status, reason)
+             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, NULL, $5, 'active', $6, 'seller_update')`,
+            [randomUUID(), tenantId, productId, principal.userId, stockQuantity,
+             stockQuantity === 0 ? "out_of_stock" : "active"]
+          );
+        }
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action",
           outcome: "succeeded",
@@ -861,7 +885,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
         if (!store.currency_code) return "currency_required" as const;
         const acceptances = await transaction.query<{ policy_version: string }>(
           "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-          [tenantId, "pilot-2026-12-v2"]
+          [tenantId, "pilot-2026-12-v3"]
         );
         if (acceptances.length !== 1) return "policy_acceptance_required" as const;
         const products = await transaction.query<{ active_count: number; unclassified_count: number }>(

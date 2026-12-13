@@ -147,6 +147,79 @@ describe("tenant profile API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
+  it("rejects malformed seller referral codes before acquiring a database connection", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "tenant-referral-invalid-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createTenantRouter(unusedPool as never));
+    const response = await request(app).post("/tenant")
+      .send({ name: "فروشگاه", currencyCode: "IRR", referralCode: "not-a-code" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_seller_referral_code" });
+  });
+
+  it("records valid seller referral attribution in the same onboarding transaction", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "tenant-referral-valid-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const calls: string[] = [];
+    let released = 0;
+    const client = {
+      async query(sql: string) {
+        calls.push(sql);
+        return sql.includes("rinovyx_record_seller_referral_signup")
+          ? { rows: [{ recorded: true }], rowCount: 1 }
+          : { rows: [], rowCount: 1 };
+      },
+      release() { released += 1; }
+    };
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createTenantRouter({ connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) } as never));
+    const response = await request(app).post("/tenant")
+      .send({ name: "فروشگاه دعوت‌شده", currencyCode: "IRR", referralCode: "A".repeat(16) });
+    expect(response.status).toBe(201);
+    expect(calls.some(sql => sql.includes("rinovyx_record_seller_referral_signup"))).toBe(true);
+    expect(calls.at(-1)).toBe("COMMIT");
+    expect(released).toBe(1);
+  });
+
+  it("rolls back seller onboarding when a supplied referral code cannot be attributed", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test", audience: "infinyx-test",
+      subject: "tenant-referral-rejected-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const calls: string[] = [];
+    const client = {
+      async query(sql: string) {
+        calls.push(sql);
+        return sql.includes("rinovyx_record_seller_referral_signup")
+          ? { rows: [{ recorded: false }], rowCount: 1 }
+          : { rows: [], rowCount: 1 };
+      },
+      release() {}
+    };
+    const app = express();
+    app.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    app.use(express.json());
+    app.use(createTenantRouter({ connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) } as never));
+    const response = await request(app).post("/tenant")
+      .send({ name: "فروشگاه دعوت‌شده", currencyCode: "IRR", referralCode: "B".repeat(16) });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_seller_referral_code" });
+    expect(calls.at(-1)).toBe("ROLLBACK");
+    expect(calls).not.toContain("COMMIT");
+  });
+
   it("rejects invalid Store onboarding fields before acquiring a database connection", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",

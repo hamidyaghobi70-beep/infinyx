@@ -29,6 +29,8 @@ interface TenantMemberRow {
 const TENANT_ID_MAX_LENGTH = 256;
 const MEMBERSHIP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
+class InvalidSellerReferralCodeError extends Error {}
+
 function readTenantSelector(request: Request, response: Response): string | null {
   const tenantId = request.query.tenantId;
   if (typeof tenantId !== "string" || tenantId.trim().length === 0 ||
@@ -73,7 +75,7 @@ export function createTenantRouter(pool: Pool): Router {
     }
 
     const body = request.body as Record<string, unknown> | undefined;
-    const allowed = new Set(["name", "timezone", "currencyCode"]);
+    const allowed = new Set(["name", "timezone", "currencyCode", "referralCode"]);
     if (!body || typeof body !== "object" || Array.isArray(body) ||
         Object.keys(body).some(key => !allowed.has(key))) {
       response.status(400).json({ error: "invalid_tenant" });
@@ -94,6 +96,14 @@ export function createTenantRouter(pool: Pool): Router {
       new Intl.DateTimeFormat("en-US", { timeZone: timezone });
     } catch {
       response.status(400).json({ error: "invalid_store_timezone" });
+      return;
+    }
+    const referralCode = body.referralCode === undefined
+      ? null
+      : typeof body.referralCode === "string" && /^[A-F0-9]{16,24}$/u.test(body.referralCode)
+        ? body.referralCode : undefined;
+    if (referralCode === undefined) {
+      response.status(400).json({ error: "invalid_seller_referral_code" });
       return;
     }
     const currencyCode = typeof body.currencyCode === "string"
@@ -135,6 +145,13 @@ export function createTenantRouter(pool: Pool): Router {
            VALUES ($1, $2::text, $3::uuid, 'owner')`,
           [tenantId, principal.userId, principal.userId]
         );
+        if (referralCode !== null) {
+          const referral = await client.query<{ recorded: boolean }>(
+            "SELECT public.rinovyx_record_seller_referral_signup($1, $2, $3::uuid) AS recorded",
+            [referralCode, tenantId, principal.userId]
+          );
+          if (referral.rows[0]?.recorded !== true) throw new InvalidSellerReferralCodeError();
+        }
 
         const event = createSecurityAuditEvent({
           type: "privileged.action",
@@ -158,7 +175,7 @@ export function createTenantRouter(pool: Pool): Router {
         await client.query("COMMIT");
         transactionOpen = false;
         response.status(201).json({ tenantId, role: "owner" });
-      } catch {
+      } catch (error) {
         if (transactionOpen) {
           try {
             await client.query("ROLLBACK");
@@ -168,7 +185,11 @@ export function createTenantRouter(pool: Pool): Router {
         } else {
           destroyClient = true;
         }
-        response.status(503).json({ error: "tenant_service_unavailable" });
+        if (error instanceof InvalidSellerReferralCodeError) {
+          response.status(400).json({ error: "invalid_seller_referral_code" });
+        } else {
+          response.status(503).json({ error: "tenant_service_unavailable" });
+        }
       } finally {
         try {
           client.release(

@@ -44,6 +44,96 @@ function createOrderPool() {
   };
 }
 
+
+function createDraftUpdatePool() {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM tenant_memberships")) {
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
+        return { rows: [{
+          order_id: "00000000-0000-4000-8000-000000000050",
+          customer_id: customerId,
+          campaign_id: campaignId,
+          status: "draft",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          subtotal_minor_units: "1250000",
+          notes: null,
+          confirmed_at: null,
+          fulfilled_at: null,
+          cancelled_at: null,
+          created_at: new Date("2026-12-12T00:00:00.000Z"),
+          updated_at: new Date("2026-12-12T00:00:00.000Z")
+        }], rowCount: 1 };
+      }
+      if (sql.includes("FROM customers WHERE tenant_id")) {
+        return { rows: [{ customer_id: customerId, campaign_id: campaignId }], rowCount: 1 };
+      }
+      if (sql.includes("FROM products WHERE tenant_id")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) },
+    calls
+  };
+}
+
+function createSellerPaymentAttestationPool() {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const receiptId = "00000000-0000-4000-8000-000000000060";
+  const orderId = "00000000-0000-4000-8000-000000000050";
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("FROM tenant_memberships")) {
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "owner", generation: 1, version: "1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM orders") && sql.includes("FOR UPDATE OF orders")) {
+        return { rows: [{
+          status: "confirmed",
+          total_minor_units: "1250000",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          financial_snapshot_id: "00000000-0000-4000-8000-000000000051",
+          calculation_version: "ofg-02-v1",
+          payable_total_minor_units: "1250000"
+        }], rowCount: 1 };
+      }
+      if (sql.includes("FROM rinovyx_order_payment_receipts")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("INSERT INTO rinovyx_order_payment_receipts")) {
+        return { rows: [{
+          receipt_id: receiptId,
+          order_id: orderId,
+          received_at: new Date("2026-12-13T09:00:00.000Z"),
+          amount_minor_units: "1250000",
+          currency_code: "IRR",
+          currency_minor_unit_exponent: 0,
+          idempotency_key: values[7]
+        }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined
+  };
+  return {
+    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) },
+    calls
+  };
+}
+
 async function appWithPool(pool: unknown) {
   const principal = await createTestPrincipal({
     issuer: "https://issuer.infinyx.test",
@@ -99,6 +189,29 @@ describe("RINOVYX Order API boundary", () => {
     expect(malformed.status).toBe(400);
   });
 
+  it("records direct buyer-to-seller payment only as an unverified seller attestation", async () => {
+    const { pool, calls } = createSellerPaymentAttestationPool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/payment-receipt")
+      .query({ tenantId })
+      .send({ idempotencyKey: "seller-payment-attest-0001" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.receipt).toMatchObject({
+      assertionType: "seller_full_payment",
+      evidenceType: "seller_attestation",
+      verificationState: "seller_reported_unverified",
+      fundsFlow: "buyer_to_seller_direct",
+      independentlyVerified: false,
+      platformReceivedFunds: false,
+      reviewDueAt: null,
+      dueAt: null
+    });
+    expect(calls.some(call => call.sql.includes("INSERT INTO rinovyx_order_payment_receipts"))).toBe(true);
+    expect(calls.some(call => call.sql.includes("rinovyx_commission_suspension_outbox"))).toBe(false);
+  });
+
   it("rejects invalid lifecycle route identifiers before DB access", async () => {
     const app = await appWithPrincipal();
     const response = await request(app).post("/store/orders/not-a-uuid/confirm").query({ tenantId: "tenant-a" }).send({});
@@ -115,12 +228,32 @@ describe("RINOVYX Order API boundary", () => {
     expect(response.status).toBe(201);
     const customerLookup = calls.find(call => call.sql.includes("FROM customers WHERE tenant_id"));
     expect(customerLookup?.values).toEqual([tenantId, customerId]);
+    const productLookup = calls.find(call => call.sql.includes('FROM products WHERE tenant_id'));
+    expect(productLookup?.sql).toContain("availability_status = 'active'");
     const orderInsert = calls.find(call => call.sql.includes("INSERT INTO orders"));
     expect(orderInsert?.values[1]).toBe(tenantId);
     expect(orderInsert?.values[2]).toBe(customerId);
     expect(orderInsert?.values[3]).toBe(campaignId);
+    expect(orderInsert?.sql).not.toContain("acquisition_class_snapshot");
+    expect(orderInsert?.sql).toContain("order_origin");
     expect(calls.some(call => call.sql.includes("INSERT INTO order_items"))).toBe(true);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
+
+  it("rejects draft order edits when a requested product is no longer active", async () => {
+    const { pool, calls } = createDraftUpdatePool();
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .patch("/store/orders/00000000-0000-4000-8000-000000000050")
+      .query({ tenantId })
+      .send({ items: [{ productId, quantity: 1 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "active_products_required" });
+    const productLookup = calls.find(call => call.sql.includes("FROM products WHERE tenant_id"));
+    expect(productLookup?.sql).toContain("availability_status = 'active'");
+    expect(calls.some(call => call.sql.includes("UPDATE orders SET"))).toBe(false);
+  });
+
 });

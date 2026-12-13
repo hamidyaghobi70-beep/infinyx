@@ -98,7 +98,9 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           "p.name AS product_name, p.description AS product_description, " +
           "p.price_minor_units::text AS price_minor_units, t.currency_code " +
           "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
-          "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL",
+          "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
+          "AND p.availability_status = 'active' " +
+          "AND (p.stock_quantity IS NULL OR p.stock_quantity > 0)",
           [tenantId, productId]
         );
         const row = rows[0];

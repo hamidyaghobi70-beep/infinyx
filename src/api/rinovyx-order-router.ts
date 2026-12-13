@@ -7,6 +7,7 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -20,7 +21,11 @@ interface OrderRow {
   readonly customer_id: string | null;
   readonly campaign_id?: string | null;
   readonly status: OrderStatus;
+  readonly fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
   readonly order_origin?: string | null;
+  readonly acquisition_class_snapshot?: "seller_owned_channel" | "rinovyx_agent" | "rinovyx_platform" | "unknown";
+  readonly acquisition_channel_snapshot?: string | null;
+  readonly acquisition_actor_snapshot?: string;
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
   readonly subtotal_minor_units: string;
@@ -78,7 +83,10 @@ function iso(value: Date | string | null): string | null {
 }
 function serialize(row: OrderRow) {
   return {
-    orderId: row.order_id, customerId: row.customer_id, status: row.status, orderOrigin: row.order_origin ?? null,
+    orderId: row.order_id, customerId: row.customer_id, status: row.status, fulfillmentStatus: row.fulfillment_status, orderOrigin: row.order_origin ?? null,
+    acquisitionClass: row.acquisition_class_snapshot ?? "unknown",
+    acquisitionChannel: row.acquisition_channel_snapshot ?? null,
+    acquisitionActor: row.acquisition_actor_snapshot ?? "unverified",
     currencyCode: row.currency_code,
     currencyMinorUnitExponent: row.currency_minor_unit_exponent,
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
@@ -128,7 +136,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
         const orders = await tx.query<OrderRow>(
-          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
+          `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.fulfillment_status, orders.order_origin,
+                  orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
                   orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                   financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                   orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
@@ -186,6 +195,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: tx => tx.query<OrderRow>(
         `SELECT orders.order_id::text AS order_id, orders.customer_id::text AS customer_id, orders.status, orders.order_origin,
+                orders.acquisition_class_snapshot, orders.acquisition_channel_snapshot, orders.acquisition_actor_snapshot,
                 orders.currency_code, orders.currency_minor_unit_exponent, orders.subtotal_minor_units::text,
                 financial_snapshot.payable_total_minor_units::text AS payable_total_minor_units,
                 orders.notes, orders.confirmed_at, orders.fulfilled_at, orders.buyer_received_at, orders.cancelled_at,
@@ -200,6 +210,55 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       )
     }).then(rows => response.status(200).json({ orders: rows.map(serialize) }))
       .catch(error => fail(response, error));
+  });
+
+  router.get("/store/orders/:orderId/buyer-contact", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" });
+      return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async tx => {
+        const rows = await tx.query<{ contact: {
+          name: string; email: string | null; phone: string | null; notes: string | null;
+        } | null }>(
+          "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
+          [tenantId, orderId]
+        );
+        return rows[0]?.contact ?? null;
+      }
+    }).then(contact => {
+      if (!contact) {
+        response.status(404).json({ error: "buyer_contact_not_available" });
+        return;
+      }
+      try {
+        if (typeof contact.name !== "string" ||
+            (contact.email !== null && typeof contact.email !== "string") ||
+            (contact.phone !== null && typeof contact.phone !== "string") ||
+            (contact.notes !== null && typeof contact.notes !== "string")) {
+          response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+          return;
+        }
+        response.status(200).json({
+          buyerContact: {
+            name: decryptBuyerContactField(contact.name, "name"),
+            email: decryptBuyerContactField(contact.email, "email"),
+            phone: decryptBuyerContactField(contact.phone, "phone"),
+            notes: decryptBuyerContactField(contact.notes, "notes")
+          }
+        });
+      } catch {
+        response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+      }
+    }).catch(error => fail(response, error));
   });
 
   router.post("/store/orders", (request: Request, response: Response): void => {
@@ -243,6 +302,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         const products = await tx.query<ProductSnapshotRow>(
           `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
              FROM products WHERE tenant_id = $1 AND archived_at IS NULL
+              AND availability_status = 'active'
               AND product_id = ANY($2::uuid[])`,
           [tenantId, items.map(item => item.productId)]
         );
@@ -355,7 +415,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           const products = await tx.query<ProductSnapshotRow>(
             `SELECT product_id::text AS product_id, name, sku, price_minor_units::text
                FROM products WHERE tenant_id = $1 AND archived_at IS NULL
-                AND product_id = ANY($2::uuid[])`,
+              AND availability_status = 'active'
+              AND product_id = ANY($2::uuid[])`,
             [tenantId, itemsForUpdate.map(item => item.productId)]
           );
           if (products.length !== itemsForUpdate.length) return "products_unavailable" as const;
@@ -413,9 +474,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
 
 
   /**
-   * Records the seller's assertion that the complete customer payment for an
-   * order has been received. The database owns received_at; this is not bank
-   * verification and does not activate commission collection or suspension.
+   * Records the seller's attestation that the buyer paid the seller directly.
+   * RINOVYX does not receive or verify buyer funds. This event is sale evidence
+   * for commission accounting only; it does not create a 24-hour finance-review
+   * job, platform receivable, payment confirmation, or suspension.
    */
   router.post("/store/orders/:orderId/payment-receipt", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
@@ -466,12 +528,11 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
 
         const existing = await tx.query<{
-          receipt_id: string; order_id: string; received_at: Date | string; due_at: Date | string;
+          receipt_id: string; order_id: string; received_at: Date | string;
           amount_minor_units: string; currency_code: string;
           currency_minor_unit_exponent: number; idempotency_key: string;
         }>(
           `SELECT receipt_id::text, order_id::text, received_at,
-                  received_at + interval '24 hours' AS due_at,
                   amount_minor_units::text, currency_code,
                   currency_minor_unit_exponent, idempotency_key
              FROM rinovyx_order_payment_receipts
@@ -487,7 +548,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
 
         const inserted = await tx.query<{
-          receipt_id: string; order_id: string; received_at: Date | string; due_at: Date | string;
+          receipt_id: string; order_id: string; received_at: Date | string;
           amount_minor_units: string; currency_code: string;
           currency_minor_unit_exponent: number; idempotency_key: string;
         }>(
@@ -498,7 +559,6 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8, $9::uuid, $10)
            ON CONFLICT DO NOTHING
            RETURNING receipt_id::text, order_id::text, received_at,
-                     received_at + interval '24 hours' AS due_at,
                      amount_minor_units::text, currency_code,
                      currency_minor_unit_exponent, idempotency_key`,
           [randomUUID(), tenantId, orderId,
@@ -510,18 +570,6 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         if (!receipt) {
           return { kind: "conflict" as const };
         }
-        // Durable but dormant work item: no worker, scheduler, or automatic
-        // suspension is started by inserting this row.
-        await tx.query(
-          `INSERT INTO rinovyx_commission_suspension_outbox
-             (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
-           SELECT $1::uuid, receipt.tenant_id, receipt.receipt_id,
-                  receipt.received_at + interval '24 hours',
-                  receipt.received_at + interval '24 hours'
-             FROM rinovyx_order_payment_receipts AS receipt
-            WHERE receipt.tenant_id = $2 AND receipt.receipt_id = $3::uuid`,
-          [randomUUID(), tenantId, receipt.receipt_id]
-        );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
@@ -541,8 +589,14 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           currencyCode: result.receipt.currency_code,
           currencyMinorUnitExponent: result.receipt.currency_minor_unit_exponent,
           assertionType: "seller_full_payment",
+          evidenceType: "seller_attestation",
+          verificationState: "seller_reported_unverified",
+          fundsFlow: "buyer_to_seller_direct",
+          independentlyVerified: false,
+          platformReceivedFunds: false,
           receivedAt: iso(result.receipt.received_at),
-          dueAt: iso(result.receipt.due_at)
+          reviewDueAt: null,
+          dueAt: null
         },
         replayed: result.replay
       });
@@ -565,6 +619,15 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         permission: action === "cancel" ? "order.cancel" : "order.update",
         audit: { sink: auditSink, correlationId },
         execute: async tx => {
+          if (action === "fulfill") {
+            const fulfillment = await tx.query<{ status: OrderStatus; fulfillment_status: string }>(
+              "SELECT status, fulfillment_status FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
+              [tenantId, orderId]
+            );
+            const current = fulfillment[0];
+            if (!current || current.fulfillment_status !== "completed") return "not_transitionable" as const;
+            if (current.status === "fulfilled") return "updated" as const;
+          }
           if (action === "confirm") {
             const locked = await tx.query<{
               status: OrderStatus; subtotal_minor_units: string; total_minor_units: string;
@@ -589,19 +652,41 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
               [tenantId, orderId]
             );
             if (Number(count[0]?.count ?? "0") < 1) return "empty" as const;
-            await tx.query(
-              `INSERT INTO rinovyx_order_financial_snapshots
-                 (snapshot_id, tenant_id, order_id, currency_code,
-                  currency_minor_unit_exponent, merchandise_subtotal_minor_units,
-                  discount_minor_units, tax_minor_units, shipping_minor_units,
-                  other_charge_minor_units, payable_total_minor_units, calculation_version)
-               VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6::bigint,
-                       0, 0, 0, 0, $7::bigint, 'legacy-subtotal-only-v1')`,
-              [randomUUID(), tenantId, orderId, order.currency_code,
-               order.currency_minor_unit_exponent, order.subtotal_minor_units,
-               order.total_minor_units]
+            const orderLines = await tx.query<{ product_id: string; quantity: number }>(
+              "SELECT product_id::text AS product_id, quantity FROM order_items WHERE tenant_id = $1 AND order_id = $2::uuid ORDER BY product_id ASC",
+              [tenantId, orderId]
             );
+            const stockProducts = await tx.query<{
+              product_id: string; stock_quantity: number | null;
+              availability_status: "active" | "out_of_stock" | "inactive";
+              archived_at: Date | string | null;
+            }>(
+              "SELECT product_id::text AS product_id, stock_quantity, availability_status, archived_at FROM products WHERE tenant_id = $1 AND product_id = ANY($2::uuid[]) ORDER BY product_id ASC FOR UPDATE",
+              [tenantId, orderLines.map(line => line.product_id)]
+            );
+            if (stockProducts.length !== orderLines.length) return "inventory_unavailable" as const;
+            const productById = new Map(stockProducts.map(product => [product.product_id, product]));
+            for (const line of orderLines) {
+              const product = productById.get(line.product_id)!;
+              if (product.archived_at !== null || product.availability_status !== "active") return "inventory_unavailable" as const;
+              if (product.stock_quantity !== null && product.stock_quantity < line.quantity) return "insufficient_stock" as const;
+            }
+            for (const line of orderLines) {
+              const product = productById.get(line.product_id)!;
+              if (product.stock_quantity === null) continue;
+              const nextQuantity = product.stock_quantity - line.quantity;
+              const nextStatus = nextQuantity === 0 ? "out_of_stock" : "active";
+              await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
+                [nextQuantity, nextStatus, tenantId, line.product_id]);
+              await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_reservation')",
+                [randomUUID(), tenantId, line.product_id, principal.userId, product.stock_quantity, nextQuantity, product.availability_status, nextStatus]);
+              await tx.query("INSERT INTO rinovyx_order_stock_reservations (reservation_id, tenant_id, order_id, product_id, quantity) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5)",
+                [randomUUID(), tenantId, orderId, line.product_id, line.quantity]);
+            }
+            const financialSnapshotId = randomUUID();
             if (order.order_origin === "storefront") {
+              // OFG-02 evidence is append-only and must be inserted before its
+              // immutable snapshot header. The FK is deferred until commit.
               const items = await tx.query<{
                 order_item_id: string; line_total_minor_units: string;
               }>(
@@ -612,12 +697,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
                   ORDER BY order_item_id ASC`,
                 [tenantId, orderId]
               );
-              const snapshotId = await tx.query<{ snapshot_id: string }>(
-                "SELECT snapshot_id::text AS snapshot_id FROM rinovyx_order_financial_snapshots WHERE tenant_id = $1 AND order_id = $2::uuid",
-                [tenantId, orderId]
-              );
-              const financialSnapshotId = snapshotId[0]?.snapshot_id;
-              if (!financialSnapshotId) throw new TenantPersistenceError();
+              if (items.length < 1) throw new TenantPersistenceError();
               for (const item of items) {
                 await tx.query(
                   `INSERT INTO rinovyx_order_financial_item_allocations
@@ -630,6 +710,45 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
                    item.line_total_minor_units, order.currency_code, order.currency_minor_unit_exponent]
                 );
               }
+            }
+            await tx.query(
+              `INSERT INTO rinovyx_order_financial_snapshots
+                 (snapshot_id, tenant_id, order_id, currency_code,
+                  currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+                  discount_minor_units, tax_minor_units, shipping_minor_units,
+                  other_charge_minor_units, payable_total_minor_units, calculation_version)
+               VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6::bigint,
+                       0, 0, 0, 0, $7::bigint, 'legacy-subtotal-only-v1')`,
+              [financialSnapshotId, tenantId, orderId, order.currency_code,
+               order.currency_minor_unit_exponent, order.subtotal_minor_units,
+               order.total_minor_units]
+            );
+          }
+          if (action === "cancel") {
+            const reservations = await tx.query<{ product_id: string; quantity: number }>(
+              "SELECT product_id::text AS product_id, quantity FROM rinovyx_order_stock_reservations WHERE tenant_id = $1 AND order_id = $2::uuid AND released_at IS NULL ORDER BY product_id ASC FOR UPDATE",
+              [tenantId, orderId]
+            );
+            for (const reservation of reservations) {
+              const products = await tx.query<{
+                stock_quantity: number | null;
+                availability_status: "active" | "out_of_stock" | "inactive";
+                archived_at: Date | string | null;
+              }>(
+                "SELECT stock_quantity, availability_status, archived_at FROM products WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE",
+                [tenantId, reservation.product_id]
+              );
+              const product = products[0];
+              if (!product || product.stock_quantity === null) throw new TenantPersistenceError();
+              const restoredQuantity = product.stock_quantity + reservation.quantity;
+              if (!Number.isSafeInteger(restoredQuantity) || restoredQuantity > 2147483647) throw new TenantPersistenceError();
+              const restoredStatus = product.archived_at !== null ? "inactive" : restoredQuantity > 0 ? "active" : "out_of_stock";
+              await tx.query("UPDATE products SET stock_quantity = $1, availability_status = $2, updated_at = now() WHERE tenant_id = $3 AND product_id = $4::uuid",
+                [restoredQuantity, restoredStatus, tenantId, reservation.product_id]);
+              await tx.query("INSERT INTO rinovyx_inventory_events (event_id, tenant_id, product_id, actor_user_id, previous_stock_quantity, new_stock_quantity, previous_availability_status, new_availability_status, reason) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8, 'order_release')",
+                [randomUUID(), tenantId, reservation.product_id, principal.userId, product.stock_quantity, restoredQuantity, product.availability_status, restoredStatus]);
+              await tx.query("UPDATE rinovyx_order_stock_reservations SET released_at = now() WHERE tenant_id = $1 AND order_id = $2::uuid AND product_id = $3::uuid AND released_at IS NULL",
+                [tenantId, orderId, reservation.product_id]);
             }
           }
           const column = action === "confirm" ? "confirmed_at" : action === "fulfill" ? "fulfilled_at" : "cancelled_at";
@@ -650,6 +769,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
       }).then(result => {
         if (result === "empty") response.status(409).json({ error: "order_requires_items" });
+        else if (result === "inventory_unavailable") response.status(409).json({ error: "order_product_unavailable" });
+        else if (result === "insufficient_stock") response.status(409).json({ error: "insufficient_stock" });
         else if (result === "financial_scope_ack_required") response.status(409).json({ error: "financial_scope_ack_required" });
         else if (result === "not_transitionable") response.status(409).json({ error: "order_transition_not_allowed" });
         else response.status(200).json({ status: action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled" });
