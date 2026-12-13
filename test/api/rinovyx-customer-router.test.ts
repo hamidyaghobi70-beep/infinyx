@@ -113,6 +113,9 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(response.body.customers[0]).toMatchObject({
       name: "Website Buyer",
       source: "website",
+      acquisitionClass: "unknown",
+      acquisitionChannel: null,
+      acquisitionActor: "unverified",
       email: null,
       phone: null,
       notes: null
@@ -120,6 +123,9 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(response.body.customers[1]).toMatchObject({
       name: "Manual Customer",
       source: "manual",
+      acquisitionClass: "unknown",
+      acquisitionChannel: null,
+      acquisitionActor: "unverified",
       email: "manual@example.com",
       phone: "+44987654321",
       notes: "Seller-entered CRM note"
@@ -154,11 +160,14 @@ describe("RINOVYX Lead and Customer API boundary", () => {
       .send({ recordType: "lead", name: "Prospect", source: "scraped" });
     const fields = await request(app).post("/store/customers").query({ tenantId: "tenant-a" })
       .send({ recordType: "lead", name: "Prospect", instagramMessages: [] });
+    const forgedProvenance = await request(app).post("/store/customers").query({ tenantId: "tenant-a" })
+      .send({ recordType: "lead", name: "Prospect", acquisitionClass: "seller_owned_channel" });
     expect(tenant.status).toBe(400);
     expect(filter.status).toBe(400);
     expect(email.status).toBe(400);
     expect(source.status).toBe(400);
     expect(fields.status).toBe(400);
+    expect(forgedProvenance.status).toBe(400);
   });
 
   it("prevents sellers from unredacting or editing website buyer contact data", async () => {
