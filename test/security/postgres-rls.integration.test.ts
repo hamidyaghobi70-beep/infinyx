@@ -933,7 +933,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(listed.body.customers).toEqual(expect.arrayContaining([
       expect.objectContaining({
         customerId, recordType: "lead", source: "instagram",
-        email: "prospect@example.test", name: "Sample prospect"
+        acquisitionClass: "unknown", acquisitionActor: "unverified",
+        email: null, phone: null, notes: null, name: "Sample prospect"
       })
     ]));
 
