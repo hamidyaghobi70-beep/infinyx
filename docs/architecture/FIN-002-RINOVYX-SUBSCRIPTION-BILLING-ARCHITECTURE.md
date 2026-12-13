@@ -96,3 +96,10 @@ Detailed target behavior and acceptance criteria are specified in `docs/architec
 The plan catalog is draft; subscription persistence schema/migrations, authenticated API wiring, invoice issuance, trusted provider adapter, refund execution and scheduled renewal/grace/expiry workers are not proven operational. Domain source files and tests alone do not establish end-to-end billing.
 
 **Disposition:** design contract drafted; NOT READY for customer billing. No code, migration, provider connection, invoice issuance, payment collection, refund execution, worker activation, entitlement activation, publication, merge, release or deployment is authorized.
+
+
+## Six-tier catalog supersession (2026-12-13)
+
+The prior four-plan pricing anchors and proposed billing-period discounts in this architecture are superseded by `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md` R0.3.0, catalog `2026-12-10.2`. The current design identities are Free, Base, Professional, Commercial, Enterprise and Special with the monthly price/capacity bands recorded in that policy. Quarterly, semiannual and annual discounts are not approved.
+
+The source-code catalog identity list now matches those six names, but all entries remain draft and have no price version, entitlement version or effective dates. This is identity alignment only; billing remains not implemented and not purchasable.
