@@ -498,7 +498,7 @@ button:disabled{opacity:.55;cursor:wait}
 #message{min-height:2em;margin-top:16px}
 </style></head>
 <body><main><h1>ارسال رسید پرداخت</h1>
-<p>پس از پرداخت مستقیم مبلغ سفارش به فروشنده، تصویر یا فایل PDF رسید را از این صفحه برای RINOVYX ارسال کنید. این فایل خصوصی نگهداری می‌شود.</p>
+<p>پس از تأیید سفارش و پرداخت مستقیم مبلغ به فروشنده، تصویر یا فایل PDF رسید را از این صفحه برای RINOVYX ارسال کنید. فایل فقط در فضای امن خصوصی نگهداری می‌شود؛ اگر فضای ذخیره‌سازی امن فعال نباشد، ارسال انجام نخواهد شد.</p>
 <form id="receipt-form"><label for="receipt-file">فایل رسید پرداخت (JPG، PNG، WebP یا PDF؛ حداکثر ۵ مگابایت)</label>
 <input id="receipt-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
 <button id="receipt-submit" type="submit">ارسال رسید</button></form>
@@ -536,7 +536,9 @@ button:disabled{opacity:.55;cursor:wait}
       if(!result.ok){
         message.textContent=result.data.error==="private_receipt_storage_not_configured"
           ?"در حال حاضر فضای امن بارگذاری رسید فعال نیست. لطفاً بعداً دوباره تلاش کنید."
-          :"ارسال رسید انجام نشد. فایل و پیوند را بررسی کنید و دوباره تلاش کنید.";
+          :result.data.error==="order_not_ready_for_receipt_evidence"
+            ?"سفارش هنوز برای ارسال رسید آماده نیست. پس از تأیید فروشنده و پرداخت، دوباره تلاش کنید."
+            :"ارسال رسید انجام نشد. فایل و پیوند را بررسی کنید و دوباره تلاش کنید.";
         button.disabled=false;
         return;
       }
