@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { bankTransactionIdempotencyKey, createBankAccountFingerprint, reconcileVerifiedBankTransaction, type OpenPaymentCandidate, type VerifiedBankTransaction } from "../../src/finance/bank-reconciliation.js";
+import { bankTransactionIdempotencyKey, createBankAccountFingerprint, decodeBankAccountFingerprintKey, reconcileVerifiedBankTransaction, type OpenPaymentCandidate, type VerifiedBankTransaction } from "../../src/finance/bank-reconciliation.js";
 
 const transaction: VerifiedBankTransaction = { provider: "bank-melli", destinationAccountFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", externalTransactionId: "trace-20261213-001", paymentReference: "seller-payment-001", amountMinorUnits: "1250000", currencyCode: "IRR", occurredAt: "2026-12-13T08:30:00.000Z", payloadDigest: "a".repeat(64) };
 const candidate: OpenPaymentCandidate = { paymentSubmissionId: "payment-001", paymentReference: "seller-payment-001", amountMinorUnits: "1250000", currencyCode: "IRR", paymentState: "submitted", statementState: "closed", amountDueMinorUnits: "1500000", disputedAmountMinorUnits: "0", alreadyVerifiedMinorUnits: "250000" };
 
 describe("deterministic bank transaction reconciliation", () => {
+  it("accepts only canonical 32-byte base64 fingerprint keys", () => {
+    const encoded = Buffer.alloc(32, 7).toString("base64");
+    expect(decodeBankAccountFingerprintKey(encoded)).toEqual(Buffer.alloc(32, 7));
+    expect(() => decodeBankAccountFingerprintKey("not-base64")).toThrow();
+    expect(() => decodeBankAccountFingerprintKey(Buffer.alloc(16).toString("base64"))).toThrow();
+  });
+
   it("fingerprints a normalized Iranian IBAN with a keyed SHA-256 digest", () => {
     const key = Buffer.alloc(32, 7);
     const plain = createBankAccountFingerprint(`IR49${"0".repeat(22)}`, key);
