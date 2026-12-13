@@ -39,8 +39,8 @@ describe("RINOVYX buyer order cases migration 075", () => {
     const sql = sqlText();
     expect(sql).toContain("REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER");
     expect(sql).toContain("GRANT SELECT, INSERT ON public.rinovyx_public_order_case_events TO infinyx_app");
-    expect(sql).toContain("actor_kind = 'buyer' AND event_code = 'case_submitted'");
-    expect(sql).toContain("state IN ('responded','closed') AND seller_response_code IS NOT NULL");
+    expect(sql).toContain("actor_kind = 'buyer' AND event_code IN ('case_submitted','buyer_action_submitted')");
+    expect(sql).toContain("state = 'responded' AND seller_response_code IS NOT NULL");
     expect(sql).toContain("buyer_response_code varchar(32)");
     expect(sql).toContain("rinovyx_buyer_respond_to_order_case");
     expect(sql).toContain("requested_action_code NOT IN ('confirm_request','cannot_provide','withdraw_request')");
