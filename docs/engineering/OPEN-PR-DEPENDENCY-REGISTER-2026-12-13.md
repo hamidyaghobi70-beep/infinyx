@@ -104,7 +104,7 @@ A paginated changed-file comparison was performed for the active V1 PR set. The 
 | PR pair | Shared path(s) | Risk | Required handling |
 |---|---|---|---|
 | #220 and #221 | `.github/workflows/ci.yml` | Both modify the same CI workflow; independent merges can overwrite or omit trigger/job changes. | Compare workflow hunks and produce one combined workflow result. |
-| #220 and #223 | `.github/workflows/rinovyx-browser-e2e.yml` | Both touch browser E2E workflow behavior. | Reconcile filters and test invocation in one final file; verify exact target branch filters. |
+| #220 and #223 | `.github/workflows/rinovyx-browser-e2e.yml`, `public/index.html`, `scripts/test-rinovyx-browser.mjs` | Both alter browser workflow triggers, responsive order-action layout, route mocking and fulfilment-flow assertions. | Reconcile branch filters, CSS and the browser test harness into one final file set; run Browser E2E and general CI on the exact combined head. |
 | #220 and #221 | Migration 082 files with different filenames | Both introduce a migration numbered 082: `082_rinovyx_buyer_order_case_runtime_grants.cjs` versus `082_rinovyx_restrict_buyer_order_case_function_execution.cjs`. | **Do not integrate both as-is.** Renumber one migration in a single reconciled migration sequence, inspect the complete SQL semantics, and run the full historical PostgreSQL migration upgrade. |
 | #216 and #225 | `package.json`, `package-lock.json` | Both change package identity metadata. | Choose one authoritative identity change and reconcile lockfile exactly once; do not merge competing package renames independently. |
 | #198, #200 and #224 | `README.md`; #200 and #224 also add/update `docs/README.md` | Competing README and documentation-index generations target different lines. | Select the V1 README/index as authoritative for the active V1 branch; preserve older main-targeted history until separately reviewed. |
@@ -191,3 +191,15 @@ The initial provenance-remediation candidates exposed two test issues, both corr
 - PR #220 and PR #221 still each introduce a different migration numbered 082. This is a confirmed hard conflict: `scripts/check-migrations.mjs` rejects duplicate three-digit prefixes and `npm run db:migrate:check` therefore fails when both files are present. The collision remains unresolved and must be reconciled once on a combined candidate; Migration 083 does not remove that conflict.
 - The new provenance gate deliberately withholds contact for `rinovyx_agent`, `rinovyx_platform`, `unknown`, and unverified orders. The positive PostgreSQL integration test creates an active seller campaign, records attribution through the trusted SECURITY DEFINER writer under the `infinyx_app` session identity, snapshots verified seller-owned provenance onto an order, and verifies that the getter returns decryptable contact. The same suite verifies that unknown-provenance orders return no contact; the direct-settlement acceptance test now expects withholding for its unknown-provenance order. Agent/platform/unknown cases remain fail-closed by the exact-class SQL predicate; agent/platform positive data writers are not yet implemented.
 - The PR remains Draft and unmerged. The separate Cloudflare Workers check concluded `failure` on the latest head; it is not one of the 10 passing GitHub Actions jobs and reported no deployment. No merge, production migration, deployment, or branch deletion was performed.
+
+## 11. PR #223 browser-flow overlap review — 2026-12-13
+
+PR #223 is not only a workflow-trigger change. Its exact patch overlaps PR #220 in three files:
+
+- `.github/workflows/rinovyx-browser-e2e.yml`: both add the active V1 branch to push and pull-request filters; PR #223 also adds the integration and remediation branches.
+- `public/index.html`: both change the responsive layout for order-action controls, with different CSS implementations.
+- `scripts/test-rinovyx-browser.mjs`: both change marketing-agent route mocks, fulfilment transition simulation, category selection, mobile overflow diagnostics and order-flow assertions.
+
+PR #223 exact head `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` has successful Browser E2E runs for both push (`49105339698`) and pull_request (`49105329444`) events, plus successful general CI on push (`49105339683`). The general CI workflow did not run on a pull_request event for this V1 base; its own PR branch filter remains a separate gap.
+
+The separate Cloudflare Workers check failed and reported no deployment. PR #223 remains Draft and unmerged. Its three overlapping files must be reconciled with PR #220 before a combined integration candidate is validated.
