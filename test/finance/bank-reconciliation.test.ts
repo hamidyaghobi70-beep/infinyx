@@ -5,6 +5,20 @@ const transaction: VerifiedBankTransaction = { provider: "bank-melli", destinati
 const candidate: OpenPaymentCandidate = { paymentSubmissionId: "payment-001", paymentReference: "seller-payment-001", amountMinorUnits: "1250000", currencyCode: "IRR", paymentState: "submitted", statementState: "closed", amountDueMinorUnits: "1500000", disputedAmountMinorUnits: "0", alreadyVerifiedMinorUnits: "250000" };
 
 describe("deterministic bank transaction reconciliation", () => {
+  it("fingerprints a normalized Iranian IBAN with a keyed SHA-256 digest", () => {
+    const key = Buffer.alloc(32, 7);
+    const plain = createBankAccountFingerprint(`IR${"0".repeat(24)}`, key);
+    const spaced = createBankAccountFingerprint(`IR ${"0".repeat(24)}`, key);
+    expect(plain).toMatch(/^[a-f0-9]{64}$/u);
+    expect(spaced).toBe(plain);
+    expect(createBankAccountFingerprint(`IR${"0".repeat(24)}`, Buffer.alloc(32, 8))).not.toBe(plain);
+  });
+
+  it("rejects malformed Iranian IBANs and weak fingerprint keys", () => {
+    expect(() => createBankAccountFingerprint("not-an-iban", Buffer.alloc(32))).toThrow();
+    expect(() => createBankAccountFingerprint(`IR${"0".repeat(24)}`, Buffer.alloc(16))).toThrow();
+  });
+
   it("matches exact reference, destination, currency and remaining amount", () => {
     expect(reconcileVerifiedBankTransaction(transaction, "acct-fingerprint-v1", [candidate])).toEqual({ kind: "match", paymentSubmissionId: "payment-001", idempotencyKey: bankTransactionIdempotencyKey(transaction) });
   });
