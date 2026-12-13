@@ -43,6 +43,10 @@ Verified:
 - CI run `49039794446` (run #6231) for exact head `4c9e6dd7c621134bc1bfd341cb6ae0723399b5dc` completed successfully: all 10 jobs passed, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade to 69 migrations, dependency audit and Keycloak/PostgreSQL BFF interoperability.
 - Provider credentials are not configured in an approved private runtime, so the real bucket path still returns 503 until configured and verified in private staging. Buyer evidence retrieval/status history and independent payment verification are not implemented.
 - A receipt upload or seller assertion must never be treated as independent payment verification.
+- **Product image API status (PR #235):** migration 092 adds one private image asset per tenant-owned product with composite tenant/product FK, forced tenant RLS, JPEG/PNG/WebP metadata constraints, a 5 MiB ceiling, SHA-256 metadata and no PUBLIC table privileges. Authenticated `POST /store/products/:productId/image` and `GET /store/products/:productId/image` routes were added. Upload bytes are server-proxied; browser clients never receive the signed storage URL. Reads are also proxied through the authenticated API and revalidated against stored size, MIME signature and SHA-256.
+- **Verified for product images:** a real PostgreSQL RLS integration test uses a mock S3-compatible HTTP provider to exercise PUT/HEAD, metadata commit, replacement, deletion of the replaced object, failed replacement cleanup while preserving the previous image, proxied GET delivery and cross-tenant read/upload denial. CI run `49127985964` and Browser E2E run `49127985984` both passed on exact head `033442001300cc54eaefc88a4444535eb857e2bd`.
+- **Not verified for product images:** no actual provider bucket/credentials were configured or tested. The API remains fail-closed unless all S3-compatible settings are valid and an operator has set `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true` after independently checking the bucket policy. This flag is an operator attestation, not automatic proof of privacy.
+- The current image checks inspect JPEG/PNG/WebP structure and dimensions, but do not perform a full trusted decode/re-encode. There is no durable orphan-object reconciliation demonstrated. Product images are not yet wired into the seller UI or public storefront; no image-upload control is exposed in the seller panel.
 
 Remaining acceptance:
 - Configure provider credentials only in an approved private environment and verify upload, HEAD and DELETE behavior against the actual private bucket.
@@ -120,12 +124,16 @@ Remaining acceptance:
 - Add mobile browser end-to-end coverage and verify responsive seller/buyer journeys.
 - Perform non-production backup and restore verification with documented recovery evidence.
 - Verify security controls, rate limits, trusted proxy assumptions, storage failure behavior, audit redaction and cross-tenant isolation.
+- For private product images, verify a real private provider bucket in staging, add a trusted decode/re-encode pipeline, durable orphan-object reconciliation, seller-panel upload UX and authenticated product-image rendering on the public storefront before enabling the feature.
 - Review the Cloudflare bot's reported failed, not-deployed build for commit `3f8dac8` as a configuration anomaly; do not infer that a production deployment occurred from that bot comment.
 
 ## Latest execution update — 2026-12-13
 
 - Added migration 072 and a token-authorized buyer receipt upload API with post-upload provider verification and cleanup. The endpoint records evidence only as submitted/unverified.
 - Added PostgreSQL integration assertions for forced RLS, runtime-role table denial, function ACLs, token expiry/order-state binding and metadata validation.
+- PR #235 adds the separate private product-image backend path, migration 092, server-proxied upload/read delivery, SHA-256 integrity checks, replacement cleanup and cross-tenant PostgreSQL integration coverage. Its exact head `033442001300cc54eaefc88a4444535eb857e2bd` passed CI run `49127985964` and Browser E2E run `49127985984` (all ten CI jobs passed). The integration provider is mocked; no real S3/R2 bucket was contacted.
+- PR #235 remains Draft and depends on PR #233's migration sequence (084–089, 091, 093). Integrate #233 first, then rebase/synchronize #235 and reconcile the migration ledger to 89 total records before combined acceptance.
+- Cloudflare Workers build for PR #235 head `033442001300cc54eaefc88a4444535eb857e2bd` failed (build `392c5f96-b4d0-4f36-b953-ccaab82cfd71`); Cloudflare reports **Not deployed**. GitHub exposes no build diagnostic log, so the cause remains unverified. Do not equate green GitHub CI with a successful Workers build.
 - Updated historical migration-upgrade CI from 68 to 69 current migrations; run #6231 passed all 10 jobs on exact head `4c9e6dd7c621134bc1bfd341cb6ae0723399b5dc`.
 - Current policy remains unchanged: public checkout returns 503; no merge, deployment, production migration, real payment or outbound marketing.
 
