@@ -299,19 +299,29 @@ export function createRinovyxMarketingDraft(
   const hasValidPrice = hasCurrency &&
     priceAmountMinorUnits > 0n &&
     priceAmountMinorUnits <= maximumPriceMinorUnits;
-  // Scan every seller-controlled field that can reach promotional copy or audience guidance.
-  const sellerControlledCopy = [
-    storeName, productName, productDescription, businessDescription, productCategory
-  ].join(" ");
-  const claimReviewReasons = collectClaimReviewReasons(sellerControlledCopy);
-  const productNameHasClaim = hasSensitiveSellerClaim(productName) || hasDirectContactOrExternalLink(productName);
-  const storeNameHasClaim = hasSensitiveSellerClaim(storeName) || hasDirectContactOrExternalLink(storeName);
-  const productCategoryHasClaim = hasSensitiveSellerClaim(productCategory) || hasDirectContactOrExternalLink(productCategory);
+  // Screen each seller-controlled field independently so one unsafe field does not erase unrelated safe facts.
+  const productNameReviewReasons = collectClaimReviewReasons(productName);
+  const storeNameReviewReasons = collectClaimReviewReasons(storeName);
+  const productDescriptionReviewReasons = collectClaimReviewReasons(productDescription);
+  const businessDescriptionReviewReasons = collectClaimReviewReasons(businessDescription);
+  const categoryReviewReasons = collectClaimReviewReasons(productCategory);
+  const claimReviewReasons = [
+    ...new Set([
+      ...productNameReviewReasons,
+      ...storeNameReviewReasons,
+      ...productDescriptionReviewReasons,
+      ...businessDescriptionReviewReasons,
+      ...categoryReviewReasons
+    ])
+  ];
+  const productNameHasClaim = productNameReviewReasons.length > 0;
+  const storeNameHasClaim = storeNameReviewReasons.length > 0;
+  const productCategoryHasClaim = categoryReviewReasons.length > 0;
   const marketingProductName = productNameHasClaim ? "این محصول" : productName;
   const marketingStoreName = storeNameHasClaim ? "فروشگاه" : storeName;
   const marketingProductCategory = productCategoryHasClaim ? "" : productCategory;
-  const approvedProductDescription = claimReviewReasons.length === 0 ? productDescription : "";
-  const approvedBusinessDescription = claimReviewReasons.length === 0 ? businessDescription : "";
+  const approvedProductDescription = productDescriptionReviewReasons.length === 0 ? productDescription : "";
+  const approvedBusinessDescription = businessDescriptionReviewReasons.length === 0 ? businessDescription : "";
   const missingInformation: string[] = [];
   if (!hasProductName) missingInformation.push("نام محصول");
   if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
