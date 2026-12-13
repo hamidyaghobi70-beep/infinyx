@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { rateLimit, type Store } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
 import { RINOVYX_IOS_TOUCH_ICON_BASE64 } from "../assets/rinovyx-ios-touch-icon.js";
+import { createRinovyxDemoCompanionRouter } from "./demo-companion-router.js";
 
 export interface ApiAppOptions {
   /** Optional security middleware. Mounted before body parsing by design. */
@@ -208,6 +209,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     );
   }
   application.use(express.json({ limit: "100kb" }));
+  application.use(createRinovyxDemoCompanionRouter());
 
   application.get("/", (_req, res) => {
     res.sendFile("public/index.html", { root: process.cwd() });
@@ -258,6 +260,22 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.sendFile("public/companion.js", { root: process.cwd() });
+  });
+
+  application.get("/demo/companion", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.sendFile("public/demo-companion.html", { root: process.cwd() });
+  });
+
+  application.get("/demo/companion.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/demo-companion.js", { root: process.cwd() });
   });
 
   application.get("/demo", (_req, res) => {
