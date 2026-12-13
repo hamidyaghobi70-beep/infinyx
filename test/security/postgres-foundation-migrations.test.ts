@@ -188,7 +188,7 @@ describe("RINOVYX bank reconciliation migration", () => {
       "CREATE TABLE public.rinovyx_bank_transactions",
       "CREATE TABLE public.rinovyx_bank_feed_cursors",
       "CREATE TABLE public.rinovyx_bank_reconciliation_leases",
-      "CHECK (length(account_fingerprint) = 64 AND account_fingerprint ~ '^[a-f0-9]{64}
+      "CHECK (length(account_fingerprint) = 64 AND account_fingerprint ~ '^[a-f0-9]{64}' AND account_fingerprint !~ '[^a-f0-9]')",
       "CREATE FUNCTION public.rinovyx_acquire_bank_reconciliation_lease",
       "CREATE FUNCTION public.rinovyx_release_bank_reconciliation_lease",
       "lease_expires_at <= clock_timestamp()",
