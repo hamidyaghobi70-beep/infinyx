@@ -23,7 +23,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.10.0");
+    expect(draft.version).toBe("0.11.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
@@ -77,6 +77,39 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(blocked.reviewStatus).toBe("blocked");
     expect(blocked.primaryMarketingAngle).toBe("information_completion");
     expect(blocked.qualityChecks.find(check => check.key === "claim_and_contact_safety")?.status).toBe("blocked");
+  });
+
+  it("provides an actionable seller checklist with blocked and missing-input states", () => {
+    const ready = createRinovyxMarketingDraft(base);
+    expect(ready.sellerReviewChecklist.map(item => item.key)).toEqual([
+      "product_facts", "claims_and_contacts", "price_and_currency",
+      "official_destination", "category_details", "channel_fit"
+    ]);
+    expect(ready.sellerReviewChecklist.every(item => item.status === "check")).toBe(true);
+    expect(ready.sellerReviewChecklist.find(item => item.key === "product_facts")?.instruction)
+      .toContain("با کالای واقعی تطبیق بده");
+
+    const incomplete = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: null,
+      websiteUrl: null,
+      priceMinorUnits: "0"
+    });
+    expect(incomplete.sellerReviewChecklist.find(item => item.key === "price_and_currency")?.status)
+      .toBe("needs_input");
+    expect(incomplete.sellerReviewChecklist.find(item => item.key === "official_destination")?.status)
+      .toBe("blocked");
+    expect(incomplete.sellerReviewChecklist.find(item => item.key === "category_details")?.status)
+      .toBe("needs_input");
+
+    const flagged = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
+    });
+    expect(flagged.sellerReviewChecklist.find(item => item.key === "claims_and_contacts")?.status)
+      .toBe("blocked");
+    expect(flagged.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
+      .toBe("blocked");
   });
 
   it("provides category-specific product detail prompts without inventing product facts", () => {
