@@ -131,3 +131,15 @@ Every capability in this document is mandatory for V1 acceptance. The scope is n
 - Payment evidence for a buyer-to-seller transaction may be recorded for audit/status purposes, but a receipt image or either party's assertion is not independent proof of payment. Do not label it verified without an authoritative verification source. Such evidence handling does not authorize RINOVYX to receive or control the funds.
 - Seller commission payments and subscription payments are payments to RINOVYX itself. Record them separately, in integer IRR, with auditable evidence and reconciliation. Do not hard-code personal bank account identifiers, IBANs, national IDs, card numbers, credentials, or other sensitive banking data in source code, migrations, fixtures, logs, or public documentation; configure any eventual destination only through an approved secure operational process.
 - This decision supersedes any ambiguous V1 wording that could imply RINOVYX receives customer purchase funds, holds seller proceeds, or pays sellers. It does not authorize live banking integrations, transfers, paid providers, production activation, or deployment.
+
+
+## V1 payment-boundary clarification — storefront and order workflow
+
+For avoidance of doubt, the older references in this document to customer checkout, customer payment receipt upload, payment verification, seller payable balances, and simulated seller settlement must be interpreted within the direct-settlement model above:
+
+- RINOVYX V1 does not provide a payment checkout, payment collection, escrow, wallet, or payment-routing flow.
+- A storefront may capture an order request or purchase intent and communicate the details needed for the buyer and seller to complete their transaction directly. It must not represent that RINOVYX accepts or processes the purchase payment.
+- The buyer pays the seller directly using a method agreed between them. The seller records the sale and its relevant evidence in RINOVYX; RINOVYX records the sale and calculates the commission obligation.
+- Any buyer-to-seller payment evidence is informational/audit evidence only. RINOVYX does not adjudicate disputes as a bank, initiate refunds, or guarantee settlement.
+- The finance workflow for RINOVYX is limited to the seller's payment of RINOVYX's commission and the customer's payment of RINOVYX subscription fees. These platform-revenue receipts must be kept distinct from the buyer's product payment.
+- Replace the previous end-to-end acceptance wording that implied RINOVYX checkout, buyer receipt handling, or seller payout with: seller onboarding → product/storefront → buyer-seller direct transaction record → commission calculation → seller commission payment to RINOVYX (simulated in tests) → subscription payment record (simulated in tests).
