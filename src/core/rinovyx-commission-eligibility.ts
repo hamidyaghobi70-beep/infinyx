@@ -16,10 +16,10 @@ export interface RinovyxCommissionOrderEligibilityInput {
 export function isRinovyxCommissionOrderEligible(
   order: RinovyxCommissionOrderEligibilityInput
 ): boolean {
-  // Buyer receipt confirmation is not a payment or commission prerequisite
-  // in V1 direct settlement. The commission API separately requires the
-  // seller's persisted, explicitly unverified direct-payment attestation.
-  // Fulfilment and immutable financial provenance remain mandatory.
+  // Buyer delivery confirmation is not buyer payment evidence. The
+  // commission API separately requires a buyer-submitted payment-evidence
+  // record before assessment. Fulfilment and immutable financial provenance
+  // remain mandatory here.
   return order.status === "fulfilled" &&
     order.fulfilledAt !== null &&
     order.financialSnapshotId !== null &&
