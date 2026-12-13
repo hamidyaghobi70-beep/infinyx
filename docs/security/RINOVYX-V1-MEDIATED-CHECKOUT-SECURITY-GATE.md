@@ -38,3 +38,19 @@ Status: design gate only. This document does not enable checkout, apply a migrat
 ## Release gate
 
 Keep public checkout fail-closed until all mandatory architecture items and acceptance tests pass in CI and a private staging environment. Do not deploy, migrate a production database, collect real customer data, or accept real payments as part of this work without separate Founder approval.
+
+
+## Founder decision — superseded V1 payment architecture (2026-12-13)
+
+This document describes a mediated-checkout architecture that is no longer the approved V1 business model. It is retained as historical security analysis only and MUST NOT be used as the V1 release checklist.
+
+Approved V1 behavior:
+- Buyer pays seller directly outside RINOVYX.
+- RINOVYX does not receive, route, hold, verify, refund or disburse buyer purchase funds.
+- Seller is responsible for buyer payment confirmation, delivery, returns and refunds.
+- RINOVYX records seller-reported sale facts and calculates its own commission; sellers pay RINOVYX commission separately.
+- RINOVYX may receive its own subscription fees directly.
+- No buyer receipt upload, seller bank-account verification, buyer payment provider, escrow, seller payout or mediated payment checkout is required for V1.
+- Any storefront order endpoint remains disabled until re-scoped as an enquiry/order-intent or seller-side sale-recording capability with privacy, consent, abuse and idempotency tests. It must not accept or imply payment to RINOVYX.
+
+All prior requirements in this historical document for verified seller receiving accounts, authoritative buyer-to-seller payment provider events, buyer receipt upload, mediated payment, or seller payout are superseded for V1. Security requirements for tenant isolation, least privilege, privacy, auditability, input validation, idempotency and safe failure remain applicable.
