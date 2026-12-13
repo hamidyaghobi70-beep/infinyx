@@ -1,14 +1,14 @@
 # RINOVYX V1 — Buyer Payment Evidence and Merchant Commission Settlement Contract
 
 - Document ID: RINOVYX-FINANCE-CONTRACT-001
-- Status: Alternative policy proposal — NOT Founder-approved; not production-authorized
+- Status: Superseded alternative policy proposal — NOT part of approved V1; retained for comparison only
 - Target: V1 technical candidate based on PR #228
 - Scope: buyer-to-seller direct payment evidence, commission eligibility, merchant-to-RINOVYX settlement, finance verification and suspension
 - Money custody: RINOVYX does not hold buyer funds or initiate transfers in this V1 flow
 
 ## 1. Purpose and non-negotiable separation
 
-The current V1 policy document (RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md) explicitly describes seller attestation as the sale/commission accounting event and prohibits automatic suspension in V1. This document explores a different buyer-evidence model as an alternative proposal. It is not evidence of Founder approval and must not supersede R0.2 or be integrated until the Founder explicitly resolves the conflict.
+The current V1 policy document (RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md) explicitly describes seller attestation as the sale/commission accounting event and prohibits automatic suspension in V1. The later authoritative V1 execution tracker records the Founder-approved direct-settlement correction: seller-reported sale attestation is the V1 sale/commission accounting event; buyer receipt verification and mediated checkout are superseded requirements. This document is retained only as an alternative design record and must not be implemented or integrated into V1.
 
 The V1 financial flow contains two different payments and two different evidence events:
 
@@ -156,4 +156,4 @@ As of the candidate source review:
 - The private receipt storage adapter is injectable, but deployment configuration and durable storage have not been verified.
 - No production migration, bank connection, financial execution, merge or deployment has been performed.
 
-This record defines an alternative engineering proposal only. It does not change the current V1 policy, establish Founder approval, or authorize implementation integration, live financial operations or a production rollout.
+This record is a superseded alternative engineering proposal only. The approved V1 money-flow decision is documented in docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md, Section 'Founder-approved V1 money-flow correction'. This document does not authorize implementation integration, live financial operations or a production rollout.
