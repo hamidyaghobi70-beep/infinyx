@@ -69,9 +69,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   });
 
   it("rejects zero prices and unsupported currency codes", () => {
-    for (const patch of [{ priceMinorUnits: "0" }, { currencyCode: "USD" }, { currencyCode: "ریال" }]) {
-      const draft = createRinovyxMarketingDraft({ ...base, ...patch });
-      expect(draft.missingInformation).toContain("قیمت معتبر محصول");
+    const zeroPrice = createRinovyxMarketingDraft({ ...base, priceMinorUnits: "0" });
+    expect(zeroPrice.missingInformation).toContain("قیمت معتبر محصول");
+    for (const currencyCode of ["USD", "ریال"]) {
+      const draft = createRinovyxMarketingDraft({ ...base, currencyCode });
       expect(draft.missingInformation).toContain("واحد پول فروشگاه");
     }
   });
@@ -85,10 +86,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
   it("reports missing or invalid product information and lowers readiness to zero when all required fields are absent", () => {
     const draft = createRinovyxMarketingDraft({
-      ...base, productDescription: null, businessDescription: null,
+      ...base, productName: "", productDescription: null, businessDescription: null,
       priceMinorUnits: "invalid", currencyCode: null, websiteUrl: null
     });
-    expect(draft.missingInformation).toContain("توضیحات محصول");
+    expect(draft.missingInformation).toContain("توضیحات کافی و دقیق محصول");
     expect(draft.missingInformation).toContain("قیمت معتبر محصول");
     expect(draft.destinationUrl).toBeNull();
     expect(draft.readinessScore).toBe(0);
