@@ -13,6 +13,17 @@ export interface RinovyxMarketingProductContext {
   readonly channel: RinovyxMarketingChannel;
 }
 
+export interface RinovyxMarketingCampaignBrief {
+  readonly objective: string;
+  readonly funnelStage: "consideration";
+  readonly messagePillar: string;
+  readonly creativeDirection: string;
+  readonly recommendedMetric: string;
+  readonly metricAvailability: "requires_instrumentation";
+  readonly experimentHypothesis: string;
+  readonly executionMode: "manual_review_only";
+}
+
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
   readonly version: "0.3.0";
@@ -29,6 +40,7 @@ export interface RinovyxMarketingDraft {
   readonly audienceHypotheses: readonly string[];
   /** Channel-specific execution guidance; no publishing is performed. */
   readonly contentStrategy: string;
+  readonly campaignBrief: RinovyxMarketingCampaignBrief;
   readonly readinessScore: number;
   readonly recommendedActions: readonly string[];
   readonly safetyNotes: readonly string[];
@@ -58,6 +70,45 @@ function buildCallToAction(destinationUrl: string | null): string {
   if (destinationUrl) return "برای مشاهده محصول و ثبت درخواست خرید از مسیر رسمی RINOVYX بازدید کنید: " + destinationUrl;
   return "برای مشاهده محصول و ثبت درخواست خرید از پیوند رسمی فروشگاه در RINOVYX استفاده کنید.";
 }
+
+const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
+  instagram: {
+    objective: "هدایت مخاطب علاقه‌مند از محتوای اینستاگرام به ویترین رسمی فروشگاه در RINOVYX",
+    funnelStage: "consideration",
+    messagePillar: "وضوح مشخصات واقعی محصول",
+    creativeDirection: "یک تصویر واقعی و واضح از خود محصول؛ متن کوتاه با یک نکته مستند و دعوت به مشاهده صفحه رسمی محصول.",
+    recommendedMetric: "نرخ کلیک به ویترین رسمی از بازدید محتوای اینستاگرام",
+    metricAvailability: "requires_instrumentation",
+    experimentHypothesis: "اگر متن معرفی بر یک مشخصه واقعی و روشن تمرکز کند، ممکن است کلیک‌های باکیفیت‌تری نسبت به متن عمومی ایجاد شود؛ این فرضیه باید با داده مقایسه‌ای آزموده شود."
+  },
+  website: {
+    objective: "کمک به ارزیابی محصول با اطلاعات کامل و قابل فهم در صفحه فروشگاه",
+    funnelStage: "consideration",
+    messagePillar: "شفافیت مشخصات و شرایط ثبت‌شده",
+    creativeDirection: "عنوان روشن، توضیح ساختاریافته، تصاویر واقعی و نمایش شرایط خرید تأییدشده در صفحه رسمی محصول.",
+    recommendedMetric: "نرخ عبور از مشاهده صفحه محصول به شروع درخواست خرید",
+    metricAvailability: "requires_instrumentation",
+    experimentHypothesis: "اگر اطلاعات اصلی محصول در ابتدای صفحه و با ساختار روشن نمایش داده شود، ممکن است شروع درخواست خرید افزایش یابد؛ این فرضیه نیازمند آزمون است."
+  },
+  referral: {
+    objective: "ایجاد بازدید ارجاعی قابل بررسی به ویترین رسمی فروشگاه",
+    funnelStage: "consideration",
+    messagePillar: "معرفی قابل اعتماد و قابل بازبینی محصول",
+    creativeDirection: "پیام کوتاه قابل بازنشر با یک دلیل واقعی برای بررسی محصول و پیوند رسمی فروشگاه؛ بدون ادعای تجربه یا رضایت ساختگی.",
+    recommendedMetric: "بازدید ارجاعی معتبر از پیوند رسمی",
+    metricAvailability: "requires_instrumentation",
+    experimentHypothesis: "اگر پیام معرفی شامل یک مشخصه واقعی و دلیل روشن برای بررسی باشد، ممکن است بازدید ارجاعی باکیفیت‌تری ایجاد کند؛ این فرضیه نیازمند آزمون است."
+  },
+  offline: {
+    objective: "انتقال مخاطب آفلاین به صفحه رسمی محصول برای بررسی اطلاعات و شرایط خرید",
+    funnelStage: "consideration",
+    messagePillar: "دسترسی سریع به اطلاعات رسمی محصول",
+    creativeDirection: "کد QR یا نشانی کوتاه رسمی کنار تصویر واقعی محصول و یک توضیح روشن درباره محتوای صفحه مقصد.",
+    recommendedMetric: "بازدید معتبر صفحه مقصد از QR یا نشانی آفلاین",
+    metricAvailability: "requires_instrumentation",
+    experimentHypothesis: "اگر QR در کنار توضیح روشن درباره اطلاعات صفحه مقصد قرار گیرد، ممکن است نرخ اسکن مفید افزایش یابد؛ این فرضیه باید با داده واقعی آزموده شود."
+  }
+};
 
 const CHANNEL_STRATEGY: Record<RinovyxMarketingChannel, string> = {
   instagram: "اینستاگرام: محتوا را کوتاه و قابل اسکن نگه دارید؛ تصویر باید خود محصول را نشان دهد و متن به ویترین رسمی RINOVYX هدایت کند.",
@@ -127,6 +178,7 @@ export function createRinovyxMarketingDraft(
     missingInformation,
     audienceHypotheses,
     contentStrategy: CHANNEL_STRATEGY[context.channel],
+    campaignBrief: { ...CHANNEL_CAMPAIGN_BRIEF[context.channel], executionMode: "manual_review_only" },
     readinessScore,
     recommendedActions,
     safetyNotes: [
