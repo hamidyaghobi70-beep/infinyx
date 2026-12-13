@@ -353,6 +353,7 @@
               await settingsRequest(tenantPath("/tenant/members/" + encodeURIComponent(member.membershipId) + "/status"), "PATCH", { status });
               await loadSellerSettings();
             } catch (error) {
+              if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
               setStatus(membersStatus, error?.message === "membership_change_denied"
                 ? "تغییر عضویت مالک یا عضویت خودتان مجاز نیست."
                 : "تغییر وضعیت انجام نشد؛ مجوز و اتصال را بررسی کنید.", "error");
@@ -394,7 +395,9 @@
         : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت مالی قفل شده باشد.";
       if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, message, "error");
     } finally {
-      button.disabled = !hasWorkspaceCapability("canManageStoreSettings");
+      if (generation === settingsGeneration && activeTenantId === tenantId) {
+        button.disabled = !hasWorkspaceCapability("canManageStoreSettings");
+      }
     }
   });
   workspaceSelect?.addEventListener("change", loadSellerSettings);
