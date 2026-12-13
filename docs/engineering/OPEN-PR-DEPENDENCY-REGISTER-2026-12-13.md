@@ -313,3 +313,27 @@ The latest `Workers Builds: infinyx` check on PR #228 head `87eaf9b9c09ecb4f3dc6
 This is stronger evidence than a generic external status: the Cloudflare GitHub App is connected to the repository and the check metadata references a configured Worker service target named `infinyx` in the `production` namespace. It does **not** establish who created or owns that configuration, whether a live Worker currently serves traffic, or whether this failed build deployed anything. The failed check does not evidence a successful deployment. This conflicts with the earlier assumption that no Cloudflare target exists, so that assumption is withdrawn pending account-owner verification. A recursive source-tree inspection of the technical candidate found no `wrangler.toml`, `wrangler.jsonc`, Cloudflare Worker entrypoint or Pages configuration, and `package.json`/`package-lock.json` contain no Wrangler dependency. The Worker target therefore appears to be configured externally rather than represented by the current repository source; its dashboard build configuration and ownership still require account-side verification.
 
 Do not modify, deploy, disconnect or delete the Cloudflare integration from this repository without explicit Founder direction. The selected hosting target remains Render/Frankfurt; this Cloudflare service target is an unexplained external integration to investigate separately.
+## 22. PR #143 Core Engine finance and Bank Melli boundary — exact-head review
+
+PR #143 remains Open/Draft/Unmerged on branch `feature/security-foundation-v1-integrated`, based on `release/core-engine-b01-baseline`. Exact head reviewed: `d806c85c32a3dfea19c821e0e7a77ac5f6049a0b`.
+
+- PR-event CI run `49104023861`: all 9 GitHub Actions jobs passed, including PostgreSQL RLS, Keycloak OIDC/PostgreSQL BFF interoperability, dependency audit, and Node 22/24 on Ubuntu, macOS and Windows.
+- Browser E2E run `49104023825`: passed.
+- Separate Cloudflare check `Workers Builds: infinyx`: failed and reported `Not deployed`. It is not one of the successful GitHub Actions jobs and is not evidence of a successful release.
+- The Cloudflare GitHub App check metadata identifies a Worker service target named `infinyx` in the `production` namespace. Ownership, current live traffic and dashboard configuration are not established; do not modify or disconnect it without Founder direction.
+
+The Bank Melli implementation is a provider-neutral deterministic reconciliation core plus a narrow worker interface, restricted database role, TLS-only dedicated-pool constructor, immutable evidence tables, transaction idempotency and a database-backed expiring lease. It is not a Bank Melli integration. No Bank Melli adapter, credentials, active account binding, dedicated service login membership, scheduler or provider polling configuration exists. Migration 040 is forward-only and has not been run in production.
+
+The Core Engine settlement/suspension flow remains manual: no scheduler, reminder delivery, automated cutoff execution or automatic suspension worker is active. Its flat 500-basis-point/campaign-attributed commission assumptions also differ from active V1 category-rate/storefront eligibility. Keep PR #143 separate from V1 until a tested policy adapter is designed; do not reintroduce campaign-only eligibility or a flat rate into the V1 product line.
+
+## 23. PR #229 — buyer evidence and merchant settlement contract
+
+Draft PR #229: [Buyer Payment Evidence and Merchant Commission Settlement Contract](https://github.com/hamidyaghobi70-beep/infinyx/pull/229).
+
+- Branch: `design/rinovyx-payment-evidence-contract-v1-20261213`.
+- Base: validated technical candidate branch from PR #228, exact base SHA `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
+- Head SHA: `676376d4ef7adde19c1c8aae9712c9514a8c78ea`.
+- Scope: one new product/engineering contract document; no runtime code or migration changes.
+- The document distinguishes buyer-to-seller payment evidence from seller-to-RINOVYX commission settlement, defines token/privacy/storage constraints, and records the required acceptance tests and integration gates.
+
+PR #229 is a design baseline only. It does not implement buyer receipt token issuance, storage, evidence upload, commission eligibility enforcement, automated settlement or suspension. PR #228 remains technically validated but is not release-ready until this policy gap is implemented and tested. No merge, production migration, bank connection, financial execution or deployment was performed.
