@@ -233,3 +233,11 @@ PR #225 exact head `7a8ababf933a8014040ecc8e49caa6d6223cee66` passed all 10 GitH
 PR #226 adds `.github/PULL_REQUEST_TEMPLATE.md`, `CONTRIBUTING.md` and `SECURITY.md`. The inspected content is coherent with the non-production status and approval boundaries: it requires exact-SHA evidence, discourages unreviewed destructive cleanup, preserves tenant/security controls, and directs suspected vulnerabilities away from public issues and pull requests.
 
 CI evidence is incomplete on exact head `5ba44902d3e436ec979eace2b666458a047bae29`: two push runs were cancelled, one dependency-audit job completed successfully, and no pull_request-event run was found for the active V1 base. Treat the PR as documentation-reviewed but not fully CI-validated. PR #226 remains Draft and unmerged.
+## 15. Migration 082 SQL comparison — canonical ACL behavior
+
+The two prefix-082 migrations were compared directly:
+
+- PR #220 revokes all privileges from `PUBLIC`, then grants `EXECUTE` to `infinyx_app`.
+- PR #221 revokes all privileges from both `PUBLIC` and `infinyx_app`, then grants only `EXECUTE` back to `infinyx_app`.
+
+Both target the same three buyer order-case SECURITY DEFINER functions. Under the expected current ACL they converge on the same intended access, but the #221 form is stricter: it clears any pre-existing direct `infinyx_app` grant options before restoring only EXECUTE. For one canonical prefix-082 migration in a combined candidate, prefer the #221 reset-then-grant SQL after confirming the migration owner/runtime-role assumptions. Preserve the non-overlapping code and tests from both PRs. The duplicate-prefix checker still requires exactly one migration file with prefix 082.
