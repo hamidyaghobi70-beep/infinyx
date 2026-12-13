@@ -96,9 +96,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("fails closed for storefront orders until mediated checkout is ready", async () => {
+  it("records a consented direct-settlement order intent without processing buyer payment", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { orderId, replayed: false } }]
+    });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -110,15 +113,30 @@ describe("RINOVYX public storefront host routing", () => {
         name: "Buyer",
         phone: "+44123456789",
         email: "buyer@example.com",
-        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }]
+        notes: "Please contact me",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-key-000001",
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true
       });
 
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "storefront_order_intent_not_ready" });
-    expect(query).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      orderId,
+      status: "submitted_to_seller",
+      paymentRequiredThroughRinovyx: false,
+      buyerPaysSellerDirectly: true,
+      replayed: false
+    });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_direct_settlement_order_intent");
+    expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
+    expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
   });
 
-  it("rejects an empty order request while mediated checkout is unavailable", async () => {
+  it("rejects an empty order intent before database access", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn();
     const app = createApiApp({
@@ -130,8 +148,30 @@ describe("RINOVYX public storefront host routing", () => {
       .set("Host", "atelier.rinovyx.ir")
       .send({});
 
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "storefront_order_intent_not_ready" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_order_intent_or_required_consent_missing" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("requires explicit direct-settlement and seller contact-sharing consent", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-key-000002",
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: false
+      });
+    expect(response.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });
 
