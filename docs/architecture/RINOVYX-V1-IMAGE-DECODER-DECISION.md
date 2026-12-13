@@ -47,6 +47,7 @@ References:
 - Decoder timeout/failure maps to a safe client error and never stores source bytes.
 
 ### API and storage integration tests
+- The current store-router tests cover authentication, media-type rejection, size limits, malformed PNG/CRC rejection, and fail-closed storage configuration. They do not exercise a successful upload/read round trip or a real object-storage provider; add dedicated positive-path integration tests rather than treating the current negative-path tests as decoder/storage validation.
 - Unauthorized and cross-tenant upload/read attempts remain denied.
 - Product authorization is rechecked before metadata commit.
 - Storage upload, HEAD verification, read-back size/type/hash verification, cleanup after DB failure, and old-object replacement behavior remain correct.
