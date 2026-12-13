@@ -249,10 +249,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
         response.status(200).json({
           buyerContact: {
-            name: decryptBuyerContactField(contact.name),
-            email: decryptBuyerContactField(contact.email),
-            phone: decryptBuyerContactField(contact.phone),
-            notes: decryptBuyerContactField(contact.notes)
+            name: decryptBuyerContactField(contact.name, "name"),
+            email: decryptBuyerContactField(contact.email, "email"),
+            phone: decryptBuyerContactField(contact.phone, "phone"),
+            notes: decryptBuyerContactField(contact.notes, "notes")
           }
         });
       } catch {
