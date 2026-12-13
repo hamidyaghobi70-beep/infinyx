@@ -50,11 +50,11 @@ export function createRinovyxBuyerOrderCaseRouter(pool: Pool): Router {
         response.status(409).json({ error: created.error });
         return;
       }
-      if (typeof created.caseId !== "string" || created.state !== "open") {
+      if (typeof created.caseId !== "string" || !["open", "responded"].includes(String(created.state))) {
         response.status(404).json({ error: "buyer_order_not_found" });
         return;
       }
-      response.status(201).json({ case: created });
+      response.status(created.alreadyOpen === true ? 200 : 201).json({ case: created });
     }).catch(() => response.status(503).json({ error: "buyer_order_case_unavailable" }));
   });
 
