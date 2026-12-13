@@ -94,7 +94,7 @@ function createSellerPaymentAttestationPool() {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
       if (sql.includes("FROM tenant_memberships")) {
-        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
+        return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "owner", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE OF orders")) {
         return { rows: [{
