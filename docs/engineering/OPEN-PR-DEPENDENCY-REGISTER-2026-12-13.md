@@ -161,11 +161,11 @@ Migration 081's `rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)` ch
 
 **Disposition: security blocker.** Before integration, the contact retrieval must fail closed unless the immutable order snapshot proves verified seller-owned acquisition, and tests must cover seller-owned verified, agent, platform, unknown/unverified, and cross-tenant cases. The gate should be enforced at the trusted database boundary or an equivalently protected transaction boundary, not by a seller-editable channel label.
 
-### PR #221 CI trigger finding
+### PR #221 initial CI and provenance findings — superseded by Section 10
 
-No pull-request workflow run was returned for PR #221's inspected head SHA. Its `.github/workflows/ci.yml` change adds the active V1 branch to the push filter, but does not add that branch to the `pull_request.branches` filter. PR #220 does add the active V1 branch to the pull-request filter. Therefore PR #221 currently lacks evidence that its changed code was tested on its intended target. Fix the trigger and require successful CI on the exact reconciled head.
+At the initial review point, the inspected #221 head had only push-event CI evidence and the buyer-contact function lacked the later provenance restriction. Those findings were remediated on the isolated PR branch: Section 10 records the later pull-request trigger, migration 083, added integration coverage and successful exact-head PR-event CI. Do not treat the initial findings below as current status.
 
-A technical review comment recording the migration collision, provenance gate and CI trigger findings was added to PR #221 (comment ID `7671767887`). No code, migration, database, merge, deployment, or branch deletion was performed by this review.
+The migration-082 filename collision with PR #220 remains open and is analyzed separately above. No code was merged into the V1 base, and no production database or deployment was changed.
 
 ## 10. Follow-up evidence and remediation — 2026-12-13
 
