@@ -108,9 +108,11 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Invalid direct-settlement order intent' USING ERRCODE = '22023';
       END IF;
 
-      IF jsonb_typeof(requested_items) IS DISTINCT FROM 'array'
-         OR jsonb_array_length(requested_items) NOT BETWEEN 1 AND 50 THEN
-        RAISE EXCEPTION 'Order intent items are invalid' USING ERRCODE = '22023';
+      IF jsonb_typeof(requested_items) IS DISTINCT FROM 'array' THEN
+        RAISE EXCEPTION 'Order intent items must be an array' USING ERRCODE = '22023';
+      END IF;
+      IF jsonb_array_length(requested_items) NOT BETWEEN 1 AND 50 THEN
+        RAISE EXCEPTION 'Order intent item count is invalid' USING ERRCODE = '22023';
       END IF;
       IF EXISTS (
         SELECT 1 FROM jsonb_array_elements(requested_items) AS requested(value)
@@ -160,11 +162,211 @@ exports.up = pgm => {
 
       FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
       LOOP
-        IF jsonb_typeof(item) IS DISTINCT FROM 'object'
-           OR (SELECT count(*) FROM jsonb_object_keys(item)) <> 2
-           OR COALESCE(item ->> 'productId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-           OR COALESCE(item ->> 'quantity', '') !~ '^[1-9][0-9]{0,3}$' THEN
-          RAISE EXCEPTION 'Invalid order intent item' USING ERRCODE = '22023';
+        IF jsonb_typeof(item) IS DISTINCT FROM 'object' THEN
+          RAISE EXCEPTION 'Order intent item must be an object' USING ERRCODE = '22023';
+        END IF;
+        IF (SELECT count(*) FROM jsonb_object_keys(item)) <> 2
+           OR COALESCE(item ->> 'productId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+        item_quantity := (item ->> 'quantity')::integer;
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+           AND p.availability_status = 'active'
+           AND (p.stock_quantity IS NULL OR p.stock_quantity >= item_quantity)
+         FOR SHARE OF p;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Requested product is unavailable' USING ERRCODE = 'P0002';
+        END IF;
+        order_subtotal := order_subtotal
+          + product_row.price_minor_units::numeric * item_quantity::numeric;
+      END LOOP;
+
+      IF order_subtotal > 9223372036854775807 THEN
+        RAISE EXCEPTION 'Order intent total exceeds supported amount' USING ERRCODE = '22003';
+      END IF;
+
+      INSERT INTO public.customers
+        (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+      VALUES
+        (customer_identifier, store_row.id, 'customer', buyer_name,
+         buyer_email, buyer_phone, 'website', buyer_notes);
+
+      INSERT INTO public.orders
+        (order_id, tenant_id, customer_id, status, currency_code,
+         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
+         buyer_contact_shared_at)
+      VALUES
+        (order_identifier, store_row.id, customer_identifier, 'draft',
+         store_row.currency_code, store_row.currency_minor_unit_exponent,
+         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
+         buyer_terms_version, clock_timestamp(), clock_timestamp());
+
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      LOOP
+        item_quantity := (item ->> 'quantity')::integer;
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+           AND p.availability_status = 'active'
+         FOR SHARE OF p;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Requested product became unavailable' USING ERRCODE = 'P0002';
+        END IF;
+        INSERT INTO public.order_items
+          (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+           sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
+           currency_code, currency_minor_unit_exponent, category_code,
+           commission_rate_bps, commission_policy_version)
+        VALUES
+          (gen_random_uuid(), store_row.id, order_identifier, product_row.product_id,
+           product_row.name, product_row.sku, item_quantity,
+           product_row.price_minor_units,
+           product_row.price_minor_units * item_quantity,
+           store_row.currency_code, store_row.currency_minor_unit_exponent,
+           product_row.category_code, product_row.rate_bps, accepted_policy_version);
+      END LOOP;
+
+      INSERT INTO public.rinovyx_public_storefront_order_intents
+        (tenant_id, idempotency_key, request_digest_hex, order_id)
+      VALUES (store_row.id, request_idempotency_key, request_digest, order_identifier);
+
+      RETURN jsonb_build_object('orderId', order_identifier, 'replayed', false);
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) TO PUBLIC;
+
+    COMMENT ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) IS 'V1 non-payment seller-directed order intent. Buyer pays seller directly outside RINOVYX. Requires explicit contact-sharing and direct-settlement terms consent. No buyer receipt, payment processing or platform funds.';
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 079 is forward-only because order intent and consent records are retained as audit evidence.');
+};
+
+           OR COALESCE(item ->> 'quantity', '') !~ '^[1-9][0-9]{0,3}
+        item_quantity := (item ->> 'quantity')::integer;
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+           AND p.availability_status = 'active'
+           AND (p.stock_quantity IS NULL OR p.stock_quantity >= item_quantity)
+         FOR SHARE OF p;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Requested product is unavailable' USING ERRCODE = 'P0002';
+        END IF;
+        order_subtotal := order_subtotal
+          + product_row.price_minor_units::numeric * item_quantity::numeric;
+      END LOOP;
+
+      IF order_subtotal > 9223372036854775807 THEN
+        RAISE EXCEPTION 'Order intent total exceeds supported amount' USING ERRCODE = '22003';
+      END IF;
+
+      INSERT INTO public.customers
+        (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+      VALUES
+        (customer_identifier, store_row.id, 'customer', buyer_name,
+         buyer_email, buyer_phone, 'website', buyer_notes);
+
+      INSERT INTO public.orders
+        (order_id, tenant_id, customer_id, status, currency_code,
+         currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+         order_origin, notes, buyer_terms_version, buyer_terms_accepted_at,
+         buyer_contact_shared_at)
+      VALUES
+        (order_identifier, store_row.id, customer_identifier, 'draft',
+         store_row.currency_code, store_row.currency_minor_unit_exponent,
+         order_subtotal::bigint, order_subtotal::bigint, 'storefront', buyer_notes,
+         buyer_terms_version, clock_timestamp(), clock_timestamp());
+
+      FOR item IN SELECT value FROM jsonb_array_elements(requested_items)
+      LOOP
+        item_quantity := (item ->> 'quantity')::integer;
+        SELECT p.product_id, p.name, p.sku, p.price_minor_units,
+               p.category_code, rate.rate_bps
+          INTO product_row
+          FROM public.products p
+          JOIN public.rinovyx_commission_category_rates rate
+            ON rate.policy_version = accepted_policy_version
+           AND rate.category_code = p.category_code
+         WHERE p.tenant_id = store_row.id
+           AND p.product_id = (item ->> 'productId')::uuid
+           AND p.archived_at IS NULL
+           AND p.availability_status = 'active'
+         FOR SHARE OF p;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Requested product became unavailable' USING ERRCODE = 'P0002';
+        END IF;
+        INSERT INTO public.order_items
+          (order_item_id, tenant_id, order_id, product_id, product_name_snapshot,
+           sku_snapshot, quantity, unit_price_minor_units, line_total_minor_units,
+           currency_code, currency_minor_unit_exponent, category_code,
+           commission_rate_bps, commission_policy_version)
+        VALUES
+          (gen_random_uuid(), store_row.id, order_identifier, product_row.product_id,
+           product_row.name, product_row.sku, item_quantity,
+           product_row.price_minor_units,
+           product_row.price_minor_units * item_quantity,
+           store_row.currency_code, store_row.currency_minor_unit_exponent,
+           product_row.category_code, product_row.rate_bps, accepted_policy_version);
+      END LOOP;
+
+      INSERT INTO public.rinovyx_public_storefront_order_intents
+        (tenant_id, idempotency_key, request_digest_hex, order_id)
+      VALUES (store_row.id, request_idempotency_key, request_digest, order_identifier);
+
+      RETURN jsonb_build_object('orderId', order_identifier, 'replayed', false);
+    END;
+    $function$;
+
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) TO PUBLIC;
+
+    COMMENT ON FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) IS 'V1 non-payment seller-directed order intent. Buyer pays seller directly outside RINOVYX. Requires explicit contact-sharing and direct-settlement terms consent. No buyer receipt, payment processing or platform funds.';
+  `);
+};
+
+exports.down = () => {
+  throw new Error('Migration 079 is forward-only because order intent and consent records are retained as audit evidence.');
+};
+ THEN
+          RAISE EXCEPTION 'Invalid order intent item fields' USING ERRCODE = '22023';
         END IF;
         item_quantity := (item ->> 'quantity')::integer;
         SELECT p.product_id, p.name, p.sku, p.price_minor_units,
