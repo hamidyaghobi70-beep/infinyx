@@ -247,6 +247,13 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             (contact.email !== null && typeof contact.email !== "string") ||
             (contact.phone !== null && typeof contact.phone !== "string") ||
             (contact.notes !== null && typeof contact.notes !== "string")) {
+          if (process.env.NODE_ENV === "test") {
+            console.error("RINOVYX buyer contact returned an invalid ciphertext shape", {
+              contactType: typeof contact, nameType: typeof contact.name,
+              emailType: typeof contact.email, phoneType: typeof contact.phone,
+              notesType: typeof contact.notes
+            });
+          }
           return { kind: "encryption_unavailable" as const };
         }
 
@@ -263,7 +270,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             phone: decryptBuyerContactField(contact.phone, "phone"),
             notes: decryptBuyerContactField(contact.notes, "notes")
           };
-        } catch {
+        } catch (error) {
+          if (process.env.NODE_ENV === "test") {
+            console.error("RINOVYX buyer contact decryption failed", error instanceof Error ? error.message : String(error));
+          }
           return { kind: "encryption_unavailable" as const };
         }
 
