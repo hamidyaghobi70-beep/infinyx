@@ -79,6 +79,17 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     handler: (_request, response) => response.status(429).json({ error: "receipt_evidence_rate_limited" })
   });
 
+  // V1 direct settlement: buyer-to-seller payment receipts are not submitted
+  // to or verified by RINOVYX. Keep legacy routes registered below for source
+  // compatibility, but fail closed before they can access storage or the DB.
+  const rejectLegacyBuyerReceiptFlow = (_request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.status(404).json({ error: "buyer_receipt_evidence_not_in_v1" });
+  };
+  router.use("/api/public/storefront/orders/receipt-evidence", rejectLegacyBuyerReceiptFlow);
+  router.use("/api/public/storefront/orders/confirm-receipt", rejectLegacyBuyerReceiptFlow);
+
 
   const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
