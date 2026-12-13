@@ -10,7 +10,7 @@ describe("application merchant suspension read privilege migration 088", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\\n");
     expect(sql).toContain("GRANT SELECT ON public.rinovyx_merchant_service_suspensions TO infinyx_app");
-    expect(sql).not.toMatch(/GRANT\\s+(?:ALL|INSERT|UPDATE|DELETE).*rinovyx_merchant_service_suspensions/iu);
+    expect(sql).not.toMatch(/GRANT\s+(?:ALL|INSERT|UPDATE|DELETE).*rinovyx_merchant_service_suspensions/iu);
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
