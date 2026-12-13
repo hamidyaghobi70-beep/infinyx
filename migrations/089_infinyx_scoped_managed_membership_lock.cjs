@@ -55,7 +55,7 @@ exports.up = pgm => {
 
       RETURN QUERY
         SELECT target.membership_id,
-               target.user_id::uuid,
+               target.internal_user_id,
                target.role::text,
                target.status::text,
                target.generation,
@@ -63,6 +63,7 @@ exports.up = pgm => {
           FROM public.tenant_memberships target
          WHERE target.tenant_id = requested_tenant_id
            AND target.membership_id = requested_membership_id
+           AND target.internal_user_id IS NOT NULL
          FOR UPDATE OF target;
     END;
     $function$;
