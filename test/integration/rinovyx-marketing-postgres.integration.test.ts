@@ -209,7 +209,7 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     // fixture. The live seller attestation above must not enqueue this work.
     const fixtureJobId = randomUUID();
     const receiptDeadline = await adminPool.query<{ due_at: Date | string }>(
-      `SELECT received_at + interval '24 hours' AS due_at
+      `SELECT (received_at + interval '24 hours')::text AS due_at
          FROM rinovyx_order_payment_receipts
         WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
       [tenantId, first.body.receipt.receiptId]
