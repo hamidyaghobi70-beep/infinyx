@@ -442,7 +442,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       .digest("hex");
 
     void pool.query<{ result: { orderId: string; replayed: boolean; buyerReceiptTokenIssued: boolean } }>(
-      `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2(
+      `SELECT public.rinovyx_submit_storefront_order_intent_v2(
         $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11
       ) AS result`,
       [
