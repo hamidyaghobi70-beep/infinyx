@@ -106,7 +106,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(created.status).toBe(401);
   });
 
-  it("redacts contact details unless seller-owned acquisition is verified", async () => {
+  it("redacts storefront buyer contacts but preserves seller-entered CRM contacts", async () => {
     const { pool } = createCustomerPool();
     const app = await appWithPool(pool);
     const response = await request(app).get("/store/customers").query({ tenantId });
@@ -129,9 +129,9 @@ describe("RINOVYX Lead and Customer API boundary", () => {
       acquisitionClass: "unknown",
       acquisitionChannel: null,
       acquisitionActor: "unverified",
-      email: null,
-      phone: null,
-      notes: null
+      email: "manual@example.com",
+      phone: "+44987654321",
+      notes: "Seller-entered CRM note"
     });
   });
 
