@@ -79,6 +79,17 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.recommendedActions.join(" ")).not.toContain("عملکرد محتوا را فقط با داده‌های واقعی");
   });
 
+  it("screens seller business descriptions before inserting them into promotional copy", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      businessDescription: "فروش محصولات با درمان قطعی مشکلات پوستی."
+    });
+    expect(draft.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(draft.variants.join(" ")).not.toContain("درمان قطعی");
+    expect(draft.readinessScore).toBe(80);
+    expect(draft.recommendedActions.join(" ")).toContain("مدارک معتبر بررسی کنید");
+  });
+
   it("changes execution guidance for each supported channel", () => {
     const instagram = createRinovyxMarketingDraft(base);
     const referral = createRinovyxMarketingDraft({ ...base, channel: "referral" });
