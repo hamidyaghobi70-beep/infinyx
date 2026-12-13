@@ -13,7 +13,9 @@ The V1 baseline is a deterministic, local rule-based responder. It uses versione
 - Explicit fallback when an intent is not supported; no pretending to understand arbitrary prompts.
 - Crisis and professional-domain routing language that does not impersonate a doctor, therapist, lawyer, or emergency service.
 - Product price, stock, and seller claims only when a future approved integration supplies authoritative catalog data.
-- Automated tests for voice distinction, Persian normalization, safety routing, product fact restraint, and fallback behavior.
+- Authenticated `POST /api/companion/turn` endpoint mounted behind the existing OIDC web-session and CSRF boundary.
+- Strict request allowlist, 4,000-character input bound, no-store response headers, and a route-level 30 requests / 15-minute IP limiter, in addition to the API's shared outer limiter.
+- Automated tests for voice distinction, Persian normalization, safety routing, product fact restraint, explicit fallback, authentication, validation, and rate-limiting behavior.
 
 ## Explicit non-goals
 
@@ -22,12 +24,15 @@ The V1 baseline is a deterministic, local rule-based responder. It uses versione
 - No persistent memory, proactive messaging, voice, image generation, or web research in this baseline.
 - No medical diagnosis, treatment prescription, legal opinion, or crisis intervention by a character.
 - No customer conversation text sent to a third party by this local responder.
+- No conversation persistence or history retrieval; each request is evaluated independently.
 
 ## Engineering and cost boundaries
 
-The responder is a pure application module with no network or database dependency. It adds no model subscription or token-metered inference. It still consumes the ordinary compute already used by the RINOVYX application; therefore "zero cost" means zero incremental paid AI/model-provider cost, not literally zero server, hosting, or maintenance cost.
+The responder is a pure application module with no network or database dependency. The authenticated API adapter uses the verified principal supplied by the existing session middleware but does not store or log the message. It adds no model subscription or token-metered inference. It still consumes the ordinary compute already used by the RINOVYX application; therefore "zero cost" means zero incremental paid AI/model-provider cost, not literally zero server, hosting, or maintenance cost.
 
-The module is an initial runtime building block. It is not customer-facing until it is explicitly wired into an authenticated API/UI path and passes the relevant integration, privacy, rate-limit, and end-to-end checks. Do not configure or activate an external provider as part of V1.
+The endpoint is mounted only inside the authenticated API router. The parent API middleware enforces session authentication and CSRF before route handlers and JSON body parsing. The endpoint is not exposed as a public unauthenticated route.
+
+The API endpoint is an integration building block, not yet a complete customer experience: the customer UI still needs to call it, and the full authenticated browser flow, privacy, security, and end-to-end checks must pass before customer release. Do not configure or activate an external provider as part of V1.
 
 ## Future evolution
 
