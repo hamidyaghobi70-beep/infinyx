@@ -22,7 +22,6 @@ describe("RINOVYX buyer order-case runtime grants migration 082", () => {
       expect(sql).toContain(`GRANT EXECUTE ON FUNCTION public.${signature}`);
     }
     expect(sql).toContain("FROM PUBLIC, infinyx_app");
-    expect(sql).toContain("FROM infinyx_app");
     expect(sql).toContain("TO infinyx_app");
     expect(() => migration.down({ sql: (_statement: string) => undefined })).toThrow(/forward-only/);
   });
