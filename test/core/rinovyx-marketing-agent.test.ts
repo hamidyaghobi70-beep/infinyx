@@ -31,7 +31,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
     expect(draft.variants[1]).toContain("برای اینکه راحت‌تر تصمیم بگیری");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
-    expect(draft.variants.map(text => text.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
     expect(draft.mode).toBe("local_rules_no_external_ai");
@@ -171,7 +171,7 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "دکور و خانه",
       productDescription: "تابلو عکس با طرح ثبت‌شده در مشخصات فروشگاه."
     });
-    expect(decor.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(decor.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(decor.variants[0]).toContain("🖼️");
     expect(decor.variants[0]).toContain("تابلو عکس");
     expect(decor.variants.join(" ")).not.toContain("✨ تابلو عکس");
@@ -182,7 +182,7 @@ describe("RINOVYX conversational brand voice", () => {
 
   it("always opens every generated promotional variant with the required greeting", () => {
     const draft = createRinovyxMarketingDraft(base);
-    expect(draft.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(draft.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
   });
 
   it("keeps the opening greeting even when sensitive claims are suppressed", () => {
@@ -190,7 +190,7 @@ describe("RINOVYX conversational brand voice", () => {
       ...base,
       productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
     });
-    expect(draft.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(draft.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمینی/u);
   });
 });
