@@ -27,15 +27,15 @@ describe("RINOVYX buyer contact encryption", () => {
     const encrypted = encryptBuyerContact(fields);
     expect(encrypted.name).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(encrypted.name).not.toContain(fields.name);
-    expect(decryptBuyerContactField(encrypted.name)).toBe(fields.name);
-    expect(decryptBuyerContactField(encrypted.email)).toBe(fields.email);
-    expect(decryptBuyerContactField(encrypted.phone)).toBe(fields.phone);
-    expect(decryptBuyerContactField(encrypted.notes)).toBe("");
+    expect(decryptBuyerContactField(encrypted.name, "name")).toBe(fields.name);
+    expect(decryptBuyerContactField(encrypted.email, "email")).toBe(fields.email);
+    expect(decryptBuyerContactField(encrypted.phone, "phone")).toBe(fields.phone);
+    expect(decryptBuyerContactField(encrypted.notes, "notes")).toBe("");
   });
 
   it("rejects tampered ciphertext instead of returning unauthenticated plaintext", () => {
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = testKey;
-    const encrypted = encryptBuyerContactField("buyer@example.test")!;
+    const encrypted = encryptBuyerContactField("buyer@example.test", "email")!;
     const parts = encrypted.split(".");
     parts[2] = (parts[2]![0] === "A" ? "B" : "A") + parts[2]!.slice(1);
     expect(() => decryptBuyerContactField(parts.join("."))).toThrow();
@@ -43,9 +43,9 @@ describe("RINOVYX buyer contact encryption", () => {
 
   it("fails closed when the encryption key is missing or malformed", () => {
     delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
-    expect(() => encryptBuyerContactField("buyer")).toThrow(BuyerContactEncryptionConfigurationError);
+    expect(() => encryptBuyerContactField("buyer", "name")).toThrow(BuyerContactEncryptionConfigurationError);
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = "not-a-key";
-    expect(() => encryptBuyerContactField("buyer")).toThrow(BuyerContactEncryptionConfigurationError);
+    expect(() => encryptBuyerContactField("buyer", "name")).toThrow(BuyerContactEncryptionConfigurationError);
   });
 
   it("uses a keyed stable digest for idempotency without storing a plain contact hash", () => {
