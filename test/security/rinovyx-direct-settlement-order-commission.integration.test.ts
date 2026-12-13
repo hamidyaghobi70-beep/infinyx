@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -168,6 +168,71 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(sellerContact.status).toBe(404);
     expect(sellerContact.body).toEqual({ error: "buyer_contact_not_available" });
     expect(sellerContact.headers["cache-control"]).toBe("no-store");
+
+    // A genuine seller-owned referral proof is issued by the server and must
+    // be consumed before the immutable order snapshot is written.
+    const growthLinkId = randomUUID();
+    const referralCode = randomBytes(8).toString("hex").toUpperCase();
+    await admin.query(
+      `INSERT INTO rinovyx_growth_links
+        (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+       VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+      [growthLinkId, tenantId, referralCode, userId]
+    );
+    const issuedProof = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({ referralCode });
+    expect(issuedProof.status).toBe(201);
+    expect(issuedProof.body.proof).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+
+    const referredIntent = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({
+        name: "Verified Referral Buyer",
+        phone: "+989120000002",
+        items: [{ productId, quantity: 1 }],
+        idempotencyKey: `direct-referral-e2e-${randomUUID()}`,
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true,
+        attributionProof: issuedProof.body.proof
+      });
+    expect(referredIntent.status).toBe(201);
+    const referredOrderId = String(referredIntent.body.orderId);
+    const referredSnapshot = await admin.query(
+      `SELECT acquisition_class_snapshot, acquisition_channel_snapshot,
+              acquisition_evidence_id_snapshot::text, acquisition_actor_snapshot
+         FROM orders
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, referredOrderId]
+    );
+    expect(referredSnapshot.rows).toEqual([{
+      acquisition_class_snapshot: "seller_owned_channel",
+      acquisition_channel_snapshot: "other",
+      acquisition_evidence_id_snapshot: growthLinkId,
+      acquisition_actor_snapshot: "seller"
+    }]);
+    const proofDigest = createHash("sha256").update(issuedProof.body.proof, "utf8").digest("hex");
+    const consumedProof = await admin.query(
+      `SELECT consumed_at, consumed_order_id::text
+         FROM rinovyx_storefront_attribution_proofs
+        WHERE proof_digest_hex = $1`,
+      [proofDigest]
+    );
+    expect(consumedProof.rows).toHaveLength(1);
+    expect(consumedProof.rows[0]!.consumed_at).not.toBeNull();
+    expect(consumedProof.rows[0]!.consumed_order_id).toBe(referredOrderId);
+
+    const referredContact = await request(app)
+      .get(`/store/orders/${referredOrderId}/buyer-contact`)
+      .query({ tenantId });
+    expect(referredContact.status).toBe(200);
+    expect(referredContact.body.buyerContact).toMatchObject({
+      name: "Verified Referral Buyer",
+      phone: "+989120000002"
+    });
 
     const legacyReceipt = await request(app)
       .post("/api/public/storefront/orders/receipt-evidence")
