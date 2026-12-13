@@ -248,15 +248,21 @@ After the audited source snapshot, the active V1 branch advanced from `3c4064fe1
 This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
 
 
-### F-10 — SECURITY DEFINER order-intent function is executable by PUBLIC
+### F-10 — Multiple SECURITY DEFINER public-access functions are executable by PUBLIC
 
 **Severity:** P1  
 **Status:** Confirmed in audited V1 head `b02b87a198242b52d4300eeb751a209ba2dcb86b`
 
-Migration 079 creates `public.rinovyx_submit_direct_settlement_order_intent` as a `SECURITY DEFINER` function and sets `row_security = off`. It then revokes execution from PUBLIC and immediately grants execution back to PUBLIC.
+Three migration areas explicitly revoke function execution from PUBLIC and then grant it back to PUBLIC:
 
-The public storefront HTTP route invokes this function through the server-side PostgreSQL pool. The CI/security setup separately provisions the intended `infinyx_app` role, and the PostgreSQL security test role is granted membership in that role. The inspected evidence does not establish a need for every database role to execute this privileged function.
+- Migration 065: `rinovyx_get_public_order_status(bytea)`;
+- Migration 075: `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`;
+- Migration 079: `rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)`.
 
-**Risk:** any database role with a connection to this database may be able to invoke a SECURITY DEFINER function that writes customer/order records under the function owner's authority, bypassing ordinary caller table privileges and RLS. This is a database privilege-boundary issue; it does not by itself prove direct internet access to PostgreSQL.
+These functions are declared `SECURITY DEFINER`; the inspected definitions also set `row_security = off`. They read or mutate buyer/order/customer-related data using token-bound or public-storefront inputs. The public HTTP routes invoke them through the server-side PostgreSQL pool.
 
-**Required remediation:** revoke PUBLIC execution and grant EXECUTE only to the explicitly approved application runtime role (expected to be `infinyx_app`, subject to deployment-role verification). Add PostgreSQL privilege assertions proving PUBLIC cannot execute the function while the runtime role can, then exercise the function through the intended runtime role and run the complete migration/RLS suite. Do not rely solely on mocked API tests for this boundary.
+The repository already establishes `infinyx_app` as the intended application role. Other comparable SECURITY DEFINER functions in migrations 063, 070–074 and 076 are explicitly granted to `infinyx_app`, not PUBLIC. This makes the grants in 065, 075 and 079 inconsistent with the repository's narrower privilege pattern.
+
+**Risk:** any database role with a connection to the database may be able to invoke these privileged functions under the function owner's authority, even when that caller does not otherwise have the underlying table privileges or RLS access. Token-bound functions still require a valid bearer-token hash; the finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass.
+
+**Required remediation:** revoke PUBLIC execution and grant EXECUTE only to the explicitly approved application runtime role (expected to be `infinyx_app`, subject to deployment-role verification). Add PostgreSQL privilege assertions proving PUBLIC cannot execute each function while the runtime role can. Exercise the public HTTP routes through the intended runtime role and run the complete migration/RLS suite. Do not rely solely on mocked API tests for this boundary.
