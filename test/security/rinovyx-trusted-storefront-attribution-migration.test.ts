@@ -40,6 +40,7 @@ describe("RINOVYX trusted storefront attribution migration 084", () => {
 
   it("preserves the encrypted order path, optional unknown fallback, and forward-only evidence", () => {
     const sql = sqlText();
+    expect(sql).toContain("SECURITY INVOKER");
     expect(sql).toContain("requested_attribution_proof_digest text");
     expect(sql).toContain("requested_attribution_proof_digest ~");
     expect(sql).toContain("public.rinovyx_submit_encrypted_direct_settlement_order_intent(\n        requested_slug, buyer_name, buyer_email, buyer_phone, buyer_notes,");
