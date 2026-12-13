@@ -18,6 +18,9 @@ describe("RINOVYX acquisition provenance migration 076", () => {
     expect(sql).toContain("acquisition_channel");
     expect(sql).toContain("acquisition_actor");
     expect(sql).toContain("acquisition_evidence_id");
+    expect(sql).toContain("SECURITY DEFINER");
+    expect(sql).toContain("rinovyx_record_seller_campaign_acquisition(text, uuid, uuid)");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_campaign_acquisition");
   });
 
   it("does not let seller-controlled writes forge acquisition ownership", () => {
