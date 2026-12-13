@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const expectedGreetings = [
-  "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-  "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-  "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+  "رینا: سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
+  "رینا: سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
+  "رینا: سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
 ] as const;
 
 const base = {
@@ -434,6 +434,23 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
 
 describe("RINOVYX conversational brand voice", () => {
+
+  it("keeps Rina and Ario distinct, explicitly attributed, deterministic, and grounded", () => {
+    const rina = createRinovyxMarketingDraft({ ...base, character: "rina" });
+    const ario = createRinovyxMarketingDraft({ ...base, character: "ario" });
+    expect(rina.character).toBe("rina");
+    expect(rina.characterName).toBe("رینا");
+    expect(rina.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(ario.character).toBe("ario");
+    expect(ario.characterName).toBe("آریو");
+    expect(ario.variants.every(variant => variant.startsWith("آریو:"))).toBe(true);
+    expect(ario.variants[0]).toContain("حاشیه‌ها");
+    expect(ario.variants[1]).toContain("اطلاعات واقعی");
+    expect(ario.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
+    expect(ario.variants.join(" ")).not.toMatch(/تضمین|بهترین|پرفروش|ارسال رایگان/u);
+    expect(createRinovyxMarketingDraft({ ...base, character: "ario" })).toEqual(ario);
+    expect(new Set([...ario.variants, ...rina.variants]).size).toBe(6);
+  });
 
   it("uses a restrained category-appropriate sticker without replacing the actual product name", () => {
     const decor = createRinovyxMarketingDraft({
