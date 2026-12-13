@@ -722,6 +722,34 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
   });
 
+  it("lists only the latest membership generation for each user", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-directory-viewer",
+      userId: directoryUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const listed = await request(app)
+      .get("/tenant/members")
+      .query({ tenantId: tenantD });
+    expect(listed.status).toBe(200);
+    expect(listed.body.members).toHaveLength(2);
+    expect(listed.body.members.filter((member: { status: string }) => member.status === "suspended")).toHaveLength(0);
+    expect(listed.body.members.filter((member: { status: string }) => member.status === "removed")).toHaveLength(1);
+    expect(listed.body.members.filter((member: { status: string }) => member.status === "active")).toHaveLength(1);
+    for (const member of listed.body.members) {
+      expect(Object.keys(member).sort()).toEqual(["role", "status"]);
+    }
+  });
+
   it("lists tenant members and audits a permitted membership suspension", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
