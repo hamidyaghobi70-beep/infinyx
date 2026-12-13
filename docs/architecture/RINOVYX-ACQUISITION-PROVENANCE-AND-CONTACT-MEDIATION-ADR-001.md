@@ -61,10 +61,11 @@ The acquisition class is distinct from the transport/order origin (for example, 
 
 ## Current implementation reality (must not be overstated)
 
-- The current customer API records seller-entered CRM sources. Its source value is an owner-entered assertion, not trusted proof of who acquired a buyer.
-- The current marketing-agent endpoint generates local-rule content drafts. It does not yet autonomously find/contact prospects, ingest social-platform leads, or create agent-originated customer records.
-- Public storefront customers are currently treated as website-originated and their private contact details are kept out of the seller-visible customer row. This remains the safe behavior until trusted acquisition provenance is wired end-to-end.
-- The existing website-buyer privacy lock must not be relaxed globally. It may be refined only after a verified seller-owned attribution path exists and is covered by database/API security tests.
+- Migration 076 adds canonical acquisition fields to customers and immutable acquisition snapshots to orders. Historical and unverified records default to `unknown` / `unverified`.
+- A tenant-scoped active seller campaign code is validated by the customer API. A narrowly granted SECURITY DEFINER writer records `seller_owned_channel`, channel, campaign evidence ID, timestamp, and seller actor. Seller-supplied acquisition class fields are rejected; direct table mutation is blocked by the provenance trigger.
+- The seller CRM API returns contact details only when acquisition is verified as `seller_owned_channel`. Agent, platform, unknown, and legacy/unverified records remain redacted. The seller panel labels acquisition class and explains that a source label alone is not proof.
+- Order creation snapshots the customer's acquisition provenance in the database. The seller order API exposes that snapshot; later silent relabeling is blocked.
+- The current marketing-agent endpoint still generates local-rule content drafts. It does not yet autonomously find/contact prospects, ingest social-platform leads, or create agent-originated customer records. No trusted `rinovyx_agent` attribution writer exists yet.
 - The current storefront order path remains disabled/fail-closed. This ADR does not authorize enabling checkout, publishing, ad spend, external messaging, or financial operations.
 
 ## Required implementation sequence and acceptance gates
