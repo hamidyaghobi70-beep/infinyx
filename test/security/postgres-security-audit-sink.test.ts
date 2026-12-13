@@ -22,7 +22,7 @@ function fakePool(failOn?: string, failRollback = false) {
         throw new Error("database password must not escape");
       }
       let rows: unknown[] = [];
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("rinovyx_lock_active_tenant_membership")) {
         rows = [{
           membership_id: "30000000-0000-4000-8000-000000000001",
           role: "viewer",
