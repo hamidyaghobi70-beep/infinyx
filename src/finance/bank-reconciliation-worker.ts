@@ -51,7 +51,7 @@ export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
   async save(providerCode: string, cursor: string): Promise<void> {
     if (typeof providerCode !== "string" || !/^[a-z0-9-]{2,64}$/u.test(providerCode) ||
         typeof cursor !== "string" || cursor.length < 1 || cursor.length > 2048 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(cursor)) {
+        /[\u0000-\u001f\u007f-\u009f]/u.test(cursor)) {
       throw new TypeError("Invalid bank feed cursor.");
     }
     await this.servicePool.query(
@@ -147,11 +147,11 @@ export async function reconcileAuthenticatedBankFeedPage(
         typeof transaction.externalTransactionId !== "string" ||
         transaction.externalTransactionId !== transaction.externalTransactionId.trim() ||
         transaction.externalTransactionId.length < 1 || transaction.externalTransactionId.length > 160 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(transaction.externalTransactionId) ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(transaction.externalTransactionId) ||
         typeof transaction.paymentReference !== "string" ||
         transaction.paymentReference !== transaction.paymentReference.trim() ||
         transaction.paymentReference.length < 1 || transaction.paymentReference.length > 160 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(transaction.paymentReference) ||
+        /[\u0000-\u001f\u007f-\u009f]/u.test(transaction.paymentReference) ||
         typeof transaction.amountMinorUnits !== "string" ||
         !/^[1-9][0-9]{0,17}$/u.test(transaction.amountMinorUnits) ||
         transaction.currencyCode !== transaction.currencyCode.toUpperCase() ||
