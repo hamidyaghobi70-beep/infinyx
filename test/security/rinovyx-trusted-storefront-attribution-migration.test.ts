@@ -18,6 +18,9 @@ describe("RINOVYX trusted storefront attribution migration 084", () => {
     expect(sql).toContain("consumed_at IS NULL AND consumed_order_id IS NULL");
     expect(sql).toContain("FOR UPDATE OF proof, growth_link");
     expect(sql).toContain("consumed_order_id = NEW.order_id");
+    expect(sql).toContain("ALTER FUNCTION public.validate_order_item_totals() SECURITY DEFINER");
+    expect(sql).toContain("ALTER FUNCTION public.validate_order_item_totals() SET search_path = pg_catalog, public");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.validate_order_item_totals() FROM PUBLIC, infinyx_app");
     expect(sql).toContain("rinovyx_issue_storefront_attribution_proof");
   });
 
