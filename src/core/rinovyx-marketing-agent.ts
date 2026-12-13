@@ -173,7 +173,6 @@ export function createRinovyxMarketingDraft(
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
     ? "اطلاعات ثبت‌شده درباره «" + productName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
     : "هنوز اطلاعات «" + productName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
-  const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const greetings: [string, string, string] = [
     "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
     "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
