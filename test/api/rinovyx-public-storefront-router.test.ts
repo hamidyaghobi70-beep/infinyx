@@ -143,7 +143,7 @@ describe("RINOVYX public storefront host routing", () => {
       buyerPaysSellerDirectly: true,
       buyerReceiptToken: expect.stringMatching(/^[a-f0-9]{64}$/u),
       buyerReceiptUploadPath: "/api/public/storefront/orders/receipt-evidence",
-      buyerReceiptUrl: expect.stringMatching(/^\\/buyer\\/receipt#token=[a-f0-9]{64}$/u),
+      buyerReceiptUrl: expect.stringMatching(new RegExp("^/buyer/receipt#token=[a-f0-9]{64}$")),
       replayed: false
     });
     expect(query).toHaveBeenCalledTimes(1);
