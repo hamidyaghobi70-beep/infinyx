@@ -17,6 +17,7 @@ describe("scoped managed membership lock migration 089", () => {
     expect(sql).toContain("actor.status = 'active'");
     expect(sql).toContain("actor.role IN ('owner', 'admin')");
     expect(sql).toContain("target.membership_id = requested_membership_id");
+    expect(sql).toContain("target.internal_user_id IS NOT NULL");
     expect(sql).toContain("FOR UPDATE OF target");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.infinyx_lock_managed_tenant_membership(text, uuid) FROM PUBLIC");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.infinyx_lock_managed_tenant_membership(text, uuid) TO infinyx_app");
