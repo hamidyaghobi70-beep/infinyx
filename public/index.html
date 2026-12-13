@@ -234,6 +234,12 @@
         <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
           <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
         </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
+        <article class="panel" id="order-case-panel" hidden>
+          <div class="section-head"><h3>درخواست‌های خریدار</h3><span id="order-case-order"></span></div>
+          <div class="panel-sub">پاسخ‌ها ساختاریافته‌اند؛ اطلاعات تماس، نشانی یا پیام آزاد خریدار نمایش داده نمی‌شود. بستن پرونده به‌معنی لغو سفارش یا بازپرداخت وجه نیست.</div>
+          <div class="mvp-list" id="order-case-list"></div>
+          <p class="form-status" id="order-case-status" role="status"></p>
+        </article>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
         <div class="section-head"><h2 id="commission-workflow-title">صورتحساب پورسانت</h2><span>نمایش مبالغ ثبت‌شده و وضعیت تسویه</span></div>
@@ -576,7 +582,47 @@
       setFormStatus("commission-payment-status",message,"error");
     }finally{button.disabled=false;}
   });
-  function renderMvpData() {
+
+  async function loadOrderCases(orderId) {
+    const panel=$("order-case-panel");
+    const list=$("order-case-list");
+    panel.hidden=false;
+    $("order-case-order").textContent="سفارش "+orderId.slice(0,8);
+    list.textContent="";
+    setFormStatus("order-case-status","در حال دریافت پرونده‌های خریدار…");
+    try {
+      const result=await api("/store/orders/"+encodeURIComponent(orderId)+"/customer-cases?tenantId="+encodeURIComponent(selectedTenantId));
+      const cases=Array.isArray(result.cases)?result.cases:[];
+      const typeLabels={cancellation:"درخواست لغو",return:"درخواست مرجوعی",complaint:"شکایت"};
+      const reasonLabels={changed_mind:"تغییر تصمیم",duplicate_order:"سفارش تکراری",wrong_item:"کالای اشتباه",damaged_item:"کالای آسیب‌دیده",not_as_described:"مغایرت با توضیحات",delivery_issue:"مشکل ارسال",product_quality:"کیفیت محصول",seller_promise:"مغایرت با وعده فروشنده",other:"سایر"};
+      const stateLabels={open:"در انتظار پاسخ فروشگاه",responded:"پاسخ فروشگاه ثبت شده",closed:"پرونده بسته شده"};
+      const responseLabels={received:"دریافت شد",reviewing:"در حال بررسی",need_buyer_action:"اقدام خریدار لازم است",cannot_process:"امکان انجام درخواست نیست",closed_no_order_change:"پرونده بسته شد؛ وضعیت سفارش و وجه تغییر نکرد"};
+      if(!cases.length)showEmpty(list,"درخواستی ثبت نشده است","با دریافت درخواست معتبر خریدار، پرونده در این بخش نمایش داده می‌شود.");
+      cases.forEach(item=>{
+        const history=Array.isArray(item.history)?item.history:[];
+        const latest=history.length?history[history.length-1]:null;
+        const detail=(reasonLabels[item.reasonCode]||item.reasonCode)+" · "+(stateLabels[item.state]||item.state)+(item.sellerResponseCode?" · پاسخ: "+(responseLabels[item.sellerResponseCode]||item.sellerResponseCode):"")+(item.buyerResponseCode?" · پاسخ خریدار: "+item.buyerResponseCode:"")+(latest?" · آخرین رویداد: "+latest.event:"");
+        const actions=[];
+        if(item.state!=="closed"){
+          [["received","ثبت دریافت"],["reviewing","در حال بررسی"],["need_buyer_action","درخواست اقدام خریدار"],["cannot_process","عدم امکان انجام"],["closed_no_order_change","بستن پرونده بدون تغییر سفارش"]].forEach(([code,label])=>{
+            actions.push({label,run:async()=>{
+              try{
+                await api("/store/orders/"+encodeURIComponent(orderId)+"/customer-cases/"+encodeURIComponent(item.caseId)+"/respond?tenantId="+encodeURIComponent(selectedTenantId),"POST",{responseCode:code});
+                await loadOrderCases(orderId);
+              }catch{setFormStatus("order-case-status","ثبت پاسخ پرونده انجام نشد.","error");}
+            }});
+          });
+        }
+        makeRow(list,typeLabels[item.caseType]||item.caseType,detail,actions);
+      });
+      setFormStatus("order-case-status",cases.length+" پرونده بارگذاری شد.","success");
+      panel.scrollIntoView({behavior:"smooth",block:"start"});
+    }catch{
+      showEmpty(list,"پرونده‌ها در دسترس نیستند","مجوز سفارش‌خوانی یا اتصال سرویس را بررسی کنید.");
+      setFormStatus("order-case-status","دریافت پرونده‌ها انجام نشد.","error");
+    }
+  }
+\n  function renderMvpData() {
     const canManageBusiness=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
     const productList=$("product-list");productList.textContent="";
@@ -680,6 +726,7 @@
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
+      if(canManageBusiness && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(canManageBusiness && (item.status==="draft"||item.status==="confirmed"))actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
@@ -1040,7 +1087,8 @@
     cell.colSpan = 4; cell.className = "empty";
     cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
     row.append(cell); $("recent-orders").append(row);
-    ["product-status","customer-status","followup-status","order-status"].forEach(id => setFormStatus(id, ""));
+    ["product-status","customer-status","followup-status","order-status","order-case-status"].forEach(id => setFormStatus(id, ""));
+    if($("order-case-panel"))$("order-case-panel").hidden=true;
     renderMvpData();
     currentMarketingPlan=null;
     $("marketing-plan-output").textContent="";
