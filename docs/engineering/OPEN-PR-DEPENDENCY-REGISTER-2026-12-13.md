@@ -203,3 +203,21 @@ PR #223 is not only a workflow-trigger change. Its exact patch overlaps PR #220 
 PR #223 exact head `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` has successful Browser E2E runs for both push (`49105339698`) and pull_request (`49105329444`) events, plus successful general CI on push (`49105339683`). The general CI workflow did not run on a pull_request event for this V1 base; its own PR branch filter remains a separate gap.
 
 The separate Cloudflare Workers check failed and reported no deployment. PR #223 remains Draft and unmerged. Its three overlapping files must be reconciled with PR #220 before a combined integration candidate is validated.
+## 12. PR #222 runtime environment and hosting review — 2026-12-13
+
+PR #222 adds the private runtime environment template and staging runbook. Review found that the new documentation declared `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY` mandatory, but the runtime config schema did not yet require or validate it. The isolated PR now:
+
+- requires the buyer-contact key whenever `RINOVYX_AUTHENTICATED_API_ENABLED=true`;
+- validates canonical Base64 encoding of exactly 32 bytes;
+- rejects reuse of the session, transaction or rate-limit keys;
+- tests missing, malformed, wrong-sized and reused buyer-contact keys.
+
+The staging runbook was also corrected to reflect the Founder-selected Render target in Frankfurt, rather than claiming the provider/region were undecided or presenting Railway setup instructions. No Render resources or deployment were created.
+
+### Cost and persistence gate
+
+The current staging runtime stores its audit database at `/data/audit.sqlite`, which requires a persistent disk. Render's official documentation states that persistent disks are available for paid web services, private services and background workers; a disk-backed service is single-instance and does not support zero-downtime deploys. Therefore this exact SQLite-backed staging design is **not free-tier deployable** on Render. The free-first path remains local until the Founder approves a paid disk-backed staging service or a separately reviewed durable audit-storage change.
+
+Verified provider references: [Render regions](https://render.com/docs/regions), [persistent disks](https://render.com/docs/disks), [web services and port binding](https://render.com/docs/web-services), and [health checks](https://render.com/docs/health-checks).
+
+Latest PR #222 head: `aeff99cf5bda62b0f2f5007faa95bf17ffefeba4`. PR-event CI run `49108098867` was queued/in progress at the time of this update; validation remains pending. PR #222 remains Draft and unmerged.
