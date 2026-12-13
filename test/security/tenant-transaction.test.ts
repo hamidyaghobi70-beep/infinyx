@@ -33,7 +33,7 @@ function fakeDatabase() {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
       if (failures.has(sql)) throw new Error("sensitive database detail");
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{
           membership_id: "00000000-0000-4000-8000-000000000010",
           role: "owner", status: "active", generation: 1, version: "1"
@@ -91,7 +91,7 @@ describe("withTenantTransaction", () => {
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
       "SELECT set_config('app.user_id', $1, true)",
-      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM tenant_memberships\n          WHERE tenant_id = $1\n            AND internal_user_id = $2::uuid\n            AND status = 'active'\n            AND generation = (\n              SELECT MAX(latest.generation)\n                FROM tenant_memberships AS latest\n               WHERE latest.tenant_id = $1\n                 AND latest.internal_user_id = $2::uuid\n            )\n          LIMIT 1\n          FOR SHARE",
+      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM public.infinyx_get_current_tenant_membership($1, $2::uuid)",
       "SELECT value FROM tenant_records WHERE tenant_id = $1",
       "COMMIT"
     ]);
@@ -136,7 +136,7 @@ describe("withTenantTransaction", () => {
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
       "SELECT set_config('app.user_id', $1, true)",
-      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM tenant_memberships\n          WHERE tenant_id = $1\n            AND internal_user_id = $2::uuid\n            AND status = 'active'\n            AND generation = (\n              SELECT MAX(latest.generation)\n                FROM tenant_memberships AS latest\n               WHERE latest.tenant_id = $1\n                 AND latest.internal_user_id = $2::uuid\n            )\n          LIMIT 1\n          FOR SHARE",
+      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM public.infinyx_get_current_tenant_membership($1, $2::uuid)",
       "ROLLBACK"
     ]);
     expect(db.releaseCount).toBe(1);
@@ -152,7 +152,7 @@ describe("withTenantTransaction", () => {
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
       "SELECT set_config('app.user_id', $1, true)",
-      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM tenant_memberships\n          WHERE tenant_id = $1\n            AND internal_user_id = $2::uuid\n            AND status = 'active'\n            AND generation = (\n              SELECT MAX(latest.generation)\n                FROM tenant_memberships AS latest\n               WHERE latest.tenant_id = $1\n                 AND latest.internal_user_id = $2::uuid\n            )\n          LIMIT 1\n          FOR SHARE",
+      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM public.infinyx_get_current_tenant_membership($1, $2::uuid)",
       "SELECT private_data",
       "ROLLBACK"
     ]);
@@ -177,7 +177,7 @@ describe("withTenantTransaction", () => {
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
       "SELECT set_config('app.user_id', $1, true)",
-      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM tenant_memberships\n          WHERE tenant_id = $1\n            AND internal_user_id = $2::uuid\n            AND status = 'active'\n            AND generation = (\n              SELECT MAX(latest.generation)\n                FROM tenant_memberships AS latest\n               WHERE latest.tenant_id = $1\n                 AND latest.internal_user_id = $2::uuid\n            )\n          LIMIT 1\n          FOR SHARE",
+      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM public.infinyx_get_current_tenant_membership($1, $2::uuid)",
       "SELECT private_data",
       "ROLLBACK"
     ]);
