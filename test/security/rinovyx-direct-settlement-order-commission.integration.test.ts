@@ -256,6 +256,34 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       phone: "+989120000002"
     });
 
+    const replayedProofIntent = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({
+        name: "Replayed Referral Buyer",
+        phone: "+989120000003",
+        items: [{ productId, quantity: 1 }],
+        idempotencyKey: `direct-referral-replay-${randomUUID()}`,
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true,
+        attributionProof: issuedProof.body.proof
+      });
+    expect(replayedProofIntent.status).toBe(201);
+    const replayedOrderId = String(replayedProofIntent.body.orderId);
+    const replayedSnapshot = await admin.query(
+      `SELECT acquisition_class_snapshot
+         FROM orders
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, replayedOrderId]
+    );
+    expect(replayedSnapshot.rows).toEqual([{ acquisition_class_snapshot: "unknown" }]);
+    const replayedContact = await request(app)
+      .get(`/store/orders/${replayedOrderId}/buyer-contact`)
+      .query({ tenantId });
+    expect(replayedContact.status).toBe(404);
+    expect(replayedContact.body).toEqual({ error: "buyer_contact_not_available" });
+
     const legacyReceipt = await request(app)
       .post("/api/public/storefront/orders/receipt-evidence")
       .set("Authorization", "Bearer " + "a".repeat(64))
