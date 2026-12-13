@@ -5,6 +5,7 @@ on:
     branches:
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
       - fix/rinovyx-*
+      - feat/rinovyx-private-product-images-v1-20261213
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion
@@ -14,6 +15,7 @@ on:
       - remediation/rinovyx-browser-e2e-v1-triggers-20261213
   pull_request:
     branches:
+      - integration/rinovyx-v1-technical-candidate-20261213
       - release/core-engine-b01-baseline
       - feature/rinovyx-v0.1-product-completion
       - feature/security-foundation-v1-integrated
