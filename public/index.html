@@ -193,6 +193,95 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     .seller-help-panel .seller-help-copy p,.seller-help-panel .seller-help-copy li,
     .seller-help-panel .seller-help-links a,.seller-help-panel .seller-help-close{color:#fff!important}
 
+
+    /* RINOVYX unified premium system: matte black, pure-white identity, electric orange controls. */
+    :root{
+      color-scheme:dark;
+      --rinovyx-black:#050607;
+      --rinovyx-surface:#0c0e11;
+      --rinovyx-surface-raised:#121519;
+      --rinovyx-line:#292e34;
+      --rinovyx-white:#fff;
+      --rinovyx-orange:#ff6a00;
+      --rinovyx-orange-hot:#ff7a0a;
+      --rinovyx-orange-deep:#f05a00;
+      --rinovyx-orange-glow:rgba(255,106,0,.18);
+    }
+    html,body{background:var(--rinovyx-black);color:var(--rinovyx-white)}
+    body{
+      background:
+        radial-gradient(ellipse at 92% -16%,rgba(255,106,0,.075),transparent 34%),
+        var(--rinovyx-black);
+    }
+    .layout{background:transparent}
+    .sidebar{background:#050607;border-color:var(--rinovyx-line)}
+    .brand strong{color:#fff!important;text-shadow:none!important;letter-spacing:2.4px}
+    .crumb,.profile,.nav a,.mvp-form label,.panel p,.notice p,.seller-quickstart p{color:#fff}
+    .nav a{border-color:transparent;background:transparent}
+    .nav a:hover,.nav a:focus-visible{background:#111418;border-color:rgba(255,106,0,.28)}
+    .nav a.active{background:rgba(255,106,0,.09);border-color:rgba(255,106,0,.24);box-shadow:inset -3px 0 #ff6a00}
+    .nav-icon,.stat-icon,.avatar,.auth-entry .auth-entry-icon,.context-help-trigger,.seller-help-fab .help-glyph{
+      color:#ff6a00!important;
+    }
+    .heading h1,.section-head h2,.panel h2,.panel h3,.table-title h3,
+    .seller-quickstart h2,.seller-help-head h2{
+      color:#ff6a00!important;
+      text-shadow:0 0 16px rgba(255,106,0,.10);
+    }
+    .eyebrow,.totals b,.seller-quickstart .eyebrow{color:#ff6a00!important}
+    .panel,.stat,.notice,.seller-quickstart{
+      background:#0c0e11;
+      border:1px solid #292e34;
+      box-shadow:0 14px 36px rgba(0,0,0,.24);
+    }
+    .seller-quickstart{
+      background:linear-gradient(115deg,#17100c 0%,#0c0e11 58%,#101317 100%);
+      border-color:rgba(255,106,0,.28);
+    }
+    .seller-quickstart-actions a,.mvp-row{
+      background:#101317;color:#fff;border-color:#292e34;
+    }
+    .seller-quickstart-actions a span{color:#ff6a00}
+    .seller-quickstart-actions a:hover{border-color:#ff6a00;background:#17110d}
+    .mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{
+      background:#080a0c;color:#fff;border-color:#343a41;
+    }
+    .mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#aeb5bd}
+    .mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,.workspace-control select:focus{
+      border-color:#ff6a00;box-shadow:0 0 0 3px rgba(255,106,0,.16);background:#0d1013;
+    }
+    .action-button{
+      border:1px solid #ff8126!important;
+      background:linear-gradient(135deg,#ff7a0a 0%,#f05a00 100%)!important;
+      color:#fff!important;font-weight:800!important;
+      box-shadow:0 4px 14px rgba(255,106,0,.17)!important;
+    }
+    .action-button:hover:not(:disabled){
+      filter:brightness(1.06);
+      box-shadow:0 6px 18px rgba(255,106,0,.23)!important;
+    }
+    .action-button:focus-visible,.auth-entry:focus-visible,.retry-button:focus-visible,
+    .seller-quickstart-actions a:focus-visible,.context-help-trigger:focus-visible{
+      outline:2px solid #ff944d;outline-offset:3px;
+    }
+    .auth-entry{background:#15100c;border-color:rgba(255,106,0,.55);color:#fff}
+    .auth-entry:hover{border-color:#ff6a00;background:#20130b}
+    .stat-icon{background:rgba(255,106,0,.12);border:1px solid rgba(255,106,0,.28)}
+    .seller-help-fab{background:#0c0e11;border-color:rgba(255,106,0,.5);color:#fff}
+    .seller-help-fab:hover{border-color:#ff6a00}
+    .context-help-trigger{background:rgba(255,106,0,.10);border-color:rgba(255,106,0,.55)}
+    .seller-help-panel{background:#000!important;color:#fff!important;border-color:#343434}
+    .seller-help-panel .seller-help-head h2,.seller-help-panel .seller-help-copy,
+    .seller-help-panel .seller-help-copy p,.seller-help-panel .seller-help-copy li,
+    .seller-help-panel .seller-help-links a,.seller-help-panel .seller-help-close{color:#fff!important}
+    .seller-help-panel .seller-help-links a{background:#111!important;border-color:#444!important}
+    .seller-help-panel .seller-help-links a:hover{border-color:#ff6a00!important}
+    .empty,.form-status,.notice,.table-wrap{color:#fff}
+    a{ text-decoration-color:rgba(255,106,0,.45) }
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    }
+
   </style>
 </head>
 <body>
