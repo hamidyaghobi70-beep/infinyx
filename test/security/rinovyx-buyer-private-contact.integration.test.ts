@@ -159,6 +159,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       evidence_rls: boolean; evidence_forced: boolean; history_rls: boolean; history_forced: boolean;
       evidence_select: boolean; evidence_insert: boolean; history_select: boolean; history_insert: boolean;
       function_definition: string; public_execute: boolean; runtime_execute: boolean;
+      retrieval_definition: string; retrieval_public_execute: boolean; retrieval_runtime_execute: boolean;
     }>(`
       SELECT evidence.relrowsecurity AS evidence_rls,
              evidence.relforcerowsecurity AS evidence_forced,
@@ -175,7 +176,15 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                WHERE p.oid = 'public.rinovyx_record_buyer_receipt_evidence(bytea,text,text,bigint,bytea)'::regprocedure
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS public_execute,
-             has_function_privilege('infinyx_app', 'public.rinovyx_record_buyer_receipt_evidence(bytea,text,text,bigint,bytea)', 'EXECUTE') AS runtime_execute
+             has_function_privilege('infinyx_app', 'public.rinovyx_record_buyer_receipt_evidence(bytea,text,text,bigint,bytea)', 'EXECUTE') AS runtime_execute,
+             pg_get_functiondef('public.rinovyx_get_buyer_receipt_evidence(bytea,uuid)'::regprocedure) AS retrieval_definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_get_buyer_receipt_evidence(bytea,uuid)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS retrieval_public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_buyer_receipt_evidence(bytea,uuid)', 'EXECUTE') AS retrieval_runtime_execute
         FROM pg_class evidence
         CROSS JOIN pg_class history
        WHERE evidence.oid = 'public.rinovyx_private_buyer_receipt_evidence'::regclass
@@ -198,6 +207,12 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(row.function_definition).toMatch(/octet_length\(requested_sha256\)\s*<>\s*32/iu);
     expect(row.public_execute).toBe(false);
     expect(row.runtime_execute).toBe(true);
+    expect(row.retrieval_definition).toMatch(/confirmation\.token_hash\s*=\s*requested_token_hash/iu);
+    expect(row.retrieval_definition).toMatch(/confirmation\.expires_at\s*>/iu);
+    expect(row.retrieval_definition).toMatch(/evidence\.evidence_id\s*=\s*requested_evidence_id/iu);
+    expect(row.retrieval_definition).toMatch(/rinovyx_private_buyer_receipt_evidence_history/iu);
+    expect(row.retrieval_public_execute).toBe(false);
+    expect(row.retrieval_runtime_execute).toBe(true);
   });
 
 });
