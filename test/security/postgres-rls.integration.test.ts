@@ -136,6 +136,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
 
     await adminPool.query("GRANT infinyx_app TO " + roleName);
+    // The isolated integration login receives direct legacy finance EXECUTE
+    // grants only to preserve regression coverage; the real application group
+    // no longer has human payment mutation privileges after migration 040.
+    await adminPool.query("GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO " + roleName);
+    await adminPool.query("GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO " + roleName);
     const appUrl = new URL(databaseUrl!);
     appUrl.username = roleName;
     appUrl.password = password;
