@@ -18,7 +18,7 @@ exports.up = pgm => {
       )),
       state varchar(16) NOT NULL DEFAULT 'open' CHECK (state IN ('open','responded','closed')),
       seller_response_code varchar(32) CHECK (seller_response_code IN (
-        'received','reviewing','need_buyer_action','cannot_process','resolved'
+        'received','reviewing','need_buyer_action','cannot_process','closed_no_order_change'
       )),
       submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -41,7 +41,7 @@ exports.up = pgm => {
       actor_user_id uuid,
       event_code varchar(32) NOT NULL CHECK (event_code IN (
         'case_submitted','seller_received','seller_reviewing',
-        'buyer_action_requested','seller_cannot_process','case_resolved'
+        'buyer_action_requested','seller_cannot_process','case_closed_no_order_change'
       )),
       occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       CHECK ((actor_kind = 'seller') = (actor_user_id IS NOT NULL))
@@ -93,11 +93,17 @@ exports.up = pgm => {
       case_created_at timestamptz := clock_timestamp();
     BEGIN
       IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
+         OR requested_case_type IS NULL OR requested_reason_code IS NULL
          OR requested_case_type NOT IN ('cancellation','return','complaint')
          OR requested_reason_code NOT IN (
            'changed_mind','duplicate_order','wrong_item','damaged_item',
            'not_as_described','delivery_issue','product_quality','seller_promise','other'
          ) THEN
+        RETURN NULL;
+      END IF;
+      IF (requested_case_type = 'cancellation' AND requested_reason_code NOT IN ('changed_mind','duplicate_order','wrong_item','other'))
+         OR (requested_case_type = 'return' AND requested_reason_code NOT IN ('wrong_item','damaged_item','not_as_described','other'))
+         OR (requested_case_type = 'complaint' AND requested_reason_code NOT IN ('delivery_issue','product_quality','seller_promise','other')) THEN
         RETURN NULL;
       END IF;
 
