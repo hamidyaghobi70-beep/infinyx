@@ -239,8 +239,8 @@ export function createRinovyxMarketingDraft(
       "برای آشنایی بیشتر با «" + marketingProductName + "»، از همین توضیح شروع کن: " + detail + " " + callToAction
     ],
     website: [
-      "معرفی «" + marketingProductName + "»\\n\\n" + detail,
-      "اطلاعات ثبت‌شده برای بررسی «" + marketingProductName + "»:\\n" + detail + "\\n\\nاین متن فقط معرفی اولیه است؛ مشخصات و شرایط نهایی را در صفحه رسمی فروشگاه بررسی کن.",
+      "معرفی «" + marketingProductName + "»\n\n" + detail,
+      "اطلاعات ثبت‌شده برای بررسی «" + marketingProductName + "»:\n" + detail + "\n\nاین متن فقط معرفی اولیه است؛ مشخصات و شرایط نهایی را در صفحه رسمی فروشگاه بررسی کن.",
       "پیش از ثبت درخواست خرید «" + marketingProductName + "»، توضیحات موجود را مرور کن: " + detail + " " + callToAction
     ],
     referral: [
@@ -249,14 +249,14 @@ export function createRinovyxMarketingDraft(
       "اگه فکر می‌کنی بررسی این محصول ممکنه برات جالب باشه، مشخصات ثبت‌شده «" + marketingProductName + "» در ویترین رسمی فروشگاه در دسترسه: " + detail + " " + callToAction
     ],
     offline: [
-      "«" + marketingProductName + "»\\n" + detail + "\\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
-      "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
+      "«" + marketingProductName + "»\n" + detail + "\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
+      "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
       "می‌خواهی جزئیات ثبت‌شده «" + marketingProductName + "» را ببینی؟ کد QR ویترین رسمی RINOVYX را اسکن کن. " + detail
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\\n\\n" + body + " " + productSticker
+    greetings[index] + "\n\n" + body + " " + productSticker
   ) as [string, string, string];
 
 
