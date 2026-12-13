@@ -97,6 +97,171 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(result.rows[0]!.check_expression).toContain("app.tenant_id");
   });
 
+
+  it("uploads, verifies, replaces and serves private product images only through the tenant API", async () => {
+    const productId = randomUUID();
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: `rinovyx-private-image-${adminUserId}`,
+      userId: adminUserId
+    });
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    const objects = new Map<string, { bytes: Buffer; contentType: string; cacheControl: string }>();
+    const deletedKeys: string[] = [];
+    const previousEnvironment = {
+      endpoint: process.env.RINOVYX_OBJECT_STORAGE_ENDPOINT,
+      bucket: process.env.RINOVYX_OBJECT_STORAGE_BUCKET,
+      accessKeyId: process.env.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: process.env.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY,
+      region: process.env.RINOVYX_OBJECT_STORAGE_REGION,
+      privateBucketConfirmed: process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED
+    };
+    const storageEnvironment = {
+      RINOVYX_OBJECT_STORAGE_ENDPOINT: "https://storage.example.test",
+      RINOVYX_OBJECT_STORAGE_BUCKET: "private-assets",
+      RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: "integration-access",
+      RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: "integration-secret",
+      RINOVYX_OBJECT_STORAGE_REGION: "eu-central-1",
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true"
+    };
+
+    await adminPool.query(
+      `INSERT INTO products
+         (product_id, tenant_id, name, price_minor_units, category_code,
+          availability_status, stock_quantity)
+       VALUES ($1::uuid, $2, 'Private Image Integration Product', 1000,
+               'apparel_bags_shoes', 'active', 1)`,
+      [productId, tenantA]
+    );
+    Object.assign(process.env, storageEnvironment);
+
+    const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+      const objectKey = url.pathname.split("/").slice(2).map(decodeURIComponent).join("/");
+      const method = init?.method ?? "GET";
+      if (method === "PUT") {
+        const body = init?.body;
+        if (!(body instanceof Uint8Array)) throw new Error("Expected server-proxied Uint8Array upload.");
+        const headers = new Headers(init?.headers);
+        objects.set(objectKey, {
+          bytes: Buffer.from(body),
+          contentType: headers.get("content-type") ?? "",
+          cacheControl: headers.get("cache-control") ?? ""
+        });
+        return new Response(null, { status: 200 });
+      }
+      if (method === "HEAD") {
+        const object = objects.get(objectKey);
+        if (!object) return new Response(null, { status: 404 });
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "content-length": String(object.bytes.length),
+            "content-type": object.contentType,
+            "cache-control": object.cacheControl
+          }
+        });
+      }
+      if (method === "GET") {
+        const object = objects.get(objectKey);
+        if (!object) return new Response(null, { status: 404 });
+        return new Response(object.bytes, {
+          status: 200,
+          headers: {
+            "content-length": String(object.bytes.length),
+            "content-type": object.contentType,
+            "cache-control": object.cacheControl
+          }
+        });
+      }
+      if (method === "DELETE") {
+        deletedKeys.push(objectKey);
+        objects.delete(objectKey);
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected private object storage method: ${method}`);
+    });
+
+    vi.stubGlobal("fetch", fakeFetch);
+    try {
+      const app = express();
+      app.use((_request, response, next) => {
+        response.locals.authenticatedPrincipal = principal;
+        next();
+      });
+      app.use(express.json());
+      app.use(createRinovyxStoreRouter(appPool));
+
+      const upload = () => request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA })
+        .set("Content-Type", "image/png")
+        .send(png);
+
+      const firstUpload = await upload();
+      expect(firstUpload.status, JSON.stringify(firstUpload.body)).toBe(200);
+      expect(firstUpload.body).toEqual({ status: "ready", contentType: "image/png", byteSize: png.length });
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
+
+      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer }>(
+        `SELECT object_key, sha256 FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(firstRow.rows).toHaveLength(1);
+      expect(firstRow.rows[0]!.object_key).toMatch(/^product-images\/[0-9a-f-]{36}$/u);
+      expect(firstRow.rows[0]!.sha256).toHaveLength(32);
+      expect(objects.has(firstRow.rows[0]!.object_key)).toBe(true);
+
+      const secondUpload = await upload();
+      expect(secondUpload.status, JSON.stringify(secondUpload.body)).toBe(200);
+      const secondRow = await adminPool.query<{ object_key: string }>(
+        `SELECT object_key FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(secondRow.rows).toHaveLength(1);
+      expect(secondRow.rows[0]!.object_key).not.toBe(firstRow.rows[0]!.object_key);
+      expect(deletedKeys).toEqual([firstRow.rows[0]!.object_key]);
+      expect(objects.has(firstRow.rows[0]!.object_key)).toBe(false);
+
+      const read = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA });
+      expect(read.status).toBe(200);
+      expect(Buffer.isBuffer(read.body)).toBe(true);
+      expect(read.body.equals(png)).toBe(true);
+      expect(read.headers["content-type"]).toContain("image/png");
+      expect(read.headers["cache-control"]).toContain("no-store");
+      expect(read.headers["x-content-type-options"]).toBe("nosniff");
+      expect(read.headers["content-security-policy"]).toContain("sandbox");
+      expect(read.text ?? "").not.toContain("X-Amz-Signature");
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "GET"]);
+    } finally {
+      vi.unstubAllGlobals();
+      await adminPool.query(
+        "DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+        [tenantA, productId]
+      );
+      for (const [key, value] of Object.entries(previousEnvironment)) {
+        const environmentKey = ({
+          endpoint: "RINOVYX_OBJECT_STORAGE_ENDPOINT",
+          bucket: "RINOVYX_OBJECT_STORAGE_BUCKET",
+          accessKeyId: "RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID",
+          secretAccessKey: "RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY",
+          region: "RINOVYX_OBJECT_STORAGE_REGION",
+          privateBucketConfirmed: "RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED"
+        } as const)[key as keyof typeof previousEnvironment];
+        if (value === undefined) delete process.env[environmentKey];
+        else process.env[environmentKey] = value;
+      }
+    }
+  });
+
   it("keeps the commission suspension outbox tenant-forced and dormant for the app role", async () => {
     const result = await adminPool.query<{
       rls_enabled: boolean;
