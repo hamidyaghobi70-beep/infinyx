@@ -436,15 +436,15 @@ No secrets, accounts, databases, providers or deployments were created.
 ### F-22 — The active V1 branch presented an obsolete INFINYX starter README and package identity
 
 **Severity:** P2 repository identity and engineering-review clarity  
-**Status:** README and documentation-index portion remediated in PR #224; package metadata migration remains open in PR #216.
+**Status:** Active V1 README, documentation index, and npm package metadata have verified remediation PRs #224 and #225; main-targeted PR #216 remains unmerged.
 
-PR #224 replaces the active V1 root README with an accurate RINOVYX engineering landing page and adds `docs/README.md`. The updated README describes the actual V1 modular-monolith architecture, concrete source areas, default-vs-authenticated runtime boundary, intentional production activation block, unprovisioned Private Staging, PostgreSQL/SQLite transaction boundaries, and explicit non-claims about payments and autonomous AI. The documentation index points only to files verified to exist in the active V1 tree.
+PR #224 replaces the active V1 root README with an accurate RINOVYX engineering landing page and adds `docs/README.md`. It documents the current modular-monolith architecture, concrete source areas, default-vs-authenticated runtime boundary, intentional production activation block, unprovisioned Private Staging, PostgreSQL/SQLite transaction boundaries, and explicit non-claims about payments and autonomous AI. All 10 README local links and 21 documentation-index links were verified against the exact V1 tree. CI run #49104561315 passed all 10 jobs on exact head `7e037497891902f59e5b38797e3ccce2d53b79b3`.
 
-All 10 README local links and 21 documentation-index links were checked against the exact branch tree. Full CI run #49104561315 passed all 10 jobs on exact PR head `7e037497891902f59e5b38797e3ccce2d53b79b3`.
+PR #225 changes the active V1 npm package name from `infinyx` to `rinovyx`, updates the package description to `RINOVYX AI Business Operating System`, synchronizes both root identity fields in `package-lock.json`, and adds a manifest/lockfile consistency test. CI run #49104970841 passed all 10 jobs on exact head `7a8ababf933a8014040ecc8e49caa6d6223cee66`.
 
-The active V1 `package.json` still declares package name `infinyx`; that metadata and package-lock migration remain the responsibility of PR #216, which is still open/unmerged and must be refreshed against the latest base before it can be accepted. The GitHub repository slug `infinyx` remains intentionally unchanged.
+Both PRs target the active V1 branch, remain Draft and unmerged, and are pending independent second review. The GitHub repository slug `infinyx` remains intentionally unchanged.
 
-**Required remediation:** complete and validate the package metadata/lockfile brand migration in PR #216 (or a refreshed replacement branch), while preserving package compatibility and the repository slug.
+The older main-targeted brand PR #216 remains open and unmerged. Its head `fa24d8259a2bee444691ba84d9fe06d7b950473d` has a Cloudflare build comment marked Failed / Not deployed, and no GitHub Actions runs or combined statuses were returned for that head. It must not be merged until the build failure and current-main divergence are resolved.
 ## Latest concurrent V1 snapshot — 2026-12-13
 
 The active V1 branch advanced to `d6807dac0526eee8ec82c826dab0414e25169114`. Its parent code head `ce888b7b07069f0473b467bc7478dfbfda563ee5` passed all 10 CI jobs in run #6660, including the Node 22/24 verification matrix, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency audit and Keycloak/PostgreSQL interoperability. The current head `d6807...` adds an execution-tracker documentation update; CI run #6663 was queued for that exact SHA when observed.
@@ -529,3 +529,8 @@ PR #223 resolves F-18 and corrects stale browser test contracts, while fixing th
 ## Active V1 README remediation — PR #224 (2026-12-13)
 
 PR #224 replaces the obsolete starter README and adds a V1 documentation index. All 31 local links were verified against the exact branch tree; exact head `7e037497891902f59e5b38797e3ccce2d53b79b3` passed all 10 CI jobs in run #49104561315. PR #224 remains Draft and unmerged. Package metadata migration remains open in PR #216.
+
+
+## Package identity remediation — PR #225 (2026-12-13)
+
+PR #225 updates the active V1 package manifest and lockfile to `rinovyx`, sets the product description to RINOVYX AI Business Operating System, and adds a consistency test. Exact head `7a8ababf933a8014040ecc8e49caa6d6223cee66` passed all 10 CI jobs in run #49104970841. PR #225 remains Draft and unmerged. The older main-targeted PR #216 is not merged because its Cloudflare build remains failed/not deployed and its base comparison is diverged.
