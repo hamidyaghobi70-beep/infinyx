@@ -68,22 +68,74 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
+function imageDimensionsWithinLimit(width: number, height: number): boolean {
+  return Number.isSafeInteger(width) && Number.isSafeInteger(height) &&
+    width > 0 && height > 0 && width <= 10_000 && height <= 10_000 &&
+    width * height <= 40_000_000;
+}
+
+function pngCrc32(bytes: Buffer, start: number, end: number): number {
+  let crc = 0xffffffff;
+  for (let index = start; index < end; index += 1) {
+    crc ^= bytes[index]!;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function jpegHasSafeDimensions(bytes: Buffer): boolean {
+  const startOfFrameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 4 < bytes.length) {
+    if (bytes[offset] !== 0xff) return false;
+    while (bytes[offset] === 0xff) offset += 1;
+    const marker = bytes[offset++]!;
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (marker === 0xd9 || marker === 0xda || marker === 0x00 || offset + 2 > bytes.length) return false;
+    const segmentLength = bytes.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return false;
+    if (startOfFrameMarkers.has(marker)) {
+      if (segmentLength < 8) return false;
+      const height = bytes.readUInt16BE(offset + 3);
+      const width = bytes.readUInt16BE(offset + 5);
+      return imageDimensionsWithinLimit(width, height);
+    }
+    offset += segmentLength;
+  }
+  return false;
+}
+
 function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONTENT_TYPES[number] | null {
   if (bytes.length < 12 || bytes.length > PRODUCT_IMAGE_MAX_BYTES) return null;
-  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
-      bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9) return "image/jpeg";
+
+  if (bytes.length >= 12 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
+      bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9 &&
+      jpegHasSafeDimensions(bytes)) return "image/jpeg";
 
   const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   if (bytes.length >= 45 && bytes.subarray(0, 8).equals(pngSignature)) {
     let offset = 8;
     let firstChunk = true;
+    let seenImageData = false;
     while (offset + 12 <= bytes.length) {
       const chunkLength = bytes.readUInt32BE(offset);
       const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
-      if (chunkLength > PRODUCT_IMAGE_MAX_BYTES || offset + 12 + chunkLength > bytes.length) return null;
-      if (firstChunk && (chunkType !== "IHDR" || chunkLength !== 13)) return null;
-      if (chunkType === "IEND") return chunkLength === 0 && offset + 12 === bytes.length ? "image/png" : null;
-      offset += chunkLength + 12;
+      const crcOffset = offset + 8 + chunkLength;
+      if (chunkLength > PRODUCT_IMAGE_MAX_BYTES || crcOffset + 4 > bytes.length) return null;
+      if (firstChunk) {
+        if (chunkType !== "IHDR" || chunkLength !== 13) return null;
+        const width = bytes.readUInt32BE(offset + 8);
+        const height = bytes.readUInt32BE(offset + 12);
+        if (!imageDimensionsWithinLimit(width, height)) return null;
+      }
+      if (bytes.readUInt32BE(crcOffset) !== pngCrc32(bytes, offset + 4, crcOffset)) return null;
+      if (chunkType === "IDAT") seenImageData = true;
+      if (chunkType === "IEND") {
+        return chunkLength === 0 && seenImageData && crcOffset + 4 === bytes.length ? "image/png" : null;
+      }
+      offset = crcOffset + 4;
       firstChunk = false;
     }
     return null;
@@ -93,9 +145,29 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
       bytes.toString("ascii", 8, 12) === "WEBP" && bytes.readUInt32LE(4) + 8 === bytes.length) {
     const chunkType = bytes.toString("ascii", 12, 16);
     const chunkLength = bytes.readUInt32LE(16);
-    const minimumChunkLength = chunkType === "VP8X" ? 10 : chunkType === "VP8L" ? 5 : chunkType === "VP8 " ? 10 : Number.MAX_SAFE_INTEGER;
-    if (chunkLength >= minimumChunkLength && 20 + chunkLength <= bytes.length) return "image/webp";
+    if (20 + chunkLength > bytes.length) return null;
+    let width = 0;
+    let height = 0;
+    if (chunkType === "VP8X" && chunkLength >= 10) {
+      width = 1 + bytes.readUIntLE(24, 3);
+      height = 1 + bytes.readUIntLE(27, 3);
+    } else if (chunkType === "VP8L" && chunkLength >= 5 && bytes[20] === 0x2f) {
+      const b1 = bytes[21]!;
+      const b2 = bytes[22]!;
+      const b3 = bytes[23]!;
+      const b4 = bytes[24]!;
+      width = 1 + (((b2 & 0x3f) << 8) | b1);
+      height = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
+    } else if (chunkType === "VP8 " && chunkLength >= 10 &&
+        bytes.toString("hex", 23, 26) === "9d012a") {
+      width = bytes.readUInt16LE(26) & 0x3fff;
+      height = bytes.readUInt16LE(28) & 0x3fff;
+    } else {
+      return null;
+    }
+    if (imageDimensionsWithinLimit(width, height)) return "image/webp";
   }
+
   return null;
 }
 
