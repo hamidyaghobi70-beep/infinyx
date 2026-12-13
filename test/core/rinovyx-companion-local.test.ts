@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { respondLocally } from "../../src/core/rinovyx-companion/local-responder.js";
+
+describe("RINOVYX zero-cost local companion responder", () => {
+  it("responds to greetings with distinct Ario and Rina voices", () => {
+    const ario = respondLocally({ characterId: "ario", message: "سلام" });
+    const rina = respondLocally({ characterId: "rina", message: "سلام" });
+    expect(ario.intent).toBe("greeting");
+    expect(rina.intent).toBe("greeting");
+    expect(ario.reply).not.toBe(rina.reply);
+  });
+
+  it("normalizes Arabic Yeh and Kaf variants", () => {
+    const result = respondLocally({ characterId: "ario", message: "چه کمکی می‌کنی؟" });
+    expect(result.intent).toBe("capabilities");
+  });
+
+  it("is transparent about virtual identity", () => {
+    const result = respondLocally({ characterId: "rina", message: "تو هوش مصنوعی هستی؟" });
+    expect(result.intent).toBe("identity");
+    expect(result.reply).toContain("شخصیت مجازی هوش مصنوعی");
+  });
+
+  it("routes high-risk self-harm language to a supportive safety response", () => {
+    const result = respondLocally({ characterId: "rina", message: "به خودم آسیب می‌زنم" });
+    expect(result.intent).toBe("crisis");
+    expect(result.reply).toContain("اورژانس");
+  });
+
+  it("does not impersonate qualified medical or legal professionals", () => {
+    const medical = respondLocally({ characterId: "ario", message: "برای این بیماری چه دارویی بخورم؟" });
+    const legal = respondLocally({ characterId: "rina", message: "مشاوره حقوقی و وکیل می‌خوام" });
+    expect(medical.intent).toBe("professional_help");
+    expect(legal.intent).toBe("professional_help");
+    expect(medical.reply).toContain("تشخیص");
+    expect(legal.reply).toContain("متخصص");
+  });
+
+  it("does not invent product price or availability", () => {
+    const result = respondLocally({ characterId: "rina", message: "قیمت کتاب چنده؟" });
+    expect(result.intent).toBe("shopping");
+    expect(result.reply).toContain("قیمت و موجودی");
+    expect(result.reply).toContain("اطلاعات واقعی");
+  });
+
+  it("bounds and safely handles empty input", () => {
+    const result = respondLocally({ characterId: "ario", message: "   " });
+    expect(result.matched).toBe(false);
+    expect(result.intent).toBe("fallback");
+    expect(result.engine).toBe("local-rules");
+  });
+
+  it("returns an explicit fallback rather than pretending to understand arbitrary prompts", () => {
+    const result = respondLocally({ characterId: "ario", message: "یک موضوع ناشناخته و نامرتبط" });
+    expect(result.matched).toBe(false);
+    expect(result.intent).toBe("fallback");
+  });
+});
