@@ -849,6 +849,39 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(persisted.rows).toEqual([{ status: "active", version: "1" }]);
   });
 
+  it("rejects membership management by a historical owner generation at the database boundary", async () => {
+    const staleOwnerUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [staleOwnerUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2::text, $2::uuid, 'owner', 1, 'active'),
+              ($1, $2::text, $2::uuid, 'owner', 2, 'removed')`,
+      [tenantA, staleOwnerUserId]
+    );
+
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+      await client.query("SELECT set_config('app.user_id', $1, true)", [staleOwnerUserId]);
+      await expect(client.query(
+        `SELECT membership_id
+           FROM public.infinyx_lock_managed_tenant_membership($1, $2::uuid)`,
+        [tenantA, targetMembershipId]
+      )).rejects.toThrow("Tenant membership management denied");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+
+    const unchanged = await adminPool.query<{ status: string }>(
+      "SELECT status FROM tenant_memberships WHERE tenant_id = $1 AND membership_id = $2::uuid",
+      [tenantA, targetMembershipId]
+    );
+    expect(unchanged.rows).toEqual([{ status: "active" }]);
+  });
+
   it("lists tenant members and audits a permitted membership suspension", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
