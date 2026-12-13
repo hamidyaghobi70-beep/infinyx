@@ -62,6 +62,10 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('id="workspace-onboarding"');
     expect(response.text).toContain('id="product-workflow"');
     expect(response.text).toContain("فروشگاهت را ساده و حرفه‌ای راه‌اندازی کن");
+    expect(response.text).toContain('id="seller-help-panel"');
+    expect(response.text).toContain('id="seller-help-open"');
+    expect(response.text).toContain("راهنمای پنل");
+    expect(response.text).toContain("بارگذاری تصویر محصول از مسیر امن API فعال نشده");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
