@@ -354,16 +354,17 @@ The tenant role policy includes `order.read` in the shared `READ_PERMISSIONS` li
 
 **Required remediation:** add a dedicated permission such as `customer.contact.read` (or an equally narrow order-contact capability), grant it only to explicitly approved roles, enforce it in this endpoint and add positive/negative role-matrix integration tests. Record a distinct audit event for the PII disclosure, including tenant, order, actor, purpose and correlation ID without recording the contact values. The seller UI should expose the contact only to the same authorized roles.
 
-### F-16 — Buyer-contact encryption key derivation is inconsistent with its operations document
+### F-16 — Buyer-contact key rotation and lifecycle remain incomplete
 
 **Severity:** P2 cryptographic key-management hardening  
-**Status:** Confirmed in source and current key-operations document
+**Status:** HKDF domain separation and field binding are now implemented in the latest observed V1 head; rotation remains a release gate.
 
-`src/security/rinovyx-buyer-contact-encryption.ts` uses the same raw 32-byte environment key directly for AES-256-GCM and as the HMAC-SHA-256 key for the idempotency digest (with a domain-separation string prepended to the message). The key-operations document describes HKDF-SHA-256 domain separation, which the inspected implementation does not perform.
+An earlier snapshot used the raw AES key directly as the HMAC-SHA-256 key for the idempotency digest. The latest observed source `f8cf6ffddaa8e945e4fc77fbf10b65ffe74c1533` now derives a distinct digest key with HKDF-SHA-256 and a dedicated context label. AES-GCM additional authenticated data also binds each ciphertext to its field purpose (`name`, `email`, `phone`, or `notes`), and the tests now reject cross-field ciphertext swapping. These are positive changes and resolve the earlier key-separation discrepancy.
 
-The key-operations document correctly states that automated multi-key rotation is not implemented and that replacing the key would break decryption and may change idempotency behavior. It also makes production provisioning, recovery and key ownership release gates.
+The key-operations document still correctly states that automated multi-key rotation and re-encryption are not implemented. The envelope carries a format version (`v1`) but no independent key identifier/key-ring selection mechanism.
 
-**Required remediation:** derive independent encryption and digest subkeys from a root secret using HKDF-SHA-256 with distinct context labels, or provision independent secrets. Add a key identifier/version to ciphertext envelopes and implement a documented key-ring/rotation/re-encryption procedure before production use. Keep the existing fail-closed behavior and test cross-version decrypt, rotation, backup recovery and idempotency stability.
+**Required remediation:** before production data accumulates, implement a versioned key ring, dual-read/single-write rotation, controlled re-encryption, integrity verification counts and rollback-safe recovery. Keep old keys available until all records and backups that require them have expired or been re-encrypted. Continue to treat production secret provisioning, offline recovery and assigned key ownership as release gates.
+
 
 ### F-17 — Buyer-contact encryption migration has an explicit existing-data deployment gate
 
@@ -405,3 +406,8 @@ The active V1 branch advanced through the buyer-contact encryption work and is n
 The key-operations document marks production key provisioning, offline recovery, rotation ownership and seller UI wiring as release gates. The active V1 PR #212 remains Draft. CI run #6647 was queued for the latest observed head when this update was recorded; earlier runs were cancelled as the branch advanced. Do not treat those cancelled runs as validation of Migration 081.
 
 This audit branch did not modify the active V1 feature branch, the integration branch, or any branch currently being used by Haniyeh. All findings are based on inspected repository source and configuration; they are not a claim that a production deployment or independent external penetration test has occurred.
+
+
+### Latest buyer-contact security delta — exact observed head
+
+At V1 head `f8cf6ffddaa8e945e4fc77fbf10b65ffe74c1533`, the implementation additionally binds AES-GCM ciphertext to the field purpose and uses HKDF-SHA-256 to derive the idempotency digest key. The latest test explicitly checks that a ciphertext created for `name` cannot be decrypted as `email`. This supersedes the earlier key-derivation mismatch observation; key rotation and the broad `order.read` authorization remain open.
