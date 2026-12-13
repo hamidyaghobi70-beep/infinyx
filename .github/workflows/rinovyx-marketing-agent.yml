@@ -1,0 +1,43 @@
+name: RINOVYX Marketing Agent Quality
+
+on:
+  push:
+    branches:
+      - feat/rinovyx-marketing-agent-quality-20261213
+  pull_request:
+    branches:
+      - integration/rinovyx-v1-technical-candidate-20261213
+    paths:
+      - "src/core/rinovyx-marketing-agent.ts"
+      - "test/core/rinovyx-marketing-agent.test.ts"
+      - ".github/workflows/rinovyx-marketing-agent.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rinovyx-marketing-agent-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  marketing-agent:
+    name: Marketing agent typecheck and focused tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type check application
+        run: npm run typecheck
+      - name: Run focused marketing agent tests
+        run: npx vitest run test/core/rinovyx-marketing-agent.test.ts
