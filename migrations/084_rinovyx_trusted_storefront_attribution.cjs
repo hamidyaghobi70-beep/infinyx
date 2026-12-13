@@ -218,7 +218,7 @@ exports.up = pgm => {
     )
     RETURNS jsonb
     LANGUAGE plpgsql
-    SECURITY DEFINER
+    SECURITY INVOKER
     SET search_path = pg_catalog, public
     SET row_security = off
     AS $function$
