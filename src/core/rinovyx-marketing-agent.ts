@@ -42,9 +42,15 @@ export interface RinovyxMarketingQualityCheck {
   readonly explanation: string;
 }
 
+export interface RinovyxMarketingSellerReviewItem {
+  readonly key: string;
+  readonly status: "check" | "needs_input" | "blocked";
+  readonly instruction: string;
+}
+
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.10.0";
+  readonly version: "0.11.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -66,6 +72,7 @@ export interface RinovyxMarketingDraft {
   readonly primaryMarketingAngle: "product_facts" | "information_completion";
   readonly strategyRationale: string;
   readonly qualityChecks: readonly RinovyxMarketingQualityCheck[];
+  readonly sellerReviewChecklist: readonly RinovyxMarketingSellerReviewItem[];
   readonly categoryGuidance: RinovyxMarketingCategoryGuidance;
   readonly recommendedActions: readonly string[];
   readonly safetyNotes: readonly string[];
@@ -447,10 +454,46 @@ export function createRinovyxMarketingDraft(
   const strategyRationale = primaryMarketingAngle === "product_facts"
     ? "زاویه اصلی بر توضیحات ثبت‌شده محصول تکیه دارد؛ این اطلاعات از فروشنده دریافت شده و مستقلاً راستی‌آزمایی نشده است."
     : "به دلیل نبود توضیحات کافی و قابل استفاده، هنوز زاویه بازاریابی محصول قابل انتخاب نیست؛ اولویت با تکمیل اطلاعات است.";
+  const sellerReviewChecklist: RinovyxMarketingSellerReviewItem[] = [
+    {
+      key: "product_facts",
+      status: approvedProductDescription.length >= 20 ? "check" : "blocked",
+      instruction: "نام، توضیحات و مشخصات محصول را با کالای واقعی تطبیق بده؛ هیچ ویژگی ثبت‌نشده‌ای را به متن اضافه نکن."
+    },
+    {
+      key: "claims_and_contacts",
+      status: claimReviewReasons.length === 0 ? "check" : "blocked",
+      instruction: claimReviewReasons.length === 0
+        ? "پیش از استفاده، ادعاهای متن را با مدارک فروشنده تطبیق بده."
+        : "تا بررسی و رفع موارد علامت‌گذاری‌شده، ادعاها یا اطلاعات تماس را در متن تبلیغاتی منتشر نکن."
+    },
+    {
+      key: "price_and_currency",
+      status: hasValidPrice ? "check" : "needs_input",
+      instruction: "قیمت و واحد پول را در صفحه محصول کنترل کن؛ این پیش‌نویس عمداً قیمت را حدس نمی‌زند یا نمایش نمی‌دهد."
+    },
+    {
+      key: "official_destination",
+      status: destinationUrl ? "check" : "blocked",
+      instruction: "مطمئن شو پیوند نهایی به ویترین رسمی و مسیر ثبت درخواست خرید RINOVYX هدایت می‌کند."
+    },
+    {
+      key: "category_details",
+      status: marketingProductCategory ? "check" : "needs_input",
+      instruction: marketingProductCategory
+        ? "در صورت ثبت‌نشدن این موارد، اطلاعات تکمیلی دسته محصول را بررسی کن: " + categoryGuidance.detailsToClarify.join("، ") + "."
+        : "دسته محصول را در پنل فروشنده مشخص کن؛ تا آن زمان از پیشنهادهای عمومی استفاده کن."
+    },
+    {
+      key: "channel_fit",
+      status: "check",
+      instruction: "قالب، طول، تصویر یا کد QR و لحن متن را با کانال انتخاب‌شده تطبیق بده."
+    }
+  ];
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.10.0",
+    version: "0.11.0",
     mode: "local_rules_no_external_ai",
     productName: marketingProductName,
     channel: context.channel,
@@ -475,6 +518,7 @@ export function createRinovyxMarketingDraft(
     primaryMarketingAngle,
     strategyRationale,
     qualityChecks,
+    sellerReviewChecklist,
     categoryGuidance,
     recommendedActions,
     safetyNotes: [
