@@ -34,6 +34,7 @@ on:
       - feat/rinovyx-growth-engine-v1-20261212
       - feat/rinovyx-v1-complete-pilot-20261212
       - feat/rinovyx-seller-onboarding-flow-20261213
+      - feat/rinovyx-seller-panel-complete-v1-20261213
   pull_request:
     branches:
       - integration/rinovyx-v1-technical-candidate-20261213
@@ -296,7 +297,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 80 migrations
+      - name: Upgrade historical baseline to current 90 migrations
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
@@ -307,7 +308,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 89;
+          const expectedCurrentCount = 90;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {

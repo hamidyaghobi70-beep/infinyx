@@ -17,7 +17,7 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
-      if (sql.includes("infinyx_get_active_tenant_membership")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("rinovyx_record_seller_campaign_acquisition")) {
@@ -106,7 +106,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(created.status).toBe(401);
   });
 
-  it("redacts storefront buyer contacts but preserves seller-entered CRM contacts", async () => {
+  it("redacts contact details unless seller-owned acquisition is verified", async () => {
     const { pool } = createCustomerPool();
     const app = await appWithPool(pool);
     const response = await request(app).get("/store/customers").query({ tenantId });
@@ -129,9 +129,9 @@ describe("RINOVYX Lead and Customer API boundary", () => {
       acquisitionClass: "unknown",
       acquisitionChannel: null,
       acquisitionActor: "unverified",
-      email: "manual@example.com",
-      phone: "+44987654321",
-      notes: "Seller-entered CRM note"
+      email: null,
+      phone: null,
+      notes: null
     });
   });
 
@@ -203,7 +203,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(archive.status).toBe(400);
   });
 
-  it("keeps a validated CRM campaign association separate from trusted acquisition provenance", async () => {
+  it("attaches an active campaign to a lead only after tenant-scoped source-code validation", async () => {
     const { pool, calls } = createCustomerPool(true);
     const app = await appWithPool(pool);
     const response = await request(app).post("/store/customers").query({ tenantId })
@@ -214,7 +214,8 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     const insert = calls.find(call => call.sql.includes("INSERT INTO customers"));
     expect(insert?.values[1]).toBe(tenantId);
     expect(insert?.values[8]).toBe(campaignId);
-    expect(calls.some(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"))).toBe(false);
+    const trustedAttribution = calls.find(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"));
+    expect(trustedAttribution?.values).toEqual([tenantId, expect.any(String), campaignId]);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 

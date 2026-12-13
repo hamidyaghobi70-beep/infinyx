@@ -72,6 +72,13 @@ export async function listActiveUserWorkspaces(
            JOIN tenants AS tenant ON tenant.id = membership.tenant_id
           WHERE membership.internal_user_id = $1::uuid
             AND membership.status = 'active'
+            AND NOT EXISTS (
+              SELECT 1
+                FROM tenant_memberships AS newer
+               WHERE newer.tenant_id = membership.tenant_id
+                 AND newer.internal_user_id = membership.internal_user_id
+                 AND newer.generation > membership.generation
+            )
           ORDER BY lower(tenant.name), membership.tenant_id`,
         [principal.userId]
       );

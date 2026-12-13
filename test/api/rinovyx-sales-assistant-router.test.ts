@@ -18,7 +18,7 @@ function createPool(role: "owner" | "manager" | "editor" | "viewer" = "manager",
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
-      if (sql.includes("infinyx_get_active_tenant_membership")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         const matches = values?.[0] === allowedTenantId;
         return {
           rows: matches ? [{

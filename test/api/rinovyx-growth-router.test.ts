@@ -118,7 +118,7 @@ describe("RINOVYX Growth API boundary", () => {
     const client = {
       query: async (sql: string, values?: readonly unknown[]) => {
         statements.push(sql);
-        if (sql.includes("infinyx_get_active_tenant_membership")) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
           return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
         }
         if (sql.includes("SELECT storefront_slug, storefront_status FROM tenants")) {

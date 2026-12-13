@@ -53,6 +53,73 @@ describe("tenant profile API boundary", () => {
     expect(response.body).toEqual({ error: "unauthorized" });
   });
 
+  it("returns only seller-facing membership fields and excludes internal identity metadata", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-members-redaction-test",
+      userId: "00000000-0000-4000-8000-000000000001"
+    });
+    const statements: string[] = [];
+    const client = {
+      async query(sql: string) {
+        statements.push(sql);
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
+          return {
+            rows: [{
+              membership_id: "00000000-0000-4000-8000-000000000001",
+              role: "owner", generation: 1, version: "1"
+            }],
+            rowCount: 1
+          };
+        }
+        if (sql.includes("DISTINCT ON (user_id)")) {
+          return {
+            rows: [{
+              membership_id: "00000000-0000-4000-8000-000000000002",
+              user_id: "00000000-0000-4000-8000-000000000099",
+              role: "editor", status: "active", generation: 4, version: "9"
+            }],
+            rowCount: 1
+          };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release() {}
+    };
+    const pool = {
+      connect: async () => client,
+      query: async () => ({ rows: [], rowCount: 0 })
+    };
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(createTenantRouter(pool as never));
+
+    const response = await request(app)
+      .get("/tenant/members")
+      .query({ tenantId: "tenant-a" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers.pragma).toBe("no-cache");
+    expect(response.body).toEqual({
+      members: [{
+        role: "editor",
+        status: "active"
+      }]
+    });
+    for (const field of ["membershipId", "userId", "generation", "version"]) {
+      expect(response.body.members[0]).not.toHaveProperty(field);
+    }
+    const listingQuery = statements.find(sql => sql.includes("DISTINCT ON (user_id)"));
+    expect(listingQuery).toContain("SELECT DISTINCT ON (user_id) role, status");
+    expect(listingQuery).toContain("ORDER BY user_id, generation DESC");
+    expect(listingQuery).not.toContain("SELECT membership_id");
+  });
+
   it("rejects malformed membership identifiers before database access", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
