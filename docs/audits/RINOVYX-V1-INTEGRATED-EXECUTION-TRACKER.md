@@ -145,3 +145,11 @@ Remaining acceptance:
 - Migration count is now 70. CI run `49076700707` (run #6243) completed successfully for exact code head `02f667f6a2cd6298baa5c24bcef3b352012726c2`: all 10 jobs passed, including Node 22/24 on Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
 - This closes buyer-authorized evidence metadata retrieval and short-lived download-link issuance in code; it does not verify payment, configure the private storage provider, or prove a real bucket/device flow. Provider configuration and real private-staging validation remain outstanding.
 - Public checkout remains `503 mediated_checkout_not_ready`; evidence status remains unverified. No production migration, deployment, release, public activation, or real-money action is authorized or performed.
+
+## Founder policy guard — DEC-FIN-09 (2026-12-09)
+
+- The V0.1 settlement deadline is 24 hours from the immutable database-recorded seller customer-payment receipt timestamp. Expiry routes the obligation to manual finance review only.
+- Automatic store suspension and automatic growth-service restriction are prohibited in V0.1. Do not implement or activate a suspension worker, scheduler, claim loop or suspension processor.
+- Any future access restriction requires a separate Founder decision and operational authorization, valid notice, human review, appeal and restoration safeguards.
+- The dormant commission-suspension outbox and lease functions are not operational authorization. They must not be activated under the current V0.1 policy.
+- The approved V2 category commission schedule and gross-before-store-discount basis are recorded in `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md`; older draft text claiming no Founder-approved rate is superseded for the V2 pilot.
