@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import { rateLimit, type Store } from "express-rate-limit";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 
@@ -24,13 +24,14 @@ function readTurnBody(request: Request): { characterId: "ario" | "rina"; message
  * It deliberately has no database, memory, model-provider, or outbound-network dependency.
  * The parent authenticated API must mount this router behind session authentication and CSRF.
  */
-export function createRinovyxCompanionRouter(): Router {
+export function createRinovyxCompanionRouter(rateLimitStore?: Store): Router {
   const router = Router();
   const turnLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 30,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    ...(rateLimitStore ? { store: rateLimitStore } : {}),
     handler: (_request, response) => {
       response.setHeader("Cache-Control", "no-store");
       response.status(429).json({ error: "companion_rate_limited" });
