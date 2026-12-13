@@ -57,11 +57,11 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
       execute: async tx => {
         const cases = await tx.query<{
           case_id: string; case_type: string; reason_code: string; state: string;
-          seller_response_code: string | null; submitted_at: Date | string;
+          seller_response_code: string | null; buyer_response_code: string | null; submitted_at: Date | string;
           updated_at: Date | string; closed_at: Date | string | null;
         }>(
           `SELECT case_id::text AS case_id, case_type, reason_code, state,
-                  seller_response_code, submitted_at, updated_at, closed_at
+                  seller_response_code, buyer_response_code, submitted_at, updated_at, closed_at
              FROM rinovyx_public_order_cases
             WHERE tenant_id = $1 AND order_id = $2::uuid
             ORDER BY submitted_at DESC LIMIT 100`,
@@ -86,6 +86,7 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
         cases: result.cases.map(item => ({
           caseId: item.case_id, caseType: item.case_type, reasonCode: item.reason_code,
           state: item.state, sellerResponseCode: item.seller_response_code,
+          buyerResponseCode: item.buyer_response_code,
           submittedAt: new Date(item.submitted_at).toISOString(),
           updatedAt: new Date(item.updated_at).toISOString(),
           closedAt: item.closed_at ? new Date(item.closed_at).toISOString() : null,
