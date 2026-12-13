@@ -48,7 +48,8 @@ describe("HTTP foundation", () => {
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
-\n  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
+
+  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
     expect(response.status).toBe(200);
