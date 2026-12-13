@@ -26,9 +26,9 @@ A candidate is eligible only when destination account fingerprint matches the co
 Multiple candidates, missing references, pending/reversed transfers, partial or excessive amounts, reused transaction IDs and discrepancies remain unresolved.
 
 ## Service identity and permissions
-The reconciliation worker is a non-human workload identity, separate from customer accounts, OIDC staff sessions and the platform_finance_verifier role. It receives only the ability to submit authenticated bank evidence and invoke the narrow reconciliation operation. It must not be a superuser, RLS bypass role, tenant owner, platform administrator or general database writer. Provider secrets are injected at runtime from a secret manager and never committed to Git.
+The reconciliation worker is a non-human workload identity, separate from customer accounts, OIDC staff sessions and the platform_finance_verifier role. Migration 040 creates a NOLOGIN, non-superuser, non-BYPASSRLS group role; the eventual dedicated login must be explicitly granted membership and must not be the web/API login. It receives only the ability to submit authenticated bank evidence and invoke the narrow reconciliation operation. It must not be a superuser, RLS bypass role, tenant owner, platform administrator or general database writer. Provider secrets are injected at runtime from a secret manager and never committed to Git.
 
-Existing staff-only verify/reject routes are legacy/private and must not be used by the automated path. They must be disabled or inaccessible before operational activation, after forward-migration tests prove the replacement path.
+Migration 040 revokes the application group's EXECUTE privileges on the legacy human verify/reject database functions. The old route handlers therefore fail closed for the real application login. Only the isolated PostgreSQL integration-test login receives direct legacy grants for regression tests. The automated bank path uses a separate database login that is a member of the restricted bank-reconciliation group.
 
 ## Bank Melli onboarding checklist
 - Official read-only account statement/transaction API for a natural-person account, or an approved open-banking provider that supports Bank Melli incoming transactions.
