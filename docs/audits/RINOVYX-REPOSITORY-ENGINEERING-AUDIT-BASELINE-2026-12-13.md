@@ -506,3 +506,8 @@ Remediated findings in this PR: F-10 (Migration 082 PUBLIC function grants), F-1
 ## Operations onboarding remediation — PR #222 (2026-12-13)
 
 PR #222 updates the root environment template and staging operations guide, and adds a machine-checked template contract test. Exact head `03251d022bf12a9fdb6f1df435e76210d6e0252b` passed all 10 CI jobs in run #49102040427. The PR remains Draft and unmerged.
+
+
+## PR #221 final exact-head validation update
+
+The buyer-contact remediation PR advanced to head `9defc7d4f172649c2c674e3fcb31c4d859c2949e` to reconcile the key-operations runbook with the implementation. A fresh full CI run **#49102279964** passed all 10 jobs on that exact head. PR #221 remains Draft, open and mergeable; it is not merged or deployed and remains pending independent second review.
