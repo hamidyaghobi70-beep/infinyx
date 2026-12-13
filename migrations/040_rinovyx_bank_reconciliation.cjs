@@ -5,6 +5,7 @@ exports.up = pgm => {
     DO $preflight$
     BEGIN
       IF to_regclass('public.rinovyx_bank_accounts') IS NOT NULL
+         OR to_regclass('public.rinovyx_bank_feed_cursors') IS NOT NULL
          OR to_regclass('public.rinovyx_bank_transactions') IS NOT NULL
          OR to_regclass('public.rinovyx_bank_reconciliation_events') IS NOT NULL THEN
         RAISE EXCEPTION 'Bank reconciliation objects already exist; refusing unknown schema';
@@ -57,8 +58,8 @@ exports.up = pgm => {
       reconciliation_state varchar(16) NOT NULL DEFAULT 'unmatched'
         CHECK (reconciliation_state IN ('unmatched', 'matched')),
       unmatched_reason varchar(40),
-      tenant_id text,
-      payment_submission_id uuid,
+      tenant_id text REFERENCES public.tenants(id) ON DELETE RESTRICT,
+      payment_submission_id uuid REFERENCES public.rinovyx_settlement_payment_submissions(payment_submission_id) ON DELETE RESTRICT,
       received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       CONSTRAINT rinovyx_bank_transaction_provider_identity_unique
         UNIQUE (provider_code, bank_account_id, external_transaction_id),
@@ -111,7 +112,6 @@ exports.up = pgm => {
     CREATE TRIGGER rinovyx_bank_transaction_immutable
       BEFORE UPDATE OR DELETE ON public.rinovyx_bank_transactions
       FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_bank_evidence_mutation();
-
     CREATE TRIGGER rinovyx_bank_event_immutable
       BEFORE UPDATE OR DELETE ON public.rinovyx_bank_reconciliation_events
       FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_bank_evidence_mutation();
@@ -138,19 +138,13 @@ exports.up = pgm => {
         state <> 'verified' OR (
           verified_at IS NOT NULL AND (
             (verified_by_user_id IS NOT NULL AND verified_by_service_id IS NULL)
-            OR (verified_by_user_id IS NULL AND verified_by_service_id IS NOT NULL
-                AND verified_by_service_id = 'bank-melli-reconciliation')
+            OR (verified_by_user_id IS NULL AND verified_by_service_id = 'bank-melli-reconciliation')
           )
         )
       );
 
-    CREATE FUNCTION public.rinovyx_get_bank_feed_cursor(
-      p_provider_code text,
-      p_account_fingerprint text
-    )
-    RETURNS text
-    LANGUAGE plpgsql
-    SECURITY DEFINER
+    CREATE FUNCTION public.rinovyx_get_bank_feed_cursor(p_provider_code text, p_account_fingerprint text)
+    RETURNS text LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE result text;
@@ -160,25 +154,19 @@ exports.up = pgm => {
                     AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
         RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
       END IF;
-      SELECT cursor.cursor_value INTO result
-        FROM public.rinovyx_bank_feed_cursors cursor
-        JOIN public.rinovyx_bank_accounts account ON account.bank_account_id = cursor.bank_account_id
-       WHERE cursor.provider_code = p_provider_code
-         AND account.account_fingerprint = p_account_fingerprint
-         AND account.provider_code = p_provider_code
-         AND account.status = 'active';
+      SELECT c.cursor_value INTO result
+        FROM public.rinovyx_bank_feed_cursors c
+        JOIN public.rinovyx_bank_accounts a ON a.bank_account_id = c.bank_account_id
+       WHERE c.provider_code = p_provider_code AND a.account_fingerprint = p_account_fingerprint
+         AND a.provider_code = p_provider_code AND a.status = 'active';
       RETURN result;
     END;
     $function$;
 
     CREATE FUNCTION public.rinovyx_advance_bank_feed_cursor(
-      p_provider_code text,
-      p_account_fingerprint text,
-      p_cursor_value text
+      p_provider_code text, p_account_fingerprint text, p_cursor_value text
     )
-    RETURNS void
-    LANGUAGE plpgsql
-    SECURITY DEFINER
+    RETURNS void LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE target_account_id uuid;
@@ -194,13 +182,12 @@ exports.up = pgm => {
       END IF;
       SELECT bank_account_id INTO target_account_id
         FROM public.rinovyx_bank_accounts
-       WHERE provider_code = p_provider_code
-         AND account_fingerprint = p_account_fingerprint
+       WHERE provider_code = p_provider_code AND account_fingerprint = p_account_fingerprint
          AND status = 'active';
       IF NOT FOUND THEN
         RAISE EXCEPTION 'Active bank account binding not found' USING ERRCODE = '42501';
       END IF;
-      INSERT INTO public.rinovyx_bank_feed_cursors (provider_code, bank_account_id, cursor_value)
+      INSERT INTO public.rinovyx_bank_feed_cursors(provider_code, bank_account_id, cursor_value)
       VALUES (p_provider_code, target_account_id, p_cursor_value)
       ON CONFLICT (provider_code, bank_account_id)
       DO UPDATE SET cursor_value = EXCLUDED.cursor_value, updated_at = clock_timestamp();
@@ -208,20 +195,12 @@ exports.up = pgm => {
     $function$;
 
     CREATE FUNCTION public.rinovyx_reconcile_bank_transaction(
-      p_provider_code text,
-      p_account_fingerprint text,
-      p_external_transaction_id text,
-      p_payment_reference text,
-      p_amount_minor_units bigint,
-      p_currency_code text,
-      p_occurred_at timestamptz,
-      p_posted_at timestamptz,
-      p_payload_sha256 text,
+      p_provider_code text, p_account_fingerprint text, p_external_transaction_id text,
+      p_payment_reference text, p_amount_minor_units bigint, p_currency_code text,
+      p_occurred_at timestamptz, p_posted_at timestamptz, p_payload_sha256 text,
       p_provider_status text
     )
-    RETURNS jsonb
-    LANGUAGE plpgsql
-    SECURITY DEFINER
+    RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $function$
     DECLARE
@@ -234,32 +213,34 @@ exports.up = pgm => {
       result_kind text;
       result_reason text;
       matched_payment_submission_id uuid;
-      matched_tenant_id text;
     BEGIN
       IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
-         OR EXISTS (
-           SELECT 1 FROM pg_catalog.pg_roles
-            WHERE rolname = session_user
-              AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
-         ) THEN
+         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user
+                    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
         RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
       END IF;
       IF p_provider_code IS NULL OR p_provider_code <> btrim(p_provider_code)
-         OR length(p_provider_code) NOT BETWEEN 2 AND 64
+         OR length(p_provider_code) NOT BETWEEN 2 AND 64 OR p_provider_code ~ '[[:cntrl:]]'
+         OR p_account_fingerprint IS NULL
          OR p_external_transaction_id IS NULL OR p_external_transaction_id <> btrim(p_external_transaction_id)
-         OR length(p_external_transaction_id) NOT BETWEEN 1 AND 160
+         OR length(p_external_transaction_id) NOT BETWEEN 1 AND 160 OR p_external_transaction_id ~ '[[:cntrl:]]'
          OR p_payment_reference IS NULL OR p_payment_reference <> btrim(p_payment_reference)
-         OR length(p_payment_reference) NOT BETWEEN 1 AND 160
+         OR length(p_payment_reference) NOT BETWEEN 1 AND 160 OR p_payment_reference ~ '[[:cntrl:]]'
          OR p_amount_minor_units IS NULL OR p_amount_minor_units <= 0
-         OR p_currency_code IS NULL OR p_currency_code !~ '^[A-Z]{3}
+         OR p_currency_code IS NULL OR p_currency_code !~ '^[A-Z]{3}$'
+         OR p_occurred_at IS NULL OR p_posted_at IS NULL OR p_posted_at < p_occurred_at
+         OR p_payload_sha256 IS NULL OR p_payload_sha256 !~ '^[a-f0-9]{64}$'
+         OR p_provider_status IS NULL OR p_provider_status NOT IN ('posted', 'pending', 'reversed') THEN
         RAISE EXCEPTION 'Invalid normalized bank transaction' USING ERRCODE = '22023';
+      END IF;
+      IF p_provider_status <> 'posted' THEN
+        RETURN jsonb_build_object('kind', 'unmatched', 'reason', 'provider_transaction_not_final');
       END IF;
 
       SELECT * INTO account_row
         FROM public.rinovyx_bank_accounts
        WHERE account_fingerprint = p_account_fingerprint
-         AND provider_code = p_provider_code
-         AND status = 'active'
+         AND provider_code = p_provider_code AND status = 'active'
        FOR SHARE;
       IF NOT FOUND OR account_row.currency_code <> p_currency_code THEN
         RETURN jsonb_build_object('kind', 'unmatched', 'reason', 'account_or_currency_mismatch');
@@ -297,63 +278,57 @@ exports.up = pgm => {
         new_transaction_id := transaction_row.bank_transaction_id;
       END IF;
 
-      IF p_provider_status <> 'posted' THEN
-        result_reason := CASE WHEN p_provider_status = 'reversed' THEN 'provider_transaction_reversed' ELSE 'provider_transaction_pending' END;
+      SELECT count(*) INTO candidate_count
+        FROM public.rinovyx_settlement_payment_submissions p
+        JOIN public.rinovyx_daily_settlement_statements s
+          ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+       WHERE p.payment_reference = p_payment_reference
+         AND p.state = 'submitted' AND s.state = 'closed';
+
+      IF candidate_count = 0 THEN
+        result_reason := 'no_eligible_payment_reference';
+      ELSIF candidate_count > 1 THEN
+        result_reason := 'ambiguous_payment_reference';
       ELSE
-        SELECT count(*) INTO candidate_count
+        SELECT p.tenant_id, s.settlement_date INTO payment_row
           FROM public.rinovyx_settlement_payment_submissions p
           JOIN public.rinovyx_daily_settlement_statements s
             ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
          WHERE p.payment_reference = p_payment_reference
            AND p.state = 'submitted' AND s.state = 'closed';
-        IF candidate_count = 0 THEN
-          result_reason := 'no_eligible_payment_reference';
-        ELSIF candidate_count > 1 THEN
-          result_reason := 'ambiguous_payment_reference';
+
+        PERFORM pg_catalog.pg_advisory_xact_lock(
+          pg_catalog.hashtextextended(
+            'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
+          )
+        );
+
+        SELECT p.payment_submission_id, p.tenant_id, p.statement_id, p.amount_minor_units,
+               p.currency_code, p.state AS payment_state, s.state AS statement_state,
+               s.currency_code AS statement_currency_code, s.amount_due_minor_units,
+               s.disputed_amount_minor_units, s.settlement_date
+          INTO payment_row
+          FROM public.rinovyx_settlement_payment_submissions p
+          JOIN public.rinovyx_daily_settlement_statements s
+            ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+         WHERE p.payment_reference = p_payment_reference
+           AND p.state = 'submitted' AND s.state = 'closed'
+         FOR UPDATE OF p, s;
+
+        IF NOT FOUND THEN
+          result_reason := 'payment_no_longer_eligible';
         ELSE
-          SELECT p.tenant_id, s.settlement_date
-            INTO payment_row
-            FROM public.rinovyx_settlement_payment_submissions p
-            JOIN public.rinovyx_daily_settlement_statements s
-              ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
-           WHERE p.payment_reference = p_payment_reference
-             AND p.state = 'submitted' AND s.state = 'closed';
-
-          PERFORM pg_catalog.pg_advisory_xact_lock(
-            pg_catalog.hashtextextended(
-              'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
-            )
-          );
-
-          SELECT p.payment_submission_id, p.tenant_id, p.statement_id, p.amount_minor_units,
-                 p.currency_code, p.state AS payment_state, s.state AS statement_state,
-                 s.currency_code AS statement_currency_code, s.amount_due_minor_units,
-                 s.disputed_amount_minor_units, s.settlement_date
-            INTO payment_row
-            FROM public.rinovyx_settlement_payment_submissions p
-            JOIN public.rinovyx_daily_settlement_statements s
-              ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
-           WHERE p.payment_reference = p_payment_reference
-             AND p.state = 'submitted' AND s.state = 'closed'
-           FOR UPDATE OF p, s;
-
-          IF NOT FOUND THEN
-            result_reason := 'payment_no_longer_eligible';
-          ELSE
-            SELECT COALESCE(SUM(v.amount_minor_units), 0)
-            INTO verified_amount
+          SELECT COALESCE(SUM(v.amount_minor_units), 0) INTO verified_amount
             FROM public.rinovyx_settlement_payment_submissions v
            WHERE v.tenant_id = payment_row.tenant_id
-             AND v.statement_id = payment_row.statement_id
-             AND v.state = 'verified';
+             AND v.statement_id = payment_row.statement_id AND v.state = 'verified';
 
           IF payment_row.currency_code <> p_currency_code
              OR payment_row.statement_currency_code <> p_currency_code
              OR payment_row.amount_minor_units::numeric <> p_amount_minor_units::numeric
              OR p_amount_minor_units::numeric <>
                 (payment_row.amount_due_minor_units::numeric
-                 - payment_row.disputed_amount_minor_units::numeric
-                 - verified_amount) THEN
+                 - payment_row.disputed_amount_minor_units::numeric - verified_amount) THEN
             result_reason := 'amount_or_currency_mismatch';
           ELSE
             UPDATE public.rinovyx_settlement_payment_submissions
@@ -361,8 +336,7 @@ exports.up = pgm => {
                    verified_by_service_id = 'bank-melli-reconciliation',
                    verified_at = clock_timestamp()
              WHERE payment_submission_id = payment_row.payment_submission_id
-               AND tenant_id = payment_row.tenant_id
-               AND state = 'submitted';
+               AND tenant_id = payment_row.tenant_id AND state = 'submitted';
 
             UPDATE public.rinovyx_daily_settlement_statements s
                SET state = CASE
@@ -381,8 +355,7 @@ exports.up = pgm => {
                      ) THEN clock_timestamp() ELSE NULL END,
                    updated_at = clock_timestamp()
              WHERE s.tenant_id = payment_row.tenant_id
-               AND s.statement_id = payment_row.statement_id
-               AND s.state = 'closed';
+               AND s.statement_id = payment_row.statement_id AND s.state = 'closed';
 
             INSERT INTO public.rinovyx_financial_ledger
               (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
@@ -395,16 +368,14 @@ exports.up = pgm => {
                                   'providerCode', p_provider_code,
                                   'paymentSubmissionId', payment_row.payment_submission_id::text,
                                   'verificationMethod', 'bank_api'));
+
             UPDATE public.rinovyx_bank_transactions
-               SET reconciliation_state = 'matched',
-                   unmatched_reason = NULL,
+               SET reconciliation_state = 'matched', unmatched_reason = NULL,
                    tenant_id = payment_row.tenant_id,
                    payment_submission_id = payment_row.payment_submission_id
              WHERE bank_transaction_id = new_transaction_id;
             matched_payment_submission_id := payment_row.payment_submission_id;
-            matched_tenant_id := payment_row.tenant_id;
             result_kind := 'matched';
-          END IF;
           END IF;
         END IF;
       END IF;
@@ -439,8 +410,16 @@ exports.up = pgm => {
     GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
       public.rinovyx_bank_feed_cursors, public.rinovyx_bank_transactions,
       public.rinovyx_bank_reconciliation_events TO infinyx_platform_finance_executor;
+    GRANT SELECT ON public.rinovyx_settlement_payment_submissions,
+      public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
     GRANT UPDATE (state, verified_by_user_id, verified_by_service_id, verified_at)
       ON public.rinovyx_settlement_payment_submissions TO infinyx_platform_finance_executor;
+    GRANT UPDATE (state, settled_at, updated_at)
+      ON public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
+    GRANT INSERT (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
+      amount_minor_units, idempotency_key, metadata)
+      ON public.rinovyx_financial_ledger TO infinyx_platform_finance_executor;
+
     GRANT EXECUTE ON FUNCTION public.rinovyx_get_bank_feed_cursor(text, text)
       TO infinyx_bank_reconciliation;
     GRANT EXECUTE ON FUNCTION public.rinovyx_advance_bank_feed_cursor(text, text, text)
@@ -456,366 +435,7 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) FROM PUBLIC, infinyx_app;
-
     REVOKE DELETE ON public.rinovyx_bank_transactions,
-      public.rinovyx_bank_reconciliation_events FROM infinyx_platform_finance_executor;
-  `);
-};
-
-exports.down = () => {
-  throw new Error(
-    'Migration 040 is forward-only: rolling back would remove bank transaction evidence, reconciliation history and service verification records.'
-  );
-};
-
-         OR p_occurred_at IS NULL OR p_posted_at IS NULL OR p_posted_at < p_occurred_at
-         OR p_payload_sha256 IS NULL OR p_payload_sha256 !~ '^[a-f0-9]{64}
-        RAISE EXCEPTION 'Invalid normalized bank transaction' USING ERRCODE = '22023';
-      END IF;
-
-      SELECT * INTO account_row
-        FROM public.rinovyx_bank_accounts
-       WHERE account_fingerprint = p_account_fingerprint
-         AND provider_code = p_provider_code
-         AND status = 'active'
-       FOR SHARE;
-      IF NOT FOUND OR account_row.currency_code <> p_currency_code THEN
-        RETURN jsonb_build_object('kind', 'unmatched', 'reason', 'account_or_currency_mismatch');
-      END IF;
-
-      INSERT INTO public.rinovyx_bank_transactions
-        (provider_code, bank_account_id, external_transaction_id, payment_reference,
-         amount_minor_units, currency_code, occurred_at, posted_at, payload_sha256, provider_status)
-      VALUES
-        (p_provider_code, account_row.bank_account_id, p_external_transaction_id, p_payment_reference,
-         p_amount_minor_units, p_currency_code, p_occurred_at, p_posted_at, p_payload_sha256, p_provider_status)
-      ON CONFLICT (provider_code, bank_account_id, external_transaction_id) DO NOTHING
-      RETURNING bank_transaction_id INTO new_transaction_id;
-
-      IF new_transaction_id IS NULL THEN
-        SELECT bank_transaction_id INTO transaction_row
-          FROM public.rinovyx_bank_transactions
-         WHERE provider_code = p_provider_code AND bank_account_id = account_row.bank_account_id
-           AND external_transaction_id = p_external_transaction_id;
-        INSERT INTO public.rinovyx_bank_reconciliation_events
-          (bank_transaction_id, outcome, reason_code, database_session_role)
-        VALUES (transaction_row.bank_transaction_id, 'duplicate', 'provider_transaction_replayed', session_user);
-        RETURN jsonb_build_object('kind', 'duplicate', 'bankTransactionId', transaction_row.bank_transaction_id);
-      END IF;
-
-      IF p_provider_status <> 'posted' THEN
-        result_reason := CASE WHEN p_provider_status = 'reversed' THEN 'provider_transaction_reversed' ELSE 'provider_transaction_pending' END;
-      ELSE
-        SELECT count(*) INTO candidate_count
-          FROM public.rinovyx_settlement_payment_submissions p
-          JOIN public.rinovyx_daily_settlement_statements s
-            ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
-         WHERE p.payment_reference = p_payment_reference
-           AND p.state = 'submitted' AND s.state = 'closed';
-        IF candidate_count = 0 THEN
-          result_reason := 'no_eligible_payment_reference';
-        ELSIF candidate_count > 1 THEN
-          result_reason := 'ambiguous_payment_reference';
-        ELSE
-          SELECT p.payment_submission_id, p.tenant_id, p.statement_id, p.amount_minor_units,
-                 p.currency_code, p.state AS payment_state, s.state AS statement_state,
-                 s.currency_code AS statement_currency_code, s.amount_due_minor_units,
-                 s.disputed_amount_minor_units, s.settlement_date
-            INTO payment_row
-            FROM public.rinovyx_settlement_payment_submissions p
-            JOIN public.rinovyx_daily_settlement_statements s
-              ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
-           WHERE p.payment_reference = p_payment_reference
-             AND p.state = 'submitted' AND s.state = 'closed'
-           FOR UPDATE OF p, s;
-
-          PERFORM pg_catalog.pg_advisory_xact_lock(
-            pg_catalog.hashtextextended(
-              'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
-            )
-          );
-
-          SELECT COALESCE(SUM(v.amount_minor_units), 0)
-            INTO verified_amount
-            FROM public.rinovyx_settlement_payment_submissions v
-           WHERE v.tenant_id = payment_row.tenant_id
-             AND v.statement_id = payment_row.statement_id
-             AND v.state = 'verified';
-
-          IF payment_row.currency_code <> p_currency_code
-             OR payment_row.statement_currency_code <> p_currency_code
-             OR payment_row.amount_minor_units::numeric <> p_amount_minor_units::numeric
-             OR p_amount_minor_units::numeric <>
-                (payment_row.amount_due_minor_units::numeric
-                 - payment_row.disputed_amount_minor_units::numeric
-                 - verified_amount) THEN
-            result_reason := 'amount_or_currency_mismatch';
-          ELSE
-            UPDATE public.rinovyx_settlement_payment_submissions
-               SET state = 'verified', verified_by_user_id = NULL,
-                   verified_by_service_id = 'bank-melli-reconciliation',
-                   verified_at = clock_timestamp()
-             WHERE payment_submission_id = payment_row.payment_submission_id
-               AND tenant_id = payment_row.tenant_id
-               AND state = 'submitted';
-
-            UPDATE public.rinovyx_daily_settlement_statements s
-               SET state = CASE
-                     WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
-                       SELECT COALESCE(SUM(v.amount_minor_units), 0)
-                         FROM public.rinovyx_settlement_payment_submissions v
-                        WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
-                          AND v.state = 'verified'
-                     ) THEN 'settled' ELSE 'closed' END,
-                   settled_at = CASE
-                     WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
-                       SELECT COALESCE(SUM(v.amount_minor_units), 0)
-                         FROM public.rinovyx_settlement_payment_submissions v
-                        WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
-                          AND v.state = 'verified'
-                     ) THEN clock_timestamp() ELSE NULL END,
-                   updated_at = clock_timestamp()
-             WHERE s.tenant_id = payment_row.tenant_id
-               AND s.statement_id = payment_row.statement_id
-               AND s.state = 'closed';
-
-            INSERT INTO public.rinovyx_financial_ledger
-              (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
-               amount_minor_units, idempotency_key, metadata)
-            VALUES
-              (gen_random_uuid(), payment_row.tenant_id, 'settlement_verified',
-               payment_row.statement_id, p_currency_code, -p_amount_minor_units,
-               'bank-settlement-verified:' || new_transaction_id::text,
-               jsonb_build_object('bankTransactionId', new_transaction_id::text,
-                                  'providerCode', p_provider_code,
-                                  'paymentSubmissionId', payment_row.payment_submission_id::text,
-                                  'verificationMethod', 'bank_api'));
-            UPDATE public.rinovyx_bank_transactions
-               SET reconciliation_state = 'matched',
-                   tenant_id = payment_row.tenant_id,
-                   payment_submission_id = payment_row.payment_submission_id
-             WHERE bank_transaction_id = new_transaction_id;
-            result_kind := 'matched';
-          END IF;
-        END IF;
-      END IF;
-
-      IF result_kind IS DISTINCT FROM 'matched' THEN
-        UPDATE public.rinovyx_bank_transactions
-           SET unmatched_reason = COALESCE(result_reason, 'unmatched')
-         WHERE bank_transaction_id = new_transaction_id;
-        result_kind := 'unmatched';
-      END IF;
-
-      INSERT INTO public.rinovyx_bank_reconciliation_events
-        (bank_transaction_id, outcome, reason_code, database_session_role)
-      VALUES (new_transaction_id, result_kind, result_reason, session_user);
-
-      RETURN jsonb_build_object('kind', result_kind, 'reason', result_reason,
-                                'bankTransactionId', new_transaction_id,
-                                'paymentSubmissionId', matched_payment_submission_id);
-    END;
-    $function$;
-
-    ALTER FUNCTION public.rinovyx_reconcile_bank_transaction(
-      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
-    ) OWNER TO infinyx_platform_finance_executor;
-
-    GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
-      public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events
-      TO infinyx_platform_finance_executor;
-    GRANT UPDATE (state, verified_by_user_id, verified_by_service_id, verified_at)
-      ON public.rinovyx_settlement_payment_submissions TO infinyx_platform_finance_executor;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(
-      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
-    ) TO infinyx_bank_reconciliation;
-
-    REVOKE ALL ON public.rinovyx_bank_accounts, public.rinovyx_bank_transactions,
-      public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
-    REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
-      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
-    ) FROM PUBLIC, infinyx_app;
-
-    REVOKE DELETE ON public.rinovyx_bank_transactions,
-      public.rinovyx_bank_reconciliation_events FROM infinyx_platform_finance_executor;
-  `);
-};
-
-exports.down = () => {
-  throw new Error(
-    'Migration 040 is forward-only: rolling back would remove bank transaction evidence, reconciliation history and service verification records.'
-  );
-};
-
-         OR p_provider_status IS NULL OR p_provider_status NOT IN ('posted', 'pending', 'reversed')
-         OR p_account_fingerprint IS NULL THEN
-        RAISE EXCEPTION 'Invalid normalized bank transaction' USING ERRCODE = '22023';
-      END IF;
-
-      SELECT * INTO account_row
-        FROM public.rinovyx_bank_accounts
-       WHERE account_fingerprint = p_account_fingerprint
-         AND provider_code = p_provider_code
-         AND status = 'active'
-       FOR SHARE;
-      IF NOT FOUND OR account_row.currency_code <> p_currency_code THEN
-        RETURN jsonb_build_object('kind', 'unmatched', 'reason', 'account_or_currency_mismatch');
-      END IF;
-
-      INSERT INTO public.rinovyx_bank_transactions
-        (provider_code, bank_account_id, external_transaction_id, payment_reference,
-         amount_minor_units, currency_code, occurred_at, posted_at, payload_sha256, provider_status)
-      VALUES
-        (p_provider_code, account_row.bank_account_id, p_external_transaction_id, p_payment_reference,
-         p_amount_minor_units, p_currency_code, p_occurred_at, p_posted_at, p_payload_sha256, p_provider_status)
-      ON CONFLICT (provider_code, bank_account_id, external_transaction_id) DO NOTHING
-      RETURNING bank_transaction_id INTO new_transaction_id;
-
-      IF new_transaction_id IS NULL THEN
-        SELECT bank_transaction_id INTO transaction_row
-          FROM public.rinovyx_bank_transactions
-         WHERE provider_code = p_provider_code AND bank_account_id = account_row.bank_account_id
-           AND external_transaction_id = p_external_transaction_id;
-        INSERT INTO public.rinovyx_bank_reconciliation_events
-          (bank_transaction_id, outcome, reason_code, database_session_role)
-        VALUES (transaction_row.bank_transaction_id, 'duplicate', 'provider_transaction_replayed', session_user);
-        RETURN jsonb_build_object('kind', 'duplicate', 'bankTransactionId', transaction_row.bank_transaction_id);
-      END IF;
-
-      IF p_provider_status <> 'posted' THEN
-        result_reason := CASE WHEN p_provider_status = 'reversed' THEN 'provider_transaction_reversed' ELSE 'provider_transaction_pending' END;
-      ELSE
-        SELECT count(*) INTO candidate_count
-          FROM public.rinovyx_settlement_payment_submissions p
-          JOIN public.rinovyx_daily_settlement_statements s
-            ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
-         WHERE p.payment_reference = p_payment_reference
-           AND p.state = 'submitted' AND s.state = 'closed';
-        IF candidate_count = 0 THEN
-          result_reason := 'no_eligible_payment_reference';
-        ELSIF candidate_count > 1 THEN
-          result_reason := 'ambiguous_payment_reference';
-        ELSE
-          SELECT p.payment_submission_id, p.tenant_id, p.statement_id, p.amount_minor_units,
-                 p.currency_code, p.state AS payment_state, s.state AS statement_state,
-                 s.currency_code AS statement_currency_code, s.amount_due_minor_units,
-                 s.disputed_amount_minor_units, s.settlement_date
-            INTO payment_row
-            FROM public.rinovyx_settlement_payment_submissions p
-            JOIN public.rinovyx_daily_settlement_statements s
-              ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
-           WHERE p.payment_reference = p_payment_reference
-             AND p.state = 'submitted' AND s.state = 'closed'
-           FOR UPDATE OF p, s;
-
-          PERFORM pg_catalog.pg_advisory_xact_lock(
-            pg_catalog.hashtextextended(
-              'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
-            )
-          );
-
-          SELECT COALESCE(SUM(v.amount_minor_units), 0)
-            INTO verified_amount
-            FROM public.rinovyx_settlement_payment_submissions v
-           WHERE v.tenant_id = payment_row.tenant_id
-             AND v.statement_id = payment_row.statement_id
-             AND v.state = 'verified';
-
-          IF payment_row.currency_code <> p_currency_code
-             OR payment_row.statement_currency_code <> p_currency_code
-             OR payment_row.amount_minor_units::numeric <> p_amount_minor_units::numeric
-             OR p_amount_minor_units::numeric <>
-                (payment_row.amount_due_minor_units::numeric
-                 - payment_row.disputed_amount_minor_units::numeric
-                 - verified_amount) THEN
-            result_reason := 'amount_or_currency_mismatch';
-          ELSE
-            UPDATE public.rinovyx_settlement_payment_submissions
-               SET state = 'verified', verified_by_user_id = NULL,
-                   verified_by_service_id = 'bank-melli-reconciliation',
-                   verified_at = clock_timestamp()
-             WHERE payment_submission_id = payment_row.payment_submission_id
-               AND tenant_id = payment_row.tenant_id
-               AND state = 'submitted';
-
-            UPDATE public.rinovyx_daily_settlement_statements s
-               SET state = CASE
-                     WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
-                       SELECT COALESCE(SUM(v.amount_minor_units), 0)
-                         FROM public.rinovyx_settlement_payment_submissions v
-                        WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
-                          AND v.state = 'verified'
-                     ) THEN 'settled' ELSE 'closed' END,
-                   settled_at = CASE
-                     WHEN s.amount_due_minor_units - s.disputed_amount_minor_units <= (
-                       SELECT COALESCE(SUM(v.amount_minor_units), 0)
-                         FROM public.rinovyx_settlement_payment_submissions v
-                        WHERE v.tenant_id = s.tenant_id AND v.statement_id = s.statement_id
-                          AND v.state = 'verified'
-                     ) THEN clock_timestamp() ELSE NULL END,
-                   updated_at = clock_timestamp()
-             WHERE s.tenant_id = payment_row.tenant_id
-               AND s.statement_id = payment_row.statement_id
-               AND s.state = 'closed';
-
-            INSERT INTO public.rinovyx_financial_ledger
-              (ledger_entry_id, tenant_id, entry_type, reference_id, currency_code,
-               amount_minor_units, idempotency_key, metadata)
-            VALUES
-              (gen_random_uuid(), payment_row.tenant_id, 'settlement_verified',
-               payment_row.statement_id, p_currency_code, -p_amount_minor_units,
-               'bank-settlement-verified:' || new_transaction_id::text,
-               jsonb_build_object('bankTransactionId', new_transaction_id::text,
-                                  'providerCode', p_provider_code,
-                                  'paymentSubmissionId', payment_row.payment_submission_id::text,
-                                  'verificationMethod', 'bank_api'));
-            UPDATE public.rinovyx_bank_transactions
-               SET reconciliation_state = 'matched',
-                   tenant_id = payment_row.tenant_id,
-                   payment_submission_id = payment_row.payment_submission_id
-             WHERE bank_transaction_id = new_transaction_id;
-            result_kind := 'matched';
-          END IF;
-        END IF;
-      END IF;
-
-      IF result_kind IS DISTINCT FROM 'matched' THEN
-        UPDATE public.rinovyx_bank_transactions
-           SET unmatched_reason = COALESCE(result_reason, 'unmatched')
-         WHERE bank_transaction_id = new_transaction_id;
-        result_kind := 'unmatched';
-      END IF;
-
-      INSERT INTO public.rinovyx_bank_reconciliation_events
-        (bank_transaction_id, outcome, reason_code, database_session_role)
-      VALUES (new_transaction_id, result_kind, result_reason, session_user);
-
-      RETURN jsonb_build_object('kind', result_kind, 'reason', result_reason,
-                                'bankTransactionId', new_transaction_id,
-                                'paymentSubmissionId', payment_row.payment_submission_id);
-    END;
-    $function$;
-
-    ALTER FUNCTION public.rinovyx_reconcile_bank_transaction(
-      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
-    ) OWNER TO infinyx_platform_finance_executor;
-
-    GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
-      public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events
-      TO infinyx_platform_finance_executor;
-    GRANT UPDATE (state, verified_by_user_id, verified_by_service_id, verified_at)
-      ON public.rinovyx_settlement_payment_submissions TO infinyx_platform_finance_executor;
-    GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(
-      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
-    ) TO infinyx_bank_reconciliation;
-
-    REVOKE ALL ON public.rinovyx_bank_accounts, public.rinovyx_bank_transactions,
-      public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
-    REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
-      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
-    ) FROM PUBLIC, infinyx_app;
-
-    REVOKE UPDATE, DELETE ON public.rinovyx_bank_transactions,
       public.rinovyx_bank_reconciliation_events FROM infinyx_platform_finance_executor;
   `);
 };
