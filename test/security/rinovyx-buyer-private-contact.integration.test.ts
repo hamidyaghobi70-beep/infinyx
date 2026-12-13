@@ -348,7 +348,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.encrypted_order_definition).toMatch(/set_config\('app\.rinovyx_buyer_name_ciphertext'/u);
     expect(result.rows[0]!.encrypted_order_public_execute).toBe(false);
     expect(result.rows[0]!.encrypted_order_runtime_execute).toBe(true);
-    expect(result.rows[0]!.attributed_order_wrapper_definition).toMatch(/app\\.rinovyx_attribution_proof_digest/u);
+    expect(result.rows[0]!.attributed_order_wrapper_definition).toMatch(/app\.rinovyx_attribution_proof_digest/u);
     expect(result.rows[0]!.attributed_order_wrapper_public_execute).toBe(false);
     expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(true);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
