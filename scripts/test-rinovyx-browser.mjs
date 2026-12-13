@@ -848,8 +848,8 @@ try {
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
+    page.once("dialog", dialog => dialog.accept());
     await page.locator("#seller-members-list").getByRole("button", { name: "تعلیق عضویت" }).click();
-    await page.getByText("وضعیت عضویت این عضو تغییر کند؟").waitFor({ state: "detached" }).catch(() => {});
     await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
     assert.deepEqual(apiState.memberUpdates, [{
       membershipId: "10000000-0000-4000-8000-000000000101", status: "suspended"
