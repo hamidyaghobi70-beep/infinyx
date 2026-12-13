@@ -20,6 +20,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
+    expect(draft.variantAngles).toEqual(["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
@@ -65,6 +66,21 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       expect(draft.missingInformation).toContain("پیوند رسمی فروشگاه در RINOVYX");
       expect(draft.callToAction).toContain("پیوند رسمی فروشگاه در RINOVYX");
     }
+  });
+
+  it("rejects zero prices and unsupported currency codes", () => {
+    for (const patch of [{ priceMinorUnits: "0" }, { currencyCode: "USD" }, { currencyCode: "ریال" }]) {
+      const draft = createRinovyxMarketingDraft({ ...base, ...patch });
+      expect(draft.missingInformation).toContain("قیمت معتبر محصول");
+      expect(draft.missingInformation).toContain("واحد پول فروشگاه");
+    }
+  });
+
+  it("treats short descriptions and blank product names as incomplete", () => {
+    const draft = createRinovyxMarketingDraft({ ...base, productName: "  ", productDescription: "کالا" });
+    expect(draft.missingInformation).toContain("نام محصول");
+    expect(draft.missingInformation).toContain("توضیحات کافی و دقیق محصول");
+    expect(draft.readinessScore).toBeLessThan(100);
   });
 
   it("reports missing or invalid product information and lowers readiness to zero when all required fields are absent", () => {
