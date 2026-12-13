@@ -60,7 +60,7 @@ Capabilities include store settings, member governance, product/customer/order C
 
 ## Privacy and release boundaries
 
-Team identity is deliberately limited to the member's role and membership status in the current UI. The current internal identity schema stores a user UUID and creation timestamp; external identity records contain issuer/subject identifiers, not a verified seller-facing display name. Those opaque identifiers, membership generation/version metadata, and unverified email addresses must not be exposed as substitutes for a person's name. A future identity-profile contract must provide an explicit, verified display label before the team list can identify members by name.
+Team identity is deliberately limited to the member's role and latest membership status in the current UI. The tenant-scoped listing selects only the highest membership generation per user, so historical membership rows do not appear as duplicate team entries. The current internal identity schema stores a user UUID and creation timestamp; external identity records contain issuer/subject identifiers, not a verified seller-facing display name. Those opaque identifiers, membership generation/version metadata, and unverified email addresses must not be exposed as substitutes for a person's name. A future identity-profile contract must provide an explicit, verified display label before the team list can identify members by name.
 
 The following are intentionally not represented as working features in this panel:
 - Product-image upload is not activated until private object-storage credentials and the actual bucket upload/verification/cleanup path have been proven in private staging.
