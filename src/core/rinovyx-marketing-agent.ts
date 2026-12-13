@@ -334,7 +334,7 @@ export function createRinovyxMarketingDraft(
       "پیش از انتخاب «" + marketingProductName + "»، این پرسش مهمه: چه اطلاعاتی واقعاً ثبت شده؟ پاسخ فعلی فروشگاه: " + detail,
       "این معرفی از طرف فروشگاه «" + marketingStoreName + "» ارائه شده است. " +
         (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") +
-        "نام محصول: «" + marketingProductName + "». برای بررسی جزئیات ثبت‌شده و شرایط خرید، وارد ویترین رسمی شو: " + callToAction
+        "نام محصول: «" + marketingProductName + "». اطلاعات ثبت‌شده محصول: " + detail + " برای بررسی جزئیات و شرایط خرید، وارد ویترین رسمی شو: " + callToAction
     ],
     website: [
       "معرفی «" + marketingProductName + "»\n\n" + detail,
