@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - fix/rinovyx-*
       - foundation/repository-foundation
       - release/**
       - remediation/**
