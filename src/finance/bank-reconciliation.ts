@@ -6,6 +6,7 @@ export interface VerifiedBankTransaction {
   readonly amountMinorUnits: string;
   readonly currencyCode: string;
   readonly occurredAt: string;
+  readonly postedAt?: string;
   readonly payloadDigest: string;
 }
 
@@ -26,7 +27,6 @@ export type BankReconciliationDecision =
   | { readonly kind: "duplicate"; readonly idempotencyKey: string }
   | { readonly kind: "unmatched"; readonly reason: "account_mismatch" | "no_reference_match" | "amount_mismatch" | "currency_mismatch" | "payment_not_eligible" | "ambiguous_reference" | "invalid_evidence" };
 
-const TOKEN = /^[A-Za-z0-9._:-]{1,160}$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
 const CURRENCY = /^[A-Z]{3}$/u;
 const INTEGER = /^(0|[1-9][0-9]{0,17})$/u;
