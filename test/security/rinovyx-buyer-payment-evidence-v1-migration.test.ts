@@ -26,6 +26,14 @@ describe("RINOVYX V1 buyer payment evidence migration", () => {
     expect(migration).not.toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order");
   });
 
+  it("enforces buyer evidence at the commission database boundary", () => {
+    expect(migration).toContain("CREATE FUNCTION public.enforce_rinovyx_buyer_payment_evidence_for_commission()");
+    expect(migration).toContain("CREATE TRIGGER rinovyx_commission_requires_buyer_payment_evidence");
+    expect(migration).toContain("BEFORE INSERT OR UPDATE OF tenant_id, order_id");
+    expect(migration).toContain("Buyer payment evidence is required before commission assessment");
+    expect(migration).toContain("evidence_status IN ('submitted', 'verified')");
+  });
+
   it("does not reverse or rewrite the retired historical migrations", () => {
     expect(migration).not.toContain("DROP FUNCTION public.rinovyx_get_public_order_status");
     expect(migration).not.toContain("DROP TABLE public.rinovyx_private_buyer_receipt_evidence");
