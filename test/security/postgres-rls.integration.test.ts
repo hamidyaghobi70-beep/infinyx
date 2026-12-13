@@ -112,6 +112,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
     const objects = new Map<string, { bytes: Buffer; contentType: string; cacheControl: string }>();
     const deletedKeys: string[] = [];
+    let mismatchNextHeadResponse = false;
     const previousEnvironment = {
       endpoint: process.env.RINOVYX_OBJECT_STORAGE_ENDPOINT,
       bucket: process.env.RINOVYX_OBJECT_STORAGE_BUCKET,
@@ -157,14 +158,16 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       if (method === "HEAD") {
         const object = objects.get(objectKey);
         if (!object) return new Response(null, { status: 404 });
-        return new Response(null, {
-          status: 200,
-          headers: {
-            "content-length": String(object.bytes.length),
-            "content-type": object.contentType,
-            "cache-control": object.cacheControl
-          }
+        const headers = new Headers({
+          "content-length": String(object.bytes.length),
+          "content-type": object.contentType,
+          "cache-control": object.cacheControl
         });
+        if (mismatchNextHeadResponse) {
+          mismatchNextHeadResponse = false;
+          headers.set("content-type", "text/html");
+        }
+        return new Response(null, { status: 200, headers });
       }
       if (method === "GET") {
         const object = objects.get(objectKey);
@@ -229,6 +232,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(deletedKeys).toEqual([firstRow.rows[0]!.object_key]);
       expect(objects.has(firstRow.rows[0]!.object_key)).toBe(false);
 
+      mismatchNextHeadResponse = true;
+      const rejectedReplacement = await upload();
+      expect(rejectedReplacement.status).toBe(503);
+      const afterRejectedReplacement = await adminPool.query<{ object_key: string }>(
+        `SELECT object_key FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(afterRejectedReplacement.rows).toEqual(secondRow.rows);
+      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
+      expect(deletedKeys).toHaveLength(2);
+      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
+      expect(objects.has(deletedKeys[1]!)).toBe(false);
+
       const read = await request(app)
         .get(`/store/products/${productId}/image`)
         .query({ tenantId: tenantA });
@@ -240,7 +257,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(read.headers["x-content-type-options"]).toBe("nosniff");
       expect(read.headers["content-security-policy"]).toContain("sandbox");
       expect(read.text ?? "").not.toContain("X-Amz-Signature");
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "GET"]);
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET"]);
     } finally {
       vi.unstubAllGlobals();
       await adminPool.query(
