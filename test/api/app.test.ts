@@ -44,7 +44,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("withdraw_request");
     expect(response.text).toContain("closed_no_order_change");
     expect(response.text).not.toContain("localStorage");
-    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
