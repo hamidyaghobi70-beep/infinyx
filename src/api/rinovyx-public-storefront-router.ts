@@ -536,8 +536,12 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       const code = error && typeof error === "object" && "code" in error
         ? String((error as { code: unknown }).code) : "";
       if (process.env.NODE_ENV === "test") {
+        const detail = error && typeof error === "object" ? error as Record<string, unknown> : {};
         const message = error instanceof Error ? error.message : String(error);
-        console.error("RINOVYX order-intent database failure", { code, message });
+        console.error("RINOVYX order-intent database failure", {
+          code, message, where: detail.where, schema: detail.schema,
+          table: detail.table, routine: detail.routine
+        });
       }
       if (code === "22023") response.status(400).json({ error: "invalid_order_intent" });
       else if (code === "23505") response.status(409).json({ error: "order_intent_idempotency_conflict" });
