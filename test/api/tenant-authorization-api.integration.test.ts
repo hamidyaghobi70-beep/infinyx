@@ -17,7 +17,7 @@ function authorizationPool(role: string) {
       if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "50000000-0000-4000-8000-000000000005" }], rowCount: 1 };
       }
-      if (sql.includes("infinyx_get_active_tenant_membership")) {
+      if (sql.includes("FROM tenant_memberships")) {
         return {
           rows: [{
             membership_id: "30000000-0000-4000-8000-000000000003",
