@@ -3,7 +3,6 @@ import { Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import type { Pool } from "pg";
 
-const TOKEN = /^[a-f0-9]{64}$/u;
 const CASE_TYPES = new Set(["cancellation", "return", "complaint"]);
 const CASE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const BUYER_ACTIONS = new Set(["confirm_request", "cannot_provide", "withdraw_request"]);
