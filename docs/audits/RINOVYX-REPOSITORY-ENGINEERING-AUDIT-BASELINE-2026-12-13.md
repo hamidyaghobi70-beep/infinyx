@@ -246,3 +246,17 @@ A green CI run is evidence for one tested commit, not a production approval. No 
 After the audited source snapshot, the active V1 branch advanced from `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126` to `b02b87a198242b52d4300eeb751a209ba2dcb86b`. The intervening commit changes only `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`; no source, migration, test or workflow file changed in that commit. The updated V1 head has its own successful PR CI run #6559 (10/10 jobs passed). The V1 PR remains Draft.
 
 This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
+
+
+### F-10 — SECURITY DEFINER order-intent function is executable by PUBLIC
+
+**Severity:** P1  
+**Status:** Confirmed in audited V1 head `b02b87a198242b52d4300eeb751a209ba2dcb86b`
+
+Migration 079 creates `public.rinovyx_submit_direct_settlement_order_intent` as a `SECURITY DEFINER` function and sets `row_security = off`. It then revokes execution from PUBLIC and immediately grants execution back to PUBLIC.
+
+The public storefront HTTP route invokes this function through the server-side PostgreSQL pool. The CI/security setup separately provisions the intended `infinyx_app` role, and the PostgreSQL security test role is granted membership in that role. The inspected evidence does not establish a need for every database role to execute this privileged function.
+
+**Risk:** any database role with a connection to this database may be able to invoke a SECURITY DEFINER function that writes customer/order records under the function owner's authority, bypassing ordinary caller table privileges and RLS. This is a database privilege-boundary issue; it does not by itself prove direct internet access to PostgreSQL.
+
+**Required remediation:** revoke PUBLIC execution and grant EXECUTE only to the explicitly approved application runtime role (expected to be `infinyx_app`, subject to deployment-role verification). Add PostgreSQL privilege assertions proving PUBLIC cannot execute the function while the runtime role can, then exercise the function through the intended runtime role and run the complete migration/RLS suite. Do not rely solely on mocked API tests for this boundary.
