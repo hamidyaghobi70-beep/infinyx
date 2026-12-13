@@ -183,8 +183,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     );
 
     const firstStatementId = randomUUID();
-    const firstPaymentId = randomUUID();
     const firstReference = `bank-payment-${randomUUID()}`;
+    const founderPrincipal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-bank-reconciliation-founder",
+      userId: adminUserId
+    });
+    const paymentApp = express();
+    paymentApp.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = founderPrincipal;
+      next();
+    });
+    paymentApp.use(express.json());
+    paymentApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
     await adminPool.query(
       `INSERT INTO public.rinovyx_daily_settlement_statements
          (statement_id, tenant_id, settlement_date, currency_code,
@@ -192,13 +204,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        VALUES ($1::uuid, $2, '2099-12-30', 'USD', 2, 10000, 'closed')`,
       [firstStatementId, tenantA]
     );
-    await adminPool.query(
-      `INSERT INTO public.rinovyx_settlement_payment_submissions
-         (payment_submission_id, tenant_id, statement_id, amount_minor_units,
-          currency_code, payment_reference, idempotency_key, submitted_by_user_id)
-       VALUES ($1::uuid, $2, $3::uuid, 10000, 'USD', $4, $5, $6::uuid)`,
-      [firstPaymentId, tenantA, firstStatementId, firstReference, `bank-test:${randomUUID()}`, userId]
-    );
+    const firstPayment = await request(paymentApp)
+      .post(`/api/commission/statements/${firstStatementId}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({ amountMinorUnits: "10000", currencyCode: "USD", paymentReference: firstReference, idempotencyKey: `bank-test:${randomUUID()}` });
+    expect(firstPayment.status).toBe(201);
+    const firstPaymentId = firstPayment.body.submission.payment_submission_id as string;
 
     const occurredAt = new Date().toISOString();
     const postedAt = new Date(Date.now() + 1000).toISOString();
@@ -249,7 +260,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(unmatched.rows[0]?.result.kind).toBe("unmatched");
 
     const secondStatementId = randomUUID();
-    const secondPaymentId = randomUUID();
     await adminPool.query(
       `INSERT INTO public.rinovyx_daily_settlement_statements
          (statement_id, tenant_id, settlement_date, currency_code,
@@ -257,13 +267,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
        VALUES ($1::uuid, $2, '2099-12-31', 'USD', 2, 15000, 'closed')`,
       [secondStatementId, tenantA]
     );
-    await adminPool.query(
-      `INSERT INTO public.rinovyx_settlement_payment_submissions
-         (payment_submission_id, tenant_id, statement_id, amount_minor_units,
-          currency_code, payment_reference, idempotency_key, submitted_by_user_id, submitted_at)
-       VALUES ($1::uuid, $2, $3::uuid, 15000, 'USD', $4, $5, $6::uuid, clock_timestamp() + interval '2 seconds')`,
-      [secondPaymentId, tenantA, secondStatementId, secondReference, `bank-test:${randomUUID()}`, userId]
-    );
+    const secondPayment = await request(paymentApp)
+      .post(`/api/commission/statements/${secondStatementId}/payment-submissions`)
+      .query({ tenantId: tenantA })
+      .send({ amountMinorUnits: "15000", currencyCode: "USD", paymentReference: secondReference, idempotencyKey: `bank-test:${randomUUID()}` });
+    expect(secondPayment.status).toBe(201);
+    const secondPaymentId = secondPayment.body.submission.payment_submission_id as string;
 
     const retry = await bankServicePool.query<{ result: { processed: number; results: Array<{ kind: string }> } }>(
       "SELECT public.rinovyx_reprocess_unmatched_bank_transactions(10) AS result"
