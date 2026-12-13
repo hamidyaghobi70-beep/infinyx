@@ -292,3 +292,19 @@ The agent catalog denies publication, outbound messaging, delegation, price chan
 The catalog's approval map also contains entries for `product.propose_update` and `finance.reconciliation.propose`, although those operations are not in the currently allowed operation list and are denied before the approval class is evaluated. These appear to be dormant/future policy entries.
 
 **Required remediation:** maintain this distinction in all engineering/product claims. Before enabling external model providers or additional agents, implement durable tenant-scoped usage reservation/settlement, provider dispatch authorization, approval evidence, audit and failure reconciliation. Remove or clearly label unreachable approval entries until their operations are intentionally enabled and tested.
+
+
+### F-12 — Authenticated app composition intercepts the public `/api/public/*` routes
+
+**Severity:** P1 functional/integration defect  
+**Status:** Confirmed by route and middleware composition at V1 head `5a69246b9231471968bf4ed126566451853e6dd9`
+
+`createRinovyxAuthenticatedApiApp()` passes both an authenticated router and a separate public router to `createAuthenticatedApiApp()`. In `createApiApp()`, the authenticated middleware is mounted first on the entire `/api` prefix:
+
+`application.use("/api", options.authenticatedApi.middleware, express.json(...), options.authenticatedApi.router)`
+
+Only after that middleware does the app mount the general JSON parser and `options.publicRouter`. The public storefront and buyer-order-case routers define endpoints under `/api/public/...`. The inspected `createWebSessionAuthMiddleware()` does not exempt `/api/public`; it immediately returns 401 when no web-session cookie is present.
+
+Therefore, when the documented authenticated app factory is used, unauthenticated public storefront/order-intent and buyer case requests are intercepted by session authentication before reaching the public router. The route-level tests use `createApiApp({ publicRouter })` without `authenticatedApi`, and the `rinovyx-app` composition test only validates configuration; the inspected tests do not cover the combined public + authenticated composition.
+
+**Required remediation:** correct the route ordering or explicitly separate the public and authenticated API prefixes while preserving the security-BFF-before-body-parser rule and the authenticated middleware-before-protected-body-parser rule. Add composition-level tests that call public endpoints without a session and protected endpoints without a session, proving public routes succeed only under their intended token/rate-limit controls and protected routes remain 401/CSRF-gated.
