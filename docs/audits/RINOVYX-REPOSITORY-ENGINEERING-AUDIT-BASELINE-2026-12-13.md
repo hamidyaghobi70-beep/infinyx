@@ -308,3 +308,17 @@ Only after that middleware does the app mount the general JSON parser and `optio
 Therefore, when the documented authenticated app factory is used, unauthenticated public storefront/order-intent and buyer case requests are intercepted by session authentication before reaching the public router. The route-level tests use `createApiApp({ publicRouter })` without `authenticatedApi`, and the `rinovyx-app` composition test only validates configuration; the inspected tests do not cover the combined public + authenticated composition.
 
 **Required remediation:** correct the route ordering or explicitly separate the public and authenticated API prefixes while preserving the security-BFF-before-body-parser rule and the authenticated middleware-before-protected-body-parser rule. Add composition-level tests that call public endpoints without a session and protected endpoints without a session, proving public routes succeed only under their intended token/rate-limit controls and protected routes remain 401/CSRF-gated.
+
+
+### F-13 — Retired buyer receipt-confirmation function remains executable by PUBLIC
+
+**Severity:** P1 security and lifecycle inconsistency  
+**Status:** Confirmed in the inspected V1 source/migration set
+
+Migration 054 creates `public.rinovyx_confirm_public_order_receipt(bytea)` as a `SECURITY DEFINER` function with `row_security = off`. It revokes execution from PUBLIC and immediately grants it back to PUBLIC. The function can set `orders.buyer_received_at` for a fulfilled order when supplied with a valid, unexpired buyer token hash.
+
+The V1 public storefront router now registers an early fail-closed middleware for `/api/public/storefront/orders/confirm-receipt`, returning 404 before the legacy handler can run. However, the inspected migrations 055–079 do not revoke execution from the database function, and the current test tree has no dedicated migration/privilege test for Migration 054.
+
+**Risk:** the HTTP capability is retired, but the privileged database capability remains available to every database role. A database role that possesses a valid buyer token can still invoke the SECURITY DEFINER function directly and mutate buyer-receipt state outside the intended V1 API boundary.
+
+**Required remediation:** explicitly revoke PUBLIC execution on `rinovyx_confirm_public_order_receipt(bytea)` in a new forward-only migration. Because the V1 HTTP route is deliberately disabled, do not grant the function to the application role unless a future approved feature re-enables it. Add a PostgreSQL privilege test proving PUBLIC and the runtime role cannot execute the retired function, and retain the HTTP 404 regression test.
