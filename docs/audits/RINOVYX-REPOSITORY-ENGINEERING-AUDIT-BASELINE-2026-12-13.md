@@ -239,3 +239,10 @@ This is the first evidence-backed repository-wide baseline, not the final line-b
 - stale or conflicting product/architecture decisions and their implementation status.
 
 A green CI run is evidence for one tested commit, not a production approval. No production deployment, live migration, payment, settlement, outbound marketing or public-checkout activation is authorized by this audit.
+
+
+## Post-baseline observation — 2026-12-13
+
+After the audited source snapshot, the active V1 branch advanced from `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126` to `b02b87a198242b52d4300eeb751a209ba2dcb86b`. The intervening commit changes only `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`; no source, migration, test or workflow file changed in that commit. The updated V1 head has its own successful PR CI run #6559 (10/10 jobs passed). The V1 PR remains Draft.
+
+This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
