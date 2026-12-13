@@ -68,6 +68,16 @@ describe("RINOVYX local companion API", () => {
     expect(control.status).toBe(400);
   });
 
+  it("rate-limits repeated turns at the route boundary", async () => {
+    const app = await createApp();
+    let last = 0;
+    for (let index = 0; index < 31; index += 1) {
+      last = (await request(app).post("/companion/turn")
+        .send({ characterId: "ario", message: "سلام" })).status;
+    }
+    expect(last).toBe(429);
+  });
+
   it("returns a safe crisis response through the local path", async () => {
     const app = await createApp();
     const response = await request(app).post("/companion/turn")
