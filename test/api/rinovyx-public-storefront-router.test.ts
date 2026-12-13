@@ -346,36 +346,20 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("returns privacy-minimized order status using a bearer token without exposing buyer contact details", async () => {
-    const order = {
-      orderId: "00000000-0000-4000-8000-000000000001",
-      status: "confirmed",
-      fulfillmentStatus: "preparing",
-      currencyCode: "IRR",
-      totalMinorUnits: "1200000",
-      items: [{ productName: "Handmade item", quantity: 1, lineTotalMinorUnits: "1200000", currencyCode: "IRR" }]
-    };
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: order }] });
+  it("disables the legacy buyer order status token flow under direct-settlement V1", async () => {
+    const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
-    const token = "b".repeat(64);
     const response = await request(app)
       .post("/api/public/storefront/orders/status")
-      .send({ token });
+      .send({ token: "b".repeat(64) });
 
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ order });
-    expect(response.body.order).not.toHaveProperty("buyerName");
-    expect(response.body.order).not.toHaveProperty("buyerEmail");
-    expect(response.body.order).not.toHaveProperty("buyerPhone");
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(query).toHaveBeenCalledWith(
-      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
-      [expect.any(Buffer)]
-    );
-    expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("rejects malformed buyer order status tokens without querying the database", async () => {
@@ -386,8 +370,8 @@ describe("RINOVYX public storefront host routing", () => {
     const response = await request(app)
       .post("/api/public/storefront/orders/status")
       .send({ token: "not-a-token", unexpected: true });
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_order_status_token" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -414,19 +398,17 @@ describe("RINOVYX public storefront host routing", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("rate-limits buyer order status token attempts before database lookup", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: null }] });
+  it("does not enumerate legacy buyer status tokens or query the database", async () => {
+    const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
     const attempts = await Promise.all(Array.from({ length: 11 }, (_, index) =>
       request(app).post("/api/public/storefront/orders/status").send({ token: String(index).padStart(64, "a") })
     ));
-    expect(attempts.slice(0, 10).every(response => response.status === 404)).toBe(true);
-    expect(attempts[10]?.status).toBe(429);
-    expect(attempts[10]?.body).toEqual({ error: "order_status_rate_limited" });
-    expect(query).toHaveBeenCalledTimes(10);
-    expect(attempts[10]?.headers["ratelimit-limit"]).toBe("10");
+    expect(attempts.every(response => response.status === 404)).toBe(true);
+    expect(attempts.every(response => response.body.error === "legacy_buyer_token_flow_not_in_v1")).toBe(true);
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("fails closed when the database function cannot be reached", async () => {
