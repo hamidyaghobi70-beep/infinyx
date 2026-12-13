@@ -345,7 +345,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             `SELECT i.order_item_id::text AS order_item_id, i.category_code,
                     i.commission_rate_bps, i.commission_policy_version,
                     allocation.net_merchandise_minor_units::text AS eligible_net_minor_units,
-                    CASE WHEN i.commission_policy_version = 'pilot-2026-12-v2'
+                    CASE WHEN i.commission_policy_version IN ('pilot-2026-12-v2', 'pilot-2026-12-v3')
                       THEN allocation.gross_minor_units
                       ELSE allocation.net_merchandise_minor_units END::text AS commission_basis_minor_units,
                     allocation.calculation_version AS allocation_calculation_version
