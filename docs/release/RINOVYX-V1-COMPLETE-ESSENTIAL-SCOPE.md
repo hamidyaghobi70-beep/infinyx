@@ -4,6 +4,20 @@ Status: implementation contract for the private pilot. This document does not au
 
 ## Founder decision
 
+## Founder decision — V1 market and currency boundary (2026-12-13)
+
+**Approved:** RINOVYX V1 is Iran-only and Rial-denominated. Multi-currency is explicitly deferred to a later major version (V3 or later); it is not part of V1 acceptance.
+
+- The only operational currency in V1 is Iranian rial (ISO 4217: IRR).
+- Bank account identifiers for Iranian seller settlement are Iranian IBANs (Sheba, `IR...`), not card numbers or foreign account formats.
+- Bank/payment verification integrations must support Iranian institutions and rial-denominated transactions. A syntactically valid Sheba is not proof of account ownership; an account-owner inquiry is not proof that a buyer payment was received.
+- Financial calculations, commission bases, order totals, payment evidence and settlement records must use exact integer rial amounts. Do not use binary floating-point for money.
+- The customer-facing UI may accept/display toman for familiarity, but must convert exactly at the boundary (1 toman = 10 rial) and clearly label the unit. Persist and exchange canonical amounts in rial; never mix rial and toman silently.
+- Every order and financial snapshot must persist an explicit `currency_code = IRR`; reject unsupported currencies in V1 rather than silently converting them.
+- Keep currency handling versionable and avoid hard-coding assumptions into shared domain logic, so a future multi-currency release can introduce currency-specific precision, FX quotes, and settlement rules under a separately approved contract. This forward-compatibility does not authorize FX or foreign-currency transactions in V1.
+- No provider contract, paid account, live bank credential, real transfer, production activation or external campaign is authorized by this scope decision.
+
+
 Every capability in this document is mandatory for V1 acceptance. The scope is not limited to the five product pillars previously listed. Implementation may be delivered in safe, reviewable increments, but no item below may be silently deferred or described as complete without passing its acceptance tests.
 
 ## Mandatory V1 capabilities
