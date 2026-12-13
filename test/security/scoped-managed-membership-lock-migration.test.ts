@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/088_infinyx_scoped_managed_membership_lock.cjs");
+const migration = require("../../migrations/089_infinyx_scoped_managed_membership_lock.cjs");
 
-describe("scoped managed membership lock migration 088", () => {
+describe("scoped managed membership lock migration 089", () => {
   it("limits target membership locking to an active owner or admin in the bound tenant", () => {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
