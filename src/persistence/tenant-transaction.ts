@@ -151,23 +151,11 @@ export async function withTenantTransaction<Result>(
       const result = await client.query<{
         membership_id: string;
         role: string;
-        status: string;
         generation: number;
         version: string | number;
       }>(
         `SELECT membership_id::text AS membership_id, role, generation, version
-           FROM tenant_memberships
-          WHERE tenant_id = $1
-            AND internal_user_id = $2::uuid
-            AND status = 'active'
-            AND generation = (
-              SELECT MAX(latest.generation)
-                FROM tenant_memberships AS latest
-               WHERE latest.tenant_id = $1
-                 AND latest.internal_user_id = $2::uuid
-            )
-          LIMIT 1
-          FOR SHARE`,
+           FROM public.infinyx_get_current_tenant_membership($1, $2::uuid)`,
         [tenantId, principal.userId]
       );
       membership = result.rows[0];
