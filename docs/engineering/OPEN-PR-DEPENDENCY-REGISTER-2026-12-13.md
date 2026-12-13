@@ -326,14 +326,39 @@ The Bank Melli implementation is a provider-neutral deterministic reconciliation
 
 The Core Engine settlement/suspension flow remains manual: no scheduler, reminder delivery, automated cutoff execution or automatic suspension worker is active. Its flat 500-basis-point/campaign-attributed commission assumptions also differ from active V1 category-rate/storefront eligibility. Keep PR #143 separate from V1 until a tested policy adapter is designed; do not reintroduce campaign-only eligibility or a flat rate into the V1 product line.
 
-## 23. PR #229 — buyer evidence and merchant settlement contract
+## 23. PR #229 — alternative buyer-evidence proposal (not approved)
 
-Draft PR #229: [Buyer Payment Evidence and Merchant Commission Settlement Contract](https://github.com/hamidyaghobi70-beep/infinyx/pull/229).
+Draft PR #229: [Propose buyer evidence alternative for V1](https://github.com/hamidyaghobi70-beep/infinyx/pull/229).
 
 - Branch: `design/rinovyx-payment-evidence-contract-v1-20261213`.
-- Base: validated technical candidate branch from PR #228, exact base SHA `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
-- Head SHA: `676376d4ef7adde19c1c8aae9712c9514a8c78ea`.
-- Scope: one new product/engineering contract document; no runtime code or migration changes.
-- The document distinguishes buyer-to-seller payment evidence from seller-to-RINOVYX commission settlement, defines token/privacy/storage constraints, and records the required acceptance tests and integration gates.
+- Base: technical candidate branch from PR #228, base SHA `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
+- Latest head SHA: `ca61ec6e15122eb10914487d426b850652b1cfd1`.
+- Scope: one alternative product/engineering contract document; no runtime code or migration changes.
+- The proposal distinguishes buyer-to-seller payment evidence from seller-to-RINOVYX commission settlement and defines token/privacy/storage constraints.
 
-PR #229 is a design baseline only. It does not implement buyer receipt token issuance, storage, evidence upload, commission eligibility enforcement, automated settlement or suspension. PR #228 remains technically validated but is not release-ready until this policy gap is implemented and tested. No merge, production migration, bank connection, financial execution or deployment was performed.
+**Policy status:** NOT Founder-approved. It conflicts with the current RINOVYX V1 daily-settlement policy R0.2, which uses seller attestation as the sale/commission accounting event and prohibits automatic merchant suspension in V1. It must not supersede the current policy without an explicit Founder decision.
+
+## 24. PR #230 — isolated buyer-evidence code prototype; do not integrate
+
+Draft PR #230: [Prototype buyer evidence alternative for V1](https://github.com/hamidyaghobi70-beep/infinyx/pull/230).
+
+- Branch: `fix/rinovyx-buyer-payment-evidence-v1-20261213`.
+- Base: PR #228 technical candidate, base SHA `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
+- Latest inspected head: `48f0596ad0cf63a4316e823f862ed0caebd1302a`.
+- Contains forward-only migrations 084 and 085, a deterministic buyer receipt token, a private upload page, a buyer-evidence commission gate and unit/integration tests.
+- Private receipt storage remains unconfigured. The 24-hour merchant settlement automation is not implemented.
+
+PR #230 is an isolated prototype of the alternative in PR #229, **not an approved V1 implementation**. Its first exact-head CI attempt failed for two issues: PostgreSQL truncated an overlong function identifier to 63 bytes, creating a name collision; and a test regular expression had invalid escaping. Both were corrected in later commits. Fresh exact-head CI and Browser E2E must complete before this prototype can be technically evaluated. Keep PR #230 Draft and unmerged; do not provision storage, run production migrations or deploy.
+
+## 25. Controlling V1 finance policy and retrieved Founder decision
+
+The current controlling repository policy is `docs/product/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`:
+
+- Buyer pays the seller directly; RINOVYX does not hold or route buyer funds.
+- The seller's recorded customer-payment receipt is a seller attestation used as the sale/commission accounting event; it is not bank verification.
+- The 24-hour interval is a manual finance-review trigger. Automatic store suspension and growth-service restriction are prohibited in V0.1/V1 unless the Founder later changes the policy.
+- Independent RINOVYX finance verification applies to the seller's commission payment to RINOVYX.
+
+A targeted personal-context retrieval found no direct user approval changing seller attestation to buyer-submitted receipt evidence. The only directly retrieved user approval on the 24-hour timing is F-07: if the 24-hour interval expires before the settlement invoice is legally due, keep the Outbox item pending and do not suspend the merchant; recheck at the actual legal due date. This constraint is binding.
+
+Therefore PR #228's seller-attestation path currently aligns with the documented V1 policy. PRs #229 and #230 remain alternative proposals only. Do not label buyer receipt upload as a Founder-approved requirement, and do not implement automatic suspension based on elapsed 24 hours alone.
