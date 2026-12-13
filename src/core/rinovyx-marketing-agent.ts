@@ -457,7 +457,7 @@ export function createRinovyxMarketingDraft(
   const sellerReviewChecklist: RinovyxMarketingSellerReviewItem[] = [
     {
       key: "product_facts",
-      status: approvedProductDescription.length >= 20 ? "check" : "blocked",
+      status: hasProductName && approvedProductDescription.length >= 20 ? "check" : "blocked",
       instruction: "نام، توضیحات و مشخصات محصول را با کالای واقعی تطبیق بده؛ هیچ ویژگی ثبت‌نشده‌ای را به متن اضافه نکن."
     },
     {
