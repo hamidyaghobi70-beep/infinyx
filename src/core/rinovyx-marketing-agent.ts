@@ -225,20 +225,40 @@ export function createRinovyxMarketingDraft(
     "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
   ];
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
-  const variants: [string, string, string] = [
-    greetings[0] + "\n\n" +
-      "اگه دوست داری قبل از انتخاب، یه آشنایی بهتر با «" + marketingProductName + "» داشته باشی، این توضیحاتی هست که فروشگاه درباره‌ش ثبت کرده: " +
-      detail + " " + productSticker,
-    greetings[1] + "\n\n" +
-      "برای اینکه راحت‌تر تصمیم بگیری، می‌تونی مشخصات «" + marketingProductName + "» رو با حوصله بررسی کنی. " +
-      detail + " هر سؤالی درباره جزئیاتش داشتی، بهتره قبل از ثبت درخواست خرید، از اطلاعات صفحه فروشگاه مطمئن بشی. " + productSticker,
-    greetings[2] + "\n\n" +
-      "«" + marketingProductName + "» در فروشگاه «" + marketingStoreName + "» معرفی شده. " +
-      (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") + detail +
-      " اگه برات جالبه، از صفحه رسمی فروشگاه جزئیاتش رو ببین. " + productSticker
-  ];
-  const variantAngles: [string, string, string] = ["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
+  const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
+    instagram: ["معرفی سریع محصول", "تمرکز بر اطلاعات ثبت‌شده", "دعوت به بررسی پیش از انتخاب"],
+    website: ["معرفی ساختاریافته", "شفاف‌سازی اطلاعات محصول", "راهنمای تصمیم‌گیری"],
+    referral: ["معرفی خنثی و قابل بازنشر", "اشتراک‌گذاری اطلاعات واقعی", "دعوت بدون توصیه ساختگی"],
+    offline: ["متن کوتاه کنار محصول", "راهنمای مشاهده اطلاعات", "دعوت به اسکن ویترین رسمی"]
+  };
+  const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
+    instagram: [
+      "اگه می‌خوای در چند خط با «" + marketingProductName + "» آشنا بشی، این توضیح ثبت‌شده فروشگاه رو ببین: " + detail,
+      "قبل از اینکه درباره «" + marketingProductName + "» تصمیم بگیری، این اطلاعاتی رو که فروشگاه ثبت کرده با دقت مرور کن: " + detail,
+      "برای آشنایی بیشتر با «" + marketingProductName + "»، از همین توضیح شروع کن: " + detail + " " + callToAction
+    ],
+    website: [
+      "معرفی «" + marketingProductName + "»\\n\\n" + detail,
+      "اطلاعات ثبت‌شده برای بررسی «" + marketingProductName + "»:\\n" + detail + "\\n\\nاین متن فقط معرفی اولیه است؛ مشخصات و شرایط نهایی را در صفحه رسمی فروشگاه بررسی کن.",
+      "پیش از ثبت درخواست خرید «" + marketingProductName + "»، توضیحات موجود را مرور کن: " + detail + " " + callToAction
+    ],
+    referral: [
+      "این محصول در فروشگاه «" + marketingStoreName + "» معرفی شده. اگر دوست داشتی، توضیحات ثبت‌شده‌اش رو اینجا بررسی کن: " + detail + " " + callToAction,
+      "برای اینکه اطلاعات محصول رو بدون واسطه‌گویی و ادعای اضافه ببینی، این معرفی ثبت‌شده رو بخون: «" + marketingProductName + "». " + detail,
+      "اگه فکر می‌کنی بررسی این محصول ممکنه برات جالب باشه، مشخصات ثبت‌شده «" + marketingProductName + "» در ویترین رسمی فروشگاه در دسترسه: " + detail + " " + callToAction
+    ],
+    offline: [
+      "«" + marketingProductName + "»\\n" + detail + "\\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
+      "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
+      "می‌خواهی جزئیات ثبت‌شده «" + marketingProductName + "» را ببینی؟ کد QR ویترین رسمی RINOVYX را اسکن کن. " + detail
+    ]
+  };
+  const variantAngles = variantAnglesByChannel[context.channel];
+  const variants = channelBodies[context.channel].map((body, index) =>
+    greetings[index] + "\\n\\n" + body + " " + productSticker
+  ) as [string, string, string];
+
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
   const readinessScore = Math.max(0, 100
