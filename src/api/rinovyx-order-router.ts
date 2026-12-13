@@ -633,19 +633,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
               await tx.query("INSERT INTO rinovyx_order_stock_reservations (reservation_id, tenant_id, order_id, product_id, quantity) VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5)",
                 [randomUUID(), tenantId, orderId, line.product_id, line.quantity]);
             }
-            await tx.query(
-              `INSERT INTO rinovyx_order_financial_snapshots
-                 (snapshot_id, tenant_id, order_id, currency_code,
-                  currency_minor_unit_exponent, merchandise_subtotal_minor_units,
-                  discount_minor_units, tax_minor_units, shipping_minor_units,
-                  other_charge_minor_units, payable_total_minor_units, calculation_version)
-               VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6::bigint,
-                       0, 0, 0, 0, $7::bigint, 'legacy-subtotal-only-v1')`,
-              [randomUUID(), tenantId, orderId, order.currency_code,
-               order.currency_minor_unit_exponent, order.subtotal_minor_units,
-               order.total_minor_units]
-            );
+            const financialSnapshotId = randomUUID();
             if (order.order_origin === "storefront") {
+              // OFG-02 evidence is append-only and must be inserted before its
+              // immutable snapshot header. The FK is deferred until commit.
               const items = await tx.query<{
                 order_item_id: string; line_total_minor_units: string;
               }>(
@@ -656,12 +647,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
                   ORDER BY order_item_id ASC`,
                 [tenantId, orderId]
               );
-              const snapshotId = await tx.query<{ snapshot_id: string }>(
-                "SELECT snapshot_id::text AS snapshot_id FROM rinovyx_order_financial_snapshots WHERE tenant_id = $1 AND order_id = $2::uuid",
-                [tenantId, orderId]
-              );
-              const financialSnapshotId = snapshotId[0]?.snapshot_id;
-              if (!financialSnapshotId) throw new TenantPersistenceError();
+              if (items.length < 1) throw new TenantPersistenceError();
               for (const item of items) {
                 await tx.query(
                   `INSERT INTO rinovyx_order_financial_item_allocations
@@ -675,6 +661,18 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
                 );
               }
             }
+            await tx.query(
+              `INSERT INTO rinovyx_order_financial_snapshots
+                 (snapshot_id, tenant_id, order_id, currency_code,
+                  currency_minor_unit_exponent, merchandise_subtotal_minor_units,
+                  discount_minor_units, tax_minor_units, shipping_minor_units,
+                  other_charge_minor_units, payable_total_minor_units, calculation_version)
+               VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6::bigint,
+                       0, 0, 0, 0, $7::bigint, 'legacy-subtotal-only-v1')`,
+              [financialSnapshotId, tenantId, orderId, order.currency_code,
+               order.currency_minor_unit_exponent, order.subtotal_minor_units,
+               order.total_minor_units]
+            );
           }
           if (action === "cancel") {
             const reservations = await tx.query<{ product_id: string; quantity: number }>(
