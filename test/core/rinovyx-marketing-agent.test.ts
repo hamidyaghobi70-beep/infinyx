@@ -110,6 +110,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       .toBe("blocked");
     expect(flagged.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
       .toBe("blocked");
+
+    const missingIdentity = createRinovyxMarketingDraft({ ...base, productName: "" });
+    expect(missingIdentity.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
+      .toBe("blocked");
   });
 
   it("provides category-specific product detail prompts without inventing product facts", () => {
