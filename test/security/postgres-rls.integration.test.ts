@@ -935,7 +935,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect.objectContaining({
         customerId, recordType: "lead", source: "instagram",
         acquisitionClass: "unknown", acquisitionActor: "unverified",
-        email: null, phone: null, notes: null, name: "Sample prospect"
+        email: "prospect@example.test", phone: "+441234567890",
+        notes: "Asked for product details", name: "Sample prospect"
       })
     ]));
     const campaignId = randomUUID();
