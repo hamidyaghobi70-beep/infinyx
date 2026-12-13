@@ -84,7 +84,7 @@ describe("PostgresSecurityAuditSink", () => {
       expect.stringContaining("INSERT INTO security_audit_events"),
       "COMMIT"
     ]);
-    expect(db.calls[3]?.values?.[5]).toBe(tenantA);
+    expect(db.calls[4]?.values?.[5]).toBe(tenantA);
     expect(db.release).toHaveBeenCalledWith(undefined);
   });
 
