@@ -627,7 +627,8 @@
       setFormStatus("order-case-status","دریافت پرونده‌ها انجام نشد.","error");
     }
   }
-\n  function renderMvpData() {
+
+  function renderMvpData() {
     const canManageBusiness=["owner","admin","manager","editor"].includes(selectedWorkspaceRole);
     const canManageFollowUps=["owner","admin","editor"].includes(selectedWorkspaceRole);
     const productList=$("product-list");productList.textContent="";
