@@ -146,7 +146,7 @@ export async function runBankReconciliationCycle(
   if (page.providerCode !== providerCode ||
       (page.nextCursor !== null && (typeof page.nextCursor !== "string" ||
         page.nextCursor.length < 1 || page.nextCursor.length > 2048 ||
-        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(page.nextCursor)))) {
+        /[\u0000-\u001f\u007f-\u009f]/u.test(page.nextCursor)))) {
     throw new Error("Unexpected or invalid bank feed page.");
   }
   const results = await reconcileAuthenticatedBankFeedPage(servicePool, page);
