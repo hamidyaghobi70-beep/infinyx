@@ -10,15 +10,14 @@
 
 ## 1. Daily settlement window
 
-RINOVYX uses one fixed Tehran calendar-day settlement window, not a rolling 24-hour timer per order.
+RINOVYX groups commission statements by Tehran calendar date and currency for clear reporting, but the payment due clock is a rolling 24 elapsed hours from each valid, immutable, database-recorded seller customer-payment receipt timestamp.
 
-- Opens at 00:00:00 Asia/Tehran, inclusive.
-- Closes at 00:00:00 Asia/Tehran on the following calendar day, exclusive.
-- Sales at 13:00, 16:00 and 18:00 are grouped into the same daily merchant statement.
-- The merchant is not asked to pay after each individual order.
-- During the day, the merchant sees an accumulating statement and receives a small number of scheduled, respectful reminders.
-- A reminder does not pause marketing or sales support.
-- At the cutoff, the day's statement is closed and the full undisputed balance becomes due.
+- The database records `received_at`; the due instant is `received_at + interval '24 hours'`. The client cannot supply or alter either timestamp.
+- Sales received at different times may appear in the same Tehran-day statement, while each eligible commission obligation retains its own due instant.
+- The merchant is not asked to pay immediately after each order; the 24-hour period begins from the recorded receipt event.
+- The merchant sees an accumulating statement and the exact due instant for each eligible obligation.
+- Reminders, if enabled, are scheduled relative to the persisted due instant and do not pause marketing or sales support.
+- Statement grouping never moves, shortens or resets an individual obligation's 24-hour due clock.
 
 All statement totals are separated by currency. No implicit FX conversion is allowed.
 
@@ -40,10 +39,11 @@ A later return, refund or chargeback creates a linked adjustment in a later stat
 - The daily statement is continuously visible to the merchant.
 - Reminders are scheduled at configured times (initial proposal: 18:00, 21:00 and 23:30 Tehran time).
 - Reminders are idempotent and do not create a new payable or duplicate ledger entry.
-- The merchant pays the full undisputed daily amount by the 00:00 cutoff.
-- A submitted screenshot or payment reference is not proof of receipt.
-- Only an independent RINOVYX platform finance verifier, different from the submitter, may verify a payment after human bank reconciliation and fresh provider-verified MFA. Tenant owners and administrators cannot verify or reject platform payments. Legacy tenant verification/rejection routes are disabled.
-- Partial payments remain recorded but do not settle the statement or prevent suspension unless a separately approved contract rule says otherwise.
+- Each eligible commission obligation becomes due 24 elapsed hours after its database-recorded customer-payment receipt timestamp.
+- A submitted screenshot or payment reference is a claim, not proof of receipt.
+- Only an independent RINOVYX platform finance verifier, different from the submitter, may verify a merchant-to-platform settlement after bank reconciliation and fresh provider-verified MFA. Tenant owners and administrators cannot verify or reject platform settlement claims. Legacy tenant verification/rejection routes are disabled.
+- Partial payments remain recorded and are reconciled only to the verified amount; an unresolved or ambiguous payment outcome remains unresolved.
+- Expiry of the 24-hour due clock routes the obligation to manual finance review; it does not automatically suspend the store.
 
 ## 4. Overdue finance review — no automatic suspension in V0.1
 
