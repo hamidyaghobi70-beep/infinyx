@@ -36,7 +36,7 @@ The two separate assets are served by src/api/app.ts with Cache-Control: no-stor
 |---|---|---|
 | Workspace | List workspaces and require explicit selection when there is more than one | Authenticated GET /workspaces; dashboard requests remain tenant-scoped |
 | Store profile | View and update public business profile, description, website, phone, email and timezone | GET/PATCH /store/profile; tenant.settings.manage |
-| Team | View member role/status; eligible admins can activate, suspend or remove non-owner, non-self memberships | GET /tenant/members; PATCH /tenant/members/:membershipId/status; tenant.members.read/manage |
+| Team | View member role/status. Individual lifecycle actions stay hidden until every member has a verified seller-facing identity label. | GET /tenant/members; lifecycle API remains server-authorized but is not exposed as an ambiguous seller-panel action. |
 | Products | Create, edit name/SKU/description/price/category, update inventory, archive | Existing product and inventory endpoints; product.create/update |
 | Customers | Create a lead/customer; convert leads and archive customer records | Existing customer endpoints; customer.create/update |
 | Follow-ups | Add, complete and cancel internal reminders | Existing follow-up endpoints; customer.followup.manage |
@@ -75,7 +75,7 @@ The following are intentionally not represented as working features in this pane
 Automated acceptance covers:
 - Dashboard and asset serving.
 - RTL navigation grouping, active-route state, and mobile menu behavior.
-- Profile and membership settings, CSRF, read-only roles, and permitted membership transitions.
+- Profile settings, CSRF/session recovery, read-only roles, member identity redaction, and the safe read-only team state.
 - Existing seller onboarding, product/customer/follow-up/order lifecycle, marketing preview, commission submission, and platform-finance separation.
 
 CI and browser E2E must be green on the latest pull-request head before this work can be considered ready for review. A green build alone does not establish staging readiness, production configuration, release readiness or authorization to merge/deploy.
