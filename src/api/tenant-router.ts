@@ -251,8 +251,7 @@ export function createTenantRouter(pool: Pool): Router {
       permission: "tenant.members.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => transaction.query<TenantMemberRow>(
-        `SELECT membership_id::text AS membership_id, user_id::text AS user_id,
-                role, status, generation, version
+        `SELECT membership_id::text AS membership_id, role, status
            FROM tenant_memberships
           WHERE tenant_id = $1
           ORDER BY user_id, generation DESC`,
@@ -262,11 +261,8 @@ export function createTenantRouter(pool: Pool): Router {
       response.status(200).json({
         members: members.map(member => ({
           membershipId: member.membership_id,
-          userId: member.user_id,
           role: member.role,
-          status: member.status,
-          generation: member.generation,
-          version: String(member.version)
+          status: member.status
         }))
       });
     }).catch(error => handleOperationError(response, error));
