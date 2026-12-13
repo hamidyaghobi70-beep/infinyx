@@ -80,10 +80,10 @@ exports.up = pgm => {
       IF resolved_tenant_id IS NULL THEN RETURN false; END IF;
 
       INSERT INTO public.rinovyx_storefront_attribution_proofs
-        (proof_digest_hex, tenant_id, link_id, expires_at)
-      VALUES
-        (requested_proof_digest_hex, resolved_tenant_id, resolved_link_id,
-         clock_timestamp() + interval '30 minutes')
+        (proof_digest_hex, tenant_id, link_id, issued_at, expires_at)
+      SELECT requested_proof_digest_hex, resolved_tenant_id, resolved_link_id,
+             issued_at, issued_at + interval '30 minutes'
+        FROM (SELECT clock_timestamp() AS issued_at) AS issuance
       ON CONFLICT (proof_digest_hex) DO NOTHING;
 
       RETURN FOUND;
