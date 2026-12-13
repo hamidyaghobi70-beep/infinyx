@@ -9,7 +9,7 @@ The V1 baseline is a deterministic, local rule-based responder. It uses versione
 ## Included in V1
 
 - Distinct Ario and Rina voice for supported intents.
-- Greetings, identity transparency, basic capabilities, thanks, farewells, simple small talk, study prompts, and safe product-discovery guidance.
+- Greetings, identity transparency, basic capabilities, casual check-ins, light jokes, thanks, farewells, supportive small talk, study prompts, and safe product-discovery guidance.
 - Explicit fallback when an intent is not supported; no pretending to understand arbitrary prompts.
 - Crisis and professional-domain routing language that does not impersonate a doctor, therapist, lawyer, or emergency service.
 - Product price, stock, and seller claims only when a future approved integration supplies authoritative catalog data.
