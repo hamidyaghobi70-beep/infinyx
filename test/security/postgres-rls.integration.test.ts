@@ -114,6 +114,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const objects = new Map<string, { bytes: Buffer; contentType: string; cacheControl: string }>();
     const deletedKeys: string[] = [];
     let mismatchNextHeadResponse = false;
+    let oversizedNextGetResponse = false;
+    let corruptedNextGetResponse = false;
     const previousEnvironment = {
       endpoint: process.env.RINOVYX_OBJECT_STORAGE_ENDPOINT,
       bucket: process.env.RINOVYX_OBJECT_STORAGE_BUCKET,
@@ -183,14 +185,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       if (method === "GET") {
         const object = objects.get(objectKey);
         if (!object) return new Response(null, { status: 404 });
-        return new Response(object.bytes, {
-          status: 200,
-          headers: {
-            "content-length": String(object.bytes.length),
-            "content-type": object.contentType,
-            "cache-control": object.cacheControl
-          }
-        });
+        const headers = {
+          "content-length": String(object.bytes.length),
+          "content-type": object.contentType,
+          "cache-control": object.cacheControl
+        };
+        if (oversizedNextGetResponse) {
+          oversizedNextGetResponse = false;
+          return new Response(Buffer.concat([object.bytes, Buffer.alloc(1024)]), { status: 200, headers });
+        }
+        if (corruptedNextGetResponse) {
+          corruptedNextGetResponse = false;
+          const corrupted = Buffer.from(object.bytes);
+          corrupted[corrupted.length - 1] ^= 0xff;
+          return new Response(corrupted, { status: 200, headers });
+        }
+        return new Response(object.bytes, { status: 200, headers });
       }
       if (method === "DELETE") {
         deletedKeys.push(objectKey);
@@ -257,6 +267,20 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
       expect(objects.has(deletedKeys[1]!)).toBe(false);
 
+      oversizedNextGetResponse = true;
+      const oversizedRead = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA });
+      expect(oversizedRead.status).toBe(503);
+      expect(oversizedRead.body).toEqual({ error: "private_product_image_read_unavailable" });
+
+      corruptedNextGetResponse = true;
+      const corruptedRead = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA });
+      expect(corruptedRead.status).toBe(503);
+      expect(corruptedRead.body).toEqual({ error: "private_product_image_read_unavailable" });
+
       const read = await request(app)
         .get(`/store/products/${productId}/image`)
         .query({ tenantId: tenantA });
@@ -281,7 +305,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
       expect(crossTenantUpload.status).toBe(404);
       expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET"]);
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
     } finally {
       vi.unstubAllGlobals();
       await adminPool.query(
