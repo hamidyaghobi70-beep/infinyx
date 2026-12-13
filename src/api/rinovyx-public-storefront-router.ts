@@ -387,6 +387,57 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }
   );
 
+  const receiptEvidenceReadRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "receipt_evidence_rate_limited" })
+  });
+
+  router.get(
+    "/api/public/storefront/orders/receipt-evidence/:evidenceId",
+    receiptEvidenceReadRateLimit,
+    (request: Request, response: Response): void => {
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("Referrer-Policy", "no-referrer");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      const authorization = request.get("authorization") ?? "";
+      const tokenMatch = /^Bearer ([a-f0-9]{64})$/u.exec(authorization);
+      const evidenceId = request.params.evidenceId;
+      if (!tokenMatch || typeof evidenceId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(evidenceId)) {
+        response.status(400).json({ error: "invalid_buyer_receipt_evidence_request" });
+        return;
+      }
+      if (!receiptStorage) {
+        response.status(503).json({ error: "private_receipt_storage_not_configured" });
+        return;
+      }
+      const tokenHash = createHash("sha256").update(tokenMatch[1]!, "utf8").digest();
+      void pool.query<{ evidence: Record<string, unknown> | null }>(
+        "SELECT public.rinovyx_get_buyer_receipt_evidence($1::bytea, $2::uuid) AS evidence",
+        [tokenHash, evidenceId]
+      ).then(result => {
+        const evidence = result.rows[0]?.evidence ?? null;
+        if (!evidence || typeof evidence.objectKey !== "string" ||
+            evidence.evidenceId !== evidenceId || typeof evidence.status !== "string" ||
+            typeof evidence.contentType !== "string" || typeof evidence.byteSize !== "number" ||
+            typeof evidence.submittedAt !== "string" || !Array.isArray(evidence.history)) {
+          response.status(404).json({ error: "buyer_receipt_evidence_not_found" });
+          return;
+        }
+        const download = receiptStorage.createDownloadUrl(evidence.objectKey, 60);
+        const { objectKey: _privateObjectKey, ...publicEvidence } = evidence;
+        response.status(200).json({
+          evidence: publicEvidence,
+          downloadUrl: download.url,
+          downloadExpiresAt: download.expiresAt
+        });
+      }).catch(() => response.status(503).json({ error: "buyer_receipt_evidence_unavailable" }));
+    }
+  );
+
   router.post("/api/public/storefront/orders/status", orderStatusRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
