@@ -34,7 +34,7 @@ function createSuggestionPool(allowedTenantId = tenantId) {
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_active_tenant_membership")) {
         const allowed = values?.[0] === allowedTenantId;
         return { rows: allowed ? [{
           membership_id: "00000000-0000-4000-8000-000000000020",
