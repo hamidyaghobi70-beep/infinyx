@@ -248,25 +248,22 @@ After the audited source snapshot, the active V1 branch advanced from `3c4064fe1
 This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
 
 
-### F-10 — Remaining SECURITY DEFINER functions deliberately grant execution to PUBLIC
+### F-10 — Buyer-order-case SECURITY DEFINER functions remain executable by PUBLIC
 
 **Severity:** P1 security-design review  
-**Status:** Partially remediated by Migration 080; two active function groups remain.
+**Status:** Partially remediated by Migration 081; Migration 075 public grants remain.
 
-At the earlier audited V1 snapshot, migrations 065, 075 and 079 revoked execution from PUBLIC and then granted it back to PUBLIC for SECURITY DEFINER functions (with `row_security = off`).
+At the earlier audited V1 snapshot, migrations 065, 075 and 079 granted PUBLIC execution to SECURITY DEFINER functions (with `row_security = off`). The latest observed V1 source adds forward-only Migration 080 and Migration 081:
 
-The latest observed V1 head `cc75740627a87d65c3f96d6cfd71539c96de6e42` now includes Migration 080, which revokes PUBLIC and `infinyx_app` execution from the legacy functions in migrations 052, 054, 065, 072 and 073. This removes the old public order-submit, buyer receipt confirmation, buyer token status and buyer receipt-evidence database capabilities.
+- Migration 080 revokes PUBLIC and `infinyx_app` execution from the retired legacy buyer receipt/token functions.
+- Migration 081 revokes PUBLIC and `infinyx_app` execution from the old `rinovyx_submit_direct_settlement_order_intent(...)` function.
+- Migration 081 creates `rinovyx_submit_encrypted_direct_settlement_order_intent(...)` and `rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)`, revoking PUBLIC and granting EXECUTE only to `infinyx_app`.
 
-Two active groups remain with PUBLIC execution:
+These are positive least-privilege improvements. The remaining known PUBLIC grants are the Migration 075 buyer-order-case functions: `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`. The Migration 075 test explicitly asserts PUBLIC execution, so this is a deliberate policy choice, not merely an accidental grant. PostgreSQL's PUBLIC pseudo-role includes every database role, not just anonymous HTTP visitors.
 
-- Migration 075: `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`;
-- Migration 079: `rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)`.
+**Risk:** any database role with a database connection may invoke these token-bound SECURITY DEFINER functions under the function owner's authority, even when that caller does not otherwise have underlying table privileges or RLS access. The functions still validate their token inputs; this finding does not establish direct internet access to PostgreSQL or an unauthenticated HTTP bypass.
 
-These are SECURITY DEFINER functions; the inspected definitions set `row_security = off`. They are called by public HTTP routes through the server-side PostgreSQL pool. The Migration 075 static test explicitly asserts PUBLIC execution, so this is a deliberate policy choice, not merely an accidental grant. PostgreSQL's PUBLIC pseudo-role includes every database role, not just anonymous HTTP visitors. The repository separately provisions `infinyx_app`, and comparable SECURITY DEFINER functions in migrations 063, 070–074 and 076 use that narrower application role.
-
-**Risk:** any database role with a database connection may invoke these token-bound/public-storefront functions under the function owner's authority, even when that caller does not otherwise have underlying table privileges or RLS access. The functions still validate their token/storefront inputs; this finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass.
-
-**Required remediation:** obtain an explicit threat-model decision for the remaining PUBLIC grants. Prefer revoking PUBLIC execution and granting only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete DB-role trust boundary and add PostgreSQL tests proving exactly which roles may execute each function. The latest direct-settlement integration test uses an admin pool, so it does not by itself prove least-privilege runtime grants.
+**Required remediation:** obtain an explicit threat-model decision for the remaining Migration 075 PUBLIC grants. Prefer revoking PUBLIC execution and granting only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete DB-role trust boundary and add PostgreSQL tests proving exactly which roles may execute each function.
 
 ### F-11 — Agent platform foundations are not equivalent to a live multi-agent AI system
 
@@ -453,3 +450,8 @@ The active V1 branch advanced to `d6807dac0526eee8ec82c826dab0414e25169114`. Its
 The tracker records the direct-settlement order-to-commission PostgreSQL acceptance journey and encrypted buyer-contact storage/retrieval as implemented and tested at the code head. It also explicitly retains the release blockers: bank-feed/reconciliation integration, privacy retention/deletion execution, key provisioning/recovery/rotation, seller-panel wiring, legal/tax opinion, production operations, backup/restore and independent review.
 
 PR #212 remains Draft. PR #200 (engineering README/onboarding) remains Draft and targets main. PR #216 (brand/package migration) remains separate and unmerged. The audit has not modified any of those branches or merged/closed any PR.
+
+
+### F-10 remediation update — latest V1 code
+
+Migration 081 now removes the old Migration 079 PUBLIC-executable direct-settlement function from both PUBLIC and `infinyx_app`, then exposes the encrypted order-intent and ciphertext-retrieval functions only to `infinyx_app`. Migration 080 also revokes the retired buyer receipt/token functions. The remaining confirmed PUBLIC-executable group in this finding is Migration 075's buyer-order-case functions.
