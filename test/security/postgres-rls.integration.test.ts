@@ -35,6 +35,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let adminPool: Pool;
   let appPool: Pool;
   let roleName: string;
+  let bankServiceRoleName: string;
+  let bankServicePool: Pool;
   let tenantA: string;
   let tenantB: string;
   let tenantC: string;
@@ -151,7 +153,129 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     });
     await expect(appPool.query("SELECT user_id FROM platform_staff_accounts"))
       .rejects.toThrow(/permission denied/i);
+
+    bankServiceRoleName = `infinyx_bank_test_${randomUUID().replaceAll("-", "")}`;
+    const bankServicePassword = randomBytes(32).toString("hex");
+    await adminPool.query(
+      `CREATE ROLE ${bankServiceRoleName} LOGIN PASSWORD '${bankServicePassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await adminPool.query("GRANT USAGE ON SCHEMA public TO " + bankServiceRoleName);
+    await adminPool.query("GRANT infinyx_bank_reconciliation TO " + bankServiceRoleName);
+    const bankServiceUrl = new URL(databaseUrl!);
+    bankServiceUrl.username = bankServiceRoleName;
+    bankServiceUrl.password = bankServicePassword;
+    bankServicePool = createPostgresPool({
+      DATABASE_URL: bankServiceUrl.toString(),
+      DATABASE_SSL: "disable",
+      NODE_ENV: "test"
+    });
+    await expect(bankServicePool.query("SELECT * FROM public.rinovyx_bank_transactions"))
+      .rejects.toThrow(/permission denied/i);
   }, 30_000);
+
+  it("reconciles posted Bank Melli evidence through the isolated service identity and retries unmatched transfers", async () => {
+    const accountFingerprint = "d".repeat(64);
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_bank_accounts
+         (bank_code, provider_code, account_fingerprint, currency_code, status, activated_at)
+       VALUES ('bank-melli', 'bank-melli', $1, 'USD', 'active', clock_timestamp())`,
+      [accountFingerprint]
+    );
+
+    const firstStatementId = randomUUID();
+    const firstPaymentId = randomUUID();
+    const firstReference = `bank-payment-${randomUUID()}`;
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, amount_due_minor_units, state)
+       VALUES ($1::uuid, $2, '2099-12-30', 'USD', 2, 10000, 'closed')`,
+      [firstStatementId, tenantA]
+    );
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_settlement_payment_submissions
+         (payment_submission_id, tenant_id, statement_id, amount_minor_units,
+          currency_code, payment_reference, idempotency_key, submitted_by_user_id)
+       VALUES ($1::uuid, $2, $3::uuid, 10000, 'USD', $4, $5, $6::uuid)`,
+      [firstPaymentId, tenantA, firstStatementId, firstReference, `bank-test:${randomUUID()}`, userId]
+    );
+
+    const occurredAt = new Date().toISOString();
+    const postedAt = new Date(Date.now() + 1000).toISOString();
+    const firstTransaction = [
+      'bank-melli', accountFingerprint, `trace-${randomUUID()}`, firstReference,
+      '10000', 'USD', occurredAt, postedAt, 'e'.repeat(64), 'posted'
+    ];
+    const firstResult = await bankServicePool.query<{ result: { kind: string; bankTransactionId: string } }>(
+      `SELECT public.rinovyx_reconcile_bank_transaction(
+        $1, $2, $3, $4, $5::bigint, $6, $7::timestamptz, $8::timestamptz, $9, $10
+      ) AS result`,
+      firstTransaction
+    );
+    expect(firstResult.rows[0]?.result.kind).toBe("matched");
+
+    const verified = await adminPool.query<{
+      state: string; verified_by_user_id: string | null; verified_by_service_id: string | null;
+    }>(
+      `SELECT state, verified_by_user_id, verified_by_service_id
+         FROM public.rinovyx_settlement_payment_submissions
+        WHERE payment_submission_id = $1::uuid`,
+      [firstPaymentId]
+    );
+    expect(verified.rows[0]).toMatchObject({
+      state: "verified", verified_by_user_id: null,
+      verified_by_service_id: "bank-melli-reconciliation"
+    });
+
+    const replay = await bankServicePool.query<{ result: { kind: string } }>(
+      `SELECT public.rinovyx_reconcile_bank_transaction(
+        $1, $2, $3, $4, $5::bigint, $6, $7::timestamptz, $8::timestamptz, $9, $10
+      ) AS result`,
+      firstTransaction
+    );
+    expect(replay.rows[0]?.result.kind).toBe("duplicate");
+
+    const secondReference = `late-payment-${randomUUID()}`;
+    const secondTransaction = [
+      'bank-melli', accountFingerprint, `trace-${randomUUID()}`, secondReference,
+      '15000', 'USD', occurredAt, postedAt, 'f'.repeat(64), 'posted'
+    ];
+    const unmatched = await bankServicePool.query<{ result: { kind: string } }>(
+      `SELECT public.rinovyx_reconcile_bank_transaction(
+        $1, $2, $3, $4, $5::bigint, $6, $7::timestamptz, $8::timestamptz, $9, $10
+      ) AS result`,
+      secondTransaction
+    );
+    expect(unmatched.rows[0]?.result.kind).toBe("unmatched");
+
+    const secondStatementId = randomUUID();
+    const secondPaymentId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_daily_settlement_statements
+         (statement_id, tenant_id, settlement_date, currency_code,
+          currency_minor_unit_exponent, amount_due_minor_units, state)
+       VALUES ($1::uuid, $2, '2099-12-31', 'USD', 2, 15000, 'closed')`,
+      [secondStatementId, tenantA]
+    );
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_settlement_payment_submissions
+         (payment_submission_id, tenant_id, statement_id, amount_minor_units,
+          currency_code, payment_reference, idempotency_key, submitted_by_user_id, submitted_at)
+       VALUES ($1::uuid, $2, $3::uuid, 15000, 'USD', $4, $5, $6::uuid, clock_timestamp() + interval '2 seconds')`,
+      [secondPaymentId, tenantA, secondStatementId, secondReference, `bank-test:${randomUUID()}`, userId]
+    );
+
+    const retry = await bankServicePool.query<{ result: { processed: number; results: Array<{ kind: string }> } }>(
+      "SELECT public.rinovyx_reprocess_unmatched_bank_transactions(10) AS result"
+    );
+    expect(retry.rows[0]?.result.processed).toBe(1);
+    expect(retry.rows[0]?.result.results[0]?.kind).toBe("matched");
+    const retriedPayment = await adminPool.query<{ state: string }>(
+      "SELECT state FROM public.rinovyx_settlement_payment_submissions WHERE payment_submission_id = $1::uuid",
+      [secondPaymentId]
+    );
+    expect(retriedPayment.rows[0]?.state).toBe("verified");
+  });
 
   it("denies the application group direct access to human payment mutation functions", async () => {
     const client = await adminPool.connect();
@@ -177,12 +301,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   afterAll(async () => {
     await appPool?.end();
+    await bankServicePool?.end();
     if (adminPool) {
       // Tenant and governance fixtures are intentionally retained in the
       // disposable CI database; database triggers enforce append-only history.
       if (roleName) {
         await adminPool.query("DROP OWNED BY " + roleName);
         await adminPool.query("DROP ROLE " + roleName);
+      }
+      if (bankServiceRoleName) {
+        await adminPool.query("REVOKE infinyx_bank_reconciliation FROM " + bankServiceRoleName);
+        await adminPool.query("DROP OWNED BY " + bankServiceRoleName);
+        await adminPool.query("DROP ROLE " + bankServiceRoleName);
       }
       await adminPool.end();
     }
