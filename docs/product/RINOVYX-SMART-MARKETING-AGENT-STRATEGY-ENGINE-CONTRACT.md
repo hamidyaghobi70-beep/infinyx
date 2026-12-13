@@ -69,6 +69,12 @@ Tests must cover:
 - no external network/model invocation;
 - explicit distinction between completeness score, content quality, and measured performance.
 
+## Current UI integration boundary
+
+The authenticated backend endpoint is mounted at POST /marketing/agent/draft and is tenant-protected. The current public/demo.html remains a static, local-only demonstration: its product records are browser-local, its marketing form creates a simple client-side caption, and the page explicitly states that no data is sent to the server. It does not call the authenticated marketing-agent endpoint. Therefore backend CI success is not evidence of end-to-end seller-panel integration.
+
+Do not edit public/demo.html or seller-panel-owned files in this marketing branch. The seller-panel owner must wire the real product selection and channel request to the authenticated endpoint in a separate, coordinated change, then validate the full browser-to-API flow. The static demo also contains analysis/recovery and sales-reply sections; their presence must be reconciled with the approved V1 single-agent scope before they are treated as production capabilities. This branch does not expand or remove those areas.
+
 ## Non-goals for this V1 increment
 
 No automated market research, trend scraping, competitor monitoring, audience demographic targeting, visual editing, automated social publishing, customer outreach, budget optimization, referral payouts, or claims of machine learning. These are not prerequisites for a strong, useful V1 agent.
