@@ -512,7 +512,7 @@ describe("RINOVYX public storefront host routing", () => {
       history: [{ eventType: "submitted", occurredAt: "2026-12-13T08:00:00.000Z" }]
     });
     expect(response.body.evidence).not.toHaveProperty("objectKey");
-    expect(response.body.downloadUrl).toMatch(/^https:\/\/storage\\.example\\.test\\//u);
+    expect(response.body.downloadUrl).toMatch(/^https:\/\/storage\.example\.test\//u);
     expect(response.body.downloadExpiresAt).toBeTruthy();
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
