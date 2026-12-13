@@ -748,7 +748,9 @@ try {
     await page.setViewportSize({ width: 375, height: 812 });
     const helpBounds = await page.locator("#seller-help-panel").boundingBox();
     assert.ok(helpBounds && helpBounds.x >= 0 && helpBounds.x + helpBounds.width <= 376,
-      "the help panel must remain inside a mobile viewport");
+      "the help panel must remain inside the horizontal mobile viewport");
+    assert.ok(helpBounds && helpBounds.y >= 0 && helpBounds.y + helpBounds.height <= 813,
+      "the help panel must remain inside the vertical mobile viewport");
     await test.context.close();
   }
 
