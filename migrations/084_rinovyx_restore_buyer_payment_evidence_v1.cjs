@@ -95,6 +95,8 @@ exports.up = pgm => {
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) TO infinyx_app;
 
+    REVOKE ALL ON public.rinovyx_public_order_receipt_confirmations FROM PUBLIC, infinyx_app;
+
     GRANT EXECUTE ON FUNCTION public.rinovyx_get_public_order_status(bytea),
       public.rinovyx_confirm_public_order_receipt(bytea),
       public.rinovyx_record_buyer_receipt_evidence(bytea, text, text, bigint, bytea),
