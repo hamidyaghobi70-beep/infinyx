@@ -785,7 +785,7 @@ try {
     assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /تنظیمات حساب/ }).count());
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).click();
     await page.waitForURL("**/#product-workflow");
-    assert.equal(await page.locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
+    assert.equal(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.locator(".seller-mobile-menu");
     await menu.waitFor({ state: "visible" });
@@ -794,7 +794,7 @@ try {
     await page.locator("#seller-primary-nav.is-open").waitFor();
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
-    assert.equal(await page.locator('a[href="#order-workflow"]').getAttribute("aria-current"), "location");
+    assert.equal(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).locator('a[href="#order-workflow"]').getAttribute("aria-current"), "location");
     await test.context.close();
   }
 
