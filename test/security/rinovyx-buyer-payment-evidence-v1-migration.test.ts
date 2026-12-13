@@ -20,6 +20,7 @@ describe("RINOVYX V1 buyer payment evidence migration", () => {
   it("restores only narrow function execution and tenant-scoped evidence metadata reads", () => {
     expect(migration).toContain("TO infinyx_app");
     expect(migration).toContain("GRANT SELECT (evidence_id, tenant_id, order_id, evidence_status, submitted_at)");
+    expect(migration).toContain("REVOKE ALL ON public.rinovyx_public_order_receipt_confirmations FROM PUBLIC, infinyx_app");
     expect(migration).not.toMatch(/GRANT SELECT ON public\.rinovyx_private_buyer_receipt_evidence\b/u);
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token");
     expect(migration).not.toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_public_storefront_order");
