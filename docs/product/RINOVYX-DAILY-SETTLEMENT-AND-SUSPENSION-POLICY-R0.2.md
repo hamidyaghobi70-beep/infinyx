@@ -98,3 +98,14 @@ Founder approval of the commission percentage and calculation basis, merchant co
 10. RLS prevents cross-tenant reads and writes.
 11. Duplicate close jobs and commands are idempotent.
 12. Scheduler and payment-verification failures do not create false suspensions.
+
+
+## Founder-approved V1 direct settlement and revenue scope (2026-12-13)
+
+This policy must be read under the approved direct-settlement model:
+- Buyer pays seller directly. RINOVYX does not collect, hold, route, verify, refund or disburse buyer purchase money.
+- The seller's recorded customer-payment receipt is a seller attestation used as a sale/commission accounting event; it is not a bank verification performed by RINOVYX.
+- RINOVYX receives only its own commission payments from sellers and subscription fees from subscribers. Commission and subscription receipts must remain separate.
+- Any 24-hour deadline is a manual finance-review trigger only. Automatic store suspension and automatic growth-service restriction are prohibited for V0.1/V1 unless a later Founder decision explicitly changes this policy.
+- The acceptance criteria in this historical R0.2 draft that describe automatic suspension, minimum suspension duration, or automatic reactivation are superseded and are not V1 requirements.
+- This document does not authorize live bank integrations, real transfers, production activation or public launch.
