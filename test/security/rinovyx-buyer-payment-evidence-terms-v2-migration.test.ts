@@ -15,10 +15,10 @@ describe("RINOVYX buyer payment evidence terms V2 migration", () => {
   });
 
   it("creates a V2 wrapper while keeping the legacy order-intent primitive internal", () => {
-    expect(migration).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2");
+    expect(migration).toContain("rinovyx_submit_storefront_order_intent_v2");
     expect(migration).toContain("'storefront-direct-settlement-v1', contact_sharing_accepted");
     expect(migration).toContain("SET buyer_terms_version = 'storefront-direct-settlement-v2'");
-    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2");
+    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_submit_storefront_order_intent_v2");
     expect(migration).toContain("FROM PUBLIC, infinyx_app");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(");
     expect(migration).toContain("Migration 085 is forward-only");
