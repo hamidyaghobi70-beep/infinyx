@@ -325,7 +325,7 @@ export function createRinovyxMarketingDraft(
   const missingInformation: string[] = [];
   if (!hasProductName) missingInformation.push("نام محصول");
   if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
-  if (businessDescription.length < 12) missingInformation.push("معرفی کافی کسب‌وکار");
+  if (approvedBusinessDescription.length < 12) missingInformation.push("معرفی کافی کسب‌وکار");
   if (!hasValidPrice) missingInformation.push("قیمت معتبر محصول");
   if (!hasCurrency) missingInformation.push("واحد پول فروشگاه");
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
@@ -382,7 +382,7 @@ export function createRinovyxMarketingDraft(
     - (hasProductName ? 0 : 10)
     - (marketingProductCategory ? 0 : 10)
     - (productDescription.length >= 20 ? 0 : 25)
-    - (businessDescription.length >= 12 ? 0 : 10)
+    - (approvedBusinessDescription.length >= 12 ? 0 : 10)
     - (hasValidPrice ? 0 : 15)
     - (hasCurrency ? 0 : 10)
     - (destinationUrl ? 0 : 30)
