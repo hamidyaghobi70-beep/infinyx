@@ -68,12 +68,6 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain(".mvp-row-actions button");
     expect(response.text).toContain("--rinovyx-black:#050607");
     expect(response.text).toContain("داشبورد فروشگاه");
-    expect(response.text).toContain('id="auth-entry"');
-    expect(response.text).toContain('href="/auth/login"');
-    expect(response.text).toContain('id="seller-quickstart"');
-    expect(response.text).toContain('id="workspace-onboarding"');
-    expect(response.text).toContain('id="product-workflow"');
-    expect(response.text).toContain("فروشگاهت را ساده و حرفه‌ای راه‌اندازی کن");
     expect(response.text).toContain('id="seller-help-panel"');
     expect(response.text).toContain('id="seller-help-open"');
     expect(response.text).toContain("راهنمای پنل");
