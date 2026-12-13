@@ -166,8 +166,11 @@ exports.up = pgm => {
           RAISE EXCEPTION 'Order intent item must be an object' USING ERRCODE = '22023';
         END IF;
         IF (SELECT count(*) FROM jsonb_object_keys(item)) <> 2
-           OR COALESCE(item ->> 'productId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
-        item_quantity := (item ->> 'quantity')::integer;
+        IF (SELECT count(*) FROM jsonb_object_keys(item)) <> 2
+           OR COALESCE(item ->> 'productId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+           OR COALESCE(item ->> 'quantity', '') !~ '^[1-9][0-9]{0,3}$' THEN
+          RAISE EXCEPTION 'Invalid order intent item fields' USING ERRCODE = '22023';
+        END IF;
         SELECT p.product_id, p.name, p.sku, p.price_minor_units,
                p.category_code, rate.rate_bps
           INTO product_row
