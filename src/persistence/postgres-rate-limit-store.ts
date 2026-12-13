@@ -54,7 +54,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async increment(key: string): Promise<ClientRateLimitInfo> {
-    const keyHash = hashKey(key, this.keyHashSecret);
+    const keyHash = hashKey(key, this.keyHashSecret, this.prefix);
     try {
       await this.cleanupExpiredIfDue();
       const result = await this.pool.query<CounterRow>(
@@ -86,7 +86,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async get(key: string): Promise<ClientRateLimitInfo | undefined> {
-    const keyHash = hashKey(key, this.keyHashSecret);
+    const keyHash = hashKey(key, this.keyHashSecret, this.prefix);
     try {
       const result = await this.pool.query<CounterRow>(
         `SELECT total_hits, reset_at
@@ -106,7 +106,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async decrement(key: string): Promise<void> {
-    const keyHash = hashKey(key, this.keyHashSecret);
+    const keyHash = hashKey(key, this.keyHashSecret, this.prefix);
     try {
       await this.pool.query(
         `UPDATE api_rate_limit_counters
@@ -121,7 +121,7 @@ export class PostgresRateLimitStore implements Store {
   }
 
   async resetKey(key: string): Promise<void> {
-    const keyHash = hashKey(key, this.keyHashSecret);
+    const keyHash = hashKey(key, this.keyHashSecret, this.prefix);
     try {
       await this.pool.query("DELETE FROM api_rate_limit_counters WHERE key_hash = $1", [keyHash]);
     } catch {
@@ -165,11 +165,11 @@ export class PostgresRateLimitStore implements Store {
   }
 }
 
-function hashKey(key: string, secret: Buffer): Buffer {
+function hashKey(key: string, secret: Buffer, prefix: string): Buffer {
   if (typeof key !== "string" || key.length < 1 || key.length > MAX_KEY_LENGTH) {
     throw new PostgresRateLimitStoreError();
   }
-  return createHmac("sha256", secret).update(key, "utf8").digest();
+  return createHmac("sha256", secret).update(prefix, "utf8").update("\0").update(key, "utf8").digest();
 }
 
 function toDate(value: Date | string): Date {
