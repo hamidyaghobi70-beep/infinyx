@@ -2,6 +2,8 @@ export interface ModelCompletionRequest {
   readonly prompt: string;
   readonly signal: AbortSignal;
   readonly deadlineAt: number;
+  /** Optional hard response-token ceiling for providers that support it. */
+  readonly maxOutputTokens?: number;
 }
 
 export interface ModelPort {
