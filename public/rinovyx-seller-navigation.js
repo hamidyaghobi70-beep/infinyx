@@ -214,6 +214,7 @@
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
     const payload = await response.json().catch(() => ({}));
+    if (response.status === 401 || payload.error === "csrf_rejected") csrfToken = null;
     if (response.status === 401) throw new Error("session_required");
     if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
     return payload;
