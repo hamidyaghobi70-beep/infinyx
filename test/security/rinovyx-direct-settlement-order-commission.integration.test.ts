@@ -365,7 +365,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId })
       .send({});
-    expect(missingScopeAcknowledgement.status).toBe(409);
+    expect(missingScopeAcknowledgement.status, JSON.stringify(missingScopeAcknowledgement.body)).toBe(409);
     expect(missingScopeAcknowledgement.body).toEqual({ error: "financial_scope_ack_required" });
 
     const confirm = await request(app)
