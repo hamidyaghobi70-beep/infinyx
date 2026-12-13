@@ -58,6 +58,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("--rinovyx-orange:#ff6a00");
     expect(response.text).toContain(".brand strong{color:#fff!important");
     expect(response.text).toContain(".action-button{");
+    expect(response.text).toContain("color:#050607!important;font-weight:800!important");
     expect(response.text).toContain(".seller-help-panel{background:#000!important;color:#fff!important}");
     expect(response.text).toContain(".section-head h2");
     expect(response.text).toContain("prefers-reduced-motion:reduce");
