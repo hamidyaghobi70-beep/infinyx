@@ -235,7 +235,7 @@ describe("RINOVYX public storefront host routing", () => {
         name: "Buyer",
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-        idempotencyKey: "order-intent-key-000002",
+        idempotencyKey: "00000000-0000-4000-8000-000000000002",
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
         shareContactWithSeller: false
