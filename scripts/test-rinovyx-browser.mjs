@@ -864,6 +864,7 @@ try {
     assert.deepEqual(apiState.memberUpdates, [{
       membershipId: "10000000-0000-4000-8000-000000000101", status: "suspended"
     }]);
+    await page.locator("#seller-members-list").getByText(/ویرایشگر.*معلق/u).waitFor();
     assert.match(await page.locator("#seller-members-list").textContent(), /معلق/u);
     await test.context.close();
   }
