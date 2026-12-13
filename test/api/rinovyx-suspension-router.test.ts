@@ -45,7 +45,7 @@ describe("RINOVYX suspension API boundary", () => {
     expect(response.body).toEqual({ error: "empty_body_required" });
   });
 
-  it("resolves suspension eligibility from persisted statements, not request dates", async () => {
+  it("keeps arrears-based suspension disabled under Founder-approved DEC-FIN-09", async () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/suspensions/start")
       .query({ tenantId: "tenant-a" }).send({});
