@@ -125,3 +125,44 @@ The changed-file review changes the practical review order:
 7. Revalidate the entire candidate branch and browser journey before requesting any founder integration decision.
 
 This sequence is based on observed path collisions, not an assertion that the PRs are already compatible. No PR was merged, closed, retargeted, rebased, or deleted as part of this review.
+
+
+## 9. Focused technical review — PR #220 and #221
+
+The exact PR heads were inspected on 2026-12-13:
+
+- PR #220 head: `4f057796a08db85d1de6abb49fad246012efd719`.
+- PR #221 head: `9defc7d4f172649c2c674e3fcb31c4d859c2949e`.
+
+### Migration 082 semantics
+
+Both migrations target the same three SECURITY DEFINER buyer order-case functions:
+
+- `rinovyx_submit_buyer_order_case(bytea, text, text)`
+- `rinovyx_get_buyer_order_cases(bytea)`
+- `rinovyx_buyer_respond_to_order_case(bytea, uuid, text)`
+
+PR #220 revokes EXECUTE from PUBLIC and grants it to `infinyx_app`. PR #221 revokes from both PUBLIC and `infinyx_app`, then grants it back to `infinyx_app`. Their final intended privilege state is materially the same for the application runtime role, while PR #221 makes the revocation explicit before re-granting. This does not remove the migration-number collision: only one ordered migration can own sequence 082. A single reconciled migration and one integration test must verify the effective ACLs for all three functions after the complete historical upgrade.
+
+### PR #220 validation evidence
+
+At the inspected head SHA, GitHub reported both workflows completed successfully:
+
+- CI run `49103606274`: PostgreSQL RLS integration, historical migration upgrade, dependency security audit, OIDC/BFF interoperability, and the Ubuntu/Windows/macOS Node matrix all succeeded.
+- Browser E2E run `49103606269`: RTL browser E2E succeeded.
+
+This is evidence for PR #220's exact head only. It is not evidence for a combined #220/#221/#223 candidate.
+
+### PR #221 buyer-contact authorization finding
+
+PR #221 adds `order.buyer_contact.read` and permits owner, admin and manager roles while denying editor and viewer. It adds `Cache-Control: no-store` and a successful privileged-access audit event. Those are useful controls, but the reviewed API path still needs a provenance authorization gate.
+
+Migration 081's `rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)` checks tenant, order ID, `order_origin = 'storefront'`, and `buyer_contact_shared_at`; it does not check `orders.acquisition_class_snapshot` or its verification actor/evidence. The API then decrypts and returns the contact for an authorized manager. The active V1 acquisition-provenance ADR requires seller contact access only for verified `seller_owned_channel` acquisition; `rinovyx_agent`, `rinovyx_platform`, and `unknown` must remain mediated and must not disclose private buyer contact to the seller.
+
+**Disposition: security blocker.** Before integration, the contact retrieval must fail closed unless the immutable order snapshot proves verified seller-owned acquisition, and tests must cover seller-owned verified, agent, platform, unknown/unverified, and cross-tenant cases. The gate should be enforced at the trusted database boundary or an equivalently protected transaction boundary, not by a seller-editable channel label.
+
+### PR #221 CI trigger finding
+
+No pull-request workflow run was returned for PR #221's inspected head SHA. Its `.github/workflows/ci.yml` change adds the active V1 branch to the push filter, but does not add that branch to the `pull_request.branches` filter. PR #220 does add the active V1 branch to the pull-request filter. Therefore PR #221 currently lacks evidence that its changed code was tested on its intended target. Fix the trigger and require successful CI on the exact reconciled head.
+
+A technical review comment recording the migration collision, provenance gate and CI trigger findings was added to PR #221 (comment ID `7671767887`). No code, migration, database, merge, deployment, or branch deletion was performed by this review.
