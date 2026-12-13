@@ -64,7 +64,7 @@ describe("tenant profile API boundary", () => {
     const client = {
       async query(sql: string) {
         statements.push(sql);
-        if (sql.includes("AND internal_user_id = $2::uuid")) {
+        if (sql.includes("infinyx_get_current_tenant_membership")) {
           return {
             rows: [{
               membership_id: "00000000-0000-4000-8000-000000000001",
