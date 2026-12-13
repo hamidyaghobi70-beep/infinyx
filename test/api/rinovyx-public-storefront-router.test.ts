@@ -7,10 +7,12 @@ import { createApiApp } from "../../src/api/app.js";
 describe("RINOVYX public storefront host routing", () => {
   beforeEach(() => {
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
+    process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY = Buffer.alloc(32, 0x6b).toString("base64");
   });
 
   afterEach(() => {
     delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+    delete process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY;
     delete process.env.RINOVYX_BASE_DOMAIN;
     delete process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY;
     vi.restoreAllMocks();
@@ -54,9 +56,12 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
-    expect(response.text).toContain("storefront-direct-settlement-v1");
+    expect(response.text).toContain("storefront-direct-settlement-v2");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
+    expect(response.text).toContain("ارسال رسید پرداخت");
+    expect(response.text).toContain("بدون ثبت رسید، فروش برای محاسبه کمیسیون ثبت نمی‌شود");
+    expect(response.text).toContain("storefront-direct-settlement-v2");
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
@@ -109,7 +114,7 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: false } }]
+      rows: [{ result: { orderId, replayed: false, buyerReceiptTokenIssued: true } }]
     });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
@@ -124,8 +129,8 @@ describe("RINOVYX public storefront host routing", () => {
         email: "buyer@example.com",
         notes: "Please contact me",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-        idempotencyKey: "order-intent-key-000001",
-        termsVersion: "storefront-direct-settlement-v1",
+        idempotencyKey: "00000000-0000-4000-8000-000000000001",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -136,18 +141,62 @@ describe("RINOVYX public storefront host routing", () => {
       status: "submitted_to_seller",
       paymentRequiredThroughRinovyx: false,
       buyerPaysSellerDirectly: true,
+      buyerReceiptToken: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      buyerReceiptUploadPath: "/api/public/storefront/orders/receipt-evidence",
+      buyerReceiptUrl: expect.stringMatching(new RegExp("^/buyer/receipt#token=[a-f0-9]{64}$")),
       replayed: false
     });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_storefront_order_intent_v2");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
     expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
-    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
+    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v2");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
+    expect(query.mock.calls[0]?.[1]?.[10]).toMatch(/^[a-f0-9]{64}$/u);
+  });
+
+  it("serves a no-store buyer receipt upload page without putting bearer tokens in the server request", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app).get("/buyer/receipt");
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("ارسال رسید پرداخت");
+    expect(response.text).toContain("/api/public/storefront/orders/receipt-evidence");
+    expect(response.text).toContain("history.replaceState");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when buyer receipt token HMAC key is not configured", async () => {
+    delete process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY;
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "00000000-0000-4000-8000-000000000005",
+        termsVersion: "storefront-direct-settlement-v2",
+        termsAccepted: true,
+        shareContactWithSeller: true
+      });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "buyer_receipt_token_unavailable" });
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("fails closed when buyer contact encryption is not configured", async () => {
@@ -164,8 +213,8 @@ describe("RINOVYX public storefront host routing", () => {
         name: "Buyer",
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-        idempotencyKey: "order-intent-key-000004",
-        termsVersion: "storefront-direct-settlement-v1",
+        idempotencyKey: "00000000-0000-4000-8000-000000000004",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -195,7 +244,7 @@ describe("RINOVYX public storefront host routing", () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
     const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { orderId, replayed: true } }]
+      rows: [{ result: { orderId, replayed: true, buyerReceiptTokenIssued: true } }]
     });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
@@ -207,8 +256,8 @@ describe("RINOVYX public storefront host routing", () => {
         name: "Buyer",
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-        idempotencyKey: "order-intent-key-000003",
-        termsVersion: "storefront-direct-settlement-v1",
+        idempotencyKey: "00000000-0000-4000-8000-000000000003",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -230,8 +279,8 @@ describe("RINOVYX public storefront host routing", () => {
         name: "Buyer",
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-        idempotencyKey: "order-intent-key-000002",
-        termsVersion: "storefront-direct-settlement-v1",
+        idempotencyKey: "00000000-0000-4000-8000-000000000002",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: false
       });
@@ -380,8 +429,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("disables the legacy buyer order status token flow under direct-settlement V1", async () => {
-    const query = vi.fn();
+  it("returns only privacy-minimized buyer order status for a valid bearer token", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ order_status: { orderId: "00000000-0000-4000-8000-000000000099", status: "confirmed", totalMinorUnits: "1000" } }]
+    });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -389,11 +440,15 @@ describe("RINOVYX public storefront host routing", () => {
       .post("/api/public/storefront/orders/status")
       .send({ token: "b".repeat(64) });
 
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
+    expect(response.status).toBe(200);
+    expect(response.body.order).toEqual({
+      orderId: "00000000-0000-4000-8000-000000000099",
+      status: "confirmed",
+      totalMinorUnits: "1000"
+    });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(query).not.toHaveBeenCalled();
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_get_public_order_status");
   });
 
   it("rejects malformed buyer order status tokens without querying the database", async () => {
@@ -404,45 +459,49 @@ describe("RINOVYX public storefront host routing", () => {
     const response = await request(app)
       .post("/api/public/storefront/orders/status")
       .send({ token: "not-a-token", unexpected: true });
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_order_status_token" });
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("rejects buyer receipt confirmation and upload under direct-settlement V1", async () => {
-    const query = vi.fn();
+  it("confirms buyer delivery and fails closed when private receipt storage is not configured", async () => {
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: orderId }] });
     const fetcher = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter(
         { query } as unknown as Pool,
-        { fetcher: fetcher as unknown as typeof fetch }
+        { receiptStorage: null, fetcher: fetcher as unknown as typeof fetch }
       )
     });
     const token = "a".repeat(64);
     const [confirm, upload] = await Promise.all([
       request(app).post("/api/public/storefront/orders/confirm-receipt").send({ token }),
       request(app).post("/api/public/storefront/orders/receipt-evidence")
-        .set("Authorization", "Bearer " + token).set("Content-Type", "image/png").send(Buffer.from([1, 2, 3]))
+        .set("Authorization", "Bearer " + token).set("Content-Type", "application/pdf").send(Buffer.from("%PDF-1.4"))
     ]);
-    expect(confirm.status).toBe(404);
-    expect(upload.status).toBe(404);
-    expect(confirm.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
-    expect(upload.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
-    expect(query).not.toHaveBeenCalled();
+    expect(confirm.status).toBe(200);
+    expect(confirm.body).toEqual({ orderId, status: "buyer_receipt_confirmed" });
+    expect(upload.status).toBe(503);
+    expect(upload.body).toEqual({ error: "private_receipt_storage_not_configured" });
+    expect(query).toHaveBeenCalledTimes(1);
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("does not enumerate legacy buyer status tokens or query the database", async () => {
-    const query = vi.fn();
+  it("rate-limits buyer status token enumeration and never exposes private contact fields", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: null }] });
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
-    const attempts = await Promise.all(Array.from({ length: 11 }, (_, index) =>
-      request(app).post("/api/public/storefront/orders/status").send({ token: String(index).padStart(64, "a") })
-    ));
-    expect(attempts.every(response => response.status === 404)).toBe(true);
-    expect(attempts.every(response => response.body.error === "legacy_buyer_token_flow_not_in_v1")).toBe(true);
-    expect(query).not.toHaveBeenCalled();
+    const attempts = [];
+    for (let index = 0; index < 11; index++) {
+      attempts.push(await request(app).post("/api/public/storefront/orders/status")
+        .send({ token: String(index).padStart(64, "a") }));
+    }
+    expect(attempts.slice(0, 10).every(response => response.status === 404)).toBe(true);
+    expect(attempts[10]!.status).toBe(429);
+    expect(query).toHaveBeenCalledTimes(10);
+    expect(attempts.every(response => JSON.stringify(response.body).indexOf("buyerContact") < 0)).toBe(true);
   });
 
   it("fails closed when the database function cannot be reached", async () => {
@@ -458,20 +517,20 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body).toEqual({ error: "storefront_unavailable" });
   });
 
-  it("rejects legacy buyer receipt evidence reads without database or storage access", async () => {
+  it("does not expose buyer receipt downloads when private storage is unavailable", async () => {
     const query = vi.fn();
     const fetcher = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter(
         { query } as unknown as Pool,
-        { fetcher: fetcher as unknown as typeof fetch }
+        { receiptStorage: null, fetcher: fetcher as unknown as typeof fetch }
       )
     });
     const response = await request(app)
       .get("/api/public/storefront/orders/receipt-evidence/00000000-0000-4000-8000-000000000003")
       .set("Authorization", "Bearer " + "b".repeat(64));
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "private_receipt_storage_not_configured" });
     expect(query).not.toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
   });

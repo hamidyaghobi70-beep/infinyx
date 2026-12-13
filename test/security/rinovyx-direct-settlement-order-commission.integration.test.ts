@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
 const priorBaseDomain = process.env.RINOVYX_BASE_DOMAIN;
 const priorEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+const priorReceiptTokenKey = process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY;
 
 postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL acceptance", () => {
   const admin = new Pool({ connectionString: databaseUrl, max: 4 });
@@ -22,11 +23,14 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     else process.env.RINOVYX_BASE_DOMAIN = priorBaseDomain;
     if (priorEncryptionKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
     else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = priorEncryptionKey;
+    if (priorReceiptTokenKey === undefined) delete process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY;
+    else process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY = priorReceiptTokenKey;
   });
 
-  it("records a public intent, seller confirms, fulfils, attests direct payment and assesses V3 commission", async () => {
+  it("requires buyer-submitted evidence before commission even when seller attestation exists", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
+    process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY = Buffer.alloc(32, 0x6b).toString("base64");
     const tenantId = `direct-e2e-${randomUUID()}`;
     const slug = `e2e-${randomUUID().replaceAll("-", "").slice(0, 20)}`;
     const userId = randomUUID();
@@ -90,29 +94,68 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       acceptanceClient.release();
     }
 
+    const storedObjects = new Map<string, { bytes: Buffer; contentType: string; digest: string }>();
+    const receiptStorage = {
+      createUploadUrl: (key: string) => ({ url: `https://private-storage.test/${key}`, expiresAt: new Date(Date.now() + 300_000).toISOString() }),
+      createHeadUrl: (key: string) => ({ url: `https://private-storage.test/${key}`, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+      createDeleteUrl: (key: string) => ({ url: `https://private-storage.test/${key}`, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+      createDownloadUrl: (key: string) => ({ url: `https://private-storage.test/${key}`, expiresAt: new Date(Date.now() + 60_000).toISOString() })
+    };
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+      const key = url.pathname.replace(/^\\//u, "");
+      const method = init?.method ?? "GET";
+      if (method === "PUT") {
+        const headers = new Headers(init?.headers);
+        storedObjects.set(key, {
+          bytes: Buffer.from(init?.body as ArrayBuffer),
+          contentType: headers.get("content-type") ?? "",
+          digest: headers.get("x-amz-meta-sha256") ?? ""
+        });
+        return new Response(null, { status: 200 });
+      }
+      if (method === "HEAD") {
+        const object = storedObjects.get(key);
+        if (!object) return new Response(null, { status: 404 });
+        return new Response(null, { status: 200, headers: {
+          "content-length": String(object.bytes.length),
+          "content-type": object.contentType,
+          "x-amz-meta-sha256": object.digest
+        } });
+      }
+      if (method === "DELETE") {
+        storedObjects.delete(key);
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 404 });
+    };
     const app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxPublicStorefrontRouter(admin));
+    app.use(createRinovyxPublicStorefrontRouter(admin, {
+      receiptStorage: receiptStorage as never,
+      fetcher
+    }));
     app.use(createRinovyxOrderRouter(admin));
     app.use(createRinovyxFulfillmentRouter(admin));
     app.use(createRinovyxCommissionRouter(admin));
 
+    const intentPayload = {
+      name: "Synthetic Buyer",
+      phone: "+989120000001",
+      items: [{ productId, quantity: 1 }],
+      idempotencyKey: randomUUID(),
+      termsVersion: "storefront-direct-settlement-v2",
+      termsAccepted: true,
+      shareContactWithSeller: true
+    };
     const intent = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", `${slug}.rinovyx.ir`)
-      .send({
-        name: "Synthetic Buyer",
-        phone: "+989120000001",
-        items: [{ productId, quantity: 1 }],
-        idempotencyKey: `direct-e2e-${randomUUID()}`,
-        termsVersion: "storefront-direct-settlement-v1",
-        termsAccepted: true,
-        shareContactWithSeller: true
-      });
+      .send(intentPayload);
 
     expect(intent.status).toBe(201);
     expect(intent.body).toMatchObject({
@@ -120,7 +163,26 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       buyerPaysSellerDirectly: true,
       paymentRequiredThroughRinovyx: false
     });
+    expect(intent.body.buyerReceiptToken).toMatch(/^[a-f0-9]{64}$/u);
+    expect(intent.body.buyerReceiptUploadPath).toBe("/api/public/storefront/orders/receipt-evidence");
     const orderId = String(intent.body.orderId);
+    const replayedIntent = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send(intentPayload);
+    expect(replayedIntent.status).toBe(200);
+    expect(replayedIntent.body.replayed).toBe(true);
+    expect(replayedIntent.body.orderId).toBe(orderId);
+    expect(replayedIntent.body.buyerReceiptToken).toBe(intent.body.buyerReceiptToken);
+
+    const tokenHash = createHash("sha256").update(String(intent.body.buyerReceiptToken), "utf8").digest();
+    const persistedToken = await admin.query<{ token_hash: Buffer }>(
+      `SELECT token_hash FROM rinovyx_public_order_receipt_confirmations
+        WHERE order_id = $1::uuid`,
+      [orderId]
+    );
+    expect(persistedToken.rows).toHaveLength(1);
+    expect(persistedToken.rows[0]!.token_hash).toEqual(tokenHash);
 
     const storedContact = await admin.query<{
       buyer_name: string;
@@ -169,26 +231,6 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(sellerContact.body).toEqual({ error: "buyer_contact_not_available" });
     expect(sellerContact.headers["cache-control"]).toBe("no-store");
 
-    const legacyReceipt = await request(app)
-      .post("/api/public/storefront/orders/receipt-evidence")
-      .set("Authorization", "Bearer " + "a".repeat(64))
-      .set("Content-Type", "application/pdf")
-      .send(Buffer.from("%PDF-1.4 synthetic"));
-    expect(legacyReceipt.status).toBe(404);
-    expect(legacyReceipt.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
-
-    const legacyConfirmation = await request(app)
-      .post("/api/public/storefront/orders/confirm-receipt")
-      .send({ token: "b".repeat(64) });
-    expect(legacyConfirmation.status).toBe(404);
-    expect(legacyConfirmation.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
-
-    const legacyStatus = await request(app)
-      .post("/api/public/storefront/orders/status")
-      .send({ token: "c".repeat(64) });
-    expect(legacyStatus.status).toBe(404);
-    expect(legacyStatus.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
-
     const missingScopeAcknowledgement = await request(app)
       .post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId })
@@ -216,13 +258,6 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(dispatch.body.fulfillmentStatus).toBe("dispatched");
     expect(completion.body.fulfillmentStatus).toBe("completed");
 
-    const assessmentBeforeAttestation = await request(app)
-      .post(`/commission/orders/${orderId}/assess`)
-      .query({ tenantId })
-      .send({});
-    expect(assessmentBeforeAttestation.status).toBe(409);
-    expect(assessmentBeforeAttestation.body).toEqual({ error: "payment_receipt_required" });
-
     const attestation = await request(app)
       .post(`/store/orders/${orderId}/payment-receipt`)
       .query({ tenantId })
@@ -236,6 +271,22 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       independentlyVerified: false,
       platformReceivedFunds: false
     });
+
+    const assessmentBeforeBuyerEvidence = await request(app)
+      .post(`/commission/orders/${orderId}/assess`)
+      .query({ tenantId })
+      .send({});
+    expect(assessmentBeforeBuyerEvidence.status).toBe(409);
+    expect(assessmentBeforeBuyerEvidence.body).toEqual({ error: "buyer_payment_evidence_required" });
+
+    const buyerReceipt = await request(app)
+      .post("/api/public/storefront/orders/receipt-evidence")
+      .set("Authorization", "Bearer " + String(intent.body.buyerReceiptToken))
+      .set("Content-Type", "application/pdf")
+      .send(Buffer.from("%PDF-1.4 synthetic buyer payment receipt"));
+    expect(buyerReceipt.status).toBe(202);
+    expect(buyerReceipt.body.status).toBe("submitted_unverified");
+    expect(storedObjects.size).toBe(1);
 
     const assessment = await request(app)
       .post(`/commission/orders/${orderId}/assess`)
@@ -255,7 +306,8 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       status: string;
       fulfillment_status: string;
       buyer_received_at: Date | null;
-      receipt_count: string;
+      seller_attestation_count: string;
+      buyer_evidence_count: string;
       assessment_count: string;
       ledger_count: string;
       ledger_amount: string;
@@ -264,7 +316,10 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     }>(
       `SELECT orders.status, orders.fulfillment_status, orders.buyer_received_at,
               (SELECT count(*)::text FROM rinovyx_order_payment_receipts receipt
-                WHERE receipt.tenant_id = orders.tenant_id AND receipt.order_id = orders.order_id) AS receipt_count,
+                WHERE receipt.tenant_id = orders.tenant_id AND receipt.order_id = orders.order_id) AS seller_attestation_count,
+              (SELECT count(*)::text FROM rinovyx_private_buyer_receipt_evidence evidence
+                WHERE evidence.tenant_id = orders.tenant_id AND evidence.order_id = orders.order_id
+                  AND evidence.evidence_status IN ('submitted', 'verified')) AS buyer_evidence_count,
               (SELECT count(*)::text FROM rinovyx_commission_assessments assessment
                 WHERE assessment.tenant_id = orders.tenant_id AND assessment.order_id = orders.order_id) AS assessment_count,
               (SELECT count(*)::text FROM rinovyx_financial_ledger ledger
@@ -287,7 +342,8 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       status: "fulfilled",
       fulfillment_status: "completed",
       buyer_received_at: null,
-      receipt_count: "1",
+      seller_attestation_count: "1",
+      buyer_evidence_count: "1",
       assessment_count: "1",
       ledger_count: "1",
       policy_version: "pilot-2026-12-v3",

@@ -5,6 +5,7 @@ import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../s
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
 import { createBuyerContactRequestDigest, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
+import { createBuyerReceiptToken } from "../security/rinovyx-buyer-receipt-token.js";
 
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
@@ -87,22 +88,8 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     handler: (_request, response) => response.status(429).json({ error: "receipt_evidence_rate_limited" })
   });
 
-  // V1 direct settlement: buyer-to-seller payment receipts are not submitted
-  // to or verified by RINOVYX. Keep legacy routes registered below for source
-  // compatibility, but fail closed before they can access storage or the DB.
-  const rejectLegacyBuyerReceiptFlow = (_request: Request, response: Response): void => {
-    response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Referrer-Policy", "no-referrer");
-    response.status(404).json({ error: "buyer_receipt_evidence_not_in_v1" });
-  };
-  const rejectLegacyBuyerTokenFlow = (_request: Request, response: Response): void => {
-    response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Referrer-Policy", "no-referrer");
-    response.status(404).json({ error: "legacy_buyer_token_flow_not_in_v1" });
-  };
-  router.use("/api/public/storefront/orders/receipt-evidence", rejectLegacyBuyerReceiptFlow);
-  router.use("/api/public/storefront/orders/confirm-receipt", rejectLegacyBuyerReceiptFlow);
-  router.use("/api/public/storefront/orders/status", rejectLegacyBuyerTokenFlow);
+  // Buyer payment evidence is a required V1 commission-eligibility prerequisite.
+  // It remains distinct from independent verification of the seller's commission settlement.
 
 
   const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({
@@ -122,7 +109,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).join("");
     const description = escapeHtml(storefront.businessDescription);
     const storeName = escapeHtml(storefront.name);
-    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;align-items:center;gap:8px;margin-top:12px}.pick input,input[type=checkbox]{width:auto}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را مستقیماً به فروشنده می‌پردازید.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید نام و راه ارتباطی واردشده برای پیگیری همین درخواست در اختیار فروشنده قرار گیرد. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32"></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که این فرم فقط درخواست خرید است و پرداخت مستقیماً به فروشنده انجام می‌شود.</label><label><input id="contact-share" type="checkbox" required> با اشتراک‌گذاری نام و راه ارتباطی من با فروشنده برای پیگیری این درخواست موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای ثبت درخواست، دست‌کم شماره تماس یا ایمیل لازم است. هیچ اطلاعات کارت، رمز یا رسید پرداختی وارد نکنید.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><title>${storeName} | فروشگاه RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#17152b;font-family:Tahoma,Arial,sans-serif}.hero{background:#32105f;color:white;padding:38px 20px;text-align:center}.hero h1{margin:0 0 12px;font-size:30px}.hero p{margin:0;line-height:1.9;color:#eee5ff}.wrap{max-width:980px;margin:28px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.product,.checkout{background:white;border:1px solid #e7e0f2;border-radius:16px;padding:18px;box-shadow:0 8px 26px #2410440d}.product h2{font-size:18px}.product p{min-height:42px;color:#625b70;line-height:1.7}.product strong{display:block;margin:14px 0;color:#32105f}.product button,form button{border:0;border-radius:10px;padding:12px 16px;background:#32105f;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;align-items:center;gap:8px;margin-top:12px}.pick input,input[type=checkbox]{width:auto}.checkout{margin-top:24px}.checkout h2{margin-top:0}label{display:block;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #d8cde7;border-radius:9px;font:inherit}#message{margin-top:14px;line-height:1.8}.empty{color:#777}.privacy{max-width:980px;margin:18px auto;padding:16px;border:1px solid #d8cde7;border-radius:14px;background:#fff;line-height:1.8}.privacy button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:8px;background:#32105f;color:#fff;cursor:pointer}.privacy button.secondary{background:#e9e3f2;color:#32105f}.privacy-settings{display:block;margin:14px auto;padding:8px 12px;border:1px solid #d8cde7;border-radius:8px;background:#fff;color:#32105f;cursor:pointer}</style><header class="hero"><h1>${storeName}</h1><p>${description}</p></header><aside class="privacy" id="privacy-consent" hidden role="dialog" aria-label="تنظیمات حریم خصوصی"><strong>تنظیمات حریم خصوصی</strong><p>برای اندازه‌گیری آمار بازدید و شناخت مسیر ورود مشتری، می‌توانیم یک شناسه مستعار روی همین مرورگر نگه داریم. بدون رضایت شما هیچ رویداد تحلیلی ثبت نمی‌شود.</p><button id="privacy-accept" type="button">موافقت با تحلیل بازدید</button><button id="privacy-reject" class="secondary" type="button">عدم موافقت</button></aside><main class="wrap"><section class="grid">${cards || '<p class="empty">فعلاً محصول فعالی در این فروشگاه ثبت نشده است.</p>'}</section><section class="checkout"><h2>ثبت درخواست خرید مستقیم از فروشنده</h2><p>این فرم فقط درخواست شما را برای فروشنده ثبت می‌کند؛ پرداختی انجام نمی‌شود و RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند. پس از بررسی درخواست، فروشنده برای هماهنگی خرید با شما ارتباط می‌گیرد. مبلغ کالا را مستقیماً به فروشنده می‌پردازید. پس از پرداخت، ارسال رسید از پیوند امن RINOVYX الزامی است؛ بدون ثبت رسید، فروش برای محاسبه کمیسیون ثبت نمی‌شود.</p><p>با انتخاب گزینه مربوط، اجازه می‌دهید نام و راه ارتباطی واردشده برای پیگیری همین درخواست در اختیار فروشنده قرار گیرد. فروشنده مسئول قیمت نهایی، دریافت وجه، تأیید پرداخت، ارسال، مرجوعی و پاسخ‌گویی درباره محصول است.</p><form id="order-intent-form"><label>نام و نام خانوادگی<input name="name" autocomplete="name" maxlength="160" required></label><label>شماره تماس<input name="phone" type="tel" autocomplete="tel" maxlength="32"></label><label>ایمیل<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>توضیحات اختیاری<textarea name="notes" maxlength="1000" rows="3"></textarea></label><label><input id="direct-terms" type="checkbox" required> می‌پذیرم که پرداخت مستقیماً به فروشنده انجام می‌شود و پس از پرداخت، رسید را از پیوند امن RINOVYX ارسال می‌کنم؛ بدون ثبت رسید، فروش برای محاسبه کمیسیون ثبت نمی‌شود.</label><label><input id="contact-share" type="checkbox" required> با اشتراک‌گذاری نام و راه ارتباطی من با فروشنده برای پیگیری این درخواست موافقم.</label><button type="submit">ارسال درخواست به فروشنده</button><p id="message" role="status" aria-live="polite"></p></form><small>برای ثبت درخواست، دست‌کم شماره تماس یا ایمیل لازم است. اطلاعات کارت و رمز بانکی را وارد نکنید. رسید پرداخت فقط پس از ثبت درخواست و از پیوند امن RINOVYX ارسال می‌شود.</small></section><button id="privacy-settings" class="privacy-settings" type="button">تنظیمات حریم خصوصی</button></main><script>
 (function(){
   var banner=document.getElementById("privacy-consent");
   var settings=document.getElementById("privacy-settings");
@@ -179,6 +166,18 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   var orderForm=document.getElementById("order-intent-form");
   var orderMessage=document.getElementById("message");
   var pendingIdempotencyKey=null;
+  try{
+    var savedReceiptUrl=sessionStorage.getItem("rinovyx.buyerReceiptUrl");
+    var savedOrderId=sessionStorage.getItem("rinovyx.buyerOrderId");
+    if(savedReceiptUrl && /^\\/buyer\\/receipt#token=[a-f0-9]{64}$/.test(savedReceiptUrl) && savedOrderId){
+      orderMessage.textContent="سفارش قبلی شما ثبت شده است. برای ادامه ارسال رسید: ";
+      var savedReceiptLink=document.createElement("a");
+      savedReceiptLink.href=savedReceiptUrl;
+      savedReceiptLink.textContent="ادامه ارسال رسید پرداخت";
+      savedReceiptLink.rel="noopener noreferrer";
+      orderMessage.appendChild(savedReceiptLink);
+    }
+  }catch(_storageError){}
   if(orderForm){
     orderForm.addEventListener("submit",function(event){
       event.preventDefault();
@@ -203,7 +202,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         notes:String(formData.get("notes")||"").trim()||null,
         items:selected,
         idempotencyKey:pendingIdempotencyKey||(pendingIdempotencyKey=crypto.randomUUID()),
-        termsVersion:"storefront-direct-settlement-v1",
+        termsVersion:"storefront-direct-settlement-v2",
         termsAccepted:true,
         shareContactWithSeller:true
       };
@@ -222,7 +221,16 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
-        orderMessage.textContent="درخواست شما ثبت شد. کد پیگیری: "+result.data.orderId+". پرداختی از طریق RINOVYX انجام نشده است.";
+        try{
+          sessionStorage.setItem("rinovyx.buyerReceiptUrl",result.data.buyerReceiptUrl);
+          sessionStorage.setItem("rinovyx.buyerOrderId",result.data.orderId);
+        }catch(_storageError){}
+        orderMessage.textContent="درخواست شما ثبت شد. کد پیگیری: "+result.data.orderId+". پس از پرداخت مستقیم به فروشنده، رسید را برای RINOVYX ارسال کنید: ";
+        var receiptLink=document.createElement("a");
+        receiptLink.href=result.data.buyerReceiptUrl;
+        receiptLink.textContent="ارسال رسید پرداخت";
+        receiptLink.rel="noopener noreferrer";
+        orderMessage.appendChild(receiptLink);
         orderForm.reset();
       }).catch(function(){
         orderMessage.textContent="ارتباط برقرار نشد. دوباره تلاش کنید؛ ثبت تکراری با همان کلید جلوگیری می‌شود.";
@@ -382,10 +390,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
            !/^[+0-9() .-]+$/u.test(value.phone))) ||
         (typeof value.notes === "string" &&
           (value.notes.length > 1000 || /[\u0000-\u001f\u007f-\u009f]/u.test(value.notes))) ||
-        value.termsVersion !== "storefront-direct-settlement-v1" ||
+        value.termsVersion !== "storefront-direct-settlement-v2" ||
         value.termsAccepted !== true || value.shareContactWithSeller !== true ||
         typeof value.idempotencyKey !== "string" ||
-        !/^[A-Za-z0-9._:-]{16,128}$/u.test(value.idempotencyKey) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.idempotencyKey) ||
         !Array.isArray(value.items) || value.items.length < 1 || value.items.length > 50) {
       response.status(400).json({ error: "invalid_order_intent_or_required_consent_missing" });
       return;
@@ -433,19 +441,35 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
-    void pool.query<{ result: { orderId: string; replayed: boolean } }>(
-      `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
-        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10
+
+    let buyerReceiptToken: string;
+    try {
+      buyerReceiptToken = createBuyerReceiptToken({
+        storefrontSlug: slug,
+        idempotencyKey: value.idempotencyKey as string,
+        requestDigest
+      }, process.env.RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY ?? "");
+    } catch {
+      response.status(503).json({ error: "buyer_receipt_token_unavailable" });
+      return;
+    }
+    const buyerReceiptTokenHashHex = createHash("sha256")
+      .update(buyerReceiptToken, "utf8")
+      .digest("hex");
+
+    void pool.query<{ result: { orderId: string; replayed: boolean; buyerReceiptTokenIssued: boolean } }>(
+      `SELECT public.rinovyx_submit_storefront_order_intent_v2(
+        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11
       ) AS result`,
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         JSON.stringify(items), value.idempotencyKey, requestDigest,
-        value.termsVersion, value.shareContactWithSeller
+        value.termsVersion, value.shareContactWithSeller, buyerReceiptTokenHashHex
       ]
     ).then(result => {
       const outcome = result.rows[0]?.result;
       if (!outcome || typeof outcome.orderId !== "string" ||
-          typeof outcome.replayed !== "boolean") {
+          typeof outcome.replayed !== "boolean" || outcome.buyerReceiptTokenIssued !== true) {
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
       response.status(outcome.replayed ? 200 : 201).json({
@@ -453,6 +477,9 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         status: "submitted_to_seller",
         paymentRequiredThroughRinovyx: false,
         buyerPaysSellerDirectly: true,
+        buyerReceiptToken,
+        buyerReceiptUploadPath: "/api/public/storefront/orders/receipt-evidence",
+        buyerReceiptUrl: `/buyer/receipt#token=${buyerReceiptToken}`,
         replayed: outcome.replayed
       });
     }).catch(error => {
@@ -467,6 +494,89 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     });
   });
 
+
+  router.get("/buyer/receipt", (_request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+    response.type("html").send(`<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>ارسال رسید پرداخت | RINOVYX</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#f5f6fa;color:#171923}
+main{max-width:560px;margin:8vh auto;background:#fff;border:1px solid #e2e4ec;border-radius:16px;padding:24px}
+h1{font-size:1.35rem}p{line-height:1.9;color:#444}
+label{display:block;margin:20px 0 8px}input,button{font:inherit}
+input{display:block;width:100%;margin-top:8px}
+button{padding:12px 18px;border:0;border-radius:8px;background:#172554;color:white;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#message{min-height:2em;margin-top:16px}
+</style></head>
+<body><main><h1>ارسال رسید پرداخت</h1>
+<p>پس از تأیید سفارش و پرداخت مستقیم مبلغ به فروشنده، تصویر یا فایل PDF رسید را از این صفحه برای RINOVYX ارسال کنید. فایل فقط در فضای امن خصوصی نگهداری می‌شود؛ اگر فضای ذخیره‌سازی امن فعال نباشد، ارسال انجام نخواهد شد.</p>
+<form id="receipt-form"><label for="receipt-file">فایل رسید پرداخت (JPG، PNG، WebP یا PDF؛ حداکثر ۵ مگابایت)</label>
+<input id="receipt-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+<button id="receipt-submit" type="submit">ارسال رسید</button></form>
+<p id="message" role="status" aria-live="polite"></p></main>
+<script>
+(function(){
+  var token=new URLSearchParams(location.hash.slice(1)).get("token");
+  try{
+    if(token && /^[a-f0-9]{64}$/.test(token))sessionStorage.setItem("rinovyx.buyerReceiptToken",token);
+    else token=sessionStorage.getItem("rinovyx.buyerReceiptToken");
+  }catch(_storageError){}
+  history.replaceState(null,"",location.pathname);
+  var form=document.getElementById("receipt-form");
+  var fileInput=document.getElementById("receipt-file");
+  var button=document.getElementById("receipt-submit");
+  var message=document.getElementById("message");
+  if(!token||!/^[a-f0-9]{64}$/.test(token)){
+    form.hidden=true;
+    message.textContent="پیوند رسید معتبر نیست. از پیوندی که پس از ثبت سفارش دریافت کردید دوباره وارد شوید.";
+    return;
+  }
+  form.addEventListener("submit",function(event){
+    event.preventDefault();
+    var file=fileInput.files&&fileInput.files[0];
+    if(!file){message.textContent="ابتدا فایل رسید را انتخاب کنید.";return;}
+    if(file.size<1||file.size>5*1024*1024){message.textContent="حجم فایل باید کمتر از ۵ مگابایت باشد.";return;}
+    button.disabled=true;
+    message.textContent="در حال ارسال امن رسید...";
+    fetch("/api/public/storefront/orders/receipt-evidence",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+token,"Content-Type":file.type},
+      body:file,
+      credentials:"omit",
+      referrerPolicy:"no-referrer",
+      cache:"no-store"
+    }).then(function(result){
+      return result.json().then(function(data){return {ok:result.ok,status:result.status,data:data};});
+    }).then(function(result){
+      if(!result.ok){
+        message.textContent=result.data.error==="private_receipt_storage_not_configured"
+          ?"در حال حاضر فضای امن بارگذاری رسید فعال نیست. لطفاً بعداً دوباره تلاش کنید."
+          :result.data.error==="order_not_ready_for_receipt_evidence"
+            ?"سفارش هنوز برای ارسال رسید آماده نیست. پس از تأیید فروشنده و پرداخت، دوباره تلاش کنید."
+            :"ارسال رسید انجام نشد. فایل و پیوند را بررسی کنید و دوباره تلاش کنید.";
+        button.disabled=false;
+        return;
+      }
+      message.textContent="رسید شما با موفقیت به RINOVYX ارسال و ثبت شد. کد پیگیری: "+result.data.evidenceId;
+      try{
+        sessionStorage.removeItem("rinovyx.buyerReceiptToken");
+        sessionStorage.removeItem("rinovyx.buyerReceiptUrl");
+        sessionStorage.removeItem("rinovyx.buyerOrderId");
+      }catch(_storageError){}
+      form.hidden=true;
+    }).catch(function(){
+      message.textContent="ارتباط برقرار نشد. دوباره تلاش کنید.";
+      button.disabled=false;
+    });
+  });
+})();
+</script></body></html>`);
+  });
 
   router.post(
     "/api/public/storefront/orders/receipt-evidence",

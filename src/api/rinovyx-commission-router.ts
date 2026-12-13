@@ -75,12 +75,10 @@ function validDate(value: string): boolean {
 
 /**
  * RINOVYX commission runtime foundation.
- * Assessment requires a persisted seller-submitted payment receipt event.
- * Campaign attribution is optional: seller-originated storefront orders are
- * eligible on the same terms as marketing-attributed orders. Current order
- * schema has no separate tax/shipping fields, so legacy total_minor_units is
- * used only under its explicit legacy calculation version. No buyer funds are
- * held or transferred here.
+ * Assessment requires buyer-submitted payment evidence bound to the order.
+ * Seller attestation is not a substitute. Campaign attribution is optional:
+ * seller-originated storefront orders are eligible on the same terms as
+ * marketing-attributed orders. No buyer funds are held or transferred here.
  */
 export function createRinovyxCommissionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
@@ -281,6 +279,17 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           return { kind: "not_eligible" as const };
         }
 
+        const buyerEvidence = await tx.query<{ evidence_id: string }>(
+          `SELECT evidence_id::text AS evidence_id
+             FROM rinovyx_private_buyer_receipt_evidence
+            WHERE tenant_id = $1 AND order_id = $2::uuid
+              AND evidence_status IN ('submitted', 'verified')
+            ORDER BY submitted_at ASC, evidence_id ASC
+            LIMIT 1`,
+          [tenantId, orderId]
+        );
+        if (!buyerEvidence[0]) return { kind: "buyer_payment_evidence_required" as const };
+
         const existing = await tx.query<AssessmentRow>(
           `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
                   currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
@@ -293,27 +302,6 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             FOR UPDATE`, [tenantId, orderId]
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
-
-        const paymentReceipts = await tx.query<{
-          receipt_id: string; financial_snapshot_id: string | null; calculation_version: string | null;
-          amount_minor_units: string; currency_code: string;
-        }>(
-          `SELECT receipt_id::text AS receipt_id,
-                  financial_snapshot_id::text AS financial_snapshot_id, calculation_version,
-                  amount_minor_units::text AS amount_minor_units, currency_code
-             FROM rinovyx_order_payment_receipts
-            WHERE tenant_id = $1 AND order_id = $2::uuid`, [tenantId, orderId]
-        );
-        const receipt = paymentReceipts[0];
-        if (!receipt) return { kind: "payment_receipt_required" as const };
-        if (order.calculation_version !== "legacy-subtotal-only-v1" &&
-            (receipt.financial_snapshot_id !== order.financial_snapshot_id ||
-             receipt.calculation_version !== order.calculation_version)) {
-          return { kind: "payment_receipt_required" as const };
-        }
-        if (receipt.amount_minor_units === "0" || receipt.currency_code !== order.currency_code) {
-          return { kind: "payment_receipt_required" as const };
-        }
 
         let eligible: bigint;
         let eligibleNet: bigint;
@@ -528,7 +516,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     }).then(result => {
       if (result.kind === "not_found") { response.status(404).json({ error: "order_not_found" }); return; }
       if (result.kind === "not_eligible") { response.status(409).json({ error: "order_not_eligible_for_commission" }); return; }
-      if (result.kind === "payment_receipt_required") { response.status(409).json({ error: "payment_receipt_required" }); return; }
+      if (result.kind === "buyer_payment_evidence_required") { response.status(409).json({ error: "buyer_payment_evidence_required" }); return; }
       if (result.kind === "financial_evidence_incomplete") { response.status(409).json({ error: "financial_evidence_incomplete" }); return; }
       if (result.kind === "policy_acceptance_required") { response.status(409).json({ error: "commission_policy_acceptance_required" }); return; }
       if (result.kind === "rate_not_configured") { response.status(409).json({ error: "commission_rate_not_configured" }); return; }

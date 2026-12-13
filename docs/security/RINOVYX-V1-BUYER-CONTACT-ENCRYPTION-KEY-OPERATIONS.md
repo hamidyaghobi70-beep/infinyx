@@ -42,3 +42,31 @@ The secret is never stored in PostgreSQL, GitHub, source code, fixtures, applica
 ## 5. Release gate
 
 **NO-GO** until the production secret is provisioned, stored in an approved secret manager, recovery is tested, key ownership and rotation procedures are assigned, and the seller UI is wired to the consent-gated contact endpoint. No key has been generated, committed, transmitted or installed by this migration work.
+
+## 6. Buyer receipt token derivation key
+
+The V1 buyer evidence link uses a separate server-only HMAC key:
+
+- Name: RINOVYX_BUYER_RECEIPT_TOKEN_HMAC_KEY
+- Format: canonical base64 encoding of exactly 32 cryptographically random bytes
+- Algorithm: HMAC-SHA-256, domain-separated and bound to storefront slug, order-intent idempotency key and normalized request digest
+- Persistence: only SHA-256(token) is stored in the order confirmation table; the raw bearer token is returned to the buyer and is never stored or logged
+- Replay: the same idempotent order request deterministically derives the same token, allowing safe retry after a lost response. Reusing the idempotency key with a different request digest is rejected by the order-intent function.
+
+Provision this key independently from the buyer-contact encryption key. Do not reuse the contact key, database password, bank key, or any other secret. Keep it stable for the full 180-day token lifetime. A key rotation before all active tokens expire would prevent deterministic recovery of tokens for retried requests; a versioned key ring and key-version column must be implemented before routine rotation. Losing the key can make a buyer's upload link unrecoverable if the initial response was lost.
+
+If this variable is missing or malformed, public order intake fails closed with HTTP 503. No production key has been generated or installed by this work.
+
+## 7. Private receipt storage gate
+
+The receipt upload route requires a private S3-compatible object-storage configuration:
+
+- RINOVYX_OBJECT_STORAGE_ENDPOINT
+- RINOVYX_OBJECT_STORAGE_BUCKET
+- RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID
+- RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY
+- RINOVYX_OBJECT_STORAGE_REGION
+
+The bucket must be private by provider policy. The API uses short-lived, object-specific signed PUT/HEAD/GET/DELETE URLs and verifies uploaded byte length, content type and SHA-256 metadata before recording evidence. The application must not expose raw object keys or public object URLs.
+
+Missing or invalid storage configuration fails closed with HTTP 503. No bucket, storage account, access key or paid service has been provisioned by this work. Verify provider privacy controls, retention, backup, deletion and cost before enabling buyer uploads in a live environment.
