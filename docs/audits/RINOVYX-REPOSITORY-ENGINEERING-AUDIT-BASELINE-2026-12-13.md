@@ -534,3 +534,10 @@ PR #224 replaces the obsolete starter README and adds a V1 documentation index. 
 ## Package identity remediation — PR #225 (2026-12-13)
 
 PR #225 updates the active V1 package manifest and lockfile to `rinovyx`, sets the product description to RINOVYX AI Business Operating System, and adds a consistency test. Exact head `7a8ababf933a8014040ecc8e49caa6d6223cee66` passed all 10 CI jobs in run #49104970841. PR #225 remains Draft and unmerged. The older main-targeted PR #216 is not merged because its Cloudflare build remains failed/not deployed and its base comparison is diverged.
+
+
+## PR #223 final exact-head refresh
+
+The PR branch received one concurrent commit (`869c1a9`) that aligns the browser mock with the source fulfillment contract: completing fulfilment sets order status to `fulfilled`. This was inspected against `src/api/rinovyx-fulfillment-router.ts` and retained; the only follow-up test change selects the remaining cancellable draft order.
+
+Final head `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` passed both Browser E2E runs (#49105329444 and #49105339698) and all 10 full CI jobs in run #49105339683. PR #223 remains Draft and unmerged.
