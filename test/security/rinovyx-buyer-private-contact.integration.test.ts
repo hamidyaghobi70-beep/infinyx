@@ -75,10 +75,10 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
       expect(privateView.rows[0]).toMatchObject({
         buyer_name: "خریدار خصوصی", buyer_email: null, buyer_phone: null, buyer_notes: null
       });
-      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_name_ciphertext)).toBe("Buyer Example");
-      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_email_ciphertext)).toBe("buyer@example.test");
-      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_phone_ciphertext)).toBe("+989121234567");
-      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_notes_ciphertext)).toBe("Private delivery note");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_name_ciphertext, "name")).toBe("Buyer Example");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_email_ciphertext, "email")).toBe("buyer@example.test");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_phone_ciphertext, "phone")).toBe("+989121234567");
+      expect(decryptBuyerContactField(privateView.rows[0]!.buyer_notes_ciphertext, "notes")).toBe("Private delivery note");
     } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
