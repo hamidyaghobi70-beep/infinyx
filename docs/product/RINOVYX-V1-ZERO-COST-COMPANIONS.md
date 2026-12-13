@@ -16,8 +16,8 @@ The V1 baseline is a deterministic, local rule-based responder. It uses versione
 - Authenticated `POST /api/companion/turn` endpoint mounted behind the existing OIDC web-session and CSRF boundary.
 - Customer chat page at `/companion`, using the existing `/auth/session` CSRF bootstrap and same-origin API request; no conversation history is persisted in browser storage.
 - Restrictive page Content Security Policy with a same-origin external client script.
-- Strict request allowlist, 4,000-character input bound, no-store response headers, and a dedicated 30 requests / 15-minute IP limiter backed by the shared PostgreSQL rate-limit table with a separate namespace.
-- Automated tests for voice distinction, Persian normalization, safety routing, product fact restraint, explicit fallback, authentication, validation, and rate-limiting behavior.
+- Strict request allowlist, 4,000-character input bound, no-store response headers, and a dedicated 30 requests / 15-minute per-authenticated-account limiter backed by the shared PostgreSQL rate-limit table with a separate namespace. Family members sharing one network do not consume one another's allowance.
+- Automated tests for voice distinction, Persian normalization, safety routing, product fact restraint, explicit fallback, authentication, validation, per-account rate-limit isolation, and rate-limiting behavior.
 
 ## Explicit non-goals
 
