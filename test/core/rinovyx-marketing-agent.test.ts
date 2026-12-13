@@ -236,6 +236,29 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
   });
 
+  it("suppresses only the unsafe field while preserving unrelated seller-provided facts", () => {
+    const unsafeBusiness = createRinovyxMarketingDraft({
+      ...base,
+      businessDescription: "فروش محصولات با درمان قطعی مشکلات پوستی."
+    });
+    expect(unsafeBusiness.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(unsafeBusiness.variants.join(" ")).toContain(base.productDescription);
+    expect(unsafeBusiness.variants.join(" ")).not.toContain("درمان قطعی");
+    expect(unsafeBusiness.variants.join(" ")).not.toContain("فروش محصولات با درمان قطعی");
+    expect(unsafeBusiness.variants[2]).not.toContain("درباره فروشگاه:");
+    expect(unsafeBusiness.reviewStatus).toBe("blocked");
+
+    const unsafeCategory = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: "ضد‌دیابت"
+    });
+    expect(unsafeCategory.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(unsafeCategory.variants.join(" ")).toContain(base.productDescription);
+    expect(unsafeCategory.variants.join(" ")).not.toContain("ضد‌دیابت");
+    expect(unsafeCategory.categoryGuidance.categoryLabel).toBeNull();
+    expect(unsafeCategory.reviewStatus).toBe("blocked");
+  });
+
   it("screens seller business descriptions before inserting them into promotional copy", () => {
     const draft = createRinovyxMarketingDraft({
       ...base,
