@@ -79,6 +79,7 @@ describe("PostgresSecurityAuditSink", () => {
     expect(db.calls.map((call) => call.sql)).toEqual([
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
+      "SELECT set_config('app.user_id', $1, true)",
       expect.stringContaining("FROM tenant_memberships"),
       expect.stringContaining("INSERT INTO security_audit_events"),
       "COMMIT"
