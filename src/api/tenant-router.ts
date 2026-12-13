@@ -258,7 +258,7 @@ export function createTenantRouter(pool: Pool): Router {
       permission: "tenant.members.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => transaction.query<TenantMemberSummaryRow>(
-        `SELECT role, status
+        `SELECT DISTINCT ON (user_id) role, status
            FROM tenant_memberships
           WHERE tenant_id = $1
           ORDER BY user_id, generation DESC`,
