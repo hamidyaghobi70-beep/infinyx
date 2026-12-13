@@ -290,7 +290,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
   });
 
   it("publishes only available products and disables legacy mediated buyer-order SQL functions", async () => {
-    const result = await adminPool.query<{ storefront_definition: string; order_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean; encrypted_order_definition: string; encrypted_order_public_execute: boolean; encrypted_order_runtime_execute: boolean; legacy_direct_runtime_execute: boolean; buyer_contact_read_definition: string; buyer_contact_read_public_execute: boolean; buyer_contact_read_runtime_execute: boolean }>(`
+    const result = await adminPool.query<{ storefront_definition: string; order_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean; encrypted_order_definition: string; encrypted_order_public_execute: boolean; encrypted_order_runtime_execute: boolean; attributed_order_wrapper_definition: string; attributed_order_wrapper_public_execute: boolean; attributed_order_wrapper_runtime_execute: boolean; legacy_direct_runtime_execute: boolean; buyer_contact_read_definition: string; buyer_contact_read_public_execute: boolean; buyer_contact_read_runtime_execute: boolean }>(`
       SELECT pg_get_functiondef('public.rinovyx_get_public_storefront(text)'::regprocedure) AS storefront_definition,
              pg_get_functiondef('public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)'::regprocedure) AS order_definition,
              EXISTS (
