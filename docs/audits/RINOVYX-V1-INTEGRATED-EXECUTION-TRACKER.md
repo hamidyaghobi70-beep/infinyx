@@ -227,3 +227,23 @@ Remaining acceptance:
 - Public order submission remains fail-closed until re-scoped and tested.
 - Existing buyer receipt evidence and mediated-finance code is legacy implementation, not proof that the approved direct-settlement V1 flow is complete.
 - Public release remains blocked pending end-to-end acceptance, staging verification, mobile/device checks, backup/restore evidence, security review, production configuration review, and explicit Founder release approval.
+
+
+## Direct-settlement implementation inspection — 2026-12-13
+
+Verified in current code:
+- Seller-side POST /store/orders creates tenant-owned draft sale/order records with integer minor-unit amounts and item snapshots.
+- Seller-side POST /store/orders/:orderId/payment-receipt records the seller's assertion that the buyer paid directly to the seller; database owns the timestamp and the operation is idempotent. This is an attestation, not bank verification by RINOVYX.
+- Commission assessment currently requires a matching seller-recorded customer-payment receipt event, a fulfilled eligible order, immutable financial snapshots and accepted commission policy. This is conceptually compatible with direct buyer-to-seller payment, but policy-version/rate reconciliation and full acceptance tests remain mandatory.
+- Merchant commission payment submission and platform finance verification routes are for money owed to RINOVYX, not buyer purchase funds.
+- The public storefront page copy was updated to say buyers pay sellers directly and RINOVYX does not receive or process purchase money. A regression assertion was updated accordingly.
+- Subscription catalog currently leaves every plan in draft with no price version, entitlement version or effective date. The PostgreSQL subscription payment adapter is explicitly dormant and is not wired to an API/provider. Therefore subscription purchase is not launch-ready.
+- No subscription API router is currently mounted in the RINOVYX API router list.
+
+Remaining direct-settlement release work:
+1. Reconcile the commission runtime's V2 terms dependency with the actual approved V1 commercial contract and ensure old policy versions are not accidentally published to new sellers.
+2. Verify the seller-side order/sale record can be created and completed without buyer checkout or buyer receipt upload; ensure sale capture, fulfilment, seller attestation, commission assessment and commission payment form one tested path.
+3. Add commission and subscription revenue accounting as separate platform-receipt classes; finish subscription invoice issuance, payment submission/reconciliation and entitlement activation before offering paid plans.
+4. Decide and implement the approved V1 commission schedule/version and current subscription plan/pricing/entitlement catalog; do not activate draft plans or silently reuse V2 terms.
+5. Keep legacy buyer receipt upload/status and mediated checkout endpoints inaccessible for V1 unless a separately approved use case remains. Public order POST is still 503.
+6. Complete automated tests and staging verification for the updated storefront disclosure and direct-settlement journey. CI for the latest commits is pending at time of tracker update.
