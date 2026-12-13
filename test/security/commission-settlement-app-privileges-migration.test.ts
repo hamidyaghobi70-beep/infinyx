@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/092_infinyx_commission_settlement_app_privileges.cjs");
+const migration = require("../../migrations/093_infinyx_commission_settlement_app_privileges.cjs");
 
-describe("commission settlement app privilege migration 092", () => {
+describe("commission settlement app privilege migration 093", () => {
   it("grants only required tenant workflow operations and preserves append-only evidence", () => {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
