@@ -1,3 +1,5 @@
+import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
+
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
 
 export interface RinovyxMarketingProductContext {
@@ -42,8 +44,10 @@ function safeDestination(value: string | null): string | null {
   try {
     const parsed = new URL(candidate);
     const hostname = parsed.hostname.toLowerCase();
-    const isRinovyxHost = hostname === "rinovyx.ir" || hostname.endsWith(".rinovyx.ir");
-    if (parsed.protocol !== "https:" || !isRinovyxHost || parsed.username || parsed.password || parsed.port) return null;
+    const suffix = ".rinovyx.ir";
+    const slug = hostname.endsWith(suffix) ? hostname.slice(0, -suffix.length) : "";
+    if (parsed.protocol !== "https:" || !isValidRinovyxStorefrontSlug(slug) ||
+        parsed.username || parsed.password || parsed.port) return null;
     return parsed.toString();
   } catch {
     return null;
