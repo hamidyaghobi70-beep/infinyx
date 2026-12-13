@@ -74,6 +74,15 @@ describe("RINOVYX commission revenue reconciliation", () => {
     )).toMatchObject({ status: "mismatch", reason: "bank_currency_mismatch" });
   });
 
+  it("never allocates the same bank transaction to two commission submissions", () => {
+    expect(reconcileCommissionPaymentAgainstBankFeed(
+      submission, [transaction], "rinovyx-platform-revenue-account", ["bank-tx-0001"]
+    )).toMatchObject({
+      status: "already_processed",
+      reason: "bank_transaction_already_allocated"
+    });
+  });
+
   it("does not replay a submission that is already verified or rejected", () => {
     expect(reconcileCommissionPaymentAgainstBankFeed(
       { ...submission, state: "verified" }, [transaction], "rinovyx-platform-revenue-account"
