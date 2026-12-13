@@ -69,3 +69,10 @@ This decision supersedes older mediated-checkout and verified-seller-bank-instru
 - Do not display unverified seller bank details as platform-approved instructions. Do not create buyer receipt upload or buyer-payment verification as a V1 launch dependency.
 - The existing public order endpoint's fail-closed response remains in place until its behavior is re-scoped and tested as a non-payment enquiry/order-intent path. Do not enable it merely by removing the 503.
 - The seller receiving-account onboarding, buyer payment verification, buyer receipt handling, seller payout and mediated buyer/seller payment flow described in superseded sections are not V1 requirements under this decision.
+
+
+## V1 direct-settlement order-intent implementation (2026-12-13)
+
+The public `POST /api/public/storefront/orders` endpoint now records a non-payment seller-directed order intent. It requires the buyer to accept direct seller settlement and separately consent to sharing the submitted name/contact details with that seller. The server validates selected active products, quantities, stock, the seller's accepted V3 terms and a request idempotency key. The database creates a draft storefront order and immutable product/category/commission-policy snapshots.
+
+This endpoint does not initiate payment, receive buyer funds, create buyer receipt evidence, issue a buyer receipt token, or trigger a platform financial review. The buyer pays the seller directly outside RINOVYX. Seller confirmation, fulfilment and seller-reported payment attestation remain distinct subsequent actions. The current rate limiter is process-local and is not suitable for multi-instance public production; a shared limiter is still a release requirement.
