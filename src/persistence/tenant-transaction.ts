@@ -143,6 +143,7 @@ export async function withTenantTransaction<Result>(
     let membership: {
       membership_id: string;
       role: string;
+      status: string;
       generation: number;
       version: string | number;
     } | undefined;
@@ -150,14 +151,14 @@ export async function withTenantTransaction<Result>(
       const result = await client.query<{
         membership_id: string;
         role: string;
+        status: string;
         generation: number;
         version: string | number;
       }>(
-        `SELECT membership_id::text AS membership_id, role, generation, version
+        `SELECT membership_id::text AS membership_id, role, status, generation, version
            FROM tenant_memberships
           WHERE tenant_id = $1
             AND internal_user_id = $2::uuid
-            AND status = 'active'
           ORDER BY generation DESC
           LIMIT 1
           FOR SHARE`,
@@ -170,6 +171,7 @@ export async function withTenantTransaction<Result>(
     }
 
     if (!membership ||
+        membership.status !== "active" ||
         !["owner", "admin", "manager", "editor", "viewer"].includes(membership.role) ||
         !Number.isSafeInteger(membership.generation) ||
         membership.generation < 1) {
