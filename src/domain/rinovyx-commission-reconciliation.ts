@@ -46,7 +46,8 @@ export type CommissionReconciliationResult =
         | "bank_amount_mismatch"
         | "bank_currency_mismatch"
         | "bank_evidence_unverified"
-        | "submission_not_pending";
+        | "submission_not_pending"
+        | "bank_transaction_already_allocated";
       readonly statementId: string;
       readonly tenantId: string;
     };
@@ -57,7 +58,8 @@ const MAX_BIGINT = 9_223_372_036_854_775_807n;
 export function reconcileCommissionPaymentAgainstBankFeed(
   submission: CommissionPaymentSubmissionForReconciliation,
   bankTransactions: readonly TrustedCommissionBankTransaction[],
-  expectedPlatformAccountRef: string
+  expectedPlatformAccountRef: string,
+  consumedTransactionIds: readonly string[] = []
 ): CommissionReconciliationResult {
   const base = { statementId: submission.statementId, tenantId: submission.tenantId };
   if (submission.state !== "submitted") {
@@ -82,7 +84,10 @@ export function reconcileCommissionPaymentAgainstBankFeed(
   }
 
   const transaction = candidates[0]!;
-  if (transaction.accountRef !== expectedPlatformAccountRef) {
+  if (consumedTransactionIds.includes(transaction.transactionId)) {
+    return { status: "already_processed", reason: "bank_transaction_already_allocated", ...base };
+  }
+  if (!expectedPlatformAccountRef || transaction.accountRef !== expectedPlatformAccountRef) {
     return { status: "mismatch", reason: "wrong_platform_account", ...base };
   }
   if (transaction.authenticity !== "verified") {
