@@ -43,7 +43,7 @@ The following are concrete implementation areas in the active V1 code line. Thei
 - **Modular monolith, not microservices.** Logical module boundaries exist inside one application/runtime. Independent service deployment is not assumed.
 - **Default runtime and authenticated runtime are different.** The private authenticated API is opt-in and must be reviewed through its actual bootstrap/composition path; a router or factory existing in source does not prove it is active.
 - **Production activation is intentionally blocked.** Configuration rejects authenticated API activation in production. Do not remove this containment guard to force a deployment.
-- **Private Staging is not provisioned.** No production provider, identity realm, database, secret manager, or external service should be inferred from configuration examples or tests.
+- **Private Staging is not provisioned.** Render in Frankfurt is the selected staging target, but no dedicated staging service or durable audit store is provisioned. No production provider, identity realm, database, secret manager, or external service should be inferred from configuration examples or tests.
 - **Tenant authorization is separate from agent reasoning.** Agents cannot bypass the operation gateway, tenant permission checks, domain validation, audit, or approval requirements.
 - **PostgreSQL and SQLite have distinct responsibilities.** Do not assume one atomic transaction across domain persistence and the Core audit store.
 - **Direct-settlement evidence is not payment processing.** Seller-reported payment attestation is explicitly unverified; RINOVYX must not be described as holding buyer funds or performing bank settlement based on this code.
