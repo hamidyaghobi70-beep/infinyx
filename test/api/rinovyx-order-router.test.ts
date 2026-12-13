@@ -163,6 +163,8 @@ describe("RINOVYX Order API boundary", () => {
     expect(orderInsert?.values[1]).toBe(tenantId);
     expect(orderInsert?.values[2]).toBe(customerId);
     expect(orderInsert?.values[3]).toBe(campaignId);
+    expect(orderInsert?.sql).not.toContain("acquisition_class_snapshot");
+    expect(orderInsert?.sql).toContain("order_origin");
     expect(calls.some(call => call.sql.includes("INSERT INTO order_items"))).toBe(true);
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
