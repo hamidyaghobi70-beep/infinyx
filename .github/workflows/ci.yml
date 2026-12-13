@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      # Keep the isolated RINOVYX attribution remediation under full CI and browser verification.
       - fix/rinovyx-*
       - foundation/repository-foundation
       - release/**
