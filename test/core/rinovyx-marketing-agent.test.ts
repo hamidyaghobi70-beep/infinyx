@@ -32,6 +32,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.audienceHypotheses.length).toBeGreaterThanOrEqual(2);
     expect(draft.audienceHypotheses.join(" ")).toContain("فرضیه");
     expect(draft.contentStrategy).toContain("اینستاگرام");
+    expect(draft.campaignBrief.objective).toContain("ویترین رسمی");
+    expect(draft.campaignBrief.metricAvailability).toBe("requires_instrumentation");
+    expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
+    expect(draft.campaignBrief.experimentHypothesis).toContain("فرضیه");
     expect(draft.readinessScore).toBe(100);
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
   });
@@ -42,6 +46,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const offline = createRinovyxMarketingDraft({ ...base, channel: "offline" });
     expect(referral.contentStrategy).not.toBe(instagram.contentStrategy);
     expect(offline.contentStrategy).toContain("QR");
+    expect(offline.campaignBrief.recommendedMetric).toContain("QR");
+    expect(referral.campaignBrief.objective).toContain("ارجاعی");
   });
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
@@ -105,6 +111,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.safetyNotes.join(" ")).toContain("انتشار");
     expect(draft.safetyNotes.join(" ")).toContain("اجازه صریح فروشنده");
     expect(draft.safetyNotes.join(" ")).toContain("هزینه‌ای");
+    expect(draft.campaignBrief.executionMode).toBe("manual_review_only");
   });
 
   it("removes control characters from untrusted product text", () => {
