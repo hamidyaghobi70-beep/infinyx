@@ -320,7 +320,7 @@ PR #143 remains Open/Draft/Unmerged on branch `feature/security-foundation-v1-in
 - PR-event CI run `49104023861`: all 9 GitHub Actions jobs passed, including PostgreSQL RLS, Keycloak OIDC/PostgreSQL BFF interoperability, dependency audit, and Node 22/24 on Ubuntu, macOS and Windows.
 - Browser E2E run `49104023825`: passed.
 - Separate Cloudflare check `Workers Builds: infinyx`: failed and reported `Not deployed`. It is not one of the successful GitHub Actions jobs and is not evidence of a successful release.
-- The Cloudflare GitHub App check metadata identifies a Worker service target named `infinyx` in the `production` namespace. Ownership, current live traffic and dashboard configuration are not established; do not modify or disconnect it without Founder direction.
+- The Cloudflare Workers and Pages GitHub App check metadata identifies a Worker script target named `infinyx` in the `production` namespace. The App's own description says it automatically deploys code to Cloudflare when a pull request is merged. The failed check does not prove a successful deployment or live traffic, and account ownership is not established; however, merging a code PR may trigger a production deployment. Do not merge or disconnect this integration without explicit Founder verification and direction.
 
 The Bank Melli implementation is a provider-neutral deterministic reconciliation core plus a narrow worker interface, restricted database role, TLS-only dedicated-pool constructor, immutable evidence tables, transaction idempotency and a database-backed expiring lease. It is not a Bank Melli integration. No Bank Melli adapter, credentials, active account binding, dedicated service login membership, scheduler or provider polling configuration exists. Migration 040 is forward-only and has not been run in production.
 
@@ -397,3 +397,15 @@ Current constraints:
 - A paid persistent disk or a separately engineered durable audit-store alternative would be required. No paid plan, disk, database, service or deployment was created.
 
 A read-only service configuration inspection also found that at least one service named as a private demo has an unrestricted all-IPv4 network allowlist. Application-level authentication was not verified in this inspection. Do not describe that service as network-private or place real customer data in it until the Founder approves an access-control remediation. No service configuration, allowlist, deployment or suspension was changed.
+
+## 28. Cloudflare GitHub App deployment hazard — merge hold
+
+Exact PR #228 head `ca7606a86c082763a0b5fae662d2f1354ed53394` has a failed external check from the installed Cloudflare Workers and Pages GitHub App:
+
+- Check name: `Workers Builds: infinyx`.
+- Check run: `151084693972`.
+- Check metadata links to script `infinyx` under the `production` namespace.
+- The GitHub App description explicitly says it automatically deploys code to Cloudflare when a pull request is merged.
+- The check failed; it is not evidence of a successful deployment or live traffic.
+
+This is a potential production-deployment path, not merely an unrelated status badge. It conflicts with the recorded Render hosting choice and the Founder's earlier statement that no Cloudflare project was intentionally created. Actual account ownership and live traffic have not been verified. **Do not merge any code PR that could trigger this integration** until the Founder verifies the Cloudflare account/script and decides whether the integration should be disconnected/disabled or retained intentionally. No Cloudflare settings, GitHub App installation, service, or deployment have been modified.
