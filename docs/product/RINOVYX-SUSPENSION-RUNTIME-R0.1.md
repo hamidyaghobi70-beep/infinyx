@@ -38,3 +38,7 @@ Both commands are mounted under the authenticated tenant API and require the exi
 - \`POST /commission/suspensions/reactivate?tenantId=...\` with an empty JSON object
 
 A start request before the specified Tehran cutoff returns \`409 settlement_cutoff_not_reached\`. Disputed positive balances, unclosed statements, or the absence of an unpaid undisputed balance return explicit conflict responses. Reactivation returns a conflict until both the minimum time and verified settlement conditions are met.
+
+## DEC-FIN-09 V0.1 policy boundary — 2026-12-09
+
+The authenticated `POST /commission/suspensions/start` command is disabled in V0.1 and returns `404 commission_suspension_not_enabled_in_v01`. The 24-hour due clock routes an obligation to manual finance review only; it does not authorize an arrears-based store restriction. The reactivation command remains available only as a restoration safeguard for any pre-existing legacy suspension record. No automatic worker, scheduler or access restriction is authorized. Any future restriction requires a separate Founder decision and operational authorization, valid notice, human review, appeal and restoration safeguards.
