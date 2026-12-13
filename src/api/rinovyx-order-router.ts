@@ -22,6 +22,9 @@ interface OrderRow {
   readonly status: OrderStatus;
   readonly fulfillment_status: "not_started" | "preparing" | "dispatched" | "completed";
   readonly order_origin?: string | null;
+  readonly acquisition_class_snapshot?: "seller_owned_channel" | "rinovyx_agent" | "rinovyx_platform" | "unknown";
+  readonly acquisition_channel_snapshot?: string | null;
+  readonly acquisition_actor_snapshot?: string;
   readonly currency_code: string;
   readonly currency_minor_unit_exponent: number;
   readonly subtotal_minor_units: string;
@@ -80,6 +83,9 @@ function iso(value: Date | string | null): string | null {
 function serialize(row: OrderRow) {
   return {
     orderId: row.order_id, customerId: row.customer_id, status: row.status, fulfillmentStatus: row.fulfillment_status, orderOrigin: row.order_origin ?? null,
+    acquisitionClass: row.acquisition_class_snapshot ?? "unknown",
+    acquisitionChannel: row.acquisition_channel_snapshot ?? null,
+    acquisitionActor: row.acquisition_actor_snapshot ?? "unverified",
     currencyCode: row.currency_code,
     currencyMinorUnitExponent: row.currency_minor_unit_exponent,
     subtotal: formatMinor(row.subtotal_minor_units, row.currency_minor_unit_exponent),
