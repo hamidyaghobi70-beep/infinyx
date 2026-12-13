@@ -30,6 +30,12 @@ export interface RinovyxMarketingCampaignBrief {
 export type RinovyxMarketingReviewStatus = "blocked" | "needs_input" | "ready_for_seller_review";
 export type RinovyxMarketingQualityStatus = "pass" | "needs_attention" | "blocked";
 
+export interface RinovyxMarketingCategoryGuidance {
+  readonly categoryLabel: string | null;
+  readonly messageFocus: string;
+  readonly detailsToClarify: readonly string[];
+}
+
 export interface RinovyxMarketingQualityCheck {
   readonly key: string;
   readonly status: RinovyxMarketingQualityStatus;
@@ -38,7 +44,7 @@ export interface RinovyxMarketingQualityCheck {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.8.0";
+  readonly version: "0.9.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -60,6 +66,7 @@ export interface RinovyxMarketingDraft {
   readonly primaryMarketingAngle: "product_facts" | "information_completion";
   readonly strategyRationale: string;
   readonly qualityChecks: readonly RinovyxMarketingQualityCheck[];
+  readonly categoryGuidance: RinovyxMarketingCategoryGuidance;
   readonly recommendedActions: readonly string[];
   readonly safetyNotes: readonly string[];
 }
@@ -140,6 +147,72 @@ function selectProductSticker(category: string, productName: string): string {
   if (/(تابلو|دکور|دکوراسیون|هنری|صنایع دستی|خانه|آشپزخانه)/u.test(signal)) return "🖼️";
   if (/(اسباب‌بازی|بازی کودک|کودک|نوزاد)/u.test(signal)) return "🧸";
   return "✨";
+}
+
+function getCategoryMarketingGuidance(productCategory: string): RinovyxMarketingCategoryGuidance {
+  const normalized = normalizeSellerClaimText(productCategory);
+  const rules: Array<{
+    pattern: RegExp;
+    focus: string;
+    details: readonly string[];
+  }> = [
+    {
+      pattern: /پوشاک|کیف و کفش/u,
+      focus: "جزئیات قابل‌اندازه‌گیری انتخاب محصول را برجسته کن؛ نه توصیف‌های کلی درباره کیفیت یا تناسب.",
+      details: ["جنس و ترکیب پارچه یا متریال", "اندازه‌ها و راهنمای سایز", "رنگ‌ها و مدل‌های واقعاً موجود", "روش نگهداری"]
+    },
+    {
+      pattern: /زیورآلات|اکسسوری/u,
+      focus: "شفافیت جنس، اندازه و جزئیات ساخت را در اولویت قرار بده؛ ادعای اصالت یا عیار بدون مدرک ممنوع است.",
+      details: ["جنس دقیق و مستند", "ابعاد، وزن یا اندازه", "نوع قفل یا اتصالات در صورت مرتبط بودن", "روش نگهداری"]
+    },
+    {
+      pattern: /آرایشی|مراقبت شخصی/u,
+      focus: "اطلاعات ترکیبات و شیوه استفاده را روشن کن؛ از ادعاهای درمانی یا نتیجه قطعی خودداری کن.",
+      details: ["فهرست ترکیبات", "حجم یا وزن", "روش مصرف و هشدارهای درج‌شده", "اطلاعات تولیدکننده و مجوزهای قابل استناد"]
+    },
+    {
+      pattern: /مواد غذایی|خوراکی/u,
+      focus: "شفافیت ترکیبات، مقدار و شرایط نگهداری را مقدم بر ادعاهای سلامتی یا کیفیت قرار بده.",
+      details: ["ترکیبات و مواد حساسیت‌زا", "وزن یا حجم", "تاریخ تولید و انقضا", "شرایط نگهداری"]
+    },
+    {
+      pattern: /خانه و آشپزخانه|دکوراسیون|مبلمان|لوازم خانگی/u,
+      focus: "کاربرد را فقط در کنار مشخصات فیزیکی و محدودیت‌های واقعی محصول معرفی کن.",
+      details: ["جنس و متریال", "ابعاد و وزن یا ظرفیت", "اقلام همراه", "روش نصب، استفاده یا نگهداری"]
+    },
+    {
+      pattern: /موبایل|کامپیوتر|الکترونیک/u,
+      focus: "سازگاری و مشخصات فنی دقیق از صفت‌های تبلیغاتی مهم‌ترند.",
+      details: ["مدل دقیق و مشخصات فنی", "سازگاری با دستگاه‌ها یا نسخه‌ها", "اقلام داخل بسته", "شرایط خدمات پس از فروش مستند"]
+    },
+    {
+      pattern: /اسباب.?بازی|محصولات کودک/u,
+      focus: "اطلاعات سازنده درباره گروه سنی و نکات ایمنی را بدون حدس یا تعمیم منتقل کن.",
+      details: ["گروه سنی اعلام‌شده توسط سازنده", "جنس و ابعاد", "هشدارها و دستورالعمل ایمنی", "اقلام داخل بسته"]
+    },
+    {
+      pattern: /کتاب|نوشت.?افزار/u,
+      focus: "مشخصات نسخه و ساختار محصول را برای انتخاب دقیق‌تر روشن کن.",
+      details: ["نویسنده، ناشر یا برند", "تعداد صفحات یا برگ‌ها", "قطع، نوع جلد یا جنس کاغذ", "زبان یا نسخه"]
+    },
+    {
+      pattern: /ابزار|قطعات/u,
+      focus: "تناسب فنی و ایمنی استفاده را بر اساس مشخصات مستند توضیح بده.",
+      details: ["مدل و مشخصات فنی", "ظرفیت، توان یا اندازه", "سازگاری و کاربرد مجاز", "اقلام همراه و هشدار ایمنی"]
+    }
+  ];
+  const matched = rules.find(rule => rule.pattern.test(normalized));
+  return {
+    categoryLabel: productCategory || null,
+    messageFocus: matched?.focus ?? "ابتدا هویت و مشخصات قابل بررسی محصول را روشن کن؛ تا زمان دریافت اطلاعات بیشتر از حدس‌زدن کاربرد یا مخاطب خودداری کن.",
+    detailsToClarify: matched?.details ?? [
+      "جنس یا مواد سازنده",
+      "ابعاد، اندازه یا ظرفیت",
+      "کاربرد اعلام‌شده توسط فروشنده یا سازنده",
+      "اقلام همراه و شرایط استفاده یا نگهداری"
+    ]
+  };
 }
 
 function buildCallToAction(destinationUrl: string | null, productName: string): string {
@@ -247,6 +320,7 @@ export function createRinovyxMarketingDraft(
     "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
   ];
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
+  const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
   const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: ["معرفی سریع محصول", "تمرکز بر اطلاعات ثبت‌شده", "دعوت به بررسی پیش از انتخاب"],
@@ -304,6 +378,9 @@ export function createRinovyxMarketingDraft(
   if (claimReviewReasons.length > 0) {
     recommendedActions.push("ادعاها و اطلاعات علامت‌گذاری‌شده را با مدارک معتبر بررسی کنید؛ تا آن زمان در محتوای تبلیغاتی استفاده نشوند.");
   }
+  if (!marketingProductCategory) {
+    recommendedActions.push("دسته‌بندی محصول را در اطلاعات فروشگاه مشخص کنید تا پیشنهادهای بازاریابی دقیق‌تر شوند.");
+  }
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
@@ -321,6 +398,13 @@ export function createRinovyxMarketingDraft(
       explanation: approvedProductDescription.length >= 20
         ? "توضیحات کافی برای ساخت پیش‌نویس مبتنی بر اطلاعات ثبت‌شده وجود دارد؛ صحت آن مستقلاً تأیید نشده است."
         : "توضیحات کافی و قابل استفاده وجود ندارد یا تا زمان بازبینی از محتوای تبلیغاتی کنار گذاشته شده است."
+    },
+    {
+      key: "category_context",
+      status: marketingProductCategory ? "pass" : "needs_attention",
+      explanation: marketingProductCategory
+        ? "دسته‌بندی از مقدار ثبت‌شده محصول و فهرست مجاز سیستم دریافت شده است."
+        : "دسته‌بندی ثبت‌شده در دسترس نیست؛ پیشنهادهای دسته‌محور فعلاً عمومی باقی می‌مانند."
     },
     {
       key: "store_context",
@@ -365,7 +449,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.8.0",
+    version: "0.9.0",
     mode: "local_rules_no_external_ai",
     productName,
     channel: context.channel,
@@ -390,6 +474,7 @@ export function createRinovyxMarketingDraft(
     primaryMarketingAngle,
     strategyRationale,
     qualityChecks,
+    categoryGuidance,
     recommendedActions,
     safetyNotes: [
       "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت فروشنده است و باید پیش از انتشار بررسی شود.",
