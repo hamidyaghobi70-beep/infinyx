@@ -148,18 +148,20 @@ export function createRinovyxMarketingDraft(
   const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
   // V1 is Iran-first: only the platform accounting currency is accepted here.
   const hasCurrency = normalizedCurrency === "IRR";
-  const lowerDescription = productDescription.toLocaleLowerCase("en-US");
+  // Scan every seller-controlled description that can enter generated copy.
+  const lowerSellerCopy = (productDescription + " " + businessDescription).toLocaleLowerCase("en-US");
   const claimReviewReasons: string[] = [];
-  if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerDescription)) {
+  if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerSellerCopy)) {
     claimReviewReasons.push("توضیح محصول حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
   }
-  if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerDescription)) {
+  if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerSellerCopy)) {
     claimReviewReasons.push("توضیح محصول حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
   }
-  if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerDescription)) {
+  if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerSellerCopy)) {
     claimReviewReasons.push("ادعای اصالت یا اصل‌بودن محصول شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
   }
   const approvedProductDescription = claimReviewReasons.length === 0 ? productDescription : "";
+  const approvedBusinessDescription = claimReviewReasons.length === 0 ? businessDescription : "";
   const missingInformation: string[] = [];
   if (!hasProductName) missingInformation.push("نام محصول");
   if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
@@ -169,7 +171,7 @@ export function createRinovyxMarketingDraft(
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "توضیحات «" + productName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
+    ? "اطلاعات ثبت‌شده درباره «" + productName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
     : "هنوز اطلاعات «" + productName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const greetings: [string, string, string] = [
@@ -187,7 +189,7 @@ export function createRinovyxMarketingDraft(
       detail + " هر سؤالی درباره جزئیاتش داشتی، بهتره قبل از ثبت درخواست خرید، از اطلاعات صفحه فروشگاه مطمئن بشی. " + productSticker,
     greetings[2] + "\n\n" +
       "«" + productName + "» در فروشگاه «" + storeName + "» معرفی شده. " +
-      (business ? businessDescription + " " : "") + detail +
+      (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") + detail +
       " اگه برات جالبه، از صفحه رسمی فروشگاه جزئیاتش رو ببین. " + productSticker
   ];
   const variantAngles: [string, string, string] = ["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"];
