@@ -109,7 +109,8 @@ exports.up = pgm => {
       RETURN false;
     END;
     $function$;
-    REVOKE ALL ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) TO infinyx_app;
 
     CREATE FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
       requested_slug text,
