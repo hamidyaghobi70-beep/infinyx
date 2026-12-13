@@ -35,7 +35,7 @@ describe("RINOVYX trusted storefront attribution migration 084", () => {
     const sql = sqlText();
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.rinovyx_record_seller_campaign_acquisition");
     expect(sql).toContain("RETURN false");
-    expect(sql).toContain("FROM PUBLIC, infinyx_app");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) TO infinyx_app");
   });
 
   it("preserves the encrypted order path, optional unknown fallback, and forward-only evidence", () => {
