@@ -39,19 +39,19 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("Atelier");
     expect(response.text).toContain("Handmade item");
     expect(response.text).toContain("خرید مستقیم از فروشنده");
-    expect(response.text).toContain("RINOVYX پرداخت خرید را دریافت یا پردازش نمی‌کند");
+    expect(response.text).toContain("RINOVYX هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
     expect(response.text).toContain("عدم موافقت");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("removeItem(visitorKeyName)");
     expect(response.text).not.toContain("order-form");
-    expect(response.text).not.toContain('name="phone"');
+    expect(response.text).toContain('name="phone"');
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
-    expect(response.text).toContain("مبلغ کالا را مستقیم به فروشنده بپردازید");
+    expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
