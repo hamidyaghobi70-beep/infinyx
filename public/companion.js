@@ -58,6 +58,8 @@
     if (!message || busy || !csrfToken) return;
     busy = true;
     send.disabled = true;
+    for (const choice of choices) choice.disabled = true;
+    chat.setAttribute("aria-busy", "true");
     status.textContent = "در حال پاسخ‌گویی";
     addMessage("user", "شما", message);
     input.value = "";
@@ -89,6 +91,8 @@
     } finally {
       busy = false;
       send.disabled = false;
+      for (const choice of choices) choice.disabled = false;
+      chat.removeAttribute("aria-busy");
       input.focus();
     }
   });
