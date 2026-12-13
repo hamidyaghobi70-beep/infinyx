@@ -25,7 +25,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
     expect(draft.variants[1]).toContain("مشخصات این کرم مرطوب‌کننده رو");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
-    expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
     expect(draft.mode).toBe("local_rules_no_external_ai");
@@ -165,7 +165,7 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "دکور و خانه",
       productDescription: "تابلو عکس با طرح ثبت‌شده در مشخصات فروشگاه."
     });
-    expect(decor.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(decor.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
     expect(decor.variants[0]).toContain("🖼️");
     expect(decor.variants[0]).toContain("تابلو عکس");
     expect(decor.variants.join(" ")).not.toContain("✨ تابلو عکس");
@@ -176,7 +176,7 @@ describe("RINOVYX conversational brand voice", () => {
 \n  it("always opens every generated promotional variant with the required greeting", () => {
     const draft = createRinovyxMarketingDraft(base);
     for (const variant of draft.variants) {
-      expect(variant.startsWith("سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨")).toBe(true);
+      expect(variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨")).toBe(true);
     }
   });
 
@@ -185,7 +185,7 @@ describe("RINOVYX conversational brand voice", () => {
       ...base,
       productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
     });
-    expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
     expect(draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمینی/u);
   });
 });
