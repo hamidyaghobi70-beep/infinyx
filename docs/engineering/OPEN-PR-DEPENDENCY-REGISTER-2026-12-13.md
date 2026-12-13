@@ -172,7 +172,7 @@ The migration-082 filename collision with PR #220 remains open and is analyzed s
 The exact-head CI evidence for PR #221 was clarified from the GitHub Actions run metadata:
 
 - Run `49102279964` on SHA `9defc7d4f172649c2c674e3fcb31c4d859c2949e` was a **push** event, not a `pull_request` event. All 10 GitHub Actions jobs succeeded, including PostgreSQL RLS, historical migration upgrade, dependency audit, OIDC/BFF interoperability and the OS/Node matrix.
-- A separate Cloudflare Workers check on that SHA concluded `failure`. It is not one of the 10 GitHub Actions jobs and did not deploy. Treat it as an external integration check, not as application-test evidence.
+- A separate Cloudflare Workers check on that SHA concluded `failure`. It is not one of the 10 GitHub Actions jobs and does not evidence a successful deployment. Treat it as an external integration check, not as application-test evidence.
 - The earlier review note is therefore narrowed: successful exact-head push CI existed; the missing evidence was specifically a PR-event run against the V1 base.
 
 ### PR #221 changes after the review
@@ -190,7 +190,7 @@ The initial provenance-remediation candidates exposed two test issues, both corr
 
 - PR #220 and PR #221 still each introduce a different migration numbered 082. This is a confirmed hard conflict: `scripts/check-migrations.mjs` rejects duplicate three-digit prefixes and `npm run db:migrate:check` therefore fails when both files are present. The collision remains unresolved and must be reconciled once on a combined candidate; Migration 083 does not remove that conflict.
 - The new provenance gate deliberately withholds contact for `rinovyx_agent`, `rinovyx_platform`, `unknown`, and unverified orders. The positive PostgreSQL integration test creates an active seller campaign, records attribution through the trusted SECURITY DEFINER writer under the `infinyx_app` session identity, snapshots verified seller-owned provenance onto an order, and verifies that the getter returns decryptable contact. The same suite verifies that unknown-provenance orders return no contact; the direct-settlement acceptance test now expects withholding for its unknown-provenance order. Agent/platform/unknown cases remain fail-closed by the exact-class SQL predicate; agent/platform positive data writers are not yet implemented.
-- The PR remains Draft and unmerged. The separate Cloudflare Workers check concluded `failure` on the latest head; it is not one of the 10 passing GitHub Actions jobs and reported no deployment. No merge, production migration, deployment, or branch deletion was performed.
+- The PR remains Draft and unmerged. The separate Cloudflare Workers check concluded `failure` on the latest head; it is not one of the 10 passing GitHub Actions jobs and did not report a successful deployment. No merge, production migration, deployment, or branch deletion was performed.
 
 ## 11. PR #223 browser-flow overlap review — 2026-12-13
 
@@ -202,7 +202,7 @@ PR #223 is not only a workflow-trigger change. Its exact patch overlaps PR #220 
 
 PR #223 exact head `54eb8d8b2c027da26eb3246b2aa7e634e8a0f250` has successful Browser E2E runs for both push (`49105339698`) and pull_request (`49105329444`) events, plus successful general CI on push (`49105339683`). The general CI workflow did not run on a pull_request event for this V1 base; its own PR branch filter remains a separate gap.
 
-The separate Cloudflare Workers check failed and reported no deployment. PR #223 remains Draft and unmerged. Its three overlapping files must be reconciled with PR #220 before a combined integration candidate is validated.
+The separate Cloudflare Workers check failed and did not report a successful deployment. PR #223 remains Draft and unmerged. Its three overlapping files must be reconciled with PR #220 before a combined integration candidate is validated.
 ## 12. PR #222 runtime environment and hosting review — 2026-12-13
 
 PR #222 adds the private runtime environment template and staging runbook. Review found that the new documentation declared `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY` mandatory, but the runtime config schema did not yet require or validate it. The isolated PR now:
@@ -297,6 +297,19 @@ Candidate PR: [#228 — technical candidate for V1 remediation](https://github.c
 - Migration ledger: 80 numbered migration files, no duplicate prefixes; historical-upgrade expectation is 80.
 - GitHub Actions CI run `49110158147`: **all 10 jobs passed**, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/OIDC/BFF integration.
 - Browser E2E run `49110158169`: **passed**.
-- Separate `Workers Builds: infinyx` check: **failed**. It is an external Cloudflare-provided check, not part of the 10 successful GitHub Actions jobs; no deployment occurred.
+- Separate `Workers Builds: infinyx` check: **failed**. It is an external Cloudflare-provided check, not part of the 10 successful GitHub Actions jobs; no successful deployment is evidenced by that failed check.
 
 This validates the technical composition of the #220/#221/#223 changes on one exact head. It does **not** clear the active V1 payment-evidence/commission-settlement policy blocker documented in Section 16 and Section 18. PR #228 remains Draft and unmerged; no production migration, deployment or financial operation was performed.
+## 21. Cloudflare GitHub App check metadata clarification — 2026-12-13
+
+The latest `Workers Builds: infinyx` check on PR #228 head `87eaf9b9c09ecb4f3dc64888cc54623953679c5b` was inspected beyond its conclusion field:
+
+- Check run ID: `151068037987`.
+- GitHub App: `cloudflare-workers-and-pages` (Cloudflare's GitHub App).
+- Check details target: Cloudflare dashboard path `/workers/services/view/infinyx/production/builds/a26f3263-67fe-4f19-8355-eb26f1bd93b6`.
+- Script label: `infinyx`; environment path: `production`.
+- Check conclusion: `failure`.
+
+This is stronger evidence than a generic external status: the Cloudflare GitHub App is connected to the repository and the check metadata references a configured Worker service target named `infinyx` in the `production` namespace. It does **not** establish who created or owns that configuration, whether a live Worker currently serves traffic, or whether this failed build deployed anything. The failed check does not evidence a successful deployment. This conflicts with the earlier assumption that no Cloudflare target exists, so that assumption is withdrawn pending account-owner verification.
+
+Do not modify, deploy, disconnect or delete the Cloudflare integration from this repository without explicit Founder direction. The selected hosting target remains Render/Frankfurt; this Cloudflare service target is an unexplained external integration to investigate separately.
