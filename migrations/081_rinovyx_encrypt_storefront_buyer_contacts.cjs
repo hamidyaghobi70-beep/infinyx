@@ -22,13 +22,13 @@ exports.up = pgm => {
         AND buyer_notes IS NULL
       ),
       ADD CONSTRAINT rinovyx_buyer_contact_name_ciphertext_shape CHECK (
-        buyer_name_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
+        buyer_name_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
       ),
       ADD CONSTRAINT rinovyx_buyer_contact_email_ciphertext_shape CHECK (
-        buyer_email_ciphertext IS NULL OR buyer_email_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
+        buyer_email_ciphertext IS NULL OR buyer_email_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
       ),
       ADD CONSTRAINT rinovyx_buyer_contact_phone_ciphertext_shape CHECK (
-        buyer_phone_ciphertext IS NULL OR buyer_phone_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
+        buyer_phone_ciphertext IS NULL OR buyer_phone_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
       ),
       ADD CONSTRAINT rinovyx_buyer_contact_notes_ciphertext_shape CHECK (
         buyer_notes_ciphertext IS NULL OR buyer_notes_ciphertext ~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
@@ -56,9 +56,9 @@ exports.up = pgm => {
         encrypted_phone := NULLIF(current_setting('app.rinovyx_buyer_phone_ciphertext', true), '');
         encrypted_notes := NULLIF(current_setting('app.rinovyx_buyer_notes_ciphertext', true), '');
         IF encrypted_name IS NULL
-           OR encrypted_name !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
-           OR (encrypted_email IS NOT NULL AND encrypted_email !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
-           OR (encrypted_phone IS NOT NULL AND encrypted_phone !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
+           OR encrypted_name !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
+           OR (encrypted_email IS NOT NULL AND encrypted_email !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
+           OR (encrypted_phone IS NOT NULL AND encrypted_phone !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
            OR (encrypted_notes IS NOT NULL AND encrypted_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
            OR (encrypted_email IS NULL AND encrypted_phone IS NULL) THEN
           RAISE EXCEPTION 'Encrypted buyer contact envelope is missing or invalid' USING ERRCODE = '22023';
@@ -118,10 +118,10 @@ exports.up = pgm => {
     BEGIN
       IF requested_slug IS NULL OR requested_slug !~ '^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$'
          OR buyer_name IS NULL
-         OR buyer_name !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$'
+         OR buyer_name !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$'
          OR (buyer_email IS NULL AND buyer_phone IS NULL)
-         OR (buyer_email IS NOT NULL AND buyer_email !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
-         OR (buyer_phone IS NOT NULL AND buyer_phone !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
+         OR (buyer_email IS NOT NULL AND buyer_email !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
+         OR (buyer_phone IS NOT NULL AND buyer_phone !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$')
          OR (buyer_notes IS NOT NULL AND buyer_notes !~ '^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]*$')
          OR request_idempotency_key IS NULL
          OR request_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$'
