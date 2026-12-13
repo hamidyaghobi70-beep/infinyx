@@ -33,7 +33,7 @@ function fakeDatabase() {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
       if (failures.has(sql)) throw new Error("sensitive database detail");
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("rinovyx_lock_active_tenant_membership")) {
         return { rows: [{
           membership_id: "00000000-0000-4000-8000-000000000010",
           role: "owner", generation: 1, version: "1"
@@ -90,7 +90,7 @@ describe("withTenantTransaction", () => {
     expect(db.calls.map((call) => call.sql)).toEqual([
       "BEGIN",
       "SELECT set_config('app.tenant_id', $1, true)",
-      "SELECT membership_id::text AS membership_id, role, generation, version\n           FROM tenant_memberships\n          WHERE tenant_id = $1\n            AND internal_user_id = $2::uuid\n            AND status = 'active'\n          ORDER BY generation DESC\n          LIMIT 1\n          FOR SHARE",
+      "SELECT membership_id, role, generation, version\n           FROM public.rinovyx_lock_active_tenant_membership($1, $2::uuid)",
       "SELECT value FROM tenant_records WHERE tenant_id = $1",
       "COMMIT"
     ]);
