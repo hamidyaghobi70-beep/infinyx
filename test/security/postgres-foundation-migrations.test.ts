@@ -204,6 +204,8 @@ describe("RINOVYX bank reconciliation migration", () => {
       "GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction",
       "TO infinyx_bank_reconciliation",
       "REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid)",
+      "public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC, infinyx_app",
       "FROM PUBLIC, infinyx_app",
       "Invalid RINOVYX bank evidence transition"
     ]) expect(sql).toContain(fragment);
