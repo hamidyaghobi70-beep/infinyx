@@ -261,3 +261,22 @@ Release consequence:
 - Do not merge PR #212 as a shortcut. First reconcile the stacked PRs and their authoritative contracts; ensure the integration branch includes only approved, non-conflicting policy and code.
 - The direct-settlement V1 decision in the current head supersedes any contrary mediated-payment text in PR #202 or its descendants.
 - The V1 commission version, category rates, payment due/review wording and seller re-acceptance requirements must be frozen in one authoritative version before commercial activation.
+
+
+## V1 direct-settlement policy implementation update — 2026-12-13
+
+Implemented in the integration branch (not deployed):
+- Added immutable seller policy `pilot-2026-12-v3` with SHA-256 `bd926cf6d6ad09183b37d96dc00a7766743aef22561abc62127fbfc90b9672c0`.
+- V3 carries forward the reviewed V2 category-rate rows and gross-before-store-discount basis, but replaces the old mediated-payment and automatic-suspension language with the Founder-approved direct buyer-to-seller settlement model.
+- Added forward-only migration 077. It refuses duplicate V3 publication, validates the expected V2 source digest and rate-row count, copies rates into a new immutable version, and updates database validation so both historical V2 and new V3 assessments require the correct gross basis. Existing V1/V2 history is not rewritten.
+- Commission policy read and acceptance now serve V3. Storefront publication requires explicit V3 acceptance; previous V1/V2 acceptance does not count as V3 consent.
+- Seller payment-receipt endpoint now describes and returns a seller-reported, unverified attestation of direct buyer-to-seller payment. It no longer enqueues that customer payment into the legacy 24-hour finance-review/suspension outbox. Response explicitly states that RINOVYX did not receive the funds and that no independent verification occurred.
+- Added policy fingerprint/content tests and migration 077 safety tests.
+
+Important remaining code audit:
+- Verify product-to-order-item category/rate snapshot population uses the newly accepted V3 policy version; do not assume V3 migration alone proves this path.
+- Review legacy buyer receipt upload endpoints and remove them from V1 storefront journey if they are still exposed.
+- Confirm platform finance review is scoped to seller commission payments owed to RINOVYX, not seller-reported buyer payment attestations.
+- Run the full TypeScript, unit, PostgreSQL migration, RLS and end-to-end CI matrix against the latest head before considering this implementation verified.
+
+No migration was run against any database. No merge, deployment, production activation or real payment was performed.
