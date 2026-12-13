@@ -84,7 +84,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
-  it("allows contact retrieval only for verified seller-owned acquisition snapshots", async () => {
+  it("does not accept seller-entered campaign codes as proof of seller-owned acquisition", async () => {
     const tenantId = `buyer-contact-seller-owned-${randomUUID()}`;
     const customerId = randomUUID();
     const campaignId = randomUUID();
@@ -119,7 +119,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS recorded",
           [tenantId, customerId, campaignId]
         );
-        expect(attribution.rows).toEqual([{ recorded: true }]);
+        expect(attribution.rows).toEqual([{ recorded: false }]);
       } finally {
         await attributionClient.query("RESET SESSION AUTHORIZATION").catch(() => undefined);
         attributionClient.release();
@@ -144,13 +144,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
           [tenantId, orderId]
         );
         expect(result.rows).toHaveLength(1);
-        expect(result.rows[0]!.contact).toMatchObject({
-          name: expect.any(String),
-          email: expect.any(String),
-          phone: expect.any(String),
-          notes: expect.any(String)
-        });
-        expect(decryptBuyerContactField(result.rows[0]!.contact.name, "name")).toBe("Seller-Owned Buyer");
+        expect(result.rows[0]!.contact).toBeNull();
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
