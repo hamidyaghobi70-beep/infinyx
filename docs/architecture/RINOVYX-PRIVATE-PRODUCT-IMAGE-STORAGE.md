@@ -1,0 +1,56 @@
+# RINOVYX Private Product Image Storage
+
+## Scope
+
+This implementation adds authenticated seller API support for one private image per product. It does not expose an upload control in the seller UI and does not add product images to the public storefront. Those integrations remain separate acceptance steps.
+
+## API
+
+- `POST /api/store/products/:productId/image?tenantId=...`
+  - Requires the authenticated seller session, CSRF boundary, verified active tenant membership, and `product.update`.
+  - Accepts raw request bodies only for `image/jpeg`, `image/png`, or `image/webp`.
+  - Request body is capped at 5 MiB. The server rejects unsupported content encodings and returns 413 for oversized requests.
+  - The server checks file signatures and basic container structure; it does not yet decode and re-encode images. Do not treat signature checks as a complete malware or polyglot defense.
+  - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
+  - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
+  - Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
+- `GET /api/store/products/:productId/image?tenantId=...`
+  - Requires `product.read` and active tenant authorization.
+  - Returns a signed GET URL with a 120-second lifetime and `Cache-Control: no-store`.
+
+## Required runtime configuration
+
+Set all five S3-compatible storage values in the private staging environment:
+
+- `RINOVYX_OBJECT_STORAGE_ENDPOINT` — HTTPS endpoint origin, without a path, query, or fragment.
+- `RINOVYX_OBJECT_STORAGE_BUCKET` — private bucket name.
+- `RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID`
+- `RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY`
+- `RINOVYX_OBJECT_STORAGE_REGION`
+
+After independently verifying that the bucket has no public access policy or public ACL, the operator must also set:
+
+- `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true`
+
+The confirmation flag is an operator rollout gate, not a technical proof of provider policy. Missing, partial, malformed, or unconfirmed configuration fails closed with HTTP 503. No credentials belong in source control, test fixtures, or client code.
+
+## Database controls
+
+Migration 090 creates `rinovyx_private_product_images` with:
+- A composite tenant/product foreign key.
+- One image record per product.
+- JPEG/PNG/WebP content-type allowlist.
+- A 5 MiB metadata size ceiling and 32-byte SHA-256 constraint.
+- Forced row-level security bound to `app.tenant_id`.
+- No PUBLIC table privileges; the application role receives only SELECT, INSERT, and UPDATE.
+
+## Release gates still outstanding
+
+1. Add a trusted image decoder/re-encoder and test malformed, oversized-dimension, and polyglot samples before broad activation.
+2. Run provider-backed private staging tests against the actual bucket, including PUT/HEAD/GET/DELETE, metadata consistency, timeout, retry, and cleanup behavior.
+3. Independently inspect the bucket policy and verify anonymous access is denied.
+4. Add durable orphan-object reconciliation/lifecycle cleanup; current replacement and failure cleanup is best-effort.
+5. Integrate seller UI and published storefront rendering only after the backend and provider acceptance gates pass.
+6. Keep production and public checkout closed until the existing RINOVYX release gates are satisfied.
+
+No migration has been applied to any live database by this change, and no deployment or bucket configuration has been performed.
