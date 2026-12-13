@@ -26,7 +26,7 @@ exports.up = pgm => {
       bank_code varchar(32) NOT NULL CHECK (bank_code ~ '^[a-z0-9-]{2,32}$'),
       provider_code varchar(64) NOT NULL CHECK (provider_code = btrim(provider_code) AND length(provider_code) BETWEEN 2 AND 64),
       account_fingerprint varchar(128) NOT NULL UNIQUE
-        CHECK (length(account_fingerprint) = 64 AND account_fingerprint ~ '^[a-f0-9]{64}')
+        CHECK (length(account_fingerprint) = 64 AND account_fingerprint ~ '^[a-f0-9]{64}'),
       currency_code varchar(3) NOT NULL CHECK (currency_code ~ '^[A-Z]{3}$'),
       status varchar(16) NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'active', 'disabled')),
