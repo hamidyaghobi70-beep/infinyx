@@ -67,6 +67,59 @@ const dashboard = (name = "فروشگاه آزمایشی") => ({
   }]
 });
 
+
+const workspaceCapabilitiesByRole = {
+  owner: {
+    canManageStoreSettings: true, canReadMembers: true, canManageMembers: true,
+    canReadCustomers: true, canCreateCustomers: true, canUpdateCustomers: true,
+    canReadProducts: true, canCreateProducts: true, canUpdateProducts: true,
+    canReadOrders: true, canCreateOrders: true, canUpdateOrders: true, canCancelOrders: true,
+    canReadBuyerContact: true, canManageFollowUps: true,
+    canReadMarketing: true, canManageMarketing: true, canSuggestSalesReplies: true,
+    canReadCommissions: true, canManageCommissions: true, canRecordOrderPaymentReceipt: true,
+    canReadReports: true
+  },
+  admin: {
+    canManageStoreSettings: true, canReadMembers: true, canManageMembers: true,
+    canReadCustomers: true, canCreateCustomers: true, canUpdateCustomers: true,
+    canReadProducts: true, canCreateProducts: true, canUpdateProducts: true,
+    canReadOrders: true, canCreateOrders: true, canUpdateOrders: true, canCancelOrders: true,
+    canReadBuyerContact: true, canManageFollowUps: true,
+    canReadMarketing: true, canManageMarketing: true, canSuggestSalesReplies: true,
+    canReadCommissions: true, canReadReports: true
+  },
+  manager: {
+    canReadMembers: true, canReadCustomers: true, canCreateCustomers: true, canUpdateCustomers: true,
+    canReadProducts: true, canCreateProducts: true, canUpdateProducts: true,
+    canReadOrders: true, canCreateOrders: true, canUpdateOrders: true, canCancelOrders: true,
+    canReadBuyerContact: true, canReadMarketing: true, canManageMarketing: true,
+    canSuggestSalesReplies: true, canReadCommissions: true, canReadReports: true
+  },
+  editor: {
+    canReadMembers: true, canReadCustomers: true, canCreateCustomers: true, canUpdateCustomers: true,
+    canReadProducts: true, canCreateProducts: true, canUpdateProducts: true,
+    canReadOrders: true, canCreateOrders: true, canUpdateOrders: true,
+    canManageFollowUps: true, canReadMarketing: true, canManageMarketing: true, canReadCommissions: true
+  },
+  viewer: {
+    canReadMembers: true, canReadCustomers: true, canReadProducts: true,
+    canReadOrders: true, canReadMarketing: true, canReadCommissions: true, canReadReports: true
+  }
+};
+function addWorkspaceCapabilities(body) {
+  if (!body || !Array.isArray(body.workspaces)) return body;
+  return {
+    ...body,
+    workspaces: body.workspaces.map(item => ({
+      ...item,
+      capabilities: {
+        ...(workspaceCapabilitiesByRole[item.role] ?? workspaceCapabilitiesByRole.viewer),
+        ...(item.capabilities ?? {})
+      }
+    }))
+  };
+}
+
 async function newPage(workspaceResponse) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
@@ -163,7 +216,7 @@ async function newPage(workspaceResponse) {
     }
     currentWorkspaceResponse = {
       status: 200,
-      body: { workspaces: [{ tenantId: "tenant-created", name: body.name }] }
+      body: { workspaces: [{ tenantId: "tenant-created", name: body.name, role: "owner", membershipId: "10000000-0000-4000-8000-000000000104" }] }
     };
     await route.fulfill({
       status: 201,
@@ -337,7 +390,7 @@ async function newPage(workspaceResponse) {
     await route.fulfill({
       status: currentWorkspaceResponse.status,
       contentType: "application/json",
-      body: JSON.stringify(currentWorkspaceResponse.body)
+      body: JSON.stringify(addWorkspaceCapabilities(currentWorkspaceResponse.body))
     });
   });
   await page.route("**/api/workspaces/*/dashboard", async route => {
