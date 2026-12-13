@@ -1,0 +1,83 @@
+import type { Pool } from "pg";
+import type { VerifiedBankTransaction } from "./bank-reconciliation.js";
+
+export interface AuthenticatedBankFeedPage {
+  readonly providerCode: string;
+  readonly transactions: readonly VerifiedBankTransaction[];
+  readonly nextCursor: string | null;
+}
+
+export interface BankFeedAdapter {
+  /**
+   * Must authenticate the bank/provider response and return only final,
+   * posted transactions. Provider-specific signature, TLS, OAuth and cursor
+   * semantics belong in the adapter, never in the generic reconciliation core.
+   */
+  fetchPostedTransactions(cursor: string | null): Promise<AuthenticatedBankFeedPage>;
+}
+
+export interface BankReconciliationResult {
+  readonly transaction: VerifiedBankTransaction;
+  readonly outcome: "matched" | "unmatched" | "duplicate";
+  readonly reason?: string;
+  readonly bankTransactionId?: string;
+  readonly paymentSubmissionId?: string;
+}
+
+/**
+ * Runs with a dedicated database pool whose login role is a member of
+ * infinyx_bank_reconciliation. Never pass the ordinary web/API pool here.
+ * Each database function call is atomic and independently idempotent.
+ */
+export async function reconcileAuthenticatedBankFeedPage(
+  servicePool: Pool,
+  page: AuthenticatedBankFeedPage
+): Promise<readonly BankReconciliationResult[]> {
+  if (!servicePool || typeof servicePool.query !== "function" ||
+      !page || typeof page.providerCode !== "string" ||
+      page.providerCode.length < 2 || page.providerCode.length > 64 ||
+      !Array.isArray(page.transactions)) {
+    throw new TypeError("Invalid authenticated bank feed page.");
+  }
+
+  const results: BankReconciliationResult[] = [];
+  for (const transaction of page.transactions) {
+    if (transaction.provider !== page.providerCode ||
+        transaction.amountMinorUnits !== String(BigInt(transaction.amountMinorUnits)) ||
+        !/^[1-9][0-9]{0,17}$/u.test(transaction.amountMinorUnits) ||
+        transaction.currencyCode !== transaction.currencyCode.toUpperCase() ||
+        !/^[A-Z]{3}$/u.test(transaction.currencyCode) ||
+        !Number.isFinite(Date.parse(transaction.occurredAt)) ||
+        !Number.isFinite(Date.parse(transaction.postedAt ?? transaction.occurredAt))) {
+      throw new TypeError("Bank adapter returned a non-canonical transaction.");
+    }
+    const postedAt = transaction.postedAt ?? transaction.occurredAt;
+    const response = await servicePool.query<{ result: Record<string, unknown> }>(
+      "SELECT public.rinovyx_reconcile_bank_transaction($1, $2, $3, $4, $5::bigint, $6, $7::timestamptz, $8::timestamptz, $9, 'posted') AS result",
+      [
+        transaction.provider,
+        transaction.destinationAccountFingerprint,
+        transaction.externalTransactionId,
+        transaction.paymentReference,
+        transaction.amountMinorUnits,
+        transaction.currencyCode,
+        transaction.occurredAt,
+        postedAt,
+        transaction.payloadDigest
+      ]
+    );
+    const value = response.rows[0]?.result;
+    if (!value || typeof value !== "object" ||
+        !["matched", "unmatched", "duplicate"].includes(String(value.kind))) {
+      throw new Error("Bank reconciliation database returned an invalid result.");
+    }
+    results.push({
+      transaction,
+      outcome: value.kind as BankReconciliationResult["outcome"],
+      ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
+      ...(typeof value.bankTransactionId === "string" ? { bankTransactionId: value.bankTransactionId } : {}),
+      ...(typeof value.paymentSubmissionId === "string" ? { paymentSubmissionId: value.paymentSubmissionId } : {})
+    });
+  }
+  return results;
+}
