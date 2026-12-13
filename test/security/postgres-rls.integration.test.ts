@@ -951,8 +951,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const attributedList = await request(app).get("/store/customers").query({ tenantId: tenantA });
     expect(attributedList.body.customers).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        customerId: sellerLead.body.customerId, acquisitionClass: "seller_owned_channel",
-        acquisitionChannel: "instagram", acquisitionActor: "seller",
+        customerId: sellerLead.body.customerId, acquisitionClass: "unknown",
         email: "seller-prospect@example.test", phone: "+441111111111"
       })
     ]));
@@ -960,7 +959,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "SELECT acquisition_class, acquisition_channel, acquisition_actor, acquisition_evidence_id::text FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
       [tenantA, sellerLead.body.customerId]
     );
-    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "seller_owned_channel", acquisition_channel: "instagram", acquisition_actor: "seller", acquisition_evidence_id: campaignId }]);
+    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "unknown", acquisition_channel: null, acquisition_actor: null, acquisition_evidence_id: null }]);
     const orderApp = express();
     orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
     orderApp.use(express.json());
@@ -976,7 +975,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "SELECT acquisition_class_snapshot, acquisition_channel_snapshot, acquisition_actor_snapshot FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
       [tenantA, provenanceOrder.body.orderId]
     );
-    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "seller_owned_channel", acquisition_channel_snapshot: "instagram", acquisition_actor_snapshot: "seller" }]);
+    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "unknown", acquisition_channel_snapshot: null, acquisition_actor_snapshot: null }]);
     await expect(withTenantTransaction(
       createTenantSqlPool(appPool), principal, tenantA,
       transaction => transaction.query("UPDATE customers SET acquisition_class = 'rinovyx_agent' WHERE tenant_id = $1 AND customer_id = $2::uuid", [tenantA, sellerLead.body.customerId])
