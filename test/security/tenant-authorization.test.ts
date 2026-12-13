@@ -10,6 +10,16 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("owner", "commission.payment.verify")).toBe(false);
   });
 
+  it("limits decrypted buyer-contact access to owner, admin and manager roles", () => {
+    expect(TENANT_PERMISSIONS).toContain("order.buyer_contact.read");
+    for (const role of ["owner", "admin", "manager"] as const) {
+      expect(evaluateTenantPermission(role, "order.buyer_contact.read")).toBe(true);
+    }
+    for (const role of ["editor", "viewer"] as const) {
+      expect(evaluateTenantPermission(role, "order.buyer_contact.read")).toBe(false);
+    }
+  });
+
   it("restricts customer payment receipt declarations to the store owner", () => {
     expect(TENANT_PERMISSIONS).toContain("order.payment.receipt.record");
     expect(evaluateTenantPermission("owner", "order.payment.receipt.record")).toBe(true);
