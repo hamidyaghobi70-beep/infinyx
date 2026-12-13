@@ -931,6 +931,17 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     next(error);
   };
 
+  const productImageAuthenticationGuard: RequestHandler = (request, response, next) => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    next();
+  };
+
   const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
     const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
@@ -942,6 +953,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
 
   router.post(
     "/store/products/:productId/image",
+    productImageAuthenticationGuard,
     productImageContentTypeGuard,
     express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
     productImageBodyErrorHandler,
