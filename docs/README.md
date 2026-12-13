@@ -7,6 +7,7 @@ This is the navigation hub for engineers, reviewers, security assessors and prod
 ## New engineer entry point
 
 1. [Engineering onboarding guide](engineering/ENGINEERING-ONBOARDING.md) — product/technical orientation, architecture map, stack, local checks and contribution workflow.
+2. [Technical architecture review map](engineering/TECHNICAL-ARCHITECTURE-REVIEW-MAP.md) — source-first architecture, runtime activation, agent governance, tenancy and external review checklist.
 2. [V1 integrated execution tracker](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — implementation status, evidence, blockers and acceptance path.
 3. [Architecture overview](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/architecture/overview.md) and [module boundaries](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/architecture/module-boundaries.md).
 4. [Security baseline](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/security/security-baseline.md) and [production-readiness gates](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/operations/PRODUCTION-READINESS-GATES.md).
