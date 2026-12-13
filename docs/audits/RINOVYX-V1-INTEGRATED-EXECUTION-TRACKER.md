@@ -165,3 +165,9 @@ Remaining acceptance:
 - `GET /api/platform/finance/commission-reviews` exposes only review identifiers, tenant/order/receipt IDs, receipt time, due time, customer-payment amount/currency, order status and queue state. It exposes no buyer PII or object key and performs no financial or merchant-access mutation.
 - The endpoint is a manual-review aid, not proof of non-payment. Review acknowledgement/resolution and notice delivery are not yet implemented. No worker, scheduler, automatic suspension or access restriction is activated.
 - Migration count is 71. CI run #6275 (`49078153600`) passed all 10 jobs on code head `9254f1c4e662077ea020317ea1ffd3b903833e1e`, including PostgreSQL RLS, migration upgrade, Node 22/24 across Ubuntu/macOS/Windows, dependency audit and Keycloak/PostgreSQL BFF interoperability.
+## Checkout blockers reaffirmed — 2026-12-13
+
+- The public storefront POST remains fail-closed with `503 mediated_checkout_not_ready`.
+- Before any private pilot checkout, implement platform-mediated buyer/seller messaging and delivery-data exchange; verified seller receiving-account onboarding and versioned instructions; authoritative customer-to-seller payment verification; idempotent order submission with recoverable buyer token; and end-to-end cancellation/return/refund/complaint tests.
+- The storefront flow must never tell buyers to contact sellers directly. No unverified seller bank/Sheba details may be displayed to buyers. A screenshot or seller assertion alone is not authoritative payment verification.
+- These are release blockers, not reasons to bypass the security gate. No checkout activation, real payment collection, deployment or public launch occurred.
