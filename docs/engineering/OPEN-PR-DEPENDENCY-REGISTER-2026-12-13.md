@@ -360,16 +360,18 @@ This confirms the prototype is not technically validated and is not eligible for
 
 ## 25. Controlling V1 finance policy and retrieved Founder decision
 
-The current controlling repository policy is `docs/product/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`:
+The controlling V1 decision is recorded in `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`, section **Founder-approved V1 money-flow correction — 2026-12-13**, together with the current R0.2 daily-settlement policy:
 
-- Buyer pays the seller directly; RINOVYX does not hold or route buyer funds.
-- The seller's recorded customer-payment receipt is a seller attestation used as the sale/commission accounting event; it is not bank verification.
-- The 24-hour interval is a manual finance-review trigger. Automatic store suspension and growth-service restriction are prohibited in V0.1/V1 unless the Founder later changes the policy.
-- Independent RINOVYX finance verification applies to the seller's commission payment to RINOVYX.
+- Buyer and seller settle the product purchase directly with each other.
+- RINOVYX never receives, routes, holds, verifies, refunds or disburses buyer purchase funds.
+- RINOVYX records seller-reported sale facts/attestation, calculates commission from the immutable order and accepted policy snapshot, and receives only its own commission and subscription revenue.
+- Buyer receipt verification, mediated checkout, seller receiving-account verification and seller payout are superseded and are not V1 requirements.
+- Seller attestation is a claim about buyer-to-seller payment, not independent bank verification. Independent finance verification applies to seller commission payments owed to RINOVYX.
+- The 24-hour interval is a manual finance-review trigger. Automatic store suspension and growth-service restriction are prohibited in V1.
 
-A targeted personal-context retrieval found no direct user approval changing seller attestation to buyer-submitted receipt evidence. The only directly retrieved user approval on the 24-hour timing is F-07: if the 24-hour interval expires before the settlement invoice is legally due, keep the Outbox item pending and do not suspend the merchant; recheck at the actual legal due date. This constraint is binding.
+The directly retrieved user approval F-07 states: if the 24-hour interval expires before the settlement invoice is legally due, keep the Outbox item pending and do not suspend the merchant; recheck at the actual legal due date. This constraint is binding.
 
-Therefore PR #228's seller-attestation path currently aligns with the documented V1 policy. PRs #229 and #230 remain alternative proposals only. Do not label buyer receipt upload as a Founder-approved requirement, and do not implement automatic suspension based on elapsed 24 hours alone.
+Therefore PR #228's seller-attestation path aligns with the Founder-approved V1 money-flow correction. PRs #229 and #230 are superseded alternatives retained only for historical comparison. Do not label buyer receipt upload or automatic suspension as V1 requirements.
 
 ## 26. PR #231 — candidate-line RINOVYX engineering README
 
