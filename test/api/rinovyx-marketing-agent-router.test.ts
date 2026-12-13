@@ -20,7 +20,7 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         const matchesTenant = values?.[0] === allowedTenantId;
         return {
           rows: matchesTenant ? [{
