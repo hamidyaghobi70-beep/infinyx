@@ -42,7 +42,7 @@ const PRODUCT_CATEGORY_LABELS: Readonly<Record<string, string>> = {
 };
 
 function productCategoryLabel(categoryCode: string | null): string | null {
-  if (!categoryCode) return null;
+  if (!categoryCode || !Object.hasOwn(PRODUCT_CATEGORY_LABELS, categoryCode)) return null;
   return PRODUCT_CATEGORY_LABELS[categoryCode] ?? null;
 }
 
