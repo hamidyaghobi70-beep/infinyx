@@ -1,10 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { decryptBuyerContactField, encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
+const originalEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+
+afterEach(() => {
+  if (originalEncryptionKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+  else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = originalEncryptionKey;
+});
 
 const testEncryptionKey = Buffer.alloc(32, 0x5a).toString("base64");
 
