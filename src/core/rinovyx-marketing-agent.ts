@@ -28,7 +28,7 @@ export interface RinovyxMarketingCampaignBrief {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.3.0";
+  readonly version: "0.4.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -72,8 +72,8 @@ function safeDestination(value: string | null): string | null {
 }
 
 function buildCallToAction(destinationUrl: string | null): string {
-  if (destinationUrl) return "اگه می‌خوای جزئیات محصول رو ببینی یا درخواست خریدت رو ثبت کنی، از اینجا وارد صفحه فروشگاه شو: " + destinationUrl;
-  return "برای دیدن جزئیات محصول و ثبت درخواست خرید، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
+  if (destinationUrl) return "اگه خواستی جزئیات محصول رو ببینی یا درخواستت رو ثبت کنی، از این لینک وارد صفحه فروشگاه شو: " + destinationUrl;
+  return "برای دیدن جزئیات محصول و ثبت درخواستت، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
 }
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
@@ -160,12 +160,13 @@ export function createRinovyxMarketingDraft(
     ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات این محصول هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
     : "هنوز اطلاعات این محصول کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
+  const greeting = "سلام دوست عزیزم";
   const variants: [string, string, string] = [
-    "اگه می‌خوای بیشتر با «" + productName + "» آشنا بشی، این توضیحات رو ببین: " + detail,
-    "قبل از اینکه درباره «" + productName + "» تصمیم بگیری، این چندتا نکته رو بخون: " + detail,
-    "این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
+    greeting + "، اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
+    greeting + "، قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصاتش رو یه نگاه بندازی: " + detail,
+    greeting + "، این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
   ];
-  const variantAngles: [string, string, string] = ["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"];
+  const variantAngles: [string, string, string] = ["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl);
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
@@ -189,7 +190,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.3.0",
+    version: "0.4.0",
     mode: "local_rules_no_external_ai",
     productName,
     channel: context.channel,
