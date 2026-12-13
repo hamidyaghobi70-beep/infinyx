@@ -115,7 +115,7 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
         !RESPONSES.has((body as Record<string, unknown>).responseCode as string)) {
       response.status(400).json({ error: "invalid_order_case_response" }); return;
     }
-    const responseCode = (body as Record<string, string>).responseCode;
+    const responseCode = (body as { responseCode: string }).responseCode;
     const eventCode = EVENT_BY_RESPONSE[responseCode];
     if (!eventCode) { response.status(400).json({ error: "invalid_order_case_response" }); return; }
     const correlationId = randomUUID();
