@@ -324,7 +324,7 @@ export function createRinovyxMarketingDraft(
   const approvedBusinessDescription = businessDescriptionReviewReasons.length === 0 ? businessDescription : "";
   const missingInformation: string[] = [];
   if (!hasProductName) missingInformation.push("نام محصول");
-  if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
+  if (approvedProductDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
   if (approvedBusinessDescription.length < 12) missingInformation.push("معرفی کافی کسب‌وکار");
   if (!hasValidPrice) missingInformation.push("قیمت معتبر محصول");
   if (!hasCurrency) missingInformation.push("واحد پول فروشگاه");
@@ -381,7 +381,7 @@ export function createRinovyxMarketingDraft(
   const readinessScore = Math.max(0, 100
     - (hasProductName ? 0 : 10)
     - (marketingProductCategory ? 0 : 10)
-    - (productDescription.length >= 20 ? 0 : 25)
+    - (approvedProductDescription.length >= 20 ? 0 : 25)
     - (approvedBusinessDescription.length >= 12 ? 0 : 10)
     - (hasValidPrice ? 0 : 15)
     - (hasCurrency ? 0 : 10)
