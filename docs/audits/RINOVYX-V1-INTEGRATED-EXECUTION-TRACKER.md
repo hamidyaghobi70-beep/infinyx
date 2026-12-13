@@ -402,7 +402,7 @@ Historical note: the earlier CI result at head `5a69246b9231471968bf4ed126566451
 - Migration 081 adds AES-256-GCM encrypted buyer name/email/phone/notes storage. Plaintext columns are constrained to redaction placeholders/null. A field-purpose AAD binds each encrypted field; the order-intent idempotency digest is keyed and domain-separated. The legacy plaintext migration guard fails closed if private-contact rows already exist.
 - Added a seller contact retrieval endpoint that requires authenticated tenant membership, the dedicated `order.buyer_contact.read` permission, and explicit buyer contact-sharing consent. The route sets `Cache-Control: no-store`; owner/admin/manager may read PII while editor/viewer are denied. The database function returns ciphertext only; decryption occurs in the server API.
 - Added key-operations documentation. The server secret `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY` is mandatory; absent/malformed configuration returns 503. No production key was generated, committed or provisioned.
-- Updated the historical migration upgrade workflow's expected count to 79 after migrations 080, 081 and 082. Migration 082 revokes PUBLIC execution from the three bearer-token buyer order-case SECURITY DEFINER functions and grants execution only to `infinyx_app`; the public HTTP routes still validate expiring tokens through the application runtime.
+- Updated the historical migration upgrade workflow's expected count to 80 after migrations 080, 081 and 082. Migration 082 revokes PUBLIC execution from the three bearer-token buyer order-case SECURITY DEFINER functions and grants execution only to `infinyx_app`; the public HTTP routes still validate expiring tokens through the application runtime.
 
 ### Verification
 
