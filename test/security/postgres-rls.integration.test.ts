@@ -1452,7 +1452,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the complete manual suspension, payment and reactivation path under real PostgreSQL RLS", async () => {
+  it("keeps overdue finance review manual while allowing verified settlement under real PostgreSQL RLS", async () => {
     const statementId = randomUUID();
     await adminPool.query(
       `INSERT INTO rinovyx_daily_settlement_statements
@@ -1479,41 +1479,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const start = await request(app).post("/api/commission/suspensions/start")
       .query({ tenantId: tenantA }).send({});
-    expect(start.status).toBe(200);
-    expect(start.body.suspended).toBe(true);
-    expect(start.body.idempotent).toBe(false);
-    const suspensionTiming = await adminPool.query<{ suspended_at: Date; cutoff_at: Date; minimum_until: Date }>(
-      `SELECT suspended_at, cutoff_at, minimum_until
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
+    expect(start.status).toBe(404);
+    expect(start.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
+    const noSuspension = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1", [tenantA]
     );
-    expect(suspensionTiming.rows).toHaveLength(1);
-    expect(suspensionTiming.rows[0]!.minimum_until.getTime() -
-      suspensionTiming.rows[0]!.cutoff_at.getTime()).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
-    // This historical settlement date proves that a command run more than
-    // 24 hours after cutoff remains valid without shifting the policy clock.
-    expect(suspensionTiming.rows[0]!.suspended_at.getTime())
-      .toBeGreaterThan(suspensionTiming.rows[0]!.minimum_until.getTime());
-
-    const repeatedStart = await request(app).post("/api/commission/suspensions/start")
-      .query({ tenantId: tenantA }).send({});
-    expect(repeatedStart.status).toBe(200);
-    expect(repeatedStart.body.idempotent).toBe(true);
-    expect(repeatedStart.body.suspensionId).toBe(start.body.suspensionId);
-
+    expect(noSuspension.rows[0]?.count).toBe(0);
     const statements = await request(app).get("/api/commission/statements")
       .query({ tenantId: tenantA });
     expect(statements.status).toBe(200);
     expect(statements.body.statements).toEqual(expect.arrayContaining([
       expect.objectContaining({ statement_id: statementId })
     ]));
-
-    const blockedCampaign = await request(app).post("/api/marketing/campaigns")
-      .query({ tenantId: tenantA })
-      .send({ name: "Suspended campaign", objective: "Test suspension enforcement", channel: "instagram" });
-    expect(blockedCampaign.status).toBe(423);
-    expect(blockedCampaign.body).toEqual({ error: "merchant_suspended" });
 
     const dashboard = await request(app).get(`/api/workspaces/${tenantA}/dashboard`);
     expect(dashboard.status).toBe(200);
@@ -1602,29 +1579,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(repeatedPayment.body.idempotent).toBe(true);
     expect(repeatedPayment.body.verificationRequired).toBe(false);
 
-    // The requested settlement cutoff is historical in this integration
-    // scenario, so its cutoff-anchored 24-hour minimum has already elapsed.
-    // Once payment is verified, reactivation must therefore succeed.
     const reactivated = await request(app).post("/api/commission/suspensions/reactivate")
       .query({ tenantId: tenantA }).send({});
-    expect(reactivated.status).toBe(200);
-    expect(reactivated.body.reactivated).toBe(true);
-
-    const campaignAfterReactivation = await request(app).post("/api/marketing/campaigns")
-      .query({ tenantId: tenantA })
-      .send({ name: "Reactivated campaign", objective: "Test resumed service", channel: "instagram" });
-    expect(campaignAfterReactivation.status).toBe(201);
-
-    const persisted = await adminPool.query(
-      `SELECT suspension_id::text AS suspension_id, lifted_at
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND suspension_id = $2::uuid`,
-      [tenantA, start.body.suspensionId]
+    expect(reactivated.status).toBe(409);
+    expect(reactivated.body).toEqual({ error: "merchant_not_suspended" });
+    const finalSuspensionCount = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1", [tenantA]
     );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]!.lifted_at).not.toBeNull();
+    expect(finalSuspensionCount.rows[0]?.count).toBe(0);
   });
-
 
   it("freezes disputed commissions, restricts review to owners, and keeps approval financially inert", async () => {
     const submitterId = randomUUID();
@@ -1968,7 +1931,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("does not suspend a store for a fully disputed statement balance", async () => {
+  it("keeps arrears-based suspension disabled even for a fully disputed statement balance", async () => {
     await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
@@ -2001,8 +1964,8 @@ const fixtureClient = await adminPool.connect();
       .post("/api/commission/suspensions/start")
       .query({ tenantId: tenantB })
       .send({});
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "no_undisputed_overdue_balance" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
 
     const suspensions = await adminPool.query(
       `SELECT count(*)::int AS count
@@ -3103,7 +3066,7 @@ const fixtureClient = await adminPool.connect();
   });
 
 
-  it("anchors suspension to the latest unpaid statement and enforces the full 24 hours", async () => {
+  it("does not create arrears-based suspensions in V0.1 when overdue statements exist", async () => {
     const suspensionTenant = `suspension-${randomUUID()}`;
     await adminPool.query(
       "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2)",
@@ -3159,23 +3122,14 @@ const fixtureClient = await adminPool.connect();
       .post("/api/commission/suspensions/start")
       .query({ tenantId: suspensionTenant })
       .send({});
-    expect(started.status, JSON.stringify(started.body)).toBe(200);
-    expect(started.body.suspended).toBe(true);
+    expect(started.status).toBe(404);
+    expect(started.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
 
-    const persisted = await adminPool.query<{
-      statement_id: string; cutoff_at: Date; minimum_until: Date;
-    }>(
-      `SELECT statement_id::text AS statement_id, cutoff_at, minimum_until
-         FROM rinovyx_merchant_service_suspensions
-        WHERE tenant_id = $1 AND lifted_at IS NULL`,
+    const persisted = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
       [suspensionTenant]
     );
-    expect(persisted.rows).toHaveLength(1);
-    expect(persisted.rows[0]!.statement_id).toBe(latestStatementId);
-    const expectedCutoff = getRinovyxSettlementCutoff(latestDate);
-    expect(new Date(persisted.rows[0]!.cutoff_at).getTime()).toBe(expectedCutoff.getTime());
-    expect(new Date(persisted.rows[0]!.minimum_until).getTime())
-      .toBe(expectedCutoff.getTime() + 24 * 60 * 60 * 1000);
+    expect(persisted.rows[0]?.count).toBe(0);
   });
 
   it("blocks every configured commercial-write permission for a suspended tenant under real PostgreSQL RLS", async () => {
