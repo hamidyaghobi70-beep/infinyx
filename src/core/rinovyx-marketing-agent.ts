@@ -50,12 +50,12 @@ function safeDestination(value: string | null): string | null {
 }
 
 function buildCallToAction(destinationUrl: string | null): string {
-  if (destinationUrl) return "برای مشاهده محصول و ثبت درخواست خرید امن، از فروشگاه RINOVYX بازدید کنید: " + destinationUrl;
-  return "برای مشاهده محصول و ثبت درخواست خرید امن، از پیوند رسمی فروشگاه در RINOVYX استفاده کنید.";
+  if (destinationUrl) return "برای مشاهده محصول و ثبت درخواست خرید از مسیر رسمی RINOVYX بازدید کنید: " + destinationUrl;
+  return "برای مشاهده محصول و ثبت درخواست خرید از پیوند رسمی فروشگاه در RINOVYX استفاده کنید.";
 }
 
 const CHANNEL_STRATEGY: Record<RinovyxMarketingChannel, string> = {
-  instagram: "محتوا را کوتاه و قابل اسکن نگه دارید؛ تصویر باید خود محصول را نشان دهد و متن به ویترین رسمی RINOVYX هدایت کند.",
+  instagram: "اینستاگرام: محتوا را کوتاه و قابل اسکن نگه دارید؛ تصویر باید خود محصول را نشان دهد و متن به ویترین رسمی RINOVYX هدایت کند.",
   website: "اطلاعات واقعی، مشخصات و شرایط خرید را در صفحه محصول منظم کنید؛ متن تبلیغاتی جایگزین اطلاعات فنی محصول نیست.",
   referral: "متن معرفی را ساده و قابل بازنشر بنویسید؛ مسیر ارجاع باید از پیوند رسمی و قابل رهگیری RINOVYX عبور کند.",
   offline: "از متن کوتاه و کد QR یا نشانی رسمی ویترین استفاده کنید؛ اطلاعات تماس مستقیم فروشنده را در محتوای عمومی قرار ندهید."
@@ -93,7 +93,7 @@ export function createRinovyxMarketingDraft(
     - (businessDescription ? 0 : 15)
     - (hasValidPrice ? 0 : 15)
     - (hasCurrency ? 0 : 10)
-    - (destinationUrl ? 0 : 20));
+    - (destinationUrl ? 0 : 35));
   const audienceHypotheses = [
     "افرادی که به موضوع یا کاربردی که در توضیحات واقعی محصول آمده علاقه‌مندند؛ این فرضیه باید با داده واقعی آزموده شود.",
     "بازدیدکنندگانی که پیش از تصمیم خرید، مشخصات و شرایط محصول را بررسی می‌کنند."
