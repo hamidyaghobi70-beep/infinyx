@@ -53,6 +53,42 @@ export interface RinovyxMarketingDraft {
 const clean = (value: string | null, maximum: number): string =>
   (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, maximum);
 
+function normalizeSellerClaimText(value: string): string {
+  return value.normalize("NFKC")
+    .replace(/[\u200b\u200d\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/giu, "")
+    .replace(/\u200c/gu, " ")
+    .replace(/[\u064b-\u065f\u0670]/gu, "")
+    .replace(/ي/gu, "ی")
+    .replace(/ك/gu, "ک")
+    .toLocaleLowerCase("fa-IR");
+}
+
+const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|رفع\s*(?:بیماری|سرطان|دیابت)|cure|treats?\s+disease|medical\s+claim/iu;
+const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|guarantee|guaranteed|risk[- ]free/iu;
+const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
+
+function hasSensitiveSellerClaim(value: string): boolean {
+  const normalized = normalizeSellerClaimText(value);
+  return MEDICAL_CLAIM_PATTERN.test(normalized) ||
+    GUARANTEE_CLAIM_PATTERN.test(normalized) ||
+    AUTHENTICITY_CLAIM_PATTERN.test(normalized);
+}
+
+function collectClaimReviewReasons(value: string): string[] {
+  const normalized = normalizeSellerClaimText(value);
+  const reasons: string[] = [];
+  if (MEDICAL_CLAIM_PATTERN.test(normalized)) {
+    reasons.push("متن ثبت‌شده فروشنده حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
+  }
+  if (GUARANTEE_CLAIM_PATTERN.test(normalized)) {
+    reasons.push("متن ثبت‌شده فروشنده حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
+  }
+  if (AUTHENTICITY_CLAIM_PATTERN.test(normalized)) {
+    reasons.push("ادعای اصالت یا اصل‌بودن در متن ثبت‌شده شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
+  }
+  return reasons;
+}
+
 /** Marketing links must stay on RINOVYX-owned storefronts; seller-controlled destinations bypass mediation. */
 function safeDestination(value: string | null): string | null {
   const candidate = clean(value, 2048);
@@ -148,18 +184,17 @@ export function createRinovyxMarketingDraft(
   const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
   // V1 is Iran-first: only the platform accounting currency is accepted here.
   const hasCurrency = normalizedCurrency === "IRR";
-  // Scan every seller-controlled description that can enter generated copy.
-  const lowerSellerCopy = (productDescription + " " + businessDescription).toLocaleLowerCase("en-US");
-  const claimReviewReasons: string[] = [];
-  if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerSellerCopy)) {
-    claimReviewReasons.push("متن ثبت‌شده فروشنده حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
-  }
-  if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerSellerCopy)) {
-    claimReviewReasons.push("متن ثبت‌شده فروشنده حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
-  }
-  if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerSellerCopy)) {
-    claimReviewReasons.push("ادعای اصالت یا اصل‌بودن در متن ثبت‌شده شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
-  }
+  // Scan every seller-controlled field that can reach promotional copy or audience guidance.
+  const sellerControlledCopy = [
+    storeName, productName, productDescription, businessDescription, productCategory
+  ].join(" ");
+  const claimReviewReasons = collectClaimReviewReasons(sellerControlledCopy);
+  const productNameHasClaim = hasSensitiveSellerClaim(productName);
+  const storeNameHasClaim = hasSensitiveSellerClaim(storeName);
+  const productCategoryHasClaim = hasSensitiveSellerClaim(productCategory);
+  const marketingProductName = productNameHasClaim ? "این محصول" : productName;
+  const marketingStoreName = storeNameHasClaim ? "فروشگاه" : storeName;
+  const marketingProductCategory = productCategoryHasClaim ? "" : productCategory;
   const approvedProductDescription = claimReviewReasons.length === 0 ? productDescription : "";
   const approvedBusinessDescription = claimReviewReasons.length === 0 ? businessDescription : "";
   const missingInformation: string[] = [];
@@ -171,28 +206,28 @@ export function createRinovyxMarketingDraft(
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "اطلاعات ثبت‌شده درباره «" + productName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
-    : "هنوز اطلاعات «" + productName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
+    ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
+    : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
   const greetings: [string, string, string] = [
     "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
     "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
     "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
   ];
-  const productSticker = selectProductSticker(productCategory, productName);
+  const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const variants: [string, string, string] = [
     greetings[0] + "\n\n" +
-      "اگه دوست داری قبل از انتخاب، یه آشنایی بهتر با «" + productName + "» داشته باشی، این توضیحاتی هست که فروشگاه درباره‌ش ثبت کرده: " +
+      "اگه دوست داری قبل از انتخاب، یه آشنایی بهتر با «" + marketingProductName + "» داشته باشی، این توضیحاتی هست که فروشگاه درباره‌ش ثبت کرده: " +
       detail + " " + productSticker,
     greetings[1] + "\n\n" +
-      "برای اینکه راحت‌تر تصمیم بگیری، می‌تونی مشخصات «" + productName + "» رو با حوصله بررسی کنی. " +
+      "برای اینکه راحت‌تر تصمیم بگیری، می‌تونی مشخصات «" + marketingProductName + "» رو با حوصله بررسی کنی. " +
       detail + " هر سؤالی درباره جزئیاتش داشتی، بهتره قبل از ثبت درخواست خرید، از اطلاعات صفحه فروشگاه مطمئن بشی. " + productSticker,
     greetings[2] + "\n\n" +
-      "«" + productName + "» در فروشگاه «" + storeName + "» معرفی شده. " +
+      "«" + marketingProductName + "» در فروشگاه «" + marketingStoreName + "» معرفی شده. " +
       (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") + detail +
       " اگه برات جالبه، از صفحه رسمی فروشگاه جزئیاتش رو ببین. " + productSticker
   ];
   const variantAngles: [string, string, string] = ["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"];
-  const callToAction = buildCallToAction(destinationUrl, productName);
+  const callToAction = buildCallToAction(destinationUrl, marketingProductName);
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
   const readinessScore = Math.max(0, 100
@@ -203,9 +238,9 @@ export function createRinovyxMarketingDraft(
     - (hasCurrency ? 0 : 10)
     - (destinationUrl ? 0 : 30)
     - (claimReviewReasons.length > 0 ? 20 : 0));
-  const audienceBasis = productCategory
-    ? "دسته ثبت‌شده «" + productCategory + "»"
-    : "محصول «" + productName + "» و موضوعی که در توضیحات آن آمده است";
+  const audienceBasis = marketingProductCategory
+    ? "دسته ثبت‌شده «" + marketingProductCategory + "»"
+    : "محصول «" + marketingProductName + "» و موضوعی که در توضیحات آن آمده است";
   const audienceHypotheses = [
     "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند؛ این فقط نقطه شروع آزمون است و بخش واقعی بازار اثبات‌شده نیست.",
     "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + productName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
