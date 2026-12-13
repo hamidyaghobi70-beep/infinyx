@@ -1,7 +1,8 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createRinovyxOrderRouter } from "../../src/api/rinovyx-order-router.js";
+import { encryptBuyerContact } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
 const tenantId = "00000000-0000-4000-8000-000000000010";
@@ -152,6 +153,48 @@ async function appWithPool(pool: unknown) {
 }
 async function appWithPrincipal() { return appWithPool(unusedPool); }
 
+const originalBuyerContactKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+const buyerContactTestKey = Buffer.alloc(32, 0x5a).toString("base64");
+const buyerContactOrderId = "00000000-0000-4000-8000-000000000050";
+
+function createBuyerContactPool(role: string) {
+  const calls: string[] = [];
+  const encrypted = encryptBuyerContact({
+    name: "Synthetic Buyer",
+    email: "buyer@example.test",
+    phone: "+989120000001",
+    notes: "Delivery note"
+  });
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("FROM tenant_memberships")) {
+        return { rows: [{
+          membership_id: "00000000-0000-4000-8000-000000000020",
+          role, status: "active", generation: 1, version: "1"
+        }], rowCount: 1 };
+      }
+      if (sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext")) {
+        return { rows: [{ contact: encrypted }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO security_audit_events")) {
+        return { rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined
+  };
+  return {
+    calls,
+    pool: { connect: async () => client, query: async () => ({ rows: [], rowCount: 0 }) }
+  };
+}
+
+afterEach(() => {
+  if (originalBuyerContactKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+  else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = originalBuyerContactKey;
+});
+
 describe("RINOVYX Order API boundary", () => {
   it("rejects unauthenticated order reads and writes", async () => {
     const app = express();
@@ -187,6 +230,39 @@ describe("RINOVYX Order API boundary", () => {
     expect(forgedCampaign.status).toBe(400);
     expect(forgedCampaign.body).toEqual({ error: "invalid_order_fields" });
     expect(malformed.status).toBe(400);
+  });
+
+  it("allows an authorized manager to read buyer contact without caching the decrypted response", async () => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool("manager");
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/buyer-contact`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body.buyerContact).toEqual({
+      name: "Synthetic Buyer",
+      email: "buyer@example.test",
+      phone: "+989120000001",
+      notes: "Delivery note"
+    });
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
+  });
+
+  it.each(["editor", "viewer"])("denies %s buyer-contact access before reading ciphertext", async role => {
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = buyerContactTestKey;
+    const { pool, calls } = createBuyerContactPool(role);
+    const app = await appWithPool(pool);
+    const response = await request(app)
+      .get(`/store/orders/${buyerContactOrderId}/buyer-contact`)
+      .query({ tenantId });
+
+    expect(response.status).toBe(404);
+    expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(false);
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+    expect(response.headers["cache-control"]).toBe("no-store");
   });
 
   it("records direct buyer-to-seller payment only as an unverified seller attestation", async () => {
