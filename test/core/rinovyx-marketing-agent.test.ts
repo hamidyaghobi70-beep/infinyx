@@ -27,10 +27,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
-    expect(draft.variantAngles).toEqual(["معرفی سریع محصول", "تمرکز بر اطلاعات ثبت‌شده", "دعوت به بررسی پیش از انتخاب"]);
+    expect(draft.variantAngles).toEqual(["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
-    expect(draft.variants[1]).toContain("قبل از اینکه درباره");
+    expect(draft.variants[1]).toContain("پیش از انتخاب");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
