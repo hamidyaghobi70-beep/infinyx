@@ -86,6 +86,7 @@
       addMessage("assistant", names[characterId] + " · همراه مجازی", result.reply);
       status.textContent = "آماده گفت‌وگو";
     } catch (error) {
+      if (!input.value) input.value = message;
       status.textContent = "ارسال ناموفق";
       addMessage("assistant", "پیام سامانه", error instanceof Error ? error.message : "خطای نامشخص");
     } finally {
