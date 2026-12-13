@@ -750,6 +750,52 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     }
   });
 
+  it("refuses lifecycle changes against a historical membership generation", async () => {
+    const historicalUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [historicalUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2::text, $2::uuid, 'viewer', 1, 'active'),
+              ($1, $2::text, $2::uuid, 'viewer', 2, 'removed')`,
+      [tenantA, historicalUserId]
+    );
+    const historicalMembership = await adminPool.query<{ membership_id: string }>(
+      `SELECT membership_id::text AS membership_id
+         FROM tenant_memberships
+        WHERE tenant_id = $1 AND user_id = $2 AND generation = 1`,
+      [tenantA, historicalUserId]
+    );
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-owner-historical-membership-guard",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const response = await request(app)
+      .patch(`/tenant/members/${historicalMembership.rows[0]!.membership_id}/status`)
+      .query({ tenantId: tenantA })
+      .send({ status: "suspended" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "membership_not_found" });
+    const persisted = await adminPool.query<{ status: string; version: string }>(
+      `SELECT status, version::text AS version
+         FROM tenant_memberships
+        WHERE tenant_id = $1 AND user_id = $2 AND generation = 1`,
+      [tenantA, historicalUserId]
+    );
+    expect(persisted.rows).toEqual([{ status: "active", version: "1" }]);
+  });
+
   it("lists tenant members and audits a permitted membership suspension", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
