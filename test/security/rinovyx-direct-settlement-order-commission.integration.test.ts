@@ -12,6 +12,7 @@ import { createTestPrincipal } from "./test-principal.js";
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
 const priorBaseDomain = process.env.RINOVYX_BASE_DOMAIN;
+const priorEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
 
 postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL acceptance", () => {
   const admin = new Pool({ connectionString: databaseUrl, max: 4 });
@@ -19,10 +20,13 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
   afterEach(() => {
     if (priorBaseDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
     else process.env.RINOVYX_BASE_DOMAIN = priorBaseDomain;
+    if (priorEncryptionKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
+    else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = priorEncryptionKey;
   });
 
   it("records a public intent, seller confirms, fulfils, attests direct payment and assesses V3 commission", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a).toString("base64");
     const tenantId = `direct-e2e-${randomUUID()}`;
     const slug = `e2e-${randomUUID().replaceAll("-", "").slice(0, 20)}`;
     const userId = randomUUID();
@@ -117,6 +121,57 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       paymentRequiredThroughRinovyx: false
     });
     const orderId = String(intent.body.orderId);
+
+    const storedContact = await admin.query<{
+      buyer_name: string;
+      buyer_email: string | null;
+      buyer_phone: string | null;
+      buyer_notes: string | null;
+      buyer_name_ciphertext: string;
+      buyer_phone_ciphertext: string | null;
+      customer_name: string;
+      customer_email: string | null;
+      customer_phone: string | null;
+    }>(
+      `SELECT private_contact.buyer_name, private_contact.buyer_email,
+              private_contact.buyer_phone, private_contact.buyer_notes,
+              private_contact.buyer_name_ciphertext, private_contact.buyer_phone_ciphertext,
+              customer.name AS customer_name, customer.email AS customer_email,
+              customer.phone AS customer_phone
+         FROM orders
+         JOIN customers customer
+           ON customer.tenant_id = orders.tenant_id AND customer.customer_id = orders.customer_id
+         JOIN rinovyx_private_buyer_contacts private_contact
+           ON private_contact.tenant_id = orders.tenant_id AND private_contact.customer_id = orders.customer_id
+        WHERE orders.tenant_id = $1 AND orders.order_id = $2::uuid`,
+      [tenantId, orderId]
+    );
+    expect(storedContact.rows).toHaveLength(1);
+    expect(storedContact.rows[0]).toMatchObject({
+      buyer_name: "خریدار خصوصی",
+      buyer_email: null,
+      buyer_phone: null,
+      buyer_notes: null,
+      customer_name: "خریدار خصوصی",
+      customer_email: null,
+      customer_phone: null
+    });
+    expect(storedContact.rows[0]!.buyer_name_ciphertext).toMatch(/^v1[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]+$/u);
+    expect(storedContact.rows[0]!.buyer_name_ciphertext).not.toContain("Synthetic Buyer");
+    expect(storedContact.rows[0]!.buyer_phone_ciphertext).toMatch(/^v1[.]/u);
+
+    const sellerContact = await request(app)
+      .get(`/store/orders/${orderId}/buyer-contact`)
+      .query({ tenantId });
+    expect(sellerContact.status).toBe(200);
+    expect(sellerContact.body).toEqual({
+      buyerContact: {
+        name: "Synthetic Buyer",
+        email: null,
+        phone: "+989120000001",
+        notes: null
+      }
+    });
 
     const legacyReceipt = await request(app)
       .post("/api/public/storefront/orders/receipt-evidence")
