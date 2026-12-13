@@ -153,3 +153,9 @@ Remaining acceptance:
 - Any future access restriction requires a separate Founder decision and operational authorization, valid notice, human review, appeal and restoration safeguards.
 - The dormant commission-suspension outbox and lease functions are not operational authorization. They must not be activated under the current V0.1 policy.
 - The approved V2 category commission schedule and gross-before-store-discount basis are recorded in `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md`; older draft text claiming no Founder-approved rate is superseded for the V2 pilot.
+## Policy reconciliation implementation — DEC-FIN-09
+
+- Corrected the V0.2 settlement policy draft to match the Founder-approved V2 commission schedule and gross-before-store-discount basis, and to specify manual finance review after the 24-hour due deadline.
+- Disabled `POST /commission/suspensions/start` in V0.1 with `404 commission_suspension_not_enabled_in_v01`; the command no longer creates an arrears-based access restriction. The reactivation path remains only as a restoration safeguard for legacy records.
+- Added regression coverage for the disabled start command and documented the policy boundary in the suspension runtime and architecture design records.
+- No suspension worker, scheduler, worker role, claim loop or automatic restriction is implemented or activated. The 24-hour deadline remains a manual finance-review trigger under DEC-FIN-09.
