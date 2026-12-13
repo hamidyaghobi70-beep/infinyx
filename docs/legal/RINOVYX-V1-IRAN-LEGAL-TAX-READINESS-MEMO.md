@@ -47,7 +47,13 @@ A reproduced copy of the Tax Administration's eleventh VAT call, circular 200/14
 
 Do not generate a statutory tax invoice on behalf of a seller unless the legal agency, authority, system integration and invoice issuer rules expressly permit it. An internal platform statement must be labelled as an operational statement, not an official tax invoice.
 
-### 2.5 Record retention
+### 2.5 Commercial characterization of commission activity
+
+Commercial Code Article 2(3) expressly lists brokerage, commission/agency and intermediary operations among commercial transactions; Article 1 defines a merchant by the habitual conduct of commercial transactions. RINOVYX's recurring seller commission model therefore needs a written classification analysis: the actual product, seller contracts, marketing conduct, degree of authority, customer journey and money flow may make the activity look like brokerage/agency, a marketing/software service, or a combination. Calling the charge a "software fee" or "commission" in the UI does not by itself settle the legal classification.
+
+**Product consequence:** the seller agreement, buyer disclosures, accounting ledger, invoice descriptions and tax registration must use one counsel-approved characterization. This is a key input to deciding whether the founder operates as a natural-person merchant and which licenses, tax file and reporting rules apply.
+
+### 2.6 Record retention
 
 Commercial Code Article 13 requires merchants to retain the commercial books for at least ten years after the end of each year. Direct Taxes Act Article 95 requires business owners to maintain books/documents under the applicable rules for income determination. These provisions do not justify retaining every buyer contact field for ten years. The record classes, legal basis and retention periods must be mapped by counsel/accountant.
 
@@ -81,7 +87,7 @@ A qualified Iranian tax adviser and lawyer must issue a written opinion addressi
 - Iranian Electronic Commerce Law, Articles 33–37 and 58–59 (Persian text): https://law-ir.ir/law/cat/1656
 - Implementing regulation under Article 169, Tax Administration document: https://intatsp.ir/wp-content/uploads/2024/12/آیین-نامه-169-مرداد-1401-1.pdf
 - Direct Taxes Act Article 95: https://hoghogh.ai/laws/قانون-مالیات-های-مستقیم/95
-- Commercial Code Article 13: https://adlio.ir/law/قانون-تجارت-مصوب-1311-02-13/
+- Commercial Code Articles 1, 2(3) and 13: https://www.services.iranimpex.com/rules.php?law_id=10
 - Reproduced VAT eleventh call, circular 200/1405/67 dated 1405/08/30 (primary official publication not independently located): https://hoghogh.ai/circulars/c-56d43306
 - Privacy directive approved 1402/10/11 and amended 1402/12/21: https://vakilsoal.com/wp-content/uploads/2024/07/دستورالعمل-اجرایی-بهبود-حفاظت-از-حریم-خصوصی-کاربران.pdf
 
