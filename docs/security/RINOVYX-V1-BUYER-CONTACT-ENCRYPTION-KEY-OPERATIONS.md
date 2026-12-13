@@ -34,7 +34,8 @@ The secret is never stored in PostgreSQL, GitHub, source code, fixtures, applica
 
 - The database runtime role has no direct SELECT/INSERT/UPDATE privilege on the private contact table.
 - The public order API can submit only ciphertext envelopes.
-- The seller contact endpoint requires authenticated tenant membership and order.read permission; the database function returns ciphertext only when the buyer's contact-sharing consent timestamp exists.
+- The seller contact endpoint requires authenticated tenant membership and the dedicated `order.buyer_contact.read` permission. The role policy grants this permission to owner/admin/manager and denies it to editor/viewer. The database function returns ciphertext only when the buyer's contact-sharing consent timestamp exists.
+- The endpoint sets `Cache-Control: no-store` and records a successful `privileged.action` audit event in the same tenant transaction after decryption. The event records actor, tenant, order ID, purpose and correlation ID, never contact values; audit failure prevents the response from being returned.
 - Decryption occurs in the server API only. Ciphertext and plaintext must not be logged.
 - Key access is restricted to the server process that needs to encrypt/decrypt buyer contacts.
 
