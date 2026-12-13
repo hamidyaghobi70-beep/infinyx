@@ -1,0 +1,72 @@
+# RINOVYX Smart Marketing Agent — Strategy Engine Contract
+
+Status: implementation contract for the V1 local-first agent.
+Scope: one shared, tenant-isolated product-marketing agent. This document does not authorize publishing, paid media, external AI, new seller-panel fields, migrations, or deployment.
+
+## Product objective
+
+Turn seller-supplied product and store information into a useful, evidence-bounded marketing recommendation and channel-appropriate draft. The agent must help a small seller decide what to say, why that message is appropriate, where it belongs, and what information is still missing. It must not pretend to know market demand, customer demographics, product performance, or conversion outcomes that have not been measured.
+
+## V1 operating constraints
+
+- Local deterministic processing only; no external model/API call, paid AI usage, or hidden network dependency.
+- One agent only. No separate sales, analytics, support, design, or research agents.
+- No autonomous posting, customer messaging, paid ads, or campaign launch.
+- Drafts remain subject to seller review and explicit authorization.
+- Keep RINOVYX-owned storefront destinations and the existing mediated order path; never insert seller-controlled contact or destination links.
+- Do not change seller-panel-owned files, product forms, onboarding, product images, database schema, migrations, payments, or settlement behavior.
+- Do not add claims, features, benefits, guarantees, inventory status, delivery promises, certifications, or customer proof that are absent from seller-supplied data and independently unverified.
+- Seller-entered facts are source material, not verified facts. The agent must preserve that distinction in copy and guidance.
+
+## Decision pipeline
+
+1. **Input normalization** — bound lengths, normalize Persian/Arabic Unicode and whitespace, reject malformed values, and preserve the raw-to-normalized provenance needed for review. Never treat markup or control characters as instructions.
+2. **Evidence inventory** — identify which fields are present, absent, too short, contradictory, or sensitive. Every generated factual statement must be traceable to an allowed input field or a clearly labeled hypothesis.
+3. **Risk screening** — identify medical, financial, safety, guarantee, comparative, certification, origin/authenticity, scarcity, discount, and performance claims. Flag uncertain claims; do not repeat them in promotional copy until evidence is reviewed. Keyword screening is a conservative guard, not a legal classifier.
+4. **Product understanding** — use only explicit seller category and facts in the product description. Do not infer age, gender, income, location, health status, intent, or other sensitive audience attributes.
+5. **Marketing decision** — choose one primary message angle from supported facts, explain why it was selected, and state what evidence is missing. Do not label a generic sentence as strategy.
+6. **Channel adaptation** — create genuinely different output structures for Instagram, website, referral, and offline use. Channel guidance alone does not make copy channel-specific.
+7. **Variant generation** — create three meaningfully different, non-duplicative variants (for example: product-fact-led, use-context-led when supplied, and decision-clarity-led). Each variant must remain grounded and have its own angle label.
+8. **Quality evaluation** — score completeness and copy quality separately. Never present a completeness heuristic as a sales prediction. A low score must explain actionable reasons; a high score must not imply verified claims or market fit.
+9. **Measurement plan** — propose one primary metric and a test hypothesis per channel, explicitly marked unavailable until instrumentation exists. Do not fabricate reach, click, conversion, ROAS, attribution, or sales data.
+10. **Human handoff** — provide the seller with a concise review checklist and clearly identify anything blocked pending evidence or missing product information.
+
+## Output contract
+
+A useful response should include:
+- A short diagnosis of product-information readiness.
+- The primary marketing angle and the exact supplied facts supporting it.
+- Three distinct channel-appropriate drafts with angle labels.
+- A concise audience hypothesis based only on seller-supplied category/context and clearly labeled as unvalidated.
+- Missing information and claim-review blockers.
+- One recommended next action, a measurable hypothesis, and the relevant metric's instrumentation status.
+- A seller-review checklist before copying or publishing.
+
+## Quality gates
+
+A draft is not ready when:
+- the product identity is missing or ambiguous;
+- the text relies on a flagged or unsupported claim;
+- the destination is not an approved RINOVYX storefront;
+- the draft invents a feature, use case, price, discount, stock status, delivery term, guarantee, certification, testimonial, or customer segment;
+- variants are merely greeting or punctuation changes;
+- output does not fit the selected channel;
+- a measurement statement is presented as an existing capability without evidence.
+
+## Evaluation strategy
+
+Tests must cover:
+- all supported channels and channel-specific structure;
+- three variants with distinct semantic intent and no unsupported claims;
+- Persian/Arabic character normalization, hidden separators, bidi/control characters, and adversarial seller text;
+- sensitive-claim false positives and false negatives, with conservative behavior documented;
+- empty, malformed, conflicting, excessively long, and boundary-length input;
+- URL allowlisting, subdomain validation, and redirect/query/path rejection;
+- tenant isolation at the API boundary (covered by integration tests, not only pure unit tests);
+- deterministic repeatability;
+- no external network/model invocation;
+- explicit distinction between completeness score, content quality, and measured performance.
+
+## Non-goals for this V1 increment
+
+No automated market research, trend scraping, competitor monitoring, audience demographic targeting, visual editing, automated social publishing, customer outreach, budget optimization, referral payouts, or claims of machine learning. These are not prerequisites for a strong, useful V1 agent.
