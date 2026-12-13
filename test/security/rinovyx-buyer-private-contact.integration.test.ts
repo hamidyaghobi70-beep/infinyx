@@ -84,6 +84,53 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     } finally { await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]); }
   });
 
+  it("withholds storefront buyer contact when acquisition provenance is unknown", async () => {
+    const tenantId = `buyer-contact-provenance-${randomUUID()}`;
+    const customerId = randomUUID();
+    const orderId = randomUUID();
+    try {
+      await adminPool.query("INSERT INTO public.tenants (id, name) VALUES ($1, $2)", [
+        tenantId, "Buyer contact provenance integration test"
+      ]);
+      await insertEncryptedWebsiteCustomer(adminPool, tenantId, customerId, {
+        name: "Unknown Provenance Buyer",
+        email: "unknown@example.test",
+        phone: "+989120000099",
+        notes: "Must remain private"
+      });
+      await adminPool.query(
+        `INSERT INTO public.orders
+          (order_id, tenant_id, customer_id, status, currency_code,
+           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+           order_origin, buyer_terms_version, buyer_terms_accepted_at, buyer_contact_shared_at)
+         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                 'storefront', 'storefront-direct-settlement-v1', clock_timestamp(), clock_timestamp())`,
+        [orderId, tenantId, customerId]
+      );
+
+      const client = await adminPool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+        const result = await client.query(
+          "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
+          [tenantId, orderId]
+        );
+        expect(result.rows).toEqual([{ contact: null }]);
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    } finally {
+      await adminPool.query("DELETE FROM public.orders WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.customers WHERE tenant_id = $1", [tenantId]);
+      await adminPool.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
+    }
+  });
+
   it("prevents seller-side updates from restoring website buyer PII or changing its source", async () => {
     const tenantId = `buyer-privacy-update-${randomUUID()}`;
     const customerId = randomUUID();
@@ -219,6 +266,10 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.encrypted_order_runtime_execute).toBe(true);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_class_snapshot = 'seller_owned_channel'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_actor_snapshot = 'seller'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_evidence_id_snapshot IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_recorded_at_snapshot IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
