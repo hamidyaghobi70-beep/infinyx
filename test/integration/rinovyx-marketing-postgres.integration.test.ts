@@ -208,7 +208,14 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     // The historical outbox's lease guards remain tested using an isolated
     // fixture. The live seller attestation above must not enqueue this work.
     const fixtureJobId = randomUUID();
-    const fixtureDueAt = new Date(new Date(first.body.receipt.receivedAt).getTime() + 24 * 60 * 60 * 1000);
+    const receiptDeadline = await adminPool.query<{ due_at: Date | string }>(
+      `SELECT received_at + interval '24 hours' AS due_at
+         FROM rinovyx_order_payment_receipts
+        WHERE tenant_id = $1 AND receipt_id = $2::uuid`,
+      [tenantId, first.body.receipt.receiptId]
+    );
+    const fixtureDueAt = receiptDeadline.rows[0]?.due_at;
+    expect(fixtureDueAt).toBeTruthy();
     await adminPool.query(
       `INSERT INTO rinovyx_commission_suspension_outbox
         (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
