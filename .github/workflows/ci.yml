@@ -31,6 +31,7 @@ on:
       - feat/rinovyx-v1-complete-pilot-20261212
   pull_request:
     branches:
+      - feat/rinovyx-v1-complete-pilot-20261212
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-v0.1-product-completion
       - feature/rinovyx-revenue-loop-mvp
