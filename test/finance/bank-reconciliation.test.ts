@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bankTransactionIdempotencyKey, reconcileVerifiedBankTransaction, type OpenPaymentCandidate, type VerifiedBankTransaction } from "../../src/finance/bank-reconciliation.js";
+import { bankTransactionIdempotencyKey, createBankAccountFingerprint, reconcileVerifiedBankTransaction, type OpenPaymentCandidate, type VerifiedBankTransaction } from "../../src/finance/bank-reconciliation.js";
 
-const transaction: VerifiedBankTransaction = { provider: "bank-melli", destinationAccountFingerprint: "acct-fingerprint-v1", externalTransactionId: "trace-20261213-001", paymentReference: "seller-payment-001", amountMinorUnits: "1250000", currencyCode: "IRR", occurredAt: "2026-12-13T08:30:00.000Z", payloadDigest: "a".repeat(64) };
+const transaction: VerifiedBankTransaction = { provider: "bank-melli", destinationAccountFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", externalTransactionId: "trace-20261213-001", paymentReference: "seller-payment-001", amountMinorUnits: "1250000", currencyCode: "IRR", occurredAt: "2026-12-13T08:30:00.000Z", payloadDigest: "a".repeat(64) };
 const candidate: OpenPaymentCandidate = { paymentSubmissionId: "payment-001", paymentReference: "seller-payment-001", amountMinorUnits: "1250000", currencyCode: "IRR", paymentState: "submitted", statementState: "closed", amountDueMinorUnits: "1500000", disputedAmountMinorUnits: "0", alreadyVerifiedMinorUnits: "250000" };
 
 describe("deterministic bank transaction reconciliation", () => {
@@ -20,13 +20,13 @@ describe("deterministic bank transaction reconciliation", () => {
   });
 
   it("matches exact reference, destination, currency and remaining amount", () => {
-    expect(reconcileVerifiedBankTransaction(transaction, "acct-fingerprint-v1", [candidate])).toEqual({ kind: "match", paymentSubmissionId: "payment-001", idempotencyKey: bankTransactionIdempotencyKey(transaction) });
+    expect(reconcileVerifiedBankTransaction(transaction, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [candidate])).toEqual({ kind: "match", paymentSubmissionId: "payment-001", idempotencyKey: bankTransactionIdempotencyKey(transaction) });
   });
-  it("rejects an unknown destination account", () => expect(reconcileVerifiedBankTransaction(transaction, "another-account", [candidate])).toEqual({ kind: "unmatched", reason: "account_mismatch" }));
-  it("treats a previously recorded transaction as duplicate", () => { const key = bankTransactionIdempotencyKey(transaction); expect(reconcileVerifiedBankTransaction(transaction, "acct-fingerprint-v1", [candidate], new Set([key]))).toEqual({ kind: "duplicate", idempotencyKey: key }); });
-  it("fails closed when a reference identifies multiple submissions", () => expect(reconcileVerifiedBankTransaction(transaction, "acct-fingerprint-v1", [candidate, { ...candidate, paymentSubmissionId: "payment-002" }])).toEqual({ kind: "unmatched", reason: "ambiguous_reference" }));
-  it("rejects inexact amounts", () => expect(reconcileVerifiedBankTransaction({ ...transaction, amountMinorUnits: "1249999" }, "acct-fingerprint-v1", [candidate])).toEqual({ kind: "unmatched", reason: "amount_mismatch" }));
-  it("does not reconcile before statement closure", () => expect(reconcileVerifiedBankTransaction(transaction, "acct-fingerprint-v1", [{ ...candidate, statementState: "open" }])).toEqual({ kind: "unmatched", reason: "payment_not_eligible" }));
-  it("rejects malformed evidence and non-canonical amounts", () => { expect(reconcileVerifiedBankTransaction({ ...transaction, amountMinorUnits: "01" }, "acct-fingerprint-v1", [candidate])).toEqual({ kind: "unmatched", reason: "invalid_evidence" }); expect(reconcileVerifiedBankTransaction({ ...transaction, payloadDigest: "bad" }, "acct-fingerprint-v1", [candidate])).toEqual({ kind: "unmatched", reason: "invalid_evidence" }); });
-  it("does not match rejected submissions", () => expect(reconcileVerifiedBankTransaction(transaction, "acct-fingerprint-v1", [{ ...candidate, paymentState: "rejected" }])).toEqual({ kind: "unmatched", reason: "payment_not_eligible" }));
+  it("rejects an unknown destination account", () => expect(reconcileVerifiedBankTransaction(transaction, "c".repeat(64), [candidate])).toEqual({ kind: "unmatched", reason: "account_mismatch" }));
+  it("treats a previously recorded transaction as duplicate", () => { const key = bankTransactionIdempotencyKey(transaction); expect(reconcileVerifiedBankTransaction(transaction, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [candidate], new Set([key]))).toEqual({ kind: "duplicate", idempotencyKey: key }); });
+  it("fails closed when a reference identifies multiple submissions", () => expect(reconcileVerifiedBankTransaction(transaction, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [candidate, { ...candidate, paymentSubmissionId: "payment-002" }])).toEqual({ kind: "unmatched", reason: "ambiguous_reference" }));
+  it("rejects inexact amounts", () => expect(reconcileVerifiedBankTransaction({ ...transaction, amountMinorUnits: "1249999" }, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [candidate])).toEqual({ kind: "unmatched", reason: "amount_mismatch" }));
+  it("does not reconcile before statement closure", () => expect(reconcileVerifiedBankTransaction(transaction, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [{ ...candidate, statementState: "open" }])).toEqual({ kind: "unmatched", reason: "payment_not_eligible" }));
+  it("rejects malformed evidence and non-canonical amounts", () => { expect(reconcileVerifiedBankTransaction({ ...transaction, amountMinorUnits: "01" }, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [candidate])).toEqual({ kind: "unmatched", reason: "invalid_evidence" }); expect(reconcileVerifiedBankTransaction({ ...transaction, payloadDigest: "bad" }, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [candidate])).toEqual({ kind: "unmatched", reason: "invalid_evidence" }); });
+  it("does not match rejected submissions", () => expect(reconcileVerifiedBankTransaction(transaction, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", [{ ...candidate, paymentState: "rejected" }])).toEqual({ kind: "unmatched", reason: "payment_not_eligible" }));
 });
