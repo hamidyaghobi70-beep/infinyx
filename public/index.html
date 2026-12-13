@@ -148,21 +148,21 @@
         </div>
       </section>
       <section id="acquisition-performance" aria-labelledby="acquisition-title">
-        <div class="section-head"><h2 id="acquisition-title">عملکرد جذب و تبدیل</h2><span>هم‌گروه سرنخ‌های ایجادشده در ۳۰ روز اخیر</span></div>
+        <div class="section-head"><h2 id="acquisition-title">عملکرد جذب و تبدیل</h2><span>هم‌گروه فرصت‌های خرید و فروش ایجادشده در ۳۰ روز اخیر</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>نرخ تبدیل سرنخ به مشتری</h3>
-            <div class="panel-sub">نسبت سرنخ‌های ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
+            <h3>نرخ تبدیل فرصت خرید و فروش به مشتری</h3>
+            <div class="panel-sub">نسبت فرصت‌های خرید و فروش ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
             <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px">
-              <div class="stat"><div class="stat-label">سرنخ ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
+              <div class="stat"><div class="stat-label">فرصت ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
               <div class="stat"><div class="stat-label">تبدیل‌شده</div><div class="stat-value" id="acquisition-converted">—</div></div>
               <div class="stat"><div class="stat-label">نرخ تبدیل</div><div class="stat-value" id="acquisition-rate">—</div></div>
             </div>
-            <div class="footnote">این نرخ بر اساس زمان ایجاد سرنخ محاسبه می‌شود؛ تبدیل‌های ثبت‌شده پیش از افزودن زمان‌سنجی جدید در این شاخص قابل بازسازی نیستند.</div>
+            <div class="footnote">این نرخ بر اساس زمان ایجاد فرصت محاسبه می‌شود؛ تبدیل‌های ثبت‌شده پیش از افزودن زمان‌سنجی جدید در این شاخص قابل بازسازی نیستند.</div>
           </article>
           <article class="panel">
             <h3>عملکرد کمپین‌ها</h3>
-            <div class="panel-sub">فقط سرنخ‌های دارای کد منبع معتبر و تبدیل ثبت‌شده</div>
+            <div class="panel-sub">فقط فرصت‌های دارای کد منبع معتبر و تبدیل ثبت‌شده</div>
             <div class="mvp-list" id="campaign-funnel-list"><div class="empty">در انتظار داده‌های کمپین</div></div>
           </article>
         </div>
@@ -1057,7 +1057,7 @@
           }});
         }
         makeRow(list,item.name,
-          "کد "+item.sourceCode+" · "+item.status+" · سرنخ منتسب "+item.leads+
+          "کد "+item.sourceCode+" · "+item.status+" · فرصت منتسب "+item.leads+
           " · تبدیل‌شده "+(Number.isSafeInteger(item.convertedLeads)?item.convertedLeads:0)+
           " · نرخ تبدیل "+(Number.isFinite(item.conversionRatePercent)?item.conversionRatePercent:0)+"%"+
           " · سفارش منتسب "+item.attributedOrders+" · مبلغ ثبت‌شده "+value,actions);
@@ -1310,13 +1310,13 @@
       $("acquisition-rate").textContent = String(data.acquisition.conversionRatePercent) + "%";
       const campaignList = $("campaign-funnel-list"); campaignList.textContent = "";
       if (!data.acquisition.campaigns.length) {
-        showEmpty(campaignList, "داده منتسبی برای کمپین‌ها ثبت نشده است", "با ثبت سرنخ از کد منبع کمپین، عملکرد این بخش نمایش داده می‌شود.");
+        showEmpty(campaignList, "داده منتسبی برای کمپین‌ها ثبت نشده است", "با ثبت فرصت از کد منبع کمپین، عملکرد این بخش نمایش داده می‌شود.");
       } else data.acquisition.campaigns.forEach(campaign => {
         const row = document.createElement("div"); row.className = "mvp-row";
         const main = document.createElement("div"); main.className = "mvp-row-main";
         const name = document.createElement("b"); name.textContent = campaign.name;
         const detail = document.createElement("span");
-        detail.textContent = campaign.channel + " · " + campaign.attributedLeads + " سرنخ · " +
+        detail.textContent = campaign.channel + " · " + campaign.attributedLeads + " فرصت · " +
           campaign.converted + " تبدیل · نرخ " + campaign.conversionRatePercent + "%";
         main.append(name, detail); row.append(main); campaignList.append(row);
       });
