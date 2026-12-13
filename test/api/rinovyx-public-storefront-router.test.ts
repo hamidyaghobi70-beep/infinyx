@@ -147,7 +147,7 @@ describe("RINOVYX public storefront host routing", () => {
       replayed: false
     });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_storefront_order_intent_v2");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
