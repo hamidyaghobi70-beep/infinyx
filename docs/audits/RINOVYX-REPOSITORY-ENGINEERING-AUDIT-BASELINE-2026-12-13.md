@@ -415,16 +415,16 @@ This is a positive containment control, not a defect to remove casually. It mean
 
 **Required remediation:** retain the block until staging has been provisioned and accepted, all P1/P2 release gates are resolved, independent security review is complete, and a separate production deployment design and approval are recorded. Do not weaken the production guard merely to make a deployment start.
 
-### F-21 — Environment onboarding template does not represent the private authenticated runtime
+### F-21 — Environment onboarding template did not represent the private authenticated runtime
 
 **Severity:** P2 engineering onboarding/operations gap  
-**Status:** Confirmed
+**Status:** Remediated in PR #222; exact-head CI passed.
 
-The root `.env.example` contains only `NODE_ENV`, `HOST`, `PORT` and `LOG_LEVEL`. The actual private authenticated runtime also depends on the audit database path, deployment mode, PostgreSQL connection/TLS settings, OIDC client/issuer/callback, API audience, MFA requirements, independent session/transaction/rate-limit keys and the buyer-contact encryption secret.
+The root `.env.example` now includes safe local defaults and a documented, commented configuration contract for private authenticated runtime and Private Staging: absolute audit database path, deployment mode, PostgreSQL TLS, OIDC endpoints/client, MFA ACR/AMR and max age, API audience, three independent 32-byte session/transaction/rate-limit keys, and the separate buyer-contact encryption key. All secret values remain placeholders and authenticated API stays disabled in the active local defaults.
 
-The staging runtime guide documents most of these settings, and the buyer-contact key-operations guide documents the new encryption key. However, the root environment template does not direct an engineer to those requirements or distinguish local-only defaults from private-staging configuration.
+The staging runtime guide now explicitly documents MFA requirements and the buyer-contact encryption secret. A config test verifies that the template continues to document every required setting. CI run #49102040427 passed all 10 jobs on exact PR head `03251d022bf12a9fdb6f1df435e76210d6e0252b`, including full unit/API suites, PostgreSQL RLS, migration upgrade, dependency audit and Keycloak/OIDC integration.
 
-**Required remediation:** keep secret values out of Git, but provide a complete `.env.example` with safe placeholders, comments, feature flags, validation constraints and links to the staging/key-operations guides. Include a machine-checked configuration example or documented setup command that fails before startup when required settings are absent.
+No secrets, accounts, databases, providers or deployments were created.
 
 ### F-22 — The active V1 branch still presents an obsolete INFINYX starter README and package identity
 
@@ -501,3 +501,8 @@ The isolated remediation PR [#221](https://github.com/hamidyaghobi70-beep/infiny
 CI run #49101626202 passed all 10 jobs on the exact PR head, including Node 22/24 cross-platform matrices, full unit/API and security suites, PostgreSQL RLS integration, historical migration upgrade (79 migrations), dependency audit and Keycloak/OIDC + PostgreSQL BFF interoperability.
 
 Remediated findings in this PR: F-10 (Migration 082 PUBLIC function grants), F-15 (buyer-contact PII permission and successful disclosure audit), and F-23 (no-store response policy). F-16 (key rotation/recovery) and F-24 (record-bound encryption AAD) remain open. PR #221 remains Draft pending independent second review; no merge or deployment occurred.
+
+
+## Operations onboarding remediation — PR #222 (2026-12-13)
+
+PR #222 updates the root environment template and staging operations guide, and adds a machine-checked template contract test. Exact head `03251d022bf12a9fdb6f1df435e76210d6e0252b` passed all 10 CI jobs in run #49102040427. The PR remains Draft and unmerged.
