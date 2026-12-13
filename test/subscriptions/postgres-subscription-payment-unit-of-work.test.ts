@@ -93,7 +93,7 @@ function fakePool(options: {
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
-      if (sql.includes("infinyx_get_active_tenant_membership")) {
+      if (sql.includes("FROM tenant_memberships")) {
         return { rows: [{
           membership_id: "00000000-0000-4000-8000-000000000010",
           role: "owner", generation: 1, version: "1"
