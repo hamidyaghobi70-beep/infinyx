@@ -56,6 +56,18 @@ describe("RINOVYX Store API boundary", () => {
     expect(response.body).toEqual({ error: "unsupported_product_image_type" });
   });
 
+
+  it("returns 413 when a product image exceeds the five-megabyte request ceiling", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(Buffer.alloc(5 * 1024 * 1024 + 1));
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: "product_image_too_large" });
+  });
+
   it("rejects image payloads whose bytes do not match an allowed image format", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
