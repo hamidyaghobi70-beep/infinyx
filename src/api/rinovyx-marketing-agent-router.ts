@@ -17,12 +17,34 @@ interface ProductContextRow {
   readonly website_url: string | null;
   readonly product_name: string;
   readonly product_description: string | null;
+  readonly category_code: string | null;
   readonly price_minor_units: string;
   readonly currency_code: string | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CHANNELS = new Set<RinovyxMarketingChannel>(["instagram", "website", "referral", "offline"]);
+
+const PRODUCT_CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  jewelry_accessories: "زیورآلات و اکسسوری",
+  apparel: "پوشاک",
+  bags_shoes: "کیف و کفش",
+  apparel_bags_shoes: "پوشاک، کیف و کفش",
+  decor_handicrafts_art: "دکوراسیون و صنایع دستی",
+  cosmetics_personal_care: "آرایشی و مراقبت شخصی",
+  home_kitchen: "خانه و آشپزخانه",
+  furniture_large_appliances: "مبلمان و لوازم خانگی بزرگ",
+  toys_children: "اسباب‌بازی و محصولات کودک",
+  books_stationery_cultural: "کتاب و نوشت‌افزار",
+  food_home_made: "مواد غذایی و خوراکی خانگی",
+  tools_equipment_parts: "ابزار و قطعات",
+  mobile_computer_electronics: "موبایل، کامپیوتر و لوازم الکترونیکی"
+};
+
+function productCategoryLabel(categoryCode: string | null): string | null {
+  if (!categoryCode) return null;
+  return PRODUCT_CATEGORY_LABELS[categoryCode] ?? null;
+}
 
 function tenantSelector(request: Request, response: Response): string | null {
   const value = request.query.tenantId;
@@ -95,7 +117,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
       execute: async tx => {
         const rows = await tx.query<ProductContextRow>(
           "SELECT t.name AS store_name, t.business_description, t.website_url, " +
-          "p.name AS product_name, p.description AS product_description, " +
+          "p.name AS product_name, p.description AS product_description, p.category_code, " +
           "p.price_minor_units::text AS price_minor_units, t.currency_code " +
           "FROM tenants t JOIN products p ON p.tenant_id = t.id " +
           "WHERE t.id = $1 AND p.product_id = $2::uuid AND p.archived_at IS NULL " +
@@ -111,6 +133,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
           websiteUrl: row.website_url,
           productName: row.product_name,
           productDescription: row.product_description,
+          productCategory: productCategoryLabel(row.category_code),
           priceMinorUnits: row.price_minor_units,
           currencyCode: row.currency_code,
           channel
