@@ -5,7 +5,9 @@
 - Approval boundary: code and test changes only
 - Runtime environment: `RINOVYX_DEPLOYMENT_ENV=private-staging`
 - Node environment: `NODE_ENV=staging`
-- Hosting provider, region and acceptable cost: PENDING FOUNDER DECISION; no provider is selected
+- Hosting provider: Render (Founder-selected target; service not provisioned)
+- Target region: Frankfurt, Germany (Founder-selected target)
+- Budget gate: no paid service, persistent disk or deployment without separate Founder approval
 
 ## 1. Purpose
 
@@ -29,36 +31,42 @@ Required settings:
 - `OIDC_MFA_REQUIRED_ACR` and `OIDC_MFA_REQUIRED_AMR` must match the MFA assurance values emitted by the configured identity provider; `OIDC_MFA_MAX_AGE_SECONDS` defaults to 300 and is bounded to 30–900 seconds.
 - `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.
 - `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY`: an additional independent canonical Base64 encoding of 32 random bytes; required before accepting or decrypting storefront buyer-contact PII. Keep it in the platform secret manager and follow the key-operations runbook for ownership, backup and recovery.
-- `PORT` may be supplied by Railway; otherwise the runtime default is 3000.
+- Render supplies `PORT` to the web service (default 10000); the application must use that value. Local development continues to default to port 3000.
 
 The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder. Before the listener opens, startup also checks the presence of the complete identity, seller, marketing, settlement, suspension, dispute, adjustment and platform-finance table inventory. This is a presence check only; it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness.
 
-## 3. Illustrative Railway settings only — provider not selected
+## 3. Render deployment boundary — selected target, not provisioned
 
-Railway is mentioned here only as an earlier technical example. It has not been selected, approved, purchased or provisioned. Render, Railway and other managed providers remain unevaluated alternatives; do not create an account, project, service, volume or paid resource from this example. After Founder selects a provider, replace this section with that provider's verified deployment configuration. For reference only, Railway's legacy `railway.toml` / `railway.json` Config-as-Code mechanism is deprecated; see [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code/reference).
+Render in Frankfurt, Germany is the Founder-selected hosting target for a future private staging environment. This is a target decision only: no Render project, web service, persistent disk, database, domain, environment group, paid resource or deployment is created by this PR.
 
-Required service settings:
+Verified Render constraints relevant to this runtime:
 
-- Source: this repository and the approved staging branch.
+- Render web services must bind to `0.0.0.0` and listen on the supplied `PORT` environment variable. Render's documented default is `10000`; the application's local default remains `3000`.
+- Frankfurt is an available Render region for services and datastores.
+- A persistent disk can be attached to a paid web service, private service or background worker. Free services cannot use a persistent disk.
+- Only data written under the configured disk mount path persists. `/data` is the intended mount path for this runtime's SQLite audit file.
+- A service with a persistent disk is limited to one instance and does not support zero-downtime deploys. This is acceptable only for isolated private acceptance testing, not a production availability claim.
+- Render web services can use an HTTP health-check path such as `/health`; private services support TCP health checks only.
+- The current staging contract requires `AUDIT_DB_PATH=/data/audit.sqlite`. Because that file must persist and Render disks require a paid service, this staging design is **not free-tier deployable as written**. Keep free-first development local. A Render staging deployment requires either explicit approval for the paid disk-backed service or a separately reviewed change to a durable audit-storage backend.
+
+Illustrative Render service settings after separate approval:
+
+- Runtime: Node.js.
 - Build command: `npm ci && npm run build`.
 - Start command: `npm start`.
-- Health-check path: `/health`.
-- Application replicas: exactly one.
-- Persistent volume mount: `/data`.
-- Service variables: set the required environment values in Railway's secret/environment settings; never commit secrets.
+- Health-check path: `/health` (web service).
+- Region: Frankfurt, Germany.
+- Host/port: `0.0.0.0:$PORT`.
+- Persistent disk mount: `/data`, with exactly one service instance.
+- Environment variables and secrets are configured in Render's secret/environment settings, never committed to Git.
 
-Before any deployment, an operator must separately:
+Official references:
+- [Render regions](https://render.com/docs/regions)
+- [Render web services and port binding](https://render.com/docs/web-services)
+- [Render persistent disks and limitations](https://render.com/docs/disks)
+- [Render health checks](https://render.com/docs/health-checks)
 
-1. Create a dedicated Railway project/environment and service for Private Staging.
-2. Attach a persistent volume mounted at `/data`.
-3. Set `AUDIT_DB_PATH=/data/audit.sqlite`.
-4. Set exactly one application replica. SQLite Audit persistence is a single-process, single-writer store and is not suitable for multiple replicas or ephemeral storage.
-5. Configure all required variables in the Railway secret/environment settings.
-6. Use a dedicated PostgreSQL database and a dedicated OIDC client/realm. They must not reuse production credentials, database, issuer client, encryption keys, or customer data.
-7. Configure the OIDC redirect URI to exactly match `PUBLIC_ORIGIN` plus `/auth/callback`.
-8. Confirm the PostgreSQL CA and DNS server name match the database provider's TLS certificate.
-
-No Railway project, service, volume, secret, database, DNS, domain, or deployment is created by this code change.
+Cloudflare and Railway are not part of the selected hosting plan. No external provider resource is to be created or activated by this documentation change.
 
 ## 4. Database migrations
 
@@ -93,11 +101,13 @@ No production configuration change, no automatic migration, no external payment 
 
 ## 7. Provisioning checklist (not yet executed)
 
-- [ ] Create isolated Railway staging service/environment.
-- [ ] Attach persistent volume at `/data`.
-- [ ] Configure independent staging PostgreSQL and TLS trust material.
-- [ ] Configure independent OIDC staging realm/client and callback.
-- [ ] Generate and store independent secrets in the platform secret manager.
-- [ ] Confirm one replica and no production resource references.
-- [ ] Review backup/restore and incident response procedures.
-- [ ] Obtain separate Founder authorization before provisioning/deployment.
+- [ ] Confirm a durable audit-storage design and the cost of the required Render persistent disk; do not assume the current SQLite design fits the free tier.
+- [ ] Obtain separate Founder approval for any paid Render service, disk or database.
+- [ ] If approved, create the isolated Render service in Frankfurt, Germany.
+- [ ] Attach a persistent disk at `/data` and keep exactly one instance.
+- [ ] Configure independent staging PostgreSQL and verified TLS trust material.
+- [ ] Configure an independent staging OIDC realm/client and exact callback URI.
+- [ ] Generate and store independent secrets, including the buyer-contact key, in Render's secret manager.
+- [ ] Confirm no production database, identity provider, secret or customer data is referenced.
+- [ ] Review backup/restore, disk snapshot limitations and incident response procedures.
+- [ ] Obtain separate Founder authorization before provisioning or deployment.
