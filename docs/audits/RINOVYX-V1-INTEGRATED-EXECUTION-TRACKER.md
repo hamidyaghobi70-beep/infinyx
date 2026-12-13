@@ -190,3 +190,13 @@ Remaining acceptance:
 - Added API boundary and migration-contract tests; authenticated and public routers are mounted. Migration count is now 72.
 - CI run #6377 (`49080666641`) passed all 10 jobs on exact head `592272492a46c8820de465922fcc0e1522c3c2f6`: full unit/API suite, security suite, migration-source validation, PostgreSQL RLS, historical migration upgrade to 72 migrations, Keycloak/BFF interoperability, dependency audit and Node 22/24 on Ubuntu/macOS/Windows.
 - Remaining: notification delivery, authoritative cancellation/refund operation and appeal/reopen policy. Buyer support page is implemented; the buyer token still cannot be issued in a live flow while checkout remains disabled. A green CI run does not enable checkout. This is structured case intake and response, not free-form chat or a shipping address relay.
+
+
+## Latest execution update — 2026-12-13 (marketing destination safety)
+
+- Tightened the local Smart Marketing Agent destination policy: campaign drafts now accept only HTTPS URLs on the exact `rinovyx.ir` domain or its subdomains. Credentials, custom ports, HTTP, lookalike domains and seller-controlled external destinations are rejected.
+- When no approved RINOVYX storefront URL is available, the agent emits only a neutral CTA directing customers to the official RINOVYX storefront path. It no longer suggests contacting the seller or requesting a direct seller link.
+- Added regression tests for direct-domain bypass, insecure URLs, lookalike domains, credential-bearing URLs, and the mediated CTA. No external AI, Meta publishing, outbound messaging or paid service was activated.
+- CI run #6383 (`49082313065`) passed all 10 jobs on exact code head `ca756e48b5226b285b22709a8c6ebdde127c368a`, including historical migration upgrade, PostgreSQL RLS, Keycloak/BFF interoperability, dependency audit and Node 22/24 on Ubuntu/macOS/Windows.
+- DEC-FIN-09 remains enforced by the read-only manual review queue and disabled suspension-start route. A separate inconsistency remains in the immutable seller-facing V2 terms text: its settlement clause still describes automatic sales suspension. Historical V2 terms and acceptance records must not be edited. Correcting this requires a new immutable policy version, unchanged approved category rates, an explicit manual-review-only clause, and seller re-acceptance before it can govern new orders. No new financial/legal policy version is created without Founder approval.
+- Public checkout remains disabled. No merge, deployment, production migration, real-money action or public marketing was performed.
