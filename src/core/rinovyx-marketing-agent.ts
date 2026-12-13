@@ -27,9 +27,18 @@ export interface RinovyxMarketingCampaignBrief {
   readonly executionMode: "manual_review_only";
 }
 
+export type RinovyxMarketingReviewStatus = "blocked" | "needs_input" | "ready_for_seller_review";
+export type RinovyxMarketingQualityStatus = "pass" | "needs_attention" | "blocked";
+
+export interface RinovyxMarketingQualityCheck {
+  readonly key: string;
+  readonly status: RinovyxMarketingQualityStatus;
+  readonly explanation: string;
+}
+
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.7.0";
+  readonly version: "0.8.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -47,6 +56,10 @@ export interface RinovyxMarketingDraft {
   readonly contentStrategy: string;
   readonly campaignBrief: RinovyxMarketingCampaignBrief;
   readonly readinessScore: number;
+  readonly reviewStatus: RinovyxMarketingReviewStatus;
+  readonly primaryMarketingAngle: "product_facts" | "information_completion";
+  readonly strategyRationale: string;
+  readonly qualityChecks: readonly RinovyxMarketingQualityCheck[];
   readonly recommendedActions: readonly string[];
   readonly safetyNotes: readonly string[];
 }
@@ -294,9 +307,65 @@ export function createRinovyxMarketingDraft(
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
+  const qualityChecks: RinovyxMarketingQualityCheck[] = [
+    {
+      key: "product_identity",
+      status: hasProductName && !productNameHasClaim ? "pass" : "blocked",
+      explanation: hasProductName && !productNameHasClaim
+        ? "نام محصول موجود است و ادعای حساس یا راه ارتباطی مستقیم در آن شناسایی نشده است."
+        : "نام محصول ناقص است یا برای بازبینی ادعا/اطلاعات تماس علامت‌گذاری شده است."
+    },
+    {
+      key: "product_facts",
+      status: approvedProductDescription.length >= 20 ? "pass" : "blocked",
+      explanation: approvedProductDescription.length >= 20
+        ? "توضیحات کافی برای ساخت پیش‌نویس مبتنی بر اطلاعات ثبت‌شده وجود دارد؛ صحت آن مستقلاً تأیید نشده است."
+        : "توضیحات کافی و قابل استفاده وجود ندارد یا تا زمان بازبینی از محتوای تبلیغاتی کنار گذاشته شده است."
+    },
+    {
+      key: "store_context",
+      status: approvedBusinessDescription.length >= 12 ? "pass" : "needs_attention",
+      explanation: approvedBusinessDescription.length >= 12
+        ? "معرفی فروشگاه در دسترس است و در متن تبلیغاتی فقط به‌عنوان اطلاعات ثبت‌شده استفاده می‌شود."
+        : "معرفی فروشگاه ناقص یا برای بازبینی کنار گذاشته شده است."
+    },
+    {
+      key: "official_destination",
+      status: destinationUrl ? "pass" : "blocked",
+      explanation: destinationUrl
+        ? "مقصد به یک زیردامنه مجاز ویترین RINOVYX محدود شده است."
+        : "پیوند رسمی و معتبر ویترین RINOVYX در دسترس نیست؛ مسیر دعوت به خرید مسدود است."
+    },
+    {
+      key: "claim_and_contact_safety",
+      status: claimReviewReasons.length === 0 ? "pass" : "blocked",
+      explanation: claimReviewReasons.length === 0
+        ? "در غربالگری قاعده‌محور فعلی موردی برای بازبینی شناسایی نشد؛ این بررسی تضمین حقوقی یا تشخیص کامل نیست."
+        : "ادعا یا اطلاعات تماس/پیوند نیازمند بازبینی شناسایی شده است؛ متن فروشنده تا رفع مورد بازنشر نمی‌شود."
+    },
+    {
+      key: "price_context",
+      status: hasValidPrice ? "pass" : "needs_attention",
+      explanation: hasValidPrice
+        ? "قیمت از نظر قالب و واحد پول معتبر است؛ قیمت در این پیش‌نویس تبلیغاتی درج نمی‌شود."
+        : "قیمت یا واحد پول معتبر در دسترس نیست؛ از درج یا حدس قیمت خودداری شود."
+    }
+  ];
+  const reviewStatus: RinovyxMarketingReviewStatus = qualityChecks.some(check => check.status === "blocked")
+    ? "blocked"
+    : qualityChecks.some(check => check.status === "needs_attention")
+      ? "needs_input"
+      : "ready_for_seller_review";
+  const primaryMarketingAngle = approvedProductDescription.length >= 20
+    ? "product_facts" as const
+    : "information_completion" as const;
+  const strategyRationale = primaryMarketingAngle === "product_facts"
+    ? "زاویه اصلی بر توضیحات ثبت‌شده محصول تکیه دارد؛ این اطلاعات از فروشنده دریافت شده و مستقلاً راستی‌آزمایی نشده است."
+    : "به دلیل نبود توضیحات کافی و قابل استفاده، هنوز زاویه بازاریابی محصول قابل انتخاب نیست؛ اولویت با تکمیل اطلاعات است.";
+
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.7.0",
+    version: "0.8.0",
     mode: "local_rules_no_external_ai",
     productName,
     channel: context.channel,
@@ -317,6 +386,10 @@ export function createRinovyxMarketingDraft(
       executionMode: "manual_review_only"
     },
     readinessScore,
+    reviewStatus,
+    primaryMarketingAngle,
+    strategyRationale,
+    qualityChecks,
     recommendedActions,
     safetyNotes: [
       "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت فروشنده است و باید پیش از انتشار بررسی شود.",
