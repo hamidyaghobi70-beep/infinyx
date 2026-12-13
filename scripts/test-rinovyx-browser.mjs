@@ -589,9 +589,9 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
-    await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
+    await page.locator("#order-list").getByText("تحویل تکمیل شده").waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
-    assert.equal(apiState.orders[0].status, "fulfilled");
+    assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).nth(1).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
