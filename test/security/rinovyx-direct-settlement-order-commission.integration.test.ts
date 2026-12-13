@@ -148,7 +148,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       phone: "+989120000001",
       items: [{ productId, quantity: 1 }],
       idempotencyKey: randomUUID(),
-      termsVersion: "storefront-direct-settlement-v1",
+      termsVersion: "storefront-direct-settlement-v2",
       termsAccepted: true,
       shareContactWithSeller: true
     };
