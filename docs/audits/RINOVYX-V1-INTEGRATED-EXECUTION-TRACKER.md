@@ -46,8 +46,7 @@ Verified:
 
 Remaining acceptance:
 - Configure provider credentials only in an approved private environment and verify upload, HEAD and DELETE behavior against the actual private bucket.
-- Add buyer-authorized evidence retrieval/status history and a safe short-lived download path; never expose public object paths.
-- Add idempotency/duplicate handling, support review transitions and authoritative payment verification. Keep evidence submitted/unverified until an approved source confirms payment.
+- Buyer-authorized evidence metadata/history retrieval and short-lived object-specific download URLs are implemented in migration 073 and the public API. Remaining acceptance is real private-provider configuration and staging verification, duplicate/idempotency handling, support review transitions and authoritative payment verification. Keep evidence submitted/unverified until an approved source confirms payment.
 - Expand tests for unauthorized/cross-tenant access, invalid and oversized files, duplicate submissions, provider failures and evidence lifecycle.
 
 ## 4. Mediated order lifecycle, privacy, stock and fulfilment — PARTIAL; PUBLIC CHECKOUT MUST STAY CLOSED
@@ -142,7 +141,7 @@ Remaining acceptance:
 - Added migration 073 with a SECURITY DEFINER read function bound to the same unexpired buyer confirmation token and exact evidence ID. It returns only receipt status, type, size, submission time and append-only event history; the runtime role receives function execution only, not direct table access.
 - Added a buyer-token-authorized receipt retrieval endpoint with strict bearer-token and UUID validation, no-store/no-referrer headers, a dedicated rate limit, and a 60-second object-specific signed download URL. The raw object key is removed from the JSON metadata response. Seller-facing routes do not gain access.
 - Added API tests for buyer-authorized evidence metadata/history, short-lived download URL issuance, token hashing and malformed request rejection. PostgreSQL integration tests verify token/expiry/evidence binding and function grants.
-- Migration count is now 70. CI run `49076700707` (run #6243) completed successfully for exact code head `02f667f6a2cd6298baa5c24bcef3b352012726c2`: all 10 jobs passed, including Node 22/24 on Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
+- Migration count at this point was 70. CI run `49076700707` (run #6243) completed successfully for exact code head `02f667f6a2cd6298baa5c24bcef3b352012726c2`: all 10 jobs passed, including Node 22/24 on Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability. Subsequent migration 074 raises the current count to 71.
 - This closes buyer-authorized evidence metadata retrieval and short-lived download-link issuance in code; it does not verify payment, configure the private storage provider, or prove a real bucket/device flow. Provider configuration and real private-staging validation remain outstanding.
 - Public checkout remains `503 mediated_checkout_not_ready`; evidence status remains unverified. No production migration, deployment, release, public activation, or real-money action is authorized or performed.
 
@@ -171,3 +170,10 @@ Remaining acceptance:
 - Before any private pilot checkout, implement platform-mediated buyer/seller messaging and delivery-data exchange; verified seller receiving-account onboarding and versioned instructions; authoritative customer-to-seller payment verification; idempotent order submission with recoverable buyer token; and end-to-end cancellation/return/refund/complaint tests.
 - The storefront flow must never tell buyers to contact sellers directly. No unverified seller bank/Sheba details may be displayed to buyers. A screenshot or seller assertion alone is not authoritative payment verification.
 - These are release blockers, not reasons to bypass the security gate. No checkout activation, real payment collection, deployment or public launch occurred.
+
+
+## Latest CI verification — 2026-12-13 (migration 074 queue regression)
+
+- Added `test/security/rinovyx-due-commission-review-queue-migration.test.ts` to verify the due review queue is permission-gated, read-only, database-clock-driven, bounded, and excludes buyer PII and object keys.
+- Both CI runs #6285 (`49078820751`) and #6286 (`49078824585`) passed all 10 jobs on exact head `98cfbb046cbe9089f715e9f95ad4ad71b374726d`, including PostgreSQL RLS, historical migration upgrade, dependency audit, Keycloak interoperability and Node 22/24 on Ubuntu/macOS/Windows.
+- Current migration count remains 71. This verifies the read-only manual finance queue only; it does not implement review acknowledgement/resolution, notice delivery, authoritative payment verification or private-provider staging.
