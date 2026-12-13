@@ -172,3 +172,41 @@ describe("PostgreSQL platform staff authorization migration", () => {
     expect(sql).toContain("RAISE EXCEPTION 'Migration 039 is a forward-only security boundary");
   });
 });
+
+
+const bankReconciliationMigration = require("../../migrations/040_rinovyx_bank_reconciliation.cjs");
+
+describe("RINOVYX bank reconciliation migration", () => {
+  it("creates an isolated read-only service boundary and immutable bank evidence", () => {
+    const statements: string[] = [];
+    bankReconciliationMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    for (const fragment of [
+      "CREATE ROLE infinyx_bank_reconciliation",
+      "NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS",
+      "CREATE TABLE public.rinovyx_bank_accounts",
+      "CREATE TABLE public.rinovyx_bank_transactions",
+      "CREATE TABLE public.rinovyx_bank_reconciliation_events",
+      "rinovyx_bank_transaction_provider_identity_unique",
+      "verified_by_service_id",
+      "rinovyx_payment_verification_actor_shape",
+      "CREATE FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')",
+      "FOR UPDATE OF p, s",
+      "bank-settlement-verified:",
+      "GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "TO infinyx_bank_reconciliation",
+      "REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "FROM PUBLIC, infinyx_app",
+      "RINOVYX bank evidence and reconciliation events are append-only"
+    ]) expect(sql).toContain(fragment);
+    expect(sql).not.toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(\n      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text\n    ) TO infinyx_app");
+  });
+
+  it("refuses destructive rollback of bank evidence and service verification history", () => {
+    const statements: string[] = [];
+    expect(() => bankReconciliationMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/Migration 040 is forward-only/);
+    expect(statements).toEqual([]);
+  });
+});
