@@ -42,7 +42,7 @@ A useful response should include:
 - A concise audience hypothesis based only on seller-supplied category/context and clearly labeled as unvalidated.
 - Missing information and claim-review blockers.
 - One recommended next action, a measurable hypothesis, and the relevant metric's instrumentation status.
-- A seller-review checklist before copying or publishing.
+- An actionable seller-review checklist with per-item check / needs-input / blocked states before copying or publishing.
 
 ## Quality gates
 
