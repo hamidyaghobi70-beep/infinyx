@@ -148,6 +148,18 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
        WHERE writer.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure
     `);
     console.log("RINOVYX order-writer privilege diagnostics", writerDiagnostics.rows[0]);
+    const orderTriggers = await admin.query(`
+      SELECT trigger_row.tgname AS trigger_name,
+             pg_get_triggerdef(trigger_row.oid) AS trigger_definition,
+             pg_get_userbyid(function_row.proowner) AS trigger_function_owner,
+             function_row.prosecdef AS trigger_security_definer
+        FROM pg_trigger trigger_row
+        JOIN pg_proc function_row ON function_row.oid = trigger_row.tgfoid
+       WHERE trigger_row.tgrelid = 'public.orders'::regclass
+         AND NOT trigger_row.tgisinternal
+       ORDER BY trigger_row.tgname
+    `);
+    console.log("RINOVYX order trigger diagnostics", orderTriggers.rows);
 
     const intent = await request(app)
       .post("/api/public/storefront/orders")
