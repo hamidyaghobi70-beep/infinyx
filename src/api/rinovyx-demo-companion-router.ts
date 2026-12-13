@@ -7,7 +7,7 @@ import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 const turnSchema = z.object({
   characterId: z.enum(["ario", "rina"]),
   message: z.string().trim().min(1).max(4000)
-    .refine(value => !/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u.test(value))
+    .refine(value => !Array.from(value).some(character => { const code = character.codePointAt(0) ?? 0; return (code < 32 && code !== 9 && code !== 10 && code !== 13) || (code >= 127 && code <= 159); }))
 }).strict();
 
 export interface RinovyxDemoCompanionRouterOptions {
