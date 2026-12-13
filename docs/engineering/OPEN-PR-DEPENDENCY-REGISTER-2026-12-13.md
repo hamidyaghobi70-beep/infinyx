@@ -348,7 +348,15 @@ Draft PR #230: [Prototype buyer evidence alternative for V1](https://github.com/
 - Contains forward-only migrations 084 and 085, a deterministic buyer receipt token, a private upload page, a buyer-evidence commission gate and unit/integration tests.
 - Private receipt storage remains unconfigured. The 24-hour merchant settlement automation is not implemented.
 
-PR #230 is an isolated prototype of the alternative in PR #229, **not an approved V1 implementation**. Its first exact-head CI attempt failed for two issues: PostgreSQL truncated an overlong function identifier to 63 bytes, creating a name collision; and a test regular expression had invalid escaping. Both were corrected in later commits. Fresh exact-head CI and Browser E2E must complete before this prototype can be technically evaluated. Keep PR #230 Draft and unmerged; do not provision storage, run production migrations or deploy.
+PR #230 is an isolated prototype of the alternative in PR #229, **not an approved V1 implementation**. Its first exact-head CI attempt failed for two issues: PostgreSQL truncated an overlong function identifier to 63 bytes, creating a name collision; and a test regular expression had invalid escaping. Both were corrected in later commits. Latest exact-head validation at `48f0596ad0cf63a4316e823f862ed0caebd1302a`:
+- Browser E2E push `49113462462` and pull_request `49113468988`: passed.
+- Historical migration upgrade in CI `49113468978`: passed with 82 migrations.
+- Dependency audit and Node 22/24 matrix: passed.
+- PostgreSQL RLS Integration in `49113468978`: failed. Existing campaign/marketing commission tests receive the new buyer-evidence prerequisite, buyer-contact integration fixtures lack the new HMAC key, and the new buyer upload integration test returns 503 rather than 202.
+- Separate Cloudflare Workers check failed; no deployment evidence.
+- Push-event general CI `49113462441` was queued at latest inspection.
+
+This confirms the prototype is not technically validated and is not eligible for integration. Keep PR #230 Draft and unmerged; do not provision storage, run production migrations or deploy.
 
 ## 25. Controlling V1 finance policy and retrieved Founder decision
 
