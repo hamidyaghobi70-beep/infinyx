@@ -143,8 +143,11 @@ describe("RINOVYX Store API boundary", () => {
     const read = await request(app).get(`/store/products/${productId}/image`).query({ tenantId: "tenant-a" });
     const upload = await request(app).post(`/store/products/${productId}/image`)
       .query({ tenantId: "tenant-a" }).set("Content-Type", "image/png").send(Buffer.from("invalid"));
+    const unsupportedUpload = await request(app).post(`/store/products/${productId}/image`)
+      .query({ tenantId: "tenant-a" }).set("Content-Type", "text/html").send("<script>not-an-image</script>");
     expect(read.status).toBe(401);
     expect(upload.status).toBe(401);
+    expect(unsupportedUpload.status).toBe(401);
   });
 
   it("rejects malformed tenant selectors before database access", async () => {
