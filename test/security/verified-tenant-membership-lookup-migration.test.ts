@@ -16,6 +16,8 @@ describe("verified tenant membership lookup migration 086", () => {
     expect(sql).toContain("current_setting('app.tenant_id', true) IS DISTINCT FROM requested_tenant_id");
     expect(sql).toContain("current_setting('app.user_id', true) IS DISTINCT FROM requested_internal_user_id::text");
     expect(sql).toContain("membership.status = 'active'");
+    expect(sql).toContain("membership.user_id = requested_internal_user_id::text");
+    expect(sql).not.toContain("membership.internal_user_id = requested_internal_user_id");
     expect(sql).toContain("FOR SHARE");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.infinyx_get_active_tenant_membership(text, uuid) FROM PUBLIC");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.infinyx_get_active_tenant_membership(text, uuid) TO infinyx_app");
