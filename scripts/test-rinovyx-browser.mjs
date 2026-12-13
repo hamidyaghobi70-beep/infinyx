@@ -589,6 +589,7 @@ try {
     await test.page.goto(origin);
     await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-a");
+    assert.equal(await test.page.locator("#seller-quickstart").isHidden(), true);
     await test.context.close();
   }
 
