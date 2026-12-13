@@ -304,11 +304,19 @@ export function createTenantRouter(pool: Pool): Router {
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         const targetRows = await transaction.query<TenantMemberRow>(
-          `SELECT membership_id::text AS membership_id, user_id::text AS user_id,
-                  role, status, generation, version
-             FROM tenant_memberships
-            WHERE tenant_id = $1 AND membership_id = $2::uuid
-            FOR UPDATE`,
+          `SELECT target.membership_id::text AS membership_id,
+                  target.user_id::text AS user_id,
+                  target.role, target.status, target.generation, target.version
+             FROM tenant_memberships AS target
+            WHERE target.tenant_id = $1
+              AND target.membership_id = $2::uuid
+              AND target.generation = (
+                SELECT MAX(latest.generation)
+                  FROM tenant_memberships AS latest
+                 WHERE latest.tenant_id = target.tenant_id
+                   AND latest.user_id = target.user_id
+              )
+            FOR UPDATE OF target`,
           [tenantId, membershipId]
         );
         const target = targetRows[0];
