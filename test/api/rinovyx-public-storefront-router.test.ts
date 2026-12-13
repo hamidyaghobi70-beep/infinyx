@@ -60,6 +60,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
     expect(response.text).toContain("ارسال رسید پرداخت");
+    expect(response.text).toContain("بدون ثبت رسید، فروش برای محاسبه کمیسیون ثبت نمی‌شود");
+    expect(response.text).toContain("storefront-direct-settlement-v2");
   });
 
   it("serves only published storefront data resolved from the direct Host header", async () => {
