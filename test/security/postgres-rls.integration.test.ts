@@ -722,6 +722,59 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
   });
 
+  it("authorizes only the latest active membership generation through a scoped definer function", async () => {
+    const historicalUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [historicalUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2::text, $2::uuid, 'viewer', 1, 'active'),
+              ($1, $2::text, $2::uuid, 'viewer', 2, 'removed')`,
+      [tenantA, historicalUserId]
+    );
+
+    const functionSecurity = await adminPool.query<{
+      security_definer: boolean;
+      app_can_execute: boolean;
+      public_cannot_execute: boolean;
+      configuration: string[] | null;
+    }>(
+      `SELECT procedure.prosecdef AS security_definer,
+              has_function_privilege('infinyx_app', procedure.oid, 'EXECUTE') AS app_can_execute,
+              NOT EXISTS (
+                SELECT 1
+                  FROM aclexplode(COALESCE(procedure.proacl, acldefault('f', procedure.proowner))) AS grant_entry
+                 WHERE grant_entry.grantee = 0
+                   AND grant_entry.privilege_type = 'EXECUTE'
+              ) AS public_cannot_execute,
+              procedure.proconfig AS configuration
+         FROM pg_proc AS procedure
+        WHERE procedure.oid =
+          'public.infinyx_get_current_tenant_membership(text,uuid)'::regprocedure`
+    );
+    expect(functionSecurity.rows).toEqual([{
+      security_definer: true,
+      app_can_execute: true,
+      public_cannot_execute: true,
+      configuration: expect.arrayContaining([
+        expect.stringContaining("search_path=pg_catalog, public"),
+        "row_security=off"
+      ])
+    }]);
+
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-removed-latest-generation",
+      userId: historicalUserId
+    });
+    const execute = vi.fn(async () => "must-not-run");
+    await expect(
+      withTenantTransaction(createTenantSqlPool(appPool), principal, tenantA, execute)
+    ).rejects.toBeInstanceOf(TenantAuthorizationError);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it("lists only the latest membership generation for each user", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
