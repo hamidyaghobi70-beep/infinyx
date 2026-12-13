@@ -174,7 +174,7 @@ export async function runBankReconciliationCycle(
   servicePool: Pool
 ): Promise<BankReconciliationCycleResult> {
   if (typeof providerCode !== "string" || providerCode.length < 2 || providerCode.length > 64 ||
-      typeof leaseOwnerId !== "string" || !/^[0-9a-f-]{36}$/iu.test(leaseOwnerId)) {
+      typeof leaseOwnerId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(leaseOwnerId)) {
     throw new TypeError("Invalid bank feed provider or lease owner.");
   }
   const acquired = await leaseStore.acquire(providerCode, leaseOwnerId, 900);
