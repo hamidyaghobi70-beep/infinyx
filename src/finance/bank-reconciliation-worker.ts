@@ -16,6 +16,21 @@ export interface BankFeedAdapter {
   fetchPostedTransactions(cursor: string | null): Promise<AuthenticatedBankFeedPage>;
 }
 
+export interface BankFeedCursorStore {
+  load(providerCode: string): Promise<string | null>;
+  save(providerCode: string, cursor: string): Promise<void>;
+}
+
+export interface BankReconciliationCycleResult {
+  readonly providerCode: string;
+  readonly processedCount: number;
+  readonly matchedCount: number;
+  readonly unmatchedCount: number;
+  readonly duplicateCount: number;
+  readonly nextCursor: string | null;
+  readonly results: readonly BankReconciliationResult[];
+}
+
 export interface BankReconciliationResult {
   readonly transaction: VerifiedBankTransaction;
   readonly outcome: "matched" | "unmatched" | "duplicate";
@@ -80,4 +95,33 @@ export async function reconcileAuthenticatedBankFeedPage(
     });
   }
   return results;
+}
+
+/**
+ * Pulls one provider page, persists every transaction idempotently, then
+ * advances the opaque provider cursor. If cursor persistence fails, replaying
+ * the page is safe because the database enforces provider transaction identity.
+ * The scheduler must ensure only one active poller per provider/account until
+ * a provider-specific distributed lease is implemented.
+ */
+export async function runBankReconciliationCycle(
+  adapter: BankFeedAdapter,
+  cursorStore: BankFeedCursorStore,
+  servicePool: Pool
+): Promise<BankReconciliationCycleResult> {
+  const providerCode = "bank-melli";
+  const cursor = await cursorStore.load(providerCode);
+  const page = await adapter.fetchPostedTransactions(cursor);
+  if (page.providerCode !== providerCode) throw new Error("Unexpected bank feed provider.");
+  const results = await reconcileAuthenticatedBankFeedPage(servicePool, page);
+  if (page.nextCursor !== null) await cursorStore.save(providerCode, page.nextCursor);
+  return {
+    providerCode,
+    processedCount: results.length,
+    matchedCount: results.filter(result => result.outcome === "matched").length,
+    unmatchedCount: results.filter(result => result.outcome === "unmatched").length,
+    duplicateCount: results.filter(result => result.outcome === "duplicate").length,
+    nextCursor: page.nextCursor,
+    results
+  };
 }
