@@ -166,6 +166,18 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
   var orderForm=document.getElementById("order-intent-form");
   var orderMessage=document.getElementById("message");
   var pendingIdempotencyKey=null;
+  try{
+    var savedReceiptUrl=sessionStorage.getItem("rinovyx.buyerReceiptUrl");
+    var savedOrderId=sessionStorage.getItem("rinovyx.buyerOrderId");
+    if(savedReceiptUrl && /^\\/buyer\\/receipt#token=[a-f0-9]{64}$/.test(savedReceiptUrl) && savedOrderId){
+      orderMessage.textContent="سفارش قبلی شما ثبت شده است. برای ادامه ارسال رسید: ";
+      var savedReceiptLink=document.createElement("a");
+      savedReceiptLink.href=savedReceiptUrl;
+      savedReceiptLink.textContent="ادامه ارسال رسید پرداخت";
+      savedReceiptLink.rel="noopener noreferrer";
+      orderMessage.appendChild(savedReceiptLink);
+    }
+  }catch(_storageError){}
   if(orderForm){
     orderForm.addEventListener("submit",function(event){
       event.preventDefault();
@@ -209,6 +221,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
+        try{
+          sessionStorage.setItem("rinovyx.buyerReceiptUrl",result.data.buyerReceiptUrl);
+          sessionStorage.setItem("rinovyx.buyerOrderId",result.data.orderId);
+        }catch(_storageError){}
         orderMessage.textContent="درخواست شما ثبت شد. کد پیگیری: "+result.data.orderId+". پس از پرداخت مستقیم به فروشنده، رسید را برای RINOVYX ارسال کنید: ";
         var receiptLink=document.createElement("a");
         receiptLink.href=result.data.buyerReceiptUrl;
@@ -506,6 +522,10 @@ button:disabled{opacity:.55;cursor:wait}
 <script>
 (function(){
   var token=new URLSearchParams(location.hash.slice(1)).get("token");
+  try{
+    if(token && /^[a-f0-9]{64}$/.test(token))sessionStorage.setItem("rinovyx.buyerReceiptToken",token);
+    else token=sessionStorage.getItem("rinovyx.buyerReceiptToken");
+  }catch(_storageError){}
   history.replaceState(null,"",location.pathname);
   var form=document.getElementById("receipt-form");
   var fileInput=document.getElementById("receipt-file");
@@ -543,6 +563,11 @@ button:disabled{opacity:.55;cursor:wait}
         return;
       }
       message.textContent="رسید شما با موفقیت به RINOVYX ارسال و ثبت شد. کد پیگیری: "+result.data.evidenceId;
+      try{
+        sessionStorage.removeItem("rinovyx.buyerReceiptToken");
+        sessionStorage.removeItem("rinovyx.buyerReceiptUrl");
+        sessionStorage.removeItem("rinovyx.buyerOrderId");
+      }catch(_storageError){}
       form.hidden=true;
     }).catch(function(){
       message.textContent="ارتباط برقرار نشد. دوباره تلاش کنید.";
