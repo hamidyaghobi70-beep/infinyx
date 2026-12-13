@@ -34,6 +34,14 @@ exports.up = pgm => {
       CHECK ((status = 'active' AND activated_at IS NOT NULL) OR status <> 'active')
     );
 
+    CREATE TABLE public.rinovyx_bank_feed_cursors (
+      provider_code varchar(64) NOT NULL,
+      bank_account_id uuid NOT NULL REFERENCES public.rinovyx_bank_accounts(bank_account_id) ON DELETE RESTRICT,
+      cursor_value varchar(2048),
+      updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY (provider_code, bank_account_id)
+    );
+
     CREATE TABLE public.rinovyx_bank_transactions (
       bank_transaction_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       provider_code varchar(64) NOT NULL,
@@ -135,6 +143,69 @@ exports.up = pgm => {
           )
         )
       );
+
+    CREATE FUNCTION public.rinovyx_get_bank_feed_cursor(
+      p_provider_code text,
+      p_account_fingerprint text
+    )
+    RETURNS text
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE result text;
+    BEGIN
+      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
+         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user
+                    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
+        RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
+      END IF;
+      SELECT cursor.cursor_value INTO result
+        FROM public.rinovyx_bank_feed_cursors cursor
+        JOIN public.rinovyx_bank_accounts account ON account.bank_account_id = cursor.bank_account_id
+       WHERE cursor.provider_code = p_provider_code
+         AND account.account_fingerprint = p_account_fingerprint
+         AND account.provider_code = p_provider_code
+         AND account.status = 'active';
+      RETURN result;
+    END;
+    $function$;
+
+    CREATE FUNCTION public.rinovyx_advance_bank_feed_cursor(
+      p_provider_code text,
+      p_account_fingerprint text,
+      p_cursor_value text
+    )
+    RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE target_account_id uuid;
+    BEGIN
+      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
+         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user
+                    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
+        RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
+      END IF;
+      IF p_cursor_value IS NULL OR length(p_cursor_value) NOT BETWEEN 1 AND 2048
+         OR p_cursor_value ~ '[[:cntrl:]]' THEN
+        RAISE EXCEPTION 'Invalid bank feed cursor' USING ERRCODE = '22023';
+      END IF;
+      SELECT bank_account_id INTO target_account_id
+        FROM public.rinovyx_bank_accounts
+       WHERE provider_code = p_provider_code
+         AND account_fingerprint = p_account_fingerprint
+         AND status = 'active';
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Active bank account binding not found' USING ERRCODE = '42501';
+      END IF;
+      INSERT INTO public.rinovyx_bank_feed_cursors (provider_code, bank_account_id, cursor_value)
+      VALUES (p_provider_code, target_account_id, p_cursor_value)
+      ON CONFLICT (provider_code, bank_account_id)
+      DO UPDATE SET cursor_value = EXCLUDED.cursor_value, updated_at = clock_timestamp();
+    END;
+    $function$;
 
     CREATE FUNCTION public.rinovyx_reconcile_bank_transaction(
       p_provider_code text,
@@ -356,22 +427,32 @@ exports.up = pgm => {
     $function$;
 
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.rinovyx_get_bank_feed_cursor(text, text)
+      OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.rinovyx_advance_bank_feed_cursor(text, text, text)
+      OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) OWNER TO infinyx_platform_finance_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
-      public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events
-      TO infinyx_platform_finance_executor;
+      public.rinovyx_bank_feed_cursors, public.rinovyx_bank_transactions,
+      public.rinovyx_bank_reconciliation_events TO infinyx_platform_finance_executor;
     GRANT UPDATE (state, verified_by_user_id, verified_by_service_id, verified_at)
       ON public.rinovyx_settlement_payment_submissions TO infinyx_platform_finance_executor;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_get_bank_feed_cursor(text, text)
+      TO infinyx_bank_reconciliation;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_advance_bank_feed_cursor(text, text, text)
+      TO infinyx_bank_reconciliation;
     GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) TO infinyx_bank_reconciliation;
 
-    REVOKE ALL ON public.rinovyx_bank_accounts, public.rinovyx_bank_transactions,
-      public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON public.rinovyx_bank_accounts, public.rinovyx_bank_feed_cursors,
+      public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON FUNCTION public.rinovyx_get_bank_feed_cursor(text, text),
+      public.rinovyx_advance_bank_feed_cursor(text, text, text) FROM PUBLIC, infinyx_app;
     REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) FROM PUBLIC, infinyx_app;
