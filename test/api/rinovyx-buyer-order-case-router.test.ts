@@ -11,11 +11,15 @@ describe("RINOVYX buyer order case API", () => {
     const malformed = await request(app).post("/api/public/storefront/orders/cases")
       .set("Authorization", "Bearer invalid")
       .send({ caseType: "complaint", reasonCode: "product_quality" });
+    const mismatchedReason = await request(app).post("/api/public/storefront/orders/cases")
+      .set("Authorization", `Bearer ${"a".repeat(64)}`)
+      .send({ caseType: "cancellation", reasonCode: "damaged_item" });
     const freeText = await request(app).post("/api/public/storefront/orders/cases")
       .set("Authorization", `Bearer ${"a".repeat(64)}`)
       .send({ caseType: "complaint", reasonCode: "product_quality", message: "Please call me." });
     expect(malformed.status).toBe(400);
     expect(freeText.status).toBe(400);
+    expect(mismatchedReason.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });
 
