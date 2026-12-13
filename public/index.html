@@ -739,7 +739,7 @@
               :"بارگذاری تصویر انجام نشد؛ نوع فایل، دسترسی و اتصال ذخیره‌سازی را بررسی کنید.";
             setFormStatus("product-status",message,"error");
             imageUpload.disabled=!imageInput.files?.[0];
-          }finally{imageInput.value="";}
+          }finally{imageInput.value="";imageUpload.disabled=true;}
         });
         actions.append(imageInput,imageUpload);
         row.append(actions);
