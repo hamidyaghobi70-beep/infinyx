@@ -38,6 +38,9 @@ export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
   }
 
   async load(providerCode: string): Promise<string | null> {
+    if (typeof providerCode !== "string" || !/^[a-z0-9-]{2,64}$/u.test(providerCode)) {
+      throw new TypeError("Invalid bank feed provider code.");
+    }
     const result = await this.servicePool.query<{ cursor: string | null }>(
       "SELECT public.rinovyx_get_bank_feed_cursor($1, $2) AS cursor",
       [providerCode, this.accountFingerprint]
@@ -46,6 +49,11 @@ export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
   }
 
   async save(providerCode: string, cursor: string): Promise<void> {
+    if (typeof providerCode !== "string" || !/^[a-z0-9-]{2,64}$/u.test(providerCode) ||
+        typeof cursor !== "string" || cursor.length < 1 || cursor.length > 2048 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(cursor)) {
+      throw new TypeError("Invalid bank feed cursor.");
+    }
     await this.servicePool.query(
       "SELECT public.rinovyx_advance_bank_feed_cursor($1, $2, $3)",
       [providerCode, this.accountFingerprint, cursor]
@@ -77,6 +85,12 @@ export class PostgresBankFeedLeaseStore implements BankFeedLeaseStore {
   }
 
   async acquire(providerCode: string, leaseOwnerId: string, leaseSeconds: number): Promise<boolean> {
+    if (typeof providerCode !== "string" || !/^[a-z0-9-]{2,64}$/u.test(providerCode) ||
+        typeof leaseOwnerId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(leaseOwnerId) ||
+        !Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 900) {
+      throw new TypeError("Invalid bank feed lease request.");
+    }
     const result = await this.servicePool.query<{ acquired: boolean }>(
       "SELECT public.rinovyx_acquire_bank_reconciliation_lease($1, $2, $3::uuid, $4) AS acquired",
       [providerCode, this.accountFingerprint, leaseOwnerId, leaseSeconds]
@@ -85,6 +99,11 @@ export class PostgresBankFeedLeaseStore implements BankFeedLeaseStore {
   }
 
   async release(providerCode: string, leaseOwnerId: string): Promise<boolean> {
+    if (typeof providerCode !== "string" || !/^[a-z0-9-]{2,64}$/u.test(providerCode) ||
+        typeof leaseOwnerId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(leaseOwnerId)) {
+      throw new TypeError("Invalid bank feed lease release request.");
+    }
     const result = await this.servicePool.query<{ released: boolean }>(
       "SELECT public.rinovyx_release_bank_reconciliation_lease($1, $2, $3::uuid) AS released",
       [providerCode, this.accountFingerprint, leaseOwnerId]
@@ -113,19 +132,33 @@ export async function reconcileAuthenticatedBankFeedPage(
   if (!servicePool || typeof servicePool.query !== "function" ||
       !page || typeof page.providerCode !== "string" ||
       page.providerCode.length < 2 || page.providerCode.length > 64 ||
-      !Array.isArray(page.transactions)) {
+      !/^[a-z0-9-]{2,64}$/u.test(page.providerCode) ||
+      !Array.isArray(page.transactions) || page.transactions.length > 1000) {
     throw new TypeError("Invalid authenticated bank feed page.");
   }
 
   const results: BankReconciliationResult[] = [];
   for (const transaction of page.transactions) {
+    const occurredAt = Date.parse(transaction.occurredAt);
+    const postedAtValue = Date.parse(transaction.postedAt ?? transaction.occurredAt);
     if (transaction.provider !== page.providerCode ||
-        transaction.amountMinorUnits !== String(BigInt(transaction.amountMinorUnits)) ||
+        typeof transaction.destinationAccountFingerprint !== "string" ||
+        !/^[a-f0-9]{64}$/u.test(transaction.destinationAccountFingerprint) ||
+        typeof transaction.externalTransactionId !== "string" ||
+        transaction.externalTransactionId !== transaction.externalTransactionId.trim() ||
+        transaction.externalTransactionId.length < 1 || transaction.externalTransactionId.length > 160 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(transaction.externalTransactionId) ||
+        typeof transaction.paymentReference !== "string" ||
+        transaction.paymentReference !== transaction.paymentReference.trim() ||
+        transaction.paymentReference.length < 1 || transaction.paymentReference.length > 160 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(transaction.paymentReference) ||
+        typeof transaction.amountMinorUnits !== "string" ||
         !/^[1-9][0-9]{0,17}$/u.test(transaction.amountMinorUnits) ||
         transaction.currencyCode !== transaction.currencyCode.toUpperCase() ||
         !/^[A-Z]{3}$/u.test(transaction.currencyCode) ||
-        !Number.isFinite(Date.parse(transaction.occurredAt)) ||
-        !Number.isFinite(Date.parse(transaction.postedAt ?? transaction.occurredAt))) {
+        !Number.isFinite(occurredAt) || !Number.isFinite(postedAtValue) || postedAtValue < occurredAt ||
+        typeof transaction.payloadDigest !== "string" ||
+        !/^[a-f0-9]{64}$/u.test(transaction.payloadDigest)) {
       throw new TypeError("Bank adapter returned a non-canonical transaction.");
     }
     const postedAt = transaction.postedAt ?? transaction.occurredAt;
