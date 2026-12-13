@@ -113,3 +113,62 @@ describe("PostgreSQL security foundation migrations", () => {
     }
   });
 });
+
+
+const platformAuthorizationMigration = require("../../migrations/039_platform_staff_authorization.cjs");
+
+describe("PostgreSQL platform staff authorization migration", () => {
+  it("exposes migration up/down functions and enforces the privileged executor boundary", () => {
+    const statements: string[] = [];
+    platformAuthorizationMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+
+    for (const fragment of [
+      "CREATE TABLE public.platform_staff_accounts",
+      "CREATE TABLE public.platform_roles",
+      "CREATE TABLE public.platform_role_permissions",
+      "CREATE TABLE public.platform_staff_role_assignments",
+      "CREATE ROLE infinyx_platform_finance_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS",
+      "CREATE FUNCTION public.platform_check_permission",
+      "CREATE FUNCTION public.platform_record_authorization_denial",
+      "CREATE FUNCTION public.platform_verify_payment",
+      "CREATE FUNCTION public.platform_reject_payment",
+      "SECURITY DEFINER",
+      "SET search_path = pg_catalog, public",
+      "REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC",
+      "GRANT EXECUTE ON FUNCTION public.platform_verify_payment(uuid, uuid) TO infinyx_app",
+      "GRANT EXECUTE ON FUNCTION public.platform_reject_payment(uuid, uuid, text) TO infinyx_app",
+      "ALTER TABLE public.platform_staff_accounts FORCE ROW LEVEL SECURITY",
+      "ALTER TABLE public.platform_staff_role_assignments FORCE ROW LEVEL SECURITY",
+      "CREATE TRIGGER platform_staff_account_session_revocation",
+      "CREATE TRIGGER platform_staff_assignment_session_revocation",
+      "session_security_generation = session_security_generation + 1",
+      "verified_by_user_id = p_actor_user_id",
+      "submitted_by_user_id = p_actor_user_id",
+      "settlement-verified:",
+      "platform.finance.payment_verification",
+      "platform.finance.payment_rejection"
+    ]) {
+      expect(sql).toContain(fragment);
+    }
+  });
+
+  it("serializes payment verification and requires the exact outstanding amount", () => {
+    const statements: string[] = [];
+    platformAuthorizationMigration.up({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("pg_advisory_xact_lock");
+    expect(sql).toContain("FOR UPDATE OF p, s");
+    expect(sql).toContain("payment_row.amount_minor_units::numeric <>"); 
+    expect(sql).toContain("payment_row.amount_due_minor_units::numeric");
+    expect(sql).toContain("payment_row.disputed_amount_minor_units::numeric");
+    expect(sql).toContain("verified_amount");
+  });
+
+  it("keeps platform authorization forward-only", () => {
+    const statements: string[] = [];
+    expect(() => platformAuthorizationMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/forward-only security boundary/i);
+    expect(statements).toEqual([]);
+  });
+});
