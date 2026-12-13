@@ -209,7 +209,12 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
           return;
         }
         pendingIdempotencyKey=null;
-        orderMessage.textContent="درخواست شما ثبت شد. کد پیگیری: "+result.data.orderId+". پرداختی از طریق RINOVYX انجام نشده است.";
+        orderMessage.textContent="درخواست شما ثبت شد. کد پیگیری: "+result.data.orderId+". پس از پرداخت مستقیم به فروشنده، رسید را برای RINOVYX ارسال کنید: ";
+        var receiptLink=document.createElement("a");
+        receiptLink.href=result.data.buyerReceiptUrl;
+        receiptLink.textContent="ارسال رسید پرداخت";
+        receiptLink.rel="noopener noreferrer";
+        orderMessage.appendChild(receiptLink);
         orderForm.reset();
       }).catch(function(){
         orderMessage.textContent="ارتباط برقرار نشد. دوباره تلاش کنید؛ ثبت تکراری با همان کلید جلوگیری می‌شود.";
@@ -458,6 +463,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         buyerPaysSellerDirectly: true,
         buyerReceiptToken,
         buyerReceiptUploadPath: "/api/public/storefront/orders/receipt-evidence",
+        buyerReceiptUrl: `/buyer/receipt#token=${buyerReceiptToken}`,
         replayed: outcome.replayed
       });
     }).catch(error => {
@@ -472,6 +478,78 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     });
   });
 
+
+  router.get("/buyer/receipt", (_request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+    response.type("html").send(`<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>ارسال رسید پرداخت | RINOVYX</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#f5f6fa;color:#171923}
+main{max-width:560px;margin:8vh auto;background:#fff;border:1px solid #e2e4ec;border-radius:16px;padding:24px}
+h1{font-size:1.35rem}p{line-height:1.9;color:#444}
+label{display:block;margin:20px 0 8px}input,button{font:inherit}
+input{display:block;width:100%;margin-top:8px}
+button{padding:12px 18px;border:0;border-radius:8px;background:#172554;color:white;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#message{min-height:2em;margin-top:16px}
+</style></head>
+<body><main><h1>ارسال رسید پرداخت</h1>
+<p>پس از پرداخت مستقیم مبلغ سفارش به فروشنده، تصویر یا فایل PDF رسید را از این صفحه برای RINOVYX ارسال کنید. این فایل خصوصی نگهداری می‌شود.</p>
+<form id="receipt-form"><label for="receipt-file">فایل رسید پرداخت (JPG، PNG، WebP یا PDF؛ حداکثر ۵ مگابایت)</label>
+<input id="receipt-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+<button id="receipt-submit" type="submit">ارسال رسید</button></form>
+<p id="message" role="status" aria-live="polite"></p></main>
+<script>
+(function(){
+  var token=new URLSearchParams(location.hash.slice(1)).get("token");
+  history.replaceState(null,"",location.pathname);
+  var form=document.getElementById("receipt-form");
+  var fileInput=document.getElementById("receipt-file");
+  var button=document.getElementById("receipt-submit");
+  var message=document.getElementById("message");
+  if(!token||!/^[a-f0-9]{64}$/.test(token)){
+    form.hidden=true;
+    message.textContent="پیوند رسید معتبر نیست. از پیوندی که پس از ثبت سفارش دریافت کردید دوباره وارد شوید.";
+    return;
+  }
+  form.addEventListener("submit",function(event){
+    event.preventDefault();
+    var file=fileInput.files&&fileInput.files[0];
+    if(!file){message.textContent="ابتدا فایل رسید را انتخاب کنید.";return;}
+    if(file.size<1||file.size>5*1024*1024){message.textContent="حجم فایل باید کمتر از ۵ مگابایت باشد.";return;}
+    button.disabled=true;
+    message.textContent="در حال ارسال امن رسید...";
+    fetch("/api/public/storefront/orders/receipt-evidence",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+token,"Content-Type":file.type},
+      body:file,
+      credentials:"omit",
+      referrerPolicy:"no-referrer",
+      cache:"no-store"
+    }).then(function(result){
+      return result.json().then(function(data){return {ok:result.ok,status:result.status,data:data};});
+    }).then(function(result){
+      if(!result.ok){
+        message.textContent=result.data.error==="private_receipt_storage_not_configured"
+          ?"در حال حاضر فضای امن بارگذاری رسید فعال نیست. لطفاً بعداً دوباره تلاش کنید."
+          :"ارسال رسید انجام نشد. فایل و پیوند را بررسی کنید و دوباره تلاش کنید.";
+        button.disabled=false;
+        return;
+      }
+      message.textContent="رسید شما با موفقیت به RINOVYX ارسال و ثبت شد. کد پیگیری: "+result.data.evidenceId;
+      form.hidden=true;
+    }).catch(function(){
+      message.textContent="ارتباط برقرار نشد. دوباره تلاش کنید.";
+      button.disabled=false;
+    });
+  });
+})();
+</script></body></html>`);
+  });
 
   router.post(
     "/api/public/storefront/orders/receipt-evidence",
