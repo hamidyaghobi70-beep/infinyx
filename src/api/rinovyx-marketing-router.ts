@@ -54,8 +54,8 @@ function cleanText(value: unknown, maximum: number): string | null {
 }
 function cleanMultilineText(value: unknown, maximum: number): string | null {
   if (typeof value !== "string") return null;
-  const normalized = value.replace(/\\r\\n?/gu, "\\n").trim();
-  const unsafeControl = /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;
+  const normalized = value.replace(/\r\n?/gu, "\n").trim();
+  const unsafeControl = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
   return normalized.length < 1 || normalized.length > maximum || unsafeControl.test(normalized)
     ? null : normalized;
 }
