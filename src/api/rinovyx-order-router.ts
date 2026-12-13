@@ -7,6 +7,7 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { decryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 
 type OrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 interface ProductSnapshotRow {
@@ -209,6 +210,55 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       )
     }).then(rows => response.status(200).json({ orders: rows.map(serialize) }))
       .catch(error => fail(response, error));
+  });
+
+  router.get("/store/orders/:orderId/buyer-contact", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantIdFrom(request, response);
+    if (!tenantId) return;
+    const orderId = request.params.orderId;
+    if (typeof orderId !== "string" || !UUID.test(orderId)) {
+      response.status(400).json({ error: "invalid_order_id" });
+      return;
+    }
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async tx => {
+        const rows = await tx.query<{ contact: {
+          name: string; email: string | null; phone: string | null; notes: string | null;
+        } | null }>(
+          "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
+          [tenantId, orderId]
+        );
+        return rows[0]?.contact ?? null;
+      }
+    }).then(contact => {
+      if (!contact) {
+        response.status(404).json({ error: "buyer_contact_not_available" });
+        return;
+      }
+      try {
+        if (typeof contact.name !== "string" ||
+            (contact.email !== null && typeof contact.email !== "string") ||
+            (contact.phone !== null && typeof contact.phone !== "string") ||
+            (contact.notes !== null && typeof contact.notes !== "string")) {
+          response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+          return;
+        }
+        response.status(200).json({
+          buyerContact: {
+            name: decryptBuyerContactField(contact.name),
+            email: decryptBuyerContactField(contact.email),
+            phone: decryptBuyerContactField(contact.phone),
+            notes: decryptBuyerContactField(contact.notes)
+          }
+        });
+      } catch {
+        response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+      }
+    }).catch(error => fail(response, error));
   });
 
   router.post("/store/orders", (request: Request, response: Response): void => {
