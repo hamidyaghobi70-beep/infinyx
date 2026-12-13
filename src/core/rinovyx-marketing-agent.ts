@@ -72,8 +72,8 @@ function safeDestination(value: string | null): string | null {
 }
 
 function buildCallToAction(destinationUrl: string | null): string {
-  if (destinationUrl) return "اگه خواستی جزئیات محصول رو ببینی یا درخواستت رو ثبت کنی، از این لینک وارد صفحه فروشگاه شو: " + destinationUrl;
-  return "برای دیدن جزئیات محصول و ثبت درخواستت، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
+  if (destinationUrl) return "اگه خواستی جزئیات محصول رو ببینی یا درخواست خریدت رو ثبت کنی، از این لینک وارد صفحه فروشگاه شو: " + destinationUrl;
+  return "برای دیدن جزئیات محصول و ثبت درخواست خریدت، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
 }
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
