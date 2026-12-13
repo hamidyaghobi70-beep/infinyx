@@ -116,3 +116,18 @@ Every capability in this document is mandatory for V1 acceptance. The scope is n
 - A complete test journey must cover seller setup → product publication → public storefront → consent-controlled visit → checkout → receipt evidence → order tracking → commission calculation → simulated settlement.
 - Tests must clearly label simulated payment/settlement. Passing tests do not authorize production use.
 - CI must pass before the implementation PR is considered ready. Any blocked integration or external service dependency must be reported as a blocker, not bypassed.
+
+
+## Founder decision — V1 direct buyer-to-seller payments and platform revenue (2026-12-13)
+
+**Approved operating model:** RINOVYX is not a payment intermediary, payment collector, escrow, wallet, or custodian of buyer or seller funds in V1.
+
+- The buyer and seller settle the product purchase directly with each other, outside RINOVYX. The seller is solely responsible for collecting the purchase price and fulfilling the sale.
+- RINOVYX does not receive, route, hold, pool, transfer, refund, or disburse any buyer purchase funds or seller proceeds.
+- RINOVYX records sale and order evidence for operational visibility, calculates the seller's contractual commission obligation, and maintains auditable finance records. Recording a sale is not custody or processing of its purchase funds.
+- The seller pays only the commission owed to RINOVYX, separately, to the platform's designated revenue account. RINOVYX may also receive its own subscription fees directly from subscribers.
+- Platform revenue consists of RINOVYX's own commission and subscription income. These are not buyer purchase funds and must be represented as separate revenue/receivable/payment records.
+- The seller remains responsible for buyer payment collection, refunds, delivery, product promises, and direct buyer-seller accounting. RINOVYX's case and evidence tools do not imply that RINOVYX executes refunds or transfers.
+- Payment evidence for a buyer-to-seller transaction may be recorded for audit/status purposes, but a receipt image or either party's assertion is not independent proof of payment. Do not label it verified without an authoritative verification source. Such evidence handling does not authorize RINOVYX to receive or control the funds.
+- Seller commission payments and subscription payments are payments to RINOVYX itself. Record them separately, in integer IRR, with auditable evidence and reconciliation. Do not hard-code personal bank account identifiers, IBANs, national IDs, card numbers, credentials, or other sensitive banking data in source code, migrations, fixtures, logs, or public documentation; configure any eventual destination only through an approved secure operational process.
+- This decision supersedes any ambiguous V1 wording that could imply RINOVYX receives customer purchase funds, holds seller proceeds, or pays sellers. It does not authorize live banking integrations, transfers, paid providers, production activation, or deployment.
