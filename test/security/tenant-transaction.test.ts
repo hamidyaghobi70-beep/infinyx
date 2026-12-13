@@ -96,7 +96,8 @@ describe("withTenantTransaction", () => {
       "COMMIT"
     ]);
     expect(db.calls[1]?.values).toEqual(["tenant-a"]);
-    expect(db.calls[2]?.values).toEqual(["tenant-a", principal.userId]);
+    expect(db.calls[2]?.values).toEqual([principal.userId]);
+    expect(db.calls[3]?.values).toEqual(["tenant-a", principal.userId]);
     expect(db.releaseCount).toBe(1);
   });
 
