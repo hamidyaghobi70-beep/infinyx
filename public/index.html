@@ -942,7 +942,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز نشانی ثبت نشده است";
     $("storefront-url").textContent=storefront?.url??"پس از ذخیره نشانی، پیوند اینجا نمایش داده می‌شود.";
     $("storefront-save").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";
-    $("storefront-publish").disabled=!selectedTenantId||!canManageBusiness||!storefront?.slug||storefront?.status!=="draft";
+    $("storefront-publish").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";
     $("storefront-unpublish").disabled=!selectedTenantId||!canManageBusiness||storefront?.status!=="published";
     const currencyReady=typeof storeCurrencyCode==="string"&&storeCurrencyCode.length===3;
     $("product-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateProducts")||!currencyReady;
@@ -970,7 +970,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   });
   $("commission-policy-accept").addEventListener("click",async()=>{
     if(!selectedTenantId||!commissionPolicy||!commissionPolicy.termsText||
-       !$("commission-policy-confirm").checked||!["owner","admin"].includes(selectedWorkspaceRole))return;
+       !$("commission-policy-confirm").checked||!hasSelectedCapability("canManageStoreSettings"))return;
     const button=$("commission-policy-accept");button.disabled=true;
     try{
       await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
@@ -1115,7 +1115,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const reason=error instanceof Error?error.message:"";
       setFormStatus("sales-assistant-status",reason==="tenant_service_unavailable"?"سرویس فروشگاه موقتاً در دسترس نیست.":"تهیه پیشنهاد انجام نشد؛ محصول، مجوز و اتصال را بررسی کنید.","error");
     }finally{
-      button.disabled=!selectedTenantId||!["owner","admin","manager","editor"].includes(selectedWorkspaceRole)||products.length===0;
+      button.disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     }
   });
   $("agent-recovery-form").addEventListener("submit",async event=>{
@@ -1227,7 +1227,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           ? currencyTotals.map(total=>total.currencyCode+" "+formatMarketingMinor(total.recordedOrderValueMinorUnits,total.currencyMinorUnitExponent)).join(" · ")
           : "بدون سفارش منتسب";
         const actions=[];
-        if(item.status==="draft"&&["owner","admin","manager","editor"].includes(selectedWorkspaceRole)){
+        if(item.status==="draft"&&hasSelectedCapability("canManageMarketing")){
           actions.push({label:"فعال‌سازی کد رهگیری",run:async()=>{
             try{
               await api("/marketing/campaigns/"+encodeURIComponent(item.campaignId)+"?tenantId="+encodeURIComponent(tenantId),"PATCH",{status:"active"});
@@ -1688,7 +1688,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         :reason==="tenant_not_found"?"به این فروشگاه دسترسی ندارید."
         :"ساخت لینک انجام نشد؛ مجوز بازاریابی و تنظیمات دامنه را بررسی کنید.";
       setFormStatus("growth-link-status",message,"error");
-    }finally{button.disabled=!["owner","admin","manager","editor"].includes(selectedWorkspaceRole);}
+    }finally{button.disabled=!hasSelectedCapability("canManageMarketing");}
   });
   $("retry-load").addEventListener("click", () => loadWorkspaces());
   select.addEventListener("change", () => {
