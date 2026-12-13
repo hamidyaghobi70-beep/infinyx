@@ -30,7 +30,7 @@ function loadKey(): Buffer {
 /** AES-256-GCM envelope: v1.<12-byte-IV>.<16-byte-tag>.<ciphertext>, base64url encoded. */
 export function encryptBuyerContactField(value: string | null): string | null {
   if (value === null) return null;
-  if (typeof value !== "string" || value.length < 1 || value.length > 1000) {
+  if (typeof value !== "string" || value.length > 1000) {
     throw new TypeError("Buyer contact field is outside the supported bounds.");
   }
   const key = loadKey();
@@ -56,7 +56,7 @@ export function decryptBuyerContactField(envelope: string | null): string | null
   const iv = Buffer.from(parts[1]!, "base64url");
   const tag = Buffer.from(parts[2]!, "base64url");
   const encrypted = Buffer.from(parts[3]!, "base64url");
-  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES || encrypted.length < 1) {
+  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES || encrypted.length < 0) {
     throw new TypeError("Invalid buyer contact ciphertext envelope.");
   }
   const decipher = createDecipheriv("aes-256-gcm", loadKey(), iv);
