@@ -1,0 +1,84 @@
+export interface VerifiedBankTransaction {
+  readonly provider: string;
+  readonly destinationAccountFingerprint: string;
+  readonly externalTransactionId: string;
+  readonly paymentReference: string;
+  readonly amountMinorUnits: string;
+  readonly currencyCode: string;
+  readonly occurredAt: string;
+  readonly payloadDigest: string;
+}
+
+export interface OpenPaymentCandidate {
+  readonly paymentSubmissionId: string;
+  readonly paymentReference: string | null;
+  readonly amountMinorUnits: string;
+  readonly currencyCode: string;
+  readonly paymentState: "submitted" | "verified" | "rejected";
+  readonly statementState: "open" | "closed" | "settled" | "overdue" | "disputed";
+  readonly amountDueMinorUnits: string;
+  readonly disputedAmountMinorUnits: string;
+  readonly alreadyVerifiedMinorUnits: string;
+}
+
+export type BankReconciliationDecision =
+  | { readonly kind: "match"; readonly paymentSubmissionId: string; readonly idempotencyKey: string }
+  | { readonly kind: "duplicate"; readonly idempotencyKey: string }
+  | { readonly kind: "unmatched"; readonly reason: "account_mismatch" | "no_reference_match" | "amount_mismatch" | "currency_mismatch" | "payment_not_eligible" | "ambiguous_reference" | "invalid_evidence" };
+
+const TOKEN = /^[A-Za-z0-9._:-]{1,160}$/u;
+const SHA256 = /^[a-f0-9]{64}$/u;
+const CURRENCY = /^[A-Z]{3}$/u;
+const INTEGER = /^(0|[1-9][0-9]{0,17})$/u;
+
+function validText(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.length > 0 && value === value.trim() &&
+    value.length <= max && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
+}
+
+function minorUnits(value: unknown): bigint | null {
+  if (typeof value !== "string" || !INTEGER.test(value)) return null;
+  try { return BigInt(value); } catch { return null; }
+}
+
+export function bankTransactionIdempotencyKey(transaction: Pick<VerifiedBankTransaction,
+  "provider" | "destinationAccountFingerprint" | "externalTransactionId">): string {
+  if (!validText(transaction.provider, 64) || !validText(transaction.destinationAccountFingerprint, 128) ||
+      !validText(transaction.externalTransactionId, 160)) throw new TypeError("Invalid bank transaction identity.");
+  return `bank:v1:${transaction.provider}:${transaction.destinationAccountFingerprint}:${transaction.externalTransactionId}`;
+}
+
+/** Pure deterministic matching. This does not authenticate a bank response or write financial state. */
+export function reconcileVerifiedBankTransaction(
+  transaction: VerifiedBankTransaction,
+  expectedDestinationFingerprint: string,
+  candidates: readonly OpenPaymentCandidate[],
+  previouslyRecordedIdempotencyKeys: ReadonlySet<string> = new Set()
+): BankReconciliationDecision {
+  const idempotencyKey = (() => { try { return bankTransactionIdempotencyKey(transaction); } catch { return null; } })();
+  const amount = minorUnits(transaction.amountMinorUnits);
+  const occurredAt = new Date(transaction.occurredAt);
+  if (!idempotencyKey || !validText(transaction.paymentReference, 160) || amount === null || amount <= 0 ||
+      !CURRENCY.test(transaction.currencyCode) || !SHA256.test(transaction.payloadDigest) ||
+      !validText(transaction.occurredAt, 64) || !Number.isFinite(occurredAt.getTime())) {
+    return { kind: "unmatched", reason: "invalid_evidence" };
+  }
+  if (previouslyRecordedIdempotencyKeys.has(idempotencyKey)) return { kind: "duplicate", idempotencyKey };
+  if (transaction.destinationAccountFingerprint !== expectedDestinationFingerprint) return { kind: "unmatched", reason: "account_mismatch" };
+  const references = candidates.filter(candidate => candidate.paymentReference === transaction.paymentReference);
+  if (references.length === 0) return { kind: "unmatched", reason: "no_reference_match" };
+  if (references.length > 1) return { kind: "unmatched", reason: "ambiguous_reference" };
+  const candidate = references[0]!;
+  if (candidate.paymentState !== "submitted" || candidate.statementState !== "closed") return { kind: "unmatched", reason: "payment_not_eligible" };
+  if (candidate.currencyCode !== transaction.currencyCode) return { kind: "unmatched", reason: "currency_mismatch" };
+  const candidateAmount = minorUnits(candidate.amountMinorUnits);
+  const due = minorUnits(candidate.amountDueMinorUnits);
+  const disputed = minorUnits(candidate.disputedAmountMinorUnits);
+  const alreadyVerified = minorUnits(candidate.alreadyVerifiedMinorUnits);
+  if (candidateAmount === null || due === null || disputed === null || alreadyVerified === null ||
+      disputed > due || alreadyVerified > due - disputed) return { kind: "unmatched", reason: "invalid_evidence" };
+  const remaining = due - disputed - alreadyVerified;
+  if (amount !== candidateAmount || amount !== remaining) return { kind: "unmatched", reason: "amount_mismatch" };
+  if (!validText(candidate.paymentSubmissionId, 64)) return { kind: "unmatched", reason: "invalid_evidence" };
+  return { kind: "match", paymentSubmissionId: candidate.paymentSubmissionId, idempotencyKey };
+}
