@@ -47,6 +47,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("removeItem(visitorKeyName)");
     expect(response.text).not.toContain("order-form");
     expect(response.text).not.toContain('name="phone"');
+    expect(response.text).toContain("ثبت درخواست خرید");
+    expect(response.text).toContain("shareContactWithSeller");
+    expect(response.text).toContain("storefront-direct-settlement-v1");
+    expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیم به فروشنده بپردازید");
   });
 
@@ -151,6 +155,32 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "invalid_order_intent_or_required_consent_missing" });
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it("returns the original order id for an idempotent replay", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const orderId = "00000000-0000-4000-8000-000000000099";
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { orderId, replayed: true } }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-key-000003",
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true
+      });
+    expect(response.status).toBe(200);
+    expect(response.body.replayed).toBe(true);
+    expect(response.body.orderId).toBe(orderId);
   });
 
   it("requires explicit direct-settlement and seller contact-sharing consent", async () => {
