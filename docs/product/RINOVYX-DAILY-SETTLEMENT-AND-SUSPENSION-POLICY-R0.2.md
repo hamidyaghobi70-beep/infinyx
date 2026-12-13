@@ -3,7 +3,7 @@
 - Document ID: RINOVYX-SETTLEMENT-POLICY-001
 - Revision: R0.2
 - Supersedes: R0.1
-- Status: FOUNDER-DIRECTED PRODUCT POLICY — DRAFT FOR CONTRACT / LEGAL / ACCOUNTING REVIEW
+- Status: FOUNDER-DIRECTED PRODUCT POLICY — DEC-FIN-09 CONTROLS V0.1; CONTRACT / LEGAL / ACCOUNTING REVIEW REQUIRED
 - Time zone: Asia/Tehran
 - Runtime status: PRIVATE MVP PARTIALLY IMPLEMENTED — MANUAL ROUTES, POSTGRESQL RLS, LEDGER AND INTEGRATION TESTS; PRIVATE STAGING NOT PROVISIONED
 - Financial execution: NOT AUTHORIZED
@@ -27,9 +27,9 @@ All statement totals are separated by currency. No implicit FX conversion is all
 For the first release, a sale enters the daily commission statement only after:
 1. The order is confirmed and attributable to RINOVYX.
 2. The merchant confirms receipt of the customer's payment, or an explicitly approved reliable evidence source confirms it.
-3. The eligible net merchandise basis can be calculated from the immutable order snapshot.
+3. The eligible gross merchandise basis before store-funded discounts can be calculated from the immutable order snapshot.
 
-No commission percentage has been approved by Founder. The 5% (500 basis points) figure in earlier drafts is provisional only and is not an authoritative rate. Runtime assessment must fail closed until a Founder-approved flat rate is recorded as an active, versioned rule; no assessment or commission ledger entry may be created without it.
+For the V2 pilot, the Founder-approved category rates are recorded in `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md` and the immutable `pilot-2026-12-v2` policy version. Commission is calculated from each order item's gross merchandise amount before store-funded discounts; separately identified tax, shipping, delivery and payment fees are excluded. Runtime assessment must fail closed unless the seller has accepted the exact active, versioned V2 terms and each order item has a matching immutable category/rate snapshot.
 
 Commission is calculated per eligible order in integer minor units using half-up rounding. The basis excludes tax, shipping, delivery and separately stated payment fees, and excludes cancelled, duplicate, non-attributable and unpaid orders.
 
@@ -45,20 +45,18 @@ A later return, refund or chargeback creates a linked adjustment in a later stat
 - Only an independent RINOVYX platform finance verifier, different from the submitter, may verify a payment after human bank reconciliation and fresh provider-verified MFA. Tenant owners and administrators cannot verify or reject platform payments. Legacy tenant verification/rejection routes are disabled.
 - Partial payments remain recorded but do not settle the statement or prevent suspension unless a separately approved contract rule says otherwise.
 
-## 4. Suspension — minimum 24 elapsed hours
+## 4. Overdue finance review — no automatic suspension in V0.1
 
-If any undisputed amount remains unpaid at the daily cutoff:
+The 24-hour deadline is a review trigger, not an authorization to suspend a store.
 
-1. The merchant's new RINOVYX growth services are suspended from the next settlement day.
-2. The minimum suspension period is 24 elapsed hours from the cutoff instant.
-3. Payment during those 24 hours does not shorten the minimum suspension period.
-4. Reactivation requires BOTH:
-   - the minimum 24-hour period has elapsed; and
-   - all undisputed overdue statements have been verified as paid.
-5. If payment is still outstanding after the minimum period, suspension continues until verified payment.
-6. Reactivation is an audited, idempotent state transition.
+1. The due clock is derived from the immutable, database-owned seller customer-payment receipt timestamp.
+2. At expiry, the overdue item is routed to manual finance review with its statement, currency, payment claims, dispute state and audit evidence.
+3. A seller assertion, buyer-uploaded screenshot, payment reference or elapsed deadline is not by itself proof that a commission balance is unpaid or payable.
+4. Only trusted finance verification may settle a payment claim. Ambiguous payment outcomes remain unresolved; disputed amounts are excluded from enforcement while the undisputed amount remains reviewable.
+5. **Automatic store suspension and automatic growth-service restriction are prohibited in V0.1.** No worker or scheduler may suspend a merchant.
+6. Any future access restriction requires a separate Founder decision and operational authorization, valid notice, human review, appeal and a documented restoration mechanism.
 
-Suspension blocks new campaign activation/execution, new RINOVYX-sourced acquisition and new commission-generating services. It does not delete the merchant's data or block dashboard access, statements, payment submission, support, disputes, existing customer orders or the merchant's own fulfilment obligations.
+The merchant retains dashboard access, statements, payment submission, support, dispute handling, existing customer orders and fulfilment obligations. No data or records may be deleted because of an overdue balance.
 
 ## 5. Failure and dispute handling
 
