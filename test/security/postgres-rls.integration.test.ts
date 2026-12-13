@@ -100,6 +100,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   it("uploads, verifies, replaces and serves private product images only through the tenant API", async () => {
     const productId = randomUUID();
+    const imageOtherTenantId = `tenant-private-image-${randomUUID()}`;
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -139,9 +140,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [productId, tenantA]
     );
     await adminPool.query(
+      `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Private Image Isolation Tenant', 'USD', 2)`,
+      [imageOtherTenantId]
+    );
+    await adminPool.query(
       `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
        VALUES ($1, $2::text, $2::uuid, 'owner')`,
-      [tenantB, adminUserId]
+      [imageOtherTenantId, adminUserId]
     );
     Object.assign(process.env, storageEnvironment);
 
@@ -265,10 +271,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       const crossTenantRead = await request(app)
         .get(`/store/products/${productId}/image`)
-        .query({ tenantId: tenantB });
+        .query({ tenantId: imageOtherTenantId });
       const crossTenantUpload = await request(app)
         .post(`/store/products/${productId}/image`)
-        .query({ tenantId: tenantB })
+        .query({ tenantId: imageOtherTenantId })
         .set("Content-Type", "image/png")
         .send(png);
       expect(crossTenantRead.status).toBe(404);
