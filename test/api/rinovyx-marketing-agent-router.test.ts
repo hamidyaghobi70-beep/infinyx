@@ -158,10 +158,13 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram" });
+      .send({ productId, channel: "instagram", character: "ario" });
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(response.body.draft.character).toBe("ario");
+    expect(response.body.draft.characterName).toBe("آریو");
+    expect(response.body.draft.caption).toContain("آریو:");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
     expect(response.body.draft.variants).toHaveLength(3);
