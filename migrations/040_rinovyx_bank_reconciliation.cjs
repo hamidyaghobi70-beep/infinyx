@@ -263,9 +263,8 @@ exports.up = pgm => {
 
           IF NOT FOUND THEN
             result_reason := 'payment_no_longer_eligible';
-          END IF;
-
-          SELECT COALESCE(SUM(v.amount_minor_units), 0)
+          ELSE
+            SELECT COALESCE(SUM(v.amount_minor_units), 0)
             INTO verified_amount
             FROM public.rinovyx_settlement_payment_submissions v
            WHERE v.tenant_id = payment_row.tenant_id
@@ -328,6 +327,7 @@ exports.up = pgm => {
             matched_payment_submission_id := payment_row.payment_submission_id;
             matched_tenant_id := payment_row.tenant_id;
             result_kind := 'matched';
+          END IF;
           END IF;
         END IF;
       END IF;
