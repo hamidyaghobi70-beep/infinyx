@@ -322,3 +322,17 @@ The V1 public storefront router now registers an early fail-closed middleware fo
 **Risk:** the HTTP capability is retired, but the privileged database capability remains available to every database role. A database role that possesses a valid buyer token can still invoke the SECURITY DEFINER function directly and mutate buyer-receipt state outside the intended V1 API boundary.
 
 **Required remediation:** explicitly revoke PUBLIC execution on `rinovyx_confirm_public_order_receipt(bytea)` in a new forward-only migration. Because the V1 HTTP route is deliberately disabled, do not grant the function to the application role unless a future approved feature re-enables it. Add a PostgreSQL privilege test proving PUBLIC and the runtime role cannot execute the retired function, and retain the HTTP 404 regression test.
+
+
+### F-14 — Tenant invitation acceptance is a dormant foundation with an incomplete database privilege path
+
+**Severity:** P2 feature-completeness / latent integration defect  
+**Status:** Confirmed in inspected migrations and source entry points
+
+Migration 003 creates `lookup_tenant_for_invitation_token(bytea)` as a `SECURITY DEFINER` function and revokes execution from PUBLIC. Across the inspected migration set through 079, no grant of EXECUTE on this function to `infinyx_app` was found.
+
+The application contains `withInvitationTenantTransaction()`, which calls this function, and unit tests exercise the helper using a fake database. However, the inspected `src/api` tree contains no tenant-invitation API router, and the authenticated router composition does not expose an invitation-acceptance route.
+
+**Impact:** this is not evidence of a currently mounted route outage. It is an incomplete/dormant feature boundary. If invitation acceptance is later wired through the existing helper using the normal application database role, the lookup call is expected to fail with a function permission error unless a deliberate grant is added.
+
+**Required remediation:** either keep invitation acceptance explicitly out of the V1 supported scope and mark the helper/schema as dormant, or complete the route, grant EXECUTE only to the approved application role, and add PostgreSQL integration tests for token lookup, expiry, tenant binding, membership creation, replay and audit behavior. Do not grant the function back to PUBLIC merely to make the helper work.
