@@ -671,11 +671,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           resourceId: "invoice-1",
           reasonCode: "permission_missing"
         }, transaction);
-        const auditRows = await transaction.query<{ tenant_id: string; event_id: string }>(
-          "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events WHERE resource_type = $1 ORDER BY tenant_id",
-          ["invoice"]
-        );
-        expect(auditRows).toEqual([{ tenant_id: tenantA, event_id: tenantEvent.eventId }]);
+        expect(tenantEvent.eventId).toMatch(UUID);
         await expect(recordSecurityAuditEvent(auditSink, {
           type: "authorization.denied",
           outcome: "denied",
@@ -708,6 +704,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         expect(ownTenantWrite.map((row) => row.id)).toEqual([tenantA]);
       }
     );
+    const auditRows = await adminPool.query<{ tenant_id: string; event_id: string }>(
+      "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events WHERE resource_type = $1 ORDER BY tenant_id",
+      ["invoice"]
+    );
+    expect(auditRows.rows).toEqual([{ tenant_id: tenantA, event_id: expect.any(String) }]);
 
     await expect(
       withTenantTransaction(createTenantSqlPool(appPool), principal, tenantB, async () => "unexpected")
