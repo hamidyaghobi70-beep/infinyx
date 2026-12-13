@@ -151,13 +151,13 @@ async function newPage(workspaceResponse) {
       body: JSON.stringify({ tenantId: "tenant-created", role: "owner" })
     });
   });
-  await page.route("**/api/sales/**", async route => {
+  await page.route("**/api/marketing/agent/reply-suggestion**", async route => {
     const request = route.request();
     const body = request.postDataJSON();
     apiState.salesSuggestionHeaders.push(request.headers()["x-infinyx-csrf"] ?? "");
     if (request.method() !== "POST" ||
         request.headers()["x-infinyx-csrf"] !== "browser-test-csrf" ||
-        new URL(request.url()).pathname !== "/api/sales/assistant/reply-suggestion") {
+        new URL(request.url()).pathname !== "/api/marketing/agent/reply-suggestion") {
       await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
       return;
     }
