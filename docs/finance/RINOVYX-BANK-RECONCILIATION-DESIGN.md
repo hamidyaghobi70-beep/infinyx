@@ -2,7 +2,7 @@
 
 - Status: deterministic matching core implemented; provider integration blocked on bank-issued access.
 - Target institution: Bank Melli Iran.
-- Account ownership: Founder-owned natural-person account. Account number, IBAN and credentials are not stored in source control.
+- Account ownership: Founder-owned natural-person account. Account number, IBAN and credentials are not stored in source control. The database stores only a keyed HMAC-SHA-256 fingerprint of the normalized, checksum-verified Iranian IBAN; the 32-byte fingerprint key must be provisioned outside Git.
 - Runtime state: disabled. No bank credentials, webhook secret, API endpoint or live transaction feed is configured.
 
 ## Goals
@@ -18,7 +18,7 @@
 - Normalization converts authenticated responses into canonical fields. Amounts are integer minor units represented as decimal strings; no floating-point arithmetic or implicit FX.
 - The reconciliation engine is deterministic. AI/OCR cannot approve a payment.
 - Persistence must store immutable evidence, link each unique provider/account/transaction identity at most once, update payment and statement state and ledger atomically, and record the service actor.
-- Unmatched evidence is retained with a reason; it cannot settle a statement or trigger a suspension/reactivation transition.
+- Unmatched evidence is retained with a reason and is retried only when a matching payment submission or statement state changes; it cannot settle a statement or trigger a suspension/reactivation transition.
 
 ## Deterministic matching contract
 A candidate is eligible only when destination account fingerprint matches the configured RINOVYX Bank Melli account; provider transaction identity is new; exact payment reference uniquely identifies one submitted payment; payment is submitted and statement is closed; currency matches; and transfer amount equals both submitted amount and remaining undisputed statement balance. The provider must classify the transfer as final/posted, not pending or reversed.
@@ -40,6 +40,6 @@ Existing staff-only verify/reject routes are legacy/private and must not be used
 A digital-signature certificate alone does not provide transaction-feed access. Never share Bام passwords, OTPs, card details, private keys or certificate PINs.
 
 ## Activation gates
-Provider-specific client/authentication adapter, account binding, secret-manager provisioning/rotation, polling/webhook ingress, cursor/replay handling, least-privilege database identity, live reconciliation and automatic settlement remain disabled until documented Bank Melli/provider access is issued.
+Provider-specific client/authentication adapter, account binding, fingerprint-key and provider-secret provisioning/rotation, dedicated database login membership, polling scheduler and single-worker lease remain disabled until documented Bank Melli/provider access is issued.
 
 Before activation: provider contract review, sandbox integration tests, PostgreSQL concurrency/idempotency tests, adversarial reconciliation tests, security review and explicit Founder approval. No migration is run and no live financial action is performed by this implementation.
