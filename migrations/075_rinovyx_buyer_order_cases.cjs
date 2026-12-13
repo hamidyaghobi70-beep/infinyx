@@ -261,7 +261,7 @@ exports.up = pgm => {
       next_state text;
     BEGIN
       IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
-         OR requested_case_id IS NULL
+         OR requested_case_id IS NULL OR requested_action_code IS NULL
          OR requested_action_code NOT IN ('confirm_request','cannot_provide','withdraw_request') THEN
         RETURN NULL;
       END IF;
