@@ -232,7 +232,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(drafts[3]!.variants[0]).toContain("کد QR");
     expect(drafts[0]!.variants[1]).toContain("چه اطلاعاتی واقعاً ثبت شده");
     expect(drafts[0]!.variants[2]).toContain("درباره فروشگاه");
-    expect(drafts[1]!.variants[1]).toContain("جزئیات ثبت‌شده");
+    expect(drafts[1]!.variants[1]).toContain("اطلاعات ثبت‌شده");
     expect(drafts[1]!.variants[2]).toContain("پیش از ثبت درخواست خرید");
     expect(drafts[2]!.variants[1]).toContain("توصیه شخصی فرستنده نیست");
     expect(drafts[3]!.variants[2]).toContain("شرایط به‌روز");
