@@ -95,3 +95,33 @@ The large branch count is a maintainability problem, but deleting history withou
 ## 6. Non-claims
 
 This register does not claim that all open PRs are useful, all are obsolete, or all have been fully reviewed. It does not certify the repository as production-ready. It does not authorize any destructive repository action. The purpose is traceability: preserve valuable work, make the current delivery path explicit, and ensure every cleanup decision has evidence.
+
+
+## 7. Confirmed changed-file collision review
+
+A paginated changed-file comparison was performed for the active V1 PR set. The following overlaps are concrete and must be reconciled before integration:
+
+| PR pair | Shared path(s) | Risk | Required handling |
+|---|---|---|---|
+| #220 and #221 | `.github/workflows/ci.yml` | Both modify the same CI workflow; independent merges can overwrite or omit trigger/job changes. | Compare workflow hunks and produce one combined workflow result. |
+| #220 and #223 | `.github/workflows/rinovyx-browser-e2e.yml` | Both touch browser E2E workflow behavior. | Reconcile filters and test invocation in one final file; verify exact target branch filters. |
+| #220 and #221 | Migration 082 files with different filenames | Both introduce a migration numbered 082: `082_rinovyx_buyer_order_case_runtime_grants.cjs` versus `082_rinovyx_restrict_buyer_order_case_function_execution.cjs`. | **Do not integrate both as-is.** Renumber one migration in a single reconciled migration sequence, inspect the complete SQL semantics, and run the full historical PostgreSQL migration upgrade. |
+| #216 and #225 | `package.json`, `package-lock.json` | Both change package identity metadata. | Choose one authoritative identity change and reconcile lockfile exactly once; do not merge competing package renames independently. |
+| #198, #200 and #224 | `README.md`; #200 and #224 also add/update `docs/README.md` | Competing README and documentation-index generations target different lines. | Select the V1 README/index as authoritative for the active V1 branch; preserve older main-targeted history until separately reviewed. |
+| #220 and #212 | `.github/workflows/ci.yml` | The V1 implementation PR and its remediation PR both touch CI. | Rebase/reconcile against the latest intended V1 base and run CI on the final exact head. |
+
+The migration-number collision is a release-blocking integration defect if both migrations are allowed into one migration ledger unchanged. It is not proof that either migration's SQL is itself incorrect; it is a sequencing conflict that must be resolved before PostgreSQL validation.
+
+## 8. Integration sequence correction
+
+The changed-file review changes the practical review order:
+
+1. Reconcile #220, #221 and #223 into a single CI workflow result and a collision-free migration sequence. Review SQL grants and API behavior together.
+2. Run the complete PostgreSQL historical migration upgrade and RLS integration on that exact reconciled head.
+3. Review #222 independently (environment template and operations docs).
+4. Integrate the V1 README/index from #224 only after checking it against the final active implementation tree.
+5. Reconcile #216 and #225 as one package-identity decision; keep the repository URL slug unchanged unless the owner separately decides otherwise.
+6. Review #226 and #227 governance documents as a documentation-only set.
+7. Revalidate the entire candidate branch and browser journey before requesting any founder integration decision.
+
+This sequence is based on observed path collisions, not an assertion that the PRs are already compatible. No PR was merged, closed, retargeted, rebased, or deleted as part of this review.
