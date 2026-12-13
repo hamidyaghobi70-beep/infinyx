@@ -2,7 +2,7 @@
 
 ## Scope
 
-This implementation adds authenticated seller API support for one private image per product. It does not expose an upload control in the seller UI and does not add product images to the public storefront. Those integrations remain separate acceptance steps.
+This implementation adds authenticated seller API support and a seller-panel upload/preview control for one private image per product. Product images are not yet exposed on the public storefront.
 
 ## API
 
@@ -17,6 +17,13 @@ This implementation adds authenticated seller API support for one private image 
 - `GET /api/store/products/:productId/image?tenantId=...`
   - Requires `product.read` and active tenant authorization.
   - The server uses an internal 120-second signed GET, verifies the downloaded size, MIME signature, and SHA-256 digest against database metadata, then streams the bytes through the authenticated API with `Cache-Control: no-store`, `nosniff`, and same-origin resource policy. The signed storage URL is never returned to the browser.
+
+## Seller panel
+
+- The product list offers JPEG/PNG/WebP upload with a 5 MiB client-side guard; the server remains authoritative for MIME signature, size, and image-structure validation.
+- Uploads use the authenticated same-origin API with the session CSRF token. The browser never receives a signed object-storage URL.
+- The product list previews images through the authenticated same-origin read endpoint. Missing images and unavailable storage fail closed and do not expose object keys or provider URLs.
+- Seller UI tests cover the accepted MIME types, size guard, CSRF header, private preview route, and explicit unavailable-storage messaging.
 
 ## Required runtime configuration
 
@@ -50,7 +57,7 @@ Migration 092 creates `rinovyx_private_product_images` with:
 2. Run provider-backed private staging tests against the actual bucket, including PUT/HEAD/GET/DELETE, metadata consistency, timeout, retry, and cleanup behavior.
 3. Independently inspect the bucket policy and verify anonymous access is denied.
 4. Add durable orphan-object reconciliation/lifecycle cleanup; current replacement and failure cleanup is best-effort.
-5. Integrate seller UI and published storefront rendering only after the backend and provider acceptance gates pass.
+5. Add authenticated image rendering to the published storefront only after the backend, decoder, and provider acceptance gates pass.
 6. Keep production and public checkout closed until the existing RINOVYX release gates are satisfied.
 
 No migration has been applied to any live database by this change, and no deployment or bucket configuration has been performed.
