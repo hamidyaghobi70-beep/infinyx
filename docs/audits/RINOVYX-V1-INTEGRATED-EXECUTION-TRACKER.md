@@ -378,3 +378,8 @@ This section supersedes older tracker statements that the public order-intent pa
 - Track 5: preliminary research documented; written Iranian legal/tax opinion not obtained.
 
 **V1 public commercial release remains NO-GO.** No production migration, live bank/provider connection, financial posting, tax invoice issuance, public activation, merge, release or deployment has occurred.
+
+
+### CI verification after five-track changes
+
+Full CI passed at exact head 5a69246b9231471968bf4ed126566451853e6dd9 (run 49095472207): all 10 jobs succeeded, including Node 22/24 unit/API/build/smoke matrices across Ubuntu, macOS and Windows, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency security audit and Keycloak OIDC/PostgreSQL interoperability. This validates the new eligibility, fulfilment and commission reconciliation unit tests and source changes at that head. It does not close the separate release gates listed above: live bank adapter/persistence, privacy encryption/deletion implementation, written legal/tax opinion and the full end-to-end order-to-ledger acceptance scenario remain outstanding.
