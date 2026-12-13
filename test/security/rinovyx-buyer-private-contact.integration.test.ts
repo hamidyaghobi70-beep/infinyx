@@ -110,11 +110,20 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         "UPDATE public.customers SET campaign_id = $1::uuid WHERE tenant_id = $2 AND customer_id = $3::uuid",
         [campaignId, tenantId, customerId]
       );
-      const attribution = await adminPool.query(
-        "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS recorded",
-        [tenantId, customerId, campaignId]
-      );
-      expect(attribution.rows).toEqual([{ recorded: true }]);
+      const attributionClient = await adminPool.connect();
+      try {
+        // Execute as the application session role so SECURITY DEFINER's trusted
+        // attribution update is distinguishable from a direct owner mutation.
+        await attributionClient.query("SET SESSION AUTHORIZATION infinyx_app");
+        const attribution = await attributionClient.query(
+          "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS recorded",
+          [tenantId, customerId, campaignId]
+        );
+        expect(attribution.rows).toEqual([{ recorded: true }]);
+      } finally {
+        await attributionClient.query("RESET SESSION AUTHORIZATION").catch(() => undefined);
+        attributionClient.release();
+      }
 
       await adminPool.query(
         `INSERT INTO public.orders
