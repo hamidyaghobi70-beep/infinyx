@@ -139,7 +139,6 @@ export async function withTenantTransaction<Result>(
     await controlQuery("BEGIN");
     transactionOpen = true;
     await controlQuery("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-    await controlQuery("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
 
     let membership: {
       membership_id: string;
@@ -155,7 +154,13 @@ export async function withTenantTransaction<Result>(
         version: string | number;
       }>(
         `SELECT membership_id::text AS membership_id, role, generation, version
-           FROM public.infinyx_get_active_tenant_membership($1, $2::uuid)`,
+           FROM tenant_memberships
+          WHERE tenant_id = $1
+            AND internal_user_id = $2::uuid
+            AND status = 'active'
+          ORDER BY generation DESC
+          LIMIT 1
+          FOR SHARE`,
         [tenantId, principal.userId]
       );
       membership = result.rows[0];
@@ -182,7 +187,7 @@ export async function withTenantTransaction<Result>(
         try {
           const result = await client.query<Row>(sql, values);
           return result.rows;
-        } catch (error) {
+        } catch {
           transactionFailed = true;
           throw new TenantPersistenceError();
         }
