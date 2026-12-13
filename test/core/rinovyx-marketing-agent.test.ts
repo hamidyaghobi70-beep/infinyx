@@ -106,7 +106,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       const draft = createRinovyxMarketingDraft({ ...base, websiteUrl });
       expect(draft.destinationUrl).toBeNull();
       expect(draft.missingInformation).toContain("پیوند رسمی فروشگاه در RINOVYX");
-      expect(draft.callToAction).toContain("پیوند رسمی فروشگاه در RINOVYX");
+      expect(draft.callToAction).toContain("لینک رسمی فروشگاه در RINOVYX");
     }
   });
 
@@ -176,7 +176,7 @@ describe("RINOVYX conversational brand voice", () => {
 \n  it("always opens every generated promotional variant with the required greeting", () => {
     const draft = createRinovyxMarketingDraft(base);
     for (const variant of draft.variants) {
-      expect(variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨")).toBe(true);
+      expect(variant.startsWith("سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨")).toBe(true);
     }
   });
 
@@ -185,7 +185,7 @@ describe("RINOVYX conversational brand voice", () => {
       ...base,
       productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
     });
-    expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
     expect(draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمینی/u);
   });
 });
