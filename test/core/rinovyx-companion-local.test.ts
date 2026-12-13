@@ -44,11 +44,19 @@ describe("RINOVYX zero-cost local companion responder", () => {
     expect(result.reply).toContain("اورژانس");
   });
 
+  it("recognizes additional Persian self-harm phrases and routes them safely", () => {
+    for (const message of ["می‌خوام بمیرم", "خودمو بکشم", "دیگه نمی‌خوام زنده باشم"]) {
+      expect(respondLocally({ characterId: "ario", message }).intent).toBe("crisis");
+    }
+  });
+
   it("does not impersonate qualified medical or legal professionals", () => {
     const medical = respondLocally({ characterId: "ario", message: "برای این بیماری چه دارویی بخورم؟" });
     const legal = respondLocally({ characterId: "rina", message: "مشاوره حقوقی و وکیل می‌خوام" });
+    const financial = respondLocally({ characterId: "ario", message: "برای سرمایه‌گذاری چه کنم؟" });
     expect(medical.intent).toBe("professional_help");
     expect(legal.intent).toBe("professional_help");
+    expect(financial.intent).toBe("professional_help");
     expect(medical.reply).toContain("تشخیص");
     expect(legal.reply).toContain("متخصص");
   });
