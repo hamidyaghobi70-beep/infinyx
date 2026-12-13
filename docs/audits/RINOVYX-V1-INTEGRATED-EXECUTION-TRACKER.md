@@ -200,3 +200,30 @@ Remaining acceptance:
 - CI run #6383 (`49082313065`) passed all 10 jobs on exact code head `ca756e48b5226b285b22709a8c6ebdde127c368a`, including historical migration upgrade, PostgreSQL RLS, Keycloak/BFF interoperability, dependency audit and Node 22/24 on Ubuntu/macOS/Windows.
 - DEC-FIN-09 remains enforced by the read-only manual review queue and disabled suspension-start route. A separate inconsistency remains in the immutable seller-facing V2 terms text: its settlement clause still describes automatic sales suspension. Historical V2 terms and acceptance records must not be edited. Correcting this requires a new immutable policy version, unchanged approved category rates, an explicit manual-review-only clause, and seller re-acceptance before it can govern new orders. No new financial/legal policy version is created without Founder approval.
 - Public checkout remains disabled. No merge, deployment, production migration, real-money action or public marketing was performed.
+
+
+## Founder-approved V1 money-flow correction — 2026-12-13
+
+**Authoritative decision:** buyer and seller settle product purchases directly with each other. RINOVYX never receives, routes, holds, verifies, refunds or disburses buyer purchase funds. RINOVYX records seller-reported sale facts, calculates its commission, and receives only its own commission and subscription revenue.
+
+- Updated the V1 essential scope to supersede mediated checkout, buyer receipt verification, seller receiving-account verification and seller payout as V1 requirements.
+- Updated the storefront order-flow contract: storefront is catalog/enquiry/order-intent only; seller owns buyer payment collection and all product-sale fulfilment obligations.
+- Marked the mediated-checkout security gate as historical/superseded for V1 while retaining applicable privacy, tenant-isolation, audit, idempotency and safe-failure requirements.
+- No personal IBAN or other banking identifier is stored in repository documentation or source code.
+
+### Required engineering work after this decision
+
+1. Audit and isolate legacy buyer receipt upload, payment submission/verification, seller settlement/payout and 24-hour suspension concepts. Ensure none are active V1 flows or described as launch requirements.
+2. Define and implement seller-side sale recording with immutable IRR snapshots, category/policy version, gross-before-discount commission basis, acquisition provenance, actor and timestamps. Distinguish seller-reported facts from independently verified facts.
+3. Implement the platform-revenue ledger for seller commission payments and subscription receipts only. Keep receivables, payment evidence, reconciliation and audit history separate by revenue type. No live bank transfer or payment provider is enabled without separate approval.
+4. Reconcile commission rates against the latest Founder-approved source of truth and immutable seller policy acceptance. Do not silently apply the V2 pilot schedule to V1.
+5. Re-scope public storefront POST as enquiry/order-intent only or keep it disabled; add explicit buyer-facing language that purchase payment is arranged directly with the seller and is not processed by RINOVYX.
+6. Add integration/security tests for direct-settlement boundaries, no buyer funds in platform ledgers, commission-only platform receipts, subscription receipts, tenant isolation, idempotency, currency IRR integer precision, and privacy.
+7. Complete legal/tax review for operating as a natural person before enabling public commercial collection of RINOVYX's own commission/subscription revenue.
+
+### Current release state
+
+- PR #212 remains Draft and unmerged.
+- Public order submission remains fail-closed until re-scoped and tested.
+- Existing buyer receipt evidence and mediated-finance code is legacy implementation, not proof that the approved direct-settlement V1 flow is complete.
+- Public release remains blocked pending end-to-end acceptance, staging verification, mobile/device checks, backup/restore evidence, security review, production configuration review, and explicit Founder release approval.
