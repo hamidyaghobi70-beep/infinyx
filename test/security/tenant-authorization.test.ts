@@ -30,6 +30,17 @@ describe("central tenant permission policy", () => {
     expect(evaluateTenantPermission("admin", "integration.manage")).toBe(false);
   });
 
+  it("limits buyer PII access to owner, admin and manager roles", () => {
+    expect(TENANT_PERMISSIONS).toContain("order.buyer_contact.read");
+    for (const role of ["owner", "admin", "manager"] as const) {
+      expect(evaluateTenantPermission(role, "order.buyer_contact.read")).toBe(true);
+    }
+    for (const role of ["editor", "viewer"] as const) {
+      expect(evaluateTenantPermission(role, "order.buyer_contact.read")).toBe(false);
+    }
+    expect(evaluateTenantPermission("viewer", "order.read")).toBe(true);
+  });
+
   it("limits managers to operational permissions", () => {
     expect(evaluateTenantPermission("manager", "order.cancel")).toBe(true);
     expect(evaluateTenantPermission("manager", "sales.reply.suggest")).toBe(true);
