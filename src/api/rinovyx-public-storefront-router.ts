@@ -1,6 +1,6 @@
 import { raw, Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
@@ -78,6 +78,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     standardHeaders: true,
     legacyHeaders: false,
     handler: (_request, response) => response.status(429).json({ error: "order_intent_rate_limited" })
+  });
+
+  const attributionProofRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_request, response) => response.status(429).json({ error: "attribution_proof_rate_limited" })
   });
   const receiptEvidenceRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -176,6 +184,23 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     banner.hidden=true;
   });
 
+  // Functional referral attribution is independent of optional analytics consent.
+  // The raw proof remains in page memory only and is never written to localStorage.
+  var attributionProofPromise=Promise.resolve(null);
+  try{
+    var referralCode=new URLSearchParams(location.search).get("rvx_ref");
+    if(referralCode && /^[A-F0-9]{16,24}$/.test(referralCode)){
+      attributionProofPromise=fetch("/api/public/storefront/attribution-proof",{
+        method:"POST",
+        credentials:"omit",
+        headers:{"content-type":"application/json"},
+        body:JSON.stringify({referralCode:referralCode})
+      }).then(function(response){
+        return response.ok?response.json().then(function(data){return typeof data.proof==="string"?data.proof:null;}):null;
+      }).catch(function(){return null;});
+    }
+  }catch(_error){attributionProofPromise=Promise.resolve(null);}
+
   var orderForm=document.getElementById("order-intent-form");
   var orderMessage=document.getElementById("message");
   var pendingIdempotencyKey=null;
@@ -207,11 +232,14 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         termsAccepted:true,
         shareContactWithSeller:true
       };
-      fetch("/api/public/storefront/orders",{
-        method:"POST",
-        credentials:"omit",
-        headers:{"content-type":"application/json"},
-        body:JSON.stringify(payload)
+      Promise.resolve(attributionProofPromise).then(function(proof){
+        if(proof)payload.attributionProof=proof;
+        return fetch("/api/public/storefront/orders",{
+          method:"POST",
+          credentials:"omit",
+          headers:{"content-type":"application/json"},
+          body:JSON.stringify(payload)
+        });
       }).then(function(response){
         return response.json().then(function(data){return {ok:response.ok,status:response.status,data:data};});
       }).then(function(result){
@@ -344,6 +372,40 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     }).catch(() => response.status(503).json({ error: "growth_tracking_unavailable" }));
   });
 
+  router.post("/api/public/storefront/attribution-proof", attributionProofRateLimit, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const slug = resolveRinovyxStorefrontSlug(
+      request.get("host"),
+      process.env.RINOVYX_BASE_DOMAIN
+    );
+    const body: unknown = request.body;
+    if (!slug || !body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(404).json({ error: "attribution_not_available" });
+      return;
+    }
+    const value = body as Record<string, unknown>;
+    if (Object.keys(value).length !== 1 ||
+        typeof value.referralCode !== "string" ||
+        !GROWTH_LINK_CODE.test(value.referralCode)) {
+      response.status(404).json({ error: "attribution_not_available" });
+      return;
+    }
+    const proof = randomBytes(32).toString("base64url");
+    const proofDigest = createHash("sha256").update(proof, "utf8").digest("hex");
+    void pool.query<{ issued: boolean }>(
+      "SELECT public.rinovyx_issue_storefront_attribution_proof($1, $2, $3) AS issued",
+      [slug, value.referralCode, proofDigest]
+    ).then(result => {
+      if (result.rows[0]?.issued !== true) {
+        response.status(404).json({ error: "attribution_not_available" });
+        return;
+      }
+      response.status(201).json({ proof });
+    }).catch(() => response.status(503).json({ error: "attribution_unavailable" }));
+  });
+
   router.post("/api/public/storefront/orders", orderIntentRateLimit, (request: Request, response: Response): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
@@ -365,7 +427,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     const value = body as Record<string, unknown>;
     const allowed = new Set([
       "name", "email", "phone", "notes", "items", "idempotencyKey",
-      "termsVersion", "termsAccepted", "shareContactWithSeller"
+      "termsVersion", "termsAccepted", "shareContactWithSeller", "attributionProof"
     ]);
     if (Object.keys(value).some(key => !allowed.has(key)) ||
         typeof value.name !== "string" || value.name !== value.name.trim() ||
@@ -433,14 +495,18 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
       return;
     }
+    const attributionProofDigest = typeof value.attributionProof === "string" &&
+      /^[A-Za-z0-9_-]{43}$/u.test(value.attributionProof)
+      ? createHash("sha256").update(value.attributionProof, "utf8").digest("hex")
+      : null;
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
       `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
-        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10
+        $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11
       ) AS result`,
       [
         slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         JSON.stringify(items), value.idempotencyKey, requestDigest,
-        value.termsVersion, value.shareContactWithSeller
+        value.termsVersion, value.shareContactWithSeller, attributionProofDigest
       ]
     ).then(result => {
       const outcome = result.rows[0]?.result;
