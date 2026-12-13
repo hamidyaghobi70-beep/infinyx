@@ -433,17 +433,18 @@ The staging runtime guide now explicitly documents MFA requirements and the buye
 
 No secrets, accounts, databases, providers or deployments were created.
 
-### F-22 — The active V1 branch still presents an obsolete INFINYX starter README and package identity
+### F-22 — The active V1 branch presented an obsolete INFINYX starter README and package identity
 
 **Severity:** P2 repository identity and engineering-review clarity  
-**Status:** Confirmed in active V1 snapshot; remediation is pending in separate PRs
+**Status:** README and documentation-index portion remediated in PR #224; package metadata migration remains open in PR #216.
 
-At active V1 head `ce888b7b07069f0473b467bc7478dfbfda563ee5`, the root README still describes the repository as an initial INFINYX Private Alpha with no persistence, no business operations, and no authentication/tenant isolation. That description is materially inconsistent with the active V1 source tree, which now contains PostgreSQL migrations, OIDC/session composition, tenant authorization, commerce APIs, direct-settlement order/commission workflows and encrypted buyer-contact storage.
+PR #224 replaces the active V1 root README with an accurate RINOVYX engineering landing page and adds `docs/README.md`. The updated README describes the actual V1 modular-monolith architecture, concrete source areas, default-vs-authenticated runtime boundary, intentional production activation block, unprovisioned Private Staging, PostgreSQL/SQLite transaction boundaries, and explicit non-claims about payments and autonomous AI. The documentation index points only to files verified to exist in the active V1 tree.
 
-The same branch's `package.json` still declares package name `infinyx` and the description `INFINYX Modular Autonomous Intelligence Platform`. The brand migration PR #216 remains separate and unmerged. PR #200 now contains a substantially improved RINOVYX engineering-facing README, documentation index and two engineering onboarding/review guides, but it is still Draft and targets `main`; it does not change the README or package metadata on the active V1 branch.
+All 10 README local links and 21 documentation-index links were checked against the exact branch tree. Full CI run #49104561315 passed all 10 jobs on exact PR head `7e037497891902f59e5b38797e3ccce2d53b79b3`.
 
-**Required remediation:** reconcile the active V1 branch README and package metadata with the approved RINOVYX identity and the exact implementation status, without overstating production readiness or future agent capabilities. Keep the GitHub repository slug `infinyx` unchanged as previously decided. Coordinate with PR #200 and PR #216 rather than creating duplicate documentation or overwriting parallel work.
+The active V1 `package.json` still declares package name `infinyx`; that metadata and package-lock migration remain the responsibility of PR #216, which is still open/unmerged and must be refreshed against the latest base before it can be accepted. The GitHub repository slug `infinyx` remains intentionally unchanged.
 
+**Required remediation:** complete and validate the package metadata/lockfile brand migration in PR #216 (or a refreshed replacement branch), while preserving package compatibility and the repository slug.
 ## Latest concurrent V1 snapshot — 2026-12-13
 
 The active V1 branch advanced to `d6807dac0526eee8ec82c826dab0414e25169114`. Its parent code head `ce888b7b07069f0473b467bc7478dfbfda563ee5` passed all 10 CI jobs in run #6660, including the Node 22/24 verification matrix, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency audit and Keycloak/PostgreSQL interoperability. The current head `d6807...` adds an execution-tracker documentation update; CI run #6663 was queued for that exact SHA when observed.
@@ -523,3 +524,8 @@ The buyer-contact remediation PR advanced to head `9defc7d4f172649c2c674e3fcb31c
 ## Browser E2E and mobile UX remediation — PR #223 (2026-12-13)
 
 PR #223 resolves F-18 and corrects stale browser test contracts, while fixing the real mobile horizontal-overflow defect in the product action controls. Exact head `6e5f9e32f8f47764fd9b1b677012f5ed3a1fb6c0` passed both Browser E2E runs (#49104088694, #49104099618) and all 10 full CI jobs in run #49104099639. PR #223 remains Draft and unmerged.
+
+
+## Active V1 README remediation — PR #224 (2026-12-13)
+
+PR #224 replaces the obsolete starter README and adds a V1 documentation index. All 31 local links were verified against the exact branch tree; exact head `7e037497891902f59e5b38797e3ccce2d53b79b3` passed all 10 CI jobs in run #49104561315. PR #224 remains Draft and unmerged. Package metadata migration remains open in PR #216.
