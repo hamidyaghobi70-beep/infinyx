@@ -55,7 +55,6 @@ exports.up = pgm => {
       );
 
     REVOKE ALL ON public.rinovyx_public_storefront_order_intents FROM PUBLIC;
-    GRANT SELECT ON public.rinovyx_public_storefront_order_intents TO PUBLIC;
 
     CREATE FUNCTION public.rinovyx_submit_direct_settlement_order_intent(
       requested_slug text,
