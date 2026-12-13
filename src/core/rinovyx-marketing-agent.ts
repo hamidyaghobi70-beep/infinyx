@@ -71,9 +71,9 @@ function safeDestination(value: string | null): string | null {
   }
 }
 
-function buildCallToAction(destinationUrl: string | null): string {
-  if (destinationUrl) return "اگه خواستی جزئیات محصول رو ببینی یا درخواست خریدت رو ثبت کنی، از این لینک وارد صفحه فروشگاه شو: " + destinationUrl;
-  return "برای دیدن جزئیات محصول و ثبت درخواست خریدت، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
+function buildCallToAction(destinationUrl: string | null, productName: string): string {
+  if (destinationUrl) return "اگه خواستی جزئیات «" + productName + "» رو ببینی یا درخواست خریدش رو ثبت کنی، از این لینک وارد صفحه فروشگاه شو: " + destinationUrl;
+  return "برای دیدن جزئیات «" + productName + "» و ثبت درخواست خریدش، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
 }
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
@@ -157,17 +157,17 @@ export function createRinovyxMarketingDraft(
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات این محصول هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
-    : "هنوز اطلاعات این محصول کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
+    ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات «" + productName + "» هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
+    : "هنوز اطلاعات «" + productName + "» کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨";
   const variants: [string, string, string] = [
     greeting + "  اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
-    greeting + "  قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصاتش رو یه نگاه بندازی: " + detail,
+    greeting + "  قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصات این " + productName + " رو یه نگاه بندازی: " + detail,
     greeting + "  این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
   ];
   const variantAngles: [string, string, string] = ["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"];
-  const callToAction = buildCallToAction(destinationUrl);
+  const callToAction = buildCallToAction(destinationUrl, productName);
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
   const readinessScore = Math.max(0, 100
