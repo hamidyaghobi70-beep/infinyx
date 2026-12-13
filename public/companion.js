@@ -10,6 +10,7 @@
   const choices = [...document.querySelectorAll("[data-character]")];
   let characterId = "rina";
   let csrfToken = "";
+  let turnEndpoint = "/api/companion/turn";
   let busy = false;
   const names = { ario: "آریو", rina: "رینا" };
 
@@ -36,11 +37,21 @@
   }
   for (const choice of choices) choice.addEventListener("click", () => selectCharacter(choice.dataset.character));
 
+  async function readSession(endpoint) {
+    const response = await fetch(endpoint, { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) throw new Error("session_unavailable");
+    return response.json();
+  }
+
   async function initialize() {
     try {
-      const response = await fetch("/auth/session", { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error("session_unavailable");
-      const session = await response.json();
+      let session;
+      try {
+        session = await readSession("/auth/session");
+      } catch {
+        session = await readSession("/demo/auth/session");
+        turnEndpoint = "/demo/api/companion/turn";
+      }
       if (!session.authenticated || typeof session.csrfToken !== "string" || !session.csrfToken) {
         authState.hidden = false;
         return;
@@ -64,7 +75,7 @@
     addMessage("user", "شما", message);
     input.value = "";
     try {
-      const response = await fetch("/api/companion/turn", {
+      const response = await fetch(turnEndpoint, {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
