@@ -30,7 +30,7 @@ exports.up = pgm => {
       );
 
     CREATE TABLE public.rinovyx_public_storefront_order_intents (
-      tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
+      tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
       idempotency_key varchar(128) NOT NULL,
       request_digest_hex varchar(64) NOT NULL
         CHECK (request_digest_hex ~ '^[a-f0-9]{64}$'),
