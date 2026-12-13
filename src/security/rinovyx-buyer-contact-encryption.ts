@@ -5,6 +5,7 @@ const ENVELOPE_VERSION = "v1";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
+export type BuyerContactFieldPurpose = "name" | "email" | "phone" | "notes";
 
 export class BuyerContactEncryptionConfigurationError extends Error {
   constructor(message = "Buyer contact encryption is not configured.") {
@@ -28,7 +29,7 @@ function loadKey(): Buffer {
 }
 
 /** AES-256-GCM envelope: v1.<12-byte-IV>.<16-byte-tag>.<ciphertext>, base64url encoded. */
-export function encryptBuyerContactField(value: string | null): string | null {
+export function encryptBuyerContactField(value: string | null, purpose: BuyerContactFieldPurpose): string | null {
   if (value === null) return null;
   if (typeof value !== "string" || value.length > 1000) {
     throw new TypeError("Buyer contact field is outside the supported bounds.");
@@ -36,6 +37,7 @@ export function encryptBuyerContactField(value: string | null): string | null {
   const key = loadKey();
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(`RINOVYX_BUYER_CONTACT_V1:${purpose}`, "utf8"));
   const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return [
@@ -46,7 +48,7 @@ export function encryptBuyerContactField(value: string | null): string | null {
   ].join(".");
 }
 
-export function decryptBuyerContactField(envelope: string | null): string | null {
+export function decryptBuyerContactField(envelope: string | null, purpose: BuyerContactFieldPurpose): string | null {
   if (envelope === null) return null;
   if (typeof envelope !== "string") throw new TypeError("Invalid buyer contact ciphertext.");
   const parts = envelope.split(".");
@@ -67,6 +69,7 @@ export function decryptBuyerContactField(envelope: string | null): string | null
     throw new TypeError("Invalid buyer contact ciphertext envelope.");
   }
   const decipher = createDecipheriv("aes-256-gcm", loadKey(), iv);
+  decipher.setAAD(Buffer.from(`RINOVYX_BUYER_CONTACT_V1:${purpose}`, "utf8"));
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
 }
@@ -87,10 +90,10 @@ export interface EncryptedBuyerContactFields {
 
 export function encryptBuyerContact(fields: BuyerContactFields): EncryptedBuyerContactFields {
   return {
-    name: encryptBuyerContactField(fields.name)!,
-    email: encryptBuyerContactField(fields.email),
-    phone: encryptBuyerContactField(fields.phone),
-    notes: encryptBuyerContactField(fields.notes)
+    name: encryptBuyerContactField(fields.name, "name")!,
+    email: encryptBuyerContactField(fields.email, "email"),
+    phone: encryptBuyerContactField(fields.phone, "phone"),
+    notes: encryptBuyerContactField(fields.notes, "notes")
   };
 }
 
