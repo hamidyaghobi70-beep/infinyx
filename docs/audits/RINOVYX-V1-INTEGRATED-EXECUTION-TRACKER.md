@@ -136,3 +136,12 @@ Remaining acceptance:
 - Preserve private-by-default behavior and fail-closed security boundaries.
 - Do not merge, release, deploy, migrate a production database, activate public checkout, send outbound marketing, incur paid infrastructure costs, or perform real financial operations under the standing engineering authorization.
 - The V1 implementation is ready for end-stage Founder review only after all eight workstreams meet their acceptance requirements and the evidence is attached to the development PR.
+
+## Latest execution update — 2026-12-13 (buyer evidence retrieval)
+
+- Added migration 073 with a SECURITY DEFINER read function bound to the same unexpired buyer confirmation token and exact evidence ID. It returns only receipt status, type, size, submission time and append-only event history; the runtime role receives function execution only, not direct table access.
+- Added a buyer-token-authorized receipt retrieval endpoint with strict bearer-token and UUID validation, no-store/no-referrer headers, a dedicated rate limit, and a 60-second object-specific signed download URL. The raw object key is removed from the JSON metadata response. Seller-facing routes do not gain access.
+- Added API tests for buyer-authorized evidence metadata/history, short-lived download URL issuance, token hashing and malformed request rejection. PostgreSQL integration tests verify token/expiry/evidence binding and function grants.
+- Migration count is now 70. CI run `49076700707` (run #6243) completed successfully for exact code head `02f667f6a2cd6298baa5c24bcef3b352012726c2`: all 10 jobs passed, including Node 22/24 on Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade, dependency audit and Keycloak/PostgreSQL BFF interoperability.
+- This closes buyer-authorized evidence metadata retrieval and short-lived download-link issuance in code; it does not verify payment, configure the private storage provider, or prove a real bucket/device flow. Provider configuration and real private-staging validation remain outstanding.
+- Public checkout remains `503 mediated_checkout_not_ready`; evidence status remains unverified. No production migration, deployment, release, public activation, or real-money action is authorized or performed.
