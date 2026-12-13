@@ -38,7 +38,7 @@ The implementing regulation under Article 169 of the Direct Taxes Act defines bu
 
 The Article 169 regulation describes invoice obligations for covered legal entities and business owners, including seller and buyer economic identifiers where required, invoice forms, electronic invoice types and transaction reporting for specified groups. The exact obligation depends on the taxpayer's registration, business group, transaction, buyer type and current Taxpayer System rules.
 
-The Tax Administration's eleventh VAT call, circular 200/1405/67 dated 1405/08/30, states that economic operators not already covered by stages one through ten may apply voluntarily; with Tax Administration approval, VAT obligations commence from 1405/10/01. Persons already covered by earlier calls remain subject to those calls. This circular does not mean every small seller is automatically exempt or automatically included.
+A reproduced copy of the Tax Administration's eleventh VAT call, circular 200/1405/67 dated 1405/08/30, states that economic operators not already covered by stages one through ten may apply voluntarily; with Tax Administration approval, VAT obligations commence from 1405/10/01, and lack of a response within ten days is stated to count as approval. Persons already covered by earlier calls remain subject to those calls. The authoritative original publication on the Tax Administration's own portal was not independently located during this review; the circular number, current validity, full text and effective operation must be verified directly with the Tax Administration or a qualified tax adviser before relying on it. It does not mean every small seller is automatically exempt or automatically included.
 
 **Product consequence:** RINOVYX must distinguish three suppliers and revenue streams:
 1. Seller-to-buyer goods/services sale — seller's invoice and seller's tax obligations.
@@ -82,7 +82,7 @@ A qualified Iranian tax adviser and lawyer must issue a written opinion addressi
 - Implementing regulation under Article 169, Tax Administration document: https://intatsp.ir/wp-content/uploads/2024/12/آیین-نامه-169-مرداد-1401-1.pdf
 - Direct Taxes Act Article 95: https://hoghogh.ai/laws/قانون-مالیات-های-مستقیم/95
 - Commercial Code Article 13: https://adlio.ir/law/قانون-تجارت-مصوب-1311-02-13/
-- VAT eleventh call, circular 200/1405/67 dated 1405/08/30: https://hoghogh.ai/circulars/c-56d43306
+- Reproduced VAT eleventh call, circular 200/1405/67 dated 1405/08/30 (primary official publication not independently located): https://hoghogh.ai/circulars/c-56d43306
 - Privacy directive approved 1402/10/11 and amended 1402/12/21: https://vakilsoal.com/wp-content/uploads/2024/07/دستورالعمل-اجرایی-بهبود-حفاظت-از-حریم-خصوصی-کاربران.pdf
 
 ## 6. Disposition
