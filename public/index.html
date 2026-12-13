@@ -838,6 +838,72 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           catch{setFormStatus("product-status","ذخیره دسته‌بندی انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");saveCategory.disabled=false;}
         });
         actions.append(categorySelect,saveCategory);
+
+        const editDetails=document.createElement("details");
+        editDetails.className="seller-product-edit";
+        const editSummary=document.createElement("summary");
+        editSummary.textContent="ویرایش مشخصات محصول";
+        const editForm=document.createElement("form");
+        editForm.className="seller-product-edit-form";
+        const addField=(labelText,name,type,value,maxLength)=>{
+          const label=document.createElement("label");
+          label.textContent=labelText;
+          const input=type==="textarea"?document.createElement("textarea"):document.createElement("input");
+          input.name=name;
+          if(type!=="textarea")input.type=type;
+          input.value=value??"";
+          if(maxLength)input.maxLength=maxLength;
+          if(name==="name"||name==="price")input.required=true;
+          if(name==="price")input.inputMode="decimal";
+          label.append(input);
+          return label;
+        };
+        editForm.append(
+          addField("نام محصول","name","text",item.name,160),
+          addField("شناسه / SKU","sku","text",item.sku,64),
+          addField("توضیحات","description","textarea",item.description,2000),
+          addField("قیمت با ارز فروشگاه","price","text",item.price,32)
+        );
+        const editActions=document.createElement("div");
+        editActions.className="seller-product-edit-actions";
+        const saveProduct=document.createElement("button");
+        saveProduct.type="submit";
+        saveProduct.className="action-button";
+        saveProduct.textContent="ذخیره مشخصات";
+        const cancelEdit=document.createElement("button");
+        cancelEdit.type="button";
+        cancelEdit.className="seller-product-cancel";
+        cancelEdit.textContent="انصراف";
+        cancelEdit.addEventListener("click",()=>{editForm.reset();editDetails.open=false;});
+        editActions.append(saveProduct,cancelEdit);
+        editForm.append(editActions);
+        editForm.addEventListener("submit",async event=>{
+          event.preventDefault();
+          if(!selectedTenantId||!hasSelectedCapability("canUpdateProducts"))return;
+          const data=new FormData(editForm);
+          const body={
+            name:String(data.get("name")||"").trim(),
+            sku:String(data.get("sku")||"").trim()||null,
+            description:String(data.get("description")||"").trim()||null,
+            price:String(data.get("price")||"").trim()
+          };
+          saveProduct.disabled=true;
+          try{
+            await api("/store/products/"+encodeURIComponent(item.productId)+"?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
+            await loadDashboard(selectedTenantId);
+            setFormStatus("product-status","مشخصات محصول با موفقیت به‌روزرسانی شد.","success");
+          }catch(error){
+            const reason=error instanceof Error?error.message:"";
+            const message=reason==="invalid_product_price"?"قیمت را با تعداد اعشار مجاز ارز فروشگاه وارد کنید."
+              :reason==="store_currency_required"?"ابتدا ارز فروشگاه را تنظیم کنید."
+              :"به‌روزرسانی محصول انجام نشد؛ ورودی‌ها، دسترسی و اتصال را بررسی کنید.";
+            setFormStatus("product-status",message,"error");
+            saveProduct.disabled=false;
+          }
+        });
+        editDetails.append(editSummary,editForm);
+        row.append(editDetails);
+
         const stockInput=document.createElement("input");stockInput.type="number";stockInput.min="0";stockInput.max="2147483647";stockInput.step="1";stockInput.placeholder="تعداد";stockInput.setAttribute("aria-label","موجودی "+item.name);stockInput.value=item.stockQuantity===null||item.stockQuantity===undefined?"":String(item.stockQuantity);
         const availabilitySelect=document.createElement("select");availabilitySelect.setAttribute("aria-label","وضعیت موجودی "+item.name);
         [["active","فعال"],["out_of_stock","ناموجود"],["inactive","غیرفعال"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;availabilitySelect.append(option);});
