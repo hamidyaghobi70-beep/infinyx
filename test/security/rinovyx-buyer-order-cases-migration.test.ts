@@ -31,12 +31,16 @@ describe("RINOVYX buyer order cases migration 075", () => {
     expect(sql).toContain("requested_case_type = 'complaint'");
     expect(sql).toContain("requested_reason_code NOT IN");
     expect(sql).toContain("FOR SHARE OF confirmation, orders");
+    expect(sql).toContain("requested_reason_code NOT IN ('changed_mind','duplicate_order','wrong_item','other')");
+    expect(sql).toContain("ON CONFLICT (tenant_id, order_id, case_type)");
   });
 
   it("keeps case history append-only and does not perform financial/order mutations", () => {
     const sql = sqlText();
     expect(sql).toContain("REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER");
     expect(sql).toContain("GRANT SELECT, INSERT ON public.rinovyx_public_order_case_events TO infinyx_app");
+    expect(sql).toContain("actor_kind = 'buyer' AND event_code = 'case_submitted'");
+    expect(sql).toContain("state IN ('responded','closed') AND seller_response_code IS NOT NULL");
     expect(sql).not.toContain("UPDATE public.orders");
     expect(sql).not.toContain("INSERT INTO public.rinovyx_financial_adjustments");
     expect(sql).not.toContain("buyer_email");
