@@ -213,6 +213,8 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
   });
 
   router.get("/store/orders/:orderId/buyer-contact", (request: Request, response: Response): void => {
+    // Decrypted buyer PII must never be retained by browser or intermediary HTTP caches.
+    response.set("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = tenantIdFrom(request, response);
@@ -224,7 +226,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
     }
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "order.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async tx => {
         const rows = await tx.query<{ contact: {
           name: string; email: string | null; phone: string | null; notes: string | null;
