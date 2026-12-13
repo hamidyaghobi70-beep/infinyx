@@ -26,6 +26,11 @@ interface TenantMemberRow {
   readonly version: string | number;
 }
 
+interface TenantMemberSummaryRow {
+  readonly role: "owner" | "admin" | "manager" | "editor" | "viewer";
+  readonly status: "active" | "suspended" | "removed";
+}
+
 const TENANT_ID_MAX_LENGTH = 256;
 const MEMBERSHIP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -250,7 +255,7 @@ export function createTenantRouter(pool: Pool): Router {
       resourceTenantId: tenantId,
       permission: "tenant.members.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
-      execute: async transaction => transaction.query<TenantMemberRow>(
+      execute: async transaction => transaction.query<TenantMemberSummaryRow>(
         `SELECT role, status
            FROM tenant_memberships
           WHERE tenant_id = $1
