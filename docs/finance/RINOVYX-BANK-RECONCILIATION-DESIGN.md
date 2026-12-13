@@ -40,6 +40,6 @@ Migration 040 revokes the application group's EXECUTE privileges on the legacy h
 A digital-signature certificate alone does not provide transaction-feed access. Never share Bام passwords, OTPs, card details, private keys or certificate PINs.
 
 ## Activation gates
-Provider-specific client/authentication adapter, account binding, fingerprint-key and provider-secret provisioning/rotation, dedicated database login membership, polling scheduler and single-worker lease remain disabled until documented Bank Melli/provider access is issued.
+Provider-specific client/authentication adapter, account binding, fingerprint-key and provider-secret provisioning/rotation, dedicated database login membership and the polling scheduler remain disabled until documented Bank Melli/provider access is issued. A database-backed expiring lease now prevents concurrent polling cycles across worker instances.
 
 Before activation: provider contract review, sandbox integration tests, PostgreSQL concurrency/idempotency tests, adversarial reconciliation tests, security review and explicit Founder approval. No migration is run and no live financial action is performed by this implementation.
