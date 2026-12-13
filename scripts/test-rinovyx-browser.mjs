@@ -155,8 +155,8 @@ async function newPage(workspaceResponse) {
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
     members: [
-      { membershipId: "10000000-0000-4000-8000-000000000102", userId: "aaaaaaaa-0000-4000-8000-000000000001", role: "admin", status: "active", generation: 1 },
-      { membershipId: "10000000-0000-4000-8000-000000000101", userId: "bbbbbbbb-0000-4000-8000-000000000002", role: "editor", status: "active", generation: 1 }
+      { role: "admin", status: "active" },
+      { role: "editor", status: "active" }
     ],
     memberUpdates: [],
     financeQueue: [
@@ -948,7 +948,6 @@ try {
   {
     const test = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-settings", name: "فروشگاه تنظیمات", role: "admin",
-        membershipId: "10000000-0000-4000-8000-000000000102",
         capabilities: { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true } }
     ] } });
     const { page, apiState } = test;
@@ -967,17 +966,10 @@ try {
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
     const memberListText = await page.locator("#seller-members-list").textContent();
     assert.doesNotMatch(memberListText, /شناسه عضو|نسل عضویت|bbbbbbbb|10000000-0000-4000-8000-000000000101/u);
-    assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0,
-      "the current workspace membership must not receive self-management controls");
-    assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 2);
-    page.once("dialog", dialog => dialog.accept());
-    await page.locator("#seller-members-list").getByRole("button", { name: "تعلیق عضویت" }).click();
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.deepEqual(apiState.memberUpdates, [{
-      membershipId: "10000000-0000-4000-8000-000000000101", status: "suspended"
-    }]);
-    await page.locator("#seller-members-list").getByText(/ویرایشگر.*معلق/u).waitFor();
-    assert.match(await page.locator("#seller-members-list").textContent(), /معلق/u);
+    assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0);
+    assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 0,
+      "member lifecycle actions must remain hidden until every member has a verified seller-facing identity");
+    assert.match(await page.locator("#seller-members-status").textContent(), /نام معتبر هر عضو/u);
     await test.context.close();
   }
 
@@ -1027,32 +1019,6 @@ try {
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true,
       "a completed request from the previous tenant must not re-enable the current tenant's submit button");
     assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
-    await test.context.close();
-  }
-
-  // A membership action from a previous tenant must not reload the newly selected tenant.
-  {
-    const test = await newPage({ status: 200, body: { workspaces: [
-      { tenantId: "tenant-a", name: "فروشگاه الف", role: "owner" },
-      { tenantId: "tenant-b", name: "فروشگاه ب", role: "owner" }
-    ] } });
-    const { page, apiState } = test;
-    await page.goto(origin);
-    await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-members-list .seller-member-row").first().waitFor();
-    apiState.holdNextMemberPatch = true;
-    page.once("dialog", dialog => dialog.accept());
-    await page.locator("#seller-members-list .seller-member-row").first().getByRole("button", { name: "تعلیق عضویت" }).click();
-    await apiState.memberPatchStarted;
-    await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#seller-members-list .seller-member-row").first().waitFor();
-    const tenantBMemberReads = apiState.memberGetRequests;
-    apiState.releaseMemberPatch();
-    await apiState.memberPatchFinished;
-    await page.waitForTimeout(100);
-    assert.equal(apiState.memberGetRequests, tenantBMemberReads,
-      "a completed membership action from tenant A must not trigger a redundant reload for tenant B");
-    assert.equal(apiState.memberUpdates.length, 1);
     await test.context.close();
   }
 
