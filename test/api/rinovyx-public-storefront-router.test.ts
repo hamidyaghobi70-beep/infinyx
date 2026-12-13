@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Pool } from "pg";
@@ -54,6 +55,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
+    expect(response.text).toContain("/api/public/storefront/attribution-proof");
+    expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
@@ -149,6 +152,7 @@ describe("RINOVYX public storefront host routing", () => {
   it("records a consented direct-settlement order intent without processing buyer payment", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
+    const attributionProof = "A".repeat(43);
     const query = vi.fn().mockResolvedValue({
       rows: [{ result: { orderId, replayed: false } }]
     });
@@ -168,7 +172,8 @@ describe("RINOVYX public storefront host routing", () => {
         idempotencyKey: "order-intent-key-000001",
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
-        shareContactWithSeller: true
+        shareContactWithSeller: true,
+        attributionProof
       });
 
     expect(response.status).toBe(201);
@@ -189,7 +194,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
-    expect(query.mock.calls[0]?.[1]?.[10]).toBeNull();
+    expect(query.mock.calls[0]?.[1]?.[10]).toBe(
+      createHash("sha256").update(attributionProof, "utf8").digest("hex")
+    );
   });
 
   it("fails closed when buyer contact encryption is not configured", async () => {
