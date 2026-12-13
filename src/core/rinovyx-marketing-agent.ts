@@ -74,8 +74,11 @@ export function createRinovyxMarketingDraft(
   const productDescription = clean(context.productDescription, 1000);
   const businessDescription = clean(context.businessDescription, 500);
   const destinationUrl = safeDestination(context.websiteUrl);
-  const hasValidPrice = /^\d{1,18}$/u.test(context.priceMinorUnits);
-  const hasCurrency = Boolean(clean(context.currencyCode, 12));
+  const hasProductName = Boolean(clean(context.productName, 160));
+  const hasValidPrice = /^\d{1,18}$/u.test(context.priceMinorUnits) && BigInt(context.priceMinorUnits) > 0n;
+  const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
+  // V1 is Iran-first: only the platform accounting currency is accepted here.
+  const hasCurrency = normalizedCurrency === "IRR";
   const missingInformation: string[] = [];
   if (!hasProductName) missingInformation.push("نام محصول");
   if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
