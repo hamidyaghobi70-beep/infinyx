@@ -383,3 +383,31 @@ This section supersedes older tracker statements that the public order-intent pa
 ### CI verification after five-track changes
 
 Full CI passed at exact head 5a69246b9231471968bf4ed126566451853e6dd9 (run 49095472207): all 10 jobs succeeded, including Node 22/24 unit/API/build/smoke matrices across Ubuntu, macOS and Windows, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency security audit and Keycloak OIDC/PostgreSQL interoperability. This validates the new eligibility, fulfilment and commission reconciliation unit tests and source changes at that head. It does not close the separate release gates listed above: live bank adapter/persistence, privacy encryption/deletion implementation, written legal/tax opinion and the full end-to-end order-to-ledger acceptance scenario remain outstanding.
+
+
+## 2026-12-13 — Direct-settlement E2E, encrypted buyer contact, and release gates
+
+### Completed in code and verified
+
+- Added a real PostgreSQL acceptance journey: public order intent → seller subtotal-scope confirmation → fulfilment preparation/dispatch/completion → seller-only payment attestation → V3 commission assessment → one commission-assessed ledger row → idempotent assessment replay.
+- The acceptance test proves commission assessment does not depend on a buyer-reported receipt or platform receipt of buyer funds. The seller attestation remains explicitly `seller_reported_unverified`.
+- Fixed snapshot persistence ordering: item-level financial evidence is inserted before the immutable snapshot header, satisfying OFG-02 append-only constraints.
+- Retired legacy buyer receipt upload, buyer receipt confirmation, and buyer token status endpoints with fail-closed 404 responses. Migration 080 revokes the old mediated-checkout/buyer-receipt SQL functions from PUBLIC and `infinyx_app`; historical tables remain preserved.
+- Migration 081 adds AES-256-GCM encrypted buyer name/email/phone/notes storage. Plaintext columns are constrained to redaction placeholders/null. A field-purpose AAD binds each encrypted field; the order-intent idempotency digest is keyed and domain-separated. The legacy plaintext migration guard fails closed if private-contact rows already exist.
+- Added a seller contact retrieval endpoint that requires authenticated tenant membership, `order.read`, and explicit buyer contact-sharing consent. The database function returns ciphertext only; decryption occurs in the server API.
+- Added key-operations documentation. The server secret `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY` is mandatory; absent/malformed configuration returns 503. No production key was generated, committed or provisioned.
+- Updated the historical migration upgrade workflow's expected count to 78 after migrations 080 and 081.
+
+### Verification
+
+Full CI passed at exact code head `ce888b7b07069f0473b467bc7478dfbfda563ee5` (run `49097288602`): all 10 jobs succeeded, including Node 22/24 unit/API/build/smoke matrices across Ubuntu, macOS and Windows, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency security audit and Keycloak OIDC/PostgreSQL interoperability. The PostgreSQL suite ran 9 integration files successfully, including the new direct-settlement order-to-commission acceptance journey.
+
+### Remaining release blockers
+
+1. **Automated commission bank reconciliation:** matching rules are implemented and tested, but no verified bank-feed provider/account integration is connected. Bank Melli coverage, legal eligibility, provider fees and webhook/statement authenticity must be confirmed. Do not use unofficial/reverse-engineered banking endpoints. No settlement is auto-verified and no real ledger settlement posting is enabled from untrusted input.
+2. **Retention execution:** the data-retention schedule is documented as provisional. Automated purge, legal-hold handling, deletion-request workflow and backup tombstone replay are not activated pending legal confirmation of retention periods.
+3. **Encryption operations:** provision and recover the production encryption key; implement multi-key rotation/re-encryption; wire the seller panel to the new contact endpoint; audit all other personal-data fields and logs.
+4. **Legal/tax:** the Iran legal/tax memo is issue-spotting research, not a signed legal opinion. The reproduced VAT circular's authoritative original was not independently located. Obtain written Iranian legal/tax confirmation of natural-person operation, intermediary/commission classification, invoicing, VAT and tax-registration obligations before public paid activation.
+5. **Public readiness:** full mobile/device acceptance, production backup/restore, operational monitoring, incident response, customer support/complaints and legal terms acceptance remain release gates.
+
+No production database migration, bank connection, real financial verification, merge, release or deployment has been performed. PR #212 remains Draft.
