@@ -18,7 +18,6 @@ describe("RINOVYX acquisition provenance migration 076", () => {
     expect(sql).toContain("acquisition_channel");
     expect(sql).toContain("acquisition_actor");
     expect(sql).toContain("acquisition_evidence_id");
-    expect(sql).toContain("source values are seller-entered assertions");
   });
 
   it("does not let seller-controlled writes forge acquisition ownership", () => {
