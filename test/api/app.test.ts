@@ -6,24 +6,32 @@ import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
-  it("serves the Ario and Rina companion page without caching or exposing conversation storage", async () => {
-    const response = await request(app).get("/companion");
-    expect(response.status).toBe(200);
-    expect(response.headers["content-type"]).toContain("text/html");
-    expect(response.headers["cache-control"]).toBe("no-store");
-    expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(response.headers["x-content-type-options"]).toBe("nosniff");
-    expect(response.text).toContain("هم‌صحبت روزمره‌ات را انتخاب کن");
-    expect(response.text).toContain('data-character="ario"');
-    expect(response.text).toContain('data-character="rina"');
-    expect(response.text).toContain("/auth/session");
-    expect(response.text).toContain("/api/companion/turn");
-    expect(response.text).toContain("X-Infinyx-CSRF");
-    expect(response.text).not.toContain("localStorage");
-    expect(response.text).not.toContain("sessionStorage");
-    const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-    expect(inlineScript).toBeDefined();
-    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  it("serves the Ario and Rina companion page with restrictive browser security", async () => {
+    const [page, script] = await Promise.all([
+      request(app).get("/companion"),
+      request(app).get("/companion.js")
+    ]);
+    expect(page.status).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["cache-control"]).toBe("no-store");
+    expect(page.headers["referrer-policy"]).toBe("no-referrer");
+    expect(page.headers["x-content-type-options"]).toBe("nosniff");
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(page.text).toContain("هم‌صحبت روزمره‌ات را انتخاب کن");
+    expect(page.text).toContain('data-character="ario"');
+    expect(page.text).toContain('data-character="rina"');
+    expect(page.text).toContain('src="/companion.js"');
+    expect(page.text).not.toContain("<script>");
+    expect(page.text).not.toContain("localStorage");
+    expect(page.text).not.toContain("sessionStorage");
+    expect(script.status).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.headers["cache-control"]).toBe("no-store");
+    expect(script.headers["x-content-type-options"]).toBe("nosniff");
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("/auth/session");
+    expect(script.text).toContain("/api/companion/turn");
+    expect(script.text).toContain("X-Infinyx-CSRF");
   });
 
   it("serves the authenticated growth-management dashboard route", async () => {
