@@ -370,3 +370,16 @@ The current controlling repository policy is `docs/product/RINOVYX-DAILY-SETTLEM
 A targeted personal-context retrieval found no direct user approval changing seller attestation to buyer-submitted receipt evidence. The only directly retrieved user approval on the 24-hour timing is F-07: if the 24-hour interval expires before the settlement invoice is legally due, keep the Outbox item pending and do not suspend the merchant; recheck at the actual legal due date. This constraint is binding.
 
 Therefore PR #228's seller-attestation path currently aligns with the documented V1 policy. PRs #229 and #230 remain alternative proposals only. Do not label buyer receipt upload as a Founder-approved requirement, and do not implement automatic suspension based on elapsed 24 hours alone.
+
+## 26. PR #231 — candidate-line RINOVYX engineering README
+
+Draft PR #231: [Align candidate repository with RINOVYX V1](https://github.com/hamidyaghobi70-beep/infinyx/pull/231).
+
+- Branch: `docs/rinovyx-v1-readme-candidate-20261213`.
+- Base: PR #228 technical candidate, base SHA `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
+- Head SHA: `523edd16906446b5998eaf0679e2eb434859c563`.
+- Files: root `README.md` and new `docs/README.md`.
+- The README now identifies RINOVYX V1, states non-production status and distinguishes source presence from runtime activation, external provisioning and release readiness. It explicitly preserves the current seller-attestation direct-settlement policy and does not claim buyer-fund custody or bank settlement.
+- Link validation on the exact branch tree: all 10 README internal links and all 21 documentation-index internal links resolve.
+
+PR #231 is documentation-only, Draft and unmerged. The source PR #224 remains open against the active V1 base; no PR was retargeted or merged.
