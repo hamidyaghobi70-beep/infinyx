@@ -1,3 +1,13 @@
+import { createHmac } from "node:crypto";
+
+export function createBankAccountFingerprint(sheba: string, key: Buffer): string {
+  const normalized = typeof sheba === "string" ? sheba.replace(/\\s+/gu, "").toUpperCase() : "";
+  if (!/^IR[0-9]{24}$/u.test(normalized) || !Buffer.isBuffer(key) || key.length !== 32) {
+    throw new TypeError("A valid Iranian IBAN and 32-byte fingerprint key are required.");
+  }
+  return createHmac("sha256", key).update(`rinovyx-bank-account:v1:${normalized}`, "utf8").digest("hex");
+}
+
 export interface VerifiedBankTransaction {
   readonly provider: string;
   readonly destinationAccountFingerprint: string;
@@ -45,7 +55,9 @@ export function bankTransactionIdempotencyKey(transaction: Pick<VerifiedBankTran
   "provider" | "destinationAccountFingerprint" | "externalTransactionId">): string {
   if (!validText(transaction.provider, 64) || !validText(transaction.destinationAccountFingerprint, 128) ||
       !validText(transaction.externalTransactionId, 160)) throw new TypeError("Invalid bank transaction identity.");
-  return `bank:v1:${transaction.provider}:${transaction.destinationAccountFingerprint}:${transaction.externalTransactionId}`;
+  return `bank:v1:${Buffer.from(JSON.stringify([
+    transaction.provider, transaction.destinationAccountFingerprint, transaction.externalTransactionId
+  ])).toString("base64url")}`;
 }
 
 /** Pure deterministic matching. This does not authenticate a bank response or write financial state. */
@@ -59,6 +71,7 @@ export function reconcileVerifiedBankTransaction(
   const amount = minorUnits(transaction.amountMinorUnits);
   const occurredAt = new Date(transaction.occurredAt);
   if (!idempotencyKey || !validText(transaction.paymentReference, 160) || amount === null || amount <= 0 ||
+      !SHA256.test(transaction.destinationAccountFingerprint) ||
       !CURRENCY.test(transaction.currencyCode) || !SHA256.test(transaction.payloadDigest) ||
       !validText(transaction.occurredAt, 64) || !Number.isFinite(occurredAt.getTime())) {
     return { kind: "unmatched", reason: "invalid_evidence" };
