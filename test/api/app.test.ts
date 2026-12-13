@@ -61,6 +61,11 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain(".seller-help-panel{background:#000!important;color:#fff!important}");
     expect(response.text).toContain(".section-head h2");
     expect(response.text).toContain("prefers-reduced-motion:reduce");
+    expect(response.text).toContain(".nav-label");
+    expect(response.text).toContain(".notice b");
+    expect(response.text).toContain(".stat-label");
+    expect(response.text).toContain(".mvp-row-actions button");
+    expect(response.text).toContain("--rinovyx-black:#050607");
     expect(response.text).toContain("داشبورد فروشگاه");
     expect(response.text).toContain('id="auth-entry"');
     expect(response.text).toContain('href="/auth/login"');
