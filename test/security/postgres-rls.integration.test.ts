@@ -25,7 +25,6 @@ import { createRinovyxDashboardRouter } from "../../src/api/rinovyx-dashboard-ro
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 import { listActiveUserWorkspaces } from "../../src/persistence/workspace-directory.js";
-import { getRinovyxSettlementCutoff } from "../../src/core/rinovyx-daily-settlement-policy.js";
 
 const testPlatformFinanceMfaPolicy = {
   requiredAcr: "urn:rinovyx:loa:2",
@@ -1452,7 +1451,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("keeps overdue finance review manual while allowing verified settlement under real PostgreSQL RLS", async () => {
+  it("keeps arrears-based suspension disabled while preserving verified settlement under real PostgreSQL RLS", async () => {
     const statementId = randomUUID();
     await adminPool.query(
       `INSERT INTO rinovyx_daily_settlement_statements
