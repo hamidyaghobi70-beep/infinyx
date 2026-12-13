@@ -315,7 +315,7 @@ try {
     assert.equal(await page.locator("#acquisition-leads").textContent(), "3");
     assert.equal(await page.locator("#acquisition-converted").textContent(), "1");
     assert.equal(await page.locator("#acquisition-rate").textContent(), "33.3%");
-    assert.match(await page.locator("#campaign-funnel-list").textContent(), /کمپین آزمایشی.*2 سرنخ.*1 تبدیل/u);
+    assert.match(await page.locator("#campaign-funnel-list").textContent(), /کمپین آزمایشی.*2 فرصت.*1 تبدیل/u);
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
