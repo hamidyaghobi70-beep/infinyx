@@ -213,6 +213,20 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
+  application.get("/rinovyx-seller-panel.css", (_req, res) => {
+    res.type("text/css");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/rinovyx-seller-panel.css", { root: process.cwd() });
+  });
+
+  application.get("/rinovyx-seller-navigation.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/rinovyx-seller-navigation.js", { root: process.cwd() });
+  });
+
   application.get("/seller/invite", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/seller-invite.html", { root: process.cwd() });
