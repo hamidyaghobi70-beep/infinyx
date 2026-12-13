@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 const panel = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
@@ -10,6 +11,14 @@ describe("RINOVYX seller buyer-case panel", () => {
     expect(panel).toContain('item.orderOrigin==="storefront"');
     expect(panel).toContain('/customer-cases?tenantId=');
     expect(panel).toContain('/customer-cases/"+encodeURIComponent(item.caseId)+"/respond');
+  });
+
+  it("keeps the modified inline panel script syntactically valid JavaScript", () => {
+    const script = [...panel.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/giu)]
+      .map(match => match[1] ?? "")
+      .find(source => source.includes("loadOrderCases"));
+    expect(script).toBeTruthy();
+    expect(() => new Script(script!)).not.toThrow();
   });
 
   it("does not collect free-form buyer contact or claim that case closure changes order or money", () => {
