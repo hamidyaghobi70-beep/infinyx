@@ -26,7 +26,7 @@ describe("RINOVYX trusted storefront attribution migration 084", () => {
     expect(sql).toContain("tenant.storefront_status = 'published'");
     expect(sql).toContain("growth_link.disabled_at IS NULL");
     expect(sql).toContain("growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')");
-    expect(sql).toContain("proof.tenant_id = store_row.id");
+    expect(sql).toContain("proof.tenant_id = NEW.tenant_id");
     expect(sql).toContain("acquisition_class = 'seller_owned_channel'");
     expect(sql).toContain("acquisition_actor = 'seller'");
   });
