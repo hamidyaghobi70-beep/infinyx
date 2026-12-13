@@ -103,7 +103,7 @@ A paginated changed-file comparison was performed for the active V1 PR set. The 
 
 | PR pair | Shared path(s) | Risk | Required handling |
 |---|---|---|---|
-| #220 and #221 | `.github/workflows/ci.yml` | Both modify the same CI workflow; independent merges can overwrite or omit trigger/job changes. | Compare workflow hunks and produce one combined workflow result. |
+| #220, #221 and #222 | `.github/workflows/ci.yml` | All three add the active V1 base to the `pull_request.branches` filter. The desired hunk is identical, but independent merges can duplicate the entry or overwrite other workflow edits. | Keep exactly one active-V1 branch entry in the final combined workflow and preserve all other workflow changes. |
 | #220 and #223 | `.github/workflows/rinovyx-browser-e2e.yml`, `public/index.html`, `scripts/test-rinovyx-browser.mjs` | Both alter browser workflow triggers, responsive order-action layout, route mocking and fulfilment-flow assertions. | Reconcile branch filters, CSS and the browser test harness into one final file set; run Browser E2E and general CI on the exact combined head. |
 | #220 and #221 | Migration 082 files with different filenames | Both introduce a migration numbered 082: `082_rinovyx_buyer_order_case_runtime_grants.cjs` versus `082_rinovyx_restrict_buyer_order_case_function_execution.cjs`. | **Do not integrate both as-is.** Renumber one migration in a single reconciled migration sequence, inspect the complete SQL semantics, and run the full historical PostgreSQL migration upgrade. |
 | #216 and #225 | `package.json`, `package-lock.json` | Both change package identity metadata. | Choose one authoritative identity change and reconcile lockfile exactly once; do not merge competing package renames independently. |
@@ -116,7 +116,7 @@ The migration-number collision is a release-blocking integration defect if both 
 
 The changed-file review changes the practical review order:
 
-1. Reconcile #220, #221 and #223 into a single CI workflow result and a collision-free migration sequence. Review SQL grants and API behavior together.
+1. Reconcile #220, #221, #222 and #223 into a single CI workflow result and a collision-free migration sequence. Review SQL grants and API behavior together.
 2. Run the complete PostgreSQL historical migration upgrade and RLS integration on that exact reconciled head.
 3. Review #222 independently (environment template and operations docs).
 4. Integrate the V1 README/index from #224 only after checking it against the final active implementation tree.
