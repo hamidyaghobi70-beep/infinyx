@@ -27,7 +27,6 @@ export function createRinovyxWorkspaceRouter(pool: Pool): Router {
       response.status(200).json({
         workspaces: workspaces.map(workspace => ({
           tenantId: workspace.tenantId,
-          membershipId: workspace.membershipId,
           role: workspace.role,
           name: workspace.name,
           capabilities: getTenantUiCapabilities(workspace.role)
