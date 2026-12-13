@@ -287,9 +287,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       return;
     }
 
-    // Fail closed until mediated messaging, verified seller receiving accounts,
-    // and authoritative payment verification are implemented and approved.
-    response.status(503).json({ error: "mediated_checkout_not_ready" });
+    // V1 direct settlement: this endpoint is reserved for a non-payment
+    // enquiry/order-intent workflow. Keep it closed until buyer consent,
+    // acquisition-source privacy and idempotent seller-side capture are tested.
+    response.status(503).json({ error: "storefront_order_intent_not_ready" });
   });
 
 
