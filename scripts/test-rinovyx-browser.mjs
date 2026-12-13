@@ -735,10 +735,16 @@ try {
     await page.locator("#seller-help-panel").waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => document.activeElement?.id), "seller-help-open",
       "Escape must close the help panel and restore focus");
-    await page.locator(".context-help-trigger:visible").first().click();
+    const contextualTrigger = page.locator(".context-help-trigger:visible").first();
+    await contextualTrigger.click();
     await page.locator("#seller-help-panel").waitFor({ state: "visible" });
     assert.ok(await page.locator("#seller-help-copy").textContent(),
       "section help must render contextual guidance");
+    await page.locator("#seller-help-close").click();
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("context-help-trigger")), true,
+      "closing contextual help must restore focus to the originating section trigger");
+    await contextualTrigger.click();
+    await page.locator("#seller-help-panel").waitFor({ state: "visible" });
     await page.setViewportSize({ width: 375, height: 812 });
     const helpBounds = await page.locator("#seller-help-panel").boundingBox();
     assert.ok(helpBounds && helpBounds.x >= 0 && helpBounds.x + helpBounds.width <= 376,
