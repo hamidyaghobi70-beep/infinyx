@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Pool } from "pg";
 import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
+import { createRinovyxCompanionRouter } from "./rinovyx-companion-router.js";
 import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
@@ -37,6 +38,8 @@ export function createRinovyxAuthenticatedApiRouter(pool: Pool, mfaPolicy?: Plat
   }
   const router = Router();
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
+  // Companion turns are authenticated and CSRF-protected by the parent /api boundary.
+  router.use(createRinovyxCompanionRouter());
   router.use(createTenantRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
