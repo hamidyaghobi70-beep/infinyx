@@ -15,7 +15,7 @@ The current system has three separate pieces:
 
 The storefront landing script sends `rvx_ref` only to the analytics endpoint. The order-intent payload does not contain an attribution proof. Migration 076 therefore leaves the new customer and immutable order snapshot as `unknown`. Migration 083 correctly withholds seller contact for that order.
 
-The seller CRM `sourceCode` flow is not a substitute: the seller can type the code into the CRM form, so it proves campaign membership but not that the buyer arrived through the seller's referral path.
+The seller CRM `sourceCode` flow is not a substitute: the seller can type the code into the CRM form. It may remain as a tenant-scoped CRM campaign association (`customers.campaign_id`) for internal campaign organization, but it must not set acquisition provenance or unlock buyer contact.
 
 ## 2. Required trust model
 
@@ -23,8 +23,8 @@ A seller-owned attribution is valid only when all of the following are true:
 
 - A server-side endpoint resolves the published storefront slug and validates the supplied referral code against an active, unexpired, non-disabled growth link owned by that exact tenant.
 - The server issues a cryptographically random, opaque proof (minimum 256 bits). The browser receives the raw proof; the database stores only its SHA-256 digest.
-- The proof record binds tenant ID, growth link ID/code, resolved acquisition channel, issuance time, expiry time, and a unique proof ID.
-- The proof is short-lived (target 30 minutes), single-use, and consumed in the same database transaction that creates the customer and order.
+- The proof record binds tenant ID, growth link ID, issuance time, expiry time, and a unique SHA-256 proof digest. The resolved channel is re-read from the tenant-bound growth-link row at consumption time.
+- The proof is short-lived (30 minutes), single-use, and consumed by a `BEFORE INSERT` order trigger in the same database transaction that creates the customer and order.
 - The database revalidates tenant, storefront, link ownership/status/expiry and proof expiry at consumption time. It must not trust client-supplied tenant, channel, campaign owner, or acquisition class.
 - The customer provenance and immutable order snapshot are written from the validated proof inside that same transaction.
 - A missing, malformed, expired, replayed, disabled-link, or cross-tenant proof does not fail an otherwise valid order; it leaves provenance as `unknown`. It must never fall back to seller-entered CRM source code.
@@ -38,7 +38,7 @@ A seller-owned attribution is valid only when all of the following are true:
 
 `POST /api/public/storefront/attribution-proof`
 
-Input: exactly `{ slug, referralCode }`.
+Input: exactly `{ referralCode }`. The server resolves the store slug from the validated request host.
 
 Output on success: `{ proof }` with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
 
@@ -54,8 +54,8 @@ If the proof is absent or invalid, the order may still be recorded with unknown 
 
 - Add a proof table with a unique proof digest, tenant/link foreign keys, `issued_at`, `expires_at`, and nullable `consumed_at` / `consumed_order_id`.
 - Enforce tenant-scoped foreign keys and RLS. Revoke public table access. Only narrowly scoped SECURITY DEFINER functions may issue/consume proofs.
-- The consume function must lock the proof row (`FOR UPDATE`) and verify it is unused and unexpired before updating it.
-- Proof consumption, customer creation, provenance write, order creation, immutable snapshot, and idempotency record must commit or roll back together.
+- The order wrapper sets a transaction-local proof digest; the `BEFORE INSERT` trigger locks the proof row (`FOR UPDATE`) and verifies it is unused, unexpired, tenant-matched, and backed by an active seller-owned link before updating it.
+- Proof consumption, customer creation, provenance write, order creation, immutable snapshot, and idempotency record must commit or roll back together. The trigger updates customer provenance before the existing immutable order-provenance snapshot trigger runs.
 - The customer provenance guard must continue rejecting all direct API-supplied provenance fields. The trusted writer must be callable only by the approved database function path.
 - Keep the existing migration 083 contact gate unchanged. It remains the final disclosure control.
 - Do not use the existing analytics visitor hash as proof of seller ownership; it is pseudonymous analytics data and currently exists only on the consented event path.
@@ -93,9 +93,9 @@ The existing `shareContactWithSeller` acceptance must not be interpreted as proo
 
 ## 8. Implementation status in draft PR #233
 
-The current implementation adds migration 084, the public proof-issuance route, the optional proof digest parameter on encrypted order-intent creation, browser-memory handoff, and API/migration contract tests. The seller-entered CRM campaign provenance writer now returns false while preserving its application execute grant so the existing API remains compatible without elevating provenance. Buyer-facing copy now makes seller contact disclosure conditional on verified seller-owned referral provenance.
+The current implementation adds migration 084, the public proof-issuance route, a SECURITY DEFINER wrapper around the existing encrypted order writer, a transaction-local proof digest, a `BEFORE INSERT` order trigger, browser-memory handoff, and API/migration contract tests. Seller-entered CRM campaign codes can still associate a lead with a campaign for CRM organization, but the provenance writer returns false and the CRM route no longer invokes it. Those CRM records remain `unknown` for acquisition provenance and do not unlock buyer contact. Buyer-facing copy makes seller contact disclosure conditional on verified seller-owned referral provenance.
 
-The exact-head workflow results remain pending. No production migration has been run. Do not treat the draft PR or passing source-level tests as approval to publish storefronts or disclose buyer contact.
+Migration-upgrade and Browser E2E passed on an earlier candidate head. PostgreSQL RLS and direct-settlement integration checks exposed compatibility failures; the current branch contains fixes and is awaiting a fresh exact-head run. No production migration has been run. Do not treat the draft PR or passing source-level tests as approval to publish storefronts or disclose buyer contact.
 
 ## 9. Explicit non-goals
 
