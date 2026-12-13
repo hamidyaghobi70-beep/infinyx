@@ -440,7 +440,7 @@ describe("RINOVYX conversational brand voice", () => {
     const ario = createRinovyxMarketingDraft({ ...base, character: "ario" });
     expect(rina.character).toBe("rina");
     expect(rina.characterName).toBe("رینا");
-    expect(rina.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
+    expect(rina.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(ario.character).toBe("ario");
     expect(ario.characterName).toBe("آریو");
     expect(ario.variants.every(variant => variant.startsWith("آریو:"))).toBe(true);
