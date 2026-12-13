@@ -34,15 +34,19 @@
   menu.className = "seller-mobile-menu";
   menu.setAttribute("aria-controls", nav.id);
   menu.setAttribute("aria-expanded", "false");
-  menu.innerHTML = "<span aria-hidden='true'>☰</span> مسیرهای پنل";
+  const setMenuLabel = open => {
+    const glyph = document.createElement("span");
+    glyph.setAttribute("aria-hidden", "true");
+    glyph.textContent = open ? "×" : "☰";
+    menu.replaceChildren(glyph, document.createTextNode(open ? " بستن مسیرها" : " مسیرهای پنل"));
+  };
+  setMenuLabel(false);
   brand.insertAdjacentElement("afterend", menu);
 
   const setMenuOpen = open => {
     nav.classList.toggle("is-open", open);
     menu.setAttribute("aria-expanded", String(open));
-    menu.innerHTML = open
-      ? "<span aria-hidden='true'>×</span> بستن مسیرها"
-      : "<span aria-hidden='true'>☰</span> مسیرهای پنل";
+    setMenuLabel(open);
   };
   menu.addEventListener("click", () => setMenuOpen(menu.getAttribute("aria-expanded") !== "true"));
 
