@@ -55,7 +55,7 @@ exports.up = pgm => {
 
       RETURN QUERY
         SELECT target.membership_id,
-               target.user_id,
+               target.user_id::uuid,
                target.role::text,
                target.status::text,
                target.generation,
