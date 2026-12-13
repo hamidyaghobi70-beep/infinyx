@@ -1678,7 +1678,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       workspaces.forEach(item => {
         const option = document.createElement("option");
         option.value = item.tenantId; option.textContent = item.name;
-        option.dataset.membershipId = typeof item.membershipId === "string" ? item.membershipId : "";
         option.dataset.canManageStoreSettings = item.capabilities?.canManageStoreSettings === true ? "true" : "false";
         option.dataset.canReadMembers = item.capabilities?.canReadMembers === true ? "true" : "false";
         option.dataset.canManageMembers = item.capabilities?.canManageMembers === true ? "true" : "false";
