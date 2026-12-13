@@ -16,16 +16,15 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.3.0");
+    expect(draft.version).toBe("0.4.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
-    expect(draft.variantAngles).toEqual(["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"]);
+    expect(draft.variantAngles).toEqual(["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
-    expect(draft.variants[0]).toContain("معرفی محصول");
-    expect(draft.variants[1]).toContain("راهنمای بررسی");
-    expect(draft.variants[2]).toContain("معرفی فروشگاه");
+    expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم،"))).toBe(true);
+    expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
     expect(draft.mode).toBe("local_rules_no_external_ai");
   });
@@ -150,5 +149,24 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       ...base, productName: "محصول\u0000 تست"
     });
     expect(draft.productName).toBe("محصول تست");
+  });
+});
+
+
+describe("RINOVYX conversational brand voice", () => {
+  it("always opens every generated promotional variant with the required greeting", () => {
+    const draft = createRinovyxMarketingDraft(base);
+    for (const variant of draft.variants) {
+      expect(variant.startsWith("سلام دوست عزیزم،")).toBe(true);
+    }
+  });
+
+  it("keeps the opening greeting even when sensitive claims are suppressed", () => {
+    const draft = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
+    });
+    expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم،"))).toBe(true);
+    expect(draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمینی/u);
   });
 });
