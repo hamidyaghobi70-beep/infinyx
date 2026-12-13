@@ -279,6 +279,17 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           return { kind: "not_eligible" as const };
         }
 
+        const buyerEvidence = await tx.query<{ evidence_id: string }>(
+          `SELECT evidence_id::text AS evidence_id
+             FROM rinovyx_private_buyer_receipt_evidence
+            WHERE tenant_id = $1 AND order_id = $2::uuid
+              AND evidence_status IN ('submitted', 'verified')
+            ORDER BY submitted_at ASC, evidence_id ASC
+            LIMIT 1`,
+          [tenantId, orderId]
+        );
+        if (!buyerEvidence[0]) return { kind: "buyer_payment_evidence_required" as const };
+
         const existing = await tx.query<AssessmentRow>(
           `SELECT assessment_id::text AS assessment_id, order_id::text AS order_id,
                   currency_code, eligible_net_minor_units::text AS eligible_net_minor_units,
@@ -291,17 +302,6 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
             FOR UPDATE`, [tenantId, orderId]
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
-
-        const buyerEvidence = await tx.query<{ evidence_id: string }>(
-          `SELECT evidence_id::text AS evidence_id
-             FROM rinovyx_private_buyer_receipt_evidence
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-              AND evidence_status IN ('submitted', 'verified')
-            ORDER BY submitted_at ASC, evidence_id ASC
-            LIMIT 1`,
-          [tenantId, orderId]
-        );
-        if (!buyerEvidence[0]) return { kind: "buyer_payment_evidence_required" as const };
 
         let eligible: bigint;
         let eligibleNet: bigint;
