@@ -150,7 +150,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         name: "Synthetic Buyer",
         phone: "+989120000001",
         items: [{ productId, quantity: 1 }],
-        idempotencyKey: `direct-e2e-${randomUUID()}`,
+        idempotencyKey: randomUUID(),
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
         shareContactWithSeller: true
