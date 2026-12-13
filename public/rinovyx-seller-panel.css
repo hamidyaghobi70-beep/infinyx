@@ -250,6 +250,65 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 @media(max-width:520px){.seller-product-edit-form{grid-template-columns:minmax(0,1fr)}.seller-product-edit-form textarea,.seller-product-edit-actions{grid-column:1}}
 
 
-/* Keep the product controls and the disclosure panel on separate flex rows. */
-.seller-product-row{flex-wrap:wrap}
-.seller-product-row .seller-product-edit{flex:1 1 100%;min-width:0}
+/* Product rows use an explicit grid so controls cannot force horizontal overflow. */
+.seller-product-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+  align-items:center;
+  gap:10px 12px;
+}
+.seller-product-row > .mvp-row-main{
+  grid-column:1;
+  grid-row:1;
+  width:100%;
+  min-width:0;
+}
+.seller-product-row > .mvp-row-actions{
+  grid-column:2;
+  grid-row:1;
+  display:flex;
+  flex-wrap:wrap;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+.seller-product-row > .mvp-row-actions input,
+.seller-product-row > .mvp-row-actions select{
+  min-width:0;
+  max-width:100%;
+}
+.seller-product-row > .seller-product-edit{
+  grid-column:1/-1;
+  grid-row:2;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  margin-top:0;
+}
+@media(max-width:640px){
+  .seller-product-row{
+    grid-template-columns:minmax(0,1fr);
+    align-items:stretch;
+  }
+  .seller-product-row > .mvp-row-main,
+  .seller-product-row > .mvp-row-actions,
+  .seller-product-row > .seller-product-edit{
+    grid-column:1;
+    grid-row:auto;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+  }
+  .seller-product-row > .mvp-row-actions{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:8px;
+  }
+  .seller-product-row > .mvp-row-actions input,
+  .seller-product-row > .mvp-row-actions select,
+  .seller-product-row > .mvp-row-actions button{
+    width:100%;
+    min-width:0;
+    max-width:100%;
+  }
+}
