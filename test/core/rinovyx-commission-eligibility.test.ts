@@ -20,8 +20,8 @@ describe("RINOVYX commission order eligibility", () => {
     expect(isRinovyxCommissionOrderEligible({ ...valid, campaignId: null })).toBe(true);
   });
 
-  it("requires buyer receipt confirmation for storefront-originated orders", () => {
-    expect(isRinovyxCommissionOrderEligible({ ...valid, buyerReceivedAt: null })).toBe(false);
+  it("does not require buyer receipt confirmation under V1 direct settlement", () => {
+    expect(isRinovyxCommissionOrderEligible({ ...valid, buyerReceivedAt: null })).toBe(true);
     expect(isRinovyxCommissionOrderEligible({ ...valid, orderOrigin: "manual", buyerReceivedAt: null })).toBe(true);
   });
 
