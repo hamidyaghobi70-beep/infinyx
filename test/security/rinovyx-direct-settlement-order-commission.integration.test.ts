@@ -126,6 +126,18 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(legacyReceipt.status).toBe(404);
     expect(legacyReceipt.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
 
+    const legacyConfirmation = await request(app)
+      .post("/api/public/storefront/orders/confirm-receipt")
+      .send({ token: "b".repeat(64) });
+    expect(legacyConfirmation.status).toBe(404);
+    expect(legacyConfirmation.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
+
+    const legacyStatus = await request(app)
+      .post("/api/public/storefront/orders/status")
+      .send({ token: "c".repeat(64) });
+    expect(legacyStatus.status).toBe(404);
+    expect(legacyStatus.body).toEqual({ error: "legacy_buyer_token_flow_not_in_v1" });
+
     const missingScopeAcknowledgement = await request(app)
       .post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId })
