@@ -337,9 +337,11 @@ exports.up = pgm => {
     END;
     $function$;
 
+    GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) OWNER TO infinyx_platform_finance_executor;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
       public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events
