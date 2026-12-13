@@ -31,7 +31,24 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
-  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
+
+  it("serves the buyer order-support page with no-store and no-referrer protections", async () => {
+    const response = await request(app).get("/order-support");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.text).toContain("پیگیری و درخواست مربوط به سفارش");
+    expect(response.text).toContain("Authorization");
+    expect(response.text).toContain("withdraw_request");
+    expect(response.text).toContain("closed_no_order_change");
+    expect(response.text).not.toContain("localStorage");
+    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  });
+\n  it("serves the RINOVYX private alpha dashboard at the root path", async () => {
     const response = await request(app).get("/");
 
     expect(response.status).toBe(200);
