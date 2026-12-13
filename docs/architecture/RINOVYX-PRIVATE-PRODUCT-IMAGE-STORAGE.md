@@ -13,10 +13,10 @@ This implementation adds authenticated seller API support for one private image 
   - The server checks file signatures, enforces a 40-megapixel dimension ceiling, validates PNG chunk checksums and basic WebP/JPEG structure; it does not yet fully decode and re-encode images. Do not treat these checks as a complete malware or polyglot defense.
   - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
   - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
-  - Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
+  - Uploaded objects are written with private no-store cache metadata. Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
 - `GET /api/store/products/:productId/image?tenantId=...`
   - Requires `product.read` and active tenant authorization.
-  - Returns a signed GET URL with a 120-second lifetime and `Cache-Control: no-store`.
+  - The server uses an internal 120-second signed GET, verifies the downloaded size, MIME signature, and SHA-256 digest against database metadata, then streams the bytes through the authenticated API with `Cache-Control: no-store`, `nosniff`, and same-origin resource policy. The signed storage URL is never returned to the browser.
 
 ## Required runtime configuration
 
