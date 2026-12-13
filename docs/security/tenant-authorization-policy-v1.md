@@ -60,7 +60,8 @@ This matrix is the Founder-approved role baseline for implementation. All permis
 - Protected callbacks are not invoked when membership, tenant matching, permission, or audit persistence fails.
 - Audit persistence failure is fail-closed and rolls back the transaction.
 - Default-deny behavior for unknown permissions.
-- Active manager allowed for a declared order action.\n- Buyer-contact PII has a dedicated `order.buyer_contact.read` permission: owner/admin/manager allowed; editor/viewer denied.
+- Active manager allowed for a declared order action.
+- Buyer-contact PII has a dedicated `order.buyer_contact.read` permission: owner/admin/manager allowed; editor/viewer denied.
 - Manager denied membership administration.
 - Owner still denied when the resource tenant differs from the transaction tenant.
 - Missing membership denied before protected work executes.
