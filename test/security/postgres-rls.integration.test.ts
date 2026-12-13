@@ -205,6 +205,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
     await adminPool.query("GRANT INSERT ON TABLE rinovyx_financial_ledger TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE marketing_campaigns TO " + roleName);
+    await adminPool.query("GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_campaign_acquisition(text, uuid, uuid) TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT ON TABLE rinovyx_daily_settlement_items TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_assessments TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_commission_disputes TO " + roleName);
@@ -937,6 +938,33 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         email: null, phone: null, notes: null, name: "Sample prospect"
       })
     ]));
+    const campaignId = randomUUID();
+    const campaignSourceCode = "SELLER" + randomBytes(4).toString("hex").toUpperCase();
+    await adminPool.query(
+      "INSERT INTO marketing_campaigns (campaign_id, tenant_id, name, objective, channel, status, source_code) VALUES ($1::uuid, $2, 'Seller Instagram campaign', 'Seller-owned channel attribution', 'instagram', 'active', $3)",
+      [campaignId, tenantA, campaignSourceCode]
+    );
+    const sellerLead = await request(app)
+      .post("/store/customers").query({ tenantId: tenantA })
+      .send({ recordType: "lead", name: "Seller-owned Instagram prospect", email: "seller-prospect@example.test", phone: "+441111111111", source: "instagram", sourceCode: campaignSourceCode });
+    expect(sellerLead.status).toBe(201);
+    const attributedList = await request(app).get("/store/customers").query({ tenantId: tenantA });
+    expect(attributedList.body.customers).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        customerId: sellerLead.body.customerId, acquisitionClass: "seller_owned_channel",
+        acquisitionChannel: "instagram", acquisitionActor: "seller",
+        email: "seller-prospect@example.test", phone: "+441111111111"
+      })
+    ]));
+    const attributedPersisted = await adminPool.query(
+      "SELECT acquisition_class, acquisition_channel, acquisition_actor, acquisition_evidence_id::text FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
+      [tenantA, sellerLead.body.customerId]
+    );
+    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "seller_owned_channel", acquisition_channel: "instagram", acquisition_actor: "seller", acquisition_evidence_id: campaignId }]);
+    await expect(withTenantTransaction(
+      createTenantSqlPool(appPool), principal, tenantA,
+      transaction => transaction.query("UPDATE customers SET acquisition_class = 'rinovyx_agent' WHERE tenant_id = $1 AND customer_id = $2::uuid", [tenantA, sellerLead.body.customerId])
+    )).rejects.toThrow("Tenant persistence operation failed.");
 
     const otherTenant = await request(app).get("/store/customers").query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
