@@ -131,9 +131,19 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
   });
 
-  it("rejects zero prices and unsupported currency codes", () => {
+  it("rejects zero, non-canonical and out-of-range prices and unsupported currency codes", () => {
     const zeroPrice = createRinovyxMarketingDraft({ ...base, priceMinorUnits: "0" });
     expect(zeroPrice.missingInformation).toContain("قیمت معتبر محصول");
+
+    const leadingZeroPrice = createRinovyxMarketingDraft({ ...base, priceMinorUnits: "001250000" });
+    expect(leadingZeroPrice.missingInformation).toContain("قیمت معتبر محصول");
+
+    const outOfRangePrice = createRinovyxMarketingDraft({ ...base, priceMinorUnits: "1000000000000000" });
+    expect(outOfRangePrice.missingInformation).toContain("قیمت معتبر محصول");
+
+    const maximumSupportedPrice = createRinovyxMarketingDraft({ ...base, priceMinorUnits: "999999999999999" });
+    expect(maximumSupportedPrice.missingInformation).not.toContain("قیمت معتبر محصول");
+
     for (const currencyCode of ["USD", "ریال"]) {
       const draft = createRinovyxMarketingDraft({ ...base, currencyCode });
       expect(draft.missingInformation).toContain("واحد پول فروشگاه");
