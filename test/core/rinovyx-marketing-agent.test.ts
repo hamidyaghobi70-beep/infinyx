@@ -4,7 +4,7 @@ import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-ag
 const base = {
   storeName: "فروشگاه نمونه",
   businessDescription: "فروش محصولات مراقبت از پوست",
-  websiteUrl: "https://shop.rinovyx.ir/store",
+  websiteUrl: "https://shop.rinovyx.ir/",
   productName: "کرم مرطوب‌کننده",
   productDescription: "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه.",
   priceMinorUnits: "1250000",
@@ -52,11 +52,11 @@ describe("RINOVYX single Smart Marketing Agent", () => {
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
     const draft = createRinovyxMarketingDraft(base);
-    expect(draft.callToAction).toContain("https://shop.rinovyx.ir/store");
+    expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
     expect(draft.callToAction).toContain("درخواست خرید");
     expect(draft.callToAction).not.toContain("خرید امن");
     expect(draft.callToAction).not.toContain("تماس بگیرید");
-    expect(draft.destinationUrl).toBe("https://shop.rinovyx.ir/store");
+    expect(draft.destinationUrl).toBe("https://shop.rinovyx.ir/");
   });
 
   it("rejects seller-controlled, insecure and credential-bearing destinations", () => {
@@ -64,6 +64,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "https://seller.example/store",
       "http://shop.rinovyx.ir/store",
       "https://shop.rinovyx.ir.attacker.example/store",
+      "https://shop.rinovyx.ir/store",
+      "https://shop.rinovyx.ir/?redirect=https://attacker.example",
+      "https://shop.rinovyx.ir/#external",
       "https://a.b.rinovyx.ir/store",
       "https://api.rinovyx.ir/store",
       "https://www.rinovyx.ir/store",
