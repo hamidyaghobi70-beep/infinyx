@@ -39,7 +39,7 @@ exports.up = pgm => {
                membership.version
           FROM public.tenant_memberships membership
          WHERE membership.tenant_id = requested_tenant_id
-           AND membership.internal_user_id = requested_internal_user_id
+           AND membership.user_id = requested_internal_user_id::text
            AND membership.status = 'active'
          ORDER BY membership.generation DESC
          LIMIT 1
