@@ -25,8 +25,8 @@ Required settings:
 - `DATABASE_SSL=require`
 - `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME` for verified PostgreSQL TLS
 - `DATABASE_URL` for a dedicated staging-only PostgreSQL database.
-- `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `PUBLIC_ORIGIN`, and `API_AUDIENCE` for a dedicated staging OIDC realm/client.
-- `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.
+- `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `PUBLIC_ORIGIN`, and `API_AUDIENCE` for a dedicated staging OIDC realm/client.\n- `OIDC_MFA_REQUIRED_ACR` and `OIDC_MFA_REQUIRED_AMR` must match the MFA assurance values emitted by the configured identity provider; `OIDC_MFA_MAX_AGE_SECONDS` defaults to 300 and is bounded to 30–900 seconds.
+- `SESSION_ENCRYPTION_KEY_BASE64`, `TRANSACTION_ENCRYPTION_KEY_BASE64`, and `RATE_LIMIT_HASH_KEY_BASE64`: three independent canonical Base64 encodings of 32 random bytes.\n- `RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY`: an additional independent canonical Base64 encoding of 32 random bytes; required before accepting or decrypting storefront buyer-contact PII. Keep it in the platform secret manager and follow the key-operations runbook for ownership, backup and recovery.
 - `PORT` may be supplied by Railway; otherwise the runtime default is 3000.
 
 The runtime checks required values and rejects incomplete configuration before opening the listener. PostgreSQL TLS certificate and server identity are validated by the PostgreSQL pool configuration builder. Before the listener opens, startup also checks the presence of the complete identity, seller, marketing, settlement, suspension, dispute, adjustment and platform-finance table inventory. This is a presence check only; it does not prove grants, RLS policies, schema equivalence, backup readiness or production data correctness.
