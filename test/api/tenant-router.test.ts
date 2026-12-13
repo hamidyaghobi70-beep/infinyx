@@ -103,6 +103,8 @@ describe("tenant profile API boundary", () => {
       .query({ tenantId: "tenant-a" });
 
     expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers.pragma).toBe("no-cache");
     expect(response.body).toEqual({
       members: [{
         role: "editor",
