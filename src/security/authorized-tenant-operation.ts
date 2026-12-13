@@ -64,11 +64,7 @@ export async function runAuthorizedTenantOperation<Result>(
           ["rinovyx-service:" + input.tenantId]
         );
         const activeSuspension = await transaction.query<{ suspension_id: string }>(
-          `SELECT suspension_id::text AS suspension_id
-             FROM rinovyx_merchant_service_suspensions
-            WHERE tenant_id = $1 AND lifted_at IS NULL
-            LIMIT 1
-            FOR SHARE`,
+          "SELECT suspension_id::text AS suspension_id FROM public.infinyx_get_active_merchant_suspension($1)",
           [input.tenantId]
         );
         if (activeSuspension[0]) {
