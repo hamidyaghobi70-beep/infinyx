@@ -182,6 +182,21 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [accountFingerprint]
     );
 
+    const leaseOwnerId = randomUUID();
+    const competingLeaseOwnerId = randomUUID();
+    const acquireLease = async (ownerId: string) => bankServicePool.query<{ acquired: boolean }>(
+      "SELECT public.rinovyx_acquire_bank_reconciliation_lease('bank-melli', $1, $2::uuid, 900) AS acquired",
+      [accountFingerprint, ownerId]
+    );
+    expect((await acquireLease(leaseOwnerId)).rows[0]?.acquired).toBe(true);
+    expect((await acquireLease(competingLeaseOwnerId)).rows[0]?.acquired).toBe(false);
+    expect((await acquireLease(leaseOwnerId)).rows[0]?.acquired).toBe(true);
+    const releaseLease = await bankServicePool.query<{ released: boolean }>(
+      "SELECT public.rinovyx_release_bank_reconciliation_lease('bank-melli', $1, $2::uuid) AS released",
+      [accountFingerprint, leaseOwnerId]
+    );
+    expect(releaseLease.rows[0]?.released).toBe(true);
+
     const firstStatementId = randomUUID();
     const firstReference = `bank-payment-${randomUUID()}`;
     const founderPrincipal = await createTestPrincipal({
@@ -301,6 +316,9 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       )).rejects.toThrow(/permission denied/i);
       await expect(client.query(
         "SELECT public.rinovyx_reprocess_unmatched_bank_transactions(10)"
+      )).rejects.toThrow(/permission denied/i);
+      await expect(client.query(
+        "SELECT public.rinovyx_acquire_bank_reconciliation_lease('bank-melli', 'x', gen_random_uuid(), 60)"
       )).rejects.toThrow(/permission denied/i);
     } finally {
       await client.query("RESET ROLE");
