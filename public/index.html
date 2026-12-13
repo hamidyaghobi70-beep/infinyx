@@ -1551,6 +1551,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   function signedOut() {
     requestGeneration++; selectedTenantId = null; csrfToken = null; storeCurrencyCode = null; $("workspace-onboarding").hidden = true; clearDashboard();
     select.disabled = true;
+    select.textContent = "";
+    const signedOutOption = document.createElement("option");
+    signedOutOption.value = "";
+    signedOutOption.textContent = "برای ورود اقدام کنید";
+    select.append(signedOutOption);
+    select.dispatchEvent(new Event("change"));
     setState("نشست لازم است", "برای مشاهده فروشگاه وارد شوید", "نشست معتبر احراز هویت در دسترس نیست. ورود فقط پس از پیکربندی رسمی OIDC فعال خواهد شد.");
   }
   async function loadWorkspaces() {
@@ -1559,6 +1565,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     workspaces = [];
     $("workspace-onboarding").hidden = true;
     select.disabled = true;
+    select.textContent = "";
+    const loadingOption = document.createElement("option");
+    loadingOption.value = "";
+    loadingOption.textContent = "در حال بارگذاری…";
+    select.append(loadingOption);
+    select.dispatchEvent(new Event("change"));
     clearDashboard();
     setState("در حال بررسی نشست", "در حال دریافت فروشگاه‌های مجاز", "فهرست فقط بر اساس عضویت‌های فعال حساب احراز هویت‌شده تهیه می‌شود.");
     try {
@@ -1587,7 +1599,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("workspace-onboarding").hidden = true;
       workspaces.forEach(item => {
         const option = document.createElement("option");
-        option.value = item.tenantId; option.textContent = item.name; select.append(option);
+        option.value = item.tenantId; option.textContent = item.name;
+        option.dataset.membershipId = typeof item.membershipId === "string" ? item.membershipId : "";
+        option.dataset.canManageStoreSettings = item.capabilities?.canManageStoreSettings === true ? "true" : "false";
+        option.dataset.canReadMembers = item.capabilities?.canReadMembers === true ? "true" : "false";
+        option.dataset.canManageMembers = item.capabilities?.canManageMembers === true ? "true" : "false";
+        select.append(option);
       });
       select.disabled = false;
       if (workspaces.length === 1) {
