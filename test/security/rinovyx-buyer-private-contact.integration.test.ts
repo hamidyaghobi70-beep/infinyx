@@ -121,7 +121,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     }
   });
 
-  it("publishes only available products, rejects unavailable public order items, and restricts storefront SQL functions to the backend role", async () => {
+  it("publishes only available products and disables legacy mediated buyer-order SQL functions", async () => {
     const result = await adminPool.query<{ storefront_definition: string; order_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean }>(`
       SELECT pg_get_functiondef('public.rinovyx_get_public_storefront(text)'::regprocedure) AS storefront_definition,
              pg_get_functiondef('public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)'::regprocedure) AS order_definition,
@@ -150,11 +150,11 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.storefront_public_execute).toBe(false);
     expect(result.rows[0]!.storefront_runtime_execute).toBe(true);
     expect(result.rows[0]!.order_public_execute).toBe(false);
-    expect(result.rows[0]!.order_runtime_execute).toBe(true);
+    expect(result.rows[0]!.order_runtime_execute).toBe(false);
   });
 
 
-  it("keeps buyer receipt evidence private and binds submission to an unexpired buyer token and payable storefront order", async () => {
+  it("preserves historical buyer receipt evidence tables but revokes all V1 runtime access", async () => {
     const result = await adminPool.query<{
       evidence_rls: boolean; evidence_forced: boolean; history_rls: boolean; history_forced: boolean;
       evidence_select: boolean; evidence_insert: boolean; history_select: boolean; history_insert: boolean;
@@ -206,13 +206,13 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(row.function_definition).toMatch(/buyer-receipts\//iu);
     expect(row.function_definition).toMatch(/octet_length\(requested_sha256\)\s*<>\s*32/iu);
     expect(row.public_execute).toBe(false);
-    expect(row.runtime_execute).toBe(true);
+    expect(row.runtime_execute).toBe(false);
     expect(row.retrieval_definition).toMatch(/confirmation\.token_hash\s*=\s*requested_token_hash/iu);
     expect(row.retrieval_definition).toMatch(/confirmation\.expires_at\s*>/iu);
     expect(row.retrieval_definition).toMatch(/evidence\.evidence_id\s*=\s*requested_evidence_id/iu);
     expect(row.retrieval_definition).toMatch(/rinovyx_private_buyer_receipt_evidence_history/iu);
     expect(row.retrieval_public_execute).toBe(false);
-    expect(row.retrieval_runtime_execute).toBe(true);
+    expect(row.retrieval_runtime_execute).toBe(false);
   });
 
 });
