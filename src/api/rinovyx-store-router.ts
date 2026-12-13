@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import express, { Router, type Request, type Response, type RequestHandler } from "express";
+import express, { Router, type Request, type Response, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -809,6 +809,18 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
 
 
 
+  const productImageBodyErrorHandler: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+    if (error && typeof error === "object" && "type" in error && error.type === "entity.too.large") {
+      response.status(413).json({ error: "product_image_too_large" });
+      return;
+    }
+    if (error && typeof error === "object" && "type" in error && error.type === "encoding.unsupported") {
+      response.status(415).json({ error: "unsupported_product_image_encoding" });
+      return;
+    }
+    next(error);
+  };
+
   const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
     const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
@@ -822,6 +834,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     "/store/products/:productId/image",
     productImageContentTypeGuard,
     express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
+    productImageBodyErrorHandler,
     (request: Request, response: Response): void => {
       response.setHeader("Cache-Control", "no-store");
       response.setHeader("Referrer-Policy", "no-referrer");
