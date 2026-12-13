@@ -16,14 +16,14 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.5.0");
+    expect(draft.version).toBe("0.6.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
     expect(draft.variantAngles).toEqual(["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
-    expect(draft.variants[1]).toContain("مشخصات این کرم مرطوب‌کننده رو");
+    expect(draft.variants[1]).toContain("برای اینکه راحت‌تر تصمیم بگیری");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
