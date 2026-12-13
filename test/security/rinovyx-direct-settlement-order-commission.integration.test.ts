@@ -107,6 +107,14 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     );
     await admin.query(`GRANT USAGE ON SCHEMA public TO ${appRoleName}`);
     await admin.query(`GRANT infinyx_app TO ${appRoleName}`);
+    // Mirror the tenant-scoped CRUD grants used by the RLS integration role.
+    // Membership and suspension reads remain function-only; audit append is
+    // supplied by migration 087.
+    await admin.query(
+      `GRANT SELECT, INSERT, UPDATE, DELETE
+         ON TABLE tenants, products, customers, customer_follow_ups, orders, order_items
+         TO ${appRoleName}`
+    );
     const appUrl = new URL(databaseUrl!);
     appUrl.username = appRoleName;
     appUrl.password = appPassword;
