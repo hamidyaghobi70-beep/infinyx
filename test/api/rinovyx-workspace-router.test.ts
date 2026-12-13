@@ -37,6 +37,7 @@ describe("RINOVYX workspace discovery API", () => {
     const response = await request(app).get("/api/workspaces");
     expect(response.status).toBe(200);
     for (const workspace of response.body.workspaces) {
+      expect(workspace).not.toHaveProperty("membershipId");
       expect(workspace).not.toHaveProperty("generation");
       expect(workspace).not.toHaveProperty("version");
     }
