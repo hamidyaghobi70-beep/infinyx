@@ -166,3 +166,28 @@ Migration 081's `rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)` ch
 No pull-request workflow run was returned for PR #221's inspected head SHA. Its `.github/workflows/ci.yml` change adds the active V1 branch to the push filter, but does not add that branch to the `pull_request.branches` filter. PR #220 does add the active V1 branch to the pull-request filter. Therefore PR #221 currently lacks evidence that its changed code was tested on its intended target. Fix the trigger and require successful CI on the exact reconciled head.
 
 A technical review comment recording the migration collision, provenance gate and CI trigger findings was added to PR #221 (comment ID `7671767887`). No code, migration, database, merge, deployment, or branch deletion was performed by this review.
+
+## 10. Follow-up evidence and remediation — 2026-12-13
+
+The exact-head CI evidence for PR #221 was clarified from the GitHub Actions run metadata:
+
+- Run `49102279964` on SHA `9defc7d4f172649c2c674e3fcb31c4d859c2949e` was a **push** event, not a `pull_request` event. All 10 GitHub Actions jobs succeeded, including PostgreSQL RLS, historical migration upgrade, dependency audit, OIDC/BFF interoperability and the OS/Node matrix.
+- A separate Cloudflare Workers check on that SHA concluded `failure`. It is not one of the 10 GitHub Actions jobs and did not deploy. Treat it as an external integration check, not as application-test evidence.
+- The earlier review note is therefore narrowed: successful exact-head push CI existed; the missing evidence was specifically a PR-event run against the V1 base.
+
+### PR #221 changes after the review
+
+The isolated PR #221 branch received these additional changes:
+
+1. Added `feat/rinovyx-v1-complete-pilot-20261212` to the `pull_request.branches` filter in `.github/workflows/ci.yml`, so subsequent changes can run on the intended PR base.
+2. Added forward-only Migration 083. The buyer-contact SECURITY DEFINER function now returns ciphertext only when the immutable order snapshot proves `seller_owned_channel`, actor `seller`, a non-null evidence ID, and a non-null recorded timestamp, in addition to the existing tenant, storefront-origin and buyer-consent checks.
+3. Added a PostgreSQL integration test proving that a storefront order with unknown acquisition provenance returns no buyer contact, and assertions that the function definition contains all four provenance gates.
+4. Updated the historical migration workflow's expected count from 79 to 80 for the additional migration.
+
+The new exact head is `55f2a603890c50d599f149010af79fe48b070831`. A fresh PR-event CI run was observed queued on that exact SHA; its results must be checked before claiming validation.
+
+### Remaining integration blockers
+
+- PR #220 and PR #221 still each introduce a different migration numbered 082. The collision remains unresolved and must be reconciled once on a combined candidate; Migration 083 does not remove that conflict.
+- The new provenance gate deliberately withholds contact for `rinovyx_agent`, `rinovyx_platform`, `unknown`, and unverified orders. The verified seller-owned path must be exercised in a positive integration test before the security change is considered complete.
+- The PR remains Draft. No merge, production migration, deployment, or branch deletion was performed.
