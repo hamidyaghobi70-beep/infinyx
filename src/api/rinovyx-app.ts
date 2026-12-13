@@ -1,4 +1,5 @@
 import { Router, type Express } from "express";
+import { PostgresRateLimitStore } from "../persistence/postgres-rate-limit-store.js";
 import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
@@ -18,7 +19,12 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
 export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
-  const router = createRinovyxAuthenticatedApiRouter(options.pool, options.oidc.platformFinanceMfaPolicy);
+  const companionRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-companion");
+  const router = createRinovyxAuthenticatedApiRouter(
+    options.pool,
+    options.oidc.platformFinanceMfaPolicy,
+    companionRateLimitStore
+  );
   const publicRouter = Router();
   publicRouter.use(createRinovyxPublicStorefrontRouter(options.pool));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
