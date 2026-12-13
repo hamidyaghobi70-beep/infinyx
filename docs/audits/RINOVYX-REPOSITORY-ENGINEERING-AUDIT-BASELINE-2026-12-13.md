@@ -411,3 +411,45 @@ This audit branch did not modify the active V1 feature branch, the integration b
 ### Latest buyer-contact security delta — exact observed head
 
 At V1 head `f8cf6ffddaa8e945e4fc77fbf10b65ffe74c1533`, the implementation additionally binds AES-GCM ciphertext to the field purpose and uses HKDF-SHA-256 to derive the idempotency digest key. The latest test explicitly checks that a ciphertext created for `name` cannot be decrypted as `email`. This supersedes the earlier key-derivation mismatch observation; key rotation and the broad `order.read` authorization remain open.
+
+
+### F-20 — Production activation is intentionally blocked; only private validation is permitted
+
+**Severity:** P1 release gate (intentional containment)  
+**Status:** Confirmed in `src/core/config.ts`, server bootstrap and production-readiness policy
+
+The configuration schema rejects `RINOVYX_AUTHENTICATED_API_ENABLED=true` when `NODE_ENV=production`. Production also remains loopback-only. The authenticated business API is therefore intentionally restricted to local/private development and the separately configured `private-staging` mode. The staging runtime document states that no provider, account, database or service has been selected/provisioned, and the production-readiness register remains NOT PRODUCTION-READY.
+
+This is a positive containment control, not a defect to remove casually. It means the repository must not be presented as deployable for public customer traffic today.
+
+**Required remediation:** retain the block until staging has been provisioned and accepted, all P1/P2 release gates are resolved, independent security review is complete, and a separate production deployment design and approval are recorded. Do not weaken the production guard merely to make a deployment start.
+
+### F-21 — Environment onboarding template does not represent the private authenticated runtime
+
+**Severity:** P2 engineering onboarding/operations gap  
+**Status:** Confirmed
+
+The root `.env.example` contains only `NODE_ENV`, `HOST`, `PORT` and `LOG_LEVEL`. The actual private authenticated runtime also depends on the audit database path, deployment mode, PostgreSQL connection/TLS settings, OIDC client/issuer/callback, API audience, MFA requirements, independent session/transaction/rate-limit keys and the buyer-contact encryption secret.
+
+The staging runtime guide documents most of these settings, and the buyer-contact key-operations guide documents the new encryption key. However, the root environment template does not direct an engineer to those requirements or distinguish local-only defaults from private-staging configuration.
+
+**Required remediation:** keep secret values out of Git, but provide a complete `.env.example` with safe placeholders, comments, feature flags, validation constraints and links to the staging/key-operations guides. Include a machine-checked configuration example or documented setup command that fails before startup when required settings are absent.
+
+### F-22 — The active V1 branch still presents an obsolete INFINYX starter README and package identity
+
+**Severity:** P2 repository identity and engineering-review clarity  
+**Status:** Confirmed in active V1 snapshot; remediation is pending in separate PRs
+
+At active V1 head `ce888b7b07069f0473b467bc7478dfbfda563ee5`, the root README still describes the repository as an initial INFINYX Private Alpha with no persistence, no business operations, and no authentication/tenant isolation. That description is materially inconsistent with the active V1 source tree, which now contains PostgreSQL migrations, OIDC/session composition, tenant authorization, commerce APIs, direct-settlement order/commission workflows and encrypted buyer-contact storage.
+
+The same branch's `package.json` still declares package name `infinyx` and the description `INFINYX Modular Autonomous Intelligence Platform`. The brand migration PR #216 remains separate and unmerged. PR #200 now contains a substantially improved RINOVYX engineering-facing README, documentation index and two engineering onboarding/review guides, but it is still Draft and targets `main`; it does not change the README or package metadata on the active V1 branch.
+
+**Required remediation:** reconcile the active V1 branch README and package metadata with the approved RINOVYX identity and the exact implementation status, without overstating production readiness or future agent capabilities. Keep the GitHub repository slug `infinyx` unchanged as previously decided. Coordinate with PR #200 and PR #216 rather than creating duplicate documentation or overwriting parallel work.
+
+## Latest concurrent V1 snapshot — 2026-12-13
+
+The active V1 branch advanced to `d6807dac0526eee8ec82c826dab0414e25169114`. Its parent code head `ce888b7b07069f0473b467bc7478dfbfda563ee5` passed all 10 CI jobs in run #6660, including the Node 22/24 verification matrix, PostgreSQL historical migration upgrade, PostgreSQL RLS integration, dependency audit and Keycloak/PostgreSQL interoperability. The current head `d6807...` adds an execution-tracker documentation update; CI run #6663 was queued for that exact SHA when observed.
+
+The tracker records the direct-settlement order-to-commission PostgreSQL acceptance journey and encrypted buyer-contact storage/retrieval as implemented and tested at the code head. It also explicitly retains the release blockers: bank-feed/reconciliation integration, privacy retention/deletion execution, key provisioning/recovery/rotation, seller-panel wiring, legal/tax opinion, production operations, backup/restore and independent review.
+
+PR #212 remains Draft. PR #200 (engineering README/onboarding) remains Draft and targets main. PR #216 (brand/package migration) remains separate and unmerged. The audit has not modified any of those branches or merged/closed any PR.
