@@ -6,6 +6,26 @@ import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
+  it("serves the Ario and Rina companion page without caching or exposing conversation storage", async () => {
+    const response = await request(app).get("/companion");
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.text).toContain("هم‌صحبت روزمره‌ات را انتخاب کن");
+    expect(response.text).toContain('data-character="ario"');
+    expect(response.text).toContain('data-character="rina"');
+    expect(response.text).toContain("/auth/session");
+    expect(response.text).toContain("/api/companion/turn");
+    expect(response.text).toContain("X-Infinyx-CSRF");
+    expect(response.text).not.toContain("localStorage");
+    expect(response.text).not.toContain("sessionStorage");
+    const inlineScript = response.text.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+    expect(inlineScript).toBeDefined();
+    expect(() => new Script(inlineScript ?? "")).not.toThrow();
+  });
+
   it("serves the authenticated growth-management dashboard route", async () => {
     const response = await request(app).get("/seller/growth");
     expect(response.status).toBe(200);
