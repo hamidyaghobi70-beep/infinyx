@@ -222,7 +222,6 @@
   const valueOf = (form, name) => String(new FormData(form).get(name) || "").trim();
   const selectedWorkspaceOption = () => workspaceSelect?.selectedOptions?.[0] ?? null;
   const hasWorkspaceCapability = key => selectedWorkspaceOption()?.dataset[key] === "true";
-  const currentMembershipId = () => selectedWorkspaceOption()?.dataset.membershipId || null;
   const clearProfileFields = () => {
     profileForm?.reset();
     if (!profileForm) return;
@@ -247,7 +246,6 @@
     const canManageSettings = hasWorkspaceCapability("canManageStoreSettings");
     const canReadMembers = hasWorkspaceCapability("canReadMembers");
     const canManageMembers = hasWorkspaceCapability("canManageMembers");
-    const selfMembershipId = currentMembershipId();
     clearProfileFields();
     setStatus(profileStatus, "در حال دریافت اطلاعات فروشگاه…");
     setStatus(membersStatus, "");
@@ -306,10 +304,10 @@
       membersList.replaceChildren(create("div", "empty", "فهرست اعضا برای نقش فعلی قابل مشاهده نیست."));
       setStatus(membersStatus, "مجوز مشاهده اعضای فضای کاری در دسترس نیست.");
     } else if (memberResult.status === "fulfilled" && Array.isArray(memberResult.value?.members)) {
-      renderMembers(memberResult.value.members, generation, tenantId, canManageMembers, selfMembershipId);
+      renderMembers(memberResult.value.members);
       setStatus(membersStatus, canManageMembers
-        ? "مدیریت عضویت‌ها بر اساس مجوزهای این فضای کاری انجام می‌شود."
-        : "شما امکان تغییر وضعیت اعضا را ندارید؛ این بخش فقط برای مشاهده است.");
+        ? "برای جلوگیری از انتخاب اشتباه، مدیریت اعضا تا فراهم‌شدن نام معتبر هر عضو غیرفعال است."
+        : "فهرست اعضا فقط برای مشاهده در دسترس است.");
     } else {
       membersList.replaceChildren(create("div", "empty", "فهرست اعضا دریافت نشد."));
       const error = memberResult.status === "rejected" ? memberResult.reason : null;
@@ -319,7 +317,7 @@
     }
   }
 
-  function renderMembers(members, generation, tenantId, canManageMembers, selfMembershipId) {
+  function renderMembers(members) {
     membersList.replaceChildren();
     if (!members.length) {
       membersList.append(create("div", "empty", "عضوی برای نمایش وجود ندارد."));
@@ -334,35 +332,6 @@
         create("strong", "", (roles[member.role] || "عضو") + " · " + (statuses[member.status] || member.status))
       );
       row.append(details);
-      const isSelf = typeof selfMembershipId === "string" && member.membershipId === selfMembershipId;
-      if (canManageMembers && !isSelf && member.role !== "owner" && member.status !== "removed") {
-        const actions = create("div", "seller-member-actions");
-        const transitions = member.status === "active"
-          ? [["suspended", "تعلیق عضویت"], ["removed", "حذف عضویت"]]
-          : [["active", "فعال‌سازی دوباره"], ["removed", "حذف عضویت"]];
-        for (const [status, label] of transitions) {
-          const button = create("button", "mvp-row-actions", label);
-          button.type = "button";
-          button.addEventListener("click", async () => {
-            if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
-            if (!window.confirm("وضعیت عضویت این عضو تغییر کند؟")) return;
-            button.disabled = true;
-            try {
-              await settingsRequest(tenantPath("/tenant/members/" + encodeURIComponent(member.membershipId) + "/status"), "PATCH", { status });
-              if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
-              await loadSellerSettings();
-            } catch (error) {
-              if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
-              setStatus(membersStatus, error?.message === "membership_change_denied"
-                ? "تغییر عضویت مالک یا عضویت خودتان مجاز نیست."
-                : "تغییر وضعیت انجام نشد؛ مجوز و اتصال را بررسی کنید.", "error");
-              button.disabled = false;
-            }
-          });
-          actions.append(button);
-        }
-        row.append(actions);
-      }
       membersList.append(row);
     }
   }
