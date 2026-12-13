@@ -483,5 +483,55 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
+  it("returns receipt status and a short-lived private download URL only to the buyer token bound to that evidence", async () => {
+    const evidenceId = "00000000-0000-4000-8000-000000000003";
+    const token = "e".repeat(64);
+    const objectKey = "buyer-receipts/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000004";
+    const evidence = {
+      evidenceId, objectKey, status: "submitted", contentType: "image/png", byteSize: 128,
+      submittedAt: "2026-12-13T08:00:00.000Z",
+      history: [{ eventType: "submitted", occurredAt: "2026-12-13T08:00:00.000Z" }]
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [{ evidence }] });
+    const receiptStorage = createPrivateObjectStorage({
+      endpoint: "https://storage.example.test", bucket: "private-assets",
+      accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool, { receiptStorage }
+      )
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/orders/receipt-evidence/" + evidenceId)
+      .set("Authorization", "Bearer " + token);
+    expect(response.status).toBe(200);
+    expect(response.body.evidence).toEqual({
+      evidenceId, status: "submitted", contentType: "image/png", byteSize: 128,
+      submittedAt: "2026-12-13T08:00:00.000Z",
+      history: [{ eventType: "submitted", occurredAt: "2026-12-13T08:00:00.000Z" }]
+    });
+    expect(response.body.evidence).not.toHaveProperty("objectKey");
+    expect(response.body.downloadUrl).toMatch(/^https:\/\/storage\\.example\\.test\\//u);
+    expect(response.body.downloadExpiresAt).toBeTruthy();
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_buyer_receipt_evidence($1::bytea, $2::uuid) AS evidence",
+      [expect.any(Buffer), evidenceId]
+    );
+    expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
+  });
+
+  it("rejects malformed receipt evidence access tokens and identifiers before database access", async () => {
+    const query = vi.fn();
+    const app = createApiApp({ publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool) });
+    const response = await request(app)
+      .get("/api/public/storefront/orders/receipt-evidence/not-a-uuid")
+      .set("Authorization", "Bearer " + "f".repeat(64));
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_buyer_receipt_evidence_request" });
+    expect(query).not.toHaveBeenCalled();
+  });
 
 });
