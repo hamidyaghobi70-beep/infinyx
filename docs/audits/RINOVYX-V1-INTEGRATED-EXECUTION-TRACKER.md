@@ -8,6 +8,8 @@
 
 This tracker consolidates the eight workstreams into one acceptance path. Statuses below are based on repository artifacts and CI evidence inspected on 2026-12-13. A feature is not considered complete merely because a router, migration, or design document exists.
 
+**Current V1 money-flow authority:** the Founder-approved correction is recorded in the section titled “Founder-approved V1 money-flow correction” below. Buyer receipt verification, mediated checkout and automatic merchant suspension are not V1 requirements. Earlier entries that describe the legacy buyer receipt flow are historical and are superseded by the later direct-settlement decision and route-isolation sections.
+
 ## 1. Product contract and branch reconciliation — PARTIAL
 
 Verified:
@@ -34,38 +36,37 @@ Remaining acceptance:
 - Capacity implementation is explicit: ordinary Free stores receive 3 active products; only tenant IDs supplied through the trusted server-side `RINOVYX_PILOT_STORE_IDS` allowlist receive the ten-store pilot allowance of 20. The allowlist rejects malformed, duplicate or more-than-10 entries and is never read from a request. Tests cover the default, 20-product pilot grant and fail-closed parsing. Remaining acceptance: verify the actual private-pilot environment config and exercise 3/4 and 20/21 boundaries through the authenticated product API.
 - Confirm the final approved brand assets are used; do not substitute a guessed logo.
 
-## 3. Private media and buyer receipt evidence — BLOCKED / NOT COMPLETE
+## 3. Legacy private buyer-receipt evidence — RETIRED FROM V1
 
 Verified:
-- A provider-neutral S3-compatible SigV4 adapter in `src/storage/private-object-storage.ts` now supports short-lived PUT, GET, HEAD and DELETE URLs, HTTPS endpoint checks and constrained opaque object keys.
-- Migration 072 adds private buyer receipt-evidence metadata and event history, forced tenant RLS, no direct runtime table privileges, and a token-bound SECURITY DEFINER recording function. It accepts only unexpired buyer tokens for confirmed/fulfilled storefront orders and validates order-bound object keys, allowed content types, a 5 MiB ceiling and SHA-256 metadata.
-- The public buyer receipt endpoint is now implemented: it accepts a token-authorized raw file, checks MIME against file signatures, uploads to the private provider, verifies object length/content type/SHA-256 metadata with a signed HEAD request, removes failed/orphaned uploads with signed DELETE, and records the evidence as `submitted_unverified`.
-- CI run `49039794446` (run #6231) for exact head `4c9e6dd7c621134bc1bfd341cb6ae0723399b5dc` completed successfully: all 10 jobs passed, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade to 69 migrations, dependency audit and Keycloak/PostgreSQL BFF interoperability.
-- Provider credentials are not configured in an approved private runtime, so the real bucket path still returns 503 until configured and verified in private staging. Buyer evidence retrieval/status history and independent payment verification are not implemented.
-- A receipt upload or seller assertion must never be treated as independent payment verification.
+- A provider-neutral S3-compatible private object-storage adapter remains in the repository. Migrations 072/073 and the receipt-evidence tables/functions are retained as historical implementation.
+- Migration 080 revokes the legacy buyer receipt/token SQL functions from PUBLIC and infinyx_app. The current public storefront router rejects buyer receipt upload, retrieval and buyer-receipt confirmation routes with 404 before database or object-storage access.
+- The seller payment-receipt endpoint records only a seller-reported, explicitly unverified attestation that the buyer paid the seller directly. It does not claim RINOVYX received buyer funds or independently verified the transfer.
+- The Founder-approved V1 money-flow correction in this tracker supersedes mediated checkout, buyer receipt verification and seller receiving-account verification as V1 requirements. Do not restore the legacy buyer-receipt endpoints as part of V1 without a new Founder decision.
+- The provider-neutral storage adapter is not proof that a private bucket, credentials or a production storage account is provisioned.
 
 Remaining acceptance:
-- Configure provider credentials only in an approved private environment and verify upload, HEAD and DELETE behavior against the actual private bucket.
-- Buyer-authorized evidence metadata/history retrieval and short-lived object-specific download URLs are implemented in migration 073 and the public API. Remaining acceptance is real private-provider configuration and staging verification, duplicate/idempotency handling, support review transitions and authoritative payment verification. Keep evidence submitted/unverified until an approved source confirms payment.
-- Expand tests for unauthorized/cross-tenant access, invalid and oversized files, duplicate submissions, provider failures and evidence lifecycle.
+- Keep legacy buyer receipt upload/status/confirmation inaccessible in the V1 public journey and retain historical evidence without destructive migration.
+- Verify any private product-media storage use separately from buyer payment evidence; do not reuse a buyer-receipt object path or token for seller media.
+- Complete privacy, retention and deletion review for any private media capability before private-pilot activation.
 
-## 4. Mediated order lifecycle, privacy, stock and fulfilment — PARTIAL; PUBLIC CHECKOUT MUST STAY CLOSED
+## 4. Direct-settlement order intent, privacy, stock and fulfilment — PARTIAL
 
 Verified:
-- Public storefront order submission currently returns `503 mediated_checkout_not_ready` and does not write to PostgreSQL.
-- Migrations 064–070 add stock reservation, buyer status access, private buyer-contact separation, legacy-note scrubbing, public availability filtering and restricted SQL function grants.
-- Migration 071 replaces the public order SQL function with a forward-only definition that revalidates explicit product availability and tracked stock quantity inside the transaction; its runtime grant remains restricted to `infinyx_app`.
-- The PostgreSQL security integration test now inspects the installed order function definition and asserts the active-status and sufficient-stock predicates.
-- Inventory and fulfilment APIs and tests exist.
-- The mediated-checkout security gate documents the missing requirements.
+- The public storefront exposes a direct-settlement order-intent route. It creates a seller-side draft order and records versioned buyer terms; it is not a payment checkout and does not route buyer funds through RINOVYX.
+- Buyer pays the seller directly. RINOVYX does not receive, hold, route, verify, refund or disburse buyer purchase funds.
+- Buyer contact is encrypted at rest. Seller contact retrieval is constrained by buyer consent and immutable acquisition provenance; seller-owned acquisition must be proven at the trusted database boundary. Agent/platform/unknown provenance must not disclose private buyer contact to the seller.
+- Seller confirmation, fulfilment and seller-reported payment attestation are separate events. The attestation is explicitly unverified and does not mean RINOVYX received funds.
+- Commission assessment requires the seller attestation, fulfilled eligible order, immutable financial snapshots and accepted commission policy/category-rate snapshots. Campaign attribution is not itself a commission eligibility condition.
+- The public buyer receipt upload, buyer receipt confirmation and buyer-token status routes are intentionally retired from V1; do not describe them as launch requirements.
+- PR #228 composes the API/BFF parser boundary, buyer-contact provenance gate, unique migration sequence and browser journey fixes into one technical candidate.
 
 Remaining acceptance:
-- Implement buyer-private order submission without placing buyer PII in seller-visible customer/order projections.
-- Bind seller account/version, order amount/currency snapshot and terms-consent evidence to accepted orders according to the approved contract.
-- Implement idempotency, atomic order/stock behavior, secure buyer status-token issuance and revocation, and privacy-minimized status responses.
-- Complete buyer/seller mediated lifecycle, cancellation, return, complaint and audit history.
-- Prove concurrency, rollback, retry and cross-tenant protections with database-backed tests.
-- Do not remove the 503 gate until every release-blocking test passes in private staging.
+- Complete seller onboarding through workspace/store creation, product publication and the authenticated seller panel.
+- Complete the seller-facing order lifecycle, fulfilment, cancellation/return/complaint and append-only support history.
+- Verify stock concurrency, atomic order/snapshot creation, retry/idempotency and cross-tenant protection with PostgreSQL integration tests.
+- Prove the seller-side order/attestation/commission path through the authenticated UI, not only API and database tests.
+- Keep buyer checkout, buyer receipt upload, payment collection and platform custody of buyer funds out of V1.
 
 ## 5. Policies, consent, privacy and support — PARTIAL
 
@@ -107,20 +108,23 @@ Remaining acceptance:
 ## 8. Integrated acceptance, security, recovery and private-pilot readiness — PARTIAL
 
 Verified:
-- CI run `49039794446` (run #6231) passed all 10 jobs for exact head `4c9e6dd7c621134bc1bfd341cb6ae0723399b5dc`, including Node 22/24 on Ubuntu/macOS/Windows, PostgreSQL RLS, historical upgrade to 69 migrations, dependency audit and Keycloak/PostgreSQL BFF interoperability.
-- Receipt evidence upload implementation and migration 072 are included in the green run above; the real provider secret/configuration and device-level validation remain private-pilot tasks.
-- The current head also hardens Smart Marketing Agent context selection so drafts are generated only for active, non-archived products with positive tracked stock (or untracked stock). The API tests assert both SQL predicates.
-- iPhone/iPad PWA-style installation is now implemented for the authenticated private demo: iOS standalone metadata, a localized Safari “Add to Home Screen” helper (including iPadOS desktop-mode detection), a scoped service worker that caches only the manifest/icon shell, and authenticated asset routes. `test/api/app.test.ts` covers the private route/session, manifest, icon, service-worker scope and the iOS installation instructions. The latest full CI result on the preceding iOS implementation commit passed all 10 jobs; subsequent line-break and regression-test changes are awaiting their own CI run.
-- iOS remains PWA-style, not a native App Store app. The dedicated 180×180 PNG Apple touch icon is implemented and covered by authenticated-route/PNG-signature tests. Physical iPhone/iPad verification of installation, launch, layout, icon rendering and session expiry remains a pilot acceptance item; desktop CI does not prove device-level iOS compatibility.
-- A green CI run proves the tested commit only; it does not close the outstanding V1 journeys.
-- PR #212 has no unresolved inline review threads at the time of inspection.
+- PR #228 technical candidate head: `87eaf9b9c09ecb4f3dc64888cc54623953679c5b`.
+- GitHub Actions CI run `49110158147`: all 10 jobs passed, including Node 22/24 across Ubuntu/macOS/Windows, PostgreSQL RLS, historical migration upgrade (80 migrations), dependency audit and Keycloak/BFF interoperability.
+- Browser E2E run `49110158169`: passed on the same exact head.
+- The combined candidate has 80 numbered migrations with no duplicate numeric prefixes.
+- The separate Cloudflare Workers and Pages GitHub App check `Workers Builds: infinyx` failed. Its metadata references a service path under a production namespace, but this does not prove a successful deployment or live traffic. Do not modify or disconnect the integration without Founder verification.
+- The default runtime remains private/non-production; private staging is not provisioned. Green CI does not prove external identity, storage, database, bank, DNS, monitoring or deployment resources exist.
+- The current approved V1 financial boundary is seller-reported direct-settlement attestation plus independent platform-finance verification of commission payments owed to RINOVYX. Automatic merchant suspension is prohibited in V1.
 
 Remaining acceptance:
-- Add and pass the complete synthetic journey: seller onboarding → store/product publication → consented storefront visit → mediated order → receipt evidence → buyer status tracking → fulfilment/support → commission calculation → simulated settlement.
-- Add mobile browser end-to-end coverage and verify responsive seller/buyer journeys.
+- Add and pass the complete synthetic journey: seller onboarding → workspace/store/product publication → storefront order intent → seller confirmation → fulfilment → seller payment attestation → commission calculation → statement close → simulated seller commission settlement and independent finance review.
+- Complete all category-rate, mixed-category, gross-before-store-discount, currency precision and immutable-policy snapshot tests.
+- Complete subscription catalog, invoice, payment reconciliation and entitlement activation before offering paid plans.
+- Complete mobile browser end-to-end coverage and physical device validation for PWA behavior.
 - Perform non-production backup and restore verification with documented recovery evidence.
 - Verify security controls, rate limits, trusted proxy assumptions, storage failure behavior, audit redaction and cross-tenant isolation.
-- Review the Cloudflare bot's reported failed, not-deployed build for commit `3f8dac8` as a configuration anomaly; do not infer that a production deployment occurred from that bot comment.
+- Complete Iran legal/tax review before public paid activation.
+- Keep buyer checkout, buyer receipt evidence and automatic suspension disabled unless the Founder changes the V1 policy.
 
 ## Latest execution update — 2026-12-13
 
