@@ -85,7 +85,7 @@ function selectProductSticker(category: string, productName: string): string {
 
 function buildCallToAction(destinationUrl: string | null, productName: string): string {
   if (destinationUrl) return "اگه خواستی جزئیات «" + productName + "» رو ببینی یا درخواست خریدش رو ثبت کنی، از این لینک وارد صفحه فروشگاه شو: " + destinationUrl;
-  return "برای دیدن جزئیات «" + productName + "» و ثبت درخواست خریدش، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
+  return "اگه دوست داشتی جزئیات «" + productName + "» رو ببینی و درخواست خریدش رو ثبت کنی، کافیه از لینک رسمی فروشگاه در RINOVYX وارد بشی.";
 }
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
