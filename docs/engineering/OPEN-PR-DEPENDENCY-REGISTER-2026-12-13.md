@@ -228,3 +228,8 @@ PR #216 and PR #225 both rename the private npm package from `infinyx` to `rinov
 PR #216 also adds a unique historical-branding note to `docs/security/RINOVYX-SECURITY-FOUNDATION-001.md`; preserve that document update separately. Its partial README rewrite overlaps PR #224's full active-V1 README and should not replace the latter.
 
 PR #225 exact head `7a8ababf933a8014040ecc8e49caa6d6223cee66` passed all 10 GitHub Actions jobs on push (`49104970841`), including PostgreSQL, Keycloak and the Node 22/24 matrix. No pull_request-event CI run was found for its V1 base. Its separate Cloudflare Workers check failed and did not constitute a failed GitHub Actions job.
+## 14. PR #226 repository contribution and security reporting review — 2026-12-13
+
+PR #226 adds `.github/PULL_REQUEST_TEMPLATE.md`, `CONTRIBUTING.md` and `SECURITY.md`. The inspected content is coherent with the non-production status and approval boundaries: it requires exact-SHA evidence, discourages unreviewed destructive cleanup, preserves tenant/security controls, and directs suspected vulnerabilities away from public issues and pull requests.
+
+CI evidence is incomplete on exact head `5ba44902d3e436ec979eace2b666458a047bae29`: two push runs were cancelled, one dependency-audit job completed successfully, and no pull_request-event run was found for the active V1 base. Treat the PR as documentation-reviewed but not fully CI-validated. PR #226 remains Draft and unmerged.
