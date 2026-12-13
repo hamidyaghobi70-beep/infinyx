@@ -98,3 +98,15 @@ The MVP still requires human evidence review. It does not verify bank refunds au
 ## DEC-FIN-09 due-review queue addendum — 2026-12-13
 
 The authenticated platform-finance API exposes `GET /platform/finance/commission-reviews`. It returns a privacy-minimized list of due seller payment-receipt events from the durable outbox, including the database receipt time, due time, order status, amount and currency. It does not label a receipt as unpaid, does not expose buyer contact data or receipt object keys, and does not mutate statements, payments, ledger entries or merchant access. The queue is a manual-review aid only. No worker, scheduler, automatic suspension or access restriction is activated in V0.1. Review acknowledgement/resolution workflow and operational notice delivery remain outstanding.
+
+
+## Founder-approved V1 direct settlement boundary (2026-12-13)
+
+This V1 contract is limited to RINOVYX's own revenue. Buyer purchase funds are paid directly by buyer to seller outside RINOVYX; the platform does not receive, route, hold, verify, refund or disburse those funds.
+
+- Seller-side sale/payment-received records are seller attestations for commission accounting. They do not mean RINOVYX processed or independently verified the buyer's payment.
+- Commission assessment creates the seller's obligation to RINOVYX from the approved immutable sale snapshot and applicable accepted policy.
+- Merchant payment submissions in this runtime are payments of the merchant's own commission obligation to RINOVYX. Independent finance verification applies only to this platform-revenue payment, not to the buyer's purchase transfer.
+- Subscription fees are a separate platform-revenue class and must not be mixed with commission statements or receipts.
+- Keep all amounts as integer IRR in V1. No buyer-fund custody, seller payout, escrow, wallet, or buyer-payment provider integration is in scope.
+- The existing 24-hour manual finance review rule, where applicable to seller commission obligations, does not authorize automatic suspension or growth-service restriction.
