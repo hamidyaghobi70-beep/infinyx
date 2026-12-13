@@ -77,6 +77,38 @@ it("acquires and releases a provider-scoped database lease", async () => {
     ["bank-melli", "a".repeat(64), ownerId]);
 });
 
+it("does not fetch or advance a bank feed when another worker owns the lease", async () => {
+  const adapter = { fetchPostedTransactions: vi.fn() };
+  const cursorStore = { load: vi.fn(), save: vi.fn() };
+  const leaseStore = { acquire: vi.fn(async () => false), release: vi.fn() };
+  const servicePool = { query: vi.fn() };
+  const result = await runBankReconciliationCycle(
+    "bank-melli", adapter, cursorStore, leaseStore,
+    "00000000-0000-4000-8000-000000000001", servicePool as never
+  );
+  expect(result).toMatchObject({
+    providerCode: "bank-melli", leaseAcquired: false, processedCount: 0,
+    reprocessedCount: 0, matchedCount: 0, unmatchedCount: 0, duplicateCount: 0
+  });
+  expect(adapter.fetchPostedTransactions).not.toHaveBeenCalled();
+  expect(cursorStore.load).not.toHaveBeenCalled();
+  expect(cursorStore.save).not.toHaveBeenCalled();
+  expect(servicePool.query).not.toHaveBeenCalled();
+  expect(leaseStore.release).not.toHaveBeenCalled();
+});
+
+it("releases the lease after a provider failure without advancing the cursor", async () => {
+  const cursorStore = { load: vi.fn(async () => "cursor-1"), save: vi.fn() };
+  const adapter = { fetchPostedTransactions: vi.fn(async () => { throw new Error("provider unavailable"); }) };
+  const leaseStore = { acquire: vi.fn(async () => true), release: vi.fn(async () => true) };
+  await expect(runBankReconciliationCycle(
+    "bank-melli", adapter, cursorStore, leaseStore,
+    "00000000-0000-4000-8000-000000000001", { query: vi.fn() } as never
+  )).rejects.toThrow("provider unavailable");
+  expect(cursorStore.save).not.toHaveBeenCalled();
+  expect(leaseStore.release).toHaveBeenCalledOnce();
+});
+
 it("processes a page before advancing the cursor and reports reconciliation totals", async () => {
   const order: string[] = [];
   const query = vi.fn(async (sql: string) => {
