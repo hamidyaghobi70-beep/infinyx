@@ -20,6 +20,7 @@ exports.up = pgm => {
       seller_response_code varchar(32) CHECK (seller_response_code IN (
         'received','reviewing','need_buyer_action','cannot_process','closed_no_order_change'
       )),
+      buyer_response_code varchar(32) CHECK (buyer_response_code IN ('confirm_request','cannot_provide','withdraw_request')),
       submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       closed_at timestamptz,
@@ -29,7 +30,14 @@ exports.up = pgm => {
         REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
       CHECK ((state = 'closed') = (closed_at IS NOT NULL)),
       CHECK ((seller_response_code IS NULL) = (seller_actor_user_id IS NULL)),
-      CHECK ((state = 'open' AND seller_response_code IS NULL) OR (state IN ('responded','closed') AND seller_response_code IS NOT NULL))
+      CHECK (
+        (state = 'open' AND seller_response_code IS NULL)
+        OR (state = 'responded' AND seller_response_code IS NOT NULL)
+        OR (state = 'closed' AND (
+          (seller_response_code = 'closed_no_order_change' AND seller_actor_user_id IS NOT NULL)
+          OR (buyer_response_code = 'withdraw_request' AND seller_response_code IS NULL AND seller_actor_user_id IS NULL)
+        ))
+      )
     );
 
     CREATE UNIQUE INDEX rinovyx_public_order_cases_one_active_type_idx
@@ -46,12 +54,12 @@ exports.up = pgm => {
       actor_kind varchar(16) NOT NULL CHECK (actor_kind IN ('buyer','seller')),
       actor_user_id uuid,
       event_code varchar(32) NOT NULL CHECK (event_code IN (
-        'case_submitted','seller_received','seller_reviewing',
+        'case_submitted','buyer_action_submitted','seller_received','seller_reviewing',
         'buyer_action_requested','seller_cannot_process','case_closed_no_order_change'
       )),
       occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       CHECK ((actor_kind = 'seller') = (actor_user_id IS NOT NULL)),
-      CHECK ((actor_kind = 'buyer' AND event_code = 'case_submitted') OR (actor_kind = 'seller' AND event_code <> 'case_submitted')),
+      CHECK ((actor_kind = 'buyer' AND event_code IN ('case_submitted','buyer_action_submitted')) OR (actor_kind = 'seller' AND event_code NOT IN ('case_submitted','buyer_action_submitted'))),
       FOREIGN KEY (tenant_id, case_id)
         REFERENCES public.rinovyx_public_order_cases(tenant_id, case_id) ON DELETE RESTRICT
     );
@@ -78,7 +86,7 @@ exports.up = pgm => {
     REVOKE ALL ON public.rinovyx_public_order_cases FROM infinyx_app;
     REVOKE ALL ON public.rinovyx_public_order_case_events FROM infinyx_app;
     GRANT SELECT ON public.rinovyx_public_order_cases TO infinyx_app;
-    GRANT UPDATE (state, seller_response_code, updated_at, closed_at, seller_actor_user_id)
+    GRANT UPDATE (state, seller_response_code, buyer_response_code, updated_at, closed_at, seller_actor_user_id)
       ON public.rinovyx_public_order_cases TO infinyx_app;
     GRANT SELECT, INSERT ON public.rinovyx_public_order_case_events TO infinyx_app;
     REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
@@ -210,6 +218,7 @@ exports.up = pgm => {
             'reasonCode', cases.reason_code,
             'state', cases.state,
             'sellerResponseCode', cases.seller_response_code,
+            'buyerResponseCode', cases.buyer_response_code,
             'submittedAt', cases.submitted_at,
             'updatedAt', cases.updated_at,
             'closedAt', cases.closed_at,
@@ -236,10 +245,63 @@ exports.up = pgm => {
     END;
     $function$;
 
+    CREATE FUNCTION public.rinovyx_buyer_respond_to_order_case(
+      requested_token_hash bytea,
+      requested_case_id uuid,
+      requested_action_code text
+    )
+    RETURNS jsonb
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    SET row_security = off
+    AS $function$
+    DECLARE
+      target_case record;
+      next_state text;
+    BEGIN
+      IF requested_token_hash IS NULL OR octet_length(requested_token_hash) <> 32
+         OR requested_case_id IS NULL
+         OR requested_action_code NOT IN ('confirm_request','cannot_provide','withdraw_request') THEN
+        RETURN NULL;
+      END IF;
+      SELECT cases.case_id, cases.tenant_id, cases.state, cases.seller_response_code
+        INTO target_case
+        FROM public.rinovyx_public_order_receipt_confirmations confirmation
+        JOIN public.rinovyx_public_order_cases cases
+          ON cases.tenant_id = confirmation.tenant_id
+         AND cases.order_id = confirmation.order_id
+       WHERE confirmation.token_hash = requested_token_hash
+         AND confirmation.expires_at > clock_timestamp()
+         AND cases.case_id = requested_case_id
+       FOR UPDATE OF cases;
+      IF NOT FOUND OR target_case.state <> 'responded'
+         OR target_case.seller_response_code <> 'need_buyer_action' THEN
+        RETURN NULL;
+      END IF;
+      next_state := CASE WHEN requested_action_code = 'withdraw_request' THEN 'closed' ELSE 'open' END;
+      UPDATE public.rinovyx_public_order_cases
+         SET state = next_state,
+             buyer_response_code = requested_action_code,
+             seller_response_code = NULL,
+             seller_actor_user_id = NULL,
+             updated_at = clock_timestamp(),
+             closed_at = CASE WHEN next_state = 'closed' THEN clock_timestamp() ELSE NULL END
+       WHERE tenant_id = target_case.tenant_id AND case_id = target_case.case_id;
+      INSERT INTO public.rinovyx_public_order_case_events
+        (event_id, tenant_id, case_id, actor_kind, event_code)
+      VALUES
+        (gen_random_uuid(), target_case.tenant_id, target_case.case_id, 'buyer', 'buyer_action_submitted');
+      RETURN jsonb_build_object('caseId', target_case.case_id, 'state', next_state, 'buyerResponseCode', requested_action_code);
+    END;
+    $function$;
+
     REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_order_case(bytea,text,text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_order_cases(bytea) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.rinovyx_buyer_respond_to_order_case(bytea,uuid,text) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_submit_buyer_order_case(bytea,text,text) TO PUBLIC;
     GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_order_cases(bytea) TO PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_buyer_respond_to_order_case(bytea,uuid,text) TO PUBLIC;
   `);
 };
 
