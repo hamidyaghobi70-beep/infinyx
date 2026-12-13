@@ -152,13 +152,13 @@ export function createRinovyxMarketingDraft(
   const lowerSellerCopy = (productDescription + " " + businessDescription).toLocaleLowerCase("en-US");
   const claimReviewReasons: string[] = [];
   if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerSellerCopy)) {
-    claimReviewReasons.push("توضیح محصول حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
+    claimReviewReasons.push("متن ثبت‌شده فروشنده حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
   }
   if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerSellerCopy)) {
-    claimReviewReasons.push("توضیح محصول حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
+    claimReviewReasons.push("متن ثبت‌شده فروشنده حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
   }
   if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerSellerCopy)) {
-    claimReviewReasons.push("ادعای اصالت یا اصل‌بودن محصول شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
+    claimReviewReasons.push("ادعای اصالت یا اصل‌بودن در متن ثبت‌شده شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
   }
   const approvedProductDescription = claimReviewReasons.length === 0 ? productDescription : "";
   const approvedBusinessDescription = claimReviewReasons.length === 0 ? businessDescription : "";
