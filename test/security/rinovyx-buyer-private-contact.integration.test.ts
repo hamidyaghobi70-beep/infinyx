@@ -159,7 +159,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
   });
 
   it("publishes only available products and disables legacy mediated buyer-order SQL functions", async () => {
-    const result = await adminPool.query<{ storefront_definition: string; order_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean }>(`
+    const result = await adminPool.query<{ storefront_definition: string; order_definition: string; storefront_public_execute: boolean; storefront_runtime_execute: boolean; order_public_execute: boolean; order_runtime_execute: boolean; encrypted_order_definition: string; encrypted_order_public_execute: boolean; encrypted_order_runtime_execute: boolean; legacy_direct_runtime_execute: boolean; buyer_contact_read_definition: string; buyer_contact_read_public_execute: boolean; buyer_contact_read_runtime_execute: boolean }>(`
       SELECT pg_get_functiondef('public.rinovyx_get_public_storefront(text)'::regprocedure) AS storefront_definition,
              pg_get_functiondef('public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)'::regprocedure) AS order_definition,
              EXISTS (
@@ -175,7 +175,24 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                WHERE p.oid = 'public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)'::regprocedure
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS order_public_execute,
-             has_function_privilege('infinyx_app', 'public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)', 'EXECUTE') AS order_runtime_execute
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_public_storefront_order(text,text,text,text,text,jsonb,text,text)', 'EXECUTE') AS order_runtime_execute,
+             pg_get_functiondef('public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure) AS encrypted_order_definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS encrypted_order_public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS encrypted_order_runtime_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS legacy_direct_runtime_execute,
+             pg_get_functiondef('public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS buyer_contact_read_definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS buyer_contact_read_public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)', 'EXECUTE') AS buyer_contact_read_runtime_execute
     `);
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]!.storefront_definition).toMatch(/availability_status\s*=\s*'active'/iu);
@@ -188,6 +205,15 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.storefront_runtime_execute).toBe(true);
     expect(result.rows[0]!.order_public_execute).toBe(false);
     expect(result.rows[0]!.order_runtime_execute).toBe(false);
+    expect(result.rows[0]!.encrypted_order_definition).toMatch(/buyer_name !~ '\^v1\[\.\]/u);
+    expect(result.rows[0]!.encrypted_order_definition).toMatch(/set_config\('app\.rinovyx_buyer_name_ciphertext'/u);
+    expect(result.rows[0]!.encrypted_order_public_execute).toBe(false);
+    expect(result.rows[0]!.encrypted_order_runtime_execute).toBe(true);
+    expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
+    expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
+    expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
   });
 
 
