@@ -49,8 +49,8 @@ describe("RINOVYX suspension API boundary", () => {
     const app = await authenticatedApp();
     const response = await request(app).post("/commission/suspensions/start")
       .query({ tenantId: "tenant-a" }).send({});
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
   });
 
   it("rejects unexpected fields on suspension commands", async () => {
