@@ -132,12 +132,6 @@ async function newPage(workspaceResponse) {
   let profilePatchStartedResolve;
   const profilePatchStarted = new Promise(resolve => { profilePatchStartedResolve = resolve; });
   const profilePatchGate = new Promise(resolve => { releaseProfilePatch = resolve; });
-  let releaseMemberPatch;
-  let memberPatchStartedResolve;
-  let memberPatchFinishedResolve;
-  const memberPatchStarted = new Promise(resolve => { memberPatchStartedResolve = resolve; });
-  const memberPatchFinished = new Promise(resolve => { memberPatchFinishedResolve = resolve; });
-  const memberPatchGate = new Promise(resolve => { releaseMemberPatch = resolve; });
   const apiState = {
     csrfToken: "browser-test-csrf",
     sessionRequests: 0,
@@ -145,11 +139,6 @@ async function newPage(workspaceResponse) {
     holdNextProfilePatch: false,
     profilePatchStarted,
     releaseProfilePatch: () => releaseProfilePatch(),
-    holdNextMemberPatch: false,
-    memberPatchStarted,
-    memberPatchFinished,
-    releaseMemberPatch: () => releaseMemberPatch(),
-    memberGetRequests: 0,
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
@@ -158,7 +147,6 @@ async function newPage(workspaceResponse) {
       { role: "admin", status: "active" },
       { role: "editor", status: "active" }
     ],
-    memberUpdates: [],
     financeQueue: [
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
@@ -401,32 +389,10 @@ async function newPage(workspaceResponse) {
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
   });
   await page.route("**/api/tenant/members**", async route => {
-    const request = route.request();
-    if (request.method() === "GET") {
-      apiState.memberGetRequests++;
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ members: apiState.members }) });
-      return;
-    }
-    const match = new URL(request.url()).pathname.match(/\/tenant\/members\/([^/]+)\/status$/u);
-    if (request.method() === "PATCH" && match && request.headers()["x-infinyx-csrf"] === "browser-test-csrf") {
-      const member = apiState.members.find(item => item.membershipId === match[1]);
-      if (!member) {
-        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "membership_not_found" }) });
-        return;
-      }
-      if (apiState.holdNextMemberPatch) {
-        apiState.holdNextMemberPatch = false;
-        memberPatchStartedResolve();
-        await memberPatchGate;
-      }
-      const body = request.postDataJSON();
-      member.status = body.status;
-      apiState.memberUpdates.push({ membershipId: match[1], status: body.status });
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "updated" }) });
-      memberPatchFinishedResolve();
-      return;
-    }
-    await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ members: apiState.members })
+    });
   });
   await page.route("**/api/workspaces", async route => {
     await route.fulfill({
