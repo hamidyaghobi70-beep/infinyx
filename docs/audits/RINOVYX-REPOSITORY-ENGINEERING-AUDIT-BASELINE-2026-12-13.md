@@ -278,3 +278,17 @@ The active V1 branch continued receiving commits while this audit was being writ
 - The latest observed V1 head is `5a69246b9231471968bf4ed126566451853e6dd9`. Its latest commit changes only the integrated execution tracker; PR #212 currently lists 103 changed files and remains Draft. A new CI run #6583 was queued for that head at the time of this observation.
 
 **Review requirement:** confirm the commission rule against the current founder-approved commercial policy before accepting the change. The seller attestation is explicitly unverified and must not be described as independent payment verification or as evidence that RINOVYX received funds. The current head's queued CI result must be checked before relying on it.
+
+
+### F-11 — Agent platform foundations are not equivalent to a live multi-agent AI system
+
+**Severity:** P2 capability/maturity classification  
+**Status:** Confirmed in the inspected V1 source
+
+The V1 code currently exposes one centrally operated Smart Marketing Agent. The marketing API route uses `RinovyxLocalAgentOrchestrator` and a deterministic local draft generator, with product/store context fetched inside an authenticated tenant transaction. The generic `AgentModule` defaults to `DisabledModelPort` and explicitly registers no HTTP routes, tools, memory adapter, external provider or protected operation. The AI usage-reservation module describes itself as a pure state machine that must be persisted transactionally before provider dispatch; it is not itself durable usage accounting.
+
+The agent catalog denies publication, outbound messaging, delegation, price changes, refunds, payouts, settlement finalization and dispute resolution. It does not dispatch separate sales, support, finance, analytics or product-specialist agents.
+
+The catalog's approval map also contains entries for `product.propose_update` and `finance.reconciliation.propose`, although those operations are not in the currently allowed operation list and are denied before the approval class is evaluated. These appear to be dormant/future policy entries.
+
+**Required remediation:** maintain this distinction in all engineering/product claims. Before enabling external model providers or additional agents, implement durable tenant-scoped usage reservation/settlement, provider dispatch authorization, approval evidence, audit and failure reconciliation. Remove or clearly label unreachable approval entries until their operations are intentionally enabled and tested.
