@@ -8,6 +8,8 @@ export interface RinovyxMarketingProductContext {
   readonly websiteUrl: string | null;
   readonly productName: string;
   readonly productDescription: string | null;
+  /** Optional seller-supplied category; never inferred from product text. */
+  readonly productCategory?: string | null;
   readonly priceMinorUnits: string;
   readonly currencyCode: string | null;
   readonly channel: RinovyxMarketingChannel;
@@ -38,6 +40,8 @@ export interface RinovyxMarketingDraft {
   readonly missingInformation: readonly string[];
   /** Heuristic suggestions only; these are not measured customer segments. */
   readonly audienceHypotheses: readonly string[];
+  /** Claims detected by conservative keyword rules and requiring human evidence review. */
+  readonly claimReviewReasons: readonly string[];
   /** Channel-specific execution guidance; no publishing is performed. */
   readonly contentStrategy: string;
   readonly campaignBrief: RinovyxMarketingCampaignBrief;
@@ -125,6 +129,7 @@ export function createRinovyxMarketingDraft(
   const productName = clean(context.productName, 160) || "محصول";
   const productDescription = clean(context.productDescription, 1000);
   const businessDescription = clean(context.businessDescription, 500);
+  const productCategory = clean(context.productCategory ?? null, 80);
   const destinationUrl = safeDestination(context.websiteUrl);
   const hasProductName = Boolean(clean(context.productName, 160));
   const hasValidPrice = /^\d{1,18}$/u.test(context.priceMinorUnits) && BigInt(context.priceMinorUnits) > 0n;
@@ -142,9 +147,9 @@ export function createRinovyxMarketingDraft(
   const detail = productDescription || "برای این محصول هنوز توضیحات کافی ثبت نشده است؛ پیش از انتشار، مشخصات دقیق آن را تکمیل کنید.";
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const variants: [string, string, string] = [
-    "«" + productName + "»؛ معرفی کوتاه از " + storeName + ". " + detail,
-    "چه چیزی باید درباره «" + productName + "» بدانید؟ " + detail + " مشخصات ثبت‌شده را پیش از تصمیم‌گیری بررسی کنید.",
-    "از فروشگاه " + storeName + ": «" + productName + "». " + (business ? business + " " : "") + detail
+    "معرفی محصول | «" + productName + "» از " + storeName + ". " + detail,
+    "راهنمای بررسی | پیش از انتخاب «" + productName + "»، این اطلاعات ثبت‌شده را بررسی کنید: " + detail,
+    "معرفی فروشگاه | " + storeName + "؛ «" + productName + "». " + (business ? business + " " : "") + detail
   ];
   const variantAngles: [string, string, string] = ["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl);
@@ -157,10 +162,24 @@ export function createRinovyxMarketingDraft(
     - (hasValidPrice ? 0 : 15)
     - (hasCurrency ? 0 : 10)
     - (destinationUrl ? 0 : 30));
+  const audienceBasis = productCategory
+    ? "دسته ثبت‌شده «" + productCategory + "»"
+    : "محصول «" + productName + "» و موضوعی که در توضیحات آن آمده است";
   const audienceHypotheses = [
-    "افرادی که به موضوع یا کاربردی که در توضیحات واقعی محصول آمده علاقه‌مندند؛ این فرضیه باید با داده واقعی آزموده شود.",
-    "بازدیدکنندگانی که پیش از تصمیم خرید، مشخصات و شرایط محصول را بررسی می‌کنند."
+    "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند؛ این فقط نقطه شروع آزمون است و بخش واقعی بازار اثبات‌شده نیست.",
+    "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + productName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
   ];
+  const lowerDescription = productDescription.toLocaleLowerCase("en-US");
+  const claimReviewReasons: string[] = [];
+  if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerDescription)) {
+    claimReviewReasons.push("توضیح محصول حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
+  }
+  if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerDescription)) {
+    claimReviewReasons.push("توضیح محصول حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
+  }
+  if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerDescription)) {
+    claimReviewReasons.push("ادعای اصالت یا اصل‌بودن محصول شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
+  }
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
@@ -178,8 +197,15 @@ export function createRinovyxMarketingDraft(
     destinationUrl,
     missingInformation,
     audienceHypotheses,
+    claimReviewReasons,
     contentStrategy: CHANNEL_STRATEGY[context.channel],
-    campaignBrief: { ...CHANNEL_CAMPAIGN_BRIEF[context.channel], executionMode: "manual_review_only" },
+    campaignBrief: {
+      ...CHANNEL_CAMPAIGN_BRIEF[context.channel],
+      messagePillar: productDescription
+        ? "محور پیام باید به این اطلاعات ثبت‌شده محدود بماند: " + productDescription.slice(0, 120)
+        : "ابتدا اطلاعات واقعی و قابل بررسی محصول تکمیل شود.",
+      executionMode: "manual_review_only"
+    },
     readinessScore,
     recommendedActions,
     safetyNotes: [
