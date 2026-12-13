@@ -151,6 +151,28 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
 @media(max-width:640px){.seller-help-fab{inset:auto 14px 14px auto}.seller-help-panel{inset:auto 14px 70px 14px;width:auto;max-height:70vh}.context-help-trigger{width:27px;height:27px}}
 @media(prefers-reduced-motion:reduce){.context-help-trigger,.seller-help-fab{transition:none}}
 
+
+    /* RINOVYX electric-orange accents: restrained, readable, and consistent. */
+    :root{--rinovyx-orange:#ff8a24;--rinovyx-orange-soft:rgba(255,138,36,.14)}
+    .heading h1,.section-head h2,.panel h2,.panel h3,.table-title h3,
+    .seller-quickstart h2,.seller-help-head h2{color:var(--rinovyx-orange)}
+    .eyebrow,.nav-icon,.stat-icon,.avatar,.auth-entry .auth-entry-icon{color:var(--rinovyx-orange)}
+    .nav a.active{box-shadow:inset -3px 0 var(--rinovyx-orange)}
+    .nav a:hover .nav-icon,.nav a.active .nav-icon{color:#ffad59}
+    .action-button{border:1px solid #ff9a3d;background:linear-gradient(135deg,#ff9a2f,#e96c12);color:#17100a;box-shadow:0 5px 16px rgba(255,122,26,.14);font-weight:800}
+    .action-button:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 7px 20px rgba(255,122,26,.2)}
+    .action-button:disabled{background:#493323;border-color:#76502f;color:#c7a17c;box-shadow:none}
+    .action-button:focus-visible,.retry-button:focus-visible,.context-help-trigger:focus-visible{outline:2px solid #ffad59;outline-offset:3px}
+    .stat-icon{background:rgba(255,138,36,.12);border:1px solid rgba(255,138,36,.22)}
+    .totals b,.seller-quickstart .eyebrow{color:#ff9a3d}
+    .context-help-trigger{border-color:rgba(255,138,36,.55);background:rgba(255,138,36,.12);color:#ffad59}
+    .seller-help-fab .help-glyph{background:rgba(255,138,36,.16);color:#ffad59}
+    .seller-help-panel{background:#000!important;color:#fff!important}
+    .seller-help-panel .seller-help-head h2,.seller-help-panel .seller-help-copy,
+    .seller-help-panel .seller-help-copy p,.seller-help-panel .seller-help-copy li,
+    .seller-help-panel .seller-help-links a,.seller-help-panel .seller-help-close{color:#fff!important}
+    .seller-help-panel .seller-help-links a{background:#111!important;border-color:#444!important}
+
   </style>
 </head>
 <body>
