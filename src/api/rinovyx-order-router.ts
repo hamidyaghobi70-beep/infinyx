@@ -103,13 +103,6 @@ function formatMinor(value: string, exponent: number): string {
   return `${minor / scale}.${(minor % scale).toString().padStart(exponent, "0")}`;
 }
 function fail(response: Response, error: unknown): void {
-  if (process.env.NODE_ENV === "test" && error instanceof Error) {
-    const detail = error as Error & { code?: string; where?: string; table?: string; routine?: string };
-    console.error("RINOVYX order route persistence failure", {
-      message: detail.message, code: detail.code, where: detail.where,
-      table: detail.table, routine: detail.routine
-    });
-  }
   if (error instanceof MerchantSuspendedError) response.status(423).json({ error: "merchant_suspended" });
   else if (error instanceof TenantAuthorizationError) response.status(404).json({ error: "tenant_not_found" });
   else if (error instanceof TenantPersistenceError) response.status(503).json({ error: "tenant_service_unavailable" });
@@ -247,13 +240,6 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             (contact.email !== null && typeof contact.email !== "string") ||
             (contact.phone !== null && typeof contact.phone !== "string") ||
             (contact.notes !== null && typeof contact.notes !== "string")) {
-          if (process.env.NODE_ENV === "test") {
-            console.error("RINOVYX buyer contact returned an invalid ciphertext shape", {
-              contactType: typeof contact, nameType: typeof contact.name,
-              emailType: typeof contact.email, phoneType: typeof contact.phone,
-              notesType: typeof contact.notes
-            });
-          }
           return { kind: "encryption_unavailable" as const };
         }
 
@@ -270,10 +256,7 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
             phone: decryptBuyerContactField(contact.phone, "phone"),
             notes: decryptBuyerContactField(contact.notes, "notes")
           };
-        } catch (error) {
-          if (process.env.NODE_ENV === "test") {
-            console.error("RINOVYX buyer contact decryption failed", error instanceof Error ? error.message : String(error));
-          }
+        } catch {
           return { kind: "encryption_unavailable" as const };
         }
 
