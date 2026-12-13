@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import express, { Router, type Request, type Response, type RequestHandler, type ErrorRequestHandler } from "express";
+import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -228,7 +228,7 @@ async function readBoundedPrivateImageResponse(
   return Buffer.concat(chunks, totalBytes);
 }
 
-function readTenantSelector(request: Request, response: Response): string | null {
+function readTenantSelector(request: Request, response: ExpressResponse): string | null {
   const tenantId = request.query.tenantId;
   if (typeof tenantId !== "string" || tenantId.trim().length === 0 ||
       tenantId.length > TENANT_ID_MAX_LENGTH || CONTROL_CHARACTERS.test(tenantId)) {
@@ -244,7 +244,7 @@ function readBody(request: Request): Record<string, unknown> | null {
   return body as Record<string, unknown>;
 }
 
-function handleOperationError(response: Response, error: unknown): void {
+function handleOperationError(response: ExpressResponse, error: unknown): void {
   if (error instanceof MerchantSuspendedError) {
     response.status(423).json({ error: "merchant_suspended" });
     return;
@@ -354,7 +354,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
 
-  router.get("/store/profile", (request: Request, response: Response): void => {
+  router.get("/store/profile", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -401,7 +401,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.patch("/store/profile", (request: Request, response: Response): void => {
+  router.patch("/store/profile", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -521,7 +521,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.get("/store/products", (request: Request, response: Response): void => {
+  router.get("/store/products", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -562,7 +562,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.post("/store/products", (request: Request, response: Response): void => {
+  router.post("/store/products", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -690,7 +690,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.patch("/store/products/:productId", (request: Request, response: Response): void => {
+  router.patch("/store/products/:productId", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -815,7 +815,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.patch("/store/products/:productId/archive", (request: Request, response: Response): void => {
+  router.patch("/store/products/:productId/archive", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -945,7 +945,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     productImageContentTypeGuard,
     express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
     productImageBodyErrorHandler,
-    (request: Request, response: Response): void => {
+    (request: Request, response: ExpressResponse): void => {
       response.setHeader("Cache-Control", "no-store");
       response.setHeader("Referrer-Policy", "no-referrer");
       response.setHeader("X-Content-Type-Options", "nosniff");
@@ -1073,7 +1073,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }
   );
 
-  router.get("/store/products/:productId/image", (request: Request, response: Response): void => {
+  router.get("/store/products/:productId/image", (request: Request, response: ExpressResponse): void => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -1144,7 +1144,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.get("/store/storefront", (request: Request, response: Response): void => {
+  router.get("/store/storefront", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = readTenantSelector(request, response);
@@ -1182,7 +1182,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.patch("/store/storefront", (request: Request, response: Response): void => {
+  router.patch("/store/storefront", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = readTenantSelector(request, response);
@@ -1239,7 +1239,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
   });
 
 
-  router.post("/store/storefront/publish", (request: Request, response: Response): void => {
+  router.post("/store/storefront/publish", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = readTenantSelector(request, response);
@@ -1319,7 +1319,7 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
-  router.post("/store/storefront/unpublish", (request: Request, response: Response): void => {
+  router.post("/store/storefront/unpublish", (request: Request, response: ExpressResponse): void => {
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
     const tenantId = readTenantSelector(request, response);
