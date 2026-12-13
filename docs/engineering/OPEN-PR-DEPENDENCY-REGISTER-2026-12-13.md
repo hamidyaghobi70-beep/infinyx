@@ -241,3 +241,19 @@ The two prefix-082 migrations were compared directly:
 - PR #221 revokes all privileges from both `PUBLIC` and `infinyx_app`, then grants only `EXECUTE` back to `infinyx_app`.
 
 Both target the same three buyer order-case SECURITY DEFINER functions. Under the expected current ACL they converge on the same intended access, but the #221 form is stricter: it clears any pre-existing direct `infinyx_app` grant options before restoring only EXECUTE. For one canonical prefix-082 migration in a combined candidate, prefer the #221 reset-then-grant SQL after confirming the migration owner/runtime-role assumptions. Preserve the non-overlapping code and tests from both PRs. The duplicate-prefix checker still requires exactly one migration file with prefix 082.
+## 16. Founder-approved payment-evidence contract — blocking V1 discrepancy
+
+End-to-end source review of PR #221 found a material mismatch with the Founder-approved payment and commission workflow:
+
+- `src/api/rinovyx-public-storefront-router.ts` rejects the legacy buyer receipt-evidence and confirm-receipt endpoints with `buyer_receipt_evidence_not_in_v1`.
+- `src/api/rinovyx-order-router.ts` instead records a seller-only direct-payment attestation. The request accepts only an idempotency key; the persisted response labels it `seller_attestation`, `seller_reported_unverified`, `independentlyVerified: false`, and `platformReceivedFunds: false`.
+- `src/api/rinovyx-commission-router.ts` allows commission assessment after that seller attestation is persisted.
+- The source comments explicitly say this flow creates no 24-hour finance-review job, platform receivable or selling suspension.
+
+This conflicts with the approved business contract: the buyer pays the seller directly and then submits payment proof to RINOVYX; without buyer-submitted proof, the sale is not registered as commission-eligible. Seller commission settlement is a separate 24-hour process, independently verified by RINOVYX finance, with the agreed suspension rule when the seller fails to settle. Buyer evidence and seller commission settlement are distinct controls and must not be collapsed into seller self-attestation.
+
+**Integration gate:** do not treat the current PR #221 receipt/commission behavior as V1-final. The flow needs a Founder-policy-aligned redesign and tests for buyer-submitted evidence, no commission eligibility before that evidence, independent seller settlement/reconciliation, 24-hour suspension, auditability and idempotency. This is a product/financial-contract blocker, not a cosmetic review comment. No financial operation or production migration was performed.
+
+## 17. Migration ledger count correction for #220 + #221
+
+The active V1 base contains 78 numbered migration files. PR #220 adds one prefix-082 migration and updates the CI historical-upgrade assertion from 78 to 79. PR #221 adds two migrations (its own prefix-082 plus prefix-083), bringing its branch to 80 migration files. A combined candidate retaining one canonical prefix-082 migration and PR #221's prefix-083 must therefore contain **80** numbered migrations, not 79. The CI expected-current-count assertion from PR #220 must be reconciled to 80 when the duplicate prefix-082 files are collapsed. Tree inspection confirms no duplicate numeric prefixes within either individual PR head; the duplicate occurs only when the two prefix-082 variants are combined.
