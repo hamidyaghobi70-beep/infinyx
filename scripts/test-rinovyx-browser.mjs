@@ -343,6 +343,7 @@ try {
     await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
     await page.locator("#product-form [name=sku]").fill("SKU-TEST");
     await page.locator("#product-form [name=price]").fill("19.95");
+    await page.locator("#product-form [name=categoryCode]").selectOption("apparel");
     await page.locator("#product-form button[type=submit]").click();
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
