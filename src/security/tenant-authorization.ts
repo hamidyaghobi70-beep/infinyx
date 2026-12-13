@@ -115,6 +115,24 @@ const ROLE_PERMISSIONS: Readonly<Record<TenantRole, readonly TenantPermission[]>
 
 const PERMISSION_SET = new Set<string>(TENANT_PERMISSIONS);
 
+export interface TenantUiCapabilities {
+  readonly canManageStoreSettings: boolean;
+  readonly canReadMembers: boolean;
+  readonly canManageMembers: boolean;
+}
+
+/**
+ * Safe capability projection for seller UI affordances. Each API operation
+ * still performs its own transaction-scoped authorization check.
+ */
+export function getTenantUiCapabilities(role: TenantRole): Readonly<TenantUiCapabilities> {
+  return Object.freeze({
+    canManageStoreSettings: evaluateTenantPermission(role, "tenant.settings.manage"),
+    canReadMembers: evaluateTenantPermission(role, "tenant.members.read"),
+    canManageMembers: evaluateTenantPermission(role, "tenant.members.manage")
+  });
+}
+
 /** Pure, default-deny role-to-permission policy. Unknown actions are denied. */
 export function evaluateTenantPermission(role: TenantRole, permission: string): boolean {
   if (!PERMISSION_SET.has(permission)) return false;
