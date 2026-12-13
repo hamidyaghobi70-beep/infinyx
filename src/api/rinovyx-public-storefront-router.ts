@@ -4,6 +4,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 import type { Pool } from "pg";
 import { resolveRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
+import { createBuyerContactRequestDigest, encryptBuyerContact } from "../security/rinovyx-buyer-contact-encryption.js";
 
 
 const PUBLIC_STORE_SLUG = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
@@ -418,13 +419,26 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       termsAccepted: value.termsAccepted,
       shareContactWithSeller: value.shareContactWithSeller
     };
-    const requestDigest = createHash("sha256").update(JSON.stringify(normalized), "utf8").digest("hex");
+    let encryptedContact;
+    let requestDigest: string;
+    try {
+      requestDigest = createBuyerContactRequestDigest(normalized);
+      encryptedContact = encryptBuyerContact({
+        name: normalized.name,
+        email: normalized.email,
+        phone: normalized.phone,
+        notes: normalized.notes
+      });
+    } catch {
+      response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+      return;
+    }
     void pool.query<{ result: { orderId: string; replayed: boolean } }>(
-      `SELECT public.rinovyx_submit_direct_settlement_order_intent(
+      `SELECT public.rinovyx_submit_encrypted_direct_settlement_order_intent(
         $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10
       ) AS result`,
       [
-        slug, normalized.name, normalized.email, normalized.phone, normalized.notes,
+        slug, encryptedContact.name, encryptedContact.email, encryptedContact.phone, encryptedContact.notes,
         JSON.stringify(items), value.idempotencyKey, requestDigest,
         value.termsVersion, value.shareContactWithSeller
       ]
