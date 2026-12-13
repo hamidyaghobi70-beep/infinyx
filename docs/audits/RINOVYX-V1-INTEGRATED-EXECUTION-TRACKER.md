@@ -431,3 +431,20 @@ No production database migration, bank connection, real financial verification, 
 - PR #238 seller panel was aligned to the approved deep-purple, silver-white and cyan palette without replacing the approved R monogram. Exact head `ab9a05060b15d08100580f6a86929ae829647fbe` passed CI run `49152025522` (all 10 jobs) and Browser E2E run `49152025378`.
 - PR #238's membership authorization migration was renumbered to 094 to avoid collision with PR #233's 084–089, 091, 093 sequence and PR #235's 092. The combined migration path is now 084–094, with 090 already present in the integration baseline.
 - Integration dependency order remains #233 → #235 → #238. The branches have not been merged or rebased together; combined migration-history, shared-file and cross-PR integration tests remain mandatory. No provider bucket was configured, no production migration was run, and no deployment or public activation occurred.
+
+
+## Cross-PR integration dependency and overlap audit — 2026-12-13
+
+All five active implementation PRs target `integration/rinovyx-v1-technical-candidate-20261213`. Their standalone CI results do not prove a combined tree. A filename-overlap audit found:
+
+- #233 ↔ #234: CI and browser E2E workflow files.
+- #233 ↔ #235: CI and browser E2E workflow files, plus PostgreSQL RLS integration tests.
+- #233 ↔ #238: CI and browser E2E workflow files, tenant router, tenant transaction persistence, PostgreSQL RLS integration tests, security audit sink tests and tenant transaction tests.
+- #234 ↔ #235: CI and browser E2E workflow files, plus `public/index.html`.
+- #234 ↔ #238: CI and browser E2E workflow files, `public/index.html`, browser E2E script and API app tests.
+- #235 ↔ #238: CI and browser E2E workflow files, `public/index.html` and PostgreSQL RLS integration tests.
+- #233 ↔ #237: marketing-agent router test only. #237 is the parent marketing workstream; #239 was merged into #237's branch, not directly into the integration base.
+
+Recommended controlled integration order: #233 → #234 → #235 → #238, with #237 handled as a separate marketing integration after checking its single shared test file. Preserve the current standalone green commits as immutable evidence, then synchronize each subsequent branch to the updated integration candidate and resolve shared files explicitly. Re-run the complete CI and browser E2E matrix on the combined candidate. Do not fast-forward or merge any implementation PR solely because its standalone checks are green.
+
+This audit is a dependency map, not an integration or merge operation. No branch was force-updated, no PR was merged, and no production or shared database was changed.
