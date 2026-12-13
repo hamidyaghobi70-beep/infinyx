@@ -20,7 +20,7 @@ function createOrderPool() {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_active_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM tenants WHERE id")) {
@@ -51,7 +51,7 @@ function createDraftUpdatePool() {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_active_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
@@ -94,7 +94,7 @@ function createSellerPaymentAttestationPool() {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_active_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "owner", generation: 1, version: "1" }], rowCount: 1 };
       }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE OF orders")) {
@@ -168,7 +168,7 @@ function createBuyerContactPool(role: string) {
   const client = {
     query: async (sql: string) => {
       calls.push(sql);
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_active_tenant_membership")) {
         return { rows: [{
           membership_id: "00000000-0000-4000-8000-000000000020",
           role, status: "active", generation: 1, version: "1"
