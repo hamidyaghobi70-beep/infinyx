@@ -13,7 +13,7 @@ function activeSnapshot(
 ): RinovyxEntitlementSnapshot {
   return {
     storeId: "store-1",
-    planCode: "basic",
+    planCode: "base",
     planVersionId: "basic-v1",
     entitlementSetVersionId: "entitlements-v1",
     subscriptionStatus: "active",
