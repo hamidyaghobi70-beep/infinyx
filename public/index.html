@@ -1710,12 +1710,18 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     };
     const panel=document.getElementById("seller-help-panel"),title=document.getElementById("seller-help-title"),copy=document.getElementById("seller-help-copy"),close=document.getElementById("seller-help-close"),open=document.getElementById("seller-help-open");
     if(!panel||!title||!copy||!close||!open)return;
-    const render=(key)=>{
+    let returnFocusTarget=open;
+    const render=(key,trigger=open)=>{
+      returnFocusTarget=trigger;
       const data=guides[key]||["راهنمای این بخش","از توضیح کنار عنوان و پیام‌های داخل فرم برای تکمیل این قسمت استفاده کنید. اگر داده‌ای نمایش داده نمی‌شود، ابتدا اتصال حساب و انتخاب فروشگاه را بررسی کنید."];
       title.textContent=data[0];copy.replaceChildren();
       const p=document.createElement("p");p.textContent=data[1];copy.append(p);
       if(Array.isArray(data[2])&&data[2].length){const list=document.createElement("ol");data[2].forEach(item=>{const li=document.createElement("li");li.textContent=item;list.append(li)});copy.append(list)}
       panel.hidden=false;close.focus();
+    };
+    const dismiss=()=>{
+      panel.hidden=true;
+      (returnFocusTarget?.isConnected?returnFocusTarget:open).focus();
     };
     const attach=(heading)=>{
       if(heading.querySelector(":scope > .context-help-trigger"))return;
@@ -1723,12 +1729,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const button=document.createElement("button");button.type="button";button.className="context-help-trigger";button.textContent="?";
       button.setAttribute("aria-label","راهنمای "+(guides[key]?.[0]||heading.textContent.trim()));
       button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","seller-help-panel");
-      button.addEventListener("click",()=>render(key));heading.append(button);
+      button.addEventListener("click",()=>render(key,button));heading.append(button);
     };
     document.querySelectorAll("section[id] > h2, .section-head h2, article.panel > h3").forEach(attach);
-    open.addEventListener("click",()=>render("overview"));
-    close.addEventListener("click",()=>{panel.hidden=true;open.focus()});
-    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!panel.hidden){panel.hidden=true;open.focus()}});
+    open.addEventListener("click",()=>render("overview",open));
+    close.addEventListener("click",dismiss);
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!panel.hidden)dismiss()});
     panel.querySelectorAll("a[href^='#']").forEach(link=>link.addEventListener("click",()=>{panel.hidden=true}));
   })();
 </script>
