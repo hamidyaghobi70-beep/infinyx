@@ -141,11 +141,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
-    expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]+$/u);
+    expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
-    expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\\./u);
-    expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\\./u);
-    expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\\./u);
+    expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\./u);
+    expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\./u);
+    expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
   });
