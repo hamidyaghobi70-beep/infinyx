@@ -66,18 +66,21 @@ function iso(value: Date | string): string {
 
 function serialize(row: CustomerRow) {
   const verifiedSellerOwned = row.acquisition_class === "seller_owned_channel";
+  const sellerEnteredContact = row.source !== "website";
   return {
     customerId: row.customer_id,
     recordType: row.record_type,
     name: row.name,
-    email: verifiedSellerOwned ? row.email : null,
-    phone: verifiedSellerOwned ? row.phone : null,
+    // Seller-entered CRM contacts already belong to the seller's workspace.
+    // Only storefront-collected buyer contacts require verified provenance.
+    email: verifiedSellerOwned || sellerEnteredContact ? row.email : null,
+    phone: verifiedSellerOwned || sellerEnteredContact ? row.phone : null,
     source: row.source,
     acquisitionClass: row.acquisition_class ?? "unknown",
     acquisitionChannel: row.acquisition_channel ?? null,
     acquisitionActor: row.acquisition_actor ?? "unverified",
     acquisitionRecordedAt: row.acquisition_recorded_at == null ? null : iso(row.acquisition_recorded_at),
-    notes: verifiedSellerOwned ? row.notes : null,
+    notes: verifiedSellerOwned || sellerEnteredContact ? row.notes : null,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
