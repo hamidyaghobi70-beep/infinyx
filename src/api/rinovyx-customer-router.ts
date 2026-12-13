@@ -18,6 +18,10 @@ interface CustomerRow {
   readonly email: string | null;
   readonly phone: string | null;
   readonly source: Source;
+  readonly acquisition_class?: "seller_owned_channel" | "rinovyx_agent" | "rinovyx_platform" | "unknown";
+  readonly acquisition_channel?: string | null;
+  readonly acquisition_actor?: string;
+  readonly acquisition_recorded_at?: Date | string | null;
   readonly notes: string | null;
   readonly archived_at: Date | string | null;
   readonly created_at: Date | string;
@@ -71,6 +75,10 @@ function serialize(row: CustomerRow) {
     email: storefrontOrigin ? null : row.email,
     phone: storefrontOrigin ? null : row.phone,
     source: row.source,
+    acquisitionClass: row.acquisition_class ?? "unknown",
+    acquisitionChannel: row.acquisition_channel ?? null,
+    acquisitionActor: row.acquisition_actor ?? "unverified",
+    acquisitionRecordedAt: row.acquisition_recorded_at == null ? null : iso(row.acquisition_recorded_at),
     notes: storefrontOrigin ? null : row.notes,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
@@ -115,7 +123,7 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.read", audit: { sink: auditSink, correlationId: randomUUID() },
       execute: transaction => transaction.query<CustomerRow>(
-        `SELECT customer_id::text AS customer_id, record_type, name, email, phone, source, notes,
+        `SELECT customer_id::text AS customer_id, record_type, name, email, phone, source,\n                acquisition_class, acquisition_channel, acquisition_actor, acquisition_recorded_at, notes,
                 archived_at, created_at, updated_at
            FROM customers
           WHERE tenant_id = $1 AND ($2::boolean OR archived_at IS NULL)
