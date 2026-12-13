@@ -9,10 +9,17 @@ const { chromium } = require(playwrightModule);
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
+const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
+const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (pathname === "/companion.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
+    response.end(companionJs);
+    return;
+  }
   if (pathname === "/rinovyx-seller-panel.css") {
     response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(sellerPanelCss);
@@ -23,8 +30,14 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/platform/finance" ? financeHtml : html;
-  response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : html;
+  const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
+  if (pathname === "/companion") {
+    headers["referrer-policy"] = "no-referrer";
+    headers["x-content-type-options"] = "nosniff";
+    headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+  }
+  response.writeHead(200, headers);
   response.end(content);
 });
 await new Promise((resolve, reject) => {
@@ -1040,7 +1053,50 @@ try {
     await editor.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
+  // Ario and Rina companion chat uses the authenticated session bootstrap, CSRF, and safe text rendering.
+  {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    const turns = [];
+    await page.route("**/auth/session", async route => {
+      await route.fulfill({ status: 200, contentType: "application/json",
+        body: JSON.stringify({ authenticated: true, csrfToken: "companion-browser-csrf" }) });
+    });
+    await page.route("**/api/companion/turn", async route => {
+      const request = route.request();
+      const body = request.postDataJSON();
+      turns.push({ method: request.method(), body, csrf: request.headers()["x-infinyx-csrf"] ?? "" });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        characterId: body.characterId, characterName: body.characterId === "ario" ? "آریو" : "رینا",
+        intent: "small_talk", matched: true, reply: body.characterId === "ario" ? "پاسخ آریو" : "پاسخ رینا",
+        engine: "local-rules"
+      }) });
+    });
+    await page.goto(origin + "/companion");
+    await page.locator("#chat").waitFor({ state: "visible" });
+    assert.equal(await page.locator('[data-character="rina"]').getAttribute("aria-pressed"), "true");
+    await page.locator('[data-character="ario"]').click();
+    assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با آریو");
+    const hostileText = '<img src=x onerror=alert(1)>';
+    await page.locator("#messageInput").fill(hostileText);
+    await page.locator("#sendButton").click();
+    await page.getByText("پاسخ آریو", { exact: true }).waitFor();
+    assert.equal(await page.locator("#messages img").count(), 0, "user text must never be interpreted as HTML");
+    assert.equal(await page.getByText(hostileText, { exact: true }).count(), 1);
+    await page.locator('[data-character="rina"]').click();
+    await page.locator("#messageInput").fill("سلام رینا");
+    await page.locator("#sendButton").click();
+    await page.getByText("پاسخ رینا", { exact: true }).waitFor();
+    assert.deepEqual(turns.map(turn => turn.body.characterId), ["ario", "rina"]);
+    assert.ok(turns.every(turn => turn.method === "POST" && turn.csrf === "companion-browser-csrf"));
+    assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+    assert.ok(await page.locator("#composer").isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "companion layout must not overflow a narrow mobile viewport");
+    await context.close();
+  }
+
+  console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
