@@ -183,13 +183,6 @@ export async function withTenantTransaction<Result>(
           const result = await client.query<Row>(sql, values);
           return result.rows;
         } catch (error) {
-          if (process.env.NODE_ENV === "test") {
-            const detail = error && typeof error === "object" ? error as Record<string, unknown> : {};
-            console.error("RINOVYX tenant transaction query failure", {
-              sql, message: error instanceof Error ? error.message : String(error),
-              code: detail.code, where: detail.where, table: detail.table, routine: detail.routine
-            });
-          }
           transactionFailed = true;
           throw new TenantPersistenceError();
         }
