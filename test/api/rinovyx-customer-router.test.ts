@@ -20,9 +20,6 @@ function createCustomerPool(attributable = true, sourceForUpdate = "website") {
       if (sql.includes("infinyx_get_active_tenant_membership")) {
         return { rows: [{ membership_id: "00000000-0000-4000-8000-000000000020", role: "manager", generation: 1, version: "1" }], rowCount: 1 };
       }
-      if (sql.includes("rinovyx_record_seller_campaign_acquisition")) {
-        return { rows: [{ attributed: true }], rowCount: 1 };
-      }
       if (sql.includes("FROM marketing_campaigns")) {
         return { rows: attributable ? [{ campaign_id: campaignId }] : [], rowCount: attributable ? 1 : 0 };
       }
