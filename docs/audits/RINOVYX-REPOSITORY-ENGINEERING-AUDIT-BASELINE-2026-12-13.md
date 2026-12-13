@@ -492,3 +492,10 @@ PR status at this refresh:
 - PR #217 — this engineering audit, Draft, GitHub reports mergeable=true.
 - PR #200 — engineering README, documentation index and onboarding/review guides, Draft, targets `main`, GitHub reports mergeable=true.
 - PR #216 — brand/package migration, open and not Draft, but GitHub reports mergeable=false. It remains unmerged and must not be treated as completed.
+
+
+## CI completion update — exact latest V1 head
+
+The previously queued CI run **#6675** has now completed successfully for exact active V1 head `0788cd2839c76b714aacf04c12aa6af0c1d2f48f`: **10/10 jobs passed**. The successful jobs were Dependency Security Audit; Node 22/24 verification on Ubuntu, macOS and Windows; Keycloak OIDC/PostgreSQL BFF interoperability; PostgreSQL RLS integration; and PostgreSQL historical migration upgrade.
+
+This confirms the checks actually executed on the latest observed V1 SHA. It does **not** close the separate release blockers or the browser E2E trigger gap: the dedicated `rinovyx-browser-e2e.yml` workflow was not one of these ten jobs. PR #212 remains Draft.
