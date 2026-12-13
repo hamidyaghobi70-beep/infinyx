@@ -482,3 +482,16 @@ The encryption module now uses AES-256-GCM and binds each field to a purpose lab
 ## Latest concurrent V1 snapshot — 2026-12-13 (refresh)
 
 The active V1 branch has advanced to `8eb98ff2a46c2af5818d984915fe5f874ea2a8ea`. The two most recent commits after the last code-verification head are documentation-only: the integrated execution tracker and Iran legal/tax readiness memo. The latest code-bearing head remains `ce888b7b07069f0473b467bc7478dfbfda563ee5`, which passed all 10 CI jobs in run #6660. CI run #6671 was in progress for the latest branch head when observed. PR #212 remains Draft and mergeable according to GitHub at the time of this check.
+
+
+## Final repository-state refresh — 2026-12-13
+
+A final paginated inventory refresh changed the governance counts slightly: **281 branches** and **146 open PRs**, of which **142 are Draft** and **105 have not been updated since 2026-12-06**. These are point-in-time counts; no branches or PRs were closed or deleted by this audit.
+
+The active V1 head is now `0788cd2839c76b714aacf04c12aa6af0c1d2f48f`. Its latest commit only reconciles the integrated execution tracker. CI run #6675 was in progress for that exact SHA. The latest code-bearing head remains `ce888b7b07069f0473b467bc7478dfbfda563ee5`, with all 10 CI jobs passing in run #6660.
+
+PR status at this refresh:
+- PR #212 — V1 implementation, Draft, GitHub reports mergeable=true.
+- PR #217 — this engineering audit, Draft, GitHub reports mergeable=true.
+- PR #200 — engineering README, documentation index and onboarding/review guides, Draft, targets `main`, GitHub reports mergeable=true.
+- PR #216 — brand/package migration, open and not Draft, but GitHub reports mergeable=false. It remains unmerged and must not be treated as completed.
