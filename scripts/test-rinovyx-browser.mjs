@@ -266,7 +266,11 @@ async function newPage(workspaceResponse) {
       } else if (action === "fulfillment/advance") {
         const next = { not_started: "preparing", preparing: "dispatched", dispatched: "completed" }[item.fulfillmentStatus || "not_started"];
         if (!next) { status = 409; payload = { error: "fulfillment_transition_not_allowed" }; }
-        else { item.fulfillmentStatus = next; payload = { status: next }; }
+        else {
+          item.fulfillmentStatus = next;
+          if (next === "completed") item.status = "fulfilled";
+          payload = { fulfillmentStatus: next };
+        }
       } else {
         item.status = "cancelled";
         payload = { status: "cancelled" };
@@ -512,7 +516,8 @@ try {
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تحویل تکمیل شده").waitFor();
-    assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].status, "fulfilled");
     assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).nth(1).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
@@ -590,8 +595,9 @@ try {
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تحویل تکمیل شده").waitFor();
+    await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
-    assert.equal(apiState.orders[0].status, "confirmed");
+    assert.equal(apiState.orders[0].status, "fulfilled");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).nth(1).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
