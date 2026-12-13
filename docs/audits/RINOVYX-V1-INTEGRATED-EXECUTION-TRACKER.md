@@ -247,3 +247,17 @@ Remaining direct-settlement release work:
 4. Decide and implement the approved V1 commission schedule/version and current subscription plan/pricing/entitlement catalog; do not activate draft plans or silently reuse V2 terms.
 5. Keep legacy buyer receipt upload/status and mediated checkout endpoints inaccessible for V1 unless a separately approved use case remains. Public order POST is still 503.
 6. Complete automated tests and staging verification for the updated storefront disclosure and direct-settlement journey. CI for the latest commits is pending at time of tracker update.
+
+
+## PR dependency graph inspection — 2026-12-13
+
+Fresh GitHub state:
+- PR #201 remains open and Draft; its head is the current base branch commit used by PR #212.
+- PR #202 remains open and Draft; it documents the older mediated-commerce contract and must be marked superseded or replaced before its contents are treated as V1 authority.
+- PR #209 remains open and Draft; it contains commission-policy V2 alignment and must be reconciled with the final V1 commission contract and no-automatic-suspension rule.
+- PR #212 remains open, Draft and unmerged; it is based on the integration branch at PR #201's current head.
+
+Release consequence:
+- Do not merge PR #212 as a shortcut. First reconcile the stacked PRs and their authoritative contracts; ensure the integration branch includes only approved, non-conflicting policy and code.
+- The direct-settlement V1 decision in the current head supersedes any contrary mediated-payment text in PR #202 or its descendants.
+- The V1 commission version, category rates, payment due/review wording and seller re-acceptance requirements must be frozen in one authoritative version before commercial activation.
