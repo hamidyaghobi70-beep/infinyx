@@ -168,7 +168,7 @@ describe("PostgreSQL platform staff authorization migration", () => {
   it("keeps platform authorization forward-only at database execution time", () => {
     const statements: string[] = [];
     platformAuthorizationMigration.down({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("RAISE EXCEPTION 'Migration 039 is a forward-only security boundary");
   });
 });
