@@ -223,6 +223,46 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
   });
 
 
+  it("limits buyer order-case SECURITY DEFINER functions to the application runtime role", async () => {
+    const result = await adminPool.query<{
+      submit_public_execute: boolean; submit_runtime_execute: boolean;
+      read_public_execute: boolean; read_runtime_execute: boolean;
+      respond_public_execute: boolean; respond_runtime_execute: boolean;
+    }>(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM pg_proc p
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE p.oid = 'public.rinovyx_submit_buyer_order_case(bytea,text,text)'::regprocedure
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+        ) AS submit_public_execute,
+        has_function_privilege('infinyx_app', 'public.rinovyx_submit_buyer_order_case(bytea,text,text)', 'EXECUTE') AS submit_runtime_execute,
+        EXISTS (
+          SELECT 1 FROM pg_proc p
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE p.oid = 'public.rinovyx_get_buyer_order_cases(bytea)'::regprocedure
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+        ) AS read_public_execute,
+        has_function_privilege('infinyx_app', 'public.rinovyx_get_buyer_order_cases(bytea)', 'EXECUTE') AS read_runtime_execute,
+        EXISTS (
+          SELECT 1 FROM pg_proc p
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE p.oid = 'public.rinovyx_buyer_respond_to_order_case(bytea,uuid,text)'::regprocedure
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+        ) AS respond_public_execute,
+        has_function_privilege('infinyx_app', 'public.rinovyx_buyer_respond_to_order_case(bytea,uuid,text)', 'EXECUTE') AS respond_runtime_execute
+    `);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toEqual({
+      submit_public_execute: false,
+      submit_runtime_execute: true,
+      read_public_execute: false,
+      read_runtime_execute: true,
+      respond_public_execute: false,
+      respond_runtime_execute: true
+    });
+  });
+
   it("preserves historical buyer receipt evidence tables but revokes all V1 runtime access", async () => {
     const result = await adminPool.query<{
       evidence_rls: boolean; evidence_forced: boolean; history_rls: boolean; history_forced: boolean;
