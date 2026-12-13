@@ -365,7 +365,7 @@ try {
     assert.equal(await page.locator("#workspace-select").isEnabled(), true);
     assert.equal(test.getDashboardRequests(), 0);
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
@@ -463,7 +463,7 @@ try {
     await page.locator("#retry-load").click();
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
@@ -506,7 +506,7 @@ try {
       { tenantId: "tenant-a", name: "فروشگاه یکتا", role: "owner" }
     ] } });
     await test.page.goto(origin);
-    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-a");
     await test.context.close();
   }
@@ -528,7 +528,7 @@ try {
       { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
     ];
     await page.goto(origin);
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
@@ -580,7 +580,7 @@ try {
       { tenantId: "tenant-viewer", name: "فروشگاه فقط‌خواندنی", role: "viewer" }
     ] } });
     await test.page.goto(origin);
-    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await test.page.locator("#product-list").waitFor();
     assert.equal(await test.page.locator("#product-submit").isDisabled(), true);
     assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
@@ -607,7 +607,7 @@ try {
       { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
     ];
     await page.goto(origin);
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
@@ -663,7 +663,7 @@ try {
     await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
     await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
     await test.page.locator("#workspace-create-form button[type=submit]").click();
-    await test.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
     assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
     assert.deepEqual(test.apiState.onboardingRequests, [{
@@ -677,7 +677,7 @@ try {
   {
     const seller = await newPage({ status: 200, body: { workspaces: [{ tenantId: "tenant-seller", name: "فروشگاه فروشنده", role: "owner" }] } });
     await seller.page.goto(origin);
-    await seller.page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await seller.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.equal(await seller.page.locator('a[href="/platform/finance"]').count(), 0);
     assert.equal(await seller.page.locator("#platform-finance").count(), 0);
     await seller.context.close();
@@ -769,7 +769,7 @@ try {
     ] } });
     const { page } = test;
     await page.goto(origin);
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.ok(await page.locator(".context-help-trigger:visible").count() > 0,
       "visible contextual help triggers must be attached to seller sections");
     await page.locator("#seller-help-open").click();
@@ -806,7 +806,7 @@ try {
     ] } });
     const { page } = test;
     await page.goto(origin);
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator(".seller-nav-group").first().waitFor();
     assert.equal(await page.locator(".seller-nav-group").count(), 5);
     await page.locator("#seller-account-settings").waitFor();
@@ -836,7 +836,7 @@ try {
     ] } });
     const { page, apiState } = test;
     await page.goto(origin);
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     await page.locator("#seller-profile-form [name=name]").waitFor();
     assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
@@ -850,7 +850,7 @@ try {
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
     page.once("dialog", dialog => dialog.accept());
     await page.locator("#seller-members-list").getByRole("button", { name: "تعلیق عضویت" }).click();
-    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
     assert.deepEqual(apiState.memberUpdates, [{
       membershipId: "10000000-0000-4000-8000-000000000101", status: "suspended"
     }]);
