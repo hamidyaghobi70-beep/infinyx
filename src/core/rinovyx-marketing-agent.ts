@@ -136,6 +136,18 @@ export function createRinovyxMarketingDraft(
   const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
   // V1 is Iran-first: only the platform accounting currency is accepted here.
   const hasCurrency = normalizedCurrency === "IRR";
+  const lowerDescription = productDescription.toLocaleLowerCase("en-US");
+  const claimReviewReasons: string[] = [];
+  if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerDescription)) {
+    claimReviewReasons.push("توضیح محصول حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
+  }
+  if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerDescription)) {
+    claimReviewReasons.push("توضیح محصول حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
+  }
+  if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerDescription)) {
+    claimReviewReasons.push("ادعای اصالت یا اصل‌بودن محصول شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
+  }
+  const approvedProductDescription = claimReviewReasons.length === 0 ? productDescription : "";
   const missingInformation: string[] = [];
   if (!hasProductName) missingInformation.push("نام محصول");
   if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
@@ -144,7 +156,9 @@ export function createRinovyxMarketingDraft(
   if (!hasCurrency) missingInformation.push("واحد پول فروشگاه");
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
-  const detail = productDescription || "برای این محصول هنوز توضیحات کافی ثبت نشده است؛ پیش از انتشار، مشخصات دقیق آن را تکمیل کنید.";
+  const detail = approvedProductDescription || (claimReviewReasons.length > 0
+    ? "بخشی از ادعاهای ثبت‌شده محصول نیازمند بررسی مستندات است؛ تا آن زمان فقط اطلاعات پایه و تأییدپذیر را تکمیل کنید."
+    : "برای این محصول هنوز توضیحات کافی ثبت نشده است؛ پیش از انتشار، مشخصات دقیق آن را تکمیل کنید.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const variants: [string, string, string] = [
     "معرفی محصول | «" + productName + "» از " + storeName + ". " + detail,
@@ -169,17 +183,6 @@ export function createRinovyxMarketingDraft(
     "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند؛ این فقط نقطه شروع آزمون است و بخش واقعی بازار اثبات‌شده نیست.",
     "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + productName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
   ];
-  const lowerDescription = productDescription.toLocaleLowerCase("en-US");
-  const claimReviewReasons: string[] = [];
-  if (/(درمان|درمانی|شفابخش|معالجه|ضدسرطان|ضد دیابت|درمان قطعی|cure|treats? disease|medical claim)/iu.test(lowerDescription)) {
-    claimReviewReasons.push("توضیح محصول حاوی ادعای پزشکی یا درمانی است؛ تا زمان بررسی مستندات معتبر، این ادعا نباید در محتوای تبلیغاتی بازنشر شود.");
-  }
-  if (/(تضمین|تضمینی|صددرصد|۱۰۰\s*درصد|100\s*%|guarantee|guaranteed|risk[- ]free)/iu.test(lowerDescription)) {
-    claimReviewReasons.push("توضیح محصول حاوی ادعای تضمین یا قطعیت است؛ دامنه و مدرک آن باید پیش از استفاده تبلیغاتی بررسی شود.");
-  }
-  if (/(اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)/iu.test(lowerDescription)) {
-    claimReviewReasons.push("ادعای اصالت یا اصل‌بودن محصول شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
-  }
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
@@ -201,8 +204,8 @@ export function createRinovyxMarketingDraft(
     contentStrategy: CHANNEL_STRATEGY[context.channel],
     campaignBrief: {
       ...CHANNEL_CAMPAIGN_BRIEF[context.channel],
-      messagePillar: productDescription
-        ? "محور پیام باید به این اطلاعات ثبت‌شده محدود بماند: " + productDescription.slice(0, 120)
+      messagePillar: approvedProductDescription
+        ? "محور پیام باید به این اطلاعات ثبت‌شده محدود بماند: " + approvedProductDescription.slice(0, 120)
         : "ابتدا اطلاعات واقعی و قابل بررسی محصول تکمیل شود.",
       executionMode: "manual_review_only"
     },
