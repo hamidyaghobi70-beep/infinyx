@@ -13,6 +13,7 @@ const base = {
   websiteUrl: "https://shop.rinovyx.ir/",
   productName: "کرم مرطوب‌کننده",
   productDescription: "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه.",
+  productCategory: "آرایشی و مراقبت شخصی",
   priceMinorUnits: "1250000",
   currencyCode: "IRR",
   channel: "instagram" as const
@@ -22,14 +23,14 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.6.0");
+    expect(draft.version).toBe("0.11.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
-    expect(draft.variantAngles).toEqual(["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"]);
+    expect(draft.variantAngles).toEqual(["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
-    expect(draft.variants[1]).toContain("برای اینکه راحت‌تر تصمیم بگیری");
+    expect(draft.variants[1]).toContain("پیش از انتخاب");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
@@ -53,6 +54,89 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
   });
 
+  it("reports transparent quality gates separately from the completeness score", () => {
+    const complete = createRinovyxMarketingDraft(base);
+    expect(complete.reviewStatus).toBe("ready_for_seller_review");
+    expect(complete.primaryMarketingAngle).toBe("product_facts");
+    expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
+    expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
+
+    const missingInputs = createRinovyxMarketingDraft({
+      ...base,
+      businessDescription: null,
+      priceMinorUnits: "0"
+    });
+    expect(missingInputs.reviewStatus).toBe("needs_input");
+    expect(missingInputs.qualityChecks.find(check => check.key === "store_context")?.status).toBe("needs_attention");
+    expect(missingInputs.qualityChecks.find(check => check.key === "price_context")?.status).toBe("needs_attention");
+
+    const blocked = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
+    });
+    expect(blocked.reviewStatus).toBe("blocked");
+    expect(blocked.primaryMarketingAngle).toBe("information_completion");
+    expect(blocked.qualityChecks.find(check => check.key === "claim_and_contact_safety")?.status).toBe("blocked");
+  });
+
+  it("provides an actionable seller checklist with blocked and missing-input states", () => {
+    const ready = createRinovyxMarketingDraft(base);
+    expect(ready.sellerReviewChecklist.map(item => item.key)).toEqual([
+      "product_facts", "claims_and_contacts", "price_and_currency",
+      "official_destination", "category_details", "channel_fit"
+    ]);
+    expect(ready.sellerReviewChecklist.every(item => item.status === "check")).toBe(true);
+    expect(ready.sellerReviewChecklist.find(item => item.key === "product_facts")?.instruction)
+      .toContain("با کالای واقعی تطبیق بده");
+
+    const incomplete = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: null,
+      websiteUrl: null,
+      priceMinorUnits: "0"
+    });
+    expect(incomplete.sellerReviewChecklist.find(item => item.key === "price_and_currency")?.status)
+      .toBe("needs_input");
+    expect(incomplete.sellerReviewChecklist.find(item => item.key === "official_destination")?.status)
+      .toBe("blocked");
+    expect(incomplete.sellerReviewChecklist.find(item => item.key === "category_details")?.status)
+      .toBe("needs_input");
+
+    const flagged = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
+    });
+    expect(flagged.sellerReviewChecklist.find(item => item.key === "claims_and_contacts")?.status)
+      .toBe("blocked");
+    expect(flagged.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
+      .toBe("blocked");
+
+    const missingIdentity = createRinovyxMarketingDraft({ ...base, productName: "" });
+    expect(missingIdentity.sellerReviewChecklist.find(item => item.key === "product_facts")?.status)
+      .toBe("blocked");
+  });
+
+  it("provides category-specific product detail prompts without inventing product facts", () => {
+    const food = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: "مواد غذایی و خوراکی خانگی"
+    });
+    expect(food.categoryGuidance.categoryLabel).toBe("مواد غذایی و خوراکی خانگی");
+    expect(food.categoryGuidance.messageFocus).toContain("ترکیبات");
+    expect(food.categoryGuidance.detailsToClarify[0]).toContain("مواد حساسیت‌زا");
+
+    const unclassified = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: null
+    });
+    expect(unclassified.categoryGuidance.categoryLabel).toBeNull();
+    expect(unclassified.categoryGuidance.detailsToClarify).toContain("ابعاد، اندازه یا ظرفیت");
+    expect(unclassified.qualityChecks.find(check => check.key === "category_context")?.status).toBe("needs_attention");
+    expect(unclassified.reviewStatus).toBe("needs_input");
+    expect(unclassified.readinessScore).toBe(90);
+    expect(unclassified.recommendedActions.join(" ")).toContain("دسته‌بندی محصول");
+  });
+
   it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
     const draft = createRinovyxMarketingDraft({ ...base, productCategory: "مراقبت پوست" });
     expect(draft.audienceHypotheses[0]).toContain("مراقبت پوست");
@@ -74,9 +158,113 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.caption).not.toContain("اورجینال");
     expect(draft.variants.join(" ")).not.toContain("جزئیات تأییدشده رو همین‌جا می‌ذاریم");
     expect(draft.campaignBrief.messagePillar).not.toContain("درمان قطعی");
-    expect(draft.readinessScore).toBe(80);
+    expect(draft.missingInformation).toContain("توضیحات کافی و دقیق محصول");
+    expect(draft.readinessScore).toBe(55);
+    expect(draft.qualityChecks.find(check => check.key === "product_facts")?.status).toBe("blocked");
+    expect(draft.campaignBrief.messagePillar).toBe("ابتدا اطلاعات واقعی و قابل بررسی محصول تکمیل شود.");
+    expect(draft.recommendedActions.join(" ")).toContain("تکمیل توضیحات کافی و دقیق محصول");
     expect(draft.recommendedActions.join(" ")).toContain("مدارک معتبر بررسی کنید");
     expect(draft.recommendedActions.join(" ")).not.toContain("عملکرد محتوا را فقط با داده‌های واقعی");
+  });
+
+  it("stays deterministic and evidence-bounded across product categories and channels", () => {
+    const products = [
+      {
+        productName: "کیف پارچه‌ای",
+        productCategory: "کیف و اکسسوری",
+        productDescription: "کیف پارچه‌ای با ابعاد ۳۰ در ۲۰ سانتی‌متر و بند قابل تنظیم."
+      },
+      {
+        productName: "مربای خانگی",
+        productCategory: "مواد غذایی",
+        productDescription: "مربای خانگی تهیه‌شده از میوه‌های ثبت‌شده در توضیحات محصول."
+      },
+      {
+        productName: "دفتر خط‌دار",
+        productCategory: "نوشت‌افزار",
+        productDescription: "دفتر خط‌دار با جلد مقوایی و ۸۰ برگ."
+      },
+      {
+        productName: "چراغ مطالعه",
+        productCategory: "خانه و روشنایی",
+        productDescription: "چراغ مطالعه با پایه قابل تنظیم و بدنه فلزی."
+      }
+    ] as const;
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    for (const product of products) {
+      for (const channel of channels) {
+        const context = { ...base, ...product, channel };
+        const first = createRinovyxMarketingDraft(context);
+        const second = createRinovyxMarketingDraft(context);
+        expect(first).toEqual(second);
+        expect(first.variants).toHaveLength(3);
+        expect(first.variants.every(variant => variant.includes(product.productName))).toBe(true);
+        expect(first.variants.every(variant => variant.includes(product.productDescription))).toBe(true);
+        expect(first.destinationUrl).toBe("https://shop.rinovyx.ir/");
+        expect(first.variants.join(" ")).not.toMatch(/بهترین|پرفروش|تضمینی|تخفیف ویژه|ارسال رایگان|درمان قطعی/u);
+      }
+    }
+  });
+
+  it("does not echo unsafe seller-controlled product names in the API draft identity", () => {
+    const riskyNames = [
+      "کرم اصل و تضمینی",
+      "محصول تماس 09121234567",
+      "محصول با لینک https://seller.example/contact"
+    ];
+    for (const productName of riskyNames) {
+      const draft = createRinovyxMarketingDraft({ ...base, productName });
+      expect(draft.productName).toBe("این محصول");
+      expect(draft.caption).not.toContain(productName);
+      expect(draft.variants.join(" ")).not.toContain(productName);
+      expect(draft.callToAction).not.toContain(productName);
+      expect(draft.reviewStatus).toBe("blocked");
+    }
+  });
+
+  it("blocks direct seller contact details and external links from promotional copy", () => {
+    const riskyDescriptions = [
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. سفارش با شماره 09121234567 تماس بگیرید.",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. اطلاعات بیشتر: https://seller.example/contact",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تلگرام: @seller_support",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. ایمیل: info@seller.example",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲۱۲۳۴۵۶۷",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ٠٩١٢١٢٣٤٥٦٧",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\u200f۱۲۳۴۵۶۷"
+    ];
+    for (const productDescription of riskyDescriptions) {
+      const draft = createRinovyxMarketingDraft({ ...base, productDescription });
+      expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
+      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\\.example|seller_support/u);
+      expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
+    }
+  });
+
+  it("suppresses only the unsafe field while preserving unrelated seller-provided facts", () => {
+    const unsafeBusiness = createRinovyxMarketingDraft({
+      ...base,
+      businessDescription: "فروش محصولات با درمان قطعی مشکلات پوستی."
+    });
+    expect(unsafeBusiness.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(unsafeBusiness.variants.join(" ")).toContain(base.productDescription);
+    expect(unsafeBusiness.variants.join(" ")).not.toContain("درمان قطعی");
+    expect(unsafeBusiness.variants.join(" ")).not.toContain("فروش محصولات با درمان قطعی");
+    expect(unsafeBusiness.variants[2]).not.toContain("درباره فروشگاه:");
+    expect(unsafeBusiness.reviewStatus).toBe("blocked");
+    expect(unsafeBusiness.missingInformation).toContain("معرفی کافی کسب‌وکار");
+    expect(unsafeBusiness.readinessScore).toBe(70);
+    expect(unsafeBusiness.qualityChecks.find(check => check.key === "store_context")?.status).toBe("needs_attention");
+    expect(unsafeBusiness.recommendedActions.join(" ")).toContain("تکمیل معرفی کافی کسب‌وکار");
+
+    const unsafeCategory = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: "ضد‌دیابت"
+    });
+    expect(unsafeCategory.claimReviewReasons.join(" ")).toContain("پزشکی");
+    expect(unsafeCategory.variants.join(" ")).toContain(base.productDescription);
+    expect(unsafeCategory.variants.join(" ")).not.toContain("ضد‌دیابت");
+    expect(unsafeCategory.categoryGuidance.categoryLabel).toBeNull();
+    expect(unsafeCategory.reviewStatus).toBe("blocked");
   });
 
   it("screens seller business descriptions before inserting them into promotional copy", () => {
@@ -86,7 +274,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     });
     expect(draft.claimReviewReasons.join(" ")).toContain("پزشکی");
     expect(draft.variants.join(" ")).not.toContain("درمان قطعی");
-    expect(draft.readinessScore).toBe(80);
+    expect(draft.readinessScore).toBe(70);
     expect(draft.recommendedActions.join(" ")).toContain("مدارک معتبر بررسی کنید");
   });
 
@@ -98,6 +286,28 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(offline.contentStrategy).toContain("QR");
     expect(offline.campaignBrief.recommendedMetric).toContain("QR");
     expect(referral.campaignBrief.objective).toContain("ارجاعی");
+  });
+
+  it("generates genuinely channel-specific structures and angle labels", () => {
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    const drafts = channels.map(channel => createRinovyxMarketingDraft({ ...base, channel }));
+    expect(new Set(drafts.map(draft => draft.contentStrategy)).size).toBe(4);
+    expect(new Set(drafts.map(draft => draft.variants.join("\\n"))).size).toBe(4);
+    for (const draft of drafts) {
+      expect(new Set(draft.variantAngles).size).toBe(3);
+      expect(draft.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
+      expect(draft.variants.join(" ")).not.toMatch(/با ما تماس بگیرید|به ما پیام دهید|راه ارتباطی فروشگاه/u);
+    }
+    expect(drafts[0]!.variants[0]).toContain("این توضیح ثبت‌شده فروشگاه");
+    expect(drafts[1]!.variants[0]).toContain("معرفی");
+    expect(drafts[2]!.variants[0]).toContain("این محصول در فروشگاه");
+    expect(drafts[3]!.variants[0]).toContain("کد QR");
+    expect(drafts[0]!.variants[1]).toContain("چه اطلاعاتی واقعاً ثبت شده");
+    expect(drafts[0]!.variants[2]).toContain("درباره فروشگاه");
+    expect(drafts[1]!.variants[1]).toContain("اطلاعات ثبت‌شده");
+    expect(drafts[1]!.variants[2]).toContain("پیش از ثبت درخواست خرید");
+    expect(drafts[2]!.variants[1]).toContain("توصیه شخصی فرستنده نیست");
+    expect(drafts[3]!.variants[2]).toContain("شرایط به‌روز");
   });
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
