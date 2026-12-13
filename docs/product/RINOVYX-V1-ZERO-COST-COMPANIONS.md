@@ -34,7 +34,7 @@ The responder is a pure application module with no network or database dependenc
 
 The endpoint is mounted only inside the authenticated API router. The parent API middleware enforces session authentication and CSRF before route handlers and JSON body parsing. The endpoint is not exposed as a public unauthenticated route.
 
-The API endpoint is an integration building block, not yet a complete customer experience: the customer UI still needs to call it, and the full authenticated browser flow, privacy, security, and end-to-end checks must pass before customer release. Do not configure or activate an external provider as part of V1.
+The authenticated customer page and API client are implemented, but this remains a pre-release feature. Full CI, browser end-to-end, privacy, security, accessibility, and operational checks must pass before customer release. Do not configure or activate an external provider as part of V1.
 
 ## Future evolution
 
