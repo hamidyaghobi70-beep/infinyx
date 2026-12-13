@@ -140,7 +140,7 @@ describe("RINOVYX tenant authorization API role boundaries", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "updated" });
-    expect(statements.some(sql => sql.includes("infinyx_get_active_tenant_membership") && sql.includes("FOR UPDATE"))).toBe(true);
+    expect(statements.some(sql => sql.includes("infinyx_lock_managed_tenant_membership"))).toBe(true);
     expect(statements.some(sql => sql.includes("UPDATE tenant_memberships"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO tenant_membership_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
