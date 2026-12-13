@@ -36,6 +36,10 @@ describe("RINOVYX workspace discovery API", () => {
     app.use("/api", createRinovyxWorkspaceRouter(pool as never));
     const response = await request(app).get("/api/workspaces");
     expect(response.status).toBe(200);
+    for (const workspace of response.body.workspaces) {
+      expect(workspace).not.toHaveProperty("generation");
+      expect(workspace).not.toHaveProperty("version");
+    }
     expect(response.body.workspaces.map((workspace: { capabilities: Record<string, boolean> }) => ({
       canManageStoreSettings: workspace.capabilities.canManageStoreSettings,
       canReadMembers: workspace.capabilities.canReadMembers,
