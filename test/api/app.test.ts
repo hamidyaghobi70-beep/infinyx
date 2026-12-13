@@ -312,6 +312,45 @@ describe("HTTP foundation", () => {
     expect(response.body).toEqual({ body: { payload: "parsed only after authentication" } });
   });
 
+  it("keeps explicitly public API routes outside the authenticated /api session gate", async () => {
+    let authenticationWasInvoked = false;
+    const publicRouter = express.Router();
+    publicRouter.post("/api/public/ping", (req, res) => {
+      res.status(200).json({ public: true, body: req.body });
+    });
+    const protectedRouter = express.Router();
+    protectedRouter.post("/protected", (_req, res) => res.status(200).json({ protected: true }));
+
+    const composedApp = createApiApp({
+      publicRouter,
+      authenticatedApi: {
+        middleware: (_req, res, _next) => {
+          authenticationWasInvoked = true;
+          res.status(401).json({ error: "session_required" });
+        },
+        router: protectedRouter
+      }
+    });
+
+    const publicResponse = await request(composedApp)
+      .post("/api/public/ping")
+      .send({ event: "anonymous-storefront-request" });
+
+    expect(publicResponse.status).toBe(200);
+    expect(publicResponse.body).toEqual({
+      public: true,
+      body: { event: "anonymous-storefront-request" }
+    });
+    expect(authenticationWasInvoked).toBe(false);
+
+    const protectedResponse = await request(composedApp)
+      .post("/api/protected")
+      .send({ secret: "must-not-reach-parser-before-auth" });
+
+    expect(protectedResponse.status).toBe(401);
+    expect(authenticationWasInvoked).toBe(true);
+  });
+
   it("returns a minimal liveness response", async () => {
     const response = await request(app).get("/health");
 
