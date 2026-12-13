@@ -984,7 +984,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     // Delete the draft order first so its cascading item deletion observes no parent order;
     // deleting items independently violates the deferred exact-total consistency trigger.
     await adminPool.query("DELETE FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid", [tenantA, provenanceOrder.body.orderId]);
-    await adminPool.query("DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid", [tenantA, product.body.productId]);
+    // Keep the product fixture: its append-only inventory event is intentionally retained.
 
     const otherTenant = await request(app).get("/store/customers").query({ tenantId: tenantB });
     expect(otherTenant.status).toBe(404);
