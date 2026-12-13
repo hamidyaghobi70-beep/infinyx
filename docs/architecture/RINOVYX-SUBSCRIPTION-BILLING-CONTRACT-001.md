@@ -213,3 +213,18 @@ Discrepancies have explicit owner, severity, evidence, status and resolution his
 **Provider/paid test:** NOT AUTHORIZED.  
 **Invoice/payment/entitlement activation:** NOT READY / NOT AUTHORIZED.  
 **Legal/tax readiness:** NOT VERIFIED.
+
+
+## V1 six-tier catalog reconciliation (2026-12-13)
+
+The current commercial design source of truth is `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`, revision R0.3.0, catalog version `2026-12-10.2`. It supersedes this document's older four-plan names and price anchors, and supersedes its proposed quarterly/semiannual/annual discounts.
+
+The six design identities are Free, Base, Professional, Commercial, Enterprise and Special. Monthly price/capacity design anchors are:
+- Free: 0–3 active products, free.
+- Base: 4–30 active products, 448,500 toman/month.
+- Professional: 31–100 active products, 1,048,500 toman/month.
+- Commercial: 101–300 active products, 2,235,000 toman/month.
+- Enterprise: 301–1,000 active products, custom quote.
+- Special: above 1,000 active products, custom quote.
+
+These are design anchors only, not public offers or purchasable prices. No trial or billing-period discount is approved by the current catalog. The in-code plan catalog now reflects these six identities, but every plan remains draft with null price/entitlement versions and no effective window. No checkout, invoice issuance, provider integration or entitlement activation is enabled.
