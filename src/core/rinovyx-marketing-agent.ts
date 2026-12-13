@@ -160,7 +160,7 @@ export function createRinovyxMarketingDraft(
     ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات این محصول هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
     : "هنوز اطلاعات این محصول کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
-  const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه.";
+  const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨";
   const variants: [string, string, string] = [
     greeting + "  اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
     greeting + "  قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصاتش رو یه نگاه بندازی: " + detail,
