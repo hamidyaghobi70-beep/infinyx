@@ -248,7 +248,16 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.sendFile("public/companion.html", { root: process.cwd() });
+  });
+
+  application.get("/companion.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/companion.js", { root: process.cwd() });
   });
 
   application.get("/demo", (_req, res) => {
