@@ -19,6 +19,7 @@ export interface RinovyxMarketingDraft {
   readonly channel: RinovyxMarketingChannel;
   readonly caption: string;
   readonly variants: readonly [string, string, string];
+  readonly variantAngles: readonly [string, string, string];
   readonly callToAction: string;
   readonly destinationUrl: string | null;
   readonly missingInformation: readonly string[];
@@ -72,8 +73,9 @@ export function createRinovyxMarketingDraft(
   const hasValidPrice = /^\d{1,18}$/u.test(context.priceMinorUnits);
   const hasCurrency = Boolean(clean(context.currencyCode, 12));
   const missingInformation: string[] = [];
-  if (!productDescription) missingInformation.push("توضیحات محصول");
-  if (!businessDescription) missingInformation.push("معرفی کسب‌وکار");
+  if (!hasProductName) missingInformation.push("نام محصول");
+  if (productDescription.length < 20) missingInformation.push("توضیحات کافی و دقیق محصول");
+  if (businessDescription.length < 12) missingInformation.push("معرفی کافی کسب‌وکار");
   if (!hasValidPrice) missingInformation.push("قیمت معتبر محصول");
   if (!hasCurrency) missingInformation.push("واحد پول فروشگاه");
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
@@ -81,19 +83,21 @@ export function createRinovyxMarketingDraft(
   const detail = productDescription || "برای این محصول هنوز توضیحات کافی ثبت نشده است؛ پیش از انتشار، مشخصات دقیق آن را تکمیل کنید.";
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const variants: [string, string, string] = [
-    "معرفی «" + productName + "» در " + storeName + ": " + detail,
-    "پیش از تصمیم‌گیری درباره «" + productName + "»، مشخصات ثبت‌شده را بررسی کنید. " + detail,
-    storeName + "؛ اطلاعات محصول «" + productName + "». " + detail + (business ? " " + business : "")
+    "«" + productName + "»؛ معرفی کوتاه از " + storeName + ". " + detail,
+    "چه چیزی باید درباره «" + productName + "» بدانید؟ " + detail + " مشخصات ثبت‌شده را پیش از تصمیم‌گیری بررسی کنید.",
+    "از فروشگاه " + storeName + ": «" + productName + "». " + (business ? business + " " : "") + detail
   ];
+  const variantAngles: [string, string, string] = ["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl);
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
   const readinessScore = Math.max(0, 100
-    - (productDescription ? 0 : 25)
-    - (businessDescription ? 0 : 15)
+    - (hasProductName ? 0 : 10)
+    - (productDescription.length >= 20 ? 0 : 25)
+    - (businessDescription.length >= 12 ? 0 : 10)
     - (hasValidPrice ? 0 : 15)
     - (hasCurrency ? 0 : 10)
-    - (destinationUrl ? 0 : 35));
+    - (destinationUrl ? 0 : 30));
   const audienceHypotheses = [
     "افرادی که به موضوع یا کاربردی که در توضیحات واقعی محصول آمده علاقه‌مندند؛ این فرضیه باید با داده واقعی آزموده شود.",
     "بازدیدکنندگانی که پیش از تصمیم خرید، مشخصات و شرایط محصول را بررسی می‌کنند."
@@ -110,6 +114,7 @@ export function createRinovyxMarketingDraft(
     channel: context.channel,
     caption: variants[0],
     variants,
+    variantAngles,
     callToAction,
     destinationUrl,
     missingInformation,
@@ -118,7 +123,8 @@ export function createRinovyxMarketingDraft(
     readinessScore,
     recommendedActions,
     safetyNotes: [
-      "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده و ویژگی، تخفیف، موجودی یا تضمین تأییدنشده‌ای اضافه نمی‌کند.",
+      "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت فروشنده است و باید پیش از انتشار بررسی شود.",
+      "توضیحات فروشنده به‌عنوان داده تأییدشده مستقل تلقی نمی‌شود؛ ادعاهای حساس، پزشکی، اصالت، ضمانت و عملکرد باید جداگانه مستند شوند.",
       "شناخت مخاطب در این نسخه صرفاً فرضیه قاعده‌محور است و نباید به‌عنوان داده یا تحلیل واقعی مشتری معرفی شود.",
       "پیوند مقصد فقط به دامنه رسمی RINOVYX محدود است تا مسیر خرید میانجی حفظ شود و ارتباط مستقیم خریدار و فروشنده شکل نگیرد.",
       "قیمت تا زمان مشخص‌بودن واحد پول و دقت اعشاری معتبر، در متن تبلیغاتی نمایش داده نمی‌شود.",
