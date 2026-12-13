@@ -1552,6 +1552,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     verifierApp.use(express.json());
     verifierApp.use("/api", createRinovyxAuthenticatedApiRouter(appPool, testPlatformFinanceMfaPolicy));
 
+    const commissionReviews = await request(verifierApp)
+      .get("/api/platform/finance/commission-reviews");
+    expect(commissionReviews.status).toBe(200);
+    expect(Array.isArray(commissionReviews.body.reviews)).toBe(true);
+    for (const review of commissionReviews.body.reviews as Record<string, unknown>[]) {
+      expect(review).not.toHaveProperty("buyerName");
+      expect(review).not.toHaveProperty("buyerEmail");
+      expect(review).not.toHaveProperty("buyerPhone");
+      expect(review).not.toHaveProperty("objectKey");
+    }
+
     const paymentQueue = await request(verifierApp)
       .get("/api/platform/finance/payment-submissions");
     expect(paymentQueue.status).toBe(200);
