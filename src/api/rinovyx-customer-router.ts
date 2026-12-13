@@ -164,9 +164,9 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
       permission: "customer.create", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
-        // Seller-entered CRM codes are assertions, not independent referral
-        // evidence. Do not create a campaign attribution from this form.
-        if (sourceCode !== null) return "campaign_not_attributable" as const;
+        // Seller-entered CRM source codes may be retained as an unverified
+        // assertion by the seller, but must never create campaign provenance.
+        // The customer/lead record itself remains available to the seller.
         await transaction.query(
           `INSERT INTO customers
              (customer_id, tenant_id, record_type, name, email, phone, source, notes)
@@ -179,10 +179,6 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
         }, transaction);
       }
     }).then(result => {
-      if (result === "campaign_not_attributable") {
-        response.status(422).json({ error: "campaign_not_attributable" });
-        return;
-      }
       if (result === "merchant_suspended") {
         response.status(409).json({ error: "merchant_suspended" });
         return;
