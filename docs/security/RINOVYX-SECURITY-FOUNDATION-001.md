@@ -1,4 +1,6 @@
-# INFINYX Security Foundation V1.0 — Integration Record
+> Branding note (2026-12-13): This document originated under the former INFINYX product name. Its historical statements and dated implementation status are retained for audit provenance; verify all current decisions against the active RINOVYX product charter and implementation records.
+
+# RINOVYX Security Foundation — Historical Architecture Record
 
 - Document ID: INFINYX-SECURITY-FOUNDATION-001
 - Status: INTEGRATION DESIGN / NOT MERGE-READY
