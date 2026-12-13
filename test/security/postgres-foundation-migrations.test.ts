@@ -188,6 +188,46 @@ describe("RINOVYX bank reconciliation migration", () => {
       "CREATE TABLE public.rinovyx_bank_transactions",
       "CREATE TABLE public.rinovyx_bank_feed_cursors",
       "CREATE TABLE public.rinovyx_bank_reconciliation_leases",
+      "CHECK (length(account_fingerprint) = 64 AND account_fingerprint ~ '^[a-f0-9]{64}
+      "CREATE FUNCTION public.rinovyx_acquire_bank_reconciliation_lease",
+      "CREATE FUNCTION public.rinovyx_release_bank_reconciliation_lease",
+      "lease_expires_at <= clock_timestamp()",
+      "CREATE FUNCTION public.rinovyx_get_bank_feed_cursor",
+      "CREATE FUNCTION public.rinovyx_advance_bank_feed_cursor",
+      "CREATE FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions",
+      "FOR UPDATE OF t SKIP LOCKED",
+      "last_reconciled_at",
+      "CREATE TABLE public.rinovyx_bank_reconciliation_events",
+      "rinovyx_bank_transaction_provider_identity_unique",
+      "verified_by_service_id",
+      "rinovyx_payment_verification_actor_shape",
+      "CREATE FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')",
+      "FOR UPDATE OF p, s",
+      "bank-settlement-verified:",
+      "GRANT EXECUTE ON FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions(integer)",
+      "GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "TO infinyx_bank_reconciliation",
+      "REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction",
+      "REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid)",
+      "public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC, infinyx_app",
+      "FROM PUBLIC, infinyx_app",
+      "Invalid RINOVYX bank evidence transition"
+    ]) expect(sql).toContain(fragment);
+    expect(sql).not.toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(\n      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text\n    ) TO infinyx_app");
+  });
+
+  it("refuses destructive rollback of bank evidence and service verification history", () => {
+    const statements: string[] = [];
+    expect(() => bankReconciliationMigration.down({ sql: (statement: string) => statements.push(statement) }))
+      .toThrow(/Migration 040 is forward-only/);
+    expect(statements).toEqual([]);
+  });
+});
+)",
+      "OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_bank_reconciliation')",
+      "CREATE FUNCTION public.rinovyx_acquire_bank_reconciliation_lease",
+      "CREATE FUNCTION public.rinovyx_release_bank_reconciliation_lease",
       "CREATE FUNCTION public.rinovyx_acquire_bank_reconciliation_lease",
       "CREATE FUNCTION public.rinovyx_release_bank_reconciliation_lease",
       "lease_expires_at <= clock_timestamp()",
