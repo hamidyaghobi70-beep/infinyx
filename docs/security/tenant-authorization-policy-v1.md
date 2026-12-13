@@ -19,7 +19,7 @@ The initial permission contract is explicit and closed:
 - Customer: `customer.read`, `customer.create`, `customer.update`, `customer.delete`
 - Follow-up: `customer.followup.manage` is granted to `owner`, `admin` and `editor`; it is denied to `manager` and `viewer`, following the Founder approval recorded for PR #143.
 - Product: `product.read`, `product.create`, `product.update`, `product.delete`
-- Order: `order.read`, `order.create`, `order.update`, `order.cancel`
+- Order: `order.read`, `order.buyer_contact.read`, `order.create`, `order.update`, `order.cancel`
 - Marketing: `marketing.read`, `marketing.manage`
 - Commission: `commission.read`, `commission.manage`
 - Reporting: `report.read`
@@ -34,9 +34,9 @@ Unknown permission strings are denied. There are no wildcard grants.
 |---|---|
 | owner | All declared permissions, including security audit access |
 | admin | Tenant and operational administration, except security audit access, all financial mutations and integration management; commission read-only |
-| manager | Operational customer, product, order, marketing and reporting permissions; commission read-only; no membership or tenant administration |
-| editor | Customer/product editing, order create/update, marketing management, customer Follow-up management and read access; commission read-only; no tenant administration or order cancellation |
-| viewer | Read-only tenant, membership, customer, product, order, marketing, commission and report access |
+| manager | Operational customer, product, order and marketing permissions, including buyer-contact PII access; reporting and commission read-only; no membership or tenant administration |
+| editor | Customer/product editing, order create/update, marketing management, customer Follow-up management and non-PII read access; commission read-only; no buyer-contact PII access, tenant administration or order cancellation |
+| viewer | Read-only tenant, membership, customer, product, order metadata, marketing, commission and report access; no buyer-contact PII access |
 
 This matrix is the Founder-approved role baseline for implementation. All permission keys under `commission.*` other than `commission.read` are financial mutations and are granted exclusively to `owner`. This includes payment verification/rejection, dispute submission/review, adjustment proposal/approval/posting, commission-rate changes, settlement close and suspension/reactivation. Non-owner roles may read commission data but cannot initiate or change financial state. This is not a substitute for resource-specific business rules. Owner governance, refunds, payout execution, support access and step-up authentication still require separate policy design before those operations are exposed.
 
@@ -61,13 +61,14 @@ This matrix is the Founder-approved role baseline for implementation. All permis
 - Audit persistence failure is fail-closed and rolls back the transaction.
 - Default-deny behavior for unknown permissions.
 - Active manager allowed for a declared order action.
+- Buyer-contact PII has a dedicated `order.buyer_contact.read` permission: owner/admin/manager allowed; editor/viewer denied.
 - Manager denied membership administration.
 - Owner still denied when the resource tenant differs from the transaction tenant.
 - Missing membership denied before protected work executes.
 
 ## Integration boundary and remaining gates
 
-This policy module is implemented in the isolated PR #143 branch and is consumed by the Store/Product, Customer/Lead, Order and Dashboard route modules through `runAuthorizedTenantOperation(...)`. The approved manual MVP routers are composed by `createRinovyxAuthenticatedApiRouter(...)` and are intended to be supplied to `createAuthenticatedApiApp(...)`, which provides the OIDC BFF, session authentication and CSRF boundary. The default `src/server.ts` does not mount this authenticated app, so these business routes remain inactive. The Follow-up router is included in the authenticated MVP composition. Its dedicated permission is granted only to owner, admin and editor; manager and viewer remain denied. Each newly exposed domain operation must continue to use the permission guard and resource-specific audit rules.
+This policy module is implemented in the isolated PR #143 branch and is consumed by the Store/Product, Customer/Lead, Order and Dashboard route modules through `runAuthorizedTenantOperation(...)`. The approved manual MVP routers are composed by `createRinovyxAuthenticatedApiRouter(...)` and are intended to be supplied to `createAuthenticatedApiApp(...)`, which provides the OIDC BFF, session authentication and CSRF boundary. The default `src/server.ts` does not mount this authenticated app, so these business routes remain inactive. The Follow-up router is included in the authenticated MVP composition. Its dedicated permission is granted only to owner, admin and editor; manager and viewer remain denied. Each newly exposed domain operation must continue to use the permission guard and resource-specific audit rules. The decrypted buyer-contact endpoint uses the dedicated `order.buyer_contact.read` permission; manager access supports operational fulfilment, while editor and viewer roles cannot retrieve buyer PII. The endpoint returns `Cache-Control: no-store` to prevent browser caching of decrypted contact details.
 
 The initial role matrix has Founder approval for implementation. Domain owners must still add resource-specific business rules before exposing sensitive operations. The exact integrated commit must pass CI and a security review. No live identity provider, production secrets, staging database, public endpoint or deployment is configured or authorized here.
 

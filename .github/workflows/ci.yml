@@ -42,6 +42,7 @@ on:
       - foundation/repository-foundation
       - main
       - release/core-engine-b01-baseline
+      - feat/rinovyx-v1-complete-pilot-20261212
       - release/**
       - feat/gap-002-protected-operation-executor
       - integration/infinyx-core-runtime-v1
@@ -288,7 +289,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 78 migrations
+      - name: Upgrade historical baseline to current 80 migrations
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
@@ -299,7 +300,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 78;
+          const expectedCurrentCount = 80;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {

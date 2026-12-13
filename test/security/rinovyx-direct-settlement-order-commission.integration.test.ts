@@ -163,15 +163,11 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     const sellerContact = await request(app)
       .get(`/store/orders/${orderId}/buyer-contact`)
       .query({ tenantId });
-    expect(sellerContact.status).toBe(200);
-    expect(sellerContact.body).toEqual({
-      buyerContact: {
-        name: "Synthetic Buyer",
-        email: null,
-        phone: "+989120000001",
-        notes: null
-      }
-    });
+    // Storefront transport and buyer consent do not prove seller-owned acquisition.
+    // This direct-settlement order has unknown provenance and must remain mediated.
+    expect(sellerContact.status).toBe(404);
+    expect(sellerContact.body).toEqual({ error: "buyer_contact_not_available" });
+    expect(sellerContact.headers["cache-control"]).toBe("no-store");
 
     const legacyReceipt = await request(app)
       .post("/api/public/storefront/orders/receipt-evidence")
