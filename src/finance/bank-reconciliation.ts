@@ -1,5 +1,16 @@
 import { createHmac } from "node:crypto";
 
+export function decodeBankAccountFingerprintKey(encoded: string): Buffer {
+  if (typeof encoded !== "string" || !/^[A-Za-z0-9+/]{43}=$/u.test(encoded)) {
+    throw new TypeError("Bank account fingerprint key must be canonical base64.");
+  }
+  const key = Buffer.from(encoded, "base64");
+  if (key.length !== 32 || key.toString("base64") !== encoded) {
+    throw new TypeError("Bank account fingerprint key must decode to exactly 32 bytes.");
+  }
+  return key;
+}
+
 export function createBankAccountFingerprint(sheba: string, key: Buffer): string {
   const normalized = typeof sheba === "string" ? sheba.replace(/\s+/gu, "").toUpperCase() : "";
   const rearranged = normalized.slice(4) + normalized.slice(0, 4);
