@@ -249,6 +249,7 @@ describe("RINOVYX Order API boundary", () => {
       notes: "Delivery note"
     });
     expect(calls.some(sql => sql.includes("rinovyx_get_storefront_buyer_contact_ciphertext"))).toBe(true);
+    expect(calls.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
   it.each(["editor", "viewer"])("denies %s buyer-contact access before reading ciphertext", async role => {
