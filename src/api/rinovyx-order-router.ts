@@ -424,9 +424,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
 
 
   /**
-   * Records the seller's assertion that the complete customer payment for an
-   * order has been received. The database owns received_at; this is not bank
-   * verification and does not activate commission collection or suspension.
+   * Records the seller's attestation that the buyer paid the seller directly.
+   * RINOVYX does not receive or verify buyer funds. This event is sale evidence
+   * for commission accounting only; it does not create a 24-hour finance-review
+   * job, platform receivable, payment confirmation, or suspension.
    */
   router.post("/store/orders/:orderId/payment-receipt", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
@@ -477,12 +478,11 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         }
 
         const existing = await tx.query<{
-          receipt_id: string; order_id: string; received_at: Date | string; due_at: Date | string;
+          receipt_id: string; order_id: string; received_at: Date | string;
           amount_minor_units: string; currency_code: string;
           currency_minor_unit_exponent: number; idempotency_key: string;
         }>(
           `SELECT receipt_id::text, order_id::text, received_at,
-                  received_at + interval '24 hours' AS due_at,
                   amount_minor_units::text, currency_code,
                   currency_minor_unit_exponent, idempotency_key
              FROM rinovyx_order_payment_receipts
@@ -509,7 +509,6 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3::uuid, $4::bigint, $5, $6, $7::uuid, $8, $9::uuid, $10)
            ON CONFLICT DO NOTHING
            RETURNING receipt_id::text, order_id::text, received_at,
-                     received_at + interval '24 hours' AS due_at,
                      amount_minor_units::text, currency_code,
                      currency_minor_unit_exponent, idempotency_key`,
           [randomUUID(), tenantId, orderId,
@@ -521,18 +520,6 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
         if (!receipt) {
           return { kind: "conflict" as const };
         }
-        // Durable but dormant work item: no worker, scheduler, or automatic
-        // suspension is started by inserting this row.
-        await tx.query(
-          `INSERT INTO rinovyx_commission_suspension_outbox
-             (job_id, tenant_id, receipt_id, due_at, next_attempt_at)
-           SELECT $1::uuid, receipt.tenant_id, receipt.receipt_id,
-                  receipt.received_at + interval '24 hours',
-                  receipt.received_at + interval '24 hours'
-             FROM rinovyx_order_payment_receipts AS receipt
-            WHERE receipt.tenant_id = $2 AND receipt.receipt_id = $3::uuid`,
-          [randomUUID(), tenantId, receipt.receipt_id]
-        );
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId,
@@ -552,8 +539,14 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           currencyCode: result.receipt.currency_code,
           currencyMinorUnitExponent: result.receipt.currency_minor_unit_exponent,
           assertionType: "seller_full_payment",
+          evidenceType: "seller_attestation",
+          verificationState: "seller_reported_unverified",
+          fundsFlow: "buyer_to_seller_direct",
+          independentlyVerified: false,
+          platformReceivedFunds: false,
           receivedAt: iso(result.receipt.received_at),
-          dueAt: iso(result.receipt.due_at)
+          reviewDueAt: null,
+          dueAt: null
         },
         replayed: result.replay
       });
