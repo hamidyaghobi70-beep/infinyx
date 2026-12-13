@@ -142,9 +142,16 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
              has_table_privilege(writer.proowner, 'public.orders', 'INSERT') AS writer_can_insert,
              has_table_privilege(writer.proowner, 'public.orders', 'SELECT') AS writer_can_select,
              has_table_privilege('infinyx_app', 'public.orders', 'INSERT') AS app_can_insert,
-             writer.prosecdef AS writer_security_definer
+             writer.prosecdef AS writer_security_definer,
+             trigger_owner.rolname AS attribution_trigger_owner,
+             has_table_privilege(attribution_trigger.proowner, 'public.orders', 'SELECT') AS trigger_can_select_orders,
+             has_table_privilege(attribution_trigger.proowner, 'public.customers', 'UPDATE') AS trigger_can_update_customers,
+             has_table_privilege(attribution_trigger.proowner, 'public.rinovyx_storefront_attribution_proofs', 'UPDATE') AS trigger_can_update_proofs
         FROM pg_proc writer
         JOIN pg_class orders_table ON orders_table.oid = 'public.orders'::regclass
+        JOIN pg_proc attribution_trigger
+          ON attribution_trigger.oid = 'public.rinovyx_apply_storefront_attribution_before_order_snapshot()'::regprocedure
+        JOIN pg_roles trigger_owner ON trigger_owner.oid = attribution_trigger.proowner
        WHERE writer.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure
     `);
     console.log("RINOVYX order-writer privilege diagnostics", writerDiagnostics.rows[0]);
