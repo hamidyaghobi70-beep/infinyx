@@ -26,6 +26,7 @@ function fakePool(failOn?: string, failRollback = false) {
         rows = [{
           membership_id: "30000000-0000-4000-8000-000000000001",
           role: "viewer",
+          status: "active",
           generation: 1,
           version: 1
         }];
