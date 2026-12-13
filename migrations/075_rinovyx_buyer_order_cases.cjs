@@ -24,11 +24,16 @@ exports.up = pgm => {
       updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       closed_at timestamptz,
       seller_actor_user_id uuid,
+      UNIQUE (tenant_id, case_id),
       FOREIGN KEY (tenant_id, order_id)
         REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
       CHECK ((state = 'closed') = (closed_at IS NOT NULL)),
       CHECK ((seller_response_code IS NULL) = (seller_actor_user_id IS NULL))
     );
+
+    CREATE UNIQUE INDEX rinovyx_public_order_cases_one_active_type_idx
+      ON public.rinovyx_public_order_cases (tenant_id, order_id, case_type)
+      WHERE state IN ('open','responded');
 
     CREATE INDEX rinovyx_public_order_cases_tenant_order_idx
       ON public.rinovyx_public_order_cases (tenant_id, order_id, submitted_at DESC);
@@ -36,7 +41,7 @@ exports.up = pgm => {
     CREATE TABLE public.rinovyx_public_order_case_events (
       event_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
-      case_id uuid NOT NULL REFERENCES public.rinovyx_public_order_cases(case_id) ON DELETE RESTRICT,
+      case_id uuid NOT NULL,
       actor_kind varchar(16) NOT NULL CHECK (actor_kind IN ('buyer','seller')),
       actor_user_id uuid,
       event_code varchar(32) NOT NULL CHECK (event_code IN (
@@ -44,7 +49,9 @@ exports.up = pgm => {
         'buyer_action_requested','seller_cannot_process','case_closed_no_order_change'
       )),
       occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-      CHECK ((actor_kind = 'seller') = (actor_user_id IS NOT NULL))
+      CHECK ((actor_kind = 'seller') = (actor_user_id IS NOT NULL)),
+      FOREIGN KEY (tenant_id, case_id)
+        REFERENCES public.rinovyx_public_order_cases(tenant_id, case_id) ON DELETE RESTRICT
     );
 
     CREATE INDEX rinovyx_public_order_case_events_case_idx
@@ -134,10 +141,30 @@ exports.up = pgm => {
       END IF;
 
       INSERT INTO public.rinovyx_public_order_cases
-        (case_id, tenant_id, order_id, case_type, reason_code)
+        (case_id, tenant_id, order_id, case_type, reason_code, submitted_at)
       VALUES
         (new_case_id, order_row.tenant_id, order_row.order_id,
-         requested_case_type, requested_reason_code);
+         requested_case_type, requested_reason_code, case_created_at)
+      ON CONFLICT (tenant_id, order_id, case_type)
+        WHERE state IN ('open','responded') DO NOTHING;
+      IF NOT FOUND THEN
+        SELECT case_id, case_type, reason_code, state, submitted_at
+          INTO order_row
+          FROM public.rinovyx_public_order_cases
+         WHERE tenant_id = order_row.tenant_id
+           AND order_id = order_row.order_id
+           AND case_type = requested_case_type
+           AND state IN ('open','responded')
+         LIMIT 1;
+        RETURN jsonb_build_object(
+          'caseId', order_row.case_id,
+          'caseType', order_row.case_type,
+          'reasonCode', order_row.reason_code,
+          'state', order_row.state,
+          'submittedAt', order_row.submitted_at,
+          'alreadyOpen', true
+        );
+      END IF;
 
       INSERT INTO public.rinovyx_public_order_case_events
         (event_id, tenant_id, case_id, actor_kind, event_code)
