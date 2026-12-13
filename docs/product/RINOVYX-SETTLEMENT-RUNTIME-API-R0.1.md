@@ -21,6 +21,7 @@ Tenant `commission.manage` is reserved for the store owner. Tenant roles do not 
 | `POST /commission/payment-submissions/:paymentSubmissionId/verify?tenantId=...` | Disabled (404) | Legacy tenant verification; no financial mutation |
 | `POST /commission/payment-submissions/:paymentSubmissionId/reject?tenantId=...` | Disabled (404) | Legacy tenant rejection; no financial mutation |
 | `GET /platform/finance/settlements` | `platform.finance.settlement.read` | Read platform-wide settlement records |
+| `GET /platform/finance/commission-reviews` | `platform.finance.settlement.read` | Read-only list of seller receipt events whose 24-hour review deadline has elapsed |
 | `GET /platform/finance/payment-submissions` | `platform.finance.payment.read` | Read the pending reconciliation queue |
 | `GET /platform/finance/payment-submissions/:paymentSubmissionId` | `platform.finance.payment.read` | Read one payment submission |
 | `POST /platform/finance/payment-submissions/:paymentSubmissionId/verify` | `platform.finance.payment.verify` + fresh MFA | Independently verify a bank transfer |
@@ -92,3 +93,8 @@ The store-facing submission endpoint accepts the merchant's claim and evidence n
 The adjustment API adds owner-reviewed financial correction without mutating historical statements. A proposal is tied to an approved dispute and capped by the assessment's remaining commission amount. `approved` does not affect the ledger. The explicit `posted` action appends a negative `commission_adjusted` ledger entry exactly once. At the next eligible daily close, posted credits are allocated FIFO within the same currency against that day's gross commission. The statement records the applied credit as a negative adjustment and its amount due is floored at zero; unallocated credit remains available for later statements. Settled and closed historical statements are never rewritten.
 
 The MVP still requires human evidence review. It does not verify bank refunds automatically, calculate partial customer refunds, or transfer money. A proposal/approval/posting chain is a record of the merchant's commission correction, not proof of a customer refund.
+
+
+## DEC-FIN-09 due-review queue addendum — 2026-12-13
+
+The authenticated platform-finance API exposes `GET /platform/finance/commission-reviews`. It returns a privacy-minimized list of due seller payment-receipt events from the durable outbox, including the database receipt time, due time, order status, amount and currency. It does not label a receipt as unpaid, does not expose buyer contact data or receipt object keys, and does not mutate statements, payments, ledger entries or merchant access. The queue is a manual-review aid only. No worker, scheduler, automatic suspension or access restriction is activated in V0.1. Review acknowledgement/resolution workflow and operational notice delivery remain outstanding.
