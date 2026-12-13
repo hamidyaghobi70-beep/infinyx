@@ -198,7 +198,7 @@ describe("RINOVYX bank reconciliation migration", () => {
       "TO infinyx_bank_reconciliation",
       "REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction",
       "FROM PUBLIC, infinyx_app",
-      "RINOVYX bank evidence and reconciliation events are append-only"
+      "Invalid RINOVYX bank evidence transition"
     ]) expect(sql).toContain(fragment);
     expect(sql).not.toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(\n      text, text, text, text, bigint, text, timestamptz, timestamptz, text, text\n    ) TO infinyx_app");
   });
