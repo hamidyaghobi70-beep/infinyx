@@ -6,10 +6,11 @@ import type { Pool } from "pg";
 const CASE_TYPES = new Set(["cancellation", "return", "complaint"]);
 const CASE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const BUYER_ACTIONS = new Set(["confirm_request", "cannot_provide", "withdraw_request"]);
-const REASONS = new Set([
-  "changed_mind", "duplicate_order", "wrong_item", "damaged_item",
-  "not_as_described", "delivery_issue", "product_quality", "seller_promise", "other"
-]);
+const REASONS_BY_CASE_TYPE: Record<string, Set<string>> = {
+  cancellation: new Set(["changed_mind", "duplicate_order", "wrong_item", "other"]),
+  return: new Set(["wrong_item", "damaged_item", "not_as_described", "other"]),
+  complaint: new Set(["delivery_issue", "product_quality", "seller_promise", "other"])
+};
 
 /** Buyer-only, bearer-token scoped case intake. No free text or direct contact exchange. */
 export function createRinovyxBuyerOrderCaseRouter(pool: Pool): Router {
@@ -34,7 +35,7 @@ export function createRinovyxBuyerOrderCaseRouter(pool: Pool): Router {
         typeof (body as Record<string, unknown>).caseType !== "string" ||
         typeof (body as Record<string, unknown>).reasonCode !== "string" ||
         !CASE_TYPES.has((body as Record<string, unknown>).caseType as string) ||
-        !REASONS.has((body as Record<string, unknown>).reasonCode as string)) {
+        !REASONS_BY_CASE_TYPE[(body as Record<string, unknown>).caseType as string]?.has((body as Record<string, unknown>).reasonCode as string)) {
       response.status(400).json({ error: "invalid_buyer_order_case" });
       return;
     }
