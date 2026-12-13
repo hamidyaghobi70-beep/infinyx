@@ -7,14 +7,14 @@ import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limi
 
 const userId = "00000000-0000-4000-8000-000000000001";
 
-async function createApp(authenticated = true) {
+async function createApp(authenticated = true, principalUserId = userId) {
   const app = express();
   if (authenticated) {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: "rinovyx-companion-test",
-      userId
+      userId: principalUserId
     });
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
@@ -72,6 +72,22 @@ describe("RINOVYX local companion API", () => {
       .send({ characterId: "rina", message: "سلام\u0001" });
     expect(tooLong.status).toBe(400);
     expect(control.status).toBe(400);
+  });
+
+  it("isolates rate limits between authenticated family accounts sharing an IP", async () => {
+    const firstAccount = await createApp(true, userId);
+    const secondAccount = await createApp(true, "00000000-0000-4000-8000-000000000002");
+    for (let index = 0; index < 30; index += 1) {
+      const response = await request(firstAccount).post("/companion/turn")
+        .send({ characterId: "rina", message: "سلام" });
+      expect(response.status).toBe(200);
+    }
+    const secondAccountResponse = await request(secondAccount).post("/companion/turn")
+      .send({ characterId: "ario", message: "سلام" });
+    expect(secondAccountResponse.status).toBe(200);
+    const firstAccountResponse = await request(firstAccount).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام" });
+    expect(firstAccountResponse.status).toBe(429);
   });
 
   it("rate-limits repeated turns at the route boundary", async () => {
