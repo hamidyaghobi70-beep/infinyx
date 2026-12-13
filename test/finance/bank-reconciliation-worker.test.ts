@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PostgresBankFeedCursorStore, reconcileAuthenticatedBankFeedPage, runBankReconciliationCycle } from "../../src/finance/bank-reconciliation-worker.js";
+import { PostgresBankFeedCursorStore, PostgresBankFeedLeaseStore, reconcileAuthenticatedBankFeedPage, runBankReconciliationCycle } from "../../src/finance/bank-reconciliation-worker.js";
 import type { VerifiedBankTransaction } from "../../src/finance/bank-reconciliation.js";
 
 const transaction: VerifiedBankTransaction & { readonly postedAt: string } = {
@@ -61,6 +61,22 @@ it("loads and advances the opaque cursor only through restricted database functi
     ["bank-melli", "a".repeat(64), "cursor-2"]);
 });
 
+it("acquires and releases a provider-scoped database lease", async () => {
+  const query = vi.fn()
+    .mockResolvedValueOnce({ rows: [{ acquired: true }] })
+    .mockResolvedValueOnce({ rows: [{ released: true }] });
+  const store = new PostgresBankFeedLeaseStore({ query } as never, "a".repeat(64));
+  const ownerId = "00000000-0000-4000-8000-000000000001";
+  expect(await store.acquire("bank-melli", ownerId, 900)).toBe(true);
+  expect(await store.release("bank-melli", ownerId)).toBe(true);
+  expect(query).toHaveBeenNthCalledWith(1,
+    "SELECT public.rinovyx_acquire_bank_reconciliation_lease($1, $2, $3::uuid, $4) AS acquired",
+    ["bank-melli", "a".repeat(64), ownerId, 900]);
+  expect(query).toHaveBeenNthCalledWith(2,
+    "SELECT public.rinovyx_release_bank_reconciliation_lease($1, $2, $3::uuid) AS released",
+    ["bank-melli", "a".repeat(64), ownerId]);
+});
+
 it("processes a page before advancing the cursor and reports reconciliation totals", async () => {
   const order: string[] = [];
   const query = vi.fn(async (sql: string) => {
@@ -81,12 +97,17 @@ it("processes a page before advancing the cursor and reports reconciliation tota
     load: vi.fn(async () => "cursor-1"),
     save: vi.fn(async () => { order.push("advance"); })
   };
+  const leaseStore = {
+    acquire: vi.fn(async () => { order.push("lease"); return true; }),
+    release: vi.fn(async () => { order.push("release"); return true; })
+  };
   const result = await runBankReconciliationCycle(
-    "bank-melli", adapter, cursorStore, { query } as never
+    "bank-melli", adapter, cursorStore, leaseStore,
+    "00000000-0000-4000-8000-000000000001", { query } as never
   );
-  expect(order).toEqual(["reconcile", "reprocess", "advance"]);
+  expect(order).toEqual(["lease", "reconcile", "reprocess", "lease", "advance", "release"]);
   expect(result).toMatchObject({
-    providerCode: "bank-melli", processedCount: 1, reprocessedCount: 0, matchedCount: 1,
+    providerCode: "bank-melli", leaseAcquired: true, processedCount: 1, reprocessedCount: 0, matchedCount: 1,
     unmatchedCount: 0, duplicateCount: 0, nextCursor: "cursor-2"
   });
 });
