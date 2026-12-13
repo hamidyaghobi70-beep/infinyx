@@ -10,7 +10,7 @@ This implementation adds authenticated seller API support for one private image 
   - Requires the authenticated seller session, CSRF boundary, verified active tenant membership, and `product.update`.
   - Accepts raw request bodies only for `image/jpeg`, `image/png`, or `image/webp`.
   - Request body is capped at 5 MiB. The server rejects unsupported content encodings and returns 413 for oversized requests.
-  - The server checks file signatures and basic container structure; it does not yet decode and re-encode images. Do not treat signature checks as a complete malware or polyglot defense.
+  - The server checks file signatures, enforces a 40-megapixel dimension ceiling, validates PNG chunk checksums and basic WebP/JPEG structure; it does not yet fully decode and re-encode images. Do not treat these checks as a complete malware or polyglot defense.
   - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
   - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
   - Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
