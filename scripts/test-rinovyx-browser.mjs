@@ -754,6 +754,33 @@ try {
     await test.context.close();
   }
 
+
+  // The seller navigation is grouped, keyboard-accessible and collapses cleanly on mobile.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-navigation", name: "فروشگاه مسیرها", role: "owner" }
+    ] } });
+    const { page } = test;
+    await page.goto(origin);
+    await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await page.locator(".seller-nav-group").first().waitFor();
+    assert.equal(await page.locator(".seller-nav-group").count(), 4);
+    assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).count());
+    await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).click();
+    await page.waitForURL("**/#product-workflow");
+    assert.equal(await page.locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
+    await page.setViewportSize({ width: 375, height: 812 });
+    const menu = page.getByRole("button", { name: /مسیرهای پنل/ });
+    await menu.waitFor({ state: "visible" });
+    await menu.click();
+    assert.equal(await menu.getAttribute("aria-expanded"), "true");
+    await page.locator("#seller-primary-nav.is-open").waitFor();
+    await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
+    assert.equal(await page.locator("#seller-primary-nav").getAttribute("class"), "");
+    assert.equal(await page.locator('a[href="#order-workflow"]').getAttribute("aria-current"), "location");
+    await test.context.close();
+  }
+
   console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
