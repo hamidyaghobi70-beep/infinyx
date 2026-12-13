@@ -735,7 +735,7 @@ try {
     await page.locator("#seller-help-panel").waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => document.activeElement?.id), "seller-help-open",
       "Escape must close the help panel and restore focus");
-    await page.locator(".context-help-trigger").first().click();
+    await page.locator(".context-help-trigger:visible").first().click();
     await page.locator("#seller-help-panel").waitFor({ state: "visible" });
     assert.ok(await page.locator("#seller-help-copy").textContent(),
       "section help must render contextual guidance");
