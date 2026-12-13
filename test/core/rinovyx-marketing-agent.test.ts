@@ -26,7 +26,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
-    expect(draft.variantAngles).toEqual(["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"]);
+    expect(draft.variantAngles).toEqual(["معرفی سریع محصول", "تمرکز بر اطلاعات ثبت‌شده", "دعوت به بررسی پیش از انتخاب"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
     expect(draft.variants[1]).toContain("برای اینکه راحت‌تر تصمیم بگیری");
@@ -98,6 +98,22 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(offline.contentStrategy).toContain("QR");
     expect(offline.campaignBrief.recommendedMetric).toContain("QR");
     expect(referral.campaignBrief.objective).toContain("ارجاعی");
+  });
+
+  it("generates genuinely channel-specific structures and angle labels", () => {
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    const drafts = channels.map(channel => createRinovyxMarketingDraft({ ...base, channel }));
+    expect(new Set(drafts.map(draft => draft.contentStrategy)).size).toBe(4);
+    expect(new Set(drafts.map(draft => draft.variants.join("\\n"))).size).toBe(4);
+    for (const draft of drafts) {
+      expect(new Set(draft.variantAngles).size).toBe(3);
+      expect(draft.variants.every(variant => variant.includes(base.productDescription))).toBe(true);
+      expect(draft.variants.join(" ")).not.toMatch(/با ما تماس بگیرید|به ما پیام دهید|راه ارتباطی فروشگاه/u);
+    }
+    expect(drafts[0]!.variants[0]).toContain("این توضیح ثبت‌شده فروشگاه");
+    expect(drafts[1]!.variants[0]).toContain("معرفی");
+    expect(drafts[2]!.variants[0]).toContain("قابل بازنشر");
+    expect(drafts[3]!.variants[0]).toContain("کد QR");
   });
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
