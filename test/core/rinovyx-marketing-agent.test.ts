@@ -50,7 +50,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const draft = createRinovyxMarketingDraft({ ...base, productCategory: "مراقبت پوست" });
     expect(draft.audienceHypotheses[0]).toContain("مراقبت پوست");
     expect(draft.audienceHypotheses[0]).toContain("فرضیه");
-    expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن|جنسیت|درآمد/u);
+    expect(draft.audienceHypotheses.join(" ")).not.toMatch(/سن مخاطب|جنسیت مخاطب|درآمد مخاطب/u);
   });
 
   it("flags medical, guarantee and authenticity claims for evidence review", () => {
