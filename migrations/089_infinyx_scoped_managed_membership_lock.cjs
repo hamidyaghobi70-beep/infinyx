@@ -75,5 +75,5 @@ exports.up = pgm => {
 };
 
 exports.down = () => {
-  throw new Error('Migration 088 is forward-only to preserve tenant membership least-privilege access.');
+  throw new Error('Migration 089 is forward-only to preserve tenant membership least-privilege access.');
 };
