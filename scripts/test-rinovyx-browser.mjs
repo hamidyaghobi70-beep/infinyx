@@ -79,7 +79,12 @@ async function newPage(workspaceResponse) {
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
-    storeProfileUpdates: [], members: [{ membershipId: "10000000-0000-4000-8000-000000000101", role: "editor", status: "active", generation: 1 }], memberUpdates: [],
+    storeProfileUpdates: [],
+    members: [
+      { membershipId: "10000000-0000-4000-8000-000000000102", role: "admin", status: "active", generation: 1 },
+      { membershipId: "10000000-0000-4000-8000-000000000101", role: "editor", status: "active", generation: 1 }
+    ],
+    memberUpdates: [],
     financeQueue: [
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
       { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
@@ -832,7 +837,9 @@ try {
   // Seller account settings are tenant-scoped and use CSRF-protected mutations.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
-      { tenantId: "tenant-settings", name: "فروشگاه تنظیمات", role: "owner" }
+      { tenantId: "tenant-settings", name: "فروشگاه تنظیمات", role: "admin",
+        membershipId: "10000000-0000-4000-8000-000000000102",
+        capabilities: { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true } }
     ] } });
     const { page, apiState } = test;
     await page.goto(origin);
@@ -848,6 +855,9 @@ try {
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
+    assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0,
+      "the current workspace membership must not receive self-management controls");
+    assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 2);
     page.once("dialog", dialog => dialog.accept());
     await page.locator("#seller-members-list").getByRole("button", { name: "تعلیق عضویت" }).click();
     await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
@@ -855,6 +865,24 @@ try {
       membershipId: "10000000-0000-4000-8000-000000000101", status: "suspended"
     }]);
     assert.match(await page.locator("#seller-members-list").textContent(), /معلق/u);
+    await test.context.close();
+  }
+
+  // Viewer permissions keep seller settings read-only and hide membership mutations.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-viewer", name: "فروشگاه مشاهده", role: "viewer",
+        membershipId: "10000000-0000-4000-8000-000000000103",
+        capabilities: { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false } }
+    ] } });
+    const { page } = test;
+    await page.goto(origin);
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-members-list .seller-member-row").count(), 2);
+    assert.equal(await page.locator("#seller-members-list button").count(), 0);
+    assert.match(await page.locator("#seller-members-status").textContent(), /فقط برای مشاهده/u);
     await test.context.close();
   }
 
