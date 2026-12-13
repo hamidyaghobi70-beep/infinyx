@@ -580,12 +580,19 @@ try {
     assert.equal(apiState.followUps[1].status, "cancelled");
 
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
-    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).click();
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
+    await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
     assert.equal(apiState.orders[0].status, "fulfilled");
-    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
+    await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).nth(1).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
 
