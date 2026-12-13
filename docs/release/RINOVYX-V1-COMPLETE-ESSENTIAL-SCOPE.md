@@ -143,3 +143,21 @@ For avoidance of doubt, the older references in this document to customer checko
 - Any buyer-to-seller payment evidence is informational/audit evidence only. RINOVYX does not adjudicate disputes as a bank, initiate refunds, or guarantee settlement.
 - The finance workflow for RINOVYX is limited to the seller's payment of RINOVYX's commission and the customer's payment of RINOVYX subscription fees. These platform-revenue receipts must be kept distinct from the buyer's product payment.
 - Replace the previous end-to-end acceptance wording that implied RINOVYX checkout, buyer receipt handling, or seller payout with: seller onboarding → product/storefront → buyer-seller direct transaction record → commission calculation → seller commission payment to RINOVYX (simulated in tests) → subscription payment record (simulated in tests).
+
+
+## Founder-approved V1 commercial and money-flow contract — authoritative supersession (2026-12-13)
+
+This section is authoritative over any older wording elsewhere in this document that implies mediated checkout, buyer-to-platform payment, platform custody, seller payouts, buyer receipt upload as a launch requirement, or platform-operated refunds.
+
+1. **Buyer purchase money:** the buyer pays the seller directly, using payment arrangements agreed directly between them. RINOVYX never receives, routes, holds, pools, escrows, refunds, or disburses buyer purchase funds or seller proceeds.
+2. **Seller responsibilities:** the seller owns buyer payment collection, payment confirmation, pricing agreement, delivery, cancellation, returns, refunds, product promises and after-sales obligations. Buyer and seller settle their product transaction directly.
+3. **RINOVYX responsibilities:** RINOVYX records seller-reported sale facts and permitted evidence, calculates the contractual commission, records the seller's commission payment to RINOVYX, and records subscription payments made to RINOVYX. RINOVYX is an operational record and commission/subscription service, not the payment intermediary for product sales.
+4. **Platform revenue only:** money payable to RINOVYX consists of its own commission and subscription fees. These receipts are separate from buyer purchase payments and must have distinct ledger types, references, reconciliation and audit history.
+5. **No buyer payment verification dependency:** V1 must not require RINOVYX to verify the buyer's bank transfer to the seller as a prerequisite for RINOVYX payment collection. A seller's sale record and any attached evidence are seller-supplied records, not bank-verified facts; label provenance and verification state honestly.
+6. **No seller payout workflow:** RINOVYX has no seller balance custody, seller payout, refund execution, or payment routing capability in V1.
+7. **Platform payment records:** commission and subscription payments to RINOVYX may be recorded/reconciled using approved evidence and controls. No bank credentials, IBAN, national ID, card data, or personal account identifiers may be committed to source, migrations, fixtures, logs, or public documentation.
+8. **Order model:** any V1 order/storefront functionality is limited to catalog display, buyer enquiry/order-intent capture where approved, and seller-owned transaction recording. It must not imply RINOVYX accepted the order payment or controls fulfilment funds.
+9. **Acceptance journey:** seller onboarding → product/storefront → seller records a directly settled sale → commission calculation → seller pays RINOVYX commission (simulated in tests) → subscription payment record (simulated in tests). Buyer-to-seller funds never enter the RINOVYX system.
+10. This decision does not authorize a live payment provider, bank integration, real transfer, production activation, deployment, merge, or public launch.
+
+Implementation consequence: legacy mediated-checkout, buyer-receipt, payment-verification and seller-payout components must be isolated, disabled, removed from V1 acceptance criteria, or explicitly documented as dormant legacy/future work. They must not be presented as active V1 requirements.
