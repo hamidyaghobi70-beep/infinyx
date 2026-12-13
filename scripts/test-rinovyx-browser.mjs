@@ -764,8 +764,12 @@ try {
     await page.goto(origin);
     await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
     await page.locator(".seller-nav-group").first().waitFor();
-    assert.equal(await page.locator(".seller-nav-group").count(), 4);
+    assert.equal(await page.locator(".seller-nav-group").count(), 5);
+    await page.locator("#seller-account-settings").waitFor();
+    assert.equal(await page.locator("#seller-profile-form").count(), 1);
+    assert.equal(await page.locator("#seller-members-list").count(), 1);
     assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).count());
+    assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /تنظیمات حساب/ }).count());
     await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).click();
     await page.waitForURL("**/#product-workflow");
     assert.equal(await page.locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
