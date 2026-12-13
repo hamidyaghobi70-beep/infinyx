@@ -143,18 +143,19 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     app.use(createRinovyxFulfillmentRouter(admin));
     app.use(createRinovyxCommissionRouter(admin));
 
+    const intentPayload = {
+      name: "Synthetic Buyer",
+      phone: "+989120000001",
+      items: [{ productId, quantity: 1 }],
+      idempotencyKey: randomUUID(),
+      termsVersion: "storefront-direct-settlement-v1",
+      termsAccepted: true,
+      shareContactWithSeller: true
+    };
     const intent = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", `${slug}.rinovyx.ir`)
-      .send({
-        name: "Synthetic Buyer",
-        phone: "+989120000001",
-        items: [{ productId, quantity: 1 }],
-        idempotencyKey: randomUUID(),
-        termsVersion: "storefront-direct-settlement-v1",
-        termsAccepted: true,
-        shareContactWithSeller: true
-      });
+      .send(intentPayload);
 
     expect(intent.status).toBe(201);
     expect(intent.body).toMatchObject({
@@ -165,6 +166,23 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(intent.body.buyerReceiptToken).toMatch(/^[a-f0-9]{64}$/u);
     expect(intent.body.buyerReceiptUploadPath).toBe("/api/public/storefront/orders/receipt-evidence");
     const orderId = String(intent.body.orderId);
+    const replayedIntent = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send(intentPayload);
+    expect(replayedIntent.status).toBe(200);
+    expect(replayedIntent.body.replayed).toBe(true);
+    expect(replayedIntent.body.orderId).toBe(orderId);
+    expect(replayedIntent.body.buyerReceiptToken).toBe(intent.body.buyerReceiptToken);
+
+    const tokenHash = createHash("sha256").update(String(intent.body.buyerReceiptToken), "utf8").digest();
+    const persistedToken = await admin.query<{ token_hash: Buffer }>(
+      `SELECT token_hash FROM rinovyx_public_order_receipt_confirmations
+        WHERE order_id = $1::uuid`,
+      [orderId]
+    );
+    expect(persistedToken.rows).toHaveLength(1);
+    expect(persistedToken.rows[0]!.token_hash).toEqual(tokenHash);
 
     const storedContact = await admin.query<{
       buyer_name: string;
