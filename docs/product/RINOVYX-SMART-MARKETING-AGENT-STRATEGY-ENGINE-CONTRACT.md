@@ -29,14 +29,14 @@ Turn seller-supplied product and store information into a useful, evidence-bound
 5. **Marketing decision** — choose one primary message angle from supported facts, explain why it was selected, and state what evidence is missing. Do not label a generic sentence as strategy.
 6. **Channel adaptation** — create genuinely different output structures for Instagram, website, referral, and offline use. Channel guidance alone does not make copy channel-specific.
 7. **Variant generation** — create three meaningfully different, non-duplicative variants (for example: product-fact-led, use-context-led when supplied, and decision-clarity-led). Each variant must remain grounded and have its own angle label.
-8. **Quality evaluation** — score completeness and copy quality separately. Never present a completeness heuristic as a sales prediction. A low score must explain actionable reasons; a high score must not imply verified claims or market fit.
+8. **Quality evaluation** — keep the completeness heuristic separate from explicit pass / needs-attention / blocked checks and the final review state. Never present either as a sales prediction. Every failed check must explain an actionable reason; a ready-for-review state must not imply verified claims or market fit.
 9. **Measurement plan** — propose one primary metric and a test hypothesis per channel, explicitly marked unavailable until instrumentation exists. Do not fabricate reach, click, conversion, ROAS, attribution, or sales data.
 10. **Human handoff** — provide the seller with a concise review checklist and clearly identify anything blocked pending evidence or missing product information.
 
 ## Output contract
 
 A useful response should include:
-- A short diagnosis of product-information readiness.
+- A short diagnosis of product-information readiness, a transparent review state (blocked, needs input, or ready for seller review), and per-check explanations.
 - The primary marketing angle and the exact supplied facts supporting it.
 - Three distinct channel-appropriate drafts with angle labels.
 - A concise audience hypothesis based only on seller-supplied category/context and clearly labeled as unvalidated.
