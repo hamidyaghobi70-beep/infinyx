@@ -77,7 +77,48 @@
     }
 
   
-</style>
+
+/* Seller experience refinement: premium, calm, task-first and responsive. */
+:root{--seller-accent:#ff8a36;--seller-accent-soft:rgba(255,138,54,.12);--seller-border:rgba(148,163,184,.16)}
+html{scroll-padding-top:28px}
+body{background:radial-gradient(ellipse at 88% -18%,rgba(255,122,26,.17),transparent 38%),radial-gradient(ellipse at 8% 30%,rgba(83,111,190,.10),transparent 34%),#080b13}
+.layout{grid-template-columns:260px minmax(0,1fr)}
+.sidebar{background:rgba(9,12,20,.96);border-left:1px solid var(--seller-border)}
+.brand{padding-bottom:34px}.brand strong{font-size:19px;letter-spacing:2.8px}
+.nav{gap:7px}.nav a{min-height:44px;padding:12px 13px;border:1px solid transparent}
+.nav a:hover,.nav a:focus-visible{border-color:rgba(255,138,54,.2)}
+main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions{flex-wrap:wrap}
+.auth-entry{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border:1px solid rgba(255,138,54,.5);border-radius:12px;background:linear-gradient(120deg,rgba(132,58,20,.55),rgba(47,29,25,.75));color:#ffe2cc;font-size:12px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.18);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.auth-entry:hover{transform:translateY(-1px);border-color:#ff9b55;background:linear-gradient(120deg,rgba(155,66,21,.7),rgba(59,34,27,.85))}
+.auth-entry[hidden]{display:none}.auth-entry .auth-entry-icon{font-size:16px;color:#ffad70}
+.heading{margin-bottom:20px}.heading h1{letter-spacing:-.5px}
+.notice{border-radius:16px;padding:16px 18px;box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.seller-quickstart{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr);gap:20px;align-items:center;margin:0 0 24px;padding:22px;border:1px solid rgba(255,138,54,.23);border-radius:20px;background:linear-gradient(115deg,rgba(49,30,24,.76),rgba(17,22,35,.94) 56%,rgba(19,27,45,.92));box-shadow:0 18px 48px rgba(0,0,0,.18)}
+.seller-quickstart .eyebrow{font-size:10px;letter-spacing:1.6px}
+.seller-quickstart h2{margin:8px 0 7px;font-size:20px;line-height:1.6}
+.seller-quickstart p{margin:0;color:#b5bdcc;font-size:12px;line-height:2}
+.seller-quickstart-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.seller-quickstart-actions a{display:flex;min-height:82px;flex-direction:column;justify-content:center;gap:8px;padding:13px;border:1px solid var(--seller-border);border-radius:14px;background:rgba(7,11,19,.48);color:#e9edf5;font-size:12px;font-weight:700;line-height:1.7;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.seller-quickstart-actions a span{color:#ffad70;font-size:10px;font-weight:600}
+.seller-quickstart-actions a:hover{transform:translateY(-2px);border-color:rgba(255,138,54,.48);background:rgba(255,138,54,.08)}
+.panel,.stat{border-color:var(--seller-border);box-shadow:0 14px 36px rgba(0,0,0,.16)}
+.panel{padding:21px;border-radius:19px}.panel h2{font-size:17px;margin:0 0 6px}.panel h3{font-size:14px}
+.section-head{margin:30px 0 14px}.section-head h2{font-size:16px}
+.mvp-form{gap:14px;margin-top:18px}.mvp-form label{gap:8px;color:#d0d6e2;font-size:12px;font-weight:600}
+.mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select{min-height:44px;padding:12px 13px;border:1px solid #354057;border-radius:11px;background:#0c1220;color:#f4f6fb;font:inherit;font-size:13px;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.mvp-form textarea{min-height:92px;line-height:1.9}.mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#718096}
+.mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,.workspace-control select:focus{outline:none;border-color:#ff9a54;box-shadow:0 0 0 3px rgba(255,138,54,.13);background:#101827}
+.action-button{min-height:44px;padding:11px 18px;border-radius:11px;font-size:12px;font-weight:700}
+.action-button:focus-visible,.auth-entry:focus-visible,.seller-quickstart-actions a:focus-visible{outline:2px solid #ffad70;outline-offset:3px}
+.mvp-row{padding:14px;border-radius:13px}.mvp-row-actions button{min-height:36px;border-radius:9px}
+.stat{padding:19px;border-radius:17px}.stat-value{font-size:29px}.empty{padding:42px 18px}
+.form-status{font-size:11px;line-height:1.9}
+@media(max-width:980px){.layout{grid-template-columns:220px minmax(0,1fr)}.seller-quickstart{grid-template-columns:1fr}.seller-quickstart-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.layout{display:block}.sidebar{padding:10px 12px}.brand{padding-bottom:9px}.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%;justify-content:space-between}.seller-quickstart{padding:17px}.seller-quickstart-actions{grid-template-columns:1fr}.seller-quickstart-actions a{min-height:58px}.panel{padding:16px}}
+@media(max-width:420px){.top-actions{align-items:stretch}.auth-entry{flex:1}.profile{display:none}.seller-quickstart h2{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.auth-entry,.seller-quickstart-actions a{transition:none}}
+
+  </style>
 </head>
 <body>
   <div class="layout">
@@ -104,6 +145,7 @@
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> فضای کاری <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>ورود امن / شروع فروشندگی</span></a>
           <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
@@ -117,6 +159,14 @@
           <span class="notice-mark" aria-hidden="true">!</span>
           <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
         </div>
+        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع سریع فروشندگی">
+          <div><div class="eyebrow">SELLER QUICK START</div><h2>فروشگاهت را ساده و حرفه‌ای راه‌اندازی کن</h2><p>از ورود امن شروع کن، فضای کاری خودت را بساز و بعد محصولات و ویترین فروشگاهت را تکمیل کن.</p></div>
+          <div class="seller-quickstart-actions">
+            <a href="/auth/login"><span>مرحله ۱</span>ورود امن / شروع حساب</a>
+            <a href="#workspace-onboarding"><span>مرحله ۲</span>ساخت فضای کاری</a>
+            <a href="#product-workflow"><span>مرحله ۳</span>افزودن محصولات</a>
+          </div>
+        </section>
       </section>
       <section id="workspace-onboarding" class="panel" hidden aria-labelledby="workspace-onboarding-title">
         <h2 id="workspace-onboarding-title">ساخت فروشگاه جدید</h2>
@@ -1080,6 +1130,8 @@
     title.textContent = heading;
     message.textContent = detail;
     notice.hidden = false;
+    const authEntry = $("auth-entry");
+    if (authEntry) authEntry.hidden = name === "متصل";
   };
   const clearDashboard = () => {
     products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
