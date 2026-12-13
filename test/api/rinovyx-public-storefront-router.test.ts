@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
 import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createApiApp } from "../../src/api/app.js";
-import { createPrivateObjectStorage } from "../../src/storage/private-object-storage.js";
 
 describe("RINOVYX public storefront host routing", () => {
   afterEach(() => {
@@ -323,25 +321,27 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("confirms buyer receipt using only a valid one-time bearer token", async () => {
-    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: "00000000-0000-4000-8000-000000000001" }] });
+  it("rejects buyer receipt confirmation and upload under direct-settlement V1", async () => {
+    const query = vi.fn();
+    const fetcher = vi.fn();
     const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { fetcher: fetcher as unknown as typeof fetch }
+      )
     });
     const token = "a".repeat(64);
-    const response = await request(app)
-      .post("/api/public/storefront/orders/confirm-receipt")
-      .set("Host", "atelier.rinovyx.ir")
-      .send({ token });
-
-    expect(response.status).toBe(200);
-    expect(response.body.status).toBe("buyer_receipt_confirmed");
-    expect(query).toHaveBeenCalledWith(
-      "SELECT public.rinovyx_confirm_public_order_receipt($1::bytea)::text AS order_id",
-      [expect.any(Buffer)]
-    );
-    expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
+    const [confirm, upload] = await Promise.all([
+      request(app).post("/api/public/storefront/orders/confirm-receipt").send({ token }),
+      request(app).post("/api/public/storefront/orders/receipt-evidence")
+        .set("Authorization", "Bearer " + token).set("Content-Type", "image/png").send(Buffer.from([1, 2, 3]))
+    ]);
+    expect(confirm.status).toBe(404);
+    expect(upload.status).toBe(404);
+    expect(confirm.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
+    expect(upload.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
+    expect(query).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("rate-limits buyer order status token attempts before database lookup", async () => {
@@ -359,24 +359,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(attempts[10]?.headers["ratelimit-limit"]).toBe("10");
   });
 
-  it("rate-limits buyer receipt confirmation attempts before database lookup", async () => {
-    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_id: null }] });
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-    const attempts = await Promise.all(Array.from({ length: 6 }, (_, index) =>
-      request(app).post("/api/public/storefront/orders/confirm-receipt")
-        .set("Host", "atelier.rinovyx.ir")
-        .send({ token: String(index).padStart(64, "b") })
-    ));
-    expect(attempts.slice(0, 5).every(response => response.status === 404)).toBe(true);
-    expect(attempts[5]?.status).toBe(429);
-    expect(attempts[5]?.body).toEqual({ error: "receipt_confirmation_rate_limited" });
-    expect(query).toHaveBeenCalledTimes(5);
-    expect(attempts[5]?.headers["ratelimit-limit"]).toBe("5");
-  });
-
   it("fails closed when the database function cannot be reached", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockRejectedValue(new Error("database unavailable"));
@@ -390,148 +372,22 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.body).toEqual({ error: "storefront_unavailable" });
   });
 
-  it("uploads buyer receipt bytes privately, verifies the stored object, then records unverified evidence", async () => {
-    const orderId = "00000000-0000-4000-8000-000000000001";
-    const evidenceId = "00000000-0000-4000-8000-000000000003";
-    const token = "c".repeat(64);
-    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-    const query = vi.fn()
-      .mockResolvedValueOnce({ rows: [{ order_status: { orderId, status: "confirmed" } }] })
-      .mockResolvedValueOnce({ rows: [{ evidence_id: evidenceId }] });
-    const fetcherMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === "PUT") return new Response(null, { status: 200 });
-      if (init?.method === "HEAD") return new Response(null, {
-        status: 200,
-        headers: { "content-length": String(bytes.length), "content-type": "image/png", "x-amz-meta-sha256": createHash("sha256").update(bytes).digest("hex") }
-      });
-      if (init?.method === "DELETE") return new Response(null, { status: 204 });
-      return new Response(null, { status: 405 });
-    });
-    const fetcher = fetcherMock as unknown as typeof fetch;
-    const receiptStorage = createPrivateObjectStorage({
-      endpoint: "https://storage.example.test", bucket: "private-assets",
-      accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
-    });
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter(
-        { query } as unknown as Pool,
-        { receiptStorage, fetcher }
-      )
-    });
-
-    const response = await request(app)
-      .post("/api/public/storefront/orders/receipt-evidence")
-      .set("Authorization", `Bearer ${token}`)
-      .set("Content-Type", "image/png")
-      .send(bytes);
-
-    expect(response.status).toBe(202);
-    expect(response.body).toEqual({ evidenceId, status: "submitted_unverified" });
-    expect(response.headers["cache-control"]).toBe("no-store");
-    expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(fetcherMock).toHaveBeenCalledTimes(2);
-    expect((fetcherMock.mock.calls[0]?.[1] as RequestInit).method).toBe("PUT");
-    expect((fetcherMock.mock.calls[1]?.[1] as RequestInit).method).toBe("HEAD");
-    expect(query).toHaveBeenNthCalledWith(
-      1,
-      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
-      [expect.any(Buffer)]
-    );
-    expect(query).toHaveBeenNthCalledWith(
-      2,
-      "SELECT public.rinovyx_record_buyer_receipt_evidence($1::bytea, $2, $3, $4::bigint, $5::bytea)::text AS evidence_id",
-      [expect.any(Buffer), expect.stringMatching(/^buyer-receipts\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/u), "image/png", bytes.length, expect.any(Buffer)]
-    );
-    expect(response.body.status).not.toBe("verified");
-  });
-
-  it("does not record receipt metadata when the provider HEAD verification mismatches", async () => {
-    const orderId = "00000000-0000-4000-8000-000000000001";
-    const token = "d".repeat(64);
-    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-    const query = vi.fn().mockResolvedValue({ rows: [{ order_status: { orderId, status: "confirmed" } }] });
-    const fetcherMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === "PUT") return new Response(null, { status: 200 });
-      if (init?.method === "HEAD") return new Response(null, {
-        status: 200,
-        headers: { "content-length": String(bytes.length + 1), "content-type": "image/png", "x-amz-meta-sha256": createHash("sha256").update(bytes).digest("hex") }
-      });
-      if (init?.method === "DELETE") return new Response(null, { status: 204 });
-      return new Response(null, { status: 405 });
-    });
-    const fetcher = fetcherMock as unknown as typeof fetch;
-    const receiptStorage = createPrivateObjectStorage({
-      endpoint: "https://storage.example.test", bucket: "private-assets",
-      accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
-    });
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter(
-        { query } as unknown as Pool,
-        { receiptStorage, fetcher }
-      )
-    });
-    const response = await request(app)
-      .post("/api/public/storefront/orders/receipt-evidence")
-      .set("Authorization", `Bearer ${token}`)
-      .set("Content-Type", "image/png")
-      .send(bytes);
-
-    expect(response.status).toBe(502);
-    expect(response.body).toEqual({ error: "private_receipt_object_verification_failed" });
-    expect(fetcherMock).toHaveBeenCalledTimes(3);
-    expect((fetcherMock.mock.calls[2]?.[1] as RequestInit).method).toBe("DELETE");
-    expect(query).toHaveBeenCalledTimes(1);
-  });
-
-  it("returns receipt status and a short-lived private download URL only to the buyer token bound to that evidence", async () => {
-    const evidenceId = "00000000-0000-4000-8000-000000000003";
-    const token = "e".repeat(64);
-    const objectKey = "buyer-receipts/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000004";
-    const evidence = {
-      evidenceId, objectKey, status: "submitted", contentType: "image/png", byteSize: 128,
-      submittedAt: "2026-12-13T08:00:00.000Z",
-      history: [{ eventType: "submitted", occurredAt: "2026-12-13T08:00:00.000Z" }]
-    };
-    const query = vi.fn().mockResolvedValue({ rows: [{ evidence }] });
-    const receiptStorage = createPrivateObjectStorage({
-      endpoint: "https://storage.example.test", bucket: "private-assets",
-      accessKeyId: "test-access", secretAccessKey: "test-secret", region: "eu-central-1"
-    });
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter(
-        { query } as unknown as Pool, { receiptStorage }
-      )
-    });
-    const response = await request(app)
-      .get("/api/public/storefront/orders/receipt-evidence/" + evidenceId)
-      .set("Authorization", "Bearer " + token);
-    expect(response.status).toBe(200);
-    expect(response.body.evidence).toEqual({
-      evidenceId, status: "submitted", contentType: "image/png", byteSize: 128,
-      submittedAt: "2026-12-13T08:00:00.000Z",
-      history: [{ eventType: "submitted", occurredAt: "2026-12-13T08:00:00.000Z" }]
-    });
-    expect(response.body.evidence).not.toHaveProperty("objectKey");
-    expect(response.body.downloadUrl).toMatch(/^https:\/\/storage\.example\.test\//u);
-    expect(response.body.downloadExpiresAt).toBeTruthy();
-    expect(response.headers["cache-control"]).toBe("no-store");
-    expect(response.headers["referrer-policy"]).toBe("no-referrer");
-    expect(query).toHaveBeenCalledWith(
-      "SELECT public.rinovyx_get_buyer_receipt_evidence($1::bytea, $2::uuid) AS evidence",
-      [expect.any(Buffer), evidenceId]
-    );
-    expect(query.mock.calls[0]?.[1]?.[0]).not.toEqual(Buffer.from(token, "utf8"));
-  });
-
-  it("rejects malformed receipt evidence access tokens and identifiers before database access", async () => {
+  it("rejects legacy buyer receipt evidence reads without database or storage access", async () => {
     const query = vi.fn();
-    const app = createApiApp({ publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool) });
+    const fetcher = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
     const response = await request(app)
-      .get("/api/public/storefront/orders/receipt-evidence/not-a-uuid")
-      .set("Authorization", "Bearer " + "f".repeat(64));
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "invalid_buyer_receipt_evidence_request" });
+      .get("/api/public/storefront/orders/receipt-evidence/00000000-0000-4000-8000-000000000003")
+      .set("Authorization", "Bearer " + "b".repeat(64));
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
     expect(query).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
 });
