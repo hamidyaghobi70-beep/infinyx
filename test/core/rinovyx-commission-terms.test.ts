@@ -1,26 +1,33 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  RINOVYX_COMMISSION_POLICY_V2_TERMS,
-  RINOVYX_COMMISSION_POLICY_V2_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V2_VERSION
+  RINOVYX_COMMISSION_POLICY_V3_TERMS,
+  RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V3_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
-describe("RINOVYX commission policy v2 canonical terms", () => {
-  it("binds the seller-facing text to its exact SHA-256 fingerprint", () => {
-    expect(RINOVYX_COMMISSION_POLICY_V2_VERSION).toBe("pilot-2026-12-v2");
-    expect(RINOVYX_COMMISSION_POLICY_V2_TERMS_DIGEST).toBe(
-      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V2_TERMS, "utf8").digest("hex")
+describe("RINOVYX direct-settlement V1 commission policy", () => {
+  it("binds the exact seller-facing text to its SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V3_VERSION).toBe("pilot-2026-12-v3");
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V3_TERMS, "utf8").digest("hex")
     );
-    expect(RINOVYX_COMMISSION_POLICY_V2_TERMS_DIGEST).toBe(
-      "2143d86523bb7236f1c3f94ba375325cade1bdf27cc2cc492e263b7a0a7ab2aa"
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS_DIGEST).toBe(
+      "bd926cf6d6ad09183b37d96dc00a7766743aef22561abc62127fbfc90b9672c0"
     );
   });
 
-  it("states the approved pre-discount commission basis and every revised v2 rate", () => {
-    expect(RINOVYX_COMMISSION_POLICY_V2_TERMS).toContain("تخفیف فروشگاه، کد تخفیف یا کاهش قیمت تبلیغاتی فروشنده، مبلغ مبنای کمیسیون RINOVYX را کاهش نمی‌دهد");
+  it("states direct buyer-to-seller payment and excludes platform custody", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain("خریدار مبلغ کالا را مستقیماً به فروشنده و خارج از RINOVYX می‌پردازد");
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain("RINOVYX دریافت‌کننده، پردازشگر، واسطه، امین یا نگهدارنده وجه خرید نیست");
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain("اظهار فروشنده برای حسابداری کمیسیون است");
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain("هیچ تعلیق خودکاری در نسخه اول مجاز نیست");
+  });
+
+  it("preserves the reviewed category rates and gross-before-discount basis", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain("قیمت ناخالص کالا پیش از تخفیف");
     for (const rate of ["۱۱٫۹٪", "۱۰٫۹٪", "۸٫۹٪", "۸٫۵٪", "۷٫۵٪", "۷٪", "۵٫۹٪", "۶٫۵٪"]) {
-      expect(RINOVYX_COMMISSION_POLICY_V2_TERMS).toContain(rate);
+      expect(RINOVYX_COMMISSION_POLICY_V3_TERMS).toContain(rate);
     }
   });
 });
