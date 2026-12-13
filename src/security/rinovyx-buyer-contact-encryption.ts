@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
 const KEY_ENV = "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY";
 const ENVELOPE_VERSION = "v1";
@@ -53,10 +53,17 @@ export function decryptBuyerContactField(envelope: string | null): string | null
   if (parts.length !== 4 || parts[0] !== ENVELOPE_VERSION) {
     throw new TypeError("Unsupported buyer contact ciphertext version.");
   }
+  if (!/^[A-Za-z0-9_-]{16}$/u.test(parts[1]!) ||
+      !/^[A-Za-z0-9_-]{22}$/u.test(parts[2]!) ||
+      !/^[A-Za-z0-9_-]*$/u.test(parts[3]!)) {
+    throw new TypeError("Invalid buyer contact ciphertext encoding.");
+  }
   const iv = Buffer.from(parts[1]!, "base64url");
   const tag = Buffer.from(parts[2]!, "base64url");
   const encrypted = Buffer.from(parts[3]!, "base64url");
-  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES) {
+  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES ||
+      iv.toString("base64url") !== parts[1] || tag.toString("base64url") !== parts[2] ||
+      encrypted.toString("base64url") !== parts[3]) {
     throw new TypeError("Invalid buyer contact ciphertext envelope.");
   }
   const decipher = createDecipheriv("aes-256-gcm", loadKey(), iv);
@@ -94,7 +101,13 @@ export function encryptBuyerContact(fields: BuyerContactFields): EncryptedBuyerC
 export function createBuyerContactRequestDigest(normalizedRequest: unknown): string {
   const key = loadKey();
   return createHmac("sha256", key)
-    .update("RINOVYX_ORDER_INTENT_DIGEST_V1\0", "utf8")
+    .update(Buffer.from(hkdfSync(
+      "sha256",
+      key,
+      Buffer.alloc(0),
+      "RINOVYX_ORDER_INTENT_DIGEST_V1",
+      32
+    )))
     .update(JSON.stringify(normalizedRequest), "utf8")
     .digest("hex");
 }
