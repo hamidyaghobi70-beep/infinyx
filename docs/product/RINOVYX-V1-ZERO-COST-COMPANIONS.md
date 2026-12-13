@@ -1,0 +1,34 @@
+# RINOVYX V1 — Zero-Cost Companion Runtime Decision
+
+## Decision
+
+Ario and Rina are free for customers in V1, and their V1 conversation runtime must not incur per-token, per-request, or paid third-party model charges for RINOVYX.
+
+The V1 baseline is a deterministic, local rule-based responder. It uses versioned character profiles, Persian text normalization, bounded intent patterns, and reviewed response templates. It does not call an LLM, external inference API, paid model gateway, or consumer AI account.
+
+## Included in V1
+
+- Distinct Ario and Rina voice for supported intents.
+- Greetings, identity transparency, basic capabilities, thanks, farewells, simple small talk, study prompts, and safe product-discovery guidance.
+- Explicit fallback when an intent is not supported; no pretending to understand arbitrary prompts.
+- Crisis and professional-domain routing language that does not impersonate a doctor, therapist, lawyer, or emergency service.
+- Product price, stock, and seller claims only when a future approved integration supplies authoritative catalog data.
+- Automated tests for voice distinction, Persian normalization, safety routing, product fact restraint, and fallback behavior.
+
+## Explicit non-goals
+
+- No external LLM provider or paid inference in V1.
+- No claim of open-ended, ChatGPT-level reasoning.
+- No persistent memory, proactive messaging, voice, image generation, or web research in this baseline.
+- No medical diagnosis, treatment prescription, legal opinion, or crisis intervention by a character.
+- No customer conversation text sent to a third party by this local responder.
+
+## Engineering and cost boundaries
+
+The responder is a pure application module with no network or database dependency. It adds no model subscription or token-metered inference. It still consumes the ordinary compute already used by the RINOVYX application; therefore "zero cost" means zero incremental paid AI/model-provider cost, not literally zero server, hosting, or maintenance cost.
+
+The module is an initial runtime building block. It is not customer-facing until it is explicitly wired into an authenticated API/UI path and passes the relevant integration, privacy, rate-limit, and end-to-end checks. Do not configure or activate an external provider as part of V1.
+
+## Future evolution
+
+RINOVYX may improve character quality in later versions through separately approved evaluation and staged rollout. Any hosted model, external provider, customer-data transfer, paid usage, memory persistence, or proactive messaging requires a separate product, privacy, security, and budget decision.
