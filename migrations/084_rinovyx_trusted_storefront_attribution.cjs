@@ -215,16 +215,7 @@ exports.up = pgm => {
            AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
            AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
          FOR UPDATE OF proof, growth_link;
-        IF FOUND THEN
-          UPDATE public.rinovyx_storefront_attribution_proofs
-             SET consumed_at = clock_timestamp()
-           WHERE proof_digest_hex = requested_attribution_proof_digest
-             AND tenant_id = store_row.id
-             AND consumed_at IS NULL;
-          IF NOT FOUND THEN attribution_row := NULL; END IF;
-        ELSE
-          attribution_row := NULL;
-        END IF;
+        -- Keep the proof row locked; mark it consumed only after the order exists.
       END IF;
 
       SELECT accepted.policy_version
@@ -350,11 +341,15 @@ exports.up = pgm => {
 
       IF attribution_row.link_id IS NOT NULL THEN
         UPDATE public.rinovyx_storefront_attribution_proofs
-           SET consumed_order_id = order_identifier
+           SET consumed_at = clock_timestamp(),
+               consumed_order_id = order_identifier
          WHERE proof_digest_hex = requested_attribution_proof_digest
            AND tenant_id = store_row.id
-           AND consumed_at IS NOT NULL
+           AND consumed_at IS NULL
            AND consumed_order_id IS NULL;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Attribution proof was concurrently consumed' USING ERRCODE = '23505';
+        END IF;
       END IF;
 
       INSERT INTO public.rinovyx_public_storefront_order_intents
