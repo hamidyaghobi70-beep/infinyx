@@ -23,6 +23,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variantAngles).toEqual(["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
+    expect(draft.variants[1]).toContain("مشخصات این کرم مرطوب‌کننده رو");
+    expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
@@ -81,6 +83,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
     expect(draft.callToAction).toContain("درخواست خرید");
+    expect(draft.callToAction).toContain("کرم مرطوب‌کننده");
     expect(draft.callToAction).not.toContain("خرید امن");
     expect(draft.callToAction).not.toContain("تماس بگیرید");
     expect(draft.destinationUrl).toBe("https://shop.rinovyx.ir/");
