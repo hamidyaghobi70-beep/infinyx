@@ -28,7 +28,7 @@ export interface RinovyxMarketingCampaignBrief {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.5.0";
+  readonly version: "0.6.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -175,11 +175,18 @@ export function createRinovyxMarketingDraft(
   const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨";
   const productSticker = selectProductSticker(productCategory, productName);
   const variants: [string, string, string] = [
-    greeting + "  " + productSticker + " اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
-    greeting + "  " + productSticker + " قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصات این " + productName + " رو یه نگاه بندازی: " + detail,
-    greeting + "  " + productSticker + " این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
+    greeting + "\\n\\n" +
+      "اگه دوست داری قبل از انتخاب، یه آشنایی بهتر با «" + productName + "» داشته باشی، این توضیحاتی هست که فروشگاه درباره‌ش ثبت کرده: " +
+      detail + " " + productSticker,
+    greeting + "\\n\\n" +
+      "برای اینکه راحت‌تر تصمیم بگیری، می‌تونی مشخصات «" + productName + "» رو با حوصله بررسی کنی. " +
+      detail + " هر سؤالی درباره جزئیاتش داشتی، بهتره قبل از ثبت درخواست خرید، از اطلاعات صفحه فروشگاه مطمئن بشی. " + productSticker,
+    greeting + "\\n\\n" +
+      "«" + productName + "» در فروشگاه «" + storeName + "» معرفی شده. " +
+      (business ? businessDescription + " " : "") + detail +
+      " اگه برات جالبه، از صفحه رسمی فروشگاه جزئیاتش رو ببین. " + productSticker
   ];
-  const variantAngles: [string, string, string] = ["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"];
+  const variantAngles: [string, string, string] = ["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl, productName);
 
   // Readiness is a completeness heuristic, not a prediction of sales performance.
@@ -203,7 +210,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.5.0",
+    version: "0.6.0",
     mode: "local_rules_no_external_ai",
     productName,
     channel: context.channel,
