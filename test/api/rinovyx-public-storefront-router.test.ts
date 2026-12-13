@@ -55,6 +55,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
+    expect(response.text).toContain("فقط در صورت تأیید مسیر ارجاع متعلق به فروشنده");
+    expect(response.text).toContain("تضمین‌کننده تماس مستقیم فروشنده نیست");
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
