@@ -338,7 +338,7 @@ Draft PR #229: [Propose buyer evidence alternative for V1](https://github.com/ha
 
 **Policy status:** NOT Founder-approved. It conflicts with the current RINOVYX V1 daily-settlement policy R0.2, which uses seller attestation as the sale/commission accounting event and prohibits automatic merchant suspension in V1. It must not supersede the current policy without an explicit Founder decision.
 
-## 24. PR #230 — isolated buyer-evidence code prototype; do not integrate
+## 24. PR #230 — superseded buyer-evidence code prototype; do not integrate
 
 Draft PR #230: [Prototype buyer evidence alternative for V1](https://github.com/hamidyaghobi70-beep/infinyx/pull/230).
 
@@ -348,7 +348,7 @@ Draft PR #230: [Prototype buyer evidence alternative for V1](https://github.com/
 - Contains forward-only migrations 084 and 085, a deterministic buyer receipt token, a private upload page, a buyer-evidence commission gate and unit/integration tests.
 - Private receipt storage remains unconfigured. The 24-hour merchant settlement automation is not implemented.
 
-PR #230 is an isolated prototype of the alternative in PR #229, **not an approved V1 implementation**. Its first exact-head CI attempt failed for two issues: PostgreSQL truncated an overlong function identifier to 63 bytes, creating a name collision; and a test regular expression had invalid escaping. Both were corrected in later commits. Latest exact-head validation at `48f0596ad0cf63a4316e823f862ed0caebd1302a`:
+PR #230 is a superseded prototype of the alternative in PR #229, **not part of the approved V1 implementation**. Its first exact-head CI attempt failed for two issues: PostgreSQL truncated an overlong function identifier to 63 bytes, creating a name collision; and a test regular expression had invalid escaping. Both were corrected in later commits. Latest exact-head validation at `48f0596ad0cf63a4316e823f862ed0caebd1302a`:
 - Browser E2E push `49113462462` and pull_request `49113468988`: passed.
 - Historical migration upgrade in CI `49113468978`: passed with 82 migrations.
 - Dependency audit and Node 22/24 matrix: passed.
@@ -384,4 +384,4 @@ Draft PR #231: [Align candidate repository with RINOVYX V1](https://github.com/h
 - The README now identifies RINOVYX V1, states non-production status and distinguishes source presence from runtime activation, external provisioning and release readiness. It explicitly preserves the current seller-attestation direct-settlement policy and does not claim buyer-fund custody or bank settlement.
 - Link validation on the exact branch tree: all 10 README internal links and all 21 documentation-index internal links resolve.
 
-PR #231 is documentation-only, Draft and unmerged. The source PR #224 remains open against the active V1 base; no PR was retargeted or merged.
+PR #231 is documentation-only, Draft and unmerged. No CI workflow was triggered for its docs-only paths at latest inspection; direct link validation was completed against the branch tree. The source PR #224 remains open against the active V1 base; no PR was retargeted or merged.
