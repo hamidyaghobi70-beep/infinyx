@@ -139,11 +139,11 @@ export async function withTenantTransaction<Result>(
     await controlQuery("BEGIN");
     transactionOpen = true;
     await controlQuery("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    await controlQuery("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
 
     let membership: {
       membership_id: string;
       role: string;
-      status: string;
       generation: number;
       version: string | number;
     } | undefined;
@@ -155,11 +155,17 @@ export async function withTenantTransaction<Result>(
         generation: number;
         version: string | number;
       }>(
-        `SELECT membership_id::text AS membership_id, role, status, generation, version
+        `SELECT membership_id::text AS membership_id, role, generation, version
            FROM tenant_memberships
           WHERE tenant_id = $1
             AND internal_user_id = $2::uuid
-          ORDER BY generation DESC
+            AND status = 'active'
+            AND generation = (
+              SELECT MAX(latest.generation)
+                FROM tenant_memberships AS latest
+               WHERE latest.tenant_id = $1
+                 AND latest.internal_user_id = $2::uuid
+            )
           LIMIT 1
           FOR SHARE`,
         [tenantId, principal.userId]
@@ -171,7 +177,6 @@ export async function withTenantTransaction<Result>(
     }
 
     if (!membership ||
-        membership.status !== "active" ||
         !["owner", "admin", "manager", "editor", "viewer"].includes(membership.role) ||
         !Number.isSafeInteger(membership.generation) ||
         membership.generation < 1) {
