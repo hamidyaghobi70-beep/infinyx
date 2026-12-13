@@ -509,17 +509,28 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         value.termsVersion, value.shareContactWithSeller, attributionProofDigest
       ]
     ).then(result => {
-      const outcome = result.rows[0]?.result;
-      if (!outcome || typeof outcome.orderId !== "string" ||
-          typeof outcome.replayed !== "boolean") {
+      const rawOutcome: unknown = result.rows[0]?.result;
+      let outcome: unknown = rawOutcome;
+      if (typeof rawOutcome === "string") {
+        try { outcome = JSON.parse(rawOutcome) as unknown; } catch { outcome = null; }
+      }
+      if (!outcome || typeof outcome !== "object" ||
+          typeof (outcome as Record<string, unknown>).orderId !== "string" ||
+          typeof (outcome as Record<string, unknown>).replayed !== "boolean") {
+        if (process.env.NODE_ENV === "test") {
+          console.error("RINOVYX order-intent returned an invalid database result", {
+            rowCount: result.rowCount, rawOutcome
+          });
+        }
         response.status(503).json({ error: "order_intent_unavailable" }); return;
       }
-      response.status(outcome.replayed ? 200 : 201).json({
-        orderId: outcome.orderId,
+      const orderOutcome = outcome as { orderId: string; replayed: boolean };
+      response.status(orderOutcome.replayed ? 200 : 201).json({
+        orderId: orderOutcome.orderId,
         status: "submitted_to_seller",
         paymentRequiredThroughRinovyx: false,
         buyerPaysSellerDirectly: true,
-        replayed: outcome.replayed
+        replayed: orderOutcome.replayed
       });
     }).catch(error => {
       const code = error && typeof error === "object" && "code" in error
