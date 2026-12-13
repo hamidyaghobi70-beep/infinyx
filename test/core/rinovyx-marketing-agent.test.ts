@@ -225,7 +225,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تلگرام: @seller_support",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. ایمیل: info@seller.example",
       "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲۱۲۳۴۵۶۷",
-      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\\u200f۱۲۳۴۵۶۷"
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تماس: ۰۹۱۲\u200f۱۲۳۴۵۶۷"
     ];
     for (const productDescription of riskyDescriptions) {
       const draft = createRinovyxMarketingDraft({ ...base, productDescription });
