@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { getTenantUiCapabilities } from "../security/tenant-authorization.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import { listActiveUserWorkspaces } from "../persistence/workspace-directory.js";
 import { TenantPersistenceError } from "../persistence/tenant-transaction.js";
@@ -23,7 +24,12 @@ export function createRinovyxWorkspaceRouter(pool: Pool): Router {
     }
 
     void listActiveUserWorkspaces(directoryPool, principal).then(workspaces => {
-      response.status(200).json({ workspaces });
+      response.status(200).json({
+        workspaces: workspaces.map(workspace => ({
+          ...workspace,
+          capabilities: getTenantUiCapabilities(workspace.role)
+        }))
+      });
     }).catch(error => {
       if (error instanceof TenantPersistenceError) {
         response.status(503).json({ error: "workspace_service_unavailable" });
