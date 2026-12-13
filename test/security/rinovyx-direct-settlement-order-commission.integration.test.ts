@@ -118,6 +118,21 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     });
     const orderId = String(intent.body.orderId);
 
+    const legacyReceipt = await request(app)
+      .post("/api/public/storefront/orders/receipt-evidence")
+      .set("Authorization", "Bearer " + "a".repeat(64))
+      .set("Content-Type", "application/pdf")
+      .send(Buffer.from("%PDF-1.4 synthetic"));
+    expect(legacyReceipt.status).toBe(404);
+    expect(legacyReceipt.body).toEqual({ error: "buyer_receipt_evidence_not_in_v1" });
+
+    const missingScopeAcknowledgement = await request(app)
+      .post(`/store/orders/${orderId}/confirm`)
+      .query({ tenantId })
+      .send({});
+    expect(missingScopeAcknowledgement.status).toBe(409);
+    expect(missingScopeAcknowledgement.body).toEqual({ error: "financial_scope_ack_required" });
+
     const confirm = await request(app)
       .post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId })
@@ -137,6 +152,13 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     expect(preparation.body.fulfillmentStatus).toBe("preparing");
     expect(dispatch.body.fulfillmentStatus).toBe("dispatched");
     expect(completion.body.fulfillmentStatus).toBe("completed");
+
+    const assessmentBeforeAttestation = await request(app)
+      .post(`/commission/orders/${orderId}/assess`)
+      .query({ tenantId })
+      .send({});
+    expect(assessmentBeforeAttestation.status).toBe(409);
+    expect(assessmentBeforeAttestation.body).toEqual({ error: "payment_receipt_required" });
 
     const attestation = await request(app)
       .post(`/store/orders/${orderId}/payment-receipt`)
