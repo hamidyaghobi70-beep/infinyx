@@ -63,7 +63,11 @@ it("loads and advances the opaque cursor only through restricted database functi
 
 it("processes a page before advancing the cursor and reports reconciliation totals", async () => {
   const order: string[] = [];
-  const query = vi.fn(async () => {
+  const query = vi.fn(async (sql: string) => {
+    if (sql.includes("rinovyx_reprocess_unmatched_bank_transactions")) {
+      order.push("reprocess");
+      return { rows: [{ result: { processed: 0, results: [] } }] };
+    }
     order.push("reconcile");
     return { rows: [{ result: { kind: "matched", bankTransactionId: "bank-tx-1" } }] };
   });
@@ -80,9 +84,9 @@ it("processes a page before advancing the cursor and reports reconciliation tota
   const result = await runBankReconciliationCycle(
     "bank-melli", adapter, cursorStore, { query } as never
   );
-  expect(order).toEqual(["reconcile", "advance"]);
+  expect(order).toEqual(["reconcile", "reprocess", "advance"]);
   expect(result).toMatchObject({
-    providerCode: "bank-melli", processedCount: 1, matchedCount: 1,
+    providerCode: "bank-melli", processedCount: 1, reprocessedCount: 0, matchedCount: 1,
     unmatchedCount: 0, duplicateCount: 0, nextCursor: "cursor-2"
   });
 });
