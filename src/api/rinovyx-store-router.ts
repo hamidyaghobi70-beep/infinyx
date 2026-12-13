@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { Router, type Request, type Response } from "express";
+import { createHash, randomUUID } from "node:crypto";
+import express, { Router, type Request, type Response, type RequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -14,6 +14,7 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 import { getCurrencyMetadata } from "../money/iso4217.js";
 import { getActiveProductLimit } from "../subscriptions/product-capacity.js";
 import { isValidRinovyxStorefrontSlug } from "../core/rinovyx-storefront-host.js";
+import { createPrivateObjectStorage, readPrivateObjectStorageConfig } from "../storage/private-object-storage.js";
 
 interface StoreProfileRow {
   readonly id: string;
@@ -62,6 +63,60 @@ const RINOVYX_PRODUCT_CATEGORY_CODES = new Set([
 const TENANT_ID_MAX_LENGTH = 256;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
+
+
+const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONTENT_TYPES[number] | null {
+  if (bytes.length < 12 || bytes.length > PRODUCT_IMAGE_MAX_BYTES) return null;
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
+      bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9) return "image/jpeg";
+
+  const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (bytes.length >= 45 && bytes.subarray(0, 8).equals(pngSignature)) {
+    let offset = 8;
+    let firstChunk = true;
+    while (offset + 12 <= bytes.length) {
+      const chunkLength = bytes.readUInt32BE(offset);
+      const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
+      if (chunkLength > PRODUCT_IMAGE_MAX_BYTES || offset + 12 + chunkLength > bytes.length) return null;
+      if (firstChunk && (chunkType !== "IHDR" || chunkLength !== 13)) return null;
+      if (chunkType === "IEND") return chunkLength === 0 && offset + 12 === bytes.length ? "image/png" : null;
+      offset += chunkLength + 12;
+      firstChunk = false;
+    }
+    return null;
+  }
+
+  if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" &&
+      bytes.toString("ascii", 8, 12) === "WEBP" && bytes.readUInt32LE(4) + 8 === bytes.length) {
+    const chunkType = bytes.toString("ascii", 12, 16);
+    const chunkLength = bytes.readUInt32LE(16);
+    const minimumChunkLength = chunkType === "VP8X" ? 10 : chunkType === "VP8L" ? 5 : chunkType === "VP8 " ? 10 : Number.MAX_SAFE_INTEGER;
+    if (chunkLength >= minimumChunkLength && 20 + chunkLength <= bytes.length) return "image/webp";
+  }
+  return null;
+}
+
+function createProductImageStorage() {
+  const configuration = readPrivateObjectStorageConfig();
+  if (!configuration) return null;
+  try { return createPrivateObjectStorage(configuration); }
+  catch { return null; }
+}
+
+async function deletePrivateProductImageObject(
+  storage: ReturnType<typeof createPrivateObjectStorage>,
+  objectKey: string
+): Promise<void> {
+  try {
+    const signed = storage.createDeleteUrl(objectKey, 60);
+    await fetch(signed.url, { method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000) });
+  } catch {
+    // Cleanup is best-effort; objects remain private if provider cleanup fails.
+  }
+}
 
 function readTenantSelector(request: Request, response: Response): string | null {
   const tenantId = request.query.tenantId;
@@ -752,6 +807,189 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
     }).catch(error => handleOperationError(response, error));
   });
 
+
+
+  const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
+    const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+    if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+      response.status(415).json({ error: "unsupported_product_image_type" });
+      return;
+    }
+    next();
+  };
+
+  router.post(
+    "/store/products/:productId/image",
+    productImageContentTypeGuard,
+    express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
+    (request: Request, response: Response): void => {
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("Referrer-Policy", "no-referrer");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      const principal = getAuthenticatedPrincipal(request);
+      if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+      const tenantId = readTenantSelector(request, response);
+      if (!tenantId) return;
+      const productId = request.params.productId;
+      if (typeof productId !== "string" || !UUID_PATTERN.test(productId)) {
+        response.status(400).json({ error: "invalid_product_id" });
+        return;
+      }
+      if (!Buffer.isBuffer(request.body)) {
+        response.status(400).json({ error: "invalid_product_image_body" });
+        return;
+      }
+      const bytes = request.body as Buffer;
+      const detectedContentType = detectProductImageContentType(bytes);
+      const suppliedContentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+      if (!detectedContentType || detectedContentType !== suppliedContentType) {
+        response.status(400).json({ error: "invalid_product_image_content" });
+        return;
+      }
+      const storage = createProductImageStorage();
+      if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
+
+      const correlationId = randomUUID();
+      void runAuthorizedTenantOperation({
+        pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+        permission: "product.update",
+        audit: { sink: auditSink, correlationId },
+        execute: async transaction => {
+          const products = await transaction.query<{ product_id: string }>(
+            `SELECT product_id::text AS product_id FROM products
+              WHERE tenant_id = $1 AND product_id = $2::uuid AND archived_at IS NULL`,
+            [tenantId, productId]
+          );
+          return products.length === 1;
+        }
+      }).then(async productExists => {
+        if (!productExists) { response.status(404).json({ error: "product_not_found" }); return; }
+        const objectKey = `product-images/${randomUUID()}`;
+        let uploadVerified = false;
+        try {
+          const uploadUrl = storage.createUploadUrl(objectKey, 300);
+          const uploadResponse = await fetch(uploadUrl.url, {
+            method: "PUT",
+            headers: { "Content-Type": detectedContentType },
+            body: Uint8Array.from(bytes),
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000)
+          });
+          if (!uploadResponse.ok) throw new Error("Private object upload failed.");
+          const headUrl = storage.createHeadUrl(objectKey, 60);
+          const headResponse = await fetch(headUrl.url, {
+            method: "HEAD", redirect: "error", signal: AbortSignal.timeout(10_000)
+          });
+          const storedLength = Number(headResponse.headers.get("content-length"));
+          const storedType = (headResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+          if (!headResponse.ok || storedLength !== bytes.length || storedType !== detectedContentType) {
+            throw new Error("Private object verification failed.");
+          }
+          uploadVerified = true;
+        } catch {
+          await deletePrivateProductImageObject(storage, objectKey);
+          response.status(503).json({ error: "private_product_image_upload_unavailable" });
+          return;
+        }
+
+        try {
+          const saved = await runAuthorizedTenantOperation({
+            pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+            permission: "product.update",
+            audit: { sink: auditSink, correlationId },
+            execute: async transaction => {
+              const products = await transaction.query<{ product_id: string }>(
+                `SELECT product_id::text AS product_id FROM products
+                  WHERE tenant_id = $1 AND product_id = $2::uuid AND archived_at IS NULL
+                  FOR UPDATE`,
+                [tenantId, productId]
+              );
+              if (products.length !== 1) return { outcome: "not_found" as const };
+              const previous = await transaction.query<{ object_key: string }>(
+                `SELECT object_key FROM rinovyx_private_product_images
+                  WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE`,
+                [tenantId, productId]
+              );
+              const rows = await transaction.query<{ asset_id: string }>(
+                `INSERT INTO rinovyx_private_product_images
+                   (asset_id, tenant_id, product_id, object_key, content_type, byte_size, sha256)
+                 VALUES ($1::uuid, $2, $3::uuid, $4, $5, $6, $7)
+                 ON CONFLICT (tenant_id, product_id) DO UPDATE
+                   SET asset_id = EXCLUDED.asset_id, object_key = EXCLUDED.object_key,
+                       content_type = EXCLUDED.content_type, byte_size = EXCLUDED.byte_size,
+                       sha256 = EXCLUDED.sha256, updated_at = clock_timestamp()
+                 RETURNING asset_id::text AS asset_id`,
+                [randomUUID(), tenantId, productId, objectKey, detectedContentType, bytes.length,
+                 createHash("sha256").update(bytes).digest()]
+              );
+              if (rows.length !== 1) throw new TenantPersistenceError();
+              await recordSecurityAuditEvent(auditSink, {
+                type: "privileged.action", outcome: "succeeded", correlationId,
+                actorUserId: principal.userId, tenantId,
+                resourceType: "product.image", resourceId: productId
+              }, transaction);
+              return { outcome: "saved" as const, previousObjectKey: previous[0]?.object_key ?? null };
+            }
+          });
+          if (saved.outcome === "not_found") {
+            await deletePrivateProductImageObject(storage, objectKey);
+            response.status(404).json({ error: "product_not_found" });
+            return;
+          }
+          if (saved.previousObjectKey && saved.previousObjectKey !== objectKey) {
+            await deletePrivateProductImageObject(storage, saved.previousObjectKey);
+          }
+          response.status(200).json({ status: "ready", contentType: detectedContentType, byteSize: bytes.length });
+        } catch (error) {
+          if (uploadVerified) await deletePrivateProductImageObject(storage, objectKey);
+          handleOperationError(response, error);
+        }
+      }).catch(error => handleOperationError(response, error));
+    }
+  );
+
+  router.get("/store/products/:productId/image", (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = readTenantSelector(request, response);
+    if (!tenantId) return;
+    const productId = request.params.productId;
+    if (typeof productId !== "string" || !UUID_PATTERN.test(productId)) {
+      response.status(400).json({ error: "invalid_product_id" });
+      return;
+    }
+    const storage = createProductImageStorage();
+    if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
+
+    void runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "product.read",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          object_key: string; content_type: string; byte_size: number | string;
+        }>(
+          `SELECT image.object_key, image.content_type, image.byte_size
+             FROM rinovyx_private_product_images image
+             JOIN products product
+               ON product.tenant_id = image.tenant_id AND product.product_id = image.product_id
+            WHERE image.tenant_id = $1 AND image.product_id = $2::uuid`,
+          [tenantId, productId]
+        );
+        return rows[0] ?? null;
+      }
+    }).then(image => {
+      if (!image) { response.status(404).json({ error: "product_image_not_found" }); return; }
+      const signed = storage.createDownloadUrl(image.object_key, 120);
+      response.status(200).json({
+        imageUrl: signed.url, expiresAt: signed.expiresAt,
+        contentType: image.content_type, byteSize: Number(image.byte_size)
+      });
+    }).catch(error => handleOperationError(response, error));
+  });
 
   router.get("/store/storefront", (request: Request, response: Response): void => {
     const principal = getAuthenticatedPrincipal(request);
