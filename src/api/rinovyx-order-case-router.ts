@@ -10,13 +10,13 @@ import { recordSecurityAuditEvent } from "../security/security-audit.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
-const RESPONSES = new Set(["received", "reviewing", "need_buyer_action", "cannot_process", "resolved"]);
+const RESPONSES = new Set(["received", "reviewing", "need_buyer_action", "cannot_process", "closed_no_order_change"]);
 const EVENT_BY_RESPONSE: Record<string, string> = {
   received: "seller_received",
   reviewing: "seller_reviewing",
   need_buyer_action: "buyer_action_requested",
   cannot_process: "seller_cannot_process",
-  resolved: "case_resolved"
+  closed_no_order_change: "case_closed_no_order_change"
 };
 
 function tenantIdFrom(request: Request, response: Response): string | null {
@@ -128,7 +128,7 @@ export function createRinovyxOrderCaseRouter(pool: Pool): Router {
         );
         if (!locked[0]) return "not_found" as const;
         if (locked[0].state === "closed") return "closed" as const;
-        const nextState = responseCode === "resolved" ? "closed" : "responded";
+        const nextState = responseCode === "closed_no_order_change" ? "closed" : "responded";
         await tx.query(
           `UPDATE rinovyx_public_order_cases
               SET state = $1, seller_response_code = $2,
