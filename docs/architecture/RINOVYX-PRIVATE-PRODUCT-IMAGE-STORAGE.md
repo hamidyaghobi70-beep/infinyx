@@ -36,7 +36,7 @@ The confirmation flag is an operator rollout gate, not a technical proof of prov
 
 ## Database controls
 
-Migration 090 creates `rinovyx_private_product_images` with:
+Migration 092 creates `rinovyx_private_product_images` with:
 - A composite tenant/product foreign key.
 - One image record per product.
 - JPEG/PNG/WebP content-type allowlist.
