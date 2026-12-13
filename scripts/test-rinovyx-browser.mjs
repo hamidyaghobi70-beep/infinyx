@@ -254,6 +254,19 @@ async function newPage(workspaceResponse) {
           currencyCode: "USD", total, ...body };
         apiState.orders.push(order); status = 201; payload = { orderId: order.orderId, status: "draft" };
       } else { status = 405; }
+    } else if (status === 200 && path.startsWith("/api/store/orders/") &&
+      path.endsWith("/fulfillment/advance") && method === "POST") {
+      const id = path.split("/")[4];
+      const item = apiState.orders.find(value => value.orderId === id);
+      const current = item?.fulfillmentStatus ?? "not_started";
+      const next = { not_started: "preparing", preparing: "dispatched", dispatched: "completed" };
+      if (!item) { status = 404; payload = { error: "order_not_found" }; }
+      else if (current === "completed") { status = 409; payload = { error: "fulfillment_already_completed" }; }
+      else {
+        item.fulfillmentStatus = next[current];
+        if (item.fulfillmentStatus === "completed") item.status = "fulfilled";
+        payload = { fulfillmentStatus: item.fulfillmentStatus };
+      }
     } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
       /\/(confirm|fulfill|cancel)$/u.test(path)) {
       const id = path.split("/")[4];
@@ -490,10 +503,17 @@ try {
     assert.equal(apiState.followUps[1].status, "cancelled");
 
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
-    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).click();
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
+    await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
     assert.equal(apiState.orders[0].status, "fulfilled");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
