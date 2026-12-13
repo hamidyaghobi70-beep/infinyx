@@ -23,7 +23,7 @@ The slug is tenant-owned, unique, and cannot use platform-reserved labels such a
 
 ## Public order rules shown to buyers
 
-The storefront identifies the submission as a request, not an accepted order or payment. Buyers are told to confirm the final price, shipping cost and timing, cancellation/return terms, warranty, and complaint handling directly with the seller before paying. RINOVYX does not receive buyer funds. The seller remains responsible for product claims, final pricing, payment collection, fulfillment, returns, refunds, and after-sales service.
+The storefront must identify the submission as a request, not an accepted order or payment. Buyer and seller must never be instructed to contact each other directly, and neither party's private contact details may be disclosed to the other. RINOVYX must mediate seller review, final price and delivery confirmation, payment instructions, receipt submission, order-status updates, cancellations, returns, refunds and complaints. The buyer may pay the seller directly only through verified seller receiving instructions presented in the RINOVYX flow; RINOVYX does not custody buyer funds. The seller remains responsible for product claims, final pricing, receiving customer payment, fulfillment, returns, refunds and after-sales service.
 
 ## Required hosting configuration — not yet applied
 
@@ -42,3 +42,17 @@ No DNS record, Render custom domain, production environment variable, migration,
 - Migration 053 separates OFG-02 financial calculation version from the commission algorithm version, allowing category commission evidence to reconcile without rewriting financial snapshot provenance.
 
 These migrations have not been executed against production.
+
+
+## Checkout activation blockers — reaffirmed 2026-12-13
+
+Public order submission remains fail-closed with `503 mediated_checkout_not_ready`. It must not be enabled until all of the following are implemented and verified in private staging:
+
+1. Platform-mediated buyer/seller communication and delivery-information exchange with no direct contact disclosure.
+2. Seller receiving-account onboarding, ownership verification and versioned payment instructions; unverified account details must never be shown to buyers.
+3. An authoritative, independently verifiable source for customer-to-seller payment confirmation. An uploaded image or seller assertion alone is not verification.
+4. Idempotent buyer order submission and recoverable buyer access token delivery.
+5. End-to-end receipt evidence upload, status, review and secure retrieval tied to the same buyer-authorized order.
+6. Full cancellation, return, refund, complaint, inventory and privacy acceptance tests.
+
+No public checkout, real payment collection or production activation is authorized by this document.
