@@ -409,7 +409,7 @@ try {
     await page.setViewportSize({ width: 375, height: 812 });
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
-      const overflowingElements = [...document.querySelectorAll("body *")]
+      const overflowingElements = [document.documentElement, document.body, ...document.querySelectorAll("body *")]
         .map(element => {
           const rect = element.getBoundingClientRect();
           const style = getComputedStyle(element);
@@ -425,8 +425,10 @@ try {
             overflowX: style.overflowX
           };
         })
-        .filter(element => element.width > 0 && element.right > viewport + 1)
-        .slice(0, 20);
+        .filter(element => element.width > 0 &&
+          (element.left < -1 || element.right > viewport + 1 ||
+           element.scrollWidth > element.clientWidth + 1))
+        .slice(0, 40);
       return {
         viewport,
         content: document.documentElement.scrollWidth,
