@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -16,7 +16,16 @@ const priorEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
 
 postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL acceptance", () => {
   const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-  afterAll(async () => { await admin.end(); });
+  let appPool: Pool | null = null;
+  let appRoleName: string | null = null;
+  afterAll(async () => {
+    await appPool?.end();
+    if (appRoleName) {
+      await admin.query(`REVOKE infinyx_app FROM ${appRoleName}`).catch(() => undefined);
+      await admin.query(`DROP ROLE IF EXISTS ${appRoleName}`).catch(() => undefined);
+    }
+    await admin.end();
+  });
   afterEach(() => {
     if (priorBaseDomain === undefined) delete process.env.RINOVYX_BASE_DOMAIN;
     else process.env.RINOVYX_BASE_DOMAIN = priorBaseDomain;
@@ -90,16 +99,86 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       acceptanceClient.release();
     }
 
+    appRoleName = `rinovyx_direct_${randomUUID().replaceAll("-", "")}`;
+    const appPassword = randomBytes(32).toString("hex");
+    await admin.query(
+      `CREATE ROLE ${appRoleName} LOGIN PASSWORD '${appPassword}'
+       NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`
+    );
+    await admin.query(`GRANT USAGE ON SCHEMA public TO ${appRoleName}`);
+    await admin.query(`GRANT infinyx_app TO ${appRoleName}`);
+    // Mirror the tenant-scoped CRUD grants used by the RLS integration role.
+    // Membership and suspension reads remain function-only; audit append is
+    // supplied by migration 087.
+    await admin.query(
+      `GRANT SELECT, INSERT, UPDATE, DELETE
+         ON TABLE tenants, products, customers, customer_follow_ups, orders, order_items
+         TO ${appRoleName}`
+    );
+    const appUrl = new URL(databaseUrl!);
+    appUrl.username = appRoleName;
+    appUrl.password = appPassword;
+    appPool = new Pool({ connectionString: appUrl.toString(), max: 4 });
+
     const app = express();
     app.use((_request, response, next) => {
       response.locals.authenticatedPrincipal = principal;
       next();
     });
     app.use(express.json());
-    app.use(createRinovyxPublicStorefrontRouter(admin));
-    app.use(createRinovyxOrderRouter(admin));
-    app.use(createRinovyxFulfillmentRouter(admin));
-    app.use(createRinovyxCommissionRouter(admin));
+    app.use(createRinovyxPublicStorefrontRouter(appPool));
+    app.use(createRinovyxOrderRouter(appPool));
+    app.use(createRinovyxFulfillmentRouter(appPool));
+    app.use(createRinovyxCommissionRouter(appPool));
+
+    const functionDiagnostics = await admin.query(`
+      SELECT p.pronargs, pg_get_userbyid(p.proowner) AS function_owner,
+             p.prosecdef AS security_definer,
+             has_table_privilege(p.proowner, 'public.orders', 'INSERT') AS owner_can_insert_orders
+        FROM pg_proc p
+       WHERE p.oid IN (
+         'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure,
+         'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+       )
+       ORDER BY p.pronargs
+    `);
+    console.log("RINOVYX encrypted order writer owner diagnostics", functionDiagnostics.rows);
+
+    const writerDiagnostics = await admin.query(`
+      SELECT pg_get_userbyid(writer.proowner) AS writer_owner,
+             pg_get_userbyid(orders_table.relowner) AS orders_owner,
+             has_table_privilege(writer.proowner, 'public.orders', 'INSERT') AS writer_can_insert,
+             has_table_privilege(writer.proowner, 'public.orders', 'SELECT') AS writer_can_select,
+             has_table_privilege('infinyx_app', 'public.orders', 'INSERT') AS app_can_insert,
+             writer.prosecdef AS writer_security_definer,
+             trigger_owner.rolname AS attribution_trigger_owner,
+             has_table_privilege(attribution_trigger.proowner, 'public.orders', 'SELECT') AS trigger_can_select_orders,
+             has_table_privilege(attribution_trigger.proowner, 'public.customers', 'UPDATE') AS trigger_can_update_customers,
+             has_table_privilege(attribution_trigger.proowner, 'public.rinovyx_storefront_attribution_proofs', 'UPDATE') AS trigger_can_update_proofs,
+             (SELECT role.rolname FROM pg_proc contact_fn JOIN pg_roles role ON role.oid = contact_fn.proowner
+               WHERE contact_fn.oid = 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS contact_owner,
+             (SELECT has_table_privilege(contact_fn.proowner, 'public.orders', 'SELECT') FROM pg_proc contact_fn
+               WHERE contact_fn.oid = 'public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS contact_can_select_orders
+        FROM pg_proc writer
+        JOIN pg_class orders_table ON orders_table.oid = 'public.orders'::regclass
+        JOIN pg_proc attribution_trigger
+          ON attribution_trigger.oid = 'public.rinovyx_apply_storefront_attribution_before_order_snapshot()'::regprocedure
+        JOIN pg_roles trigger_owner ON trigger_owner.oid = attribution_trigger.proowner
+       WHERE writer.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure
+    `);
+    console.log("RINOVYX order-writer privilege diagnostics", writerDiagnostics.rows[0]);
+    const orderTriggers = await admin.query(`
+      SELECT trigger_row.tgname AS trigger_name,
+             pg_get_triggerdef(trigger_row.oid) AS trigger_definition,
+             pg_get_userbyid(function_row.proowner) AS trigger_function_owner,
+             function_row.prosecdef AS trigger_security_definer
+        FROM pg_trigger trigger_row
+        JOIN pg_proc function_row ON function_row.oid = trigger_row.tgfoid
+       WHERE trigger_row.tgrelid = 'public.orders'::regclass
+         AND NOT trigger_row.tgisinternal
+       ORDER BY trigger_row.tgname
+    `);
+    console.log("RINOVYX order trigger diagnostics", orderTriggers.rows);
 
     const intent = await request(app)
       .post("/api/public/storefront/orders")
@@ -114,7 +193,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
         shareContactWithSeller: true
       });
 
-    expect(intent.status).toBe(201);
+    expect(intent.status, JSON.stringify(intent.body)).toBe(201);
     expect(intent.body).toMatchObject({
       status: "submitted_to_seller",
       buyerPaysSellerDirectly: true,
@@ -165,9 +244,102 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .query({ tenantId });
     // Storefront transport and buyer consent do not prove seller-owned acquisition.
     // This direct-settlement order has unknown provenance and must remain mediated.
-    expect(sellerContact.status).toBe(404);
+    expect(sellerContact.status, JSON.stringify(sellerContact.body)).toBe(404);
     expect(sellerContact.body).toEqual({ error: "buyer_contact_not_available" });
     expect(sellerContact.headers["cache-control"]).toBe("no-store");
+
+    // A genuine seller-owned referral proof is issued by the server and must
+    // be consumed before the immutable order snapshot is written.
+    const growthLinkId = randomUUID();
+    const referralCode = randomBytes(8).toString("hex").toUpperCase();
+    await admin.query(
+      `INSERT INTO rinovyx_growth_links
+        (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+       VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid)`,
+      [growthLinkId, tenantId, referralCode, userId]
+    );
+    const issuedProof = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({ referralCode });
+    expect(issuedProof.status).toBe(201);
+    expect(issuedProof.body.proof).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+
+    const referredIntent = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({
+        name: "Verified Referral Buyer",
+        phone: "+989120000002",
+        items: [{ productId, quantity: 1 }],
+        idempotencyKey: `direct-referral-e2e-${randomUUID()}`,
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true,
+        attributionProof: issuedProof.body.proof
+      });
+    expect(referredIntent.status).toBe(201);
+    const referredOrderId = String(referredIntent.body.orderId);
+    const referredSnapshot = await admin.query(
+      `SELECT acquisition_class_snapshot, acquisition_channel_snapshot,
+              acquisition_evidence_id_snapshot::text, acquisition_actor_snapshot
+         FROM orders
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, referredOrderId]
+    );
+    expect(referredSnapshot.rows).toEqual([{
+      acquisition_class_snapshot: "seller_owned_channel",
+      acquisition_channel_snapshot: "other",
+      acquisition_evidence_id_snapshot: growthLinkId,
+      acquisition_actor_snapshot: "seller"
+    }]);
+    const proofDigest = createHash("sha256").update(issuedProof.body.proof, "utf8").digest("hex");
+    const consumedProof = await admin.query(
+      `SELECT consumed_at, consumed_order_id::text
+         FROM rinovyx_storefront_attribution_proofs
+        WHERE proof_digest_hex = $1`,
+      [proofDigest]
+    );
+    expect(consumedProof.rows).toHaveLength(1);
+    expect(consumedProof.rows[0]!.consumed_at).not.toBeNull();
+    expect(consumedProof.rows[0]!.consumed_order_id).toBe(referredOrderId);
+
+    const referredContact = await request(app)
+      .get(`/store/orders/${referredOrderId}/buyer-contact`)
+      .query({ tenantId });
+    expect(referredContact.status).toBe(200);
+    expect(referredContact.body.buyerContact).toMatchObject({
+      name: "Verified Referral Buyer",
+      phone: "+989120000002"
+    });
+
+    const replayedProofIntent = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", `${slug}.rinovyx.ir`)
+      .send({
+        name: "Replayed Referral Buyer",
+        phone: "+989120000003",
+        items: [{ productId, quantity: 1 }],
+        idempotencyKey: `direct-referral-replay-${randomUUID()}`,
+        termsVersion: "storefront-direct-settlement-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true,
+        attributionProof: issuedProof.body.proof
+      });
+    expect(replayedProofIntent.status).toBe(201);
+    const replayedOrderId = String(replayedProofIntent.body.orderId);
+    const replayedSnapshot = await admin.query(
+      `SELECT acquisition_class_snapshot
+         FROM orders
+        WHERE tenant_id = $1 AND order_id = $2::uuid`,
+      [tenantId, replayedOrderId]
+    );
+    expect(replayedSnapshot.rows).toEqual([{ acquisition_class_snapshot: "unknown" }]);
+    const replayedContact = await request(app)
+      .get(`/store/orders/${replayedOrderId}/buyer-contact`)
+      .query({ tenantId });
+    expect(replayedContact.status).toBe(404);
+    expect(replayedContact.body).toEqual({ error: "buyer_contact_not_available" });
 
     const legacyReceipt = await request(app)
       .post("/api/public/storefront/orders/receipt-evidence")
@@ -193,7 +365,7 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
       .post(`/store/orders/${orderId}/confirm`)
       .query({ tenantId })
       .send({});
-    expect(missingScopeAcknowledgement.status).toBe(409);
+    expect(missingScopeAcknowledgement.status, JSON.stringify(missingScopeAcknowledgement.body)).toBe(409);
     expect(missingScopeAcknowledgement.body).toEqual({ error: "financial_scope_ack_required" });
 
     const confirm = await request(app)

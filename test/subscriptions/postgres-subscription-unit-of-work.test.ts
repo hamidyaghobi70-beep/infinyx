@@ -48,7 +48,7 @@ function fakePool(options: { failAudit?: boolean; storeId?: string } = {}) {
   const client: TenantSqlClient = {
     async query<Row>(sql: string, values?: readonly unknown[]): Promise<SqlQueryResult<Row>> {
       calls.push({ sql, values });
-      if (sql.includes("FROM tenant_memberships")) {
+      if (sql.includes("infinyx_get_active_tenant_membership")) {
         return { rows: [{
           membership_id: "00000000-0000-4000-8000-000000000010",
           role: "owner",

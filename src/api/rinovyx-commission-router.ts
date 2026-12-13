@@ -289,8 +289,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
                   rate_bps, commission_minor_units::text AS commission_minor_units,
                   settlement_date::text AS settlement_date, state
              FROM rinovyx_commission_assessments
-            WHERE tenant_id = $1 AND order_id = $2::uuid
-            FOR UPDATE`, [tenantId, orderId]
+            WHERE tenant_id = $1 AND order_id = $2::uuid`, [tenantId, orderId]
         );
         if (existing[0]) return { kind: "existing" as const, assessment: existing[0] };
 

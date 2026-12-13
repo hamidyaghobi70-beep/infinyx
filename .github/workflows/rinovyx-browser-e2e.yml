@@ -3,6 +3,8 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
+      # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
+      - fix/rinovyx-*
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion

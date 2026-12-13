@@ -199,7 +199,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     await adminPool.query(
       "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenants, tenant_memberships, tenant_invitations, products, customers, customer_follow_ups, orders, order_items TO " + roleName
     );
-    await adminPool.query("GRANT SELECT, INSERT ON TABLE security_audit_events TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_daily_settlement_statements TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_settlement_payment_submissions TO " + roleName);
     await adminPool.query("GRANT SELECT, INSERT, UPDATE ON TABLE rinovyx_merchant_service_suspensions TO " + roleName);
@@ -300,6 +299,30 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
   it("confirms all required private-pilot tables exist after migrations", async () => {
     await expect(assertRinovyxSchemaReady(adminPool)).resolves.toBeUndefined();
+  });
+
+  it("grants the application role append-only audit access without broad audit reads", async () => {
+    const privileges = await adminPool.query<{
+      can_insert: boolean;
+      can_read_event_id: boolean;
+      can_read_reason: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(`
+      SELECT
+        has_table_privilege('infinyx_app', 'public.security_audit_events', 'INSERT') AS can_insert,
+        has_column_privilege('infinyx_app', 'public.security_audit_events', 'event_id', 'SELECT') AS can_read_event_id,
+        has_column_privilege('infinyx_app', 'public.security_audit_events', 'reason_code', 'SELECT') AS can_read_reason,
+        has_table_privilege('infinyx_app', 'public.security_audit_events', 'UPDATE') AS can_update,
+        has_table_privilege('infinyx_app', 'public.security_audit_events', 'DELETE') AS can_delete
+    `);
+    expect(privileges.rows).toEqual([{
+      can_insert: true,
+      can_read_event_id: true,
+      can_read_reason: false,
+      can_update: false,
+      can_delete: false
+    }]);
   });
 
   it("records consented public growth visits over HTTP through the app role without weakening tenant RLS", async () => {
@@ -648,11 +671,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
           resourceId: "invoice-1",
           reasonCode: "permission_missing"
         }, transaction);
-        const auditRows = await transaction.query<{ tenant_id: string; event_id: string }>(
-          "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events WHERE resource_type = $1 ORDER BY tenant_id",
-          ["invoice"]
-        );
-        expect(auditRows).toEqual([{ tenant_id: tenantA, event_id: tenantEvent.eventId }]);
+        expect(tenantEvent.eventId).toMatch(/^[0-9a-f-]{36}$/iu);
         await expect(recordSecurityAuditEvent(auditSink, {
           type: "authorization.denied",
           outcome: "denied",
@@ -685,6 +704,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         expect(ownTenantWrite.map((row) => row.id)).toEqual([tenantA]);
       }
     );
+    const auditRows = await adminPool.query<{ tenant_id: string; event_id: string }>(
+      "SELECT tenant_id, event_id::text AS event_id FROM security_audit_events WHERE resource_type = $1 ORDER BY tenant_id",
+      ["invoice"]
+    );
+    expect(auditRows.rows).toEqual([{ tenant_id: tenantA, event_id: expect.any(String) }]);
 
     await expect(
       withTenantTransaction(createTenantSqlPool(appPool), principal, tenantB, async () => "unexpected")
@@ -935,7 +959,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect.objectContaining({
         customerId, recordType: "lead", source: "instagram",
         acquisitionClass: "unknown", acquisitionActor: "unverified",
-        email: null, phone: null, notes: null, name: "Sample prospect"
+        email: "prospect@example.test", phone: "+441234567890",
+        notes: "Asked for product details", name: "Sample prospect"
       })
     ]));
     const campaignId = randomUUID();
@@ -951,16 +976,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const attributedList = await request(app).get("/store/customers").query({ tenantId: tenantA });
     expect(attributedList.body.customers).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        customerId: sellerLead.body.customerId, acquisitionClass: "seller_owned_channel",
-        acquisitionChannel: "instagram", acquisitionActor: "seller",
-        email: "seller-prospect@example.test", phone: "+441111111111"
+        customerId: sellerLead.body.customerId, acquisitionClass: "unknown",
+        acquisitionActor: "unverified", email: "seller-prospect@example.test", phone: "+441111111111"
       })
     ]));
     const attributedPersisted = await adminPool.query(
       "SELECT acquisition_class, acquisition_channel, acquisition_actor, acquisition_evidence_id::text FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
       [tenantA, sellerLead.body.customerId]
     );
-    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "seller_owned_channel", acquisition_channel: "instagram", acquisition_actor: "seller", acquisition_evidence_id: campaignId }]);
+    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "unknown", acquisition_channel: null, acquisition_actor: 'unverified', acquisition_evidence_id: null }]);
     const orderApp = express();
     orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
     orderApp.use(express.json());
@@ -976,7 +1000,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "SELECT acquisition_class_snapshot, acquisition_channel_snapshot, acquisition_actor_snapshot FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
       [tenantA, provenanceOrder.body.orderId]
     );
-    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "seller_owned_channel", acquisition_channel_snapshot: "instagram", acquisition_actor_snapshot: "seller" }]);
+    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "unknown", acquisition_channel_snapshot: null, acquisition_actor_snapshot: 'unverified' }]);
     await expect(withTenantTransaction(
       createTenantSqlPool(appPool), principal, tenantA,
       transaction => transaction.query("UPDATE customers SET acquisition_class = 'rinovyx_agent' WHERE tenant_id = $1 AND customer_id = $2::uuid", [tenantA, sellerLead.body.customerId])
