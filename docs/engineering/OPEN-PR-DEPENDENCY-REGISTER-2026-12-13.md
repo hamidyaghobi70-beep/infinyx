@@ -385,3 +385,15 @@ Draft PR #231: [Align candidate repository with RINOVYX V1](https://github.com/h
 - Link validation on the exact branch tree: all 10 README internal links and all 21 documentation-index internal links resolve.
 
 PR #231 is documentation-only, Draft and unmerged. No CI workflow was triggered for its docs-only paths at latest inspection; direct link validation was completed against the branch tree. The source PR #224 remains open against the active V1 base; no PR was retargeted or merged.
+
+## 27. Render account inventory and staging readiness — 2026-12-13
+
+Read-only inspection of the connected Render workspace found existing demo/preview services in Frankfurt on Free compute. These are not the dedicated Private Staging environment defined by the runtime guide. The staging guide has been corrected to record Render/Frankfurt as the selected provider/region and to distinguish existing demos from dedicated staging.
+
+Current constraints:
+- Render Free Web Services use an ephemeral filesystem, spin down after 15 minutes idle and cannot attach persistent disks. Local SQLite audit files would be lost on restart/redeploy/spin-down.
+- Free Render Postgres expires after 30 days and does not support backups.
+- The current runtime requires durable SQLite audit storage at `/data/audit.sqlite`; therefore the current Free Web Service tier cannot host the intended durable staging runtime safely.
+- A paid persistent disk or a separately engineered durable audit-store alternative would be required. No paid plan, disk, database, service or deployment was created.
+
+A read-only service configuration inspection also found that at least one service named as a private demo has an unrestricted all-IPv4 network allowlist. Application-level authentication was not verified in this inspection. Do not describe that service as network-private or place real customer data in it until the Founder approves an access-control remediation. No service configuration, allowlist, deployment or suspension was changed.
