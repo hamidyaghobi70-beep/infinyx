@@ -57,6 +57,45 @@ describe("RINOVYX Store API boundary", () => {
   });
 
 
+
+  it("accepts a structurally valid PNG before failing closed on unconfirmed storage", async () => {
+    const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    try {
+      const app = await authenticatedApp();
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+        "base64"
+      );
+      const response = await request(app)
+        .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+        .query({ tenantId: "tenant-a" })
+        .set("Content-Type", "image/png")
+        .send(png);
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+    }
+  });
+
+  it("rejects a PNG with a corrupted chunk checksum", async () => {
+    const app = await authenticatedApp();
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    png[png.length - 13] ^= 0xff;
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(png);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_product_image_content" });
+  });
+
   it("returns 413 when a product image exceeds the five-megabyte request ceiling", async () => {
     const app = await authenticatedApp();
     const response = await request(app)
