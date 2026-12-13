@@ -28,7 +28,7 @@ export interface RinovyxMarketingCampaignBrief {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.4.0";
+  readonly version: "0.5.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -69,6 +69,18 @@ function safeDestination(value: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+function selectProductSticker(category: string, productName: string): string {
+  const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
+  if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
+  if (/(پوشاک|لباس|مانتو|پیراهن|کیف|کفش|شال|روسری)/u.test(signal)) return "👗";
+  if (/(غذا|خوراک|مواد غذایی|عسل|مربا|شیرینی|نان|آشپزی)/u.test(signal)) return "🍽️";
+  if (/(کتاب|نوشت‌افزار|لوازم‌التحریر|دفتر)/u.test(signal)) return "📚";
+  if (/(زیور|جواهر|طلا|نقره|بدلیجات|اکسسوری)/u.test(signal)) return "💍";
+  if (/(تابلو|دکور|دکوراسیون|هنری|صنایع دستی|خانه|آشپزخانه)/u.test(signal)) return "🖼️";
+  if (/(اسباب‌بازی|بازی کودک|کودک|نوزاد)/u.test(signal)) return "🧸";
+  return "✨";
 }
 
 function buildCallToAction(destinationUrl: string | null, productName: string): string {
@@ -160,11 +172,11 @@ export function createRinovyxMarketingDraft(
     ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات «" + productName + "» هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
     : "هنوز اطلاعات «" + productName + "» کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
-  const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨";
+  const greeting = "سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨";\n  const productSticker = selectProductSticker(productCategory, productName);
   const variants: [string, string, string] = [
-    greeting + "  اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
-    greeting + "  قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصات این " + productName + " رو یه نگاه بندازی: " + detail,
-    greeting + "  این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
+    greeting + "  " + productSticker + " اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
+    greeting + "  " + productSticker + " قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصات این " + productName + " رو یه نگاه بندازی: " + detail,
+    greeting + "  " + productSticker + " این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
   ];
   const variantAngles: [string, string, string] = ["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl, productName);
@@ -190,7 +202,7 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.4.0",
+    version: "0.5.0",
     mode: "local_rules_no_external_ai",
     productName,
     channel: context.channel,
