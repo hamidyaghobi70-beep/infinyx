@@ -175,13 +175,13 @@ export function createRinovyxMarketingDraft(
   const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨";
   const productSticker = selectProductSticker(productCategory, productName);
   const variants: [string, string, string] = [
-    greeting + "\\n\\n" +
+    greeting + "\n\n" +
       "اگه دوست داری قبل از انتخاب، یه آشنایی بهتر با «" + productName + "» داشته باشی، این توضیحاتی هست که فروشگاه درباره‌ش ثبت کرده: " +
       detail + " " + productSticker,
-    greeting + "\\n\\n" +
+    greeting + "\n\n" +
       "برای اینکه راحت‌تر تصمیم بگیری، می‌تونی مشخصات «" + productName + "» رو با حوصله بررسی کنی. " +
       detail + " هر سؤالی درباره جزئیاتش داشتی، بهتره قبل از ثبت درخواست خرید، از اطلاعات صفحه فروشگاه مطمئن بشی. " + productSticker,
-    greeting + "\\n\\n" +
+    greeting + "\n\n" +
       "«" + productName + "» در فروشگاه «" + storeName + "» معرفی شده. " +
       (business ? businessDescription + " " : "") + detail +
       " اگه برات جالبه، از صفحه رسمی فروشگاه جزئیاتش رو ببین. " + productSticker
