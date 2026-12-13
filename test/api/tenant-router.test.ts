@@ -73,7 +73,7 @@ describe("tenant profile API boundary", () => {
             rowCount: 1
           };
         }
-        if (sql.includes("ORDER BY user_id, generation DESC")) {
+        if (sql.includes("DISTINCT ON (user_id)")) {
           return {
             rows: [{
               membership_id: "00000000-0000-4000-8000-000000000002",
@@ -114,8 +114,9 @@ describe("tenant profile API boundary", () => {
     for (const field of ["membershipId", "userId", "generation", "version"]) {
       expect(response.body.members[0]).not.toHaveProperty(field);
     }
-    const listingQuery = statements.find(sql => sql.includes("ORDER BY user_id, generation DESC"));
-    expect(listingQuery).toContain("SELECT role, status");
+    const listingQuery = statements.find(sql => sql.includes("DISTINCT ON (user_id)"));
+    expect(listingQuery).toContain("SELECT DISTINCT ON (user_id) role, status");
+    expect(listingQuery).toContain("ORDER BY user_id, generation DESC");
     expect(listingQuery).not.toContain("SELECT membership_id");
   });
 
