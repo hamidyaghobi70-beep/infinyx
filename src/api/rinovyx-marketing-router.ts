@@ -52,6 +52,13 @@ function cleanText(value: unknown, maximum: number): string | null {
   const normalized = value.trim();
   return normalized.length < 1 || normalized.length > maximum || CONTROL.test(normalized) ? null : normalized;
 }
+function cleanMultilineText(value: unknown, maximum: number): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.replace(/\r\n?/gu, "\n").trim();
+  const unsafeControl = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
+  return normalized.length < 1 || normalized.length > maximum || unsafeControl.test(normalized)
+    ? null : normalized;
+}
 function iso(value: Date | string | null): string | null {
   if (value === null) return null;
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -122,7 +129,7 @@ export function createRinovyxMarketingRouter(pool: Pool): Router {
     const name = cleanText(body.name, 160);
     const objective = cleanText(body.objective, 500);
     const contentDraft = body.contentDraft === undefined || body.contentDraft === null
-      ? null : cleanText(body.contentDraft, 10000);
+      ? null : cleanMultilineText(body.contentDraft, 10000);
     if (!name || !objective || typeof body.channel !== "string" ||
         !CHANNELS.has(body.channel as CampaignChannel) ||
         (body.contentDraft !== undefined && body.contentDraft !== null && contentDraft === null)) {

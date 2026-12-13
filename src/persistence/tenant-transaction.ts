@@ -139,6 +139,7 @@ export async function withTenantTransaction<Result>(
     await controlQuery("BEGIN");
     transactionOpen = true;
     await controlQuery("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    await controlQuery("SELECT set_config('app.user_id', $1, true)", [principal.userId]);
 
     let membership: {
       membership_id: string;
@@ -154,17 +155,18 @@ export async function withTenantTransaction<Result>(
         version: string | number;
       }>(
         `SELECT membership_id::text AS membership_id, role, generation, version
-           FROM tenant_memberships
-          WHERE tenant_id = $1
-            AND internal_user_id = $2::uuid
-            AND status = 'active'
-          ORDER BY generation DESC
-          LIMIT 1
-          FOR SHARE`,
+           FROM public.infinyx_get_active_tenant_membership($1, $2::uuid)`,
         [tenantId, principal.userId]
       );
       membership = result.rows[0];
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV === "test") {
+        const detail = error && typeof error === "object" ? error as Record<string, unknown> : {};
+        console.error("RINOVYX tenant membership lookup failed", {
+          message: error instanceof Error ? error.message : String(error),
+          code: detail.code, routine: detail.routine
+        });
+      }
       transactionFailed = true;
       throw new TenantPersistenceError();
     }
@@ -187,7 +189,14 @@ export async function withTenantTransaction<Result>(
         try {
           const result = await client.query<Row>(sql, values);
           return result.rows;
-        } catch {
+        } catch (error) {
+          if (process.env.NODE_ENV === "test") {
+            const detail = error && typeof error === "object" ? error as Record<string, unknown> : {};
+            console.error("RINOVYX tenant transaction query failed", {
+              sql, message: error instanceof Error ? error.message : String(error),
+              code: detail.code, routine: detail.routine
+            });
+          }
           transactionFailed = true;
           throw new TenantPersistenceError();
         }

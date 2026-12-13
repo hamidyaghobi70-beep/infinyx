@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches:
+      # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
+      - fix/rinovyx-*
       - foundation/repository-foundation
       - release/**
       - remediation/**
@@ -300,7 +302,7 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 80;
+          const expectedCurrentCount = 88;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {

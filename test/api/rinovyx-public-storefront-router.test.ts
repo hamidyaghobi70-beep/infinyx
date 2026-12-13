@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Pool } from "pg";
@@ -54,6 +55,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
+    expect(response.text).toContain("فقط در صورت تأیید مسیر ارجاع متعلق به فروشنده");
+    expect(response.text).toContain("تضمین‌کننده تماس مستقیم فروشنده نیست");
+    expect(response.text).toContain("/api/public/storefront/attribution-proof");
+    expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-direct-settlement-v1");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
@@ -105,9 +110,51 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("issues an opaque, hashed, tenant-resolved referral proof without analytics consent", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ issued: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ referralCode: "ABCDEF0123456789" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.proof).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_issue_storefront_attribution_proof");
+    expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
+    expect(query.mock.calls[0]?.[1]?.[1]).toBe("ABCDEF0123456789");
+    expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^[a-f0-9]{64}$/u);
+    expect(query.mock.calls[0]?.[1]?.[2]).not.toBe(response.body.proof);
+  });
+
+  it("does not issue attribution proofs for invalid referrals or unknown stores", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const [badCode, badHost] = await Promise.all([
+      request(app).post("/api/public/storefront/attribution-proof")
+        .set("Host", "atelier.rinovyx.ir").send({ referralCode: "../../admin" }),
+      request(app).post("/api/public/storefront/attribution-proof")
+        .set("Host", "attacker.example").send({ referralCode: "ABCDEF0123456789" })
+    ]);
+    expect(badCode.status).toBe(404);
+    expect(badHost.status).toBe(404);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("records a consented direct-settlement order intent without processing buyer payment", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const orderId = "00000000-0000-4000-8000-000000000099";
+    const attributionProof = "A".repeat(43);
     const query = vi.fn().mockResolvedValue({
       rows: [{ result: { orderId, replayed: false } }]
     });
@@ -127,7 +174,8 @@ describe("RINOVYX public storefront host routing", () => {
         idempotencyKey: "order-intent-key-000001",
         termsVersion: "storefront-direct-settlement-v1",
         termsAccepted: true,
-        shareContactWithSeller: true
+        shareContactWithSeller: true,
+        attributionProof
       });
 
     expect(response.status).toBe(201);
@@ -148,6 +196,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
+    expect(query.mock.calls[0]?.[1]?.[10]).toBe(
+      createHash("sha256").update(attributionProof, "utf8").digest("hex")
+    );
   });
 
   it("fails closed when buyer contact encryption is not configured", async () => {

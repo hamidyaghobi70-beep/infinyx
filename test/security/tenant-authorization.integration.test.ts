@@ -27,10 +27,10 @@ function membershipPool(
       sql: string
     ): Promise<SqlQueryResult<Row>> {
       statements.push(sql);
-      if (sql.includes("FROM rinovyx_merchant_service_suspensions") && suspended) {
+      if (sql.includes("infinyx_get_active_merchant_suspension") && suspended) {
         return { rows: [{ suspension_id: "00000000-0000-4000-8000-000000000099" } as Row], rowCount: 1 };
       }
-      if (sql.includes("FROM tenant_memberships") && role !== null) {
+      if (sql.includes("infinyx_get_active_tenant_membership") && role !== null) {
         return {
           rows: [{
             membership_id: "00000000-0000-4000-8000-000000000001",
@@ -68,7 +68,7 @@ describe("tenant permission guard", () => {
         transaction, identity, "order.create", tenantId
       )
     )).resolves.toBeUndefined();
-    expect(statements.filter(sql => sql.includes("FROM tenant_memberships"))).toHaveLength(1);
+    expect(statements.filter(sql => sql.includes("infinyx_get_active_tenant_membership"))).toHaveLength(1);
   });
 
   it("allows a manager's declared order action within the active tenant", async () => {
@@ -203,7 +203,7 @@ describe("tenant permission guard", () => {
     })).rejects.toBeInstanceOf(MerchantSuspendedError);
     expect(execute).not.toHaveBeenCalled();
     expect(statements.some(sql => sql.includes("pg_advisory_xact_lock"))).toBe(true);
-    expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(true);
+    expect(statements.some(sql => sql.includes("infinyx_get_active_merchant_suspension"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
     expect(append).toHaveBeenCalledOnce();
     expect(append.mock.calls[0]?.[0]).toMatchObject({
@@ -230,7 +230,7 @@ describe("tenant permission guard", () => {
       execute
     })).resolves.toBe("payment-submitted");
     expect(execute).toHaveBeenCalledOnce();
-    expect(statements.some(sql => sql.includes("FROM rinovyx_merchant_service_suspensions"))).toBe(false);
+    expect(statements.some(sql => sql.includes("infinyx_get_active_merchant_suspension"))).toBe(false);
   });
 
   it("runs protected work only after transaction, membership and permission checks", async () => {

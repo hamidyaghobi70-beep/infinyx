@@ -66,20 +66,21 @@ function iso(value: Date | string): string {
 
 function serialize(row: CustomerRow) {
   const verifiedSellerOwned = row.acquisition_class === "seller_owned_channel";
+  const sellerEnteredContact = row.source !== "website";
   return {
     customerId: row.customer_id,
     recordType: row.record_type,
     name: row.name,
-    // Only verified seller-owned acquisition may expose seller CRM contact data.
-    // Agent, platform, unknown and legacy/unverified provenance stay private.
-    email: verifiedSellerOwned ? row.email : null,
-    phone: verifiedSellerOwned ? row.phone : null,
+    // Seller-entered CRM contacts already belong to the seller's workspace.
+    // Only storefront-collected buyer contacts require verified provenance.
+    email: verifiedSellerOwned || sellerEnteredContact ? row.email : null,
+    phone: verifiedSellerOwned || sellerEnteredContact ? row.phone : null,
     source: row.source,
     acquisitionClass: row.acquisition_class ?? "unknown",
     acquisitionChannel: row.acquisition_channel ?? null,
     acquisitionActor: row.acquisition_actor ?? "unverified",
     acquisitionRecordedAt: row.acquisition_recorded_at == null ? null : iso(row.acquisition_recorded_at),
-    notes: verifiedSellerOwned ? row.notes : null,
+    notes: verifiedSellerOwned || sellerEnteredContact ? row.notes : null,
     archivedAt: row.archived_at === null ? null : iso(row.archived_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
@@ -197,15 +198,8 @@ export function createRinovyxCustomerRouter(pool: Pool): Router {
            VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::uuid)`,
           [id, tenantId, body.recordType, name, email, phone, source, notes, campaignId]
         );
-        if (campaignId !== null) {
-          const attribution = await transaction.query<{ attributed: boolean }>(
-            "SELECT public.rinovyx_record_seller_campaign_acquisition($1, $2::uuid, $3::uuid) AS attributed",
-            [tenantId, id, campaignId]
-          );
-          if (attribution[0]?.attributed !== true) {
-            throw new Error("trusted_seller_campaign_attribution_failed");
-          }
-        }
+        // campaign_id is a seller-entered CRM association only. It is not
+        // acquisition proof and must not change acquisition provenance.
         await recordSecurityAuditEvent(auditSink, {
           type: "privileged.action", outcome: "succeeded", correlationId,
           actorUserId: principal.userId, tenantId, resourceType: "customer", resourceId: id
