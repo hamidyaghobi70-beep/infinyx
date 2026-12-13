@@ -151,7 +151,7 @@ async function newPage(workspaceResponse) {
       body: JSON.stringify({ tenantId: "tenant-created", role: "owner" })
     });
   });
-  await page.route("**/api/marketing/agent/reply-suggestion**", async route => {
+  await page.route("**/api/marketing/agent/reply-suggestion*", async route => {
     const request = route.request();
     const body = request.postDataJSON();
     apiState.salesSuggestionHeaders.push(request.headers()["x-infinyx-csrf"] ?? "");
@@ -255,13 +255,31 @@ async function newPage(workspaceResponse) {
         apiState.orders.push(order); status = 201; payload = { orderId: order.orderId, status: "draft" };
       } else { status = 405; }
     } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
+      path.endsWith("/fulfillment/advance")) {
+      const id = path.split("/")[4];
+      const item = apiState.orders.find(value => value.orderId === id);
+      const next = item && ({
+        not_started: "preparing", preparing: "dispatched", dispatched: "completed"
+      })[item.fulfillmentStatus ?? "not_started"];
+      if (!item) { status = 404; payload = { error: "order_not_found" }; }
+      else if (!next) { status = 409; payload = { error: "fulfillment_already_completed" }; }
+      else {
+        item.fulfillmentStatus = next;
+        if (next === "completed") item.status = "fulfilled";
+        payload = { fulfillmentStatus: next };
+      }
+    } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
       /\/(confirm|fulfill|cancel)$/u.test(path)) {
       const id = path.split("/")[4];
       const action = path.split("/")[5];
       const item = apiState.orders.find(value => value.orderId === id);
       const nextStatus = action === "confirm" ? "confirmed" : action === "fulfill" ? "fulfilled" : "cancelled";
       if (!item) { status = 404; payload = { error: "order_not_found" }; }
-      else { item.status = nextStatus; payload = { status: nextStatus }; }
+      else {
+        item.status = nextStatus;
+        if (action === "confirm" && !item.fulfillmentStatus) item.fulfillmentStatus = "not_started";
+        payload = { status: nextStatus };
+      }
     } else if (status === 200 && path.includes("/convert") && method === "POST") {
       const id = path.split("/")[4];
       const item = apiState.customers.find(value => value.customerId === id);
@@ -342,8 +360,8 @@ try {
     // The seller workflow uses authenticated API calls and CSRF for every write.
     await page.locator("#product-form [name=name]").fill("محصول آزمایشی");
     await page.locator("#product-form [name=sku]").fill("SKU-TEST");
-    await page.locator("#product-form [name=price]").fill("19.95");
     await page.locator("#product-form [name=categoryCode]").selectOption("apparel");
+    await page.locator("#product-form [name=price]").fill("19.95");
     await page.locator("#product-form button[type=submit]").click();
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
@@ -409,36 +427,33 @@ try {
     await page.setViewportSize({ width: 375, height: 812 });
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
-      const overflowingElements = [document.documentElement, document.body, ...document.querySelectorAll("body *")]
-        .map(element => {
-          const rect = element.getBoundingClientRect();
-          const style = getComputedStyle(element);
-          return {
-            tag: element.tagName.toLowerCase(),
-            id: element.id || null,
-            className: typeof element.className === "string" ? element.className : null,
-            left: Math.round(rect.left),
-            right: Math.round(rect.right),
-            width: Math.round(rect.width),
-            scrollWidth: element.scrollWidth,
-            clientWidth: element.clientWidth,
-            overflowX: style.overflowX
-          };
-        })
-        .filter(element => element.width > 0 &&
-          (element.left < -1 || element.right > viewport + 1 ||
-           element.scrollWidth > element.clientWidth + 1))
-        .slice(0, 40);
+      const content = document.documentElement.scrollWidth;
+      const inspect = selector => [...document.querySelectorAll(selector)].map(element => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id || null,
+          className: typeof element.className === "string" ? element.className.slice(0, 100) : null,
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: element.scrollWidth,
+          overflowX: style.overflowX,
+          minWidth: style.minWidth,
+          whiteSpace: style.whiteSpace
+        };
+      }).filter(item => item.right > viewport + 1 || item.left < -1 || item.scrollWidth > item.width + 2)
+        .sort((a, b) => (b.scrollWidth - b.width) - (a.scrollWidth - a.width));
       return {
         viewport,
-        content: document.documentElement.scrollWidth,
-        overflowingElements
+        content,
+        pageOffenders: inspect("body *").slice(0, 30),
+        productSectionOffenders: inspect("#product-workflow *").slice(0, 30)
       };
     });
-    assert.ok(
-      dimensions.content <= dimensions.viewport + 1,
-      `mobile layout must not create page-level horizontal overflow: ${JSON.stringify(dimensions)}`
-    );
+    assert.ok(dimensions.content <= dimensions.viewport + 1,
+      "mobile layout must not create page-level horizontal overflow: " + JSON.stringify(dimensions));
     await test.context.close();
   }
 
@@ -493,11 +508,18 @@ try {
     assert.equal(apiState.followUps[1].status, "cancelled");
 
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
-    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    await page.getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).click();
+    await page.getByRole("button", { name: "ثبت ارسال" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
     assert.equal(apiState.orders[0].status, "fulfilled");
+    assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
@@ -564,11 +586,18 @@ try {
     assert.equal(apiState.followUps[1].status, "cancelled");
 
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
-    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    await page.getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
+    await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).click();
+    await page.getByRole("button", { name: "ثبت ارسال" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
+    await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
+    await page.getByRole("button", { name: "تکمیل سفارش" }).waitFor();
+    assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).click();
     await page.locator("#order-list").getByText("تکمیل‌شده").waitFor();
     assert.equal(apiState.orders[0].status, "fulfilled");
+    assert.equal(apiState.orders[0].fulfillmentStatus, "completed");
     await page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).click();
     await page.locator("#order-list").getByText("لغوشده").waitFor();
     assert.equal(apiState.orders[1].status, "cancelled");
