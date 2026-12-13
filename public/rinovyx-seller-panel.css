@@ -223,3 +223,11 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
   .seller-member-row{align-items:flex-start;flex-direction:column}
   .seller-member-actions{justify-content:flex-start;width:100%}
 }
+
+/* Read-only roles must still be able to read disabled values clearly. */
+.mvp-form input:disabled,.mvp-form select:disabled,.mvp-form textarea:disabled{
+  color:#e7e9ec!important;opacity:.82;cursor:not-allowed;background:#111518!important;
+}
+.mvp-form button:disabled,.seller-member-actions button:disabled{
+  opacity:.64;cursor:not-allowed;filter:none;
+}
