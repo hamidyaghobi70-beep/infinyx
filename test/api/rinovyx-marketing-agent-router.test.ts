@@ -184,6 +184,35 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(statements.at(-1)).toBe("COMMIT");
   });
 
+  it("maps every supported database category code to a safe Persian label", async () => {
+    const categories = [
+      ["jewelry_accessories", "زیورآلات و اکسسوری"],
+      ["apparel", "پوشاک"],
+      ["bags_shoes", "کیف و کفش"],
+      ["apparel_bags_shoes", "پوشاک، کیف و کفش"],
+      ["decor_handicrafts_art", "دکوراسیون و صنایع دستی"],
+      ["cosmetics_personal_care", "آرایشی و مراقبت شخصی"],
+      ["home_kitchen", "خانه و آشپزخانه"],
+      ["furniture_large_appliances", "مبلمان و لوازم خانگی بزرگ"],
+      ["toys_children", "اسباب‌بازی و محصولات کودک"],
+      ["books_stationery_cultural", "کتاب و نوشت‌افزار"],
+      ["food_home_made", "مواد غذایی و خوراکی خانگی"],
+      ["tools_equipment_parts", "ابزار و قطعات"],
+      ["mobile_computer_electronics", "موبایل، کامپیوتر و لوازم الکترونیکی"]
+    ] as const;
+    for (const [categoryCode, label] of categories) {
+      const { pool } = createMarketingPool("manager", tenantId, categoryCode);
+      const app = await createApp(pool);
+      const response = await request(app).post("/marketing/agent/draft")
+        .query({ tenantId })
+        .send({ productId, channel: "instagram" });
+      expect(response.status).toBe(200);
+      expect(response.body.draft.audienceHypotheses.join(" ")).toContain(`دسته ثبت‌شده «${label}»`);
+      expect(response.body.draft.audienceHypotheses.join(" ")).not.toContain(categoryCode);
+      expect(response.body.draft.categoryGuidance.categoryLabel).toBe(label);
+    }
+  });
+
   it("does not guess or expose an unknown product category", async () => {
     for (const categoryCode of [null, "unknown_category"]) {
       const { pool } = createMarketingPool("manager", tenantId, categoryCode);
