@@ -236,7 +236,9 @@ export function createRinovyxMarketingDraft(
     instagram: [
       "اگه می‌خوای در چند خط با «" + marketingProductName + "» آشنا بشی، این توضیح ثبت‌شده فروشگاه رو ببین: " + detail,
       "قبل از اینکه درباره «" + marketingProductName + "» تصمیم بگیری، این اطلاعاتی رو که فروشگاه ثبت کرده با دقت مرور کن: " + detail,
-      "برای آشنایی بیشتر با «" + marketingProductName + "»، از همین توضیح شروع کن: " + detail + " " + callToAction
+      "«" + marketingProductName + "» در فروشگاه «" + marketingStoreName + "» معرفی شده. " +
+        (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") +
+        "برای آشنایی بیشتر، از همین توضیح شروع کن: " + detail + " " + callToAction
     ],
     website: [
       "معرفی «" + marketingProductName + "»\n\n" + detail,
