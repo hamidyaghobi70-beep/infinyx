@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const migration = require("../../migrations/090_infinyx_commission_assessment_app_privileges.cjs");
+const migration = require("../../migrations/091_infinyx_commission_assessment_app_privileges.cjs");
 
-describe("commission assessment app privilege migration 090", () => {
+describe("commission assessment app privilege migration 091", () => {
   it("allows tenant-scoped assessment reads and inserts without mutation privileges", () => {
     const statements: string[] = [];
     migration.up({ sql: (statement: string) => statements.push(statement) });
