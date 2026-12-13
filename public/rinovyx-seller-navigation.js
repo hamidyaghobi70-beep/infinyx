@@ -9,11 +9,96 @@
   nav.id = "seller-primary-nav";
   nav.setAttribute("aria-label", "مسیرهای پنل فروشندگان");
 
+  const main = document.querySelector("main");
+  const create = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  if (main && !document.getElementById("seller-account-settings")) {
+    const section = create("section", "seller-account-settings");
+    section.id = "seller-account-settings";
+    section.setAttribute("aria-labelledby", "seller-account-settings-title");
+    const header = create("div", "section-head");
+    const heading = create("h2", "", "تنظیمات حساب و دسترسی");
+    heading.id = "seller-account-settings-title";
+    header.append(heading, create("span", "", "اطلاعات فروشگاه و اعضای مجاز"));
+    const grid = create("div", "seller-settings-grid");
+    const profilePanel = create("article", "panel");
+    profilePanel.append(create("h3", "", "اطلاعات عمومی فروشگاه"));
+    profilePanel.append(create("p", "panel-sub", "اطلاعات تماس عمومی فقط برای نمایش تجاری فروشگاه است. اطلاعات محرمانه خریداران در این بخش قرار نمی‌گیرد."));
+    const profileForm = create("form", "mvp-form");
+    profileForm.id = "seller-profile-form";
+    const field = (labelText, name, type, maxLength, placeholder) => {
+      const label = create("label", "", labelText);
+      const input = type === "textarea" ? create("textarea") : create("input");
+      input.name = name;
+      if (type !== "textarea") input.type = type;
+      if (maxLength) input.maxLength = maxLength;
+      if (placeholder) input.placeholder = placeholder;
+      if (name === "name") input.required = true;
+      if (name === "publicBusinessEmail") input.type = "email";
+      if (name === "websiteUrl") input.type = "url";
+      label.append(input);
+      return label;
+    };
+    profileForm.append(
+      field("نام فروشگاه", "name", "text", 160),
+      field("معرفی کوتاه کسب‌وکار", "businessDescription", "textarea", 500),
+      field("ایمیل عمومی", "publicBusinessEmail", "email", 254),
+      field("تلفن عمومی", "publicBusinessPhone", "tel", 32),
+      field("وب‌سایت", "websiteUrl", "url", 2048, "https://example.com"),
+      field("کد ارز فروشگاه", "currencyCode", "text", 3, "IRR")
+    );
+    const timezoneLabel = create("label", "", "منطقه زمانی");
+    const timezone = create("select");
+    timezone.name = "timezone";
+    for (const [value, label] of [["UTC","UTC"],["Asia/Tehran","تهران"],["Europe/Berlin","برلین"],["Europe/London","لندن"],["Europe/Istanbul","استانبول"],["Asia/Dubai","دبی"]]) {
+      const option = create("option", "", label + " · " + value);
+      option.value = value;
+      timezone.append(option);
+    }
+    timezoneLabel.append(timezone);
+    profileForm.append(timezoneLabel);
+    const profileActions = create("div", "wide");
+    const save = create("button", "action-button", "ذخیره اطلاعات فروشگاه");
+    save.type = "submit";
+    const profileStatus = create("p", "form-status", "برای بارگذاری اطلاعات، یک فروشگاه انتخاب کنید.");
+    profileStatus.id = "seller-profile-status";
+    profileStatus.setAttribute("role", "status");
+    profileActions.append(save, profileStatus);
+    profileForm.append(profileActions);
+    profilePanel.append(profileForm);
+
+    const membersPanel = create("article", "panel");
+    membersPanel.append(create("h3", "", "اعضای فضای کاری"));
+    membersPanel.append(create("p", "panel-sub", "وضعیت عضویت‌ها از سرور دریافت می‌شود. تغییر وضعیت مالک یا تغییر عضویت خودتان توسط این ابزار مجاز نیست."));
+    const membersList = create("div", "seller-members-list");
+    membersList.id = "seller-members-list";
+    membersList.append(create("div", "empty", "برای مشاهده اعضا، یک فروشگاه انتخاب کنید."));
+    const membersStatus = create("p", "form-status");
+    membersStatus.id = "seller-members-status";
+    membersStatus.setAttribute("role", "status");
+    membersPanel.append(membersList, membersStatus);
+    grid.append(profilePanel, membersPanel);
+    section.append(header, grid);
+    const storefront = document.getElementById("storefront-management");
+    if (storefront?.parentNode) storefront.insertAdjacentElement("afterend", section);
+    else main.append(section);
+
+    const settingsLink = create("a");
+    settingsLink.href = "#seller-account-settings";
+    settingsLink.append(create("span", "nav-icon", "⚙"), document.createTextNode("تنظیمات حساب"));
+    nav.append(settingsLink);
+  }
+
   const groups = [
     { title: "نمای کلی", links: ["#overview"] },
     { title: "مدیریت فروشگاه", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
     { title: "رشد کسب‌وکار", links: ["#marketing-agent", "#growth-engine"] },
-    { title: "مالی", links: ["#commission-workflow"] }
+    { title: "مالی", links: ["#commission-workflow"] },
+    { title: "حساب و دسترسی", links: ["#seller-account-settings"] }
   ];
   const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
   for (const link of existing.values()) link.remove();
@@ -90,4 +175,173 @@
   const initial = existing.get(window.location.hash) || existing.get("#overview");
   activate(initial);
   window.addEventListener("hashchange", () => activate(existing.get(window.location.hash)));
+
+  const workspaceSelect = document.getElementById("workspace-select");
+  const profileForm = document.getElementById("seller-profile-form");
+  const profileStatus = document.getElementById("seller-profile-status");
+  const membersList = document.getElementById("seller-members-list");
+  const membersStatus = document.getElementById("seller-members-status");
+  let activeTenantId = null;
+  let settingsGeneration = 0;
+  let csrfToken = null;
+  const setStatus = (node, message, kind = "") => {
+    if (!node) return;
+    node.textContent = message;
+    node.dataset.kind = kind;
+  };
+  const tenantPath = path => path + "?tenantId=" + encodeURIComponent(activeTenantId);
+  async function settingsRequest(path, method = "GET", body) {
+    const headers = { "Accept": "application/json" };
+    if (method !== "GET") {
+      if (!csrfToken) {
+        const sessionResponse = await fetch("/auth/session", {
+          method: "GET", credentials: "same-origin", cache: "no-store",
+          headers: { "Accept": "application/json" }
+        });
+        const session = await sessionResponse.json().catch(() => ({}));
+        if (!sessionResponse.ok || session.authenticated !== true || typeof session.csrfToken !== "string") {
+          throw new Error("session_required");
+        }
+        csrfToken = session.csrfToken;
+      }
+      headers["Content-Type"] = "application/json";
+      headers["x-infinyx-csrf"] = csrfToken;
+    }
+    const response = await fetch("/api" + path, {
+      method, credentials: "same-origin", cache: "no-store", headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) throw new Error("session_required");
+    if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
+    return payload;
+  }
+  const valueOf = (form, name) => String(new FormData(form).get(name) || "").trim();
+  async function loadSellerSettings() {
+    const tenantId = workspaceSelect?.value;
+    if (!tenantId || !profileForm) return;
+    activeTenantId = tenantId;
+    const generation = ++settingsGeneration;
+    setStatus(profileStatus, "در حال دریافت اطلاعات فروشگاه…");
+    setStatus(membersStatus, "");
+    membersList.replaceChildren(create("div", "empty", "در حال دریافت فهرست اعضا…"));
+    try {
+      const [profileResult, memberResult] = await Promise.allSettled([
+        settingsRequest(tenantPath("/store/profile")),
+        settingsRequest(tenantPath("/tenant/members"))
+      ]);
+      if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+      if (profileResult.status === "fulfilled" && profileResult.value.store) {
+        const store = profileResult.value.store;
+        for (const [key, value] of Object.entries({
+          name: store.name,
+          businessDescription: store.businessDescription,
+          publicBusinessEmail: store.publicBusinessEmail,
+          publicBusinessPhone: store.publicBusinessPhone,
+          websiteUrl: store.websiteUrl,
+          currencyCode: store.currencyCode,
+          timezone: store.timezone
+        })) {
+          const input = profileForm.elements.namedItem(key);
+          if (input) input.value = value ?? "";
+        }
+        setStatus(profileStatus, "اطلاعات فروشگاه بارگذاری شد.");
+      } else {
+        const error = profileResult.status === "rejected" ? profileResult.reason : null;
+        setStatus(profileStatus, error?.message === "request_failed" ? "دریافت اطلاعات ممکن نشد؛ دسترسی و اتصال را بررسی کنید." : "برای مشاهده اطلاعات فروشگاه مجوز کافی وجود ندارد.", "error");
+      }
+      if (memberResult.status === "fulfilled" && Array.isArray(memberResult.value.members)) {
+        renderMembers(memberResult.value.members, generation, tenantId);
+      } else {
+        membersList.replaceChildren(create("div", "empty", "فهرست اعضا برای این نقش قابل مشاهده نیست."));
+        const error = memberResult.status === "rejected" ? memberResult.reason : null;
+        setStatus(membersStatus, error?.message === "request_failed" ? "دریافت اعضا انجام نشد." : "مجوز مشاهده اعضای فضای کاری در دسترس نیست.", "error");
+      }
+    } catch {
+      if (generation !== settingsGeneration) return;
+      setStatus(profileStatus, "اتصال برقرار نشد؛ دوباره تلاش کنید.", "error");
+    }
+  }
+  function renderMembers(members, generation, tenantId) {
+    membersList.replaceChildren();
+    if (!members.length) {
+      membersList.append(create("div", "empty", "عضوی برای نمایش وجود ندارد."));
+      return;
+    }
+    const roles = { owner: "مالک", admin: "مدیر", manager: "مدیر اجرایی", editor: "ویرایشگر", viewer: "مشاهده‌گر" };
+    const statuses = { active: "فعال", suspended: "معلق", removed: "حذف‌شده" };
+    for (const member of members) {
+      const row = create("article", "seller-member-row");
+      const details = create("div", "seller-member-details");
+      details.append(
+        create("strong", "", (roles[member.role] || "عضو") + " · " + (statuses[member.status] || member.status)),
+        create("span", "", "شناسه عضویت: " + String(member.membershipId || "").slice(0, 8) + " · نسل " + String(member.generation ?? "—"))
+      );
+      row.append(details);
+      if (member.role !== "owner" && member.status !== "removed") {
+        const actions = create("div", "seller-member-actions");
+        const transitions = member.status === "active"
+          ? [["suspended", "تعلیق عضویت"], ["removed", "حذف عضویت"]]
+          : [["active", "فعال‌سازی دوباره"], ["removed", "حذف عضویت"]];
+        for (const [status, label] of transitions) {
+          const button = create("button", "mvp-row-actions", label);
+          button.type = "button";
+          button.addEventListener("click", async () => {
+            if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
+            if (!window.confirm("وضعیت عضویت این عضو تغییر کند؟")) return;
+            button.disabled = true;
+            try {
+              await settingsRequest(tenantPath("/tenant/members/" + encodeURIComponent(member.membershipId) + "/status"), "PATCH", { status });
+              await loadSellerSettings();
+            } catch (error) {
+              setStatus(membersStatus, error?.message === "membership_change_denied"
+                ? "تغییر عضویت مالک یا عضویت خودتان مجاز نیست."
+                : "تغییر وضعیت انجام نشد؛ مجوز و اتصال را بررسی کنید.", "error");
+              button.disabled = false;
+            }
+          });
+          actions.append(button);
+        }
+        row.append(actions);
+      }
+      membersList.append(row);
+    }
+  }
+  profileForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!activeTenantId) return;
+    const button = profileForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    setStatus(profileStatus, "در حال ذخیره تغییرات…");
+    const body = {
+      name: valueOf(profileForm, "name"),
+      businessDescription: valueOf(profileForm, "businessDescription") || null,
+      publicBusinessEmail: valueOf(profileForm, "publicBusinessEmail") || null,
+      publicBusinessPhone: valueOf(profileForm, "publicBusinessPhone") || null,
+      websiteUrl: valueOf(profileForm, "websiteUrl") || null,
+      currencyCode: valueOf(profileForm, "currencyCode").toUpperCase(),
+      timezone: valueOf(profileForm, "timezone")
+    };
+    try {
+      await settingsRequest(tenantPath("/store/profile"), "PATCH", body);
+      setStatus(profileStatus, "اطلاعات فروشگاه با موفقیت ذخیره شد.", "success");
+    } catch (error) {
+      const message = error?.message === "invalid_store_currency" ? "کد ارز معتبر نیست."
+        : error?.message === "invalid_website_url" ? "نشانی وب‌سایت باید با http یا https و بدون اطلاعات ورود باشد."
+        : error?.message === "invalid_store_timezone" ? "منطقه زمانی معتبر انتخاب کنید."
+        : error?.message === "tenant_settings_manage_denied" ? "نقش شما اجازه تغییر تنظیمات فروشگاه را ندارد."
+        : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت مالی قفل شده باشد.";
+      setStatus(profileStatus, message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+  workspaceSelect?.addEventListener("change", loadSellerSettings);
+  if (workspaceSelect) {
+    const observer = new MutationObserver(() => {
+      if (workspaceSelect.value && workspaceSelect.value !== activeTenantId) void loadSellerSettings();
+    });
+    observer.observe(workspaceSelect, { childList: true });
+    if (workspaceSelect.value) void loadSellerSettings();
+  }
 })();
