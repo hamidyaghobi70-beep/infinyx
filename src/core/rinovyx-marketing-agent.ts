@@ -59,7 +59,8 @@ function safeDestination(value: string | null): string | null {
     const suffix = ".rinovyx.ir";
     const slug = hostname.endsWith(suffix) ? hostname.slice(0, -suffix.length) : "";
     if (parsed.protocol !== "https:" || !isValidRinovyxStorefrontSlug(slug) ||
-        parsed.username || parsed.password || parsed.port) return null;
+        parsed.username || parsed.password || parsed.port || parsed.pathname !== "/" ||
+        parsed.search || parsed.hash) return null;
     return parsed.toString();
   } catch {
     return null;
