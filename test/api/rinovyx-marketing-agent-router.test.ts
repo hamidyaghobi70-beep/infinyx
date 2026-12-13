@@ -141,8 +141,12 @@ describe("RINOVYX marketing agent API boundary", () => {
     const unsupported = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "scrape-social" });
+    const invalidCharacter = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "unknown" });
     expect(unknown.status).toBe(400);
     expect(unsupported.status).toBe(400);
+    expect(invalidCharacter.status).toBe(400);
   });
 
   it("validates a product identifier before database access", async () => {
