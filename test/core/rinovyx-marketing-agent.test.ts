@@ -22,7 +22,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.6.0");
+    expect(draft.version).toBe("0.7.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
@@ -77,6 +77,20 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.readinessScore).toBe(80);
     expect(draft.recommendedActions.join(" ")).toContain("مدارک معتبر بررسی کنید");
     expect(draft.recommendedActions.join(" ")).not.toContain("عملکرد محتوا را فقط با داده‌های واقعی");
+  });
+
+  it("blocks direct seller contact details and external links from promotional copy", () => {
+    const riskyDescriptions = [
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. سفارش با شماره 09121234567 تماس بگیرید.",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. اطلاعات بیشتر: https://seller.example/contact",
+      "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه. تلگرام: @seller_support"
+    ];
+    for (const productDescription of riskyDescriptions) {
+      const draft = createRinovyxMarketingDraft({ ...base, productDescription });
+      expect(draft.claimReviewReasons.join(" ")).toContain("راه ارتباطی مستقیم");
+      expect(draft.variants.join(" ")).not.toMatch(/09121234567|seller\\.example|seller_support/u);
+      expect(draft.callToAction).toContain("https://shop.rinovyx.ir/");
+    }
   });
 
   it("screens seller business descriptions before inserting them into promotional copy", () => {
