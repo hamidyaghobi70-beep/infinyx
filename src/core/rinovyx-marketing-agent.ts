@@ -162,9 +162,9 @@ export function createRinovyxMarketingDraft(
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه.";
   const variants: [string, string, string] = [
-    greeting + "، اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
-    greeting + "، قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصاتش رو یه نگاه بندازی: " + detail,
-    greeting + "، این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
+    greeting + "  اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
+    greeting + "  قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصاتش رو یه نگاه بندازی: " + detail,
+    greeting + "  این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
   ];
   const variantAngles: [string, string, string] = ["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl);
