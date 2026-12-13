@@ -56,3 +56,16 @@ Public order submission remains fail-closed with `503 mediated_checkout_not_read
 6. Full cancellation, return, refund, complaint, inventory and privacy acceptance tests.
 
 No public checkout, real payment collection or production activation is authorized by this document.
+
+
+## Founder-approved V1 direct settlement override (2026-12-13)
+
+This decision supersedes older mediated-checkout and verified-seller-bank-instruction language in this document.
+
+- The storefront is a catalog and enquiry/order-intent surface; it does not collect or process product payments.
+- Buyer and seller agree and settle the product transaction directly, outside RINOVYX. The seller owns all payment collection, confirmation, delivery, cancellation, returns and refunds.
+- RINOVYX records only the sale facts needed for commission calculation and audit, with clear seller-reported provenance. It does not verify or guarantee buyer-to-seller payment.
+- Seller commission payments and subscription fees are the only payment classes payable to RINOVYX. They are platform revenue, not customer purchase funds.
+- Do not display unverified seller bank details as platform-approved instructions. Do not create buyer receipt upload or buyer-payment verification as a V1 launch dependency.
+- The existing public order endpoint's fail-closed response remains in place until its behavior is re-scoped and tested as a non-payment enquiry/order-intent path. Do not enable it merely by removing the 503.
+- The seller receiving-account onboarding, buyer payment verification, buyer receipt handling, seller payout and mediated buyer/seller payment flow described in superseded sections are not V1 requirements under this decision.
