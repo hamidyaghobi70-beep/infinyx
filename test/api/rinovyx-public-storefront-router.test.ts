@@ -56,7 +56,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="phone"');
     expect(response.text).toContain("ثبت درخواست خرید");
     expect(response.text).toContain("shareContactWithSeller");
-    expect(response.text).toContain("storefront-direct-settlement-v1");
+    expect(response.text).toContain("storefront-direct-settlement-v2");
     expect(response.text).toContain("هیچ وجهی دریافت یا پردازش نمی‌کند");
     expect(response.text).toContain("مبلغ کالا را مستقیماً به فروشنده می‌پردازید");
     expect(response.text).toContain("ارسال رسید پرداخت");
@@ -128,7 +128,7 @@ describe("RINOVYX public storefront host routing", () => {
         notes: "Please contact me",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "00000000-0000-4000-8000-000000000001",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -145,14 +145,14 @@ describe("RINOVYX public storefront host routing", () => {
       replayed: false
     });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
     expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[3]).toMatch(/^v1\./u);
     expect(query.mock.calls[0]?.[1]?.[4]).toMatch(/^v1\./u);
-    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v1");
+    expect(query.mock.calls[0]?.[1]?.[8]).toBe("storefront-direct-settlement-v2");
     expect(query.mock.calls[0]?.[1]?.[9]).toBe(true);
     expect(query.mock.calls[0]?.[1]?.[10]).toMatch(/^[a-f0-9]{64}$/u);
   });
@@ -188,7 +188,7 @@ describe("RINOVYX public storefront host routing", () => {
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "00000000-0000-4000-8000-000000000005",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -212,7 +212,7 @@ describe("RINOVYX public storefront host routing", () => {
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "00000000-0000-4000-8000-000000000004",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -255,7 +255,7 @@ describe("RINOVYX public storefront host routing", () => {
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "00000000-0000-4000-8000-000000000003",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: true
       });
@@ -278,7 +278,7 @@ describe("RINOVYX public storefront host routing", () => {
         phone: "+44123456789",
         items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
         idempotencyKey: "00000000-0000-4000-8000-000000000002",
-        termsVersion: "storefront-direct-settlement-v1",
+        termsVersion: "storefront-direct-settlement-v2",
         termsAccepted: true,
         shareContactWithSeller: false
       });
