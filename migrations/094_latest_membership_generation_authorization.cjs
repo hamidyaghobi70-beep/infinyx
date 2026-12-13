@@ -110,6 +110,12 @@ exports.up = (pgm) => {
            AND actor.internal_user_id = actor_user_id
            AND actor.status = 'active'
            AND actor.role IN ('owner', 'admin')
+           AND actor.generation = (
+             SELECT MAX(latest_actor.generation)
+               FROM public.tenant_memberships latest_actor
+              WHERE latest_actor.tenant_id = actor.tenant_id
+                AND latest_actor.internal_user_id = actor.internal_user_id
+           )
       ) THEN
         RAISE EXCEPTION 'Tenant membership management denied'
           USING ERRCODE = '42501';
@@ -139,7 +145,7 @@ exports.up = (pgm) => {
     REVOKE ALL ON FUNCTION public.infinyx_lock_managed_tenant_membership(text, uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.infinyx_lock_managed_tenant_membership(text, uuid) TO infinyx_app;
     COMMENT ON FUNCTION public.infinyx_lock_managed_tenant_membership(text, uuid)
-      IS 'Locks only the latest target membership generation for an active owner/admin bound to the transaction tenant and authenticated user context.';
+      IS 'Locks only the latest target membership generation for an active latest-generation owner/admin bound to the transaction tenant and authenticated user context.';
 
     -- The verified user's directory policy must expose their own inactive
     -- membership history so authorization can detect a newer suspended or
