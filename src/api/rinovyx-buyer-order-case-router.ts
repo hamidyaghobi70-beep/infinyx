@@ -5,6 +5,8 @@ import type { Pool } from "pg";
 
 const TOKEN = /^[a-f0-9]{64}$/u;
 const CASE_TYPES = new Set(["cancellation", "return", "complaint"]);
+const CASE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const BUYER_ACTIONS = new Set(["confirm_request", "cannot_provide", "withdraw_request"]);
 const REASONS = new Set([
   "changed_mind", "duplicate_order", "wrong_item", "damaged_item",
   "not_as_described", "delivery_issue", "product_quality", "seller_promise", "other"
@@ -75,6 +77,35 @@ export function createRinovyxBuyerOrderCaseRouter(pool: Pool): Router {
       }
       response.status(200).json(cases);
     }).catch(() => response.status(503).json({ error: "buyer_order_cases_unavailable" }));
+  });
+
+  router.post("/api/public/storefront/orders/cases/:caseId/respond", limiter, (request: Request, response: Response): void => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    const token = /^Bearer ([a-f0-9]{64})$/u.exec(request.get("authorization") ?? "")?.[1];
+    const caseId = request.params.caseId;
+    const body: unknown = request.body;
+    if (!token || typeof caseId !== "string" || !CASE_UUID.test(caseId) ||
+        !body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).length !== 1 ||
+        typeof (body as Record<string, unknown>).actionCode !== "string" ||
+        !BUYER_ACTIONS.has((body as Record<string, unknown>).actionCode as string)) {
+      response.status(400).json({ error: "invalid_buyer_order_case_response" });
+      return;
+    }
+    const tokenHash = createHash("sha256").update(token, "utf8").digest();
+    void pool.query<{ buyer_response: Record<string, unknown> | null }>(
+      "SELECT public.rinovyx_buyer_respond_to_order_case($1::bytea, $2::uuid, $3) AS buyer_response",
+      [tokenHash, caseId, (body as Record<string, string>).actionCode]
+    ).then(result => {
+      const resultBody = result.rows[0]?.buyer_response ?? null;
+      if (!resultBody || typeof resultBody.caseId !== "string") {
+        response.status(404).json({ error: "buyer_order_case_not_found_or_not_actionable" });
+        return;
+      }
+      response.status(200).json({ case: resultBody });
+    }).catch(() => response.status(503).json({ error: "buyer_order_case_response_unavailable" }));
   });
   return router;
 }
