@@ -43,6 +43,17 @@ exports.up = pgm => {
       PRIMARY KEY (provider_code, bank_account_id)
     );
 
+    CREATE TABLE public.rinovyx_bank_reconciliation_leases (
+      provider_code varchar(64) NOT NULL,
+      bank_account_id uuid NOT NULL REFERENCES public.rinovyx_bank_accounts(bank_account_id) ON DELETE RESTRICT,
+      lease_owner_id uuid,
+      lease_expires_at timestamptz,
+      updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY (provider_code, bank_account_id),
+      CHECK ((lease_owner_id IS NULL AND lease_expires_at IS NULL)
+          OR (lease_owner_id IS NOT NULL AND lease_expires_at IS NOT NULL))
+    );
+
     CREATE TABLE public.rinovyx_bank_transactions (
       bank_transaction_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       provider_code varchar(64) NOT NULL,
@@ -143,6 +154,73 @@ exports.up = pgm => {
           )
         )
       );
+
+    CREATE FUNCTION public.rinovyx_acquire_bank_reconciliation_lease(
+      p_provider_code text, p_account_fingerprint text, p_lease_owner_id uuid, p_lease_seconds integer
+    )
+    RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE
+      target_account_id uuid;
+      acquired boolean;
+    BEGIN
+      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
+         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user
+                    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
+        RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
+      END IF;
+      IF p_lease_owner_id IS NULL OR p_lease_seconds IS NULL
+         OR p_lease_seconds < 30 OR p_lease_seconds > 900 THEN
+        RAISE EXCEPTION 'Invalid bank reconciliation lease request' USING ERRCODE = '22023';
+      END IF;
+      SELECT bank_account_id INTO target_account_id
+        FROM public.rinovyx_bank_accounts
+       WHERE provider_code = p_provider_code AND account_fingerprint = p_account_fingerprint
+         AND status = 'active';
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Active bank account binding not found' USING ERRCODE = '42501';
+      END IF;
+      INSERT INTO public.rinovyx_bank_reconciliation_leases
+        (provider_code, bank_account_id, lease_owner_id, lease_expires_at)
+      VALUES (p_provider_code, target_account_id, p_lease_owner_id,
+              clock_timestamp() + make_interval(secs => p_lease_seconds))
+      ON CONFLICT (provider_code, bank_account_id)
+      DO UPDATE SET lease_owner_id = EXCLUDED.lease_owner_id,
+                    lease_expires_at = EXCLUDED.lease_expires_at,
+                    updated_at = clock_timestamp()
+        WHERE public.rinovyx_bank_reconciliation_leases.lease_expires_at IS NULL
+           OR public.rinovyx_bank_reconciliation_leases.lease_expires_at <= clock_timestamp()
+           OR public.rinovyx_bank_reconciliation_leases.lease_owner_id = EXCLUDED.lease_owner_id
+      RETURNING true INTO acquired;
+      RETURN COALESCE(acquired, false);
+    END;
+    $function$;
+
+    CREATE FUNCTION public.rinovyx_release_bank_reconciliation_lease(
+      p_provider_code text, p_account_fingerprint text, p_lease_owner_id uuid
+    )
+    RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE released boolean;
+    BEGIN
+      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
+         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user
+                    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
+        RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
+      END IF;
+      UPDATE public.rinovyx_bank_reconciliation_leases l
+         SET lease_owner_id = NULL, lease_expires_at = NULL, updated_at = clock_timestamp()
+        FROM public.rinovyx_bank_accounts a
+       WHERE l.bank_account_id = a.bank_account_id
+         AND l.provider_code = p_provider_code AND a.provider_code = p_provider_code
+         AND a.account_fingerprint = p_account_fingerprint
+         AND l.lease_owner_id = p_lease_owner_id;
+      released := FOUND;
+      RETURN released;
+    END;
+    $function$;
 
     CREATE FUNCTION public.rinovyx_get_bank_feed_cursor(p_provider_code text, p_account_fingerprint text)
     RETURNS text LANGUAGE plpgsql SECURITY DEFINER
@@ -451,6 +529,10 @@ exports.up = pgm => {
     $function$;
 
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.rinovyx_acquire_bank_reconciliation_lease(text, text, uuid, integer)
+      OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.rinovyx_release_bank_reconciliation_lease(text, text, uuid)
+      OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.rinovyx_get_bank_feed_cursor(text, text)
       OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.rinovyx_advance_bank_feed_cursor(text, text, text)
@@ -463,7 +545,8 @@ exports.up = pgm => {
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
-      public.rinovyx_bank_feed_cursors, public.rinovyx_bank_transactions,
+      public.rinovyx_bank_feed_cursors, public.rinovyx_bank_reconciliation_leases,
+      public.rinovyx_bank_transactions,
       public.rinovyx_bank_reconciliation_events TO infinyx_platform_finance_executor;
     GRANT SELECT ON public.rinovyx_settlement_payment_submissions,
       public.rinovyx_daily_settlement_statements TO infinyx_platform_finance_executor;
@@ -475,6 +558,9 @@ exports.up = pgm => {
       amount_minor_units, idempotency_key, metadata)
       ON public.rinovyx_financial_ledger TO infinyx_platform_finance_executor;
 
+    GRANT EXECUTE ON FUNCTION public.rinovyx_acquire_bank_reconciliation_lease(text, text, uuid, integer),
+      public.rinovyx_release_bank_reconciliation_lease(text, text, uuid)
+      TO infinyx_bank_reconciliation;
     GRANT EXECUTE ON FUNCTION public.rinovyx_get_bank_feed_cursor(text, text)
       TO infinyx_bank_reconciliation;
     GRANT EXECUTE ON FUNCTION public.rinovyx_advance_bank_feed_cursor(text, text, text)
@@ -486,8 +572,10 @@ exports.up = pgm => {
       TO infinyx_bank_reconciliation;
 
     REVOKE ALL ON public.rinovyx_bank_accounts, public.rinovyx_bank_feed_cursors,
-      public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
-    REVOKE ALL ON FUNCTION public.rinovyx_get_bank_feed_cursor(text, text),
+      public.rinovyx_bank_reconciliation_leases, public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON FUNCTION public.rinovyx_acquire_bank_reconciliation_lease(text, text, uuid, integer),
+      public.rinovyx_release_bank_reconciliation_lease(text, text, uuid),
+      public.rinovyx_get_bank_feed_cursor(text, text),
       public.rinovyx_advance_bank_feed_cursor(text, text, text) FROM PUBLIC, infinyx_app;
     REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
