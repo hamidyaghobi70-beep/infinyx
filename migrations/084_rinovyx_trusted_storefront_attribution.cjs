@@ -199,6 +199,14 @@ exports.up = pgm => {
       FOR EACH ROW
       EXECUTE FUNCTION public.rinovyx_apply_storefront_attribution_before_order_snapshot();
 
+    -- Deferred order-total validation runs after the SECURITY DEFINER writer
+    -- returns to the application role. It must read the committed-in-transaction
+    -- order and item snapshots under a tightly scoped definer context.
+    ALTER FUNCTION public.validate_order_item_totals() SECURITY DEFINER;
+    ALTER FUNCTION public.validate_order_item_totals() SET search_path = pg_catalog, public;
+    ALTER FUNCTION public.validate_order_item_totals() SET row_security = off;
+    REVOKE ALL ON FUNCTION public.validate_order_item_totals() FROM PUBLIC, infinyx_app;
+
     -- The public application path must use this wrapper. It sets a transaction-
     -- local digest, delegates to the existing encrypted order writer, and clears
     -- the setting. The BEFORE INSERT trigger above performs proof consumption
