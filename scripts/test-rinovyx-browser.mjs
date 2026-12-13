@@ -740,6 +740,9 @@ try {
     await test.page.goto(origin);
     await test.page.getByText("فروشگاه فعالی برای این حساب پیدا نشد").waitFor();
     assert.equal(await test.page.locator("#workspace-onboarding").isVisible(), true);
+    assert.equal(await test.page.locator("#seller-quickstart").isVisible(), true);
+    assert.equal(await test.page.locator("#seller-quickstart-action").getAttribute("href"), "#workspace-onboarding");
+    assert.equal(await test.page.locator("#seller-quickstart-action").innerText(), "شروع رایگان\nساخت فروشگاه من");
     await test.page.locator("#workspace-create-form [name=name]").fill("فروشگاه تازه");
     await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
     await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
