@@ -243,7 +243,7 @@ export function createRinovyxMarketingDraft(
     : "محصول «" + marketingProductName + "» و موضوعی که در توضیحات آن آمده است";
   const audienceHypotheses = [
     "فرضیه مخاطب: افرادی که به " + audienceBasis + " علاقه دارند؛ این فقط نقطه شروع آزمون است و بخش واقعی بازار اثبات‌شده نیست.",
-    "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + productName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
+    "فرضیه رفتاری: بازدیدکنندگانی که پیش از تصمیم خرید، توضیحات و شرایط ثبت‌شده " + marketingProductName + " را بررسی می‌کنند؛ نیازمند اعتبارسنجی با داده واقعی است."
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
   if (claimReviewReasons.length > 0) {
