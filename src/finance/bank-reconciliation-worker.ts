@@ -21,6 +21,34 @@ export interface BankFeedCursorStore {
   save(providerCode: string, cursor: string): Promise<void>;
 }
 
+export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
+  constructor(
+    private readonly servicePool: Pool,
+    private readonly accountFingerprint: string
+  ) {
+    if (!servicePool || typeof servicePool.query !== "function" ||
+        typeof accountFingerprint !== "string" || accountFingerprint.length < 32 ||
+        accountFingerprint.length > 128) {
+      throw new TypeError("Invalid bank feed cursor store configuration.");
+    }
+  }
+
+  async load(providerCode: string): Promise<string | null> {
+    const result = await this.servicePool.query<{ cursor: string | null }>(
+      "SELECT public.rinovyx_get_bank_feed_cursor($1, $2) AS cursor",
+      [providerCode, this.accountFingerprint]
+    );
+    return result.rows[0]?.cursor ?? null;
+  }
+
+  async save(providerCode: string, cursor: string): Promise<void> {
+    await this.servicePool.query(
+      "SELECT public.rinovyx_advance_bank_feed_cursor($1, $2, $3)",
+      [providerCode, this.accountFingerprint, cursor]
+    );
+  }
+}
+
 export interface BankReconciliationCycleResult {
   readonly providerCode: string;
   readonly processedCount: number;
@@ -105,14 +133,22 @@ export async function reconcileAuthenticatedBankFeedPage(
  * a provider-specific distributed lease is implemented.
  */
 export async function runBankReconciliationCycle(
+  providerCode: string,
   adapter: BankFeedAdapter,
   cursorStore: BankFeedCursorStore,
   servicePool: Pool
 ): Promise<BankReconciliationCycleResult> {
-  const providerCode = "bank-melli";
+  if (typeof providerCode !== "string" || providerCode.length < 2 || providerCode.length > 64) {
+    throw new TypeError("Invalid bank feed provider code.");
+  }
   const cursor = await cursorStore.load(providerCode);
   const page = await adapter.fetchPostedTransactions(cursor);
-  if (page.providerCode !== providerCode) throw new Error("Unexpected bank feed provider.");
+  if (page.providerCode !== providerCode ||
+      (page.nextCursor !== null && (typeof page.nextCursor !== "string" ||
+        page.nextCursor.length < 1 || page.nextCursor.length > 2048 ||
+        /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(page.nextCursor)))) {
+    throw new Error("Unexpected or invalid bank feed page.");
+  }
   const results = await reconcileAuthenticatedBankFeedPage(servicePool, page);
   if (page.nextCursor !== null) await cursorStore.save(providerCode, page.nextCursor);
   return {
