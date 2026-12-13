@@ -14,7 +14,9 @@ The V1 baseline is a deterministic, local rule-based responder. It uses versione
 - Crisis and professional-domain routing language that does not impersonate a doctor, therapist, lawyer, or emergency service.
 - Product price, stock, and seller claims only when a future approved integration supplies authoritative catalog data.
 - Authenticated `POST /api/companion/turn` endpoint mounted behind the existing OIDC web-session and CSRF boundary.
-- Strict request allowlist, 4,000-character input bound, no-store response headers, and a route-level 30 requests / 15-minute IP limiter, in addition to the API's shared outer limiter.
+- Customer chat page at `/companion`, using the existing `/auth/session` CSRF bootstrap and same-origin API request; no conversation history is persisted in browser storage.
+- Restrictive page Content Security Policy with a same-origin external client script.
+- Strict request allowlist, 4,000-character input bound, no-store response headers, and a dedicated 30 requests / 15-minute IP limiter backed by the shared PostgreSQL rate-limit table with a separate namespace.
 - Automated tests for voice distinction, Persian normalization, safety routing, product fact restraint, explicit fallback, authentication, validation, and rate-limiting behavior.
 
 ## Explicit non-goals
