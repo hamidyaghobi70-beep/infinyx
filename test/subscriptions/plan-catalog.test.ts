@@ -13,9 +13,11 @@ describe("RINOVYX plan catalog", () => {
   it("defines the six Founder-approved plan identities without inventing commercial terms", () => {
     expect(listRinovyxPlans().map((plan) => plan.code)).toEqual([
       "free",
+      "base",
       "professional",
       "commercial",
-      "enterprise"
+      "enterprise",
+      "special"
     ]);
 
     expect(listRinovyxPlans().map((plan) => plan.displayNameFa)).toEqual([
