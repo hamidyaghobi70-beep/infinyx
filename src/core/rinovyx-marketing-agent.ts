@@ -172,7 +172,8 @@ export function createRinovyxMarketingDraft(
     ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات «" + productName + "» هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
     : "هنوز اطلاعات «" + productName + "» کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
-  const greeting = "سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨";\n  const productSticker = selectProductSticker(productCategory, productName);
+  const greeting = "سلام دوست عزیزم، لحظات به خیر و شادی باشه 🌸❤️✨";
+  const productSticker = selectProductSticker(productCategory, productName);
   const variants: [string, string, string] = [
     greeting + "  " + productSticker + " اگه دنبال اطلاعات بیشتر درباره «" + productName + "» هستی، این توضیحات رو بخون: " + detail,
     greeting + "  " + productSticker + " قبل از اینکه برای «" + productName + "» تصمیم بگیری، بد نیست مشخصات این " + productName + " رو یه نگاه بندازی: " + detail,
