@@ -13,6 +13,7 @@ const base = {
   websiteUrl: "https://shop.rinovyx.ir/",
   productName: "کرم مرطوب‌کننده",
   productDescription: "کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه.",
+  productCategory: "آرایشی و مراقبت شخصی",
   priceMinorUnits: "1250000",
   currencyCode: "IRR",
   channel: "instagram" as const
@@ -22,7 +23,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.8.0");
+    expect(draft.version).toBe("0.9.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
@@ -76,6 +77,26 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(blocked.reviewStatus).toBe("blocked");
     expect(blocked.primaryMarketingAngle).toBe("information_completion");
     expect(blocked.qualityChecks.find(check => check.key === "claim_and_contact_safety")?.status).toBe("blocked");
+  });
+
+  it("provides category-specific product detail prompts without inventing product facts", () => {
+    const food = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: "مواد غذایی و خوراکی خانگی"
+    });
+    expect(food.categoryGuidance.categoryLabel).toBe("مواد غذایی و خوراکی خانگی");
+    expect(food.categoryGuidance.messageFocus).toContain("ترکیبات");
+    expect(food.categoryGuidance.detailsToClarify).toContain("مواد حساسیت‌زا");
+
+    const unclassified = createRinovyxMarketingDraft({
+      ...base,
+      productCategory: null
+    });
+    expect(unclassified.categoryGuidance.categoryLabel).toBeNull();
+    expect(unclassified.categoryGuidance.detailsToClarify).toContain("ابعاد، اندازه یا ظرفیت");
+    expect(unclassified.qualityChecks.find(check => check.key === "category_context")?.status).toBe("needs_attention");
+    expect(unclassified.reviewStatus).toBe("needs_input");
+    expect(unclassified.recommendedActions.join(" ")).toContain("دسته‌بندی محصول");
   });
 
   it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
