@@ -220,7 +220,7 @@ The current staging runtime stores its audit database at `/data/audit.sqlite`, w
 
 Verified provider references: [Render regions](https://render.com/docs/regions), [persistent disks](https://render.com/docs/disks), [web services and port binding](https://render.com/docs/web-services), and [health checks](https://render.com/docs/health-checks).
 
-Latest PR #222 head: `aeff99cf5bda62b0f2f5007faa95bf17ffefeba4`. PR-event CI run `49108098867` was queued/in progress at the time of this update; validation remains pending. PR #222 remains Draft and unmerged.
+Latest PR #222 head: `0ac4de03dca52727005837053a926242028fe91e`. PR-event CI run `49108251994` passed all 10 GitHub Actions jobs, including the Keycloak/OIDC/BFF integration after the new test key was added. The separate Cloudflare Workers check was still in progress at the latest inspection; it is external to those 10 jobs and no deployment was performed. PR #222 remains Draft and unmerged.
 ## 13. PR #216 / #225 package identity and PR #224 README reconciliation — 2026-12-13
 
 PR #216 and PR #225 both rename the private npm package from `infinyx` to `rinovyx` and change the package description to `RINOVYX AI Business Operating System`. Their `package.json` and `package-lock.json` hunks are identical in intent. PR #225 additionally adds `test/package-metadata.test.ts`, which verifies that the manifest and lockfile root identities stay synchronized; retain this test with one canonical metadata change.
