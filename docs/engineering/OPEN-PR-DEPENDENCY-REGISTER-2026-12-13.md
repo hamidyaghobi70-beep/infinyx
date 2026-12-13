@@ -258,3 +258,21 @@ This conflicts with the approved business contract: the buyer pays the seller di
 ## 17. Migration ledger count correction for #220 + #221
 
 The active V1 base contains 78 numbered migration files. PR #220 adds one prefix-082 migration and updates the CI historical-upgrade assertion from 78 to 79. PR #221 adds two migrations (its own prefix-082 plus prefix-083), bringing its branch to 80 migration files. A combined candidate retaining one canonical prefix-082 migration and PR #221's prefix-083 must therefore contain **80** numbered migrations, not 79. The CI expected-current-count assertion from PR #220 must be reconciled to 80 when the duplicate prefix-082 files are collapsed. Tree inspection confirms no duplicate numeric prefixes within either individual PR head; the duplicate occurs only when the two prefix-082 variants are combined.
+## 18. Core Engine financial runtime cross-line audit — PR #143
+
+PR #143 (`feature/security-foundation-v1-integrated` → `release/core-engine-b01-baseline`) contains a separate financial-runtime foundation. It must not be described as integrated into the active V1 product branch.
+
+Verified scope on PR #143:
+
+- Daily settlement groups commission statements by fixed `Asia/Tehran` calendar day. Manual statement close and seller payment-submission claim routes exist.
+- Independent platform-finance payment verification is implemented behind platform permissions and MFA step-up. This is a manual human verification boundary, not a bank feed.
+- Merchant suspension/reactivation commands are manual, owner-authorized and audited. The router explicitly starts no scheduler or background worker; no automatic cutoff execution is active.
+- The bank reconciliation engine and worker are provider-neutral. `BankFeedAdapter.fetchPostedTransactions` is an injected interface; no Bank Melli-specific adapter exists in the branch tree.
+- The bank design document explicitly states runtime is disabled, no bank credentials/endpoint/webhook secret/live feed is configured, and provider integration is blocked on bank-issued access. The worker and dedicated DB pool do not prove live bank connectivity.
+- The policy document marks financial execution NOT AUTHORIZED and private staging NOT PROVISIONED.
+
+### Cross-line policy reconciliation required
+
+The Core Engine settlement policy R0.2 permits customer-payment eligibility after merchant confirmation or an explicitly approved reliable evidence source. The active V1 direct-settlement implementation instead accepts a seller-only unverified attestation and has retired the buyer receipt endpoints. The Founder-approved buyer-payment evidence requirement must be reconciled explicitly before these lines are connected. Buyer-to-seller payment evidence and seller-to-RINOVYX commission settlement are separate financial events.
+
+Integration gate: preserve PR #143 as the separate Core Engine line until an explicit integration plan is approved; implement and test the selected buyer-payment evidence contract; connect the statement/verification/suspension runtime to the active V1 commission ledger; add a provider-specific Bank Melli adapter only after official bank-issued access and technical documentation; and add a scheduler only after manual state transitions, monitoring, idempotency and operational recovery are accepted. No bank account credentials, production finance operation, migration, deployment or live provider access was used in this review.
