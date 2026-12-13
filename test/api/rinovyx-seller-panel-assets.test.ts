@@ -17,7 +17,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.headers["content-type"]).toContain("text/css");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(response.text).toContain("--rvx-bg:#050607");
-    expect(response.text).toContain("--rvx-orange:#ff6a00");
+    expect(response.text).toContain("--rvx-cyan:#12d9ff");
     expect(response.text).toContain(".seller-nav-group");
     expect(response.text).toContain("@media(max-width:820px)");
     expect(response.text).toContain("prefers-reduced-motion:reduce");
