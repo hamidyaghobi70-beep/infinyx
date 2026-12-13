@@ -120,6 +120,10 @@ exports.up = pgm => {
     END;
     $function$;
 
+    REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
+      text, text, text, text, text, jsonb, text, text, text, boolean
+    ) FROM PUBLIC, infinyx_app;
+
     REVOKE ALL ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token(
       text, text, text, text, text, jsonb, text, text, text, boolean, text
     ) FROM PUBLIC, infinyx_app;
