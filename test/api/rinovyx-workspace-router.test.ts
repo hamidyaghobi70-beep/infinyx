@@ -36,10 +36,16 @@ describe("RINOVYX workspace discovery API", () => {
     app.use("/api", createRinovyxWorkspaceRouter(pool as never));
     const response = await request(app).get("/api/workspaces");
     expect(response.status).toBe(200);
-    expect(response.body.workspaces.map((workspace: { capabilities: unknown }) => workspace.capabilities)).toEqual([
-      { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true },
-      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false },
-      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false }
+    expect(response.body.workspaces.map((workspace: { capabilities: Record<string, boolean> }) => ({
+      canManageStoreSettings: workspace.capabilities.canManageStoreSettings,
+      canReadMembers: workspace.capabilities.canReadMembers,
+      canManageMembers: workspace.capabilities.canManageMembers,
+      canCancelOrders: workspace.capabilities.canCancelOrders,
+      canManageFollowUps: workspace.capabilities.canManageFollowUps
+    }))).toEqual([
+      { canManageStoreSettings: true, canReadMembers: true, canManageMembers: true, canCancelOrders: true, canManageFollowUps: true },
+      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false, canCancelOrders: true, canManageFollowUps: false },
+      { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false, canCancelOrders: false, canManageFollowUps: false }
     ]);
   });
 
