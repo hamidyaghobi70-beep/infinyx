@@ -56,6 +56,12 @@ describe("HTTP foundation", () => {
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.text).toContain("RINOVYX");
     expect(response.text).toContain("داشبورد فروشگاه");
+    expect(response.text).toContain('id="auth-entry"');
+    expect(response.text).toContain('href="/auth/login"');
+    expect(response.text).toContain('id="seller-quickstart"');
+    expect(response.text).toContain('id="workspace-onboarding"');
+    expect(response.text).toContain('id="product-workflow"');
+    expect(response.text).toContain("فروشگاهت را ساده و حرفه‌ای راه‌اندازی کن");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
