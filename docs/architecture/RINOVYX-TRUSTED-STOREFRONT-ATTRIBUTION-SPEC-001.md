@@ -1,6 +1,6 @@
 # RINOVYX Trusted Storefront Attribution — Implementation Specification
 
-- Status: Proposed implementation contract; isolated remediation branch only.
+- Status: Implemented in draft PR #233; awaiting exact-head CI, PostgreSQL migration upgrade, and browser E2E validation.
 - Parent candidate: `ca7606a86c082763a0b5fae662d2f1354ed53394` (PR #228).
 - Scope: bind seller-owned referral evidence to a public storefront order without relying on seller-entered CRM claims or analytics consent.
 - Safety: this document does not enable storefront publishing, checkout, payments, contact disclosure, migrations, or deployment.
@@ -91,6 +91,12 @@ The existing `shareContactWithSeller` acceptance must not be interpreted as proo
 7. Run migration-upgrade, PostgreSQL RLS, API integration, and browser E2E suites on the exact head.
 8. Keep the PR draft and storefront fail-closed pending Founder review and the separate Cloudflare deployment discrepancy.
 
-## 8. Explicit non-goals
+## 8. Implementation status in draft PR #233
+
+The current implementation adds migration 084, the public proof-issuance route, the optional proof digest parameter on encrypted order-intent creation, browser-memory handoff, and API/migration contract tests. The seller-entered CRM campaign provenance writer now returns false while preserving its application execute grant so the existing API remains compatible without elevating provenance. Buyer-facing copy now makes seller contact disclosure conditional on verified seller-owned referral provenance.
+
+The exact-head workflow results remain pending. No production migration has been run. Do not treat the draft PR or passing source-level tests as approval to publish storefronts or disclose buyer contact.
+
+## 9. Explicit non-goals
 
 No change to commission policy, settlement, payment routing, seller CRM access rules, buyer contact gate, analytics consent policy, social-platform scraping, messaging, public checkout activation, production database, deployment, or hosting-provider configuration.
