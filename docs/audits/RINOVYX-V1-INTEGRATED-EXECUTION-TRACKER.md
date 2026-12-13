@@ -46,7 +46,7 @@ Verified:
 - **Product image API status (PR #235):** migration 092 adds one private image asset per tenant-owned product with composite tenant/product FK, forced tenant RLS, JPEG/PNG/WebP metadata constraints, a 5 MiB ceiling, SHA-256 metadata and no PUBLIC table privileges. Authenticated `POST /store/products/:productId/image` and `GET /store/products/:productId/image` routes were added. Upload bytes are server-proxied; browser clients never receive the signed storage URL. Reads are also proxied through the authenticated API and revalidated against stored size, MIME signature and SHA-256.
 - **Verified for product images:** a real PostgreSQL RLS integration test uses a mock S3-compatible HTTP provider to exercise PUT/HEAD, metadata commit, replacement, deletion of the replaced object, failed replacement cleanup while preserving the previous image, proxied GET delivery and cross-tenant read/upload denial. CI run `49127985964` and Browser E2E run `49127985984` both passed on exact head `033442001300cc54eaefc88a4444535eb857e2bd`.
 - **Not verified for product images:** no actual provider bucket/credentials were configured or tested. The API remains fail-closed unless all S3-compatible settings are valid and an operator has set `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=true` after independently checking the bucket policy. This flag is an operator attestation, not automatic proof of privacy.
-- The current image checks inspect JPEG/PNG/WebP structure and dimensions, but do not perform a full trusted decode/re-encode. There is no durable orphan-object reconciliation demonstrated. Product images are not yet wired into the seller UI or public storefront; no image-upload control is exposed in the seller panel.
+- The current image checks inspect JPEG/PNG/WebP structure and dimensions, but do not perform a full trusted decode/re-encode. There is no durable orphan-object reconciliation demonstrated. The seller-panel upload and authenticated preview control is now wired in PR #235; public storefront image rendering remains intentionally disabled.
 
 Remaining acceptance:
 - Configure provider credentials only in an approved private environment and verify upload, HEAD and DELETE behavior against the actual private bucket.
@@ -124,7 +124,7 @@ Remaining acceptance:
 - Add mobile browser end-to-end coverage and verify responsive seller/buyer journeys.
 - Perform non-production backup and restore verification with documented recovery evidence.
 - Verify security controls, rate limits, trusted proxy assumptions, storage failure behavior, audit redaction and cross-tenant isolation.
-- For private product images, verify a real private provider bucket in staging, add a trusted decode/re-encode pipeline, durable orphan-object reconciliation, seller-panel upload UX and authenticated product-image rendering on the public storefront before enabling the feature.
+- For private product images, verify a real private provider bucket in staging, add a trusted decode/re-encode pipeline and durable orphan-object reconciliation before enabling uploads. Seller-panel upload UX and authenticated private preview are implemented and covered by tests. Public storefront image rendering remains a separate future acceptance item and is not enabled in V1.
 - Review the Cloudflare bot's reported failed, not-deployed build for commit `3f8dac8` as a configuration anomaly; do not infer that a production deployment occurred from that bot comment.
 
 ## Latest execution update — 2026-12-13
@@ -421,3 +421,13 @@ Full CI passed at exact code head `ce888b7b07069f0473b467bc7478dfbfda563ee5` (ru
 5. **Public readiness:** full mobile/device acceptance, production backup/restore, operational monitoring, incident response, customer support/complaints and legal terms acceptance remain release gates.
 
 No production database migration, bank connection, real financial verification, merge, release or deployment has been performed. PR #212 remains Draft.
+
+
+## Seller image UX and seller panel completion — 2026-12-13
+
+- PR #235 now connects the seller product list to the private image API. Product owners with the existing product-update permission can upload JPEG/PNG/WebP files up to 5 MiB. The browser sends the file to the same-origin authenticated API with the session CSRF token; the browser never receives an object-storage URL or key.
+- Product thumbnails are loaded through the authenticated same-origin read endpoint. Missing images and unavailable storage fail closed. Added a seller UI contract test for accepted types, size guard, CSRF header, private preview path and unavailable-storage messaging.
+- Exact PR #235 head `2181a6bfbbc05fbe51e5cf93462464933b95a2f3` passed CI run `49151682336` (all 10 jobs) and Browser E2E run `49151682342`.
+- PR #238 seller panel was aligned to the approved deep-purple, silver-white and cyan palette without replacing the approved R monogram. Exact head `ab9a05060b15d08100580f6a86929ae829647fbe` passed CI run `49152025522` (all 10 jobs) and Browser E2E run `49152025378`.
+- PR #238's membership authorization migration was renumbered to 094 to avoid collision with PR #233's 084–089, 091, 093 sequence and PR #235's 092. The combined migration path is now 084–094, with 090 already present in the integration baseline.
+- Integration dependency order remains #233 → #235 → #238. The branches have not been merged or rebased together; combined migration-history, shared-file and cross-PR integration tests remain mandatory. No provider bucket was configured, no production migration was run, and no deployment or public activation occurred.
