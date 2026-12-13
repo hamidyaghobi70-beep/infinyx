@@ -7,7 +7,7 @@ export function createBankAccountFingerprint(sheba: string, key: Buffer): string
     String(character.charCodeAt(0) - 55)
   );
   if (!/^IR[0-9]{24}$/u.test(normalized) ||
-      !/^\\d+$/u.test(numericIban) || BigInt(numericIban) % 97n !== 1n ||
+      !/^\d+$/u.test(numericIban) || BigInt(numericIban) % 97n !== 1n ||
       !Buffer.isBuffer(key) || key.length !== 32) {
     throw new TypeError("A valid checksum-verified Iranian IBAN and 32-byte fingerprint key are required.");
   }
