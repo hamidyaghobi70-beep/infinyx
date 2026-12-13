@@ -817,7 +817,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     if(!products.length)showEmpty(productList,"محصولی ثبت نشده است","برای شروع، یک محصول فعال اضافه کنید.");
     const productCategoryLabels={jewelry_accessories:"جواهرات و اکسسوری",apparel:"پوشاک",bags_shoes:"کیف و کفش",apparel_bags_shoes:"پوشاک، کیف و کفش (دسته قدیمی)",decor_handicrafts_art:"دکور، صنایع‌دستی و هنر",cosmetics_personal_care:"آرایشی و مراقبت شخصی",home_kitchen:"خانه و آشپزخانه",furniture_large_appliances:"مبلمان و لوازم بزرگ",toys_children:"اسباب‌بازی و کودک",books_stationery_cultural:"کتاب، نوشت‌افزار و فرهنگی",food_home_made:"مواد غذایی و خوراکی خانگی",tools_equipment_parts:"ابزار، تجهیزات و قطعات",mobile_computer_electronics:"موبایل، رایانه و الکترونیک"};
     products.forEach(item=>{
-      const row=document.createElement("div");row.className="mvp-row";
+      const row=document.createElement("div");row.className="mvp-row seller-product-row";
       const main=document.createElement("div");main.className="mvp-row-main";
       const name=document.createElement("b");name.textContent=item.name;
       const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price,item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
