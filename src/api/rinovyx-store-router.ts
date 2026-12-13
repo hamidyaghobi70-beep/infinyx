@@ -192,6 +192,42 @@ async function deletePrivateProductImageObject(
   }
 }
 
+async function readBoundedPrivateImageResponse(
+  objectResponse: Response,
+  expectedBytes: number
+): Promise<Buffer> {
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 ||
+      expectedBytes > PRODUCT_IMAGE_MAX_BYTES) {
+    throw new Error("Private product image size is outside the permitted range.");
+  }
+
+  const reader = objectResponse.body?.getReader();
+  if (!reader) throw new Error("Private product image response has no body.");
+
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      const chunk = Buffer.from(result.value);
+      totalBytes += chunk.length;
+      if (totalBytes > expectedBytes || totalBytes > PRODUCT_IMAGE_MAX_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("Private product image response exceeded its declared size.");
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes !== expectedBytes) {
+    throw new Error("Private product image response did not match its declared size.");
+  }
+  return Buffer.concat(chunks, totalBytes);
+}
+
 function readTenantSelector(request: Request, response: Response): string | null {
   const tenantId = request.query.tenantId;
   if (typeof tenantId !== "string" || tenantId.trim().length === 0 ||
@@ -1078,13 +1114,18 @@ export function createRinovyxStoreRouter(pool: Pool): Router {
           method: "GET", redirect: "error", signal: AbortSignal.timeout(10_000)
         });
         if (!objectResponse.ok) throw new Error("Private product image read failed.");
-        const storedLength = Number(objectResponse.headers.get("content-length"));
+        const contentLengthHeader = objectResponse.headers.get("content-length");
+        if (!contentLengthHeader || !/^[1-9][0-9]{0,6}$/u.test(contentLengthHeader)) {
+          throw new Error("Private product image content length is invalid.");
+        }
+        const storedLength = Number(contentLengthHeader);
+        const expectedBytes = Number(image.byte_size);
         const storedType = (objectResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-        if (storedLength !== Number(image.byte_size) || storedLength > PRODUCT_IMAGE_MAX_BYTES ||
+        if (!Number.isSafeInteger(expectedBytes) || storedLength !== expectedBytes ||
             storedType !== image.content_type || !Buffer.isBuffer(image.sha256) || image.sha256.length !== 32) {
           throw new Error("Private product image metadata mismatch.");
         }
-        const bytes = Buffer.from(await objectResponse.arrayBuffer());
+        const bytes = await readBoundedPrivateImageResponse(objectResponse, expectedBytes);
         if (bytes.length !== storedLength ||
             !createHash("sha256").update(bytes).digest().equals(image.sha256) ||
             detectProductImageContentType(bytes) !== image.content_type) {
