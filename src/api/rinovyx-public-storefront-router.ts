@@ -377,7 +377,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         value.termsVersion !== "storefront-direct-settlement-v1" ||
         value.termsAccepted !== true || value.shareContactWithSeller !== true ||
         typeof value.idempotencyKey !== "string" ||
-        !/^[A-Za-z0-9._:-]{16,128}$/u.test(value.idempotencyKey) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.idempotencyKey) ||
         !Array.isArray(value.items) || value.items.length < 1 || value.items.length > 50) {
       response.status(400).json({ error: "invalid_order_intent_or_required_consent_missing" });
       return;
