@@ -38,6 +38,17 @@ describe("platform finance API boundary", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
+  it("rejects unauthenticated due commission review reads before acquiring a database connection", async () => {
+    const pool = { connect: vi.fn(), query: vi.fn() };
+    const app = express();
+    app.use(express.json());
+    app.use(createPlatformFinanceRouter(pool as never));
+    const response = await request(app).get("/finance/commission-reviews");
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+
   it("rejects financial mutations without fresh MFA before acquiring a database connection", async () => {
     const now = new Date("2026-12-07T10:00:00.000Z");
     const session = markVerifiedWebSession({
