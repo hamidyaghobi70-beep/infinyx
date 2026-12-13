@@ -128,7 +128,14 @@ async function newPage(workspaceResponse) {
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
+  let releaseProfilePatch;
+  let profilePatchStartedResolve;
+  const profilePatchStarted = new Promise(resolve => { profilePatchStartedResolve = resolve; });
+  const profilePatchGate = new Promise(resolve => { releaseProfilePatch = resolve; });
   const apiState = {
+    holdNextProfilePatch: false,
+    profilePatchStarted,
+    releaseProfilePatch: () => releaseProfilePatch(),
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
@@ -286,6 +293,11 @@ async function newPage(workspaceResponse) {
     if (status === 200 && path === "/api/store/profile") {
       if (method === "GET") payload = { store: apiState.storeProfile };
       else if (method === "PATCH") {
+        if (apiState.holdNextProfilePatch) {
+          apiState.holdNextProfilePatch = false;
+          profilePatchStartedResolve();
+          await profilePatchGate;
+        }
         const body = request.postDataJSON();
         apiState.storeProfileUpdates.push(body);
         Object.assign(apiState.storeProfile, body);
@@ -943,6 +955,32 @@ try {
     }]);
     await page.locator("#seller-members-list").getByText(/ویرایشگر.*معلق/u).waitFor();
     assert.match(await page.locator("#seller-members-list").textContent(), /معلق/u);
+    await test.context.close();
+  }
+
+  // A stale profile-save completion must not re-enable controls after switching tenants.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-a", name: "فروشگاه الف", role: "owner" },
+      { tenantId: "tenant-b", name: "فروشگاه ب", role: "viewer" }
+    ] } });
+    const { page, apiState } = test;
+    await page.goto(origin);
+    await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
+    await page.locator("#workspace-select").selectOption("tenant-a");
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    apiState.holdNextProfilePatch = true;
+    await page.locator("#seller-profile-form [name=name]").fill("تغییر فروشگاه الف");
+    await page.locator("#seller-profile-form button[type=submit]").click();
+    await apiState.profilePatchStarted;
+    await page.locator("#workspace-select").selectOption("tenant-b");
+    await page.locator("#seller-profile-status").getByText("فقط برای مشاهده").waitFor();
+    assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
+    apiState.releaseProfilePatch();
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true,
+      "a completed request from the previous tenant must not re-enable the current tenant's submit button");
+    assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
     await test.context.close();
   }
 
