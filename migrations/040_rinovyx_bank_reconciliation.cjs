@@ -397,6 +397,47 @@ exports.up = pgm => {
     END;
     $function$;
 
+    CREATE FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions(p_limit integer DEFAULT 100)
+    RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $function$
+    DECLARE
+      item record;
+      outcome jsonb;
+      results jsonb := '[]'::jsonb;
+    BEGIN
+      IF NOT pg_catalog.pg_has_role(session_user, 'infinyx_bank_reconciliation', 'member')
+         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user
+                    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN
+        RAISE EXCEPTION 'Restricted bank reconciliation service identity required' USING ERRCODE = '42501';
+      END IF;
+      IF p_limit IS NULL OR p_limit < 1 OR p_limit > 500 THEN
+        RAISE EXCEPTION 'Invalid bank reconciliation batch size' USING ERRCODE = '22023';
+      END IF;
+      FOR item IN
+        SELECT t.provider_code, a.account_fingerprint, t.external_transaction_id,
+               t.payment_reference, t.amount_minor_units, t.currency_code,
+               t.occurred_at, t.posted_at, t.payload_sha256, t.provider_status
+          FROM public.rinovyx_bank_transactions t
+          JOIN public.rinovyx_bank_accounts a ON a.bank_account_id = t.bank_account_id
+         WHERE t.reconciliation_state = 'unmatched'
+           AND t.provider_status = 'posted'
+           AND a.status = 'active'
+         ORDER BY t.received_at, t.bank_transaction_id
+         LIMIT p_limit
+         FOR UPDATE OF t SKIP LOCKED
+      LOOP
+        outcome := public.rinovyx_reconcile_bank_transaction(
+          item.provider_code, item.account_fingerprint, item.external_transaction_id,
+          item.payment_reference, item.amount_minor_units, item.currency_code,
+          item.occurred_at, item.posted_at, item.payload_sha256, item.provider_status
+        );
+        results := results || jsonb_build_array(outcome);
+      END LOOP;
+      RETURN jsonb_build_object('processed', jsonb_array_length(results), 'results', results);
+    END;
+    $function$;
+
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.rinovyx_get_bank_feed_cursor(text, text)
       OWNER TO infinyx_platform_finance_executor;
@@ -405,6 +446,8 @@ exports.up = pgm => {
     ALTER FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions(integer)
+      OWNER TO infinyx_platform_finance_executor;
     REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     GRANT SELECT, INSERT, UPDATE ON public.rinovyx_bank_accounts,
@@ -427,6 +470,8 @@ exports.up = pgm => {
     GRANT EXECUTE ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) TO infinyx_bank_reconciliation;
+    GRANT EXECUTE ON FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions(integer)
+      TO infinyx_bank_reconciliation;
 
     REVOKE ALL ON public.rinovyx_bank_accounts, public.rinovyx_bank_feed_cursors,
       public.rinovyx_bank_transactions, public.rinovyx_bank_reconciliation_events FROM PUBLIC, infinyx_app;
@@ -435,6 +480,9 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions(integer)
+      FROM PUBLIC, infinyx_app;
+    GRANT USAGE ON SCHEMA public TO infinyx_bank_reconciliation;
     REVOKE DELETE ON public.rinovyx_bank_transactions,
       public.rinovyx_bank_reconciliation_events FROM infinyx_platform_finance_executor;
   `);
