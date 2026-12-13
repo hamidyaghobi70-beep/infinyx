@@ -163,6 +163,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       await expect(client.query(
         "SELECT public.platform_reject_payment(NULL::uuid, NULL::uuid, 'test')"
       )).rejects.toThrow(/permission denied/i);
+      await expect(client.query(
+        "SELECT public.rinovyx_reconcile_bank_transaction(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
+      )).rejects.toThrow(/permission denied/i);
+      await expect(client.query(
+        "SELECT public.rinovyx_reprocess_unmatched_bank_transactions(10)"
+      )).rejects.toThrow(/permission denied/i);
     } finally {
       await client.query("RESET ROLE");
       client.release();
