@@ -177,3 +177,13 @@ Remaining acceptance:
 - Added `test/security/rinovyx-due-commission-review-queue-migration.test.ts` to verify the due review queue is permission-gated, read-only, database-clock-driven, bounded, and excludes buyer PII and object keys.
 - Both CI runs #6285 (`49078820751`) and #6286 (`49078824585`) passed all 10 jobs on exact head `98cfbb046cbe9089f715e9f95ad4ad71b374726d`, including PostgreSQL RLS, historical migration upgrade, dependency audit, Keycloak interoperability and Node 22/24 on Ubuntu/macOS/Windows.
 - Current migration count remains 71. This verifies the read-only manual finance queue only; it does not implement review acknowledgement/resolution, notice delivery, authoritative payment verification or private-provider staging.
+
+
+## Buyer order-case workflow — 2026-12-13
+
+- Added migration 075 with tenant-isolated buyer case records for cancellation requests, return requests and complaints. Buyer submission is authorized only by the existing unexpired order bearer token; only a SHA-256 token hash reaches PostgreSQL.
+- Eligibility is enforced in the database against the current order and fulfilment state. Reason codes are constrained by case type. A partial unique index prevents duplicate active cases of the same type for one order.
+- Buyer case history is token-scoped and exposes only case type, reason code, state, structured seller response and append-only event history. No buyer name, email, phone, address, free-text message, storage key or payment evidence is exposed.
+- Seller review routes are tenant-authorized and accept only fixed response codes. They do not perform order cancellation, refund, payout, payment verification or access restriction. The explicit `closed_no_order_change` response closes only the case record and does not claim the underlying order was cancelled or refunded.
+- Added API boundary and migration-contract tests; authenticated and public routers are mounted. Migration count is now 72.
+- Remaining: CI verification, real PostgreSQL lifecycle/RLS exercise for the new case tables, buyer/seller UI, notification delivery, authoritative cancellation/refund operation and appeal/reopen policy. This is structured case intake and response, not free-form chat or a shipping address relay.
