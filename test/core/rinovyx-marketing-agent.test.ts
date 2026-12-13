@@ -247,6 +247,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(unsafeBusiness.variants.join(" ")).not.toContain("فروش محصولات با درمان قطعی");
     expect(unsafeBusiness.variants[2]).not.toContain("درباره فروشگاه:");
     expect(unsafeBusiness.reviewStatus).toBe("blocked");
+    expect(unsafeBusiness.missingInformation).toContain("معرفی کافی کسب‌وکار");
+    expect(unsafeBusiness.readinessScore).toBe(70);
+    expect(unsafeBusiness.qualityChecks.find(check => check.key === "store_context")?.status).toBe("needs_attention");
+    expect(unsafeBusiness.recommendedActions.join(" ")).toContain("تکمیل معرفی کافی کسب‌وکار");
 
     const unsafeCategory = createRinovyxMarketingDraft({
       ...base,
