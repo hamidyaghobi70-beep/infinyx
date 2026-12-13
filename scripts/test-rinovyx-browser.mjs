@@ -960,6 +960,37 @@ try {
     await test.context.close();
   }
 
+  // Manager and editor affordances follow the exact operation permissions, not broad role labels.
+  {
+    const manager = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-manager", name: "فروشگاه مدیر", role: "manager" }
+    ] } });
+    manager.apiState.products = [{ productId: "manager-product", name: "محصول مدیر", currencyCode: "USD", price: "10.00" }];
+    manager.apiState.customers = [{ customerId: "manager-customer", recordType: "lead", name: "مشتری مدیر" }];
+    manager.apiState.followUps = [{ followUpId: "manager-follow", customerId: "manager-customer", title: "پیگیری مدیر", dueAt: "2026-12-10T10:00:00Z", status: "open" }];
+    manager.apiState.orders = [{ orderId: "manager-order", status: "draft", currencyCode: "USD", total: "10.00" }];
+    await manager.page.goto(origin);
+    await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
+    assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
+    assert.equal(await manager.page.locator("#sales-suggest-button").isDisabled(), false);
+    await manager.context.close();
+
+    const editor = await newPage({ status: 200, body: { workspaces: [
+      { tenantId: "tenant-editor", name: "فروشگاه ویرایشگر", role: "editor" }
+    ] } });
+    editor.apiState.products = [{ productId: "editor-product", name: "محصول ویرایشگر", currencyCode: "USD", price: "10.00" }];
+    editor.apiState.customers = [{ customerId: "editor-customer", recordType: "lead", name: "مشتری ویرایشگر" }];
+    editor.apiState.followUps = [{ followUpId: "editor-follow", customerId: "editor-customer", title: "پیگیری ویرایشگر", dueAt: "2026-12-10T10:00:00Z", status: "open" }];
+    editor.apiState.orders = [{ orderId: "editor-order", status: "draft", currencyCode: "USD", total: "10.00" }];
+    await editor.page.goto(origin);
+    await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
+    assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
+    assert.equal(await editor.page.locator("#sales-suggest-button").isDisabled(), true);
+    await editor.context.close();
+  }
+
   console.log("RINOVYX browser E2E passed: seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
