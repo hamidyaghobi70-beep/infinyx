@@ -22,7 +22,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
   it("creates three distinct local promotional drafts without inventing product claims", () => {
     const draft = createRinovyxMarketingDraft(base);
     expect(draft.agent).toBe("RINOVYX Smart Marketing Agent");
-    expect(draft.version).toBe("0.7.0");
+    expect(draft.version).toBe("0.8.0");
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
@@ -51,6 +51,31 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.campaignBrief.experimentHypothesis).toContain("فرضیه");
     expect(draft.readinessScore).toBe(100);
     expect(draft.recommendedActions.join(" ")).toContain("داده‌های واقعی");
+  });
+
+  it("reports transparent quality gates separately from the completeness score", () => {
+    const complete = createRinovyxMarketingDraft(base);
+    expect(complete.reviewStatus).toBe("ready_for_seller_review");
+    expect(complete.primaryMarketingAngle).toBe("product_facts");
+    expect(complete.strategyRationale).toContain("مستقلاً راستی‌آزمایی نشده");
+    expect(complete.qualityChecks.every(check => check.status === "pass")).toBe(true);
+
+    const missingInputs = createRinovyxMarketingDraft({
+      ...base,
+      businessDescription: null,
+      priceMinorUnits: "0"
+    });
+    expect(missingInputs.reviewStatus).toBe("needs_input");
+    expect(missingInputs.qualityChecks.find(check => check.key === "store_context")?.status).toBe("needs_attention");
+    expect(missingInputs.qualityChecks.find(check => check.key === "price_context")?.status).toBe("needs_attention");
+
+    const blocked = createRinovyxMarketingDraft({
+      ...base,
+      productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
+    });
+    expect(blocked.reviewStatus).toBe("blocked");
+    expect(blocked.primaryMarketingAngle).toBe("information_completion");
+    expect(blocked.qualityChecks.find(check => check.key === "claim_and_contact_safety")?.status).toBe("blocked");
   });
 
   it("uses only seller-supplied category as a clearly labeled audience hypothesis", () => {
