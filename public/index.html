@@ -1132,6 +1132,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     notice.hidden = false;
     const authEntry = $("auth-entry");
     if (authEntry) authEntry.hidden = name === "متصل";
+    const quickstart = $("seller-quickstart");
+    if (quickstart) quickstart.hidden = name === "متصل";
   };
   const clearDashboard = () => {
     products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceRole=null;
