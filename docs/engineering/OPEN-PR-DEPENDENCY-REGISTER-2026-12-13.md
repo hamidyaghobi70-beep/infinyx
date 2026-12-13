@@ -103,7 +103,7 @@ A paginated changed-file comparison was performed for the active V1 PR set. The 
 
 | PR pair | Shared path(s) | Risk | Required handling |
 |---|---|---|---|
-| #220, #221 and #222 | `.github/workflows/ci.yml` | All three add the active V1 base to the `pull_request.branches` filter. The desired hunk is identical, but independent merges can duplicate the entry or overwrite other workflow edits. | Keep exactly one active-V1 branch entry in the final combined workflow and preserve all other workflow changes. |
+| #220, #221 and #222 | `.github/workflows/ci.yml` | #220 and #222 both add the active V1 base to `pull_request.branches`; #221 adds it to `push.branches`. These branch-filter edits are complementary, not a duplicate-entry collision. However, #220 sets the historical migration count to 79 while #221 sets it to 80; the combined ledger must use 80 after retaining one 082 and migration 083. | Preserve one active-V1 entry in each relevant event filter; use expected migration count 80 and validate on the combined head. |
 | #220 and #223 | `.github/workflows/rinovyx-browser-e2e.yml`, `public/index.html`, `scripts/test-rinovyx-browser.mjs` | Both alter browser workflow triggers, responsive order-action layout, route mocking and fulfilment-flow assertions. | Reconcile branch filters, CSS and the browser test harness into one final file set; run Browser E2E and general CI on the exact combined head. |
 | #220 and #221 | Migration 082 files with different filenames | Both introduce a migration numbered 082: `082_rinovyx_buyer_order_case_runtime_grants.cjs` versus `082_rinovyx_restrict_buyer_order_case_function_execution.cjs`. | **Do not integrate both as-is.** Renumber one migration in a single reconciled migration sequence, inspect the complete SQL semantics, and run the full historical PostgreSQL migration upgrade. |
 | #216 and #225 | `package.json`, `package-lock.json` | Both apply the same `infinyx` → `rinovyx` package rename and description change; #225 adds a package/lockfile synchronization test. | Apply one canonical metadata rename and retain #225's synchronization test. Preserve #216's unique historical security-document branding note separately. |
@@ -132,7 +132,7 @@ This sequence is based on observed path collisions, not an assertion that the PR
 The exact PR heads were inspected on 2026-12-13:
 
 - PR #220 head: `4f057796a08db85d1de6abb49fad246012efd719`.
-- PR #221 head: `9defc7d4f172649c2c674e3fcb31c4d859c2949e`.
+- PR #221 head: `8efad58c45d7100cc6fd6cf23e011266ccac60a6`.
 
 ### Migration 082 semantics
 
