@@ -952,7 +952,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(attributedList.body.customers).toEqual(expect.arrayContaining([
       expect.objectContaining({
         customerId: sellerLead.body.customerId, acquisitionClass: "unknown",
-        email: "seller-prospect@example.test", phone: "+441111111111"
+        acquisitionActor: "unverified", email: null, phone: null
       })
     ]));
     const attributedPersisted = await adminPool.query(
