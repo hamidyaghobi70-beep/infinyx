@@ -396,7 +396,7 @@ Current constraints:
 - The current runtime requires durable SQLite audit storage at `/data/audit.sqlite`; therefore the current Free Web Service tier cannot host the intended durable staging runtime safely.
 - A paid persistent disk or a separately engineered durable audit-store alternative would be required. No paid plan, disk, database, service or deployment was created.
 
-A read-only service configuration inspection also found that at least one service named as a private demo has an unrestricted all-IPv4 network allowlist. Application-level authentication was not verified in this inspection. Do not describe that service as network-private or place real customer data in it until the Founder approves an access-control remediation. No service configuration, allowlist, deployment or suspension was changed.
+A read-only service configuration inspection also found that at least one service named as a private demo has an unrestricted all-IPv4 network allowlist. The service has environment-variable names for demo-only mode, demo login password and demo session secret, but their values were deliberately not inspected; therefore application-level authentication enforcement is still unverified. Do not describe that service as network-private or place real customer data in it until the Founder verifies the access controls and approves any remediation. No service configuration, allowlist, deployment or suspension was changed.
 
 ## 28. Cloudflare GitHub App deployment hazard — merge hold
 
