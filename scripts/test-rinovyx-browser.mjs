@@ -226,7 +226,7 @@ async function newPage(workspaceResponse) {
     }
     currentWorkspaceResponse = {
       status: 200,
-      body: { workspaces: [{ tenantId: "tenant-created", name: body.name, role: "owner", membershipId: "10000000-0000-4000-8000-000000000104" }] }
+      body: { workspaces: [{ tenantId: "tenant-created", name: body.name, role: "owner" }] }
     };
     await route.fulfill({
       status: 201,
@@ -992,7 +992,6 @@ try {
   {
     const test = await newPage({ status: 200, body: { workspaces: [
       { tenantId: "tenant-viewer", name: "فروشگاه مشاهده", role: "viewer",
-        membershipId: "10000000-0000-4000-8000-000000000103",
         capabilities: { canManageStoreSettings: false, canReadMembers: true, canManageMembers: false } }
     ] } });
     const { page } = test;
