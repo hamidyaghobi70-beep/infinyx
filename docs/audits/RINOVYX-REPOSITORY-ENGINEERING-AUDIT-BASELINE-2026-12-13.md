@@ -266,3 +266,15 @@ The grant appears intentional for at least Migration 075: `test/security/rinovyx
 **Risk:** any database role with a connection to the database may be able to invoke these privileged functions under the function owner's authority, even when that caller does not otherwise have the underlying table privileges or RLS access. Token-bound functions still require a valid bearer-token hash; the finding does not establish direct internet access to PostgreSQL or an unauthenticated route bypass. The key issue is whether every database role is intentionally trusted to exercise these token-scoped capabilities.
 
 **Required remediation:** obtain an explicit threat-model decision for the PUBLIC grants. Prefer revoking PUBLIC execution and granting EXECUTE only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete database-role trust boundary and add PostgreSQL tests proving exactly which roles can execute each function. Test both the intended HTTP flow and denial for any untrusted database role. Do not rely solely on mocked API tests for this boundary.
+
+
+## Concurrent V1 development delta — 2026-12-13
+
+The active V1 branch continued receiving commits while this audit was being written. The audit did not edit or rebase that branch.
+
+- Commit `894d6a31e3c69559bf34012cba6001deedbbfd81` changed commission eligibility so V1 direct-settlement orders no longer require `buyer_received_at`; fulfilment and immutable financial provenance remain mandatory.
+- The commission API still separately requires a persisted row in `rinovyx_order_payment_receipts`. The seller endpoint labels this as a `seller_attestation`, `seller_reported_unverified`, `buyer_to_seller_direct` event, and its permission is owner-only. Thus the change removes buyer-receipt confirmation as a prerequisite; it does not remove the seller's explicit, unverified attestation gate.
+- Commit `1c9881dc984618352665b6a7c1d13a4ade48211f` updated the eligibility regression test to match that rule. Its CI run #6563 was cancelled after the branch advanced again.
+- The latest observed V1 head is `5a69246b9231471968bf4ed126566451853e6dd9`. Its latest commit changes only the integrated execution tracker; PR #212 currently lists 103 changed files and remains Draft. A new CI run #6583 was queued for that head at the time of this observation.
+
+**Review requirement:** confirm the commission rule against the current founder-approved commercial policy before accepting the change. The seller attestation is explicitly unverified and must not be described as independent payment verification or as evidence that RINOVYX received funds. The current head's queued CI result must be checked before relying on it.
