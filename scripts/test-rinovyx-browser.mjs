@@ -1096,6 +1096,37 @@ try {
     await context.close();
   }
 
+  // Failed requests preserve the draft so the user can retry without retyping.
+  {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    let attempts = 0;
+    await page.route("**/auth/session", async route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "retry-csrf" })
+    }));
+    await page.route("**/api/companion/turn", async route => {
+      attempts += 1;
+      await route.fulfill(attempts === 1
+        ? { status: 503, contentType: "application/json", body: JSON.stringify({ error: "temporary" }) }
+        : { status: 200, contentType: "application/json", body: JSON.stringify({
+            characterId: "rina", characterName: "رینا", intent: "small_talk",
+            matched: true, reply: "پاسخ پس از تلاش دوباره", engine: "local-rules"
+          }) });
+    });
+    await page.goto(origin + "/companion");
+    await page.locator("#chat").waitFor({ state: "visible" });
+    await page.locator("#messageInput").fill("این پیام باید حفظ شود");
+    await page.locator("#sendButton").click();
+    await page.getByText("فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#messageInput").inputValue(), "این پیام باید حفظ شود");
+    await page.locator("#sendButton").click();
+    await page.getByText("پاسخ پس از تلاش دوباره", { exact: true }).waitFor();
+    assert.equal(attempts, 2);
+    assert.equal(await page.locator("#messageInput").inputValue(), "");
+    await context.close();
+  }
+
   console.log("RINOVYX browser E2E passed: companion Ario/Rina chat, CSRF, safe text rendering, mobile layout, seller workspace, sales assistant, commission workflow, isolated platform finance queue, verify/reject UI, CSRF, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
