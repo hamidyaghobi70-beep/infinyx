@@ -214,7 +214,7 @@ describe("RINOVYX marketing agent API boundary", () => {
   });
 
   it("does not guess or expose an unknown product category", async () => {
-    for (const categoryCode of [null, "unknown_category"]) {
+    for (const categoryCode of [null, "unknown_category", "constructor", "toString", "__proto__"]) {
       const { pool } = createMarketingPool("manager", tenantId, categoryCode);
       const app = await createApp(pool);
       const response = await request(app).post("/marketing/agent/draft")
