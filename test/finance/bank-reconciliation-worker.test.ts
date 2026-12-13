@@ -37,6 +37,30 @@ describe("bank reconciliation worker boundary", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("rejects malformed bank evidence identifiers and payload digests before database access", async () => {
+    const query = vi.fn();
+    await expect(reconcileAuthenticatedBankFeedPage({ query } as never, {
+      providerCode: "bank-melli", transactions: [{ ...transaction, payloadDigest: "bad" }], nextCursor: null
+    })).rejects.toThrow("non-canonical");
+    await expect(reconcileAuthenticatedBankFeedPage({ query } as never, {
+      providerCode: "bank-melli", transactions: [{ ...transaction, externalTransactionId: " trace-001 " }], nextCursor: null
+    })).rejects.toThrow("non-canonical");
+    await expect(reconcileAuthenticatedBankFeedPage({ query } as never, {
+      providerCode: "bank-melli", transactions: [{ ...transaction, postedAt: "2026-12-13T08:29:00.000Z" }], nextCursor: null
+    })).rejects.toThrow("non-canonical");
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects bank feed pages above the bounded transaction count", async () => {
+    const query = vi.fn();
+    await expect(reconcileAuthenticatedBankFeedPage({ query } as never, {
+      providerCode: "bank-melli",
+      transactions: Array.from({ length: 1001 }, () => transaction),
+      nextCursor: null
+    })).rejects.toThrow("Invalid authenticated bank feed page");
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed amounts before calling the database", async () => {
     const query = vi.fn();
     await expect(reconcileAuthenticatedBankFeedPage({ query } as never, {
