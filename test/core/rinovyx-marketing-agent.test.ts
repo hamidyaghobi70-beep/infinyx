@@ -29,7 +29,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.variantAngles).toEqual(["معرفی سریع محصول", "تمرکز بر اطلاعات ثبت‌شده", "دعوت به بررسی پیش از انتخاب"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
-    expect(draft.variants[1]).toContain("برای اینکه راحت‌تر تصمیم بگیری");
+    expect(draft.variants[1]).toContain("قبل از اینکه درباره");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
     expect(draft.variants.map(text => text.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
@@ -112,7 +112,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     }
     expect(drafts[0]!.variants[0]).toContain("این توضیح ثبت‌شده فروشگاه");
     expect(drafts[1]!.variants[0]).toContain("معرفی");
-    expect(drafts[2]!.variants[0]).toContain("قابل بازنشر");
+    expect(drafts[2]!.variants[0]).toContain("این محصول در فروشگاه");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
   });
 
