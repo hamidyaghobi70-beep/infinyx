@@ -45,7 +45,7 @@ exports.up = pgm => {
       WITH CHECK (tenant_id IS NOT DISTINCT FROM NULLIF(current_setting('app.tenant_id', true), ''));
 
     REVOKE ALL ON public.rinovyx_private_product_images FROM PUBLIC;
-    GRANT SELECT, INSERT, UPDATE, DELETE
+    GRANT SELECT, INSERT, UPDATE
       ON public.rinovyx_private_product_images TO infinyx_app;
   `);
 };
