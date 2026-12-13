@@ -28,7 +28,8 @@ exports.up = pgm => {
       FOREIGN KEY (tenant_id, order_id)
         REFERENCES public.orders(tenant_id, order_id) ON DELETE RESTRICT,
       CHECK ((state = 'closed') = (closed_at IS NOT NULL)),
-      CHECK ((seller_response_code IS NULL) = (seller_actor_user_id IS NULL))
+      CHECK ((seller_response_code IS NULL) = (seller_actor_user_id IS NULL)),
+      CHECK ((state = 'open' AND seller_response_code IS NULL) OR (state IN ('responded','closed') AND seller_response_code IS NOT NULL))
     );
 
     CREATE UNIQUE INDEX rinovyx_public_order_cases_one_active_type_idx
@@ -50,6 +51,7 @@ exports.up = pgm => {
       )),
       occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       CHECK ((actor_kind = 'seller') = (actor_user_id IS NOT NULL)),
+      CHECK ((actor_kind = 'buyer' AND event_code = 'case_submitted') OR (actor_kind = 'seller' AND event_code <> 'case_submitted')),
       FOREIGN KEY (tenant_id, case_id)
         REFERENCES public.rinovyx_public_order_cases(tenant_id, case_id) ON DELETE RESTRICT
     );
