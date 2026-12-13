@@ -17,6 +17,19 @@ function authorizationPool(role: string) {
       if (sql.includes("INSERT INTO security_audit_events")) {
         return { rows: [{ event_id: "50000000-0000-4000-8000-000000000005" }], rowCount: 1 };
       }
+      if (sql.includes("infinyx_lock_managed_tenant_membership")) {
+        return {
+          rows: [{
+            membership_id: targetMembershipId,
+            user_id: "40000000-0000-4000-8000-000000000004",
+            role: "manager",
+            status: "active",
+            generation: 1,
+            version: "1"
+          }],
+          rowCount: 1
+        };
+      }
       if (sql.includes("infinyx_get_active_tenant_membership")) {
         return {
           rows: [{
@@ -109,7 +122,7 @@ describe("RINOVYX tenant authorization API role boundaries", () => {
 
       expect(response.status).toBe(404);
       expect(response.body).toEqual({ error: "tenant_not_found" });
-      expect(statements.some(sql => sql.includes("infinyx_get_active_tenant_membership") && sql.includes("FOR UPDATE"))).toBe(false);
+      expect(statements.some(sql => sql.includes("infinyx_lock_managed_tenant_membership"))).toBe(false);
       expect(statements.some(sql => sql.includes("UPDATE tenant_memberships"))).toBe(false);
       expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
       expect(statements.at(-1)).toBe("COMMIT");
