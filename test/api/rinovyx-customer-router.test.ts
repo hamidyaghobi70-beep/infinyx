@@ -203,7 +203,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     expect(archive.status).toBe(400);
   });
 
-  it("attaches an active campaign to a lead only after tenant-scoped source-code validation", async () => {
+  it("keeps a validated CRM campaign association separate from trusted acquisition provenance", async () => {
     const { pool, calls } = createCustomerPool(true);
     const app = await appWithPool(pool);
     const response = await request(app).post("/store/customers").query({ tenantId })
@@ -214,8 +214,7 @@ describe("RINOVYX Lead and Customer API boundary", () => {
     const insert = calls.find(call => call.sql.includes("INSERT INTO customers"));
     expect(insert?.values[1]).toBe(tenantId);
     expect(insert?.values[8]).toBe(campaignId);
-    const trustedAttribution = calls.find(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"));
-    expect(trustedAttribution?.values).toEqual([tenantId, expect.any(String), campaignId]);
+    expect(calls.some(call => call.sql.includes("rinovyx_record_seller_campaign_acquisition"))).toBe(false);
     expect(calls.some(call => call.sql === "COMMIT")).toBe(true);
   });
 
