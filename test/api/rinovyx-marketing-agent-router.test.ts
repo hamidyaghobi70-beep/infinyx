@@ -15,12 +15,12 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, categoryCode: string | null = "apparel") {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId) {
   const statements: string[] = [];
   const client = {
     query: async (sql: string, values?: readonly unknown[]) => {
       statements.push(sql);
-      if (sql.includes("infinyx_get_active_tenant_membership")) {
+      if (sql.includes("infinyx_get_current_tenant_membership")) {
         const matchesTenant = values?.[0] === allowedTenantId;
         return {
           rows: matchesTenant ? [{
@@ -40,7 +40,6 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             website_url: null,
             product_name: "محصول آزمایشی",
             product_description: "توضیحات معتبر و کافی برای معرفی محصول آزمایشی",
-            category_code: categoryCode,
             price_minor_units: "1250000",
             currency_code: "IRR"
           }],
@@ -142,8 +141,12 @@ describe("RINOVYX marketing agent API boundary", () => {
     const unsupported = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
       .send({ productId, channel: "scrape-social" });
+    const invalidCharacter = await request(app).post("/marketing/agent/draft")
+      .query({ tenantId })
+      .send({ productId, channel: "instagram", character: "unknown" });
     expect(unknown.status).toBe(400);
     expect(unsupported.status).toBe(400);
+    expect(invalidCharacter.status).toBe(400);
   });
 
   it("validates a product identifier before database access", async () => {
@@ -159,14 +162,16 @@ describe("RINOVYX marketing agent API boundary", () => {
     const app = await createApp(pool);
     const response = await request(app).post("/marketing/agent/draft")
       .query({ tenantId })
-      .send({ productId, channel: "instagram" });
+      .send({ productId, channel: "instagram", character: "ario" });
 
     expect(response.status).toBe(200);
     expect(response.body.draft.agent).toBe("RINOVYX Smart Marketing Agent");
+    expect(response.body.draft.character).toBe("ario");
+    expect(response.body.draft.characterName).toBe("آریو");
+    expect(response.body.draft.caption).toContain("آریو:");
     expect(response.body.draft.mode).toBe("local_rules_no_external_ai");
     expect(response.body.draft.caption).toContain("محصول آزمایشی");
     expect(response.body.draft.variants).toHaveLength(3);
-    expect(response.body.draft.audienceHypotheses.join(" ")).toContain("دسته ثبت‌شده «پوشاک»");
     expect(new Set(response.body.draft.variants).size).toBe(3);
     expect(response.body.draft.variants.every((variant: unknown) =>
       typeof variant === "string" && variant.includes("محصول آزمایشی")
@@ -177,83 +182,10 @@ describe("RINOVYX marketing agent API boundary", () => {
       expect.stringContaining("هیچ درخواست یا هزینه‌ای")
     ]));
     expect(statements.some(sql => sql.includes("FROM tenants t JOIN products p"))).toBe(true);
-    expect(statements.some(sql => sql.includes("p.category_code"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.availability_status = 'active'"))).toBe(true);
     expect(statements.some(sql => sql.includes("p.stock_quantity IS NULL OR p.stock_quantity > 0"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
     expect(statements.at(-1)).toBe("COMMIT");
-  });
-
-  it("maps every supported database category code to a safe Persian label", async () => {
-    const categories = [
-      ["jewelry_accessories", "زیورآلات و اکسسوری"],
-      ["apparel", "پوشاک"],
-      ["bags_shoes", "کیف و کفش"],
-      ["apparel_bags_shoes", "پوشاک، کیف و کفش"],
-      ["decor_handicrafts_art", "دکوراسیون و صنایع دستی"],
-      ["cosmetics_personal_care", "آرایشی و مراقبت شخصی"],
-      ["home_kitchen", "خانه و آشپزخانه"],
-      ["furniture_large_appliances", "مبلمان و لوازم خانگی بزرگ"],
-      ["toys_children", "اسباب‌بازی و محصولات کودک"],
-      ["books_stationery_cultural", "کتاب و نوشت‌افزار"],
-      ["food_home_made", "مواد غذایی و خوراکی خانگی"],
-      ["tools_equipment_parts", "ابزار و قطعات"],
-      ["mobile_computer_electronics", "موبایل، کامپیوتر و لوازم الکترونیکی"]
-    ] as const;
-    for (const [categoryCode, label] of categories) {
-      const { pool } = createMarketingPool("manager", tenantId, categoryCode);
-      const app = await createApp(pool);
-      const response = await request(app).post("/marketing/agent/draft")
-        .query({ tenantId })
-        .send({ productId, channel: "instagram" });
-      expect(response.status).toBe(200);
-      expect(response.body.draft.audienceHypotheses.join(" ")).toContain(`دسته ثبت‌شده «${label}»`);
-      expect(response.body.draft.audienceHypotheses.join(" ")).not.toContain(categoryCode);
-      expect(response.body.draft.categoryGuidance.categoryLabel).toBe(label);
-    }
-  });
-
-  it("maps every persisted product category code to its approved Persian label", async () => {
-    const categories = [
-      ["jewelry_accessories", "زیورآلات و اکسسوری"],
-      ["apparel", "پوشاک"],
-      ["bags_shoes", "کیف و کفش"],
-      ["apparel_bags_shoes", "پوشاک، کیف و کفش"],
-      ["decor_handicrafts_art", "دکوراسیون و صنایع دستی"],
-      ["cosmetics_personal_care", "آرایشی و مراقبت شخصی"],
-      ["home_kitchen", "خانه و آشپزخانه"],
-      ["furniture_large_appliances", "مبلمان و لوازم خانگی بزرگ"],
-      ["toys_children", "اسباب‌بازی و محصولات کودک"],
-      ["books_stationery_cultural", "کتاب و نوشت‌افزار"],
-      ["food_home_made", "مواد غذایی و خوراکی خانگی"],
-      ["tools_equipment_parts", "ابزار و قطعات"],
-      ["mobile_computer_electronics", "موبایل، کامپیوتر و لوازم الکترونیکی"]
-    ] as const;
-
-    for (const [categoryCode, expectedLabel] of categories) {
-      const { pool } = createMarketingPool("manager", tenantId, categoryCode);
-      const app = await createApp(pool);
-      const response = await request(app).post("/marketing/agent/draft")
-        .query({ tenantId })
-        .send({ productId, channel: "instagram" });
-
-      expect(response.status).toBe(200);
-      expect(response.body.draft.audienceHypotheses.join(" ")).toContain("دسته ثبت‌شده «" + expectedLabel + "»");
-    }
-  });
-
-  it("does not guess or expose an unknown product category", async () => {
-    for (const categoryCode of [null, "unknown_category", "constructor", "toString", "__proto__"]) {
-      const { pool } = createMarketingPool("manager", tenantId, categoryCode);
-      const app = await createApp(pool);
-      const response = await request(app).post("/marketing/agent/draft")
-        .query({ tenantId })
-        .send({ productId, channel: "instagram" });
-      expect(response.status).toBe(200);
-      expect(response.body.draft.audienceHypotheses.join(" ")).not.toContain("unknown_category");
-      expect(response.body.draft.audienceHypotheses.join(" ")).not.toContain("دسته ثبت‌شده");
-      expect(response.body.draft.audienceHypotheses.join(" ")).toContain("محصول «محصول آزمایشی»");
-    }
   });
 
   it("denies a viewer permission to generate plans and does not read product data", async () => {

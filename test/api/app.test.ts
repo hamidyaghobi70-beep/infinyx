@@ -6,6 +6,34 @@ import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
+  it("serves the Ario and Rina companion page with restrictive browser security", async () => {
+    const [page, script] = await Promise.all([
+      request(app).get("/companion"),
+      request(app).get("/companion.js")
+    ]);
+    expect(page.status).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["cache-control"]).toBe("no-store");
+    expect(page.headers["referrer-policy"]).toBe("no-referrer");
+    expect(page.headers["x-content-type-options"]).toBe("nosniff");
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(page.text).toContain("هم‌صحبت روزمره‌ات را انتخاب کن");
+    expect(page.text).toContain('data-character="ario"');
+    expect(page.text).toContain('data-character="rina"');
+    expect(page.text).toContain('src="/companion.js"');
+    expect(page.text).not.toContain("<script>");
+    expect(page.text).not.toContain("localStorage");
+    expect(page.text).not.toContain("sessionStorage");
+    expect(script.status).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.headers["cache-control"]).toBe("no-store");
+    expect(script.headers["x-content-type-options"]).toBe("nosniff");
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("/auth/session");
+    expect(script.text).toContain("/api/companion/turn");
+    expect(script.text).toContain("X-Infinyx-CSRF");
+  });
+
   it("serves the authenticated growth-management dashboard route", async () => {
     const response = await request(app).get("/seller/growth");
     expect(response.status).toBe(200);
@@ -55,7 +83,29 @@ describe("HTTP foundation", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.text).toContain("RINOVYX");
+    expect(response.text).toContain("--rinovyx-cyan:#12d9ff");
+    expect(response.text).toContain("--rinovyx-purple:#6b4eff");
+    expect(response.text).toContain(".brand strong{color:#fff!important");
+    expect(response.text).toContain(".action-button{");
+    expect(response.text).toContain("color:#050607!important;font-weight:800!important");
+    expect(response.text).toContain(".seller-help-panel{background:#000!important;color:#fff!important}");
+    expect(response.text).toContain(".section-head h2");
+    expect(response.text).toContain("prefers-reduced-motion:reduce");
+    expect(response.text).toContain(".nav-label");
+    expect(response.text).toContain(".notice b");
+    expect(response.text).toContain(".stat-label");
+    expect(response.text).toContain(".mvp-row-actions button");
+    expect(response.text).toContain("--rinovyx-black:#050607");
     expect(response.text).toContain("داشبورد فروشگاه");
+    expect(response.text).toContain('id="auth-entry"');
+    expect(response.text).toContain('href="/auth/login"');
+    expect(response.text).toContain('id="seller-quickstart"');
+    expect(response.text).toContain('id="workspace-onboarding"');
+    expect(response.text).toContain('id="product-workflow"');
+    expect(response.text).toContain('id="seller-help-panel"');
+    expect(response.text).toContain('id="seller-help-open"');
+    expect(response.text).toContain("راهنمای پنل");
+    expect(response.text).toContain("بارگذاری تصویر محصول از مسیر امن API فعال نشده");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 

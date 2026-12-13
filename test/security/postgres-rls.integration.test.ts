@@ -50,6 +50,283 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let targetMembershipId: string;
 
 
+
+  it("keeps private product image metadata tenant-forced with least-privilege app grants", async () => {
+    const result = await adminPool.query<{
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT relation.relrowsecurity AS rls_enabled,
+              relation.relforcerowsecurity AS rls_forced,
+              has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS can_select,
+              has_table_privilege('infinyx_app', relation.oid, 'INSERT') AS can_insert,
+              has_table_privilege('infinyx_app', relation.oid, 'UPDATE') AS can_update,
+              has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete
+         FROM pg_class relation
+        WHERE relation.oid = 'public.rinovyx_private_product_images'::regclass`
+    );
+    expect(result.rows).toEqual([{
+      rls_enabled: true,
+      rls_forced: true,
+      can_select: true,
+      can_insert: true,
+      can_update: true,
+      can_delete: false
+    }]);
+  });
+
+  it("binds private product image metadata policies to the transaction tenant context", async () => {
+    const result = await adminPool.query<{
+      command: string;
+      using_expression: string | null;
+      check_expression: string | null;
+    }>(
+      `SELECT cmd AS command, qual AS using_expression, with_check AS check_expression
+         FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'rinovyx_private_product_images'
+          AND policyname = 'rinovyx_private_product_images_tenant_scope'`
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]!.command).toBe("ALL");
+    expect(result.rows[0]!.using_expression).toContain("app.tenant_id");
+    expect(result.rows[0]!.check_expression).toContain("app.tenant_id");
+  });
+
+
+  it("uploads, verifies, replaces and serves private product images only through the tenant API", async () => {
+    const productId = randomUUID();
+    const imageOtherTenantId = `tenant-private-image-${randomUUID()}`;
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: `rinovyx-private-image-${adminUserId}`,
+      userId: adminUserId
+    });
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    const objects = new Map<string, { bytes: Buffer; contentType: string; cacheControl: string }>();
+    const deletedKeys: string[] = [];
+    let mismatchNextHeadResponse = false;
+    let oversizedNextGetResponse = false;
+    let corruptedNextGetResponse = false;
+    const previousEnvironment = {
+      endpoint: process.env.RINOVYX_OBJECT_STORAGE_ENDPOINT,
+      bucket: process.env.RINOVYX_OBJECT_STORAGE_BUCKET,
+      accessKeyId: process.env.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: process.env.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY,
+      region: process.env.RINOVYX_OBJECT_STORAGE_REGION,
+      privateBucketConfirmed: process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED
+    };
+    const storageEnvironment = {
+      RINOVYX_OBJECT_STORAGE_ENDPOINT: "https://storage.example.test",
+      RINOVYX_OBJECT_STORAGE_BUCKET: "private-assets",
+      RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: "integration-access",
+      RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: "integration-secret",
+      RINOVYX_OBJECT_STORAGE_REGION: "eu-central-1",
+      RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true"
+    };
+
+    await adminPool.query(
+      `INSERT INTO products
+         (product_id, tenant_id, name, price_minor_units, category_code,
+          availability_status, stock_quantity)
+       VALUES ($1::uuid, $2, 'Private Image Integration Product', 1000,
+               'apparel_bags_shoes', 'active', 1)`,
+      [productId, tenantA]
+    );
+    await adminPool.query(
+      `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Private Image Isolation Tenant', 'USD', 2)`,
+      [imageOtherTenantId]
+    );
+    await adminPool.query(
+      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
+       VALUES ($1, $2::text, $2::uuid, 'owner')`,
+      [imageOtherTenantId, adminUserId]
+    );
+    Object.assign(process.env, storageEnvironment);
+
+    const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+      const objectKey = url.pathname.split("/").slice(2).map(decodeURIComponent).join("/");
+      const method = init?.method ?? "GET";
+      if (method === "PUT") {
+        const body = init?.body;
+        if (!(body instanceof Uint8Array)) throw new Error("Expected server-proxied Uint8Array upload.");
+        const headers = new Headers(init?.headers);
+        objects.set(objectKey, {
+          bytes: Buffer.from(body),
+          contentType: headers.get("content-type") ?? "",
+          cacheControl: headers.get("cache-control") ?? ""
+        });
+        return new Response(null, { status: 200 });
+      }
+      if (method === "HEAD") {
+        const object = objects.get(objectKey);
+        if (!object) return new Response(null, { status: 404 });
+        const headers = new Headers({
+          "content-length": String(object.bytes.length),
+          "content-type": object.contentType,
+          "cache-control": object.cacheControl
+        });
+        if (mismatchNextHeadResponse) {
+          mismatchNextHeadResponse = false;
+          headers.set("content-type", "text/html");
+        }
+        return new Response(null, { status: 200, headers });
+      }
+      if (method === "GET") {
+        const object = objects.get(objectKey);
+        if (!object) return new Response(null, { status: 404 });
+        const headers = {
+          "content-length": String(object.bytes.length),
+          "content-type": object.contentType,
+          "cache-control": object.cacheControl
+        };
+        if (oversizedNextGetResponse) {
+          oversizedNextGetResponse = false;
+          return new Response(Buffer.concat([object.bytes, Buffer.alloc(1024)]), { status: 200, headers });
+        }
+        if (corruptedNextGetResponse) {
+          corruptedNextGetResponse = false;
+          const corrupted = Buffer.from(object.bytes);
+          corrupted[corrupted.length - 1] ^= 0xff;
+          return new Response(corrupted, { status: 200, headers });
+        }
+        return new Response(object.bytes, { status: 200, headers });
+      }
+      if (method === "DELETE") {
+        deletedKeys.push(objectKey);
+        objects.delete(objectKey);
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected private object storage method: ${method}`);
+    });
+
+    vi.stubGlobal("fetch", fakeFetch);
+    try {
+      const app = express();
+      app.use((_request, response, next) => {
+        response.locals.authenticatedPrincipal = principal;
+        next();
+      });
+      app.use(express.json());
+      app.use(createRinovyxStoreRouter(appPool));
+
+      const upload = () => request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA })
+        .set("Content-Type", "image/png")
+        .send(png);
+
+      const firstUpload = await upload();
+      expect(firstUpload.status, JSON.stringify(firstUpload.body)).toBe(200);
+      expect(firstUpload.body).toEqual({ status: "ready", contentType: "image/png", byteSize: png.length });
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
+
+      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer }>(
+        `SELECT object_key, sha256 FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(firstRow.rows).toHaveLength(1);
+      expect(firstRow.rows[0]!.object_key).toMatch(/^product-images\/[0-9a-f-]{36}$/u);
+      expect(firstRow.rows[0]!.sha256).toHaveLength(32);
+      expect(objects.has(firstRow.rows[0]!.object_key)).toBe(true);
+
+      const secondUpload = await upload();
+      expect(secondUpload.status, JSON.stringify(secondUpload.body)).toBe(200);
+      const secondRow = await adminPool.query<{ object_key: string }>(
+        `SELECT object_key FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(secondRow.rows).toHaveLength(1);
+      expect(secondRow.rows[0]!.object_key).not.toBe(firstRow.rows[0]!.object_key);
+      expect(deletedKeys).toEqual([firstRow.rows[0]!.object_key]);
+      expect(objects.has(firstRow.rows[0]!.object_key)).toBe(false);
+
+      mismatchNextHeadResponse = true;
+      const rejectedReplacement = await upload();
+      expect(rejectedReplacement.status).toBe(503);
+      const afterRejectedReplacement = await adminPool.query<{ object_key: string }>(
+        `SELECT object_key FROM rinovyx_private_product_images
+          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+        [tenantA, productId]
+      );
+      expect(afterRejectedReplacement.rows).toEqual(secondRow.rows);
+      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
+      expect(deletedKeys).toHaveLength(2);
+      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
+      expect(objects.has(deletedKeys[1]!)).toBe(false);
+
+      oversizedNextGetResponse = true;
+      const oversizedRead = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA });
+      expect(oversizedRead.status).toBe(503);
+      expect(oversizedRead.body).toEqual({ error: "private_product_image_read_unavailable" });
+
+      corruptedNextGetResponse = true;
+      const corruptedRead = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA });
+      expect(corruptedRead.status).toBe(503);
+      expect(corruptedRead.body).toEqual({ error: "private_product_image_read_unavailable" });
+
+      const read = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: tenantA });
+      expect(read.status).toBe(200);
+      expect(Buffer.isBuffer(read.body)).toBe(true);
+      expect(read.body.equals(png)).toBe(true);
+      expect(read.headers["content-type"]).toContain("image/png");
+      expect(read.headers["cache-control"]).toContain("no-store");
+      expect(read.headers["x-content-type-options"]).toBe("nosniff");
+      expect(read.headers["content-security-policy"]).toContain("sandbox");
+      expect(read.text ?? "").not.toContain("X-Amz-Signature");
+
+      const crossTenantRead = await request(app)
+        .get(`/store/products/${productId}/image`)
+        .query({ tenantId: imageOtherTenantId });
+      const crossTenantUpload = await request(app)
+        .post(`/store/products/${productId}/image`)
+        .query({ tenantId: imageOtherTenantId })
+        .set("Content-Type", "image/png")
+        .send(png);
+      expect(crossTenantRead.status).toBe(404);
+      expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
+      expect(crossTenantUpload.status).toBe(404);
+      expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
+      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+    } finally {
+      vi.unstubAllGlobals();
+      await adminPool.query(
+        "DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
+        [tenantA, productId]
+      );
+      for (const [key, value] of Object.entries(previousEnvironment)) {
+        const environmentKey = ({
+          endpoint: "RINOVYX_OBJECT_STORAGE_ENDPOINT",
+          bucket: "RINOVYX_OBJECT_STORAGE_BUCKET",
+          accessKeyId: "RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID",
+          secretAccessKey: "RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY",
+          region: "RINOVYX_OBJECT_STORAGE_REGION",
+          privateBucketConfirmed: "RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED"
+        } as const)[key as keyof typeof previousEnvironment];
+        if (value === undefined) delete process.env[environmentKey];
+        else process.env[environmentKey] = value;
+      }
+    }
+  });
+
   it("keeps the commission suspension outbox tenant-forced and dormant for the app role", async () => {
     const result = await adminPool.query<{
       rls_enabled: boolean;
@@ -252,7 +529,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       `INSERT INTO tenant_memberships
          (tenant_id, user_id, internal_user_id, role, generation, status)
        VALUES ($1, $2::text, $3::uuid, 'viewer', 1, 'active'),
-              ($4, $2::text, $3::uuid, 'viewer', 1, 'suspended'),
+              ($4, $2::text, $3::uuid, 'viewer', 1, 'active'),
               ($4, $2::text, $3::uuid, 'viewer', 2, 'removed')`,
       [tenantC, targetUserId, targetUserId, tenantD]
     );
@@ -746,6 +1023,166 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(otherTenant.body).toEqual({ error: "tenant_not_found" });
   });
 
+  it("authorizes only the latest active membership generation through a scoped definer function", async () => {
+    const historicalUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [historicalUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2::text, $2::uuid, 'viewer', 1, 'active'),
+              ($1, $2::text, $2::uuid, 'viewer', 2, 'removed')`,
+      [tenantA, historicalUserId]
+    );
+
+    const functionSecurity = await adminPool.query<{
+      security_definer: boolean;
+      app_can_execute: boolean;
+      public_cannot_execute: boolean;
+      configuration: string[] | null;
+    }>(
+      `SELECT procedure.prosecdef AS security_definer,
+              has_function_privilege('infinyx_app', procedure.oid, 'EXECUTE') AS app_can_execute,
+              NOT EXISTS (
+                SELECT 1
+                  FROM aclexplode(COALESCE(procedure.proacl, acldefault('f', procedure.proowner))) AS grant_entry
+                 WHERE grant_entry.grantee = 0
+                   AND grant_entry.privilege_type = 'EXECUTE'
+              ) AS public_cannot_execute,
+              procedure.proconfig AS configuration
+         FROM pg_proc AS procedure
+        WHERE procedure.oid =
+          'public.infinyx_get_current_tenant_membership(text,uuid)'::regprocedure`
+    );
+    expect(functionSecurity.rows).toEqual([{
+      security_definer: true,
+      app_can_execute: true,
+      public_cannot_execute: true,
+      configuration: expect.arrayContaining([
+        expect.stringContaining("search_path=pg_catalog, public"),
+        "row_security=off"
+      ])
+    }]);
+
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-removed-latest-generation",
+      userId: historicalUserId
+    });
+    const execute = vi.fn(async () => "must-not-run");
+    await expect(
+      withTenantTransaction(createTenantSqlPool(appPool), principal, tenantA, execute)
+    ).rejects.toBeInstanceOf(TenantAuthorizationError);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("lists only the latest membership generation for each user", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-directory-viewer",
+      userId: directoryUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const listed = await request(app)
+      .get("/tenant/members")
+      .query({ tenantId: tenantD });
+    expect(listed.status).toBe(200);
+    expect(listed.body.members).toHaveLength(2);
+    expect(listed.body.members.filter((member: { status: string }) => member.status === "suspended")).toHaveLength(0);
+    expect(listed.body.members.filter((member: { status: string }) => member.status === "removed")).toHaveLength(1);
+    expect(listed.body.members.filter((member: { status: string }) => member.status === "active")).toHaveLength(1);
+    for (const member of listed.body.members) {
+      expect(Object.keys(member).sort()).toEqual(["role", "status"]);
+    }
+  });
+
+  it("refuses lifecycle changes against a historical membership generation", async () => {
+    const historicalUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [historicalUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2::text, $2::uuid, 'viewer', 1, 'active'),
+              ($1, $2::text, $2::uuid, 'viewer', 2, 'removed')`,
+      [tenantA, historicalUserId]
+    );
+    const historicalMembership = await adminPool.query<{ membership_id: string }>(
+      `SELECT membership_id::text AS membership_id
+         FROM tenant_memberships
+        WHERE tenant_id = $1 AND user_id = $2 AND generation = 1`,
+      [tenantA, historicalUserId]
+    );
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "tenant-owner-historical-membership-guard",
+      userId: adminUserId
+    });
+    const app = express();
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+    app.use(express.json());
+    app.use(createTenantRouter(appPool));
+
+    const response = await request(app)
+      .patch(`/tenant/members/${historicalMembership.rows[0]!.membership_id}/status`)
+      .query({ tenantId: tenantA })
+      .send({ status: "suspended" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "membership_not_found" });
+    const persisted = await adminPool.query<{ status: string; version: string }>(
+      `SELECT status, version::text AS version
+         FROM tenant_memberships
+        WHERE tenant_id = $1 AND user_id = $2 AND generation = 1`,
+      [tenantA, historicalUserId]
+    );
+    expect(persisted.rows).toEqual([{ status: "active", version: "1" }]);
+  });
+
+  it("rejects membership management by a historical owner generation at the database boundary", async () => {
+    const staleOwnerUserId = randomUUID();
+    await adminPool.query("INSERT INTO users (id) VALUES ($1)", [staleOwnerUserId]);
+    await adminPool.query(
+      `INSERT INTO tenant_memberships
+         (tenant_id, user_id, internal_user_id, role, generation, status)
+       VALUES ($1, $2::text, $2::uuid, 'owner', 1, 'active'),
+              ($1, $2::text, $2::uuid, 'owner', 2, 'removed')`,
+      [tenantA, staleOwnerUserId]
+    );
+
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantA]);
+      await client.query("SELECT set_config('app.user_id', $1, true)", [staleOwnerUserId]);
+      await expect(client.query(
+        `SELECT membership_id
+           FROM public.infinyx_lock_managed_tenant_membership($1, $2::uuid)`,
+        [tenantA, targetMembershipId]
+      )).rejects.toThrow("Tenant membership management denied");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+
+    const unchanged = await adminPool.query<{ status: string }>(
+      "SELECT status FROM tenant_memberships WHERE tenant_id = $1 AND membership_id = $2::uuid",
+      [tenantA, targetMembershipId]
+    );
+    expect(unchanged.rows).toEqual([{ status: "active" }]);
+  });
+
   it("lists tenant members and audits a permitted membership suspension", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
@@ -766,8 +1203,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .query({ tenantId: tenantA });
     expect(listed.status).toBe(200);
     expect(listed.body.members).toEqual(expect.arrayContaining([
-      expect.objectContaining({ membershipId: targetMembershipId, userId: targetUserId, role: "viewer", status: "active" })
+      expect.objectContaining({ role: "viewer", status: "active" })
     ]));
+    for (const member of listed.body.members) {
+      expect(member).not.toHaveProperty("membershipId");
+      expect(member).not.toHaveProperty("userId");
+      expect(member).not.toHaveProperty("generation");
+      expect(member).not.toHaveProperty("version");
+    }
 
     const suspended = await request(app)
       .patch(`/tenant/members/${targetMembershipId}/status`)
@@ -1264,6 +1707,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
     const bWorkspaces = await listActiveUserWorkspaces(createTenantSqlPool(appPool), userB);
     expect(bWorkspaces.map(item => item.tenantId)).toEqual([tenantC]);
+    await expect(withTenantTransaction(
+      createTenantSqlPool(appPool), userB, tenantD,
+      transaction => transaction.query("SELECT 1")
+    )).rejects.toBeInstanceOf(TenantAuthorizationError);
 
     // With no transaction-local user context, the user-directory policies
     // expose no membership or Store rows to the NOBYPASSRLS application role.

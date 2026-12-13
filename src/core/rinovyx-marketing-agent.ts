@@ -2,6 +2,7 @@ import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
+export type RinovyxCharacter = "ario" | "rina";
 
 export interface RinovyxMarketingProductContext {
   readonly storeName: string;
@@ -14,6 +15,8 @@ export interface RinovyxMarketingProductContext {
   readonly priceMinorUnits: string;
   readonly currencyCode: string | null;
   readonly channel: RinovyxMarketingChannel;
+  /** Optional V1 speaker selection; defaults to Rina for backwards compatibility. */
+  readonly character?: RinovyxCharacter;
 }
 
 export interface RinovyxMarketingCampaignBrief {
@@ -50,7 +53,9 @@ export interface RinovyxMarketingSellerReviewItem {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.11.0";
+  readonly version: "0.12.0";
+  readonly character: RinovyxCharacter;
+  readonly characterName: "آریو" | "رینا";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -333,11 +338,19 @@ export function createRinovyxMarketingDraft(
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
     ? "اطلاعات ثبت‌شده درباره «" + marketingProductName + "» پیش از استفاده تبلیغاتی نیاز به بررسی و مستندات معتبر داره."
     : "هنوز اطلاعات «" + marketingProductName + "» کامل نیست. بعد از تکمیل مشخصات می‌تونی جزئیاتش رو در صفحه فروشگاه ببینی.");
-  const greetings: [string, string, string] = [
-    "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-    "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-    "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
-  ];
+  const character: RinovyxCharacter = context.character ?? "rina";
+  const characterName = character === "ario" ? "آریو" : "رینا";
+  const greetings: [string, string, string] = character === "ario"
+    ? [
+        "آریو: سلام! بریم سراغ نکته‌های مهم؛ حاشیه‌ها رو می‌ذاریم برای بعد.",
+        "آریو: درود! اول اطلاعات واقعی رو جدا می‌کنیم؛ حدس‌زدن فعلاً مرخصه.",
+        "آریو: سلام، آماده‌ای دقیق بررسی کنیم؟ قول می‌دم فقط به اندازه لازم پیچیده‌اش کنیم."
+      ]
+    : [
+        "رینا: سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
+        "رینا: سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
+        "رینا: سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+      ];
   const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
@@ -505,7 +518,9 @@ export function createRinovyxMarketingDraft(
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.11.0",
+    version: "0.12.0",
+    character,
+    characterName,
     mode: "local_rules_no_external_ai",
     productName: marketingProductName,
     channel: context.channel,

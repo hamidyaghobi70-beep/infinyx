@@ -1,0 +1,116 @@
+import express from "express";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { createRinovyxCompanionRouter } from "../../src/api/rinovyx-companion-router.js";
+import { createTestPrincipal } from "../security/test-principal.js";
+import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limit-store.js";
+
+const userId = "00000000-0000-4000-8000-000000000001";
+
+async function createApp(authenticated = true, principalUserIds: string | readonly string[] = userId) {
+  const app = express();
+  if (authenticated) {
+    const ids = typeof principalUserIds === "string" ? [principalUserIds] : [...principalUserIds];
+    const principals = await Promise.all(ids.map((id, index) => createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: `rinovyx-companion-test-${index}`,
+      userId: id
+    })));
+    const principalByUserId = new Map(ids.map((id, index) => [id, principals[index]]));
+    app.use((request, response, next) => {
+      const requestedUserId = request.header("x-test-user") ?? ids[0];
+      response.locals.authenticatedPrincipal = principalByUserId.get(requestedUserId);
+      next();
+    });
+  }
+  app.use(express.json());
+  app.use(createRinovyxCompanionRouter());
+  return app;
+}
+
+describe("RINOVYX local companion API", () => {
+  it("uses a dedicated durable rate-limit namespace in the application composition", () => {
+    const store = new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32, 7), "rinovyx-companion");
+    expect(store.prefix).toBe("rinovyx-companion");
+    expect(() => new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32), "invalid namespace!")).toThrow("Invalid rate-limit namespace.");
+  });
+  it("rejects unauthenticated turns", async () => {
+    const app = await createApp(false);
+    const response = await request(app).post("/companion/turn")
+      .send({ characterId: "ario", message: "سلام" });
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+  });
+
+  it("returns distinct local Ario and Rina responses without model usage", async () => {
+    const app = await createApp();
+    const [ario, rina] = await Promise.all([
+      request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" }),
+      request(app).post("/companion/turn").send({ characterId: "rina", message: "سلام" })
+    ]);
+    expect(ario.status).toBe(200);
+    expect(rina.status).toBe(200);
+    expect(ario.body.engine).toBe("local-rules");
+    expect(rina.body.engine).toBe("local-rules");
+    expect(ario.body.reply).not.toBe(rina.body.reply);
+    expect(ario.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("rejects unknown fields and malformed character identifiers", async () => {
+    const app = await createApp();
+    const unknown = await request(app).post("/companion/turn")
+      .send({ characterId: "ario", message: "سلام", userId });
+    const invalidCharacter = await request(app).post("/companion/turn")
+      .send({ characterId: "other", message: "سلام" });
+    expect(unknown.status).toBe(400);
+    expect(invalidCharacter.status).toBe(400);
+  });
+
+  it("bounds message size and rejects control characters", async () => {
+    const app = await createApp();
+    const tooLong = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "ا".repeat(4001) });
+    const control = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام\u0001" });
+    expect(tooLong.status).toBe(400);
+    expect(control.status).toBe(400);
+  });
+
+  it("isolates rate limits between authenticated family accounts sharing an IP", async () => {
+    const secondUserId = "00000000-0000-4000-8000-000000000002";
+    const app = await createApp(true, [userId, secondUserId]);
+    for (let index = 0; index < 30; index += 1) {
+      const response = await request(app).post("/companion/turn")
+        .send({ characterId: "rina", message: "سلام" });
+      expect(response.status).toBe(200);
+    }
+    const secondAccountResponse = await request(app).post("/companion/turn")
+      .set("x-test-user", secondUserId)
+      .send({ characterId: "ario", message: "سلام" });
+    expect(secondAccountResponse.status).toBe(200);
+    const firstAccountResponse = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام" });
+    expect(firstAccountResponse.status).toBe(429);
+  });
+
+  it("rate-limits repeated turns at the route boundary", async () => {
+    const app = await createApp();
+    let last = 0;
+    for (let index = 0; index < 31; index += 1) {
+      last = (await request(app).post("/companion/turn")
+        .send({ characterId: "ario", message: "سلام" })).status;
+    }
+    expect(last).toBe(429);
+  });
+
+  it("returns a safe crisis response through the local path", async () => {
+    const app = await createApp();
+    const response = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "به خودم آسیب می‌زنم" });
+    expect(response.status).toBe(200);
+    expect(response.body.intent).toBe("crisis");
+    expect(response.body.reply).toContain("اورژانس");
+    expect(response.body.engine).toBe("local-rules");
+  });
+});

@@ -2,111 +2,107 @@
 
 ## Purpose and safety boundary
 
-This branch is an isolated integration-preparation workspace created from
+This is an isolated integration candidate for RINOVYX V1. Its target is
+`integration/rinovyx-v1-staging-20261213`, originally prepared from
 `integration/rinovyx-v1-technical-candidate-20261213` at
 `ca7606a86c082763a0b5fae662d2f1354ed53394`.
 
-It is not a release branch. Do not deploy it or apply migrations to a live
-database. Feature PRs remain open as authoritative sources; only their changes
-have been merged into this isolated staging branch through dedicated staging
-PRs. No feature PR has been merged into the technical candidate base.
+The combined candidate is not a release branch. It has not been merged into
+the technical-candidate base, deployed, or applied to a live database. No
+storage-provider credentials or bucket settings have been changed.
 
 ## Source PR snapshot
 
-| PR | Scope | Head SHA at preparation | Integration note |
+| PR | Scope | Latest source head | State |
 |---|---|---|---|
-| #233 | Trusted storefront attribution and tenant controls | `07bb1e76d4ef68c037cea16157347be632e5378a` | Staged in #242 |
-| #234 | Seller onboarding and quickstart | `301722ce3d85a7e233e62f1626fc2d3911488b74` | Not yet staged |
-| #235 | Private product image API and UI | `cda9716f731da63b441e022430ec68e3fc84614b` | Staging PR #243 blocked by merge conflict |
-| #238 | Seller panel, settings and membership authorization | `b0db24d8e4d69d1eee010be0dc34d6893ccd7c7e` | Must follow #233 migration semantics |
-| #237 | Marketing agent quality | `0503ebd8762571adf7da630603d6e39a3c238d6d` | Staged in #241; contains merged #239 |
+| #233 | Trusted storefront attribution and tenant controls | `4b058994081bce5776215a0d9f312ca619ca9644` | Open draft |
+| #234 | Seller onboarding and quickstart/help | `301722ce3d85a7e233e62f1626fc2d3911488b74` | Open draft |
+| #235 | Private product image API and UI | `cda9716f731da63b441e022430ec68e3fc84614b` | Open draft |
+| #237 | Marketing agent quality (includes #239) | `0503ebd8762571adf7da630603d6e39a3c238d6d` | Open draft |
+| #238 | Seller panel, settings and membership authorization | `c1505614786525f28f118929606780d6a51671d3` | Open draft |
 
-## Staging branch integration ledger
+## Isolated staging history
 
-| Staging PR | Source | Result |
+| PR | Purpose | Result |
 |---|---|---|
-| #241 | #237 marketing agent quality | Merged into staging; merge commit `ccb04c98f71aad1d11fb9f7008389865b45fa903` |
-| #242 | #233 trusted storefront attribution | Merged into staging; merge commit `3037f81a92e15d2f6a3b35416315fdc8ac738cf4` |
-| #243 | #235 private product images | Open draft; GitHub reports merge conflict; not merged |
+| #241 | Stage marketing-agent quality (#237) | Merged into isolated staging; merge commit `ccb04c98f71aad1d11fb9f7008389865b45fa903` |
+| #242 | Stage trusted storefront attribution (#233) | Merged into isolated staging; merge commit `3037f81a92e15d2f6a3b35416315fdc8ac738cf4` |
+| #240 | Initial staging-readiness preparation | Closed as superseded; staging branch retained, not merged into technical candidate |
+| #243 | Initial private-image staging attempt | Closed as superseded by #246; source branch retained |
+| #244 | Intermediate private-image candidate | Closed as superseded by #246; branch retained |
+| #245 | Intermediate onboarding candidate | Closed as superseded by #246; branch retained |
+| #246 | Combined V1 staging candidate | Open draft, mergeable, all checks green on tested head |
 
-Source-head validation observed:
-- #233: CI and Browser E2E succeeded on source head `07bb1e76d4ef68c037cea16157347be632e5378a`.
-- #237: Marketing Agent Quality succeeded on source head `0503ebd8762571adf7da630603d6e39a3c238d6d`.
-- #234, #235 and #238 had previously recorded green checks at their listed source heads; refresh before further integration.
-- The staging merge commits did not report new push-triggered workflow runs through the connector. Do not describe the combined staging branch as fully CI-verified until its full test matrix runs on its exact current SHA.
+Combined candidate branch:
+`integration/rinovyx-v1-staging-complete-20261214`
 
-## Recommended remaining integration order
+Tested head:
+`f14c616dfc9be220333750fdbc6a60b7c99302c8`
 
-1. #235 — resolve shared CI/browser workflow and PostgreSQL RLS test conflicts against staged #233, then validate the exact merged tree.
-2. #234 — reconcile seller onboarding with the eventual single seller-panel HTML.
-3. #238 — integrate latest-generation membership authorization after confirming its migration 094 behavior against staged #233.
-4. Re-run the full acceptance matrix against the final combined staging SHA.
+PR:
+https://github.com/hamidyaghobi70-beep/infinyx/pull/246
 
-Do not use a blind merge or squash sequence. Reconcile overlapping files and
-migration semantics first.
+## Exact-head verification
 
-## Known overlaps and reconciliation requirements
+All checks below completed successfully on the tested head
+`f14c616dfc9be220333750fdbc6a60b7c99302c8`:
 
-- #233 and #238 both change tenant authorization and membership lifecycle
-  code. #238 now routes membership lifecycle locking through
-  `infinyx_lock_managed_tenant_membership`; migration 094 conditionally revokes
-  the obsolete migration-086 lookup when present. Confirm this exact function
-  contract against the latest #233 head before combining.
-- #234, #235 and #238 all change `public/index.html`. Preserve the onboarding
-  and help behavior once, add the private image upload/preview controls once,
-  and retain all associated browser tests and accessibility behavior.
-- #233 and #235 both change `.github/workflows/ci.yml`,
-  `.github/workflows/rinovyx-browser-e2e.yml`, and
-  `test/security/postgres-rls.integration.test.ts`. Staging PR #243 is
-  currently reported non-mergeable. Reconcile the branch filters and migration
-  ledger expectations in the workflow files, and preserve both sets of RLS
-  assertions; do not choose one branch's whole file and silently drop the
-  other's tests.
-- #233, #235 and #238 contribute database migrations. Expected combined
-  migration ledger: 90 files, with prefixes 084–094 represented once and the
-  existing 090 migration retained. This is a planning expectation to verify
-  against the actual merged tree, not a substitute for running
-  `npm run db:migrate:check` and the full historical-upgrade tests.
-- #237 is a separate marketing-agent line. #239 is already merged into #237;
-  do not replay or duplicate its changes.
+| Workflow | Run | Result |
+|---|---:|---|
+| CI — push | 49162744877 | Success |
+| CI — pull request | 49162748369 | Success |
+| Browser E2E — push | 49162744916 | Success |
+| Browser E2E — pull request | 49162748371 | Success |
+
+The CI matrix included Node 22 and 24 on Ubuntu, macOS and Windows,
+PostgreSQL RLS integration, historical migration upgrade, Keycloak OIDC /
+PostgreSQL BFF interoperability, and dependency security audit.
+
+The migration ledger contains 90 current migration files. The historical
+36-migration baseline upgraded to 90, and the forward-upgrade/idempotency
+check passed. The PostgreSQL RLS suite and browser E2E suite passed.
+
+## Reconciled engineering and security details
+
+- Trusted attribution proofs remain separate from analytics consent. Seller-entered
+  CRM source codes can associate a lead with a campaign for internal organization,
+  but cannot elevate acquisition provenance or unlock storefront buyer contact.
+- Seller-entered CRM contacts remain visible in the seller's own workspace.
+  Storefront-collected buyer contact fields remain redacted unless trusted
+  seller-owned acquisition provenance is verified.
+- Campaign draft text accepts normalized line breaks while rejecting unsafe
+  control characters; this allows the marketing agent's multi-line copy without
+  weakening validation.
+- Membership management requires the acting owner/admin to hold the latest
+  active membership generation. A direct application-role regression test
+  covers stale owner generations.
+- The seller-panel integration retains the approved purple/cyan visual direction,
+  seller navigation, quickstart/help, and the private product image preview flow.
 
 ## Private product image release gates
 
-The image implementation currently checks signatures, dimensions and selected
+The current image implementation validates signatures, dimensions and selected
 container structure but does not fully decode and re-encode uploaded content.
 It must remain unavailable for broad activation until a trusted decoder /
 re-encoder is implemented and malformed, oversized, polyglot and decompression
 stress cases are covered.
 
-Provider acceptance is also outstanding: test real private-bucket PUT, HEAD,
+Provider acceptance remains outstanding: verify real private-bucket PUT, HEAD,
 GET and DELETE behavior; independently verify anonymous access is denied;
 verify metadata and cache policy; and implement durable orphan-object
-reconciliation. The operator confirmation flag is not proof of provider
-privacy. Never place storage credentials in source control or client code.
+reconciliation. An operator confirmation flag is not proof of provider privacy.
 
-## Combined candidate acceptance checklist
+## Remaining acceptance boundary
 
-- [ ] Refresh source PR heads and re-run their CI status checks.
-- [ ] Resolve tenant authorization overlap; verify stale membership generations
-      cannot authorize reads, writes or membership management.
-- [ ] Resolve CI/browser workflow and PostgreSQL RLS overlaps from #233/#235.
-- [ ] Resolve the shared seller-panel HTML and browser-test overlap.
-- [ ] Verify unique migration prefixes and the expected combined migration
-      count of 90.
-- [ ] Run clean install, typecheck, build, complete Vitest suite, PostgreSQL/RLS,
-      historical migration upgrade, browser E2E, OIDC/BFF and dependency audit.
-- [ ] Run security review of object storage, image decoding, tenant isolation,
-      CSRF, caching, response headers and orphan cleanup.
-- [ ] Verify all results against the exact combined candidate SHA.
-- [ ] Obtain explicit approval before merging feature PRs into the technical
-      candidate or deploying.
+- [x] Reconcile the shared workflow, seller HTML, browser test, API test and RLS files.
+- [x] Verify the 90-migration ledger and historical upgrade.
+- [x] Run full CI, PostgreSQL RLS, OIDC/BFF, dependency audit and browser E2E on
+      the exact combined candidate head.
+- [ ] Founder review and explicit approval to merge #246 into the isolated
+      staging branch.
+- [ ] Separate explicit approval before merging into the technical candidate,
+      running any live migration, configuring production storage, or deploying.
 
-## Current status
-
-Two independent feature workstreams (#237 and #233) are present in the isolated
-staging branch. Private product images (#235) are not yet integrated because
-GitHub reports file conflicts that require deliberate reconciliation. Seller
-onboarding (#234) and completed seller panel (#238) are also not yet integrated.
-No feature PR has been merged into the technical candidate base, no live
-database was migrated, no provider credentials or bucket settings were changed,
-and no release was deployed.
+No feature PR has been merged into the technical-candidate base. No live
+database migration, production storage configuration, or release deployment
+has occurred.

@@ -44,6 +44,112 @@ describe("RINOVYX Store API boundary", () => {
     expect(create.status).toBe(401);
   });
 
+
+  it("rejects unsupported product image media types before database access", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "text/html")
+      .send("<script>alert(1)</script>");
+    expect(response.status).toBe(415);
+    expect(response.body).toEqual({ error: "unsupported_product_image_type" });
+  });
+
+
+
+  it("accepts a structurally valid PNG before failing closed on unconfirmed storage", async () => {
+    const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    try {
+      const app = await authenticatedApp();
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+        "base64"
+      );
+      const response = await request(app)
+        .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+        .query({ tenantId: "tenant-a" })
+        .set("Content-Type", "image/png")
+        .send(png);
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+    }
+  });
+
+  it("rejects a PNG with a corrupted chunk checksum", async () => {
+    const app = await authenticatedApp();
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    png[png.length - 13] ^= 0xff;
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(png);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_product_image_content" });
+  });
+
+  it("returns 413 when a product image exceeds the five-megabyte request ceiling", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(Buffer.alloc(5 * 1024 * 1024 + 1));
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: "product_image_too_large" });
+  });
+
+  it("rejects image payloads whose bytes do not match an allowed image format", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(Buffer.from("not-a-png-image"));
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "invalid_product_image_content" });
+  });
+
+
+  it("fails closed until private object storage is explicitly attested", async () => {
+    const previous = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    try {
+      const app = await authenticatedApp();
+      const response = await request(app)
+        .get("/store/products/00000000-0000-4000-8000-000000000002/image")
+        .query({ tenantId: "tenant-a" });
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
+    } finally {
+      if (previous === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previous;
+    }
+  });
+
+  it("rejects unauthenticated product image reads and uploads", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createRinovyxStoreRouter(unusedPool as never));
+    const productId = "00000000-0000-4000-8000-000000000002";
+    const read = await request(app).get(`/store/products/${productId}/image`).query({ tenantId: "tenant-a" });
+    const upload = await request(app).post(`/store/products/${productId}/image`)
+      .query({ tenantId: "tenant-a" }).set("Content-Type", "image/png").send(Buffer.from("invalid"));
+    const unsupportedUpload = await request(app).post(`/store/products/${productId}/image`)
+      .query({ tenantId: "tenant-a" }).set("Content-Type", "text/html").send("<script>not-an-image</script>");
+    expect(read.status).toBe(401);
+    expect(upload.status).toBe(401);
+    expect(unsupportedUpload.status).toBe(401);
+  });
+
   it("rejects malformed tenant selectors before database access", async () => {
     const app = await authenticatedApp();
     const response = await request(app).get("/store/products").query({ tenantId: " " });

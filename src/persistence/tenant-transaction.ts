@@ -155,18 +155,11 @@ export async function withTenantTransaction<Result>(
         version: string | number;
       }>(
         `SELECT membership_id::text AS membership_id, role, generation, version
-           FROM public.infinyx_get_active_tenant_membership($1, $2::uuid)`,
+           FROM public.infinyx_get_current_tenant_membership($1, $2::uuid)`,
         [tenantId, principal.userId]
       );
       membership = result.rows[0];
-    } catch (error) {
-      if (process.env.NODE_ENV === "test") {
-        const detail = error && typeof error === "object" ? error as Record<string, unknown> : {};
-        console.error("RINOVYX tenant membership lookup failed", {
-          message: error instanceof Error ? error.message : String(error),
-          code: detail.code, routine: detail.routine
-        });
-      }
+    } catch {
       transactionFailed = true;
       throw new TenantPersistenceError();
     }
@@ -189,14 +182,7 @@ export async function withTenantTransaction<Result>(
         try {
           const result = await client.query<Row>(sql, values);
           return result.rows;
-        } catch (error) {
-          if (process.env.NODE_ENV === "test") {
-            const detail = error && typeof error === "object" ? error as Record<string, unknown> : {};
-            console.error("RINOVYX tenant transaction query failed", {
-              sql, message: error instanceof Error ? error.message : String(error),
-              code: detail.code, routine: detail.routine
-            });
-          }
+        } catch {
           transactionFailed = true;
           throw new TenantPersistenceError();
         }

@@ -213,6 +213,20 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
+  application.get("/rinovyx-seller-panel.css", (_req, res) => {
+    res.type("text/css");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/rinovyx-seller-panel.css", { root: process.cwd() });
+  });
+
+  application.get("/rinovyx-seller-navigation.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.sendFile("public/rinovyx-seller-navigation.js", { root: process.cwd() });
+  });
+
   application.get("/seller/invite", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.sendFile("public/seller-invite.html", { root: process.cwd() });
@@ -228,6 +242,22 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.sendFile("public/order-support.html", { root: process.cwd() });
+  });
+
+  application.get("/companion", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.sendFile("public/companion.html", { root: process.cwd() });
+  });
+
+  application.get("/companion.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/companion.js", { root: process.cwd() });
   });
 
   application.get("/demo", (_req, res) => {
