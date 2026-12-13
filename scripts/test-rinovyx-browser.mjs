@@ -134,8 +134,8 @@ async function newPage(workspaceResponse) {
     storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
     members: [
-      { membershipId: "10000000-0000-4000-8000-000000000102", role: "admin", status: "active", generation: 1 },
-      { membershipId: "10000000-0000-4000-8000-000000000101", role: "editor", status: "active", generation: 1 }
+      { membershipId: "10000000-0000-4000-8000-000000000102", userId: "aaaaaaaa-0000-4000-8000-000000000001", role: "admin", status: "active", generation: 1 },
+      { membershipId: "10000000-0000-4000-8000-000000000101", userId: "bbbbbbbb-0000-4000-8000-000000000002", role: "editor", status: "active", generation: 1 }
     ],
     memberUpdates: [],
     financeQueue: [
@@ -928,6 +928,10 @@ try {
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
+    const memberListText = await page.locator("#seller-members-list").textContent();
+    assert.match(memberListText, /شناسه عضو: bbbbbbbb/u);
+    assert.doesNotMatch(memberListText, /نسل عضویت/u);
+    assert.doesNotMatch(memberListText, /10000000-0000-4000-8000-000000000101/u);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0,
       "the current workspace membership must not receive self-management controls");
     assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 2);
