@@ -10,6 +10,41 @@ const originalEncryptionKey = process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
 afterEach(() => {
   if (originalEncryptionKey === undefined) delete process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY;
   else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = originalEncryptionKey;
+  it("restricts buyer order-case SECURITY DEFINER functions to the application runtime role", async () => {
+    const result = await adminPool.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM pg_proc p
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE p.oid = 'public.rinovyx_submit_buyer_order_case(bytea,text,text)'::regprocedure
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+        ) AS submit_public_execute,
+        has_function_privilege('infinyx_app', 'public.rinovyx_submit_buyer_order_case(bytea,text,text)', 'EXECUTE') AS submit_runtime_execute,
+        EXISTS (
+          SELECT 1 FROM pg_proc p
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE p.oid = 'public.rinovyx_get_buyer_order_cases(bytea)'::regprocedure
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+        ) AS get_public_execute,
+        has_function_privilege('infinyx_app', 'public.rinovyx_get_buyer_order_cases(bytea)', 'EXECUTE') AS get_runtime_execute,
+        EXISTS (
+          SELECT 1 FROM pg_proc p
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+          WHERE p.oid = 'public.rinovyx_buyer_respond_to_order_case(bytea,uuid,text)'::regprocedure
+            AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+        ) AS respond_public_execute,
+        has_function_privilege('infinyx_app', 'public.rinovyx_buyer_respond_to_order_case(bytea,uuid,text)', 'EXECUTE') AS respond_runtime_execute
+    `);
+    expect(result.rows).toEqual([{
+      submit_public_execute: false,
+      submit_runtime_execute: true,
+      get_public_execute: false,
+      get_runtime_execute: true,
+      respond_public_execute: false,
+      respond_runtime_execute: true
+    }]);
+  });
+
 });
 
 const testEncryptionKey = Buffer.alloc(32, 0x5a).toString("base64");
