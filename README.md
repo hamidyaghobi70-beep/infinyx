@@ -99,6 +99,7 @@ PostgreSQL and SQLite have distinct responsibilities in the current architecture
 ## Start here — engineering review path
 
 1. **[Engineering onboarding guide](docs/engineering/ENGINEERING-ONBOARDING.md)** — architecture map, stack, local verification and contribution workflow.
+2. **[Technical architecture review map](docs/engineering/TECHNICAL-ARCHITECTURE-REVIEW-MAP.md)** — source-first runtime, Core Engine, agent governance, tenancy and external review route.
 2. **[V1 integrated execution tracker](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md)** — workstream status, evidence, blockers and acceptance path.
 3. **[Architecture overview](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/architecture/overview.md)** — architectural constraints and runtime boundaries; read alongside the current source tree.
 4. **[Module boundaries](https://github.com/hamidyaghobi70-beep/infinyx/blob/feat/rinovyx-v1-complete-pilot-20261212/docs/architecture/module-boundaries.md)** — logical ownership and dependency rules.
