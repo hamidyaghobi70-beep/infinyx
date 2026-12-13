@@ -1,3 +1,4 @@
+import { getCurrencyMetadata } from "../money/iso4217.js";
 import { isValidRinovyxStorefrontSlug } from "./rinovyx-storefront-host.js";
 
 export type RinovyxMarketingChannel = "instagram" | "website" | "referral" | "offline";
@@ -180,10 +181,20 @@ export function createRinovyxMarketingDraft(
   const productCategory = clean(context.productCategory ?? null, 80);
   const destinationUrl = safeDestination(context.websiteUrl);
   const hasProductName = Boolean(clean(context.productName, 160));
-  const hasValidPrice = /^\d{1,18}$/u.test(context.priceMinorUnits) && BigInt(context.priceMinorUnits) > 0n;
   const normalizedCurrency = clean(context.currencyCode, 12).toUpperCase();
   // V1 is Iran-first: only the platform accounting currency is accepted here.
-  const hasCurrency = normalizedCurrency === "IRR";
+  const currencyMetadata = normalizedCurrency === "IRR"
+    ? getCurrencyMetadata(normalizedCurrency)
+    : null;
+  const hasCurrency = currencyMetadata !== null;
+  const priceIsCanonical = /^(0|[1-9][0-9]{0,17})$/u.test(context.priceMinorUnits);
+  const priceAmountMinorUnits = priceIsCanonical ? BigInt(context.priceMinorUnits) : 0n;
+  const maximumPriceMinorUnits = currencyMetadata
+    ? (10n ** 15n) * (10n ** BigInt(currencyMetadata.minorUnitExponent)) - 1n
+    : 0n;
+  const hasValidPrice = hasCurrency &&
+    priceAmountMinorUnits > 0n &&
+    priceAmountMinorUnits <= maximumPriceMinorUnits;
   // Scan every seller-controlled field that can reach promotional copy or audience guidance.
   const sellerControlledCopy = [
     storeName, productName, productDescription, businessDescription, productCategory
