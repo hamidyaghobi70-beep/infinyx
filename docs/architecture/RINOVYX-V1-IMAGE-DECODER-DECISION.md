@@ -18,7 +18,7 @@ References:
 
 1. Preserve the existing request-body limit (5 MiB) and accepted upload input formats (JPEG, PNG, WebP). Reject unsupported declared media types before parsing.
 2. Run decoding in a dedicated image-processing module, not inline in the HTTP router. Keep the existing authenticated tenant/product authorization before any object is persisted.
-3. Configure strict decoder failure behavior (including warning-level decode failures), a 40-megapixel input-pixel ceiling, a single-page/single-frame policy, and a bounded processing timeout. Reject multi-page, animated, truncated, malformed, or unsupported input.
+3. Configure strict decoder failure behavior (including warning-level decode failures), a 40-megapixel input-pixel ceiling, and a bounded processing timeout. Reject multi-page, animated, truncated, malformed, or unsupported input. Inspect decoder metadata and explicitly reject any input reporting more than one page/frame; do not assume configuring a one-page decode limit proves the source is non-animated.
 4. Decode the entire input and re-encode pixels into one canonical WebP output. Apply EXIF orientation before resizing. Resize inside a 2048 × 2048 bounding box without enlargement; preserve aspect ratio and alpha. Do not copy EXIF, XMP, IPTC, comments, or arbitrary source metadata into the output.
 5. Enforce an output-byte ceiling no greater than the existing 5 MiB storage limit. If the canonical output exceeds the limit, reject it; do not silently fall back to storing the original bytes.
 6. Compute SHA-256, byte size, and content type from the canonical output bytes, not the untrusted upload. Store only canonical output bytes.
@@ -27,10 +27,10 @@ References:
 
 ## Migration and API implications
 
-- The persisted object content type becomes `image/webp` for newly processed uploads.
-- Before implementation, inspect migration 092 and all readers/serializers for assumptions that persisted content types are JPEG/PNG/WebP. Add a forward-only migration if the database constraint needs to represent canonical WebP-only storage; do not rewrite historical metadata without verifying the corresponding stored objects.
+- Inspection of `migrations/092_rinovyx_private_product_images.cjs` confirms the existing content-type constraint already allows `image/webp`; canonical WebP storage does not require a database migration.
+- The current upload route persists the original validated bytes and their detected input content type. The read route verifies stored size, content type, SHA-256, and container signature before returning bytes. Implementation must change the upload path so object bytes, HEAD verification, database metadata, API response, and read-back integrity all describe the canonical WebP output consistently.
 - The upload endpoint may continue accepting JPEG, PNG, and WebP inputs, but its response and persisted metadata must describe the canonical WebP object.
-- Existing historical objects must remain readable during any transition. Do not switch public storefront rendering on as part of this decoder work.
+- Existing historical JPEG/PNG/WebP objects must remain readable during the transition. Do not rewrite historical metadata or objects without verifying each corresponding stored object. Do not switch public storefront rendering on as part of this decoder work.
 
 ## Required tests and release gates
 
@@ -39,7 +39,7 @@ References:
 - EXIF-rotated JPEG is oriented correctly.
 - Transparent PNG/WebP retains alpha.
 - Truncated JPEG, truncated PNG, invalid CRC, malformed WebP, empty input, and random bytes are rejected.
-- Animated/multi-frame inputs are rejected.
+- Animated/multi-frame inputs are rejected based on inspected source metadata; test GIF-like/multi-page rejection where supported by the decoder even though GIF is not an accepted upload type.
 - Inputs above 40 megapixels and inputs above 5 MiB are rejected before expensive processing.
 - Appended HTML/script/polyglot payload is never retained in output; output must be independently decodable WebP and contain only re-encoded pixels.
 - Metadata containing GPS, comments, and arbitrary EXIF/XMP is absent from output.
