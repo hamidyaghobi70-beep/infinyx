@@ -1,0 +1,80 @@
+import express from "express";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { createRinovyxCompanionRouter } from "../../src/api/rinovyx-companion-router.js";
+import { createTestPrincipal } from "../security/test-principal.js";
+
+const userId = "00000000-0000-4000-8000-000000000001";
+
+async function createApp(authenticated = true) {
+  const app = express();
+  if (authenticated) {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.infinyx.test",
+      audience: "infinyx-test",
+      subject: "rinovyx-companion-test",
+      userId
+    });
+    app.use((_request, response, next) => {
+      response.locals.authenticatedPrincipal = principal;
+      next();
+    });
+  }
+  app.use(express.json());
+  app.use(createRinovyxCompanionRouter());
+  return app;
+}
+
+describe("RINOVYX local companion API", () => {
+  it("rejects unauthenticated turns", async () => {
+    const app = await createApp(false);
+    const response = await request(app).post("/companion/turn")
+      .send({ characterId: "ario", message: "سلام" });
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "unauthorized" });
+  });
+
+  it("returns distinct local Ario and Rina responses without model usage", async () => {
+    const app = await createApp();
+    const [ario, rina] = await Promise.all([
+      request(app).post("/companion/turn").send({ characterId: "ario", message: "سلام" }),
+      request(app).post("/companion/turn").send({ characterId: "rina", message: "سلام" })
+    ]);
+    expect(ario.status).toBe(200);
+    expect(rina.status).toBe(200);
+    expect(ario.body.engine).toBe("local-rules");
+    expect(rina.body.engine).toBe("local-rules");
+    expect(ario.body.reply).not.toBe(rina.body.reply);
+    expect(ario.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("rejects unknown fields and malformed character identifiers", async () => {
+    const app = await createApp();
+    const unknown = await request(app).post("/companion/turn")
+      .send({ characterId: "ario", message: "سلام", userId });
+    const invalidCharacter = await request(app).post("/companion/turn")
+      .send({ characterId: "other", message: "سلام" });
+    expect(unknown.status).toBe(400);
+    expect(invalidCharacter.status).toBe(400);
+  });
+
+  it("bounds message size and rejects control characters", async () => {
+    const app = await createApp();
+    const tooLong = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "ا".repeat(4001) });
+    const control = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "سلام\u0001" });
+    expect(tooLong.status).toBe(400);
+    expect(control.status).toBe(400);
+  });
+
+  it("returns a safe crisis response through the local path", async () => {
+    const app = await createApp();
+    const response = await request(app).post("/companion/turn")
+      .send({ characterId: "rina", message: "به خودم آسیب می‌زنم" });
+    expect(response.status).toBe(200);
+    expect(response.body.intent).toBe("crisis");
+    expect(response.body.reply).toContain("اورژانس");
+    expect(response.body.engine).toBe("local-rules");
+  });
+});
