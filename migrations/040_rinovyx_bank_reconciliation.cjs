@@ -492,6 +492,8 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.rinovyx_reconcile_bank_transaction(
       text, text, text, text, bigint, text, timestamptz, timestamptz, text, text
     ) FROM PUBLIC, infinyx_app;
+    REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid),
+      public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC, infinyx_app;
     REVOKE ALL ON FUNCTION public.rinovyx_reprocess_unmatched_bank_transactions(integer)
       FROM PUBLIC, infinyx_app;
     GRANT USAGE ON SCHEMA public TO infinyx_bank_reconciliation;
