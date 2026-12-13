@@ -1,7 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { evaluateTenantPermission, TENANT_PERMISSIONS } from "../../src/security/tenant-authorization.js";
+import { evaluateTenantPermission, getTenantUiCapabilities, TENANT_PERMISSIONS } from "../../src/security/tenant-authorization.js";
 
 describe("central tenant permission policy", () => {
+
+  it("projects seller UI capabilities from the central role policy", () => {
+    expect(getTenantUiCapabilities("owner")).toEqual({
+      canManageStoreSettings: true, canReadMembers: true, canManageMembers: true
+    });
+    expect(getTenantUiCapabilities("admin")).toEqual({
+      canManageStoreSettings: true, canReadMembers: true, canManageMembers: true
+    });
+    expect(getTenantUiCapabilities("manager")).toEqual({
+      canManageStoreSettings: false, canReadMembers: true, canManageMembers: false
+    });
+    expect(getTenantUiCapabilities("editor")).toEqual({
+      canManageStoreSettings: false, canReadMembers: true, canManageMembers: false
+    });
+    expect(getTenantUiCapabilities("viewer")).toEqual({
+      canManageStoreSettings: false, canReadMembers: true, canManageMembers: false
+    });
+  });
+
   it("grants owner the declared tenant permission set", () => {
     expect(evaluateTenantPermission("owner", "security.audit.read")).toBe(true);
     expect(evaluateTenantPermission("owner", "tenant.members.manage")).toBe(true);
