@@ -172,16 +172,20 @@ export function createRinovyxMarketingDraft(
     ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات «" + productName + "» هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
     : "هنوز اطلاعات «" + productName + "» کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
-  const greeting = "سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨";
+  const greetings: [string, string, string] = [
+    "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
+    "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
+    "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+  ];
   const productSticker = selectProductSticker(productCategory, productName);
   const variants: [string, string, string] = [
-    greeting + "\n\n" +
+    greetings[0] + "\n\n" +
       "اگه دوست داری قبل از انتخاب، یه آشنایی بهتر با «" + productName + "» داشته باشی، این توضیحاتی هست که فروشگاه درباره‌ش ثبت کرده: " +
       detail + " " + productSticker,
-    greeting + "\n\n" +
+    greetings[1] + "\n\n" +
       "برای اینکه راحت‌تر تصمیم بگیری، می‌تونی مشخصات «" + productName + "» رو با حوصله بررسی کنی. " +
       detail + " هر سؤالی درباره جزئیاتش داشتی، بهتره قبل از ثبت درخواست خرید، از اطلاعات صفحه فروشگاه مطمئن بشی. " + productSticker,
-    greeting + "\n\n" +
+    greetings[2] + "\n\n" +
       "«" + productName + "» در فروشگاه «" + storeName + "» معرفی شده. " +
       (business ? businessDescription + " " : "") + detail +
       " اگه برات جالبه، از صفحه رسمی فروشگاه جزئیاتش رو ببین. " + productSticker
