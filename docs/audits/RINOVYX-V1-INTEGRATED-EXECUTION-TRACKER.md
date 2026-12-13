@@ -280,3 +280,12 @@ Important remaining code audit:
 - Run the full TypeScript, unit, PostgreSQL migration, RLS and end-to-end CI matrix against the latest head before considering this implementation verified.
 
 No migration was run against any database. No merge, deployment, production activation or real payment was performed.
+
+
+## Direct-settlement receipt and legacy finance-queue hardening — 2026-12-13
+
+- The seller payment-receipt endpoint now persists only the seller's attestation that the buyer paid the seller directly. Its response labels the record as seller-reported/unverified, identifies the direct buyer-to-seller flow, and explicitly states that RINOVYX did not receive or independently verify funds.
+- The endpoint no longer creates a 24-hour outbox job from the buyer-to-seller payment attestation. Its legacy due-date response fields are retained as null for compatibility.
+- Migration 078 retires the old platform finance function that listed these buyer-payment attestations as 24-hour review work. It preserves platform-finance authorization and historical outbox rows, but returns an empty queue. It does not delete evidence or change historical records.
+- Added API regression coverage for the seller-attestation boundary and migration coverage for the retired finance queue.
+- A separate finance-review/reconciliation queue for seller commission payments owed to RINOVYX remains a release requirement; do not reuse buyer payment evidence for that purpose.
