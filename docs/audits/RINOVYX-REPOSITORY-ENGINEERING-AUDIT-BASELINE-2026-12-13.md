@@ -250,22 +250,19 @@ After the audited source snapshot, the active V1 branch advanced from `3c4064fe1
 This confirms the implementation evidence from the audited source snapshot remains applicable to the one-commit documentation-only advance. The audit remains pinned to SHA `3c4064fe1f9f39a2eda433b9fdec5041cdfa6126`; any later source change requires a new review delta.
 
 
-### F-10 — Buyer-order-case SECURITY DEFINER functions remain executable by PUBLIC
+### F-10 — Buyer-order-case SECURITY DEFINER functions were executable by PUBLIC
 
-**Severity:** P1 security-design review  
-**Status:** Partially remediated by Migration 081; Migration 075 public grants remain.
+**Severity:** P1 security-design finding  
+**Status:** Remediated by forward-only Migration 082; PostgreSQL integration verified.
 
-At the earlier audited V1 snapshot, migrations 065, 075 and 079 granted PUBLIC execution to SECURITY DEFINER functions (with `row_security = off`). The latest observed V1 source adds forward-only Migration 080 and Migration 081:
+Migration 075 originally granted PUBLIC execution to the three bearer-token buyer-order-case SECURITY DEFINER functions. Migration 082 now:
+- Revokes all execution from both PUBLIC and `infinyx_app` on `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`.
+- Grants EXECUTE only to the intended `infinyx_app` runtime role.
+- Documents that public HTTP access is mediated by the application, which validates the expiring buyer bearer token before calling the functions.
 
-- Migration 080 revokes PUBLIC and `infinyx_app` execution from the retired legacy buyer receipt/token functions.
-- Migration 081 revokes PUBLIC and `infinyx_app` execution from the old `rinovyx_submit_direct_settlement_order_intent(...)` function.
-- Migration 081 creates `rinovyx_submit_encrypted_direct_settlement_order_intent(...)` and `rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)`, revoking PUBLIC and granting EXECUTE only to `infinyx_app`.
+A static migration test and a real PostgreSQL integration assertion verify that PUBLIC cannot execute any of the three functions and `infinyx_app` can. The full CI run #49101626202 passed on exact head `6d49b66ff96d5e93a54b0e1deb6f354a5223d2c9`, including PostgreSQL RLS integration and the historical migration upgrade to 79 migrations.
 
-These are positive least-privilege improvements. The remaining known PUBLIC grants are the Migration 075 buyer-order-case functions: `rinovyx_submit_buyer_order_case(bytea,text,text)`, `rinovyx_get_buyer_order_cases(bytea)` and `rinovyx_buyer_respond_to_order_case(bytea,uuid,text)`. The Migration 075 test explicitly asserts PUBLIC execution, so this is a deliberate policy choice, not merely an accidental grant. PostgreSQL's PUBLIC pseudo-role includes every database role, not just anonymous HTTP visitors.
-
-**Risk:** any database role with a database connection may invoke these token-bound SECURITY DEFINER functions under the function owner's authority, even when that caller does not otherwise have underlying table privileges or RLS access. The functions still validate their token inputs; this finding does not establish direct internet access to PostgreSQL or an unauthenticated HTTP bypass.
-
-**Required remediation:** obtain an explicit threat-model decision for the remaining Migration 075 PUBLIC grants. Prefer revoking PUBLIC execution and granting only to the approved application runtime role (`infinyx_app`, subject to deployment-role verification). If PUBLIC is retained, document the complete DB-role trust boundary and add PostgreSQL tests proving exactly which roles may execute each function.
+**Residual control:** retain the privilege regression test and re-check grants whenever future migrations alter these functions. This finding is considered remediated for the audited V1 code line.
 
 ### F-11 — Agent platform foundations are not equivalent to a live multi-agent AI system
 
@@ -337,16 +334,16 @@ The latest branch changes include Migration 080's revocation of legacy buyer rec
 The current V1 code still has the public-router/session-auth ordering defect described in F-12. Migration 080 addresses the retired-function issue in F-13, but its exact-head CI and privilege behavior still need verification.
 
 
-### F-15 — Seller buyer-contact endpoint uses the broad `order.read` permission
+### F-15 — Seller buyer-contact endpoint previously used the broad `order.read` permission
 
 **Severity:** P1 privacy authorization gap  
-**Status:** Confirmed in V1 head `1663a8c62cfb75f3cc7b89eccc9bf28b10fe8154`
+**Status:** Remediated in PR #221; exact-head CI passed.
 
-The new `GET /store/orders/:orderId/buyer-contact` endpoint decrypts and returns buyer name, email, phone and notes after tenant-scoped authorization and the database consent check. However, the route requests only `order.read`.
+The endpoint now requires the dedicated `order.buyer_contact.read` permission rather than the shared order-read permission. The role policy grants it to owner/admin/manager and explicitly denies it to editor/viewer. Positive and negative API tests verify that unauthorized roles are denied before the ciphertext retrieval function is called, with the denial persisted to the security audit log.
 
-The tenant role policy includes `order.read` in the shared `READ_PERMISSIONS` list, which is granted to owner, admin, manager, editor and viewer roles. The same permission is also used to read ordinary order summaries. As a result, a viewer or editor with no customer-contact-specific business need can retrieve decrypted buyer PII for a consented storefront order. The key-operations document explicitly describes this endpoint as requiring `order.read`, so this is a policy design issue, not just a missing test.
+Successful PII disclosure is now also recorded as a `privileged.action` event in the same tenant transaction after decryption and before returning the response. The event records actor, tenant, order ID, purpose (`buyer_contact.read`) and correlation ID; it never includes contact values. If audit persistence fails, the transaction fails closed and the decrypted contact is not returned.
 
-**Required remediation:** add a dedicated permission such as `customer.contact.read` (or an equally narrow order-contact capability), grant it only to explicitly approved roles, enforce it in this endpoint and add positive/negative role-matrix integration tests. Record a distinct audit event for the PII disclosure, including tenant, order, actor, purpose and correlation ID without recording the contact values. The seller UI should expose the contact only to the same authorized roles.
+The endpoint also sets `Cache-Control: no-store`. Full CI run #49101626202 passed 10/10 jobs at exact PR head `6d49b66ff96d5e93a54b0e1deb6f354a5223d2c9`, including full unit/API tests and PostgreSQL integration.
 
 ### F-16 — Buyer-contact key rotation and lifecycle remain incomplete
 
@@ -454,16 +451,12 @@ PR #212 remains Draft. PR #200 (engineering README/onboarding) remains Draft and
 Migration 081 now removes the old Migration 079 PUBLIC-executable direct-settlement function from both PUBLIC and `infinyx_app`, then exposes the encrypted order-intent and ciphertext-retrieval functions only to `infinyx_app`. Migration 080 also revokes the retired buyer receipt/token functions. The remaining confirmed PUBLIC-executable group in this finding is Migration 075's buyer-order-case functions.
 
 
-### F-23 — Decrypted buyer-contact response does not set an explicit no-store cache policy
+### F-23 — Decrypted buyer-contact response lacked an explicit no-store cache policy
 
 **Severity:** P1 privacy hardening  
-**Status:** Confirmed in the active V1 API composition at head `d6807dac0526eee8ec82c826dab0414e25169114`
+**Status:** Remediated in PR #221; exact-head CI passed.
 
-The authenticated `GET /store/orders/:orderId/buyer-contact` route returns decrypted buyer name, email, phone and notes. The route does not set `Cache-Control: no-store`, and the inspected authenticated app composition does not add a global no-store policy for API responses. The no-store headers found in `src/api/app.ts` are attached to demo/login/finance routes, not this buyer-contact endpoint.
-
-**Risk:** sensitive buyer PII may remain in a browser's private HTTP cache or other local response stores after the seller has navigated away or their access has changed. This does not establish that a shared proxy currently caches the response, but the endpoint should not rely on cache heuristics for private data.
-
-**Required remediation:** set `Cache-Control: no-store` on this endpoint (and review other sensitive API responses for the same policy), add an integration assertion for the header, and ensure the seller UI does not persist the response in local/session storage or analytics.
+The buyer-contact route now sets `Cache-Control: no-store` before authentication, validation or data access, so success and error responses from this endpoint are not stored by compliant HTTP caches. API tests assert the header for both successful manager access and denied editor/viewer requests. The full CI run #49101626202 passed on exact PR head `6d49b66ff96d5e93a54b0e1deb6f354a5223d2c9`.
 
 ### F-24 — AES-GCM associated data binds ciphertext to field type, but not to the buyer/order record
 
@@ -499,3 +492,12 @@ PR status at this refresh:
 The previously queued CI run **#6675** has now completed successfully for exact active V1 head `0788cd2839c76b714aacf04c12aa6af0c1d2f48f`: **10/10 jobs passed**. The successful jobs were Dependency Security Audit; Node 22/24 verification on Ubuntu, macOS and Windows; Keycloak OIDC/PostgreSQL BFF interoperability; PostgreSQL RLS integration; and PostgreSQL historical migration upgrade.
 
 This confirms the checks actually executed on the latest observed V1 SHA. It does **not** close the separate release blockers or the browser E2E trigger gap: the dedicated `rinovyx-browser-e2e.yml` workflow was not one of these ten jobs. PR #212 remains Draft.
+
+
+## Security remediation update — PR #221 (2026-12-13)
+
+The isolated remediation PR [#221](https://github.com/hamidyaghobi70-beep/infinyx/pull/221) is based on active V1 head `0788cd2839c76b714aacf04c12aa6af0c1d2f48f` and currently has head `6d49b66ff96d5e93a54b0e1deb6f354a5223d2c9`. It changes only ten files and remains Draft, open and mergeable. It has not been merged.
+
+CI run #49101626202 passed all 10 jobs on the exact PR head, including Node 22/24 cross-platform matrices, full unit/API and security suites, PostgreSQL RLS integration, historical migration upgrade (79 migrations), dependency audit and Keycloak/OIDC + PostgreSQL BFF interoperability.
+
+Remediated findings in this PR: F-10 (Migration 082 PUBLIC function grants), F-15 (buyer-contact PII permission and successful disclosure audit), and F-23 (no-store response policy). F-16 (key rotation/recovery) and F-24 (record-bound encryption AAD) remain open. PR #221 remains Draft pending independent second review; no merge or deployment occurred.
