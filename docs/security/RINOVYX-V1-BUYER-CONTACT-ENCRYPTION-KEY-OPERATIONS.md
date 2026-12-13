@@ -9,7 +9,7 @@ The API requires the environment variable:
 
 - Name: RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY
 - Format: canonical base64 encoding of exactly 32 cryptographically random bytes
-- Algorithm: AES-256-GCM for contact fields; HKDF-SHA-256 domain separation for the keyed order-intent idempotency digest
+- Algorithm: AES-256-GCM for contact fields, with authenticated additional data binding each ciphertext to its field purpose; HKDF-SHA-256 domain separation derives the keyed order-intent idempotency digest
 - Envelope: v1.<base64url IV>.<base64url authentication tag>.<base64url ciphertext>
 
 The secret is never stored in PostgreSQL, GitHub, source code, fixtures, application logs, analytics or this document. Test-only keys are ephemeral and must never be reused outside tests.
