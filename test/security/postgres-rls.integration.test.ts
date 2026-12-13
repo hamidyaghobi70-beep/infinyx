@@ -961,6 +961,22 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA, sellerLead.body.customerId]
     );
     expect(attributedPersisted.rows).toEqual([{ acquisition_class: "seller_owned_channel", acquisition_channel: "instagram", acquisition_actor: "seller", acquisition_evidence_id: campaignId }]);
+    const orderApp = express();
+    orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
+    orderApp.use(express.json());
+    orderApp.use(createRinovyxStoreRouter(appPool));
+    orderApp.use(createRinovyxOrderRouter(appPool));
+    const product = await request(orderApp).post("/store/products").query({ tenantId: tenantA })
+      .send({ name: "Provenance snapshot item", sku: "PROV-" + randomUUID().slice(0, 8), price: "12.50", stockQuantity: 2 });
+    expect(product.status).toBe(201);
+    const provenanceOrder = await request(orderApp).post("/store/orders").query({ tenantId: tenantA })
+      .send({ customerId: sellerLead.body.customerId, items: [{ productId: product.body.productId, quantity: 1 }] });
+    expect(provenanceOrder.status).toBe(201);
+    const orderRows = await adminPool.query(
+      "SELECT acquisition_class_snapshot, acquisition_channel_snapshot, acquisition_actor_snapshot FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+      [tenantA, provenanceOrder.body.orderId]
+    );
+    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "seller_owned_channel", acquisition_channel_snapshot: "instagram", acquisition_actor_snapshot: "seller" }]);
     await expect(withTenantTransaction(
       createTenantSqlPool(appPool), principal, tenantA,
       transaction => transaction.query("UPDATE customers SET acquisition_class = 'rinovyx_agent' WHERE tenant_id = $1 AND customer_id = $2::uuid", [tenantA, sellerLead.body.customerId])
