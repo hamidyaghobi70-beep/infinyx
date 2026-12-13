@@ -48,6 +48,7 @@ A useful response should include:
 
 A draft is not ready when:
 - the product identity is missing or ambiguous;
+- product or business descriptions have been suppressed by risk screening but are still counted as complete; readiness scoring and missing-information checks must use only approved descriptions;
 - the text relies on a flagged or unsupported claim;
 - the destination is not an approved RINOVYX storefront;
 - the draft invents a feature, use case, price, discount, stock status, delivery term, guarantee, certification, testimonial, or customer segment;
@@ -67,7 +68,8 @@ Tests must cover:
 - tenant isolation at the API boundary (covered by integration tests, not only pure unit tests);
 - deterministic repeatability;
 - no external network/model invocation;
-- explicit distinction between completeness score, content quality, and measured performance.
+- explicit distinction between completeness score, content quality, and measured performance;
+- regression coverage proving that unsafe/suppressed product and business descriptions cannot inflate completeness or readiness scores.
 
 ## Current UI integration boundary
 
