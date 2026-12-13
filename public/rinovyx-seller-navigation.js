@@ -49,8 +49,9 @@
       field("ایمیل عمومی", "publicBusinessEmail", "email", 254),
       field("تلفن عمومی", "publicBusinessPhone", "tel", 32),
       field("وب‌سایت", "websiteUrl", "url", 2048, "https://example.com"),
-      field("کد ارز فروشگاه", "currencyCode", "text", 3, "IRR")
+      field("کد ارز فروشگاه (ثابت)", "currencyCode", "text", 3, "IRR")
     );
+    profileForm.elements.namedItem("currencyCode").readOnly = true;
     const timezoneLabel = create("label", "", "منطقه زمانی");
     const timezone = create("select");
     timezone.name = "timezone";
@@ -69,6 +70,7 @@
     profileStatus.setAttribute("role", "status");
     profileActions.append(save, profileStatus);
     profileForm.append(profileActions);
+    profilePanel.append(create("p", "mvp-hint", "کد ارز پس از ثبت کالا یا رویداد مالی ممکن است قفل شود؛ برای جلوگیری از تغییر ناخواسته، این مقدار فقط‌خواندنی است."));
     profilePanel.append(profileForm);
 
     const membersPanel = create("article", "panel");
@@ -243,6 +245,11 @@
           timezone: store.timezone
         })) {
           const input = profileForm.elements.namedItem(key);
+          if (input && key === "timezone" && value && !Array.from(input.options).some(option => option.value === value)) {
+            const option = create("option", "", String(value));
+            option.value = String(value);
+            input.append(option);
+          }
           if (input) input.value = value ?? "";
         }
         setStatus(profileStatus, "اطلاعات فروشگاه بارگذاری شد.");
@@ -275,7 +282,7 @@
       const details = create("div", "seller-member-details");
       details.append(
         create("strong", "", (roles[member.role] || "عضو") + " · " + (statuses[member.status] || member.status)),
-        create("span", "", "شناسه عضویت: " + String(member.membershipId || "").slice(0, 8) + " · نسل " + String(member.generation ?? "—"))
+        create("span", "", "نسل عضویت: " + String(member.generation ?? "—"))
       );
       row.append(details);
       if (member.role !== "owner" && member.status !== "removed") {
