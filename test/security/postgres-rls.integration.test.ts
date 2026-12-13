@@ -960,7 +960,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "SELECT acquisition_class, acquisition_channel, acquisition_actor, acquisition_evidence_id::text FROM customers WHERE tenant_id = $1 AND customer_id = $2::uuid",
       [tenantA, sellerLead.body.customerId]
     );
-    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "unknown", acquisition_channel: null, acquisition_actor: null, acquisition_evidence_id: null }]);
+    expect(attributedPersisted.rows).toEqual([{ acquisition_class: "unknown", acquisition_channel: null, acquisition_actor: 'unverified', acquisition_evidence_id: null }]);
     const orderApp = express();
     orderApp.use((_request, response, next) => { response.locals.authenticatedPrincipal = principal; next(); });
     orderApp.use(express.json());
@@ -976,7 +976,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       "SELECT acquisition_class_snapshot, acquisition_channel_snapshot, acquisition_actor_snapshot FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid",
       [tenantA, provenanceOrder.body.orderId]
     );
-    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "unknown", acquisition_channel_snapshot: null, acquisition_actor_snapshot: null }]);
+    expect(orderRows.rows).toEqual([{ acquisition_class_snapshot: "unknown", acquisition_channel_snapshot: null, acquisition_actor_snapshot: 'unverified' }]);
     await expect(withTenantTransaction(
       createTenantSqlPool(appPool), principal, tenantA,
       transaction => transaction.query("UPDATE customers SET acquisition_class = 'rinovyx_agent' WHERE tenant_id = $1 AND customer_id = $2::uuid", [tenantA, sellerLead.body.customerId])
