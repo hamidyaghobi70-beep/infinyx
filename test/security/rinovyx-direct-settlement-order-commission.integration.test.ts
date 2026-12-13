@@ -136,6 +136,19 @@ postgresDescribe("RINOVYX V1 direct-settlement order-to-commission PostgreSQL ac
     `);
     console.log("RINOVYX encrypted order writer owner diagnostics", functionDiagnostics.rows);
 
+    const writerDiagnostics = await admin.query(`
+      SELECT pg_get_userbyid(writer.proowner) AS writer_owner,
+             pg_get_userbyid(orders_table.relowner) AS orders_owner,
+             has_table_privilege(writer.proowner, 'public.orders', 'INSERT') AS writer_can_insert,
+             has_table_privilege(writer.proowner, 'public.orders', 'SELECT') AS writer_can_select,
+             has_table_privilege('infinyx_app', 'public.orders', 'INSERT') AS app_can_insert,
+             writer.prosecdef AS writer_security_definer
+        FROM pg_proc writer
+        JOIN pg_class orders_table ON orders_table.oid = 'public.orders'::regclass
+       WHERE writer.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)'::regprocedure
+    `);
+    console.log("RINOVYX order-writer privilege diagnostics", writerDiagnostics.rows[0]);
+
     const intent = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", `${slug}.rinovyx.ir`)
