@@ -369,12 +369,12 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
         (value.email == null && value.phone == null) ||
         (typeof value.email === "string" &&
           (value.email !== value.email.trim() || value.email.length < 3 || value.email.length > 254 ||
-           !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/u.test(value.email))) ||
+           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value.email))) ||
         (typeof value.phone === "string" &&
           (value.phone !== value.phone.trim() || value.phone.length < 7 || value.phone.length > 32 ||
            !/^[+0-9() .-]+$/u.test(value.phone))) ||
         (typeof value.notes === "string" &&
-          (value.notes.length > 1000 || /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(value.notes))) ||
+          (value.notes.length > 1000 || /[\u0000-\u001f\u007f-\u009f]/u.test(value.notes))) ||
         value.termsVersion !== "storefront-direct-settlement-v1" ||
         value.termsAccepted !== true || value.shareContactWithSeller !== true ||
         typeof value.idempotencyKey !== "string" ||
