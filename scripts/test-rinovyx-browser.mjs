@@ -269,7 +269,7 @@ async function newPage(workspaceResponse) {
         payload = { fulfillmentStatus: next };
       }
     } else if (status === 200 && path.startsWith("/api/store/orders/") && method === "POST" &&
-      /\\/(confirm|fulfill|cancel)$/u.test(path)) {
+      /\/(confirm|fulfill|cancel)$/u.test(path)) {
       const id = path.split("/")[4];
       const action = path.split("/")[5];
       const item = apiState.orders.find(value => value.orderId === id);
