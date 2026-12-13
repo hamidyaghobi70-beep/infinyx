@@ -26,9 +26,11 @@ exports.up = pgm => {
       ADD CONSTRAINT orders_storefront_contact_consent_pair CHECK (
         (buyer_terms_version IN ('storefront-direct-settlement-v1', 'storefront-direct-settlement-v2')
           AND buyer_contact_shared_at IS NOT NULL)
-        OR (buyer_terms_version NOT IN ('storefront-direct-settlement-v1', 'storefront-direct-settlement-v2')
-          AND buyer_contact_shared_at IS NULL)
-        OR buyer_terms_version IS NULL
+        OR (
+          buyer_terms_version IS DISTINCT FROM 'storefront-direct-settlement-v1'
+          AND buyer_terms_version IS DISTINCT FROM 'storefront-direct-settlement-v2'
+          AND buyer_contact_shared_at IS NULL
+        )
       );
 
     CREATE FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent_with_buyer_token_v2(
