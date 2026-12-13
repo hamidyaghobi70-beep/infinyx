@@ -158,9 +158,14 @@ describe("RINOVYX Order API boundary", () => {
     app.use(express.json());
     app.use(createRinovyxOrderRouter(unusedPool as never));
     const listed = await request(app).get("/store/orders").query({ tenantId: "tenant-a" });
+    const buyerContact = await request(app)
+      .get("/store/orders/00000000-0000-4000-8000-000000000050/buyer-contact")
+      .query({ tenantId: "tenant-a" });
     const created = await request(app).post("/store/orders").query({ tenantId: "tenant-a" })
       .send({ items: [{ productId, quantity: 1 }] });
     expect(listed.status).toBe(401);
+    expect(buyerContact.status).toBe(401);
+    expect(buyerContact.headers["cache-control"]).toBe("no-store");
     expect(created.status).toBe(401);
   });
 
