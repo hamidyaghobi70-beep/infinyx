@@ -158,7 +158,11 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.caption).not.toContain("اورجینال");
     expect(draft.variants.join(" ")).not.toContain("جزئیات تأییدشده رو همین‌جا می‌ذاریم");
     expect(draft.campaignBrief.messagePillar).not.toContain("درمان قطعی");
-    expect(draft.readinessScore).toBe(80);
+    expect(draft.missingInformation).toContain("توضیحات کافی و دقیق محصول");
+    expect(draft.readinessScore).toBe(55);
+    expect(draft.qualityChecks.find(check => check.key === "product_facts")?.status).toBe("blocked");
+    expect(draft.campaignBrief.messagePillar).toBe("ابتدا اطلاعات واقعی و قابل بررسی محصول تکمیل شود.");
+    expect(draft.recommendedActions.join(" ")).toContain("تکمیل توضیحات کافی و دقیق محصول");
     expect(draft.recommendedActions.join(" ")).toContain("مدارک معتبر بررسی کنید");
     expect(draft.recommendedActions.join(" ")).not.toContain("عملکرد محتوا را فقط با داده‌های واقعی");
   });
