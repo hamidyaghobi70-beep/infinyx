@@ -235,6 +235,20 @@ exports.up = pgm => {
         ELSIF candidate_count > 1 THEN
           result_reason := 'ambiguous_payment_reference';
         ELSE
+          SELECT p.tenant_id, s.settlement_date
+            INTO payment_row
+            FROM public.rinovyx_settlement_payment_submissions p
+            JOIN public.rinovyx_daily_settlement_statements s
+              ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+           WHERE p.payment_reference = p_payment_reference
+             AND p.state = 'submitted' AND s.state = 'closed';
+
+          PERFORM pg_catalog.pg_advisory_xact_lock(
+            pg_catalog.hashtextextended(
+              'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
+            )
+          );
+
           SELECT p.payment_submission_id, p.tenant_id, p.statement_id, p.amount_minor_units,
                  p.currency_code, p.state AS payment_state, s.state AS statement_state,
                  s.currency_code AS statement_currency_code, s.amount_due_minor_units,
@@ -247,11 +261,9 @@ exports.up = pgm => {
              AND p.state = 'submitted' AND s.state = 'closed'
            FOR UPDATE OF p, s;
 
-          PERFORM pg_catalog.pg_advisory_xact_lock(
-            pg_catalog.hashtextextended(
-              'rinovyx-settlement:' || payment_row.tenant_id || ':' || payment_row.settlement_date::text, 0
-            )
-          );
+          IF NOT FOUND THEN
+            result_reason := 'payment_no_longer_eligible';
+          END IF;
 
           SELECT COALESCE(SUM(v.amount_minor_units), 0)
             INTO verified_amount
