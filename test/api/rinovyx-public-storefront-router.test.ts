@@ -114,7 +114,7 @@ describe("RINOVYX public storefront host routing", () => {
       });
 
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "mediated_checkout_not_ready" });
+    expect(response.body).toEqual({ error: "storefront_order_intent_not_ready" });
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -131,7 +131,7 @@ describe("RINOVYX public storefront host routing", () => {
       .send({});
 
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "mediated_checkout_not_ready" });
+    expect(response.body).toEqual({ error: "storefront_order_intent_not_ready" });
     expect(query).not.toHaveBeenCalled();
   });
 
