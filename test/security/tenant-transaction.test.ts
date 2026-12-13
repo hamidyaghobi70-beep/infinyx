@@ -257,7 +257,6 @@ describe("withInvitationTenantTransaction", () => {
       "BEGIN",
       "SELECT lookup_tenant_for_invitation_token($1) AS tenant_id",
       "SELECT set_config('app.tenant_id', $1, true)",
-      "SELECT set_config('app.user_id', $1, true)",
       "SELECT invitation_data",
       "COMMIT"
     ]);
