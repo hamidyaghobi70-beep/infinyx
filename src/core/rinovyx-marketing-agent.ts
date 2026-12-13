@@ -361,6 +361,7 @@ export function createRinovyxMarketingDraft(
   // Readiness is a completeness heuristic, not a prediction of sales performance.
   const readinessScore = Math.max(0, 100
     - (hasProductName ? 0 : 10)
+    - (marketingProductCategory ? 0 : 10)
     - (productDescription.length >= 20 ? 0 : 25)
     - (businessDescription.length >= 12 ? 0 : 10)
     - (hasValidPrice ? 0 : 15)
