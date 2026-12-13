@@ -323,33 +323,33 @@ export function createRinovyxMarketingDraft(
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
   const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
-    instagram: ["معرفی سریع محصول", "تمرکز بر اطلاعات ثبت‌شده", "دعوت به بررسی پیش از انتخاب"],
-    website: ["معرفی ساختاریافته", "شفاف‌سازی اطلاعات محصول", "راهنمای تصمیم‌گیری"],
-    referral: ["معرفی خنثی و قابل بازنشر", "اشتراک‌گذاری اطلاعات واقعی", "دعوت بدون توصیه ساختگی"],
-    offline: ["متن کوتاه کنار محصول", "راهنمای مشاهده اطلاعات", "دعوت به اسکن ویترین رسمی"]
+    instagram: ["نکته واقعی در یک نگاه", "پاسخ به پرسش پیش از انتخاب", "معرفی فروشگاه و مسیر بررسی"],
+    website: ["خلاصه ساختاریافته محصول", "مرور جزئیات ثبت‌شده", "چک‌لیست پیش از درخواست خرید"],
+    referral: ["پیام معرفی کوتاه", "اشتراک‌گذاری بدون ادعای تجربه", "دعوت به بررسی مستقل"],
+    offline: ["عنوان و معرفی کنار محصول", "یادآوری بررسی مشخصات", "راهنمای دسترسی با QR"]
   };
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
       "اگه می‌خوای در چند خط با «" + marketingProductName + "» آشنا بشی، این توضیح ثبت‌شده فروشگاه رو ببین: " + detail,
-      "قبل از اینکه درباره «" + marketingProductName + "» تصمیم بگیری، این اطلاعاتی رو که فروشگاه ثبت کرده با دقت مرور کن: " + detail,
-      "«" + marketingProductName + "» در فروشگاه «" + marketingStoreName + "» معرفی شده. " +
+      "پیش از انتخاب «" + marketingProductName + "»، این پرسش مهمه: چه اطلاعاتی واقعاً ثبت شده؟ پاسخ فعلی فروشگاه: " + detail,
+      "این معرفی از طرف فروشگاه «" + marketingStoreName + "» ارائه شده است. " +
         (approvedBusinessDescription ? "درباره فروشگاه: " + approvedBusinessDescription + " " : "") +
-        "برای آشنایی بیشتر، از همین توضیح شروع کن: " + detail + " " + callToAction
+        "نام محصول: «" + marketingProductName + "». برای بررسی جزئیات ثبت‌شده و شرایط خرید، وارد ویترین رسمی شو: " + callToAction
     ],
     website: [
       "معرفی «" + marketingProductName + "»\n\n" + detail,
       "اطلاعات ثبت‌شده برای بررسی «" + marketingProductName + "»:\n" + detail + "\n\nاین متن فقط معرفی اولیه است؛ مشخصات و شرایط نهایی را در صفحه رسمی فروشگاه بررسی کن.",
-      "پیش از ثبت درخواست خرید «" + marketingProductName + "»، توضیحات موجود را مرور کن: " + detail + " " + callToAction
+      "پیش از ثبت درخواست خرید «" + marketingProductName + "»، نام محصول، توضیحات، قیمت و شرایط نمایش‌داده‌شده در صفحه رسمی را با نیازت تطبیق بده. توضیح فعلی فروشگاه: " + detail + " " + callToAction
     ],
     referral: [
       "این محصول در فروشگاه «" + marketingStoreName + "» معرفی شده. اگر دوست داشتی، توضیحات ثبت‌شده‌اش رو اینجا بررسی کن: " + detail + " " + callToAction,
-      "برای اینکه اطلاعات محصول رو بدون واسطه‌گویی و ادعای اضافه ببینی، این معرفی ثبت‌شده رو بخون: «" + marketingProductName + "». " + detail,
-      "اگه فکر می‌کنی بررسی این محصول ممکنه برات جالب باشه، مشخصات ثبت‌شده «" + marketingProductName + "» در ویترین رسمی فروشگاه در دسترسه: " + detail + " " + callToAction
+      "برای آشنایی اولیه، فقط به اطلاعاتی تکیه کن که فروشگاه ثبت کرده؛ این متن تجربه یا توصیه شخصی فرستنده نیست. «" + marketingProductName + "»: " + detail,
+      "اگر این محصول به نیازت نزدیکه، خودت مشخصات و شرایط ثبت‌شده «" + marketingProductName + "» رو در صفحه رسمی بررسی کن؛ تصمیم نهایی با اطلاعات همان صفحه باشد: " + detail + " " + callToAction
     ],
     offline: [
       "«" + marketingProductName + "»\n" + detail + "\nبرای دیدن صفحه رسمی محصول، کد QR ویترین RINOVYX را اسکن کن.",
       "اطلاعات محصول را پیش از تصمیم‌گیری بررسی کن: «" + marketingProductName + "». " + detail + "\nکد QR کنار این متن به صفحه رسمی فروشگاه هدایت می‌کند.",
-      "می‌خواهی جزئیات ثبت‌شده «" + marketingProductName + "» را ببینی؟ کد QR ویترین رسمی RINOVYX را اسکن کن. " + detail
+      "برای مشاهده جزئیات و شرایط به‌روز «" + marketingProductName + "»، کد QR ویترین رسمی RINOVYX را اسکن کن؛ اطلاعات صفحه مقصد را مبنای بررسی قرار بده. " + detail
     ]
   };
   const variantAngles = variantAnglesByChannel[context.channel];
@@ -452,7 +452,7 @@ export function createRinovyxMarketingDraft(
     agent: "RINOVYX Smart Marketing Agent",
     version: "0.9.0",
     mode: "local_rules_no_external_ai",
-    productName,
+    productName: marketingProductName,
     channel: context.channel,
     caption: variants[0],
     variants,
