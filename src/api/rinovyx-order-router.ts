@@ -223,9 +223,10 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
       response.status(400).json({ error: "invalid_order_id" });
       return;
     }
+    const correlationId = randomUUID();
     void runAuthorizedTenantOperation({
       pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
-      permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId: randomUUID() },
+      permission: "order.buyer_contact.read", audit: { sink: auditSink, correlationId },
       execute: async tx => {
         const rows = await tx.query<{ contact: {
           name: string; email: string | null; phone: string | null; notes: string | null;
@@ -233,32 +234,55 @@ export function createRinovyxOrderRouter(pool: Pool): Router {
           "SELECT public.rinovyx_get_storefront_buyer_contact_ciphertext($1, $2::uuid) AS contact",
           [tenantId, orderId]
         );
-        return rows[0]?.contact ?? null;
-      }
-    }).then(contact => {
-      if (!contact) {
-        response.status(404).json({ error: "buyer_contact_not_available" });
-        return;
-      }
-      try {
+        const contact = rows[0]?.contact ?? null;
+        if (!contact) return { kind: "missing" as const };
         if (typeof contact.name !== "string" ||
             (contact.email !== null && typeof contact.email !== "string") ||
             (contact.phone !== null && typeof contact.phone !== "string") ||
             (contact.notes !== null && typeof contact.notes !== "string")) {
-          response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
-          return;
+          return { kind: "encryption_unavailable" as const };
         }
-        response.status(200).json({
-          buyerContact: {
+
+        let buyerContact: {
+          name: string | null;
+          email: string | null;
+          phone: string | null;
+          notes: string | null;
+        };
+        try {
+          buyerContact = {
             name: decryptBuyerContactField(contact.name, "name"),
             email: decryptBuyerContactField(contact.email, "email"),
             phone: decryptBuyerContactField(contact.phone, "phone"),
             notes: decryptBuyerContactField(contact.notes, "notes")
-          }
-        });
-      } catch {
-        response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+          };
+        } catch {
+          return { kind: "encryption_unavailable" as const };
+        }
+
+        // Record the successful PII disclosure in the same transaction. The
+        // audit contains actor, tenant, order and purpose, never contact values.
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action",
+          outcome: "succeeded",
+          correlationId,
+          actorUserId: principal.userId,
+          tenantId,
+          resourceType: "buyer_contact.read",
+          resourceId: orderId
+        }, tx);
+        return { kind: "available" as const, buyerContact };
       }
+    }).then(result => {
+      if (result.kind === "missing") {
+        response.status(404).json({ error: "buyer_contact_not_available" });
+        return;
+      }
+      if (result.kind === "encryption_unavailable") {
+        response.status(503).json({ error: "buyer_contact_encryption_unavailable" });
+        return;
+      }
+      response.status(200).json({ buyerContact: result.buyerContact });
     }).catch(error => fail(response, error));
   });
 
