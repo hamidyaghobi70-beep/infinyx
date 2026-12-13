@@ -58,6 +58,7 @@ exports.up = pgm => {
       reconciliation_state varchar(16) NOT NULL DEFAULT 'unmatched'
         CHECK (reconciliation_state IN ('unmatched', 'matched')),
       unmatched_reason varchar(40),
+      last_reconciled_at timestamptz,
       tenant_id text REFERENCES public.tenants(id) ON DELETE RESTRICT,
       payment_submission_id uuid REFERENCES public.rinovyx_settlement_payment_submissions(payment_submission_id) ON DELETE RESTRICT,
       received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -382,7 +383,8 @@ exports.up = pgm => {
 
       IF result_kind IS DISTINCT FROM 'matched' THEN
         UPDATE public.rinovyx_bank_transactions
-           SET unmatched_reason = COALESCE(result_reason, 'unmatched')
+           SET unmatched_reason = COALESCE(result_reason, 'unmatched'),
+               last_reconciled_at = clock_timestamp()
          WHERE bank_transaction_id = new_transaction_id;
         result_kind := 'unmatched';
       END IF;
@@ -423,6 +425,16 @@ exports.up = pgm => {
          WHERE t.reconciliation_state = 'unmatched'
            AND t.provider_status = 'posted'
            AND a.status = 'active'
+           AND EXISTS (
+             SELECT 1
+               FROM public.rinovyx_settlement_payment_submissions p
+               JOIN public.rinovyx_daily_settlement_statements s
+                 ON s.tenant_id = p.tenant_id AND s.statement_id = p.statement_id
+              WHERE p.payment_reference = t.payment_reference
+                AND (t.last_reconciled_at IS NULL
+                     OR p.submitted_at > t.last_reconciled_at
+                     OR s.updated_at > t.last_reconciled_at)
+           )
          ORDER BY t.received_at, t.bank_transaction_id
          LIMIT p_limit
          FOR UPDATE OF t SKIP LOCKED
