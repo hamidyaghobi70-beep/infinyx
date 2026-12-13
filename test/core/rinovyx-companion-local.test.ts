@@ -10,6 +10,23 @@ describe("RINOVYX zero-cost local companion responder", () => {
     expect(ario.reply).not.toBe(rina.reply);
   });
 
+  it("supports casual check-ins without claiming human feelings", () => {
+    const ario = respondLocally({ characterId: "ario", message: "خوبی؟ چه خبر؟" });
+    const rina = respondLocally({ characterId: "rina", message: "حالت چطوره؟" });
+    expect(ario.intent).toBe("check_in");
+    expect(rina.intent).toBe("check_in");
+    expect(ario.reply).not.toBe(rina.reply);
+    expect(rina.reply).toContain("آماده‌ام");
+  });
+
+  it("offers a simple interactive riddle in each character voice", () => {
+    const ario = respondLocally({ characterId: "ario", message: "یه معما بگو" });
+    const rina = respondLocally({ characterId: "rina", message: "چیستان بگو" });
+    expect(ario.intent).toBe("fun");
+    expect(rina.intent).toBe("fun");
+    expect(ario.reply).not.toBe(rina.reply);
+  });
+
   it("normalizes Arabic Yeh and Kaf variants", () => {
     const result = respondLocally({ characterId: "ario", message: "چه کمکی می‌کنی؟" });
     expect(result.intent).toBe("capabilities");
