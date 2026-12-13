@@ -366,7 +366,7 @@ This section supersedes older tracker statements that the public order-intent pa
 ### Track 5 — Iran legal and tax review
 
 - Added a preliminary Iran-specific legal/tax issue-spotting memo. It separates seller-to-customer sales from RINOVYX commission and subscription revenue, identifies natural-person taxpayer registration as a distinct question from company incorporation, and records invoice/Taxpayer System questions.
-- Reviewed the Electronic Commerce Law consumer disclosure requirements and personal-data rules, the Article 169 implementing regulation, Direct Taxes Act Article 95, Commercial Code Article 13, and VAT eleventh call circular 200/1405/67 (effective 1405/10/01 for the described voluntary cohort; prior calls remain applicable to already-covered persons).
+- Reviewed the Electronic Commerce Law consumer disclosure requirements and personal-data rules, the Article 169 implementing regulation, Direct Taxes Act Article 95 and Commercial Code Article 13. A reproduced copy of VAT eleventh call circular 200/1405/67 states an effective date of 1405/10/01 for its described voluntary cohort; its authoritative original publication was not independently located and must be verified with the Tax Administration/adviser before reliance.
 - **Not legal/tax clearance:** written advice is still required for the actual operating person/entity, taxpayer registration, commission characterization, VAT and invoice treatment, seller obligations, platform role, retention periods and any required license/permit. No statutory tax invoice or tax-system submission is enabled.
 
 ### Overall disposition
