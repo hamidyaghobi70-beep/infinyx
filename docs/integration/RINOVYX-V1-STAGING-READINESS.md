@@ -27,9 +27,10 @@ storage-provider credentials or bucket settings have been changed.
 |---|---|---|
 | #241 | Stage marketing-agent quality (#237) | Merged into isolated staging; merge commit `ccb04c98f71aad1d11fb9f7008389865b45fa903` |
 | #242 | Stage trusted storefront attribution (#233) | Merged into isolated staging; merge commit `3037f81a92e15d2f6a3b35416315fdc8ac738cf4` |
-| #243 | Initial private-image staging attempt | Remains open draft with merge conflict; not merged |
-| #244 | Intermediate private-image candidate | Superseded by #246; not merged |
-| #245 | Intermediate onboarding candidate | Superseded by #246; not merged |
+| #240 | Initial staging-readiness preparation | Closed as superseded; staging branch retained, not merged into technical candidate |
+| #243 | Initial private-image staging attempt | Closed as superseded by #246; source branch retained |
+| #244 | Intermediate private-image candidate | Closed as superseded by #246; branch retained |
+| #245 | Intermediate onboarding candidate | Closed as superseded by #246; branch retained |
 | #246 | Combined V1 staging candidate | Open draft, mergeable, all checks green on tested head |
 
 Combined candidate branch:
