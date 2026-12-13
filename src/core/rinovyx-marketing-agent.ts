@@ -72,8 +72,8 @@ function safeDestination(value: string | null): string | null {
 }
 
 function buildCallToAction(destinationUrl: string | null): string {
-  if (destinationUrl) return "برای مشاهده محصول و ثبت درخواست خرید از مسیر رسمی RINOVYX بازدید کنید: " + destinationUrl;
-  return "برای مشاهده محصول و ثبت درخواست خرید از پیوند رسمی فروشگاه در RINOVYX استفاده کنید.";
+  if (destinationUrl) return "اگه می‌خوای جزئیات محصول رو ببینی یا درخواست خریدت رو ثبت کنی، از اینجا وارد صفحه فروشگاه شو: " + destinationUrl;
+  return "برای دیدن جزئیات محصول و ثبت درخواست خرید، از لینک رسمی فروشگاه در RINOVYX وارد شو.";
 }
 
 const CHANNEL_CAMPAIGN_BRIEF: Record<RinovyxMarketingChannel, Omit<RinovyxMarketingCampaignBrief, "executionMode">> = {
@@ -157,13 +157,13 @@ export function createRinovyxMarketingDraft(
   if (!destinationUrl) missingInformation.push("پیوند رسمی فروشگاه در RINOVYX");
 
   const detail = approvedProductDescription || (claimReviewReasons.length > 0
-    ? "بخشی از ادعاهای ثبت‌شده محصول نیازمند بررسی مستندات است؛ تا آن زمان فقط اطلاعات پایه و تأییدپذیر را تکمیل کنید."
-    : "برای این محصول هنوز توضیحات کافی ثبت نشده است؛ پیش از انتشار، مشخصات دقیق آن را تکمیل کنید.");
+    ? "برای اینکه اطلاعات درست و دقیق بهت بدیم، توضیحات این محصول هنوز نیاز به بررسی داره. جزئیات تأییدشده رو همین‌جا می‌ذاریم."
+    : "هنوز اطلاعات این محصول کامل نیست. به‌محض اینکه جزئیاتش آماده بشه، همین‌جا می‌تونی ببینیش.");
   const business = businessDescription ? "درباره فروشگاه: " + businessDescription : "";
   const variants: [string, string, string] = [
-    "معرفی محصول | «" + productName + "» از " + storeName + ". " + detail,
-    "راهنمای بررسی | پیش از انتخاب «" + productName + "»، این اطلاعات ثبت‌شده را بررسی کنید: " + detail,
-    "معرفی فروشگاه | " + storeName + "؛ «" + productName + "». " + (business ? business + " " : "") + detail
+    "اگه می‌خوای بیشتر با «" + productName + "» آشنا بشی، این توضیحات رو ببین: " + detail,
+    "قبل از اینکه درباره «" + productName + "» تصمیم بگیری، این چندتا نکته رو بخون: " + detail,
+    "این «" + productName + "» رو از فروشگاه «" + storeName + "» می‌تونی ببینی. " + (business ? businessDescription + " " : "") + detail
   ];
   const variantAngles: [string, string, string] = ["معرفی محصول", "شفاف‌سازی مشخصات", "معرفی فروشگاه و محصول"];
   const callToAction = buildCallToAction(destinationUrl);
