@@ -14,7 +14,7 @@ describe("RINOVYX seller buyer-case panel", () => {
   });
 
   it("keeps the modified inline panel script syntactically valid JavaScript", () => {
-    const script = [...panel.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/giu)]
+    const script = [...panel.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/giu)]
       .map(match => match[1] ?? "")
       .find(source => source.includes("loadOrderCases"));
     expect(script).toBeTruthy();
