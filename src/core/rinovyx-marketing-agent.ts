@@ -29,7 +29,7 @@ export interface RinovyxMarketingCampaignBrief {
 
 export interface RinovyxMarketingDraft {
   readonly agent: "RINOVYX Smart Marketing Agent";
-  readonly version: "0.6.0";
+  readonly version: "0.7.0";
   readonly mode: "local_rules_no_external_ai";
   readonly productName: string;
   readonly channel: RinovyxMarketingChannel;
@@ -68,6 +68,12 @@ const MEDICAL_CLAIM_PATTERN = /درمان|درمانی|شفابخش|معالجه
 const GUARANTEE_CLAIM_PATTERN = /تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|guarantee|guaranteed|risk[- ]free/iu;
 const AUTHENTICITY_CLAIM_PATTERN = /(?:^|[^\p{L}\p{N}])(?:اصل(?:ی)?|اورجینال|اصالت|اصل بودن|authentic|genuine|original)(?=$|[^\p{L}\p{N}])/iu;
 
+const DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN = /(?:https?:\\/\\/|www\\.|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|(?:t\\.me|telegram\\.me)\\/|@[a-z0-9_]{4,}|(?:\\+?98|0098|0)?[\\s().-]*9[\\s().-]*[0-9۰-۹٠-٩]{9})/iu;
+
+function hasDirectContactOrExternalLink(value: string): boolean {
+  return DIRECT_CONTACT_OR_EXTERNAL_LINK_PATTERN.test(normalizeSellerClaimText(value));
+}
+
 function hasSensitiveSellerClaim(value: string): boolean {
   const normalized = normalizeSellerClaimText(value);
   return MEDICAL_CLAIM_PATTERN.test(normalized) ||
@@ -86,6 +92,9 @@ function collectClaimReviewReasons(value: string): string[] {
   }
   if (AUTHENTICITY_CLAIM_PATTERN.test(normalized)) {
     reasons.push("ادعای اصالت یا اصل‌بودن در متن ثبت‌شده شناسایی شد؛ مدرک قابل بررسی فروشنده لازم است.");
+  }
+  if (hasDirectContactOrExternalLink(value)) {
+    reasons.push("متن ثبت‌شده حاوی راه ارتباطی مستقیم یا پیوند خارج از مسیر رسمی RINOVYX است؛ این بخش نباید در محتوای تبلیغاتی بازنشر شود.");
   }
   return reasons;
 }
@@ -200,9 +209,9 @@ export function createRinovyxMarketingDraft(
     storeName, productName, productDescription, businessDescription, productCategory
   ].join(" ");
   const claimReviewReasons = collectClaimReviewReasons(sellerControlledCopy);
-  const productNameHasClaim = hasSensitiveSellerClaim(productName);
-  const storeNameHasClaim = hasSensitiveSellerClaim(storeName);
-  const productCategoryHasClaim = hasSensitiveSellerClaim(productCategory);
+  const productNameHasClaim = hasSensitiveSellerClaim(productName) || hasDirectContactOrExternalLink(productName);
+  const storeNameHasClaim = hasSensitiveSellerClaim(storeName) || hasDirectContactOrExternalLink(storeName);
+  const productCategoryHasClaim = hasSensitiveSellerClaim(productCategory) || hasDirectContactOrExternalLink(productCategory);
   const marketingProductName = productNameHasClaim ? "این محصول" : productName;
   const marketingStoreName = storeNameHasClaim ? "فروشگاه" : storeName;
   const marketingProductCategory = productCategoryHasClaim ? "" : productCategory;
@@ -280,14 +289,14 @@ export function createRinovyxMarketingDraft(
   ];
   const recommendedActions = missingInformation.map(item => "تکمیل " + item);
   if (claimReviewReasons.length > 0) {
-    recommendedActions.push("ادعاهای علامت‌گذاری‌شده را با مدارک معتبر بررسی کنید؛ تا آن زمان در محتوای تبلیغاتی استفاده نشوند.");
+    recommendedActions.push("ادعاها و اطلاعات علامت‌گذاری‌شده را با مدارک معتبر بررسی کنید؛ تا آن زمان در محتوای تبلیغاتی استفاده نشوند.");
   }
   if (readinessScore < 100) recommendedActions.push("پیش از استفاده تبلیغاتی، اطلاعات ناقص را با فروشنده تطبیق دهید.");
   else recommendedActions.push("عملکرد محتوا را فقط با داده‌های واقعی بازدید، درخواست و سفارش ارزیابی کنید.");
 
   return {
     agent: "RINOVYX Smart Marketing Agent",
-    version: "0.6.0",
+    version: "0.7.0",
     mode: "local_rules_no_external_ai",
     productName,
     channel: context.channel,
@@ -313,6 +322,7 @@ export function createRinovyxMarketingDraft(
       "متن فقط از اطلاعات ثبت‌شده فروشگاه ساخته شده؛ صحت ادعاهای واردشده همچنان مسئولیت فروشنده است و باید پیش از انتشار بررسی شود.",
       "توضیحات فروشنده به‌عنوان داده تأییدشده مستقل تلقی نمی‌شود؛ ادعاهای حساس، پزشکی، اصالت، ضمانت و عملکرد باید جداگانه مستند شوند.",
       "شناخت مخاطب در این نسخه صرفاً فرضیه قاعده‌محور است و نباید به‌عنوان داده یا تحلیل واقعی مشتری معرفی شود.",
+      "شماره تماس، ایمیل، شناسه شبکه اجتماعی و پیوند خارج از RINOVYX از محتوای تبلیغاتی حذف یا برای بازبینی مسدود می‌شود؛ CTA فقط از ویترین رسمی استفاده می‌کند.",
       "پیوند مقصد فقط به دامنه رسمی RINOVYX محدود است تا مسیر خرید میانجی حفظ شود و ارتباط مستقیم خریدار و فروشنده شکل نگیرد.",
       "قیمت تا زمان مشخص‌بودن واحد پول و دقت اعشاری معتبر، در متن تبلیغاتی نمایش داده نمی‌شود.",
       "این خروجی پیش‌نویس است؛ انتشار یا ارسال فقط با اتصال معتبر و اجازه صریح فروشنده مجاز است.",
