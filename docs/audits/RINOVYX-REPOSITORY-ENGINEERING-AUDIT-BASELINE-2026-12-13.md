@@ -153,16 +153,18 @@ The main CI run therefore proves the 10 reported jobs, but does not prove the br
 
 **Required remediation:** wire the supported V1 integration target into browser E2E and run the journey against a disposable test environment. Keep real payment, production storage and external side effects disabled.
 
-### F-06 — Direct-settlement SQL behavior has limited direct test evidence
+### F-06 — Direct-settlement SQL behavior has gained real PostgreSQL E2E evidence, but edge-case coverage remains incomplete
 
 **Severity:** P2  
-**Status:** Partially confirmed; requires deeper test review
+**Status:** Partially remediated and verified at code head `ce888b7b07069f0473b467bc7478dfbfda563ee5`
 
-The API-level public-storefront test exercises the route with a mocked database pool. The inspected PostgreSQL RLS integration file does not reference `rinovyx_submit_direct_settlement_order_intent`, and the test tree does not contain a dedicated Migration-079 test file.
+The active V1 branch now includes a real PostgreSQL acceptance journey in `test/security/rinovyx-direct-settlement-order-commission.integration.test.ts`: public order intent → seller confirmation → fulfilment completion → seller-only payment attestation → V3 commission assessment → one commission-assessed ledger row → idempotent assessment replay. The test verifies the attestation remains `seller_reported_unverified`, that RINOVYX did not receive buyer funds, and that commission assessment does not require a buyer-reported receipt.
 
-The green migration-upgrade job proves the migration can be applied on its tested historical path; it does not by itself prove the SECURITY DEFINER function's complete business behavior, replay semantics, stock consistency or denial cases.
+CI run #6660 passed all 10 jobs at exact code head `ce888b7...`, including the PostgreSQL integration suite. This closes the earlier gap that relied mainly on mocked route tests and migration-apply evidence.
 
-**Required remediation:** add real PostgreSQL integration tests for valid intent creation, malformed item rejection, missing seller-policy acceptance, product availability/stock changes, duplicate idempotency keys, digest mismatch, transaction rollback, tenant boundaries and least-privilege function grants. Keep the route's non-payment/direct-to-seller contract explicit.
+**Remaining coverage:** mixed-category order assessment, every approved category rate in PostgreSQL, non-zero discount evidence and gross-before-discount basis when discounts are introduced, plus targeted malformed-input, idempotency-digest mismatch, concurrent stock and transaction rollback cases. The current storefront contract is `legacy-subtotal-only-v1` with zero discount capture; seller-originated sales outside the storefront remain a separate policy question.
+
+**Required remediation:** add the missing edge-case PostgreSQL tests before expanding the V1 commercial policy. Do not treat the current one-category acceptance journey as proof of all commission-rate and discount scenarios.
 
 ### F-07 — Test quality gates lack explicit lint and coverage thresholds
 
@@ -173,16 +175,16 @@ The package scripts expose build, typecheck, Vitest, process tests and database 
 
 **Required remediation:** introduce a consistent lint/static-analysis command and a measured coverage policy. Set thresholds only after establishing a reliable baseline; do not add arbitrary thresholds that produce noise or encourage low-value tests.
 
-### F-08 — Workflow comments and branch policy have drifted
+### F-08 — Workflow action pinning policy remains unresolved; migration-count comment drift is corrected
 
-**Severity:** P3  
-**Status:** Confirmed
+**Severity:** P2 supply-chain hardening / P3 workflow hygiene  
+**Status:** Partially remediated
 
-The CI migration-upgrade workflow comment refers to upgrading to 73 migrations, while the executable assertion expects 76 and the audited V1 tree contains 76 migration files. The executable count matches the audited tree; the human-readable comment is stale.
+The earlier audit snapshot found a stale human-readable migration-count comment (73) while the executable assertion and migration tree reflected a higher count. The active V1 workflow has since been updated to the current 78-migration baseline; that comment drift is resolved.
 
-The CI workflow also uses major-version action tags such as `actions/checkout@v4` and `actions/setup-node@v4`. The repository has an existing open issue (#39) concerning immutable SHA pinning.
+The workflow still references major-version action tags such as `actions/checkout@v4`, `actions/setup-node@v4` and artifact upload actions by mutable major tags. The repository has an existing issue (#39) concerning immutable SHA pinning.
 
-**Required remediation:** correct the stale comment and decide an explicit dependency/action pinning policy, including a controlled update process.
+**Required remediation:** keep the migration-count comment synchronized with the executable ledger assertion, and decide a repository-wide immutable action-SHA pinning policy with a controlled Dependabot/Renovate-style update process. Do not update action versions ad hoc across workflows.
 
 ### F-09 — Documentation authority and branch/PR lifecycle need consolidation
 
@@ -299,23 +301,18 @@ Therefore, the inspected server composition has no mode in which the public stor
 
 **Required remediation:** mount public routes before the protected `/api` middleware, or explicitly separate public and authenticated API prefixes. Preserve the security-BFF-before-body-parser rule and the authenticated middleware-before-protected-body-parser rule. Add a composition-level test proving public endpoints work without a web session under their own token/rate-limit controls, while protected endpoints remain 401/CSRF-gated.
 
-### F-13 — Legacy buyer receipt/token functions: privilege revocation added, pending verification
+### F-13 — Legacy buyer receipt/token functions: privilege revocation is implemented and PostgreSQL-tested
 
 **Severity:** P1 security/lifecycle issue  
-**Status:** Remediation present in the latest V1 head; not yet validated by a completed CI run.
+**Status:** Remediated in code and covered by PostgreSQL integration assertions at code head `ce888b7b07069f0473b467bc7478dfbfda563ee5`
 
-At the earlier snapshot, Migration 054's `rinovyx_confirm_public_order_receipt(bytea)` remained SECURITY DEFINER, `row_security = off` and executable by PUBLIC even though the V1 public router returned 404 for the legacy confirmation route. Migration 065's buyer token status function and the older buyer receipt-evidence functions had similar public grants.
+At the earlier snapshot, Migration 054's `rinovyx_confirm_public_order_receipt(bytea)` and Migration 065's buyer token status function remained SECURITY DEFINER and executable by PUBLIC even though the corresponding V1 HTTP route returned 404.
 
-The latest observed V1 head includes Migration 080, `080_rinovyx_retire_legacy_buyer_receipt_functions.cjs`, which revokes execution from both PUBLIC and `infinyx_app` for:
-- `rinovyx_submit_public_storefront_order(...)`;
-- `rinovyx_confirm_public_order_receipt(bytea)`;
-- `rinovyx_get_public_order_status(bytea)`;
-- `rinovyx_record_buyer_receipt_evidence(...)`;
-- `rinovyx_get_buyer_receipt_evidence(bytea, uuid)`.
+The active V1 branch now includes Migration 080, which revokes PUBLIC and `infinyx_app` execution from the legacy public storefront order-submit, buyer receipt confirmation, buyer token status and buyer receipt-evidence functions. Migration 081 preserves the new encrypted direct-settlement path while revoking the old unencrypted direct-settlement function. The PostgreSQL integration test `test/security/rinovyx-buyer-private-contact.integration.test.ts` asserts that retired buyer receipt functions are not executable by PUBLIC or the runtime role, and that the encrypted order/contact functions are executable only by `infinyx_app`.
 
-The latest API test changes also assert that the legacy buyer status route returns 404. This is a sound forward-only retirement direction and preserves historical data while removing the obsolete execution paths.
+CI run #6660 passed all 10 jobs at the code head above, including the PostgreSQL integration suite.
 
-**Remaining verification:** the latest V1 head's CI run #6604 was still in progress when recorded. Earlier green run #6583 predates Migration 080 and cannot validate it. No dedicated static privilege test for Migration 080 was found in the inspected test tree. Add assertions that PUBLIC and the runtime role cannot execute each retired function, then require a successful PostgreSQL historical-upgrade run on the exact latest head.
+**Residual control:** retain the fail-closed HTTP 404 regression tests and rerun the privilege suite after any future migration touching these functions. This finding is considered remediated for the audited V1 code line; it does not close F-10's separate Migration 075 PUBLIC-grant review.
 
 ### F-14 — Tenant invitation acceptance is a dormant foundation with an incomplete database privilege path
 
