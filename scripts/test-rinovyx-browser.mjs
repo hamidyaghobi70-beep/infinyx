@@ -410,7 +410,7 @@ try {
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
       const content = document.documentElement.scrollWidth;
-      const offenders = [...document.querySelectorAll("body *")].map(element => {
+      const inspect = selector => [...document.querySelectorAll(selector)].map(element => {
         const rect = element.getBoundingClientRect();
         const style = getComputedStyle(element);
         return {
@@ -421,11 +421,18 @@ try {
           right: Math.round(rect.right),
           width: Math.round(rect.width),
           scrollWidth: element.scrollWidth,
-          overflowX: style.overflowX
+          overflowX: style.overflowX,
+          minWidth: style.minWidth,
+          whiteSpace: style.whiteSpace
         };
       }).filter(item => item.right > viewport + 1 || item.left < -1 || item.scrollWidth > item.width + 2)
-        .slice(0, 20);
-      return { viewport, content, offenders };
+        .sort((a, b) => (b.scrollWidth - b.width) - (a.scrollWidth - a.width));
+      return {
+        viewport,
+        content,
+        pageOffenders: inspect("body *").slice(0, 30),
+        productSectionOffenders: inspect("#product-workflow *").slice(0, 30)
+      };
     });
     assert.ok(dimensions.content <= dimensions.viewport + 1,
       "mobile layout must not create page-level horizontal overflow: " + JSON.stringify(dimensions));
