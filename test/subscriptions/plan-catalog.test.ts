@@ -10,19 +10,21 @@ import {
 } from "../../src/subscriptions/plan-catalog.js";
 
 describe("RINOVYX plan catalog", () => {
-  it("defines the four approved plan identities without inventing commercial terms", () => {
+  it("defines the six Founder-approved plan identities without inventing commercial terms", () => {
     expect(listRinovyxPlans().map((plan) => plan.code)).toEqual([
-      "basic",
+      "free",
       "professional",
-      "pro",
-      "business"
+      "commercial",
+      "enterprise"
     ]);
 
     expect(listRinovyxPlans().map((plan) => plan.displayNameFa)).toEqual([
-      "معمولی",
+      "رایگان",
+      "پایه",
       "حرفه‌ای",
-      "پرو",
-      "تجاری"
+      "تجاری",
+      "سازمانی",
+      "ویژه"
     ]);
 
     for (const plan of listRinovyxPlans()) {
@@ -32,14 +34,14 @@ describe("RINOVYX plan catalog", () => {
     }
   });
 
-  it("recognizes only the four stable plan codes", () => {
-    expect(isRinovyxPlanCode("basic")).toBe(true);
-    expect(isRinovyxPlanCode("business")).toBe(true);
-    expect(isRinovyxPlanCode("enterprise")).toBe(false);
+  it("recognizes only the six stable plan codes", () => {
+    expect(isRinovyxPlanCode("free")).toBe(true);
+    expect(isRinovyxPlanCode("enterprise")).toBe(true);
+    expect(isRinovyxPlanCode("basic")).toBe(false);
   });
 
   it("does not allow draft plans to be purchased", () => {
-    const plan = getRinovyxPlan("basic");
+    const plan = getRinovyxPlan("free");
 
     expect(evaluatePlanAvailability(plan, new Date("2026-12-09T12:00:00Z"))).toEqual({
       purchasable: false,
@@ -77,7 +79,7 @@ describe("RINOVYX plan catalog", () => {
 
   it("enforces the effective time window for a fully configured plan", () => {
     const plan: RinovyxPlanCatalogEntry = {
-      ...getRinovyxPlan("pro"),
+      ...getRinovyxPlan("commercial"),
       publicationState: "published",
       priceVersionId: "price-v1",
       entitlementSetVersionId: "entitlements-v1",
@@ -100,7 +102,7 @@ describe("RINOVYX plan catalog", () => {
 
   it("fails closed for malformed effective windows", () => {
     const plan: RinovyxPlanCatalogEntry = {
-      ...getRinovyxPlan("business"),
+      ...getRinovyxPlan("enterprise"),
       publicationState: "published",
       priceVersionId: "price-v1",
       entitlementSetVersionId: "entitlements-v1",
