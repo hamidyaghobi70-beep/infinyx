@@ -341,3 +341,67 @@ The active V1 branch continued to advance during the audit. The latest observed 
 The latest branch changes include Migration 080's revocation of legacy buyer receipt/token functions, route-level retirement of the legacy buyer token status flow, and a PostgreSQL direct-settlement order-to-commission acceptance test. These are concurrent project changes; this audit did not edit or rebase the active V1 branch or any Haniyeh-labelled branch.
 
 The current V1 code still has the public-router/session-auth ordering defect described in F-12. Migration 080 addresses the retired-function issue in F-13, but its exact-head CI and privilege behavior still need verification.
+
+
+### F-15 — Seller buyer-contact endpoint uses the broad `order.read` permission
+
+**Severity:** P1 privacy authorization gap  
+**Status:** Confirmed in V1 head `1663a8c62cfb75f3cc7b89eccc9bf28b10fe8154`
+
+The new `GET /store/orders/:orderId/buyer-contact` endpoint decrypts and returns buyer name, email, phone and notes after tenant-scoped authorization and the database consent check. However, the route requests only `order.read`.
+
+The tenant role policy includes `order.read` in the shared `READ_PERMISSIONS` list, which is granted to owner, admin, manager, editor and viewer roles. The same permission is also used to read ordinary order summaries. As a result, a viewer or editor with no customer-contact-specific business need can retrieve decrypted buyer PII for a consented storefront order. The key-operations document explicitly describes this endpoint as requiring `order.read`, so this is a policy design issue, not just a missing test.
+
+**Required remediation:** add a dedicated permission such as `customer.contact.read` (or an equally narrow order-contact capability), grant it only to explicitly approved roles, enforce it in this endpoint and add positive/negative role-matrix integration tests. Record a distinct audit event for the PII disclosure, including tenant, order, actor, purpose and correlation ID without recording the contact values. The seller UI should expose the contact only to the same authorized roles.
+
+### F-16 — Buyer-contact encryption key derivation is inconsistent with its operations document
+
+**Severity:** P2 cryptographic key-management hardening  
+**Status:** Confirmed in source and current key-operations document
+
+`src/security/rinovyx-buyer-contact-encryption.ts` uses the same raw 32-byte environment key directly for AES-256-GCM and as the HMAC-SHA-256 key for the idempotency digest (with a domain-separation string prepended to the message). The key-operations document describes HKDF-SHA-256 domain separation, which the inspected implementation does not perform.
+
+The key-operations document correctly states that automated multi-key rotation is not implemented and that replacing the key would break decryption and may change idempotency behavior. It also makes production provisioning, recovery and key ownership release gates.
+
+**Required remediation:** derive independent encryption and digest subkeys from a root secret using HKDF-SHA-256 with distinct context labels, or provision independent secrets. Add a key identifier/version to ciphertext envelopes and implement a documented key-ring/rotation/re-encryption procedure before production use. Keep the existing fail-closed behavior and test cross-version decrypt, rotation, backup recovery and idempotency stability.
+
+### F-17 — Buyer-contact encryption migration has an explicit existing-data deployment gate
+
+**Severity:** P1 release/operations gate  
+**Status:** Confirmed in Migration 081 and the key-operations document
+
+Migration 081 aborts if `rinovyx_private_buyer_contacts` contains any rows. This prevents silently leaving historical plaintext contact records behind when the new ciphertext columns and redaction constraints are installed. The key-operations document correctly says those rows must be processed through a separately approved offline, key-controlled migration.
+
+**Impact:** a normal forward migration is safe only when the private-contact table is empty. If pilot or production data exists, deployment will fail until an approved offline migration procedure has been executed and verified. Do not remove the guard or discard historical contact records to force the migration through.
+
+**Required remediation:** before any environment with existing buyer contacts is upgraded, prepare an offline encryption-and-verification procedure with row counts, integrity checks, rollback/recovery evidence and an explicit data-owner approval. Confirm that backups and the corresponding encryption key are recoverable together.
+
+### F-18 — Browser E2E workflow does not cover the active V1 integration PR target
+
+**Severity:** P2 test-coverage gap  
+**Status:** Confirmed in workflow trigger configuration
+
+The main CI workflow includes the active V1 feature branch for push validation and the integration branch as a pull-request target. The separate `.github/workflows/rinovyx-browser-e2e.yml` workflow does not list the active V1 feature branch or its integration target in either its push or pull-request filters.
+
+Consequently, PR #212 can receive a green main CI run without automatically running the dedicated browser E2E workflow against the current V1 integration candidate. The workflow currently targets older product/security branches.
+
+**Required remediation:** deliberately add the active V1 feature/integration branch patterns to the browser E2E workflow, or replace the branch allowlist with a controlled path/label-based trigger. Verify the browser suite runs on the exact candidate SHA and produces an actionable required check.
+
+### F-19 — Repository governance has substantial branch and pull-request accumulation
+
+**Severity:** P2 engineering governance and reviewability  
+**Status:** Confirmed from paginated GitHub API listings on 2026-12-13
+
+The repository currently has **279 branches** and **147 open pull requests**. Of the open PRs, **143 are Draft** and **105 had not been updated since 2026-12-06**. The repository has six workflow files, several with explicit branch allowlists that reflect older product and Core Engine lines.
+
+This does not prove that every old branch or PR is obsolete: some are historical review chains, dependencies or intentionally parked work. It does establish that a new engineering team cannot reliably infer the active source of truth from the open PR/branch list alone.
+
+**Required remediation:** create a branch/PR register that classifies each active line as current, dependency, superseded, historical or owner-confirmation-required; identify canonical integration and release branches; record owners and downstream dependencies; and close/delete only after explicit owner approval. Do not bulk-delete branches or close PRs as a cleanup shortcut.
+
+## Concurrent V1 engineering update — 2026-12-13 (latest observed snapshot)
+
+The active V1 branch advanced through the buyer-contact encryption work and is now observed at `9a212c51b2426a11bdb5cc3fdb8ef15cad9c79e2`. It contains Migration 081, application-boundary AES-256-GCM encryption for buyer contact fields, a consent-gated seller contact endpoint, PostgreSQL integration coverage for ciphertext persistence and retrieval, and a buyer-contact key-operations document. The latest commit updates the historical migration upgrade count to 78.
+
+The key-operations document marks production key provisioning, offline recovery, rotation ownership and seller UI wiring as release gates. The active V1 PR #212 remains Draft. CI run #6647 was queued for the latest observed head when this update was recorded; earlier runs were cancelled as the branch advanced. Do not treat those cancelled runs as validation of Migration 081.
+
+This audit branch did not modify the active V1 feature branch, the integration branch, or any branch currently being used by Haniyeh. All findings are based on inspected repository source and configuration; they are not a claim that a production deployment or independent external penetration test has occurred.
