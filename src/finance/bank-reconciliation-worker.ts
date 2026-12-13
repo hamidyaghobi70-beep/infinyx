@@ -21,6 +21,11 @@ export interface BankFeedCursorStore {
   save(providerCode: string, cursor: string): Promise<void>;
 }
 
+export interface BankFeedLeaseStore {
+  acquire(providerCode: string, leaseOwnerId: string, leaseSeconds: number): Promise<boolean>;
+  release(providerCode: string, leaseOwnerId: string): Promise<boolean>;
+}
+
 export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
   constructor(
     private readonly servicePool: Pool,
@@ -51,6 +56,7 @@ export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
 
 export interface BankReconciliationCycleResult {
   readonly providerCode: string;
+  readonly leaseAcquired: boolean;
   readonly processedCount: number;
   readonly reprocessedCount: number;
   readonly matchedCount: number;
@@ -58,6 +64,34 @@ export interface BankReconciliationCycleResult {
   readonly duplicateCount: number;
   readonly nextCursor: string | null;
   readonly results: readonly BankReconciliationResult[];
+}
+
+export class PostgresBankFeedLeaseStore implements BankFeedLeaseStore {
+  constructor(
+    private readonly servicePool: Pool,
+    private readonly accountFingerprint: string
+  ) {
+    if (!servicePool || typeof servicePool.query !== "function" ||
+        !/^[a-f0-9]{64}$/u.test(accountFingerprint)) {
+      throw new TypeError("Invalid bank feed lease store configuration.");
+    }
+  }
+
+  async acquire(providerCode: string, leaseOwnerId: string, leaseSeconds: number): Promise<boolean> {
+    const result = await this.servicePool.query<{ acquired: boolean }>(
+      "SELECT public.rinovyx_acquire_bank_reconciliation_lease($1, $2, $3::uuid, $4) AS acquired",
+      [providerCode, this.accountFingerprint, leaseOwnerId, leaseSeconds]
+    );
+    return result.rows[0]?.acquired === true;
+  }
+
+  async release(providerCode: string, leaseOwnerId: string): Promise<boolean> {
+    const result = await this.servicePool.query<{ released: boolean }>(
+      "SELECT public.rinovyx_release_bank_reconciliation_lease($1, $2, $3::uuid) AS released",
+      [providerCode, this.accountFingerprint, leaseOwnerId]
+    );
+    return result.rows[0]?.released === true;
+  }
 }
 
 export interface BankReconciliationResult {
@@ -137,44 +171,62 @@ export async function runBankReconciliationCycle(
   providerCode: string,
   adapter: BankFeedAdapter,
   cursorStore: BankFeedCursorStore,
+  leaseStore: BankFeedLeaseStore,
+  leaseOwnerId: string,
   servicePool: Pool
 ): Promise<BankReconciliationCycleResult> {
-  if (typeof providerCode !== "string" || providerCode.length < 2 || providerCode.length > 64) {
-    throw new TypeError("Invalid bank feed provider code.");
+  if (typeof providerCode !== "string" || providerCode.length < 2 || providerCode.length > 64 ||
+      typeof leaseOwnerId !== "string" || !/^[0-9a-f-]{36}$/iu.test(leaseOwnerId)) {
+    throw new TypeError("Invalid bank feed provider or lease owner.");
   }
-  const cursor = await cursorStore.load(providerCode);
-  const page = await adapter.fetchPostedTransactions(cursor);
-  if (page.providerCode !== providerCode ||
-      (page.nextCursor !== null && (typeof page.nextCursor !== "string" ||
-        page.nextCursor.length < 1 || page.nextCursor.length > 2048 ||
-        /[\u0000-\u001f\u007f-\u009f]/u.test(page.nextCursor)))) {
-    throw new Error("Unexpected or invalid bank feed page.");
+  const acquired = await leaseStore.acquire(providerCode, leaseOwnerId, 900);
+  if (!acquired) {
+    return {
+      providerCode, leaseAcquired: false, processedCount: 0, reprocessedCount: 0,
+      matchedCount: 0, unmatchedCount: 0, duplicateCount: 0, nextCursor: null, results: []
+    };
   }
-  const results = await reconcileAuthenticatedBankFeedPage(servicePool, page);
-  const retryResponse = await servicePool.query<{ result: { processed?: number; results?: Array<Record<string, unknown>> } }>(
-    "SELECT public.rinovyx_reprocess_unmatched_bank_transactions($1) AS result",
-    [100]
-  );
-  const retryResult = retryResponse.rows[0]?.result;
-  if (!retryResult || !Array.isArray(retryResult.results) ||
-      typeof retryResult.processed !== "number" || retryResult.processed !== retryResult.results.length ||
-      retryResult.results.some(item => !item || typeof item !== "object" ||
-        !["matched", "unmatched", "duplicate"].includes(String(item.kind)))) {
-    throw new Error("Bank reconciliation retry operation returned an invalid result.");
+  try {
+    const cursor = await cursorStore.load(providerCode);
+    const page = await adapter.fetchPostedTransactions(cursor);
+    if (page.providerCode !== providerCode ||
+        (page.nextCursor !== null && (typeof page.nextCursor !== "string" ||
+          page.nextCursor.length < 1 || page.nextCursor.length > 2048 ||
+          /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(page.nextCursor)))) {
+      throw new Error("Unexpected or invalid bank feed page.");
+    }
+    const results = await reconcileAuthenticatedBankFeedPage(servicePool, page);
+    const retryResponse = await servicePool.query<{ result: { processed?: number; results?: Array<Record<string, unknown>> } }>(
+      "SELECT public.rinovyx_reprocess_unmatched_bank_transactions($1) AS result",
+      [100]
+    );
+    const retryResult = retryResponse.rows[0]?.result;
+    if (!retryResult || !Array.isArray(retryResult.results) ||
+        typeof retryResult.processed !== "number" || retryResult.processed !== retryResult.results.length ||
+        retryResult.results.some(item => !item || typeof item !== "object" ||
+          !["matched", "unmatched", "duplicate"].includes(String(item.kind)))) {
+      throw new Error("Bank reconciliation retry operation returned an invalid result.");
+    }
+    const retryOutcomes = retryResult.results;
+    if (!await leaseStore.acquire(providerCode, leaseOwnerId, 900)) {
+      throw new Error("Bank reconciliation lease was lost before cursor advancement.");
+    }
+    if (page.nextCursor !== null) await cursorStore.save(providerCode, page.nextCursor);
+    return {
+      providerCode,
+      leaseAcquired: true,
+      processedCount: results.length,
+      reprocessedCount: retryResult.processed,
+      matchedCount: results.filter(result => result.outcome === "matched").length +
+        retryOutcomes.filter(item => item.kind === "matched").length,
+      unmatchedCount: results.filter(result => result.outcome === "unmatched").length +
+        retryOutcomes.filter(item => item.kind === "unmatched").length,
+      duplicateCount: results.filter(result => result.outcome === "duplicate").length +
+        retryOutcomes.filter(item => item.kind === "duplicate").length,
+      nextCursor: page.nextCursor,
+      results
+    };
+  } finally {
+    await leaseStore.release(providerCode, leaseOwnerId);
   }
-  const retryOutcomes = retryResult.results;
-  if (page.nextCursor !== null) await cursorStore.save(providerCode, page.nextCursor);
-  return {
-    providerCode,
-    processedCount: results.length,
-    reprocessedCount: retryResult.processed,
-    matchedCount: results.filter(result => result.outcome === "matched").length +
-      retryOutcomes.filter(item => item.kind === "matched").length,
-    unmatchedCount: results.filter(result => result.outcome === "unmatched").length +
-      retryOutcomes.filter(item => item.kind === "unmatched").length,
-    duplicateCount: results.filter(result => result.outcome === "duplicate").length +
-      retryOutcomes.filter(item => item.kind === "duplicate").length,
-    nextCursor: page.nextCursor,
-    results
-  };
 }
