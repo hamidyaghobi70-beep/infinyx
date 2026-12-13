@@ -121,7 +121,7 @@ describe("PostgreSQL platform staff authorization migration", () => {
   it("exposes migration up/down functions and enforces the privileged executor boundary", () => {
     const statements: string[] = [];
     platformAuthorizationMigration.up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
 
     for (const fragment of [
       "CREATE TABLE public.platform_staff_accounts",
@@ -156,7 +156,7 @@ describe("PostgreSQL platform staff authorization migration", () => {
   it("serializes payment verification and requires the exact outstanding amount", () => {
     const statements: string[] = [];
     platformAuthorizationMigration.up({ sql: (statement: string) => statements.push(statement) });
-    const sql = statements.join("\\n");
+    const sql = statements.join("\n");
     expect(sql).toContain("pg_advisory_xact_lock");
     expect(sql).toContain("FOR UPDATE OF p, s");
     expect(sql).toContain("payment_row.amount_minor_units::numeric <>"); 
@@ -165,10 +165,10 @@ describe("PostgreSQL platform staff authorization migration", () => {
     expect(sql).toContain("verified_amount");
   });
 
-  it("keeps platform authorization forward-only", () => {
+  it("keeps platform authorization forward-only at database execution time", () => {
     const statements: string[] = [];
-    expect(() => platformAuthorizationMigration.down({ sql: (statement: string) => statements.push(statement) }))
-      .toThrow(/forward-only security boundary/i);
-    expect(statements).toEqual([]);
+    platformAuthorizationMigration.down({ sql: (statement: string) => statements.push(statement) });
+    const sql = statements.join("\\n");
+    expect(sql).toContain("RAISE EXCEPTION 'Migration 039 is a forward-only security boundary");
   });
 });
