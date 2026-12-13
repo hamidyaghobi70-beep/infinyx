@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
+const expectedGreetings = [
+  "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
+  "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
+  "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+] as const;
+
 const base = {
   storeName: "فروشگاه نمونه",
   businessDescription: "فروش محصولات مراقبت از پوست",
@@ -20,12 +26,12 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.caption).toContain(base.productName);
     expect(draft.caption).toContain(base.productDescription);
     expect(draft.variants).toHaveLength(3);
-    expect(draft.variantAngles).toEqual(["معرفی خودمونی محصول", "کمک به انتخاب", "معرفی فروشگاه و محصول"]);
+    expect(draft.variantAngles).toEqual(["معرفی گرم و خودمونی", "همراهی در تصمیم‌گیری", "معرفی فروشگاه و محصول"]);
     expect(new Set(draft.variants).size).toBe(3);
     expect(draft.variants.every(text => text.includes(base.productDescription))).toBe(true);
     expect(draft.variants[1]).toContain("برای اینکه راحت‌تر تصمیم بگیری");
     expect(draft.variants.join(" ")).not.toContain("مشخصات محصول");
-    expect(draft.variants.every(text => text.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(draft.variants.map(text => text.split("\\n\\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/با احترام|مشتری گرامی|بدین وسیله/u);
     expect(draft.variants.some(text => text.includes(base.businessDescription))).toBe(true);
     expect(draft.mode).toBe("local_rules_no_external_ai");
@@ -165,7 +171,7 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "دکور و خانه",
       productDescription: "تابلو عکس با طرح ثبت‌شده در مشخصات فروشگاه."
     });
-    expect(decor.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(decor.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
     expect(decor.variants[0]).toContain("🖼️");
     expect(decor.variants[0]).toContain("تابلو عکس");
     expect(decor.variants.join(" ")).not.toContain("✨ تابلو عکس");
@@ -176,9 +182,7 @@ describe("RINOVYX conversational brand voice", () => {
 
   it("always opens every generated promotional variant with the required greeting", () => {
     const draft = createRinovyxMarketingDraft(base);
-    for (const variant of draft.variants) {
-      expect(variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨")).toBe(true);
-    }
+    expect(draft.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
   });
 
   it("keeps the opening greeting even when sensitive claims are suppressed", () => {
@@ -186,7 +190,7 @@ describe("RINOVYX conversational brand voice", () => {
       ...base,
       productDescription: "درمان قطعی و تضمینی برای مشکلات پوستی."
     });
-    expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم، لحظهات به خیر و شادی باشه 🌸❤️✨"))).toBe(true);
+    expect(draft.variants.map(variant => variant.split("\\n\\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمینی/u);
   });
 });
