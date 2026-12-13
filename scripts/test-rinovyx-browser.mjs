@@ -11,10 +11,17 @@ const html = await readFile(new URL("../public/index.html", import.meta.url), "u
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
+const demoCompanionHtml = await readFile(new URL("../public/demo-companion.html", import.meta.url), "utf8");
+const demoCompanionJs = await readFile(new URL("../public/demo-companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (pathname === "/demo/companion.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(demoCompanionJs);
+    return;
+  }
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
@@ -30,9 +37,9 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : html;
+  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/demo/companion" ? demoCompanionHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
-  if (pathname === "/companion") {
+  if (pathname === "/companion" || pathname === "/demo/companion") {
     headers["referrer-policy"] = "no-referrer";
     headers["x-content-type-options"] = "nosniff";
     headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
@@ -1051,6 +1058,38 @@ try {
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
     assert.equal(await editor.page.locator("#sales-suggest-button").isDisabled(), true);
     await editor.context.close();
+  }
+
+  // The password-gated demo companion page exercises the local chat UI without a paid model.
+  {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    const turns = [];
+    await page.route("**/demo/api/companion/turn", async route => {
+      const body = route.request().postDataJSON();
+      turns.push(body);
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        characterId: body.characterId, characterName: body.characterId === "ario" ? "آریو" : "رینا",
+        reply: body.characterId === "ario" ? "پاسخ آریو" : "پاسخ رینا", engine: "local-rules"
+      }) });
+    });
+    await page.goto(origin + "/demo/companion");
+    await page.locator("#chatForm").waitFor({ state: "visible" });
+    await page.locator('[data-character="ario"]').click();
+    await page.locator("#message").fill('<img src=x onerror=alert(1)>');
+    await page.locator("#send").click();
+    await page.getByText("پاسخ آریو", { exact: true }).waitFor();
+    assert.equal(await page.locator("#chat img").count(), 0, "demo chat text must never be interpreted as HTML");
+    assert.equal(await page.getByText('<img src=x onerror=alert(1)>', { exact: true }).count(), 1);
+    await page.locator('[data-character="rina"]').click();
+    await page.locator("#message").fill("سلام رینا");
+    await page.locator("#send").click();
+    await page.getByText("پاسخ رینا", { exact: true }).waitFor();
+    assert.deepEqual(turns.map(turn => turn.characterId), ["ario", "rina"]);
+    assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "private demo companion layout must not overflow a narrow mobile viewport");
+    await context.close();
   }
 
   // Ario and Rina companion chat uses the authenticated session bootstrap, CSRF, and safe text rendering.
