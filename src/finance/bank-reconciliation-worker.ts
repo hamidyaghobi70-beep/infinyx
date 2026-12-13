@@ -52,6 +52,7 @@ export class PostgresBankFeedCursorStore implements BankFeedCursorStore {
 export interface BankReconciliationCycleResult {
   readonly providerCode: string;
   readonly processedCount: number;
+  readonly reprocessedCount: number;
   readonly matchedCount: number;
   readonly unmatchedCount: number;
   readonly duplicateCount: number;
@@ -150,13 +151,29 @@ export async function runBankReconciliationCycle(
     throw new Error("Unexpected or invalid bank feed page.");
   }
   const results = await reconcileAuthenticatedBankFeedPage(servicePool, page);
+  const retryResponse = await servicePool.query<{ result: { processed?: number; results?: Array<Record<string, unknown>> } }>(
+    "SELECT public.rinovyx_reprocess_unmatched_bank_transactions($1) AS result",
+    [100]
+  );
+  const retryResult = retryResponse.rows[0]?.result;
+  if (!retryResult || !Array.isArray(retryResult.results) ||
+      typeof retryResult.processed !== "number" || retryResult.processed !== retryResult.results.length ||
+      retryResult.results.some(item => !item || typeof item !== "object" ||
+        !["matched", "unmatched", "duplicate"].includes(String(item.kind)))) {
+    throw new Error("Bank reconciliation retry operation returned an invalid result.");
+  }
+  const retryOutcomes = retryResult.results;
   if (page.nextCursor !== null) await cursorStore.save(providerCode, page.nextCursor);
   return {
     providerCode,
     processedCount: results.length,
-    matchedCount: results.filter(result => result.outcome === "matched").length,
-    unmatchedCount: results.filter(result => result.outcome === "unmatched").length,
-    duplicateCount: results.filter(result => result.outcome === "duplicate").length,
+    reprocessedCount: retryResult.processed,
+    matchedCount: results.filter(result => result.outcome === "matched").length +
+      retryOutcomes.filter(item => item.kind === "matched").length,
+    unmatchedCount: results.filter(result => result.outcome === "unmatched").length +
+      retryOutcomes.filter(item => item.kind === "unmatched").length,
+    duplicateCount: results.filter(result => result.outcome === "duplicate").length +
+      retryOutcomes.filter(item => item.kind === "duplicate").length,
     nextCursor: page.nextCursor,
     results
   };
