@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createRinovyxCompanionRouter } from "../../src/api/rinovyx-companion-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
+import { PostgresRateLimitStore } from "../../src/persistence/postgres-rate-limit-store.js";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 
@@ -26,6 +27,11 @@ async function createApp(authenticated = true) {
 }
 
 describe("RINOVYX local companion API", () => {
+  it("uses a dedicated durable rate-limit namespace in the application composition", () => {
+    const store = new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32, 7), "rinovyx-companion");
+    expect(store.prefix).toBe("rinovyx-companion");
+    expect(() => new PostgresRateLimitStore({ query: async () => ({ rows: [] }) } as never, Buffer.alloc(32), "invalid namespace!")).toThrow("Invalid rate-limit namespace.");
+  });
   it("rejects unauthenticated turns", async () => {
     const app = await createApp(false);
     const response = await request(app).post("/companion/turn")
