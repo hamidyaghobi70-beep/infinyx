@@ -352,6 +352,7 @@
             button.disabled = true;
             try {
               await settingsRequest(tenantPath("/tenant/members/" + encodeURIComponent(member.membershipId) + "/status"), "PATCH", { status });
+              if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
               await loadSellerSettings();
             } catch (error) {
               if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
