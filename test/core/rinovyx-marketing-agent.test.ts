@@ -86,7 +86,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     });
     expect(food.categoryGuidance.categoryLabel).toBe("مواد غذایی و خوراکی خانگی");
     expect(food.categoryGuidance.messageFocus).toContain("ترکیبات");
-    expect(food.categoryGuidance.detailsToClarify).toContain("مواد حساسیت‌زا");
+    expect(food.categoryGuidance.detailsToClarify[0]).toContain("مواد حساسیت‌زا");
 
     const unclassified = createRinovyxMarketingDraft({
       ...base,
@@ -96,6 +96,7 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(unclassified.categoryGuidance.detailsToClarify).toContain("ابعاد، اندازه یا ظرفیت");
     expect(unclassified.qualityChecks.find(check => check.key === "category_context")?.status).toBe("needs_attention");
     expect(unclassified.reviewStatus).toBe("needs_input");
+    expect(unclassified.readinessScore).toBe(90);
     expect(unclassified.recommendedActions.join(" ")).toContain("دسته‌بندی محصول");
   });
 
