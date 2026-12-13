@@ -289,3 +289,11 @@ No migration was run against any database. No merge, deployment, production acti
 - Migration 078 retires the old platform finance function that listed these buyer-payment attestations as 24-hour review work. It preserves platform-finance authorization and historical outbox rows, but returns an empty queue. It does not delete evidence or change historical records.
 - Added API regression coverage for the seller-attestation boundary and migration coverage for the retired finance queue.
 - A separate finance-review/reconciliation queue for seller commission payments owed to RINOVYX remains a release requirement; do not reuse buyer payment evidence for that purpose.
+
+
+## Legacy buyer receipt route isolation — 2026-12-13
+
+- Public buyer receipt upload, receipt evidence retrieval and buyer receipt-confirmation routes now fail closed with `buyer_receipt_evidence_not_in_v1` before database or object-storage access.
+- Existing private receipt-storage code and historical migrations remain in the repository for historical compatibility, but these routes are not part of the V1 public buyer journey.
+- Added regression tests confirming the disabled endpoints return 404 and perform no database or storage calls.
+- Public buyer order-status lookup remains separate and privacy-minimized; public order submission itself remains disabled pending the non-payment enquiry/order-intent implementation.
