@@ -58,7 +58,13 @@ exports.up = (pgm) => {
 
     -- Retire the earlier lookup that could select an older active row when a
     -- newer generation had already been suspended or removed.
-    REVOKE ALL ON FUNCTION public.infinyx_get_active_tenant_membership(text, uuid) FROM PUBLIC, infinyx_app;
+    DO $revoke_obsolete_lookup$
+    BEGIN
+      IF to_regprocedure('public.infinyx_get_active_tenant_membership(text,uuid)') IS NOT NULL THEN
+        EXECUTE 'REVOKE ALL ON FUNCTION public.infinyx_get_active_tenant_membership(text, uuid) FROM PUBLIC, infinyx_app';
+      END IF;
+    END;
+    $revoke_obsolete_lookup$;
 
     -- Keep membership lifecycle locking behind the narrow SECURITY DEFINER
     -- boundary introduced in migration 089, and reject historical generations.
@@ -149,16 +155,6 @@ exports.up = (pgm) => {
   `);
 };
 
-exports.down = (pgm) => {
-  pgm.sql(`
-    DROP FUNCTION public.infinyx_get_current_tenant_membership(text, uuid);
-    DROP POLICY tenant_memberships_user_directory_select ON tenant_memberships;
-    CREATE POLICY tenant_memberships_user_directory_select
-      ON tenant_memberships
-      FOR SELECT
-      USING (
-        status = 'active'
-        AND internal_user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
-      );
-  `);
+exports.down = () => {
+  throw new Error('Migration 094 is forward-only because rolling back would restore stale membership authorization paths.');
 };
