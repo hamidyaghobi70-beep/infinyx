@@ -407,11 +407,28 @@ try {
     await page.locator("#workspace-select").selectOption("tenant-a");
     await page.getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
-    const dimensions = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      content: document.documentElement.scrollWidth
-    }));
-    assert.ok(dimensions.content <= dimensions.viewport + 1, "mobile layout must not create page-level horizontal overflow");
+    const dimensions = await page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth;
+      const content = document.documentElement.scrollWidth;
+      const offenders = [...document.querySelectorAll("body *")].map(element => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id || null,
+          className: typeof element.className === "string" ? element.className.slice(0, 100) : null,
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: element.scrollWidth,
+          overflowX: style.overflowX
+        };
+      }).filter(item => item.right > viewport + 1 || item.left < -1 || item.scrollWidth > item.width + 2)
+        .slice(0, 20);
+      return { viewport, content, offenders };
+    });
+    assert.ok(dimensions.content <= dimensions.viewport + 1,
+      "mobile layout must not create page-level horizontal overflow: " + JSON.stringify(dimensions));
     await test.context.close();
   }
 
