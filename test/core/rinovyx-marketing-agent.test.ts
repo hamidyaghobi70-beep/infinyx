@@ -62,6 +62,10 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(draft.claimReviewReasons.join(" ")).toContain("پزشکی");
     expect(draft.claimReviewReasons.join(" ")).toContain("تضمین");
     expect(draft.claimReviewReasons.join(" ")).toContain("اصالت");
+    expect(draft.caption).not.toContain("درمان قطعی");
+    expect(draft.caption).not.toContain("تضمین صددرصد");
+    expect(draft.caption).not.toContain("اورجینال");
+    expect(draft.campaignBrief.messagePillar).not.toContain("درمان قطعی");
   });
 
   it("changes execution guidance for each supported channel", () => {
