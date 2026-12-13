@@ -50,6 +50,53 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   let targetMembershipId: string;
 
 
+
+  it("keeps private product image metadata tenant-forced with least-privilege app grants", async () => {
+    const result = await adminPool.query<{
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(
+      `SELECT relation.relrowsecurity AS rls_enabled,
+              relation.relforcerowsecurity AS rls_forced,
+              has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS can_select,
+              has_table_privilege('infinyx_app', relation.oid, 'INSERT') AS can_insert,
+              has_table_privilege('infinyx_app', relation.oid, 'UPDATE') AS can_update,
+              has_table_privilege('infinyx_app', relation.oid, 'DELETE') AS can_delete
+         FROM pg_class relation
+        WHERE relation.oid = 'public.rinovyx_private_product_images'::regclass`
+    );
+    expect(result.rows).toEqual([{
+      rls_enabled: true,
+      rls_forced: true,
+      can_select: true,
+      can_insert: true,
+      can_update: true,
+      can_delete: false
+    }]);
+  });
+
+  it("binds private product image metadata policies to the transaction tenant context", async () => {
+    const result = await adminPool.query<{
+      command: string;
+      using_expression: string | null;
+      check_expression: string | null;
+    }>(
+      `SELECT cmd AS command, qual AS using_expression, with_check AS check_expression
+         FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'rinovyx_private_product_images'
+          AND policyname = 'rinovyx_private_product_images_tenant_scope'`
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]!.command).toBe("ALL");
+    expect(result.rows[0]!.using_expression).toContain("app.tenant_id");
+    expect(result.rows[0]!.check_expression).toContain("app.tenant_id");
+  });
+
   it("keeps the commission suspension outbox tenant-forced and dormant for the app role", async () => {
     const result = await adminPool.query<{
       rls_enabled: boolean;
