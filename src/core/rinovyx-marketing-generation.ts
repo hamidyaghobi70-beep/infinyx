@@ -82,7 +82,7 @@ function variantsHaveDistinctAngles(bodies: readonly string[]): boolean {
       const second = tokenSets[right]!;
       const intersection = [...first].filter(token => second.has(token)).length;
       const union = new Set([...first, ...second]).size;
-      if (union > 0 && intersection / union > 0.68) return false;
+      if (union > 0 && intersection / union > 0.5) return false;
     }
   }
   return true;
