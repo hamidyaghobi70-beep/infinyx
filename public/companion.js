@@ -12,7 +12,7 @@
   let csrfToken = "";
   let turnEndpoint = "/api/companion/turn";
   let busy = false;
-  const names = { ario: "آریو", rina: "رینا" };
+  const names = { ario: "حمید", rina: "هانا" };
 
   function addMessage(kind, label, value) {
     const node = document.createElement("div");
@@ -49,6 +49,10 @@
       try {
         session = await readSession("/auth/session");
       } catch {
+        session = await readSession("/demo/auth/session");
+        turnEndpoint = "/demo/api/companion/turn";
+      }
+      if (!session.authenticated || typeof session.csrfToken !== "string" || !session.csrfToken) {
         session = await readSession("/demo/auth/session");
         turnEndpoint = "/demo/api/companion/turn";
       }
