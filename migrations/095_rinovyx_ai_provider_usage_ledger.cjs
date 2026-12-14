@@ -363,7 +363,8 @@ exports.up = pgm => {
          NULLIF(current_setting('app.user_id', true), '') IS NULL OR
          requested_input_tokens IS NULL OR requested_output_tokens IS NULL OR
          requested_input_tokens < 0 OR requested_output_tokens < 0 OR
-         requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64} USING ERRCODE = '42501';
+         requested_evidence_hash IS NULL OR requested_evidence_hash !~ '^[a-f0-9]{64}$' THEN
+        RAISE EXCEPTION 'AI usage settlement authorization or evidence invalid' USING ERRCODE = '42501';
       END IF;
       SELECT * INTO r FROM public.rinovyx_ai_provider_usage_reservations
        WHERE tenant_id=requested_tenant_id AND reservation_id=requested_reservation_id FOR UPDATE;
