@@ -299,7 +299,10 @@
           option.value = String(value);
           input.append(option);
         }
-        if (input) input.value = value ?? "";
+        if (input) {
+          // Preserve the browser-detected default when a new store has no saved timezone yet.
+          input.value = key === "timezone" && !value ? input.value : value ?? "";
+        }
       }
       profileForm.querySelectorAll("input,select,textarea").forEach(control => {
         control.disabled = !canManageSettings;
