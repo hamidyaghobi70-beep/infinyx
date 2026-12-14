@@ -7,6 +7,7 @@ export interface RinovyxMarketingLanguageOutput {
 }
 
 const MAX_OUTPUT_CHARS = 12_000;
+const MAX_COMPLETION_TOKENS = 2_048;
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MIN_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 90_000;
@@ -182,6 +183,7 @@ export async function generateRinovyxMarketingLanguage(
       body: JSON.stringify({
         model: config.model,
         temperature: 0.35,
+        max_tokens: MAX_COMPLETION_TOKENS,
         response_format: { type: "json_object" },
         messages: [
           {
