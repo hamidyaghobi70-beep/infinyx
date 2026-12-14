@@ -6,17 +6,23 @@ import { respondLocally } from "../core/rinovyx-companion/local-responder.js";
 const CHARACTER_IDS = new Set(["ario", "rina"]);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
-function readTurnBody(request: Request): { characterId: "ario" | "rina"; message: string } | null {
+function readTurnBody(request: Request): { characterId: "ario" | "rina"; message: string; recentHistory: { role: "user" | "assistant"; content: string }[] } | null {
   const body: unknown = request.body;
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const input = body as Record<string, unknown>;
-  if (Object.keys(input).some(key => key !== "characterId" && key !== "message") ||
+  if (Object.keys(input).some(key => !["characterId", "message", "recentHistory"].includes(key)) ||
       typeof input.characterId !== "string" || !CHARACTER_IDS.has(input.characterId) ||
       typeof input.message !== "string" || input.message.trim().length < 1 ||
       input.message.length > 4000 || CONTROL_CHARACTERS.test(input.message)) {
     return null;
   }
-  return { characterId: input.characterId as "ario" | "rina", message: input.message };
+  const history = input.recentHistory === undefined ? [] : input.recentHistory;
+  if (!Array.isArray(history) || history.length > 12 || history.some(item => !item || typeof item !== "object" || Array.isArray(item) ||
+      !["user", "assistant"].includes((item as Record<string, unknown>).role as string) ||
+      typeof (item as Record<string, unknown>).content !== "string" ||
+      ((item as Record<string, unknown>).content as string).length > 2000 ||
+      CONTROL_CHARACTERS.test((item as Record<string, unknown>).content as string))) return null;
+  return { characterId: input.characterId as "ario" | "rina", message: input.message, recentHistory: history as { role: "user" | "assistant"; content: string }[] };
 }
 
 /**
