@@ -83,6 +83,24 @@ describe("RINOVYX marketing language model adapter", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("fails closed when no durable usage reservation gateway is supplied", async () => {
+    configureProvider();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not dispatch when the durable budget reservation is unavailable", async () => {
+    configureProvider();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const guard = { reserve: vi.fn(async () => null) };
+    await expect(generateRinovyxMarketingLanguage(context, guard)).resolves.toBeNull();
+    expect(guard.reserve).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("accepts a structurally valid natural Persian response", async () => {
     configureProvider();
     const fetchMock = mockProviderOutput(validOutput);
