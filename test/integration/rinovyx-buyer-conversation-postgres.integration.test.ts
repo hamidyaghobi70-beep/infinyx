@@ -211,6 +211,7 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
   });
 
   it("rejects unpublished stores and unavailable products", async () => {
+    const existingSession = await createSession(slug, productId);
     await adminPool.query(
       "UPDATE public.products SET availability_status = 'inactive' WHERE tenant_id = $1 AND product_id = $2::uuid",
       [tenantId, productId]
@@ -220,6 +221,12 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
         $1::text, $2::uuid, $3::uuid, $4::bytea, 'hana'
       )`,
       [slug, productId, randomUUID(), issueDigest().digest]
+    )).rejects.toMatchObject({ code: "P0002" });
+    await expect(appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', 'product is inactive'
+      )`,
+      [existingSession.sessionId, existingSession.digest, randomUUID(), randomUUID()]
     )).rejects.toMatchObject({ code: "P0002" });
     await adminPool.query(
       "UPDATE public.products SET availability_status = 'active' WHERE tenant_id = $1 AND product_id = $2::uuid",
