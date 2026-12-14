@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation contract and status record for the buyer-facing conversation API. Migration 095 now adds durable session/message persistence and narrowly scoped database functions. The public buyer-conversation router is implemented and mounted on the unauthenticated public API composition. The browser-facing chat UI and cookie-persistence browser tests are not yet implemented. The model provider remains disabled by default; no live provider call or external publication is enabled.
+Implementation contract and status record for the buyer-facing conversation API. Migration 095 now adds durable session/message persistence and narrowly scoped database functions. The public buyer-conversation router and storefront chat client are implemented. Both are disabled by default and mount only when `RINOVYX_BUYER_CONVERSATION_ENABLED=true`; the client is injected into storefront HTML by a separate middleware without modifying the seller-owned storefront router. The model provider remains optional and disabled unless an approved `ModelPort` is injected. No live provider call or external publication is enabled.
 
 ## Boundaries
 
