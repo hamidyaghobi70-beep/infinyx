@@ -461,7 +461,7 @@ export function createRinovyxMarketingDraft(
   const categoryReviewHint = categoryGuidance.detailsToClarify[0] || "مشخصات و شرایط ثبت‌شده محصول";
   const missingFactPrompt = "برای معرفی دقیق‌تر «" + marketingProductName + "»، " + categoryReviewHint + " را از فروشگاه بپرس و بعد در صفحه محصول بررسی کن.";
   const factLedHook = "برای معرفی دقیق «" + marketingProductName + "»، هنوز یک مشخصه روشن از توضیحات فروشگاه در دسترس نیست.";
-  const summaryPrompt = "اطلاعات ثبت‌شده فعلی درباره «" + marketingProductName + "» برای معرفی کامل کافی نیست؛ پیش از تصمیم، مشخصات و شرایط خرید را در صفحه رسمی بررسی کن.";
+  const summaryPrompt = "برای معرفی قابل اتکای «" + marketingProductName + "»، توضیحات محصول هنوز کامل نیست؛ مشخصات و شرایط خرید را در صفحه رسمی تکمیل کن.";
   // Character identity shapes the reasoning and invitation, not only the opening line.
   const characterFactLead = firstProductFact
     ? buildFactLedHook(character, marketingProductName, firstProductFact)
@@ -478,8 +478,8 @@ export function createRinovyxMarketingDraft(
       ? decisionFactCountLabel + " ثبت‌شده درباره «" + marketingProductName + "»: " + decisionFactSummary + "؛ معیار تصمیم: " + categoryReviewHint
       : "حالا " + decisionFactCountLabel + " درباره «" + marketingProductName + "» رو با چیزی که دنبالش هستی مقایسه کن: " + decisionFactSummary)
     : (character === "ario"
-      ? "برای تصمیم‌گیری درباره «" + marketingProductName + "»، معیار را بر اساس " + categoryReviewHint + " و شرایط رسمی خرید مشخص کن."
-      : "برای اینکه درباره «" + marketingProductName + "» با خیال روشن‌تری انتخاب کنی، " + categoryReviewHint + " رو هم بررسی کن.");
+      ? "برای «" + marketingProductName + "»، " + categoryReviewHint + " را هم از فروشگاه بپرس."
+      : "یه نگاه هم به " + categoryReviewHint + " بنداز تا انتخابت درباره «" + marketingProductName + "» کامل‌تر بشه.");
 
   const channelBodies: Record<RinovyxMarketingChannel, [string, string, string]> = {
     instagram: [
