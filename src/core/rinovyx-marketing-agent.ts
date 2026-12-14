@@ -146,18 +146,6 @@ function safeDestination(value: string | null): string | null {
   }
 }
 
-function selectProductSticker(category: string, productName: string): string {
-  const signal = (category + " " + productName).toLocaleLowerCase("fa-IR");
-  if (/(پوست|زیبایی|آرایشی|بهداشتی|کرم|عطر|شامپو|مراقبت)/u.test(signal)) return "🧴";
-  if (/(پوشاک|لباس|مانتو|پیراهن|کیف|کفش|شال|روسری)/u.test(signal)) return "👗";
-  if (/(غذا|خوراک|مواد غذایی|عسل|مربا|شیرینی|نان|آشپزی)/u.test(signal)) return "🍽️";
-  if (/(کتاب|نوشت‌افزار|لوازم‌التحریر|دفتر)/u.test(signal)) return "📚";
-  if (/(زیور|جواهر|طلا|نقره|بدلیجات|اکسسوری)/u.test(signal)) return "💍";
-  if (/(تابلو|دکور|دکوراسیون|هنری|صنایع دستی|خانه|آشپزخانه)/u.test(signal)) return "🖼️";
-  if (/(اسباب‌بازی|بازی کودک|کودک|نوزاد)/u.test(signal)) return "🧸";
-  return "✨";
-}
-
 function getCategoryMarketingGuidance(productCategory: string): RinovyxMarketingCategoryGuidance {
   const normalized = normalizeSellerClaimText(productCategory);
   const rules: Array<{
@@ -338,7 +326,6 @@ export function createRinovyxMarketingDraft(
     "سلام دوست عزیزم",
     "سلام دوست عزیزم"
   ];
-  const productSticker = selectProductSticker(marketingProductCategory, marketingProductName);
   const categoryGuidance = getCategoryMarketingGuidance(marketingProductCategory);
   const callToAction = buildCallToAction(destinationUrl, marketingProductName);
   const variantAnglesByChannel: Record<RinovyxMarketingChannel, [string, string, string]> = {
@@ -373,7 +360,7 @@ export function createRinovyxMarketingDraft(
   };
   const variantAngles = variantAnglesByChannel[context.channel];
   const variants = channelBodies[context.channel].map((body, index) =>
-    greetings[index] + "\n\n" + body + " " + productSticker
+    greetings[index] + "\n\n" + body
   ) as [string, string, string];
 
 
