@@ -1,0 +1,40 @@
+name: RAC Task Audit Validation
+
+on:
+  push:
+    branches:
+      - feat/rac-task-audit-events-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rac-task-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Type, build, migration and RAC audit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Validate migration ordering and syntax
+        run: npm run db:migrate:check
+      - name: Run RAC tests
+        run: npx vitest run test/rac
