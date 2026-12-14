@@ -152,6 +152,15 @@ describe("RINOVYX marketing language model adapter", () => {
     await expect(generateRinovyxMarketingLanguage(latinProductContext)).resolves.toEqual(output);
   });
 
+  it("rejects a primary caption that differs from the first validated variant", async () => {
+    configureProvider();
+    mockProviderOutput({
+      ...validOutput,
+      caption: "سلام دوست عزیزم\n\nاین متن با نسخه اول تفاوت دارد."
+    });
+    await expect(generateRinovyxMarketingLanguage(context)).resolves.toBeNull();
+  });
+
   it("rejects ungrounded product copy and invented numeric specifications", async () => {
     configureProvider();
     mockProviderOutput({
