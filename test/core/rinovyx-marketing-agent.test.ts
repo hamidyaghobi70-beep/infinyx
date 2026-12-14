@@ -474,7 +474,7 @@ describe("RINOVYX conversational brand voice", () => {
 
     expect(first.variants).toEqual(repeat.variants);
     expect(first.variants[0]).not.toBe(second.variants[0]);
-    expect(first.variants.every(variant => variant.startsWith("سلام دوست عزیزم\\n\\n"))).toBe(true);
+    expect(first.variants.every(variant => variant.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
   });
 
   it("keeps Hana and Hamid distinct, explicitly attributed, deterministic, and grounded", () => {
