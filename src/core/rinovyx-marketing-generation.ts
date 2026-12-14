@@ -10,6 +10,18 @@ const MAX_GENERATION_MS = 18_000;
 const MAX_VARIANT_LENGTH = 1_600;
 const BLOCKED_CLAIMS = /درمان|درمانی|شفابخش|معالجه|ضد\s*(?:سرطان|دیابت)|تضمین|تضمینی|صد\s*درصد|۱۰۰\s*(?:درصد|[%٪])|100\s*(?:%|٪)|ضمانت|بدون\s*ریسک|بهترین|پرفروش|معجزه|قطعی|اصل(?:ی)?|اورجینال|اصالت|guaranteed|best[- ]selling|cure|risk[- ]free/iu;
 const CONTACT_OR_EXTERNAL_LINK = /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:t\.me|telegram\.me)\/|@[a-z0-9_]{4,}|(?:\+?98|0098|0)?[\s().-]*9[\s().-]*[0-9۰-۹٠-٩]{9})/iu;
+function normalizeForSafety(value: string): string {
+  return value.normalize("NFKC")
+    .replace(/[\\u200b\\u200d\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u206f\\ufeff]/giu, "")
+    .replace(/\\u200c/gu, " ")
+    .replace(/[\\u064b-\\u065f\\u0670]/gu, "")
+    .replace(/ي/gu, "ی")
+    .replace(/ك/gu, "ک")
+    .replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660))
+    .toLocaleLowerCase("fa-IR");
+}
+
 const UNSUPPORTED_BENEFIT_PATTERNS = [
   /کیفیت/iu, /ماندگار/iu, /بادوام/iu, /مناسب/iu, /راحت/iu, /سبک/iu,
   /ایده.?آل/iu, /بی.?نظیر/iu, /عالی/iu, /حرفه.?ای/iu, /کاربردی/iu,
@@ -66,9 +78,12 @@ function parseBodies(raw: string): [string, string, string] | undefined {
     if (!Array.isArray(bodies) || bodies.length !== 3 ||
         bodies.some(value => typeof value !== "string")) return undefined;
     const cleaned = bodies.map(value => (value as string).trim()) as [string, string, string];
-    if (cleaned.some(value => !value || value.length > MAX_VARIANT_LENGTH ||
-        value.includes(GREETING) || BLOCKED_CLAIMS.test(value) ||
-        CONTACT_OR_EXTERNAL_LINK.test(value))) return undefined;
+    if (cleaned.some(value => {
+      const normalized = normalizeForSafety(value);
+      return !value || value.length > MAX_VARIANT_LENGTH ||
+        value.includes(GREETING) || BLOCKED_CLAIMS.test(normalized) ||
+        CONTACT_OR_EXTERNAL_LINK.test(normalized);
+    })) return undefined;
     if (new Set(cleaned).size !== 3) return undefined;
     return cleaned;
   } catch {
@@ -83,14 +98,15 @@ function validateBodies(
 ): boolean {
   const productName = context.productName.trim();
   if (!productName) return false;
-  const source = productName + " " + facts.join(" ");
-  const numberPattern = /[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?/gu;
-  return bodies.every(body =>
-    body.includes(productName) &&
-    facts.some(fact => body.includes(fact)) &&
-    ![...body.matchAll(numberPattern)].some(match => !source.includes(match[0])) &&
-    !UNSUPPORTED_BENEFIT_PATTERNS.some(pattern => pattern.test(body) && !pattern.test(source))
-  );
+  const source = normalizeForSafety(productName + " " + facts.join(" "));
+  const numberPattern = /[0-9]+(?:[.,٫][0-9]+)?/gu;
+  return bodies.every(body => {
+    const normalized = normalizeForSafety(body);
+    return body.includes(productName) &&
+      facts.some(fact => body.includes(fact)) &&
+      ![...normalized.matchAll(numberPattern)].some(match => !source.includes(match[0])) &&
+      !UNSUPPORTED_BENEFIT_PATTERNS.some(pattern => pattern.test(normalized) && !pattern.test(source));
+  });
 }
 
 /**
