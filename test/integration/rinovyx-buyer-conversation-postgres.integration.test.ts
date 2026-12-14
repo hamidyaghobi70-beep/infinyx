@@ -239,6 +239,25 @@ postgresDescribe("RINOVYX durable buyer conversation persistence", () => {
     expect(foreign.row.session_id).toBe(foreign.sessionId);
   });
 
+  it("rejects reads and writes after the absolute session expiry", async () => {
+    const session = await createSession(slug, productId);
+    await adminPool.query(
+      "UPDATE public.rinovyx_buyer_conversation_sessions SET expires_at = clock_timestamp() - interval '1 second' WHERE session_id = $1::uuid",
+      [session.sessionId]
+    );
+    const context = await appPool.query(
+      "SELECT * FROM public.rinovyx_get_buyer_conversation_context($1::uuid, $2::bytea)",
+      [session.sessionId, session.digest]
+    );
+    expect(context.rows).toHaveLength(0);
+    await expect(appPool.query(
+      `SELECT * FROM public.rinovyx_append_buyer_conversation_message(
+        $1::uuid, $2::bytea, $3::uuid, $4::uuid, 'buyer', 'بعد از انقضا'
+      )`,
+      [session.sessionId, session.digest, randomUUID(), randomUUID()]
+    )).rejects.toMatchObject({ code: "P0002" });
+  });
+
   it("rejects unpublished stores and unavailable products", async () => {
     const existingSession = await createSession(slug, productId);
     await adminPool.query(
