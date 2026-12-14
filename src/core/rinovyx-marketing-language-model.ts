@@ -306,7 +306,8 @@ export async function generateRinovyxMarketingLanguage(
     const evidenceHash = createHash("sha256").update(reason).digest("hex");
     try { await reservation!.releaseBeforeDispatch(evidenceHash); } catch { /* fail closed; reservation remains held */ }
   };
-  if (reservation.providerId !== "openai-compatible" || reservation.modelId !== config.model) {
+  if (reservation.providerId !== "openai-compatible" || reservation.modelId !== config.model ||
+      reservation.maximumOutputTokens < MAX_COMPLETION_TOKENS) {
     await releaseWithEvidence("provider-or-model-policy-mismatch");
     return null;
   }
