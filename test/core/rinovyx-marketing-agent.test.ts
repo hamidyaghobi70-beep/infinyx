@@ -85,8 +85,8 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(hana.characterName).toBe("هانا");
     expect(hamidCopy).toContain("جنس ثبت‌شده");
     expect(hamidCopy).toContain("معیار تصمیم");
-    expect(hanaCopy).toContain("اگه جنس محصول برات مهمه");
-    expect(hanaCopy).toContain("حالا دو نکته ثبت‌شده");
+    expect(hanaCopy).toContain("اگه جنس «مانتو» برات مهمه");
+    expect(hanaCopy).toContain("دو نکته ثبت‌شده");
     expect(hamidCopy).not.toBe(hanaCopy);
     expect(hamid.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
     expect(hana.variants.every(value => value.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
@@ -409,9 +409,9 @@ describe("RINOVYX single Smart Marketing Agent", () => {
       expect(draft.variants[2]).not.toContain(base.productDescription);
       expect(draft.variants.join(" ")).not.toMatch(/با ما تماس بگیرید|به ما پیام دهید|راه ارتباطی فروشگاه/u);
     }
-    expect(drafts[0]!.variants[0]).toContain("بافت محصول برات مهمه؟");
+    expect(drafts[0]!.variants[0]).toContain("بافت «کرم مرطوب‌کننده» برات مهمه؟");
     expect(drafts[1]!.variants[0]).toContain("در یک نگاه");
-    expect(drafts[2]!.variants[0]).toContain("بافت محصول برات مهمه؟");
+    expect(drafts[2]!.variants[0]).toContain("بافت «کرم مرطوب‌کننده» برات مهمه؟");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
     expect(drafts[0]!.variants[1]).toContain("برای معرفی دقیق‌تر");
     expect(drafts[0]!.variants[2]).toContain("یه نگاه هم به");
@@ -590,7 +590,7 @@ describe("RINOVYX conversational brand voice", () => {
     expect(new Set(ario.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(new Set(rina.variants.map(variant => variant.split("\n\n")[1]?.split(" ").slice(0, 9).join(" "))).size).toBe(3);
     expect(ario.variants[0]).toContain("ویژگی ثبت‌شده برای «کرم مرطوب‌کننده»");
-    expect(rina.variants[0]).toContain("بافت محصول برات مهمه؟");
+    expect(rina.variants[0]).toContain("بافت «کرم مرطوب‌کننده» برات مهمه؟");
     expect(ario.variants[1]).toContain("پیش از انتخاب");
     expect(ario.variants[0]).toContain("کرم مرطوب‌کننده با بافت سبک برای استفاده روزانه");
     expect(ario.variants[1]).toContain("فهرست ترکیبات");
@@ -633,7 +633,7 @@ describe("RINOVYX conversational brand voice", () => {
       productDescription: "ابعاد ۳۰ در ۲۰ سانتی‌متر؛ بدنه فلزی.",
       productCategory: "خانه و روشنایی"
     });
-    expect(draft.variants[0]).toContain("دنبال اندازه دقیق هستی؟ این مشخصه رو ببین");
+    expect(draft.variants[0]).toContain("دنبال اندازه دقیق «کرم مرطوب‌کننده» هستی؟ این مشخصه رو ببین");
     expect(draft.variants[0]).toContain("ابعاد ۳۰ در ۲۰ سانتی‌متر");
     const hamidDraft = createRinovyxMarketingDraft({
       ...base,
@@ -652,7 +652,7 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "پوشاک"
     });
     expect(draft.variants[2]).toContain("دو نکته ثبت‌شده");
-    expect(draft.variants[2]).toContain("برای یک انتخاب راحت‌تر، این دو نکته رو کنار هم ببین");
+    expect(draft.variants[2]).toContain("حالا با هم مرور کنیم:");
     expect(draft.variants[2]).toContain("جنس پنبه");
     expect(draft.variants[2]).toContain("رنگ سرمه‌ای");
     expect(draft.variants[2]).not.toContain("سه نکته ثبت‌شده");
@@ -665,13 +665,13 @@ describe("RINOVYX conversational brand voice", () => {
       productCategory: "پوشاک"
     });
     expect(draft.variants[0]).toContain("پارچه کتان");
-    expect(draft.variants[0]).toContain("اگه جنس محصول برات مهمه، این نکته رو ببین");
+    expect(draft.variants[0]).toContain("اگه جنس «مانتو» برات مهمه، این نکته رو ببین");
     expect(draft.variants[1]).toContain("قد ۷۰ سانتی‌متر");
     expect(draft.variants[1]).toContain("جنس و ترکیب پارچه یا متریال");
     expect(draft.variants[2]).toContain("ویترین رسمی");
     expect(draft.variants[2]).toContain("شست‌وشو با آب سرد");
     expect(draft.variants[2]).toContain("سه نکته ثبت‌شده");
-    expect(draft.variants[2]).toContain("برای یک انتخاب راحت‌تر، این سه نکته رو کنار هم ببین");
+    expect(draft.variants[2]).toContain("حالا با هم مرور کنیم:");
     expect(draft.variants.join(" ")).not.toMatch(/بهترین|فوق‌العاده|تضمینی|ماندگاری بالا/u);
     expect(new Set(draft.variants).size).toBe(3);
   });
