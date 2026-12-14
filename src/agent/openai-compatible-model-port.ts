@@ -92,7 +92,11 @@ export class OpenAiCompatibleModelPort implements ModelPort {
         // Do not expose provider response bodies, which may contain sensitive diagnostics.
         throw new Error("Model provider request failed with status " + response.status + ".");
       }
-      const payload: unknown = await response.json();
+      const responseBody = await response.text();
+      if (responseBody.length > 64_000) {
+        throw new Error("Model provider response exceeded the configured limit.");
+      }
+      const payload: unknown = JSON.parse(responseBody);
       return readProviderContent(payload);
     } finally {
       clearTimeout(timeout);
