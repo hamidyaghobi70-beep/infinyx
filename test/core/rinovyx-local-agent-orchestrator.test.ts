@@ -67,6 +67,14 @@ describe("RinovyxLocalAgentOrchestrator", () => {
     expect(result.variants).toEqual(languageOutput.variants);
     expect(result.callToAction).toBe(localDraft.callToAction);
     expect(result.destinationUrl).toBe(localDraft.destinationUrl);
+
+    provider.mockResolvedValue(null);
+    const fallback = await orchestrator.run({ agent: "marketing", context });
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(fallback.mode).toBe("local_rules_no_external_ai");
+    expect(fallback.caption).toBe(localDraft.caption);
+    expect(fallback.callToAction).toBe(localDraft.callToAction);
+    expect(fallback.destinationUrl).toBe(localDraft.destinationUrl);
   });
 
   it("rejects legacy specialist-agent dispatch requests", async () => {
