@@ -1074,6 +1074,12 @@ try {
     });
     await page.goto(origin + "/companion");
     await page.locator("#chat").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#voiceInputButton").isVisible(), true);
+    assert.equal(await page.locator("#voiceOutputToggle").isVisible(), true);
+    await page.locator("#voiceOutputToggle").check();
+    assert.equal(await page.locator("#voiceOutputToggle").isChecked(), true);
+    await page.locator("#voiceOutputToggle").uncheck();
+    assert.equal(await page.locator("#voiceOutputToggle").isChecked(), false);
     assert.equal(await page.locator('[data-character="rina"]').getAttribute("aria-pressed"), "true");
     await page.locator('[data-character="ario"]').click();
     assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با حمید");
