@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRinovyxMarketingDraft } from "../../src/core/rinovyx-marketing-agent.js";
 
 const expectedGreetings = [
-  "سلام دوست نازنینم، لحظهات پر از شادی و اتفاقای قشنگ باشه 🌸❤️",
-  "سلام دوست خوبم، امیدوارم امروزت پر از حس خوب باشه 🌷✨",
-  "سلام به روی ماهت، لحظهات به شادی و دلت پر از آرامش ❤️🌺"
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم",
+  "سلام دوست عزیزم"
 ] as const;
 
 const base = {
@@ -464,4 +464,14 @@ describe("RINOVYX conversational brand voice", () => {
     expect(draft.variants.map(variant => variant.split("\n\n")[0])).toEqual(expectedGreetings);
     expect(draft.variants.join(" ")).not.toMatch(/درمان قطعی|تضمینی/u);
   });
+
+  it("opens every marketing variant with the exact approved greeting", () => {
+    const channels = ["instagram", "website", "referral", "offline"] as const;
+    for (const channel of channels) {
+      const draft = createRinovyxMarketingDraft({ ...base, channel });
+      expect(draft.variants).toHaveLength(3);
+      expect(draft.variants.every(variant => variant.startsWith("سلام دوست عزیزم\n\n"))).toBe(true);
+    }
+  });
+
 });
