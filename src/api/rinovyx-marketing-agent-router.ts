@@ -187,7 +187,7 @@ export function createRinovyxMarketingAgentRouter(pool: Pool): Router {
     if (idempotencyKey !== null && (
       idempotencyKey.length < 1 || idempotencyKey.length > 200 ||
       idempotencyKey.trim() !== idempotencyKey ||
-      /[\\u0000-\\u001f\\u007f-\\u009f]/u.test(idempotencyKey)
+      /[\u0000-\u001f\u007f-\u009f]/u.test(idempotencyKey)
     )) {
       response.status(400).json({ error: "invalid_idempotency_key" });
       return;
