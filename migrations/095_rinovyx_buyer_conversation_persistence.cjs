@@ -51,6 +51,10 @@ exports.up = pgm => {
       ON public.rinovyx_buyer_conversation_sessions (expires_at)
       WHERE closed_at IS NULL;
 
+    CREATE INDEX rinovyx_buyer_sessions_closed_retention_idx
+      ON public.rinovyx_buyer_conversation_sessions (closed_at)
+      WHERE closed_at IS NOT NULL;
+
     CREATE TABLE public.rinovyx_buyer_conversation_messages (
       message_id uuid PRIMARY KEY,
       tenant_id text NOT NULL,
@@ -159,6 +163,13 @@ exports.up = pgm => {
         RAISE EXCEPTION 'Public product unavailable'
           USING ERRCODE = 'P0002';
       END IF;
+
+      -- Opportunistic retention cleanup: remove sessions and their cascaded
+      -- messages 30 days after expiry or explicit closure. No buyer request
+      -- can trigger deletion of a still-active or recently closed session.
+      DELETE FROM public.rinovyx_buyer_conversation_sessions s
+       WHERE (s.closed_at IS NOT NULL AND s.closed_at <= issued_at - interval '30 days')
+          OR s.expires_at <= issued_at - interval '30 days';
 
       INSERT INTO public.rinovyx_buyer_conversation_sessions (
         session_id, tenant_id, product_id, token_digest, character_key,
