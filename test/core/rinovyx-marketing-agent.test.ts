@@ -311,11 +311,11 @@ describe("RINOVYX single Smart Marketing Agent", () => {
     expect(drafts[2]!.variants[0]).toContain("بیا از ویژگی‌ای شروع کنیم که شاید در انتخابت مهم باشه");
     expect(drafts[3]!.variants[0]).toContain("کد QR");
     expect(drafts[0]!.variants[1]).toContain("برای معرفی دقیق‌تر");
-    expect(drafts[0]!.variants[2]).toContain("برای تصمیم نهایی");
+    expect(drafts[0]!.variants[2]).toContain("برای اینکه با خیال روشن‌تری انتخاب کنی");
     expect(drafts[1]!.variants[1]).toContain("برای معرفی دقیق‌تر");
-    expect(drafts[1]!.variants[2]).toContain("برای تصمیم نهایی");
+    expect(drafts[1]!.variants[2]).toContain("برای اینکه با خیال روشن‌تری انتخاب کنی");
     expect(drafts[2]!.variants[1]).toContain("برای معرفی دقیق‌تر");
-    expect(drafts[3]!.variants[2]).toContain("برای تصمیم نهایی");
+    expect(drafts[3]!.variants[2]).toContain("برای اینکه با خیال روشن‌تری انتخاب کنی");
   });
 
   it("routes interested customers only to the RINOVYX-mediated storefront", () => {
@@ -510,7 +510,7 @@ describe("RINOVYX conversational brand voice", () => {
     expect(draft.variants[0]).toContain("پارچه کتان با رنگ سرمه‌ای");
     expect(draft.variants[1]).toContain("جنس و ترکیب پارچه یا متریال");
     expect(draft.variants[1]).not.toContain("جزئیات دیگری که فروشگاه ثبت کرده");
-    expect(draft.variants[2]).toContain("برای تصمیم نهایی");
+    expect(draft.variants[2]).toContain("برای اینکه با خیال روشن‌تری انتخاب کنی");
     expect(draft.variants[2]).not.toContain("دو نکته ثبت‌شده");
   });
 
