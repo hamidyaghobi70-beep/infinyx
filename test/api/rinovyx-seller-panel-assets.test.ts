@@ -12,6 +12,11 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).toContain("filter:drop-shadow(0 0 7px rgba(255,106,0,.18))");
     expect(page.text).not.toContain("rgba(103,77,255,.35)");
     expect(page.text).toContain("object-fit:contain");
+    expect(page.text).toContain("--seller-accent:#ff6a00");
+    expect(page.text).toContain("background:linear-gradient(135deg,#ff7a0a 0%,#e85c00 100%)!important");
+    for (const legacyAccent of ["#12d9ff", "#12b9e8", "#367cff", "#6b4eff", "rgba(18,217,255,", "rgba(107,78,255,", "rgba(64,112,255,", "rgba(83,111,190,"]) {
+      expect(page.text).not.toContain(legacyAccent);
+    }
   });
 
   it("serves the premium RTL design stylesheet with safe response headers", async () => {
