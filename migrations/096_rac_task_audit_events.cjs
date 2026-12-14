@@ -3,13 +3,14 @@ exports.shorthands = undefined;
 exports.up = pgm => {
   pgm.sql(`
     ALTER TABLE public.rac_tasks
-      ADD CONSTRAINT rac_tasks_tenant_task_unique UNIQUE (tenant_id, task_id);
+      ADD CONSTRAINT rac_tasks_tenant_task_unique UNIQUE (tenant_id, task_id),
+      ADD CONSTRAINT rac_tasks_version_safe_integer CHECK (version <= 9007199254740991);
 
     CREATE TABLE public.rac_task_events (
       event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
       task_id uuid NOT NULL,
-      task_version bigint NOT NULL CHECK (task_version >= 0),
+      task_version bigint NOT NULL CHECK (task_version BETWEEN 0 AND 9007199254740991),
       event_type text NOT NULL CHECK (event_type IN (
         'enqueued','leased','started','lease_requeued','retry_scheduled',
         'cancel_requested','succeeded','failed','cancelled','dead_letter',
